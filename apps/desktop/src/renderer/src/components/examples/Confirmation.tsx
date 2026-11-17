@@ -2,12 +2,13 @@ import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConfirmationCard } from '../primitive/Confirmation'
 import { LiteratureAuthorizationCard } from '../../features/literature/Scope'
-import { Button } from '../ui'
+import { Button, Tabs, TabsList, TabsTrigger } from '../ui'
 
 const CONFIRMATION_VARIANTS = [
-  { value: 'selection', labelKey: 'confirmation.selection' },
   { value: 'normal', labelKey: 'confirmation.normal' },
   { value: 'high', labelKey: 'confirmation.high' },
+  { value: 'details', labelKey: 'confirmation.details' },
+  { value: 'selection', labelKey: 'confirmation.selection' },
   { value: 'custom', labelKey: 'confirmation.custom' },
 ] as const
 type ConfirmationVariant = (typeof CONFIRMATION_VARIANTS)[number]['value']
@@ -16,7 +17,7 @@ const SAMPLE_PATH = '~/Documents/组会材料/研究简报.md'
 
 export function ConfirmationExample(): JSX.Element {
   const { t } = useTranslation('examples')
-  const [variant, setVariant] = useState<ConfirmationVariant>('selection')
+  const [variant, setVariant] = useState<ConfirmationVariant>('normal')
   const [open, setOpen] = useState(true)
   const [expanded, setExpanded] = useState(false)
   const [selected, setSelected] = useState<string[]>([...SAMPLE_PAPERS])
@@ -32,20 +33,21 @@ export function ConfirmationExample(): JSX.Element {
         role="group"
         aria-label={t('confirmation.variants')}
       >
-        {CONFIRMATION_VARIANTS.map(({ value, labelKey }) => (
-          <Button
-            key={value}
-            size="sm"
-            variant={variant === value ? 'primary' : 'outline'}
-            aria-pressed={variant === value}
-            onClick={() => {
-              setVariant(value)
-              reset()
-            }}
-          >
-            {t(labelKey)}
-          </Button>
-        ))}
+        <Tabs
+          value={variant}
+          onValueChange={(value) => {
+            setVariant(value as ConfirmationVariant)
+            reset()
+          }}
+        >
+          <TabsList aria-label={t('confirmation.variants')}>
+            {CONFIRMATION_VARIANTS.map(({ value, labelKey }) => (
+              <TabsTrigger key={value} value={value}>
+                {t(labelKey)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
         <Button className="ml-auto w-fit shrink-0" size="sm" variant="outline" onClick={reset}>
           {t('authorization.reset')}
         </Button>
@@ -78,12 +80,12 @@ export function ConfirmationExample(): JSX.Element {
                 ? t('confirmation.fileDescription')
                 : t('authorization.command', { command: 'echo preview' })
             }
-            risk={variant === 'normal' ? 'normal' : 'high'}
+            risk={variant === 'high' ? 'high' : 'normal'}
             open={open}
             allowLabel={t(variant === 'custom' ? 'confirmation.fileAllow' : 'authorization.allow')}
             denyLabel={t('authorization.deny')}
             details={
-              variant === 'custom'
+              variant === 'custom' || variant === 'details'
                 ? [
                     {
                       id: 'path',

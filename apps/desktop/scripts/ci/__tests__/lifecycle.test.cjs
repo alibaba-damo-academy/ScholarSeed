@@ -124,6 +124,12 @@ test('Desktop lifecycle names remain attached to their domain commands', () => {
   }
 })
 
+test('PDFE and normal development prepare the same application identity', () => {
+  const identity = 'node scripts/pre/identity.cjs'
+  assert.ok(desktop.scripts.predev.split(' && ').includes(identity))
+  assert.ok(desktop.scripts['predev:pdfe'].split(' && ').includes(identity))
+})
+
 for (const manager of MANAGERS) {
   test(`real ${manager} preserves lifecycle scheduling on a dependency-free fixture`, async (context) => {
     const directory = fixture(context)

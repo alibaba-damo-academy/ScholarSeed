@@ -53,7 +53,7 @@ import { flushSync } from 'react-dom'
 import type { AccountSettingsPage, BrowserSettingsSection, MainView } from '../../navigation'
 import { NavigationRecoveryContext, WebNavigationContext } from './contracts/navigation'
 import { openWebPage, webPageErrorKey } from './app/links'
-import { HOME_LOCATION, NAVIGATION_DIAGNOSTIC_PREFIX } from '../../navigation'
+import { HOME_LOCATION, NAVIGATION_DIAGNOSTIC_PREFIX, PROJECT_PAGE_VIEWS } from '../../navigation'
 import {
   captureNavigationLocation,
   resolveNavigationLocation,
@@ -611,7 +611,7 @@ export interface AppState {
   /** Product session workdir being browsed; null selects the global workspace. */
   workspaceFilesSessionId: string | null
   composerText: string
-  composerSubmitRequested: boolean
+  composerSubmitRequested: boolean | { sessionId: string; draftRevision: number; expiresAt: number }
   composerTaskType: '' | ProductTaskType
   composerRefs: ComposerReference[]
   composerReferenceOrder?: string[]
@@ -619,7 +619,9 @@ export interface AppState {
   tension: 'open' | 'hypothesis' | 'ignored'
   thread: 'open' | 'folded'
   confirmDelete: {
+    onRemoved?: () => void
     label: string
+    description?: React.ReactNode
     title_fallback?: SessionTitleFallback
     sessionId?: string
     surface?: SessionSurface
@@ -1015,6 +1017,8 @@ const SURFACE_RESET: Partial<AppState> = {
   sessionRename: null,
 }
 
+const FORK_DRAFT_SEND_TIMEOUT_MS = 30_000
+
 const COMPOSER_RESET: Partial<AppState> = {
   draftModelId: null,
   composerSubmitRequested: false,
@@ -1156,6 +1160,7 @@ const ASSISTANT_FALLBACK_VIEW: MainView = 'resource'
 
 function assistantSessionView(current: AppState, projectId?: string | null): MainView {
   if (projectId) return ASSISTANT_FALLBACK_VIEW
+  if (PROJECT_PAGE_VIEWS.includes(current.mainView)) return ASSISTANT_FALLBACK_VIEW
   return current.mainView === 'home' || current.mainView === 'conversation'
     ? ASSISTANT_FALLBACK_VIEW
     : current.mainView
@@ -1352,9 +1357,10 @@ export interface Actions extends AssistantIngress {
   openSession: (
     id: string,
     focus?: Omit<NonNullable<AiPanelState['messageFocus']>, 'sessionId'>,
-    intent?: SessionOpenIntent
+    intent?: SessionOpenIntent,
+    sendForkDraft?: boolean
   ) => void
-  forkSession: (sessionId: string, turnId?: string) => Promise<boolean>
+  forkSession: (sessionId: string, turnId?: string, draft?: string) => Promise<boolean>
   openPanelSession: (
     node: SessionNode,
     focus?: Omit<NonNullable<AiPanelState['messageFocus']>, 'sessionId'>
@@ -1405,6 +1411,7 @@ export interface Actions extends AssistantIngress {
       returnProjectId?: string
       browserPageId?: string
       browserPageOwned?: boolean
+      navigationView?: 'resource' | 'literature' | 'discovery'
       preserveLayout?: boolean
     }
   ) => void
@@ -3201,12 +3208,26 @@ export function StoreProvider({
           workspaceFilesSessionId: null,
         }))
       },
-      forkSession: async (sessionId, turnId) => {
+      forkSession: async (sessionId, turnId, draft) => {
         if (!sessionId || pendingForks.current.has(sessionId)) return false
+        if (
+          draft !== undefined &&
+          (!turnId || !draft.trim() || stateRef.current.activeSession !== sessionId)
+        )
+          return false
         pendingForks.current.add(sessionId)
         try {
-          const opened = await openSession({ forkSessionId: sessionId, forkTurnId: turnId })
+          const opened = await openSession({
+            forkSessionId: sessionId,
+            forkTurnId: turnId,
+            requireNativeFork: draft !== undefined,
+          })
           if (!opened?.session_id || opened.session_id === sessionId) return false
+          if (draft !== undefined)
+            sessionDrafts.current!.set(composerDraftKey(opened.session_id, null)!, {
+              text: draft,
+              refs: [],
+            })
           setState((current) => ({
             ...current,
             sessions: upsertSessionNode(current.sessions, {
@@ -3223,7 +3244,13 @@ export function StoreProvider({
               ? { ...current.collapsedSessionIds, [opened.display_parent_session_id]: false }
               : current.collapsedSessionIds,
           }))
-          actRef.current.openSession(opened.session_id)
+          if (draft === undefined || stateRef.current.activeSession === sessionId)
+            actRef.current.openSession(
+              opened.session_id,
+              undefined,
+              'assistant',
+              draft !== undefined
+            )
           return true
         } catch {
           return false
@@ -3231,12 +3258,20 @@ export function StoreProvider({
           pendingForks.current.delete(sessionId)
         }
       },
-      openSession: (id, focus, intent = 'assistant') => {
+      openSession: (id, focus, intent = 'assistant', sendForkDraft = false) => {
         const previous = stateRef.current.activeSession
         const switching = previous !== id || stateRef.current.threads[id]?.readOnly
         if (switching) rememberSessionDraft(true)
         const draft = sessionDrafts.current!.get(composerDraftKey(id, null)!)
         if (switching) composerDraft.current!.set(draft?.text ?? '')
+        const submitRequest =
+          switching && sendForkDraft && draft?.text.trim()
+            ? {
+                sessionId: id,
+                draftRevision: composerDraft.current!.getRevision(),
+                expiresAt: Date.now() + FORK_DRAFT_SEND_TIMEOUT_MS,
+              }
+            : false
         setState((current) => {
           current = { ...current, archivedSession: null }
           const node = findSessionNode(current.sessions, id)
@@ -3321,6 +3356,7 @@ export function StoreProvider({
             ...current,
             ...COMPOSER_RESET,
             activeSession: id,
+            composerSubmitRequested: submitRequest,
             composerRefs: draft?.refs ?? [],
             mainView: assistantSessionView(current),
             aiPanel: {
@@ -3615,6 +3651,7 @@ export function StoreProvider({
                         : template.id),
                     browserPageId: options?.browserPageId,
                     browserPageOwned: options?.browserPageOwned,
+                    navigationView: options?.navigationView ?? existingBrowser?.navigationView,
                   }
                 : template
             const tabs = fixed ? openFixedTab(current.tabs, fixed) : current.tabs
@@ -3633,7 +3670,8 @@ export function StoreProvider({
             if (workspace.getSnapshot().tabs[activeTab]) workspace.focusTab(activeTab)
             const leavesProjectScope =
               view === 'home' ||
-              ((view === 'skills' || view === 'literature') && !options?.preserveProject)
+              ((view === 'skills' || view === 'literature' || view === 'discovery') &&
+                !options?.preserveProject)
             if (leavesProjectScope) rememberScopeConversation(current)
             const targetProjectId = leavesProjectScope ? null : current.homeSelectedProjectId
             const changesAssistantScope = assistantProject(current).projectId !== targetProjectId
@@ -3645,7 +3683,7 @@ export function StoreProvider({
               ...SURFACE_RESET,
               ...(changesAssistantScope ? assistantScopeReset(current) : {}),
               homeProjectMenuOpen: false,
-              mainView: view,
+              mainView: fixed?.kind === 'browser' ? (fixed.navigationView ?? view) : view,
               workbenchReturnProjectId: options?.returnProjectId ?? null,
               ...(view === 'browser' && !options?.preserveLayout
                 ? {
@@ -3664,7 +3702,7 @@ export function StoreProvider({
                     homeProjectLocked: false,
                   }
                 : {}),
-              modulePanelOpen: view === 'browser' ? current.modulePanelOpen : true,
+              modulePanelOpen: view === 'browser' ? current.modulePanelOpen : view !== 'discovery',
               tabs,
               activeTab,
             }
@@ -6253,14 +6291,20 @@ export function StoreProvider({
         setState(
           (current) => {
             const tab = literatureSearchTab(task.id, task.query, current.homeSelectedProjectId)
+            const view = current.mainView === 'discovery' ? 'discovery' : 'literature'
+            const tabs = openLiteratureSearchTabs(current.tabs, [
+              { ...task, projectId: current.homeSelectedProjectId },
+            ]).map((entry) =>
+              entry.id === tab.id
+                ? { ...entry, navigationView: view as 'discovery' | 'literature' }
+                : entry
+            )
             return {
               ...current,
               homeProjectLocked: false,
               workbenchReturnProjectId: null,
-              mainView: 'literature',
-              tabs: openLiteratureSearchTabs(current.tabs, [
-                { ...task, projectId: current.homeSelectedProjectId },
-              ]),
+              mainView: view,
+              tabs,
               activeTab: tab.id,
               // A fullscreen (cover) assistant hides the main column that shows this tab.
               aiPanel: { ...current.aiPanel, cover: false },
@@ -7266,8 +7310,13 @@ export function StoreProvider({
   )
   const navigateWebPage = useCallback(
     (url: string, onOpened?: () => void): void => {
+      const originView = getSnapshot().mainView
       void openWebPage(url, {
         available: availabilityPolicy.routeAvailable('browser'),
+        navigationView:
+          originView === 'literature' || originView === 'resource' || originView === 'discovery'
+            ? originView
+            : undefined,
         dispatch: (command) => window.scholarseed.browser.dispatch(command),
         reveal: (options) => act.openWorkbenchView('browser', options),
       })
@@ -7277,7 +7326,7 @@ export function StoreProvider({
           toast({ title: resourceI18n.t(webPageErrorKey(error)), tone: 'error' })
         })
     },
-    [act, toast, resourceI18n]
+    [act, toast, resourceI18n, getSnapshot]
   )
   return (
     <StoreContext.Provider value={value}>

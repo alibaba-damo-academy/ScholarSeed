@@ -497,9 +497,12 @@ Pass `(action, values) => plugin.request(action, values)` and the card's display
 Creating the adapter does not call the host or grant permissions. Declaring the
 component's required actions and capabilities remains mandatory; the host independently
 checks the pinned card, session, project and item identity before executing them.
-`Results` title buttons send only the bound paper ID, never a guest-provided URL.
-Missing/unsafe source addresses disable source navigation. Both source and current-result
-navigation retain the card on failure and retry from the original control.
+The compact `Results` receipt opens through its bound host operation; it does not expose
+guest-provided URLs or per-paper open controls. Missing or unsafe source addresses disable
+source navigation. A failed open retains the card and can be retried from the same control.
+
+`Results` 精简回执通过绑定的宿主操作打开，不暴露访客提供的 URL，也不提供逐篇打开入口。
+来源地址缺失或不安全时会禁用来源导航。打开失败时保留卡片，并可从原控件重试。
 
 `Markdown` consumes the original answer renderer's props, including `text`, `math`,
 citation mapping and evidence annotations. Its required `onOpenExternal` callback

@@ -131,6 +131,17 @@ intent must remain until a fresh process requalifies it. Windows returns
 fallback. This is an advisory cooperating-writer protocol, not protection against
 same-UID hostile rename, installation authority or a multi-record transaction.
 
+On macOS, `replaceProjectAt(pin, leafName, expectedBytes, nextBytes)` replaces
+an existing project record through a retained project directory pin. Project
+record reads and replacement accept mixed-case leaf names. Both buffers must
+be nonempty and at most 1 MiB. The operation holds a nonblocking exclusive
+directory lock, checks the expected bytes and bound file identity, preserves
+permissions, ACLs and extended attributes, and publishes the replacement by
+renaming the staged file. It synchronizes and revalidates the directory after
+publication. A busy lock or changed original is reported as `ERR_LEASE_BUSY`
+or `ERR_LEASE_CHANGED`. `ERR_LEASE_RESULT_UNKNOWN` after publication requires
+the caller to inspect the current record before attempting another write.
+
 `listAt(pin, maxEntries, maxBytes)` returns own enumerable Buffer properties
 for a dedicated flat record directory, including names such as `__proto__`.
 The limits are 1–4096 entries and 1–1 MiB for both each record and total payload.

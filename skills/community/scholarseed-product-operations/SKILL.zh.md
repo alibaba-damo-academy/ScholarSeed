@@ -16,6 +16,7 @@
 | 传输、处理、发布文件或目录 | [产物](references/scholarseed-bridge/guides/artifacts.zh.md) |
 | 明确要求入库 | [入库](references/scholarseed-bridge/guides/imports.zh.md) |
 | 管理产品计划 | [计划](references/scholarseed-bridge/guides/plans.zh.md) |
+| 为当前项目创建定时任务 | [定时任务](references/schedules.md) |
 | 查看或修改 MCP | [MCP](references/scholarseed-bridge/guides/mcp.md) |
 | 打开网页，包括外部浏览器请求 | [浏览器](references/scholarseed-bridge/guides/browser.zh.md) |
 | 提供可点击来源、结果或文件入口 | [链接](references/scholarseed-frontend/README.md) |

@@ -1,8 +1,11 @@
-import React from 'react'
-import { Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../src/renderer/src/components/ui'
+import React, { useState } from 'react'
+import { Settings2 } from 'lucide-react'
+import { IconButton, Dialog, DialogContent, DialogHeader, DialogPortal, DialogTitle, DialogTrigger, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../src/renderer/src/components/ui'
 import { PREFERENCE_LANGUAGES, PREFERENCE_THEMES, type PreferenceLanguage, type PreferenceTheme } from '../src/preferences.ts'
 import { isPreviewLoginMode, PREVIEW_LOGIN, type PreviewLoginMode } from './accounts.ts'
 import type zh from './locales/zh.json'
+
+const SETTINGS_ICON_CLASS = 'size-[var(--vds-icon-8)] shrink-0'
 
 function ControlSelect({ id, label, value, choices, disabled, onChange }: {
   id: string
@@ -32,9 +35,20 @@ export function PdfeControls({ theme, language, login, accountControl, pending, 
   onLanguage: (value: PreferenceLanguage) => void
   onLogin: (value: PreviewLoginMode) => void
 }): React.JSX.Element {
-  return <div role="group" aria-label={translate('publicControls')} className="grid min-w-0 grid-cols-2 gap-[var(--vds-space-2)]">
-    {accountControl && <div className="col-span-2 min-w-0"><ControlSelect id="preview-login" label={translate('loginState')} value={login ?? ''} choices={PREVIEW_LOGIN.modes.map(id => ({ id, title: translate(id === 'ready' ? 'mockLoggedIn' : 'mockLoggedOut') }))} disabled={pending || login === undefined} onChange={value => { if (isPreviewLoginMode(value)) onLogin(value) }} /></div>}
-    <ControlSelect id="preview-theme" label={translate('theme')} value={theme} choices={PREFERENCE_THEMES.map(id => ({ id, title: translate(id) }))} disabled={pending} onChange={value => { if (PREFERENCE_THEMES.includes(value as PreferenceTheme)) onTheme(value as PreferenceTheme) }} />
-    <ControlSelect id="preview-language" label={translate('language')} value={language} choices={PREFERENCE_LANGUAGES.map(id => ({ id, title: translate(id === 'zh' ? 'chinese' : 'english') }))} disabled={pending} onChange={value => { if (PREFERENCE_LANGUAGES.includes(value as PreferenceLanguage)) onLanguage(value as PreferenceLanguage) }} />
-  </div>
+  const [open, setOpen] = useState(false)
+  const loginTitle = (mode: PreviewLoginMode) => translate(mode === 'ready' ? 'mockLoggedIn' : 'mockLoggedOut')
+  const languageTitle = (value: PreferenceLanguage) => translate(value === 'zh' ? 'chinese' : 'english')
+  return <Dialog open={open} onOpenChange={setOpen}>
+    <DialogTrigger asChild>
+      <IconButton variant="outline" size="md" data-testid="preview-settings-toggle" label={translate('previewSettings')} className="shrink-0" disabled={pending} icon={<Settings2 aria-hidden="true" className={SETTINGS_ICON_CLASS} />} />
+    </DialogTrigger>
+    <DialogPortal><DialogContent aria-label={translate('previewSettings')}>
+      <DialogHeader><DialogTitle>{translate('previewSettings')}</DialogTitle></DialogHeader>
+      <div role="group" aria-label={translate('publicControls')} className="grid min-w-0 grid-cols-2 gap-[var(--vds-space-2)]">
+        {accountControl && <div className="col-span-2 min-w-0"><ControlSelect id="preview-login" label={translate('loginState')} value={login ?? ''} choices={PREVIEW_LOGIN.modes.map(id => ({ id, title: loginTitle(id) }))} disabled={pending || login === undefined} onChange={value => { if (isPreviewLoginMode(value)) onLogin(value) }} /></div>}
+        <ControlSelect id="preview-theme" label={translate('theme')} value={theme} choices={PREFERENCE_THEMES.map(id => ({ id, title: translate(id) }))} disabled={pending} onChange={value => { if (PREFERENCE_THEMES.includes(value as PreferenceTheme)) onTheme(value as PreferenceTheme) }} />
+        <ControlSelect id="preview-language" label={translate('language')} value={language} choices={PREFERENCE_LANGUAGES.map(id => ({ id, title: languageTitle(id) }))} disabled={pending} onChange={value => { if (PREFERENCE_LANGUAGES.includes(value as PreferenceLanguage)) onLanguage(value as PreferenceLanguage) }} />
+      </div>
+    </DialogContent></DialogPortal>
+  </Dialog>
 }
