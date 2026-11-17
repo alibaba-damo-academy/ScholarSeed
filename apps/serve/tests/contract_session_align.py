@@ -200,6 +200,9 @@ class _Runtime:
         self.catalog: SessionCatalogStore | None = None
         self._fail = fail
 
+    def memory_changed(self, live: _Live) -> bool:
+        return False
+
     def held_binding_state(self, session_id: str) -> dict[str, object]:
         return {"bridge_backed": False, "bridge_id": "", "alive": False}
 
@@ -844,6 +847,19 @@ class PermissionActivationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNot(live.runtime_session, old)
         self.assertEqual(live.writable_roots, (live.runtime_workdir,))
         await service.prepare_turn(live)
+        self.assertEqual(live.suspensions, 1)
+
+    async def test_changed_memory_replaces_attachment_once(self) -> None:
+        live = _Live(environment=CURRENT)
+        service, runtime, _catalog = _service(live, _Credentials(CURRENT))
+        old = live.runtime_session
+        with patch.object(runtime, "memory_changed", side_effect=[True, False]):
+            await service.prepare_turn(live)
+            self.assertIsNotNone(live.runtime_session)
+            self.assertIsNot(live.runtime_session, old)
+            refreshed = live.runtime_session
+            await service.prepare_turn(live)
+        self.assertIs(live.runtime_session, refreshed)
         self.assertEqual(live.suspensions, 1)
 
     async def test_roots_changed_during_admission_refuse_execution(self) -> None:
