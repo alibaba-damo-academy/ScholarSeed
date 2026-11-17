@@ -26,4 +26,6 @@ For a component migration or workbench-only restyle, use the same representative
 
 For every edit-and-submit flow, inspect the generated Skill's actual invocation as well as the component descriptor: it must call `component/request` for the pending answer and consume the returned action and values. An action declaration or preview response alone cannot turn `component/display` into a request. During real use, edit a recognizable value, submit it, and verify the receipt and the downstream saved or exported value. Exercise cancellation separately when offered.
 
+Mount executable React components through the host and observe the transition from initial loading to valid data and subsequent updates. Check for runtime errors and a visible usable result; `node --check`, schema validation and archive inspection cannot detect conditional Hook calls that fail only on a later render.
+
 Report creation/package, preview, installation and usage separately. Keep evidence of failures and retest affected steps against the new digest after changes. If a required host action or installation consent is unavailable, record the stage and reason; do not replace it with a fixture.

@@ -2,6 +2,8 @@
 
 Discover the active contract with `scholarseed_bridge` → `component/catalog`. Pass a specific `slot` for its full contract. Catalog entries describe a surface; they do not create authorization or establish that a business handler is available.
 
+Use `component/preflight` before installation to detect slot collisions. After installation, the plugin's own registered slot returns `occupied` in preflight; that response does not say the slot cannot be invoked. Discover the installed slot with `component/catalog` and follow its request or display contract.
+
 | Requirement | Current host route |
 | --- | --- |
 | Reusable conversation result | An installed private slot with a fixed `openui` layout; publish with `component/display`. Discover primitives with `{include_ui: true, ui_mode: "declarative"}`. The public `conversation.ui` accepts a document, not the private slot's business JSON; do not substitute it for a packaged layout. |

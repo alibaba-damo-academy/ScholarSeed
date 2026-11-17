@@ -8,6 +8,8 @@ Use a plugin-local OpenUI library for a new visual element such as an evidence b
 2. Keep the layout in `layout.openui`. Read `data`, `language` and `theme` through `window.plugin.onState`. Validate data, serialize it as Lang literals and fill named variables in the authored layout. File paths, component names and Lang expressions belong to plugin source.
 3. Render inside the host's `#root` using its color scheme and locale. Check text, units and states at narrow widths. Keep local UI state in the component and use the [host contract](interaction.md) for business operations and decisions.
 
+Call React Hooks unconditionally and in the same order on every render. Place all Hooks before loading, invalid-data or other early returns; derive values safely while data is absent. Exercise the initial empty state followed by valid host data, later state updates and an invalid payload in a real mounted component. A syntax check or a successful bundle does not exercise these transitions.
+
 ## Build and register
 
 Copy the template to `components/evidence-badge/` in the editable plugin source. In a build directory under `work/`, put copies of `package.json`, `view.jsx` and `layout.openui`, then run:
