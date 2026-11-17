@@ -34,12 +34,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   EmptyState,
+  EllipsisText,
   Input,
   IconButton,
   Page,
   PageHeader,
   PageBody,
   Select,
+  ScrollArea,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -90,6 +92,8 @@ import {
 const GRID = 'grid grid-cols-1 gap-[var(--vds-space-4)] @[480px]:grid-cols-2 @[640px]:grid-cols-3'
 const HISTORY_FILTER_TRIGGER =
   '!h-[var(--vds-control-height-md)] !px-[var(--vds-space-2)] !leading-[var(--vds-control-label-line-height)]'
+const TASK_FILTER_MENU_WIDTH = 180
+const TASK_FILTER_TRIGGER_MAX_WIDTH = 160
 const CARD_TITLE =
   'text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]'
 const CARD_DESCRIPTION =
@@ -357,14 +361,19 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     aria-label={t('filterTask')}
                     hideIndicator
                     variant="ghost"
-                    className={`${HISTORY_FILTER_TRIGGER} max-w-[var(--vds-schedule-task-filter-width)]`}
+                    className={HISTORY_FILTER_TRIGGER}
+                    style={{ maxWidth: TASK_FILTER_TRIGGER_MAX_WIDTH }}
                   >
-                    <span className="flex min-w-0 items-center text-[var(--vds-text-tertiary)] gap-[calc(var(--vds-space-1)+var(--vds-space-half))] [&>*:last-child]:truncate">
+                    <span className="flex min-w-0 items-center text-[var(--vds-text-tertiary)] gap-[calc(var(--vds-space-1)+var(--vds-space-half))]">
                       <Filter aria-hidden="true" className="size-[var(--vds-icon-7)] shrink-0" />
-                      <SelectValue />
+                      <SelectValue className="min-w-0 truncate" />
                     </span>
                   </SelectTrigger>
-                  <SelectContent align="end">
+                  <SelectContent
+                    align="end"
+                    minWidth={TASK_FILTER_MENU_WIDTH}
+                    maxWidth={TASK_FILTER_MENU_WIDTH}
+                  >
                     <SelectItem value={ALL_FILTER}>{t('allTasks')}</SelectItem>
                     {taskOptions.map((task) => (
                       <SelectItem
@@ -372,9 +381,12 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                         value={task.id}
                         className="min-w-0 whitespace-nowrap"
                       >
-                        <Tooltip content={task.name} side="right">
-                          <span className="block truncate">{task.name}</span>
-                        </Tooltip>
+                        <EllipsisText
+                          tooltipPortalled
+                          tooltipContentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+                        >
+                          {task.name}
+                        </EllipsisText>
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -564,11 +576,11 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
               padding="none"
               className="min-h-0 flex-1 overflow-hidden !rounded-[var(--vds-radius-6)] !bg-transparent !shadow-none"
             >
-              <div
-                className="h-full overflow-auto overscroll-contain"
-                role="region"
-                aria-label={t('history')}
-                tabIndex={0}
+              <ScrollArea
+                overlay
+                className="h-full"
+                viewportClassName="h-full overscroll-contain"
+                viewportProps={{ role: 'region', 'aria-label': t('history'), tabIndex: 0 }}
               >
                 {runs.length ? (
                   <ul>
@@ -663,7 +675,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     description={filteringRuns ? t('changeFilters') : undefined}
                   />
                 )}
-              </div>
+              </ScrollArea>
             </Card>
           )}
         </PageBody>
