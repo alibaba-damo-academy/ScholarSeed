@@ -125,10 +125,14 @@ export function OverviewReferences({
     }
   }
   return (
-    <OverviewSection title={text('overview.references')} collapsible={sources.length > 0}>
+    <OverviewSection
+      key={thread.sessionId}
+      title={text('overview.references')}
+      defaultOpen={sources.length > 0}
+    >
       <div className="grid gap-[var(--vds-space-1)]">
         {sources.length === 0 && (
-          <p className="m-0 px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+          <p className="m-0 px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
             {text('overview.empty')}
           </p>
         )}

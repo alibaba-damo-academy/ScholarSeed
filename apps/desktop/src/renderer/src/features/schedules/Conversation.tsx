@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { AlarmClock, Clock, Pencil } from 'lucide-react'
+import { AlarmClock, Clock, Ellipsis, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   Alert,
@@ -16,7 +16,7 @@ import {
   Tooltip,
 } from '../../components/ui'
 import { loadSessionStatus } from '../../api'
-import { OverviewSection } from '../../components/business/SessionArtifacts'
+import { OVERVIEW_CARD_CLASS, OverviewSection } from '../../components/business/SessionArtifacts'
 import { activeThread, useApp } from '../../store'
 import { loadScheduleConversation, loadScheduleGroups, saveSchedule } from './api'
 import { Editor } from './Editor'
@@ -140,11 +140,11 @@ export function ScheduleConversationIcon({
   useEffect(() => {
     if (resolved && sessionId) requestOverviewOpen?.(sessionId)
   }, [resolved, sessionId, requestOverviewOpen])
-  return result ? (
+  return result && !overview ? (
     <AlarmClock
       role="img"
       aria-label={t('title')}
-      data-testid={overview ? 'schedule-overview-icon' : 'schedule-conversation-icon'}
+      data-testid="schedule-conversation-icon"
       className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-text-secondary)]"
     />
   ) : (
@@ -297,7 +297,7 @@ function Description({ text }: { text: string }): React.JSX.Element {
       <p
         ref={content}
         data-testid="schedule-overview-description"
-        className={`${SECONDARY} whitespace-pre-wrap break-words ${expanded ? '' : 'line-clamp-3'}`}
+        className={`${SECONDARY} m-0 whitespace-pre-wrap break-words !text-[var(--vds-text-tertiary)] ${expanded ? '' : 'line-clamp-2'}`}
       >
         {text}
       </p>
@@ -330,6 +330,7 @@ export function ScheduleOverview(): React.JSX.Element | null {
   }, [result?.id])
   if (!result || !project) return null
   const { task, runs } = result.value
+  const hasHistory = runs.some((run) => !run.archived)
   const changed = (): void => {
     refresh()
     window.dispatchEvent(new Event(SCHEDULE_CHANGED))
@@ -338,25 +339,36 @@ export function ScheduleOverview(): React.JSX.Element | null {
   return (
     <div
       data-testid="schedule-overview"
-      className="mb-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] pb-[var(--vds-space-3)]"
+      className={`${OVERVIEW_CARD_CLASS} !rounded-[var(--vds-radius-6)]`}
     >
-      <OverviewSection title={t('title')}>
-        <div className="grid min-w-0 gap-[var(--vds-space-3)] px-[var(--vds-space-2)] py-[var(--vds-space-2)]">
+      <OverviewSection title={t('title')} sectionGap="roomy">
+        <div className="grid min-w-0 gap-[var(--vds-space-2)]">
           {task ? (
-            <div className="grid min-w-0 gap-[var(--vds-space-3)]">
-              <div className="flex min-w-0 items-start gap-[var(--vds-space-2)]">
-                <span className="min-w-0 flex-1 break-words font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
+            <div
+              className={
+                hasHistory
+                  ? 'grid min-w-0 gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] bg-[var(--vds-bg-white-hover-transparent)] p-[var(--vds-space-2)]'
+                  : 'min-w-0 px-[var(--vds-space-2)]'
+              }
+            >
+              <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
+                <span
+                  title={task.name}
+                  className="min-w-0 flex-1 truncate text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
+                >
                   {task.name}
                 </span>
                 <IconButton
                   size="xs"
                   variant="ghostIcon"
-                  icon={<Pencil />}
+                  icon={hasHistory ? <Ellipsis /> : <Pencil />}
+                  className="!size-[var(--vds-lh-body-lv1)] [&_svg]:!size-[var(--vds-icon-7)]"
                   label={t('edit')}
                   disabled={busy}
                   onClick={() => setEditing(true)}
                 />
                 <Switch
+                  className="[--vds-switch-width:var(--vds-space-8)] [--vds-switch-height:var(--vds-icon-9)] [--vds-switch-thumb-size:var(--vds-icon-7)]"
                   checked={task.enabled}
                   disabled={busy || (task.frequency === 'once' && !task.next_at)}
                   aria-label={t(task.enabled ? 'pauseTask' : 'enableTask', { name: task.name })}
@@ -374,30 +386,39 @@ export function ScheduleOverview(): React.JSX.Element | null {
                   }}
                 />
               </div>
-              <Description key={task.id} text={task.prompt} />
-              <div className={`${SECONDARY} grid gap-[var(--vds-space-2)]`}>
-                <Tooltip content={t('timezone', { zone: task.timezone })} portalled side="left">
-                  <span tabIndex={0} className="flex items-center gap-[var(--vds-space-2)]">
-                    <Clock className="size-[var(--vds-icon-8)] shrink-0" />
-                    {scheduleCadence(task, t)}
-                  </span>
-                </Tooltip>
-                <span className={METADATA}>
-                  {!task.enabled
-                    ? t('paused')
-                    : !task.next_at
-                      ? t('ended')
-                      : t('next', {
-                          time: new Intl.DateTimeFormat(i18n.language, {
-                            month: 'short',
-                            day: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                            timeZone: task.timezone,
-                          }).format(task.next_at * 1000),
-                        })}
-                </span>
-              </div>
+              {hasHistory && (
+                <>
+                  <Description key={task.id} text={task.prompt} />
+                  <div
+                    className={`${METADATA} flex flex-wrap items-center justify-between gap-x-[var(--vds-space-2)] gap-y-[var(--vds-space-1)]`}
+                  >
+                    <Tooltip content={t('timezone', { zone: task.timezone })} portalled side="left">
+                      <span
+                        tabIndex={0}
+                        className="flex items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-2)] bg-[var(--vds-bg-white-hover-transparent)] px-[calc(var(--vds-icon-6)/2)] py-[var(--vds-space-half)] leading-[var(--vds-lh-caption)]"
+                      >
+                        <Clock className="size-[var(--vds-icon-6)] shrink-0" />
+                        {scheduleCadence(task, t)}
+                      </span>
+                    </Tooltip>
+                    <span className={METADATA}>
+                      {!task.enabled
+                        ? t('paused')
+                        : !task.next_at
+                          ? t('ended')
+                          : t('next', {
+                              time: new Intl.DateTimeFormat(i18n.language, {
+                                month: 'short',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                timeZone: task.timezone,
+                              }).format(task.next_at * 1000),
+                            })}
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             <p className={SECONDARY}>{t('taskDeleted')}</p>
@@ -409,15 +430,7 @@ export function ScheduleOverview(): React.JSX.Element | null {
               </Button>
             </Alert>
           )}
-          <div className="pt-[var(--vds-space-2)]">
-            <Batches
-              key={result.id}
-              projectId={project!.id}
-              runs={runs}
-              sessionId={sessionId}
-              renderLabel={(run) => <RunLabel run={run} />}
-            />
-          </div>
+          <Batches key={result.id} projectId={project.id} runs={runs} sessionId={sessionId} />
         </div>
       </OverviewSection>
       {editing && task && (
