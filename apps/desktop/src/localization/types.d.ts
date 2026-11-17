@@ -8187,6 +8187,7 @@ declare module 'i18next' {
         "save": "保存",
         "saving": "保存中…",
         "name": "任务名称",
+        "namePlaceholder": "请输入任务名称",
         "plan": "计划时间",
         "frequency": "执行频率",
         "time": "执行时间",
