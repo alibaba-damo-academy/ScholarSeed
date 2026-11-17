@@ -32,11 +32,13 @@ from service.platform.bridge import (
     PLAN_COMPLETE_ACTION,
     SEARCH_RUN_GUIDANCE,
     SERVICE_PLAN_TOOL_NAME,
+    BridgeOperation,
     ContractDescribe,
     PlanAction,
     PlanRead,
     PlanStructure,
 )
+from service.platform.memory import MEMORY_NATIVE_OPERATIONS, MEMORY_REQUESTS, MEMORY_ROUTE_PREFIX
 from service.platform.vocabulary import (
     BRIDGE_MAX_RESPONSE_BYTES,
     BRIDGE_SESSION_HEADER,
@@ -235,10 +237,32 @@ SERVICE_PLAN_TOOL = RuntimeServiceTool(
     ),
     input_schema=plan_tool_schema(),
 )
+MEMORY_TOOL_DESCRIPTIONS = {
+    "search_memory": 'Retrieve only missing history about the work requested now. Search the enabled global and project libraries together. Search with keywords, or query="" to browse. Optional dimensions narrow the search. Results provide previews and refs for read_memory; preview_truncated means more text exists. Only empty-query browsing supports offset; continue with next_offset.',
+    "read_memory": "Expand selected overview or search refs into full generated summaries in memories. g and p prefixes identify global and project records. Keep the exact returned refs when continuing. An overview ref expands every supporting entry; search for individual entries when only part is needed. These records and their links establish provenance, not truth or user approval. user_evidence may already supply complete user statements needed by the current answer; do not continue into assistant explanations merely to obtain a stronger conclusion. It contains only user messages linked on this page, not complete history. To inspect intermediate extraction, pass support_memory_ids as refs; their text appears in extracted_memories. evidence_page.links groups refs and source_ids by support_memory_id. Use read_source only for a necessary original detail missing here, including omitted_source_ids. To continue evidence, keep refs and map next_offset to evidence_offset, next_source_offset to evidence_source_offset and next_evidence_only to evidence_only when present. Later pages omit text. Evidence order is storage order, not fact chronology. Responses are size-limited; request fewer refs or smaller pages when needed.",
+    "read_source": "Recover exact archived messages only when the current answer needs original wording or missing historical detail. Use source_ids returned by read_memory. Each role identifies who said the text: a user message supports what the user reported or decided; an assistant explanation or artifact shows what the assistant supplied, not independent experimental verification or user approval. Preserve conditions and uncertainty; original wording is not a guarantee of correctness. Offset and limit count Unicode characters within each message; use its next_offset to continue. Use fewer source_ids or a smaller limit if the response exceeds the size limit.",
+}
+MEMORY_SERVICE_TOOLS = tuple(
+    RuntimeServiceTool(
+        name=name,
+        description=MEMORY_TOOL_DESCRIPTIONS[name],
+        input_schema=MEMORY_REQUESTS[operation].model_json_schema(),
+    )
+    for name, operation in MEMORY_NATIVE_OPERATIONS.items()
+)
+MEMORY_TOOL_OPERATIONS = {
+    name: BridgeOperation(
+        MEMORY_REQUESTS[operation],
+        MEMORY_ROUTE_PREFIX + operation,
+        requires_turn_context=True,
+    )
+    for name, operation in MEMORY_NATIVE_OPERATIONS.items()
+}
 SESSION_SERVICE_TOOLS = (SERVICE_BRIDGE_TOOL, SERVICE_PLAN_TOOL)
 SERVICE_TOOL_CAPABILITIES = {
     SERVICE_BRIDGE_TOOL_NAME: None,
     SERVICE_PLAN_TOOL_NAME: PLAN_CAPABILITY,
+    **{name: None for name in MEMORY_NATIVE_OPERATIONS},
 }
 
 
@@ -257,6 +281,12 @@ async def execute_service_tool(
         return {"ok": False, "error": "bridge_access_denied"}
     if not isinstance(arguments, Mapping):
         return {"ok": False, "error": "bridge_invalid_parameters"}
+    if tool_name in MEMORY_NATIVE_OPERATIONS:
+        arguments = {
+            "capability": "memory",
+            "operation": MEMORY_NATIVE_OPERATIONS[tool_name],
+            "request": dict(arguments),
+        }
     capability_override = SERVICE_TOOL_CAPABILITIES[tool_name]
     legacy_plan = (
         tool_name == SERVICE_PLAN_TOOL_NAME
@@ -302,7 +332,11 @@ async def execute_service_tool(
     operation = arguments.get("operation")
     if not isinstance(capability, str) or not isinstance(operation, str):
         return {"ok": False, "error": "bridge_invalid_parameters"}
-    entry = BRIDGE_REQUESTS.get((capability, operation))
+    entry = (
+        MEMORY_TOOL_OPERATIONS[tool_name]
+        if tool_name in MEMORY_TOOL_OPERATIONS
+        else BRIDGE_REQUESTS.get((capability, operation))
+    )
     if entry is None:
         return operation_choices(capability)
     request_type, route = entry.request_type, entry.route
@@ -363,7 +397,16 @@ async def execute_service_tool(
             "contract_version": describe_contract(capability, operation).get("contract_version"),
             "next_action": BRIDGE_VALIDATION_ACTION,
         }
-        if capability_override is not None:
+        if tool_name in MEMORY_TOOL_OPERATIONS:
+            result.pop("describe")
+            result.pop("contract_version")
+            result["tool_schema"] = request_type.model_json_schema()
+            result["next_action"] = (
+                "Correct the memory tool arguments using tool_schema and validation_errors."
+            )
+            for item in result["validation_errors"]:
+                item["path"] = item["path"][1:]
+        elif capability_override is not None:
             result.pop("describe")
             result.pop("contract_version")
             if legacy_plan:

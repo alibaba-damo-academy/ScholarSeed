@@ -26,7 +26,9 @@ def global_home() -> Path:
 
 
 # Permanent OS-account namespace, never derived from relocatable product data.
-COORDINATION_DIRNAME = REGISTRY_DIRECTORY if sys.platform in {"darwin", "win32"} else LEGACY_DIRECTORY
+COORDINATION_DIRNAME = (
+    REGISTRY_DIRECTORY if sys.platform in {"darwin", "win32"} else LEGACY_DIRECTORY
+)
 
 
 def legacy_coordination_root() -> Path:
@@ -124,6 +126,16 @@ AUTH_FILE: Path = SCHOLARSEED_HOME / "auth.json"
 CREDENTIALS_FILE: Path = SCHOLARSEED_HOME / "credentials.json"
 USER_MEMORY_CONFIG_FILE: Path = SCHOLARSEED_HOME / "memory.yaml"
 USER_MEMORY_DIR: Path = SCHOLARSEED_HOME / "memory"
+SERVICE_MEMORY_DATABASE: Path = SERVICE_DIR / "personalization.sqlite3"
+MEMORY_OVERVIEW_SUFFIX = ".overviews"
+
+
+def memory_overview_directory(database: Path) -> Path:
+    """Derived Markdown cache beside the memory database supplied by composition."""
+    return database.with_suffix(MEMORY_OVERVIEW_SUFFIX)
+
+
+SERVICE_MEMORY_OVERVIEWS: Path = memory_overview_directory(SERVICE_MEMORY_DATABASE)
 SERVICE_SKILLS_DIR: Path = SCHOLARSEED_HOME / "skills"
 SERVICE_BUNDLED_SKILLS_DIR: Path = Path(__file__).resolve().parent / "capabilities" / "skills"
 SERVICE_BUNDLED_UI: Path = Path(__file__).resolve().parent / "capabilities" / "ui.zip"
@@ -141,6 +153,7 @@ SERVICE_DATABASES: tuple[Path, ...] = (
     SERVICE_COMPONENTS_DATABASE,
     TRANSLATION_DB,
     MODEL_CREDENTIALS_DB,
+    SERVICE_MEMORY_DATABASE,
     SERVICE_LITERATURE_DATABASE,
     SERVICE_ACTIONS_DB,
     SESSION_CATALOG_DB,
@@ -183,6 +196,7 @@ def service_deny_read_roots() -> tuple[Path, ...]:
         RESOURCE_SEARCH_PROFILES_DIR,
         SESSION_BODIES_DIR,
         SESSION_BLOCKS_DIR,
+        SERVICE_MEMORY_OVERVIEWS,
     ]
     for database in sorted(databases):
         roots.append(database)
@@ -319,6 +333,9 @@ __all__ = [
     "CREDENTIALS_FILE",
     "USER_MEMORY_CONFIG_FILE",
     "USER_MEMORY_DIR",
+    "SERVICE_MEMORY_DATABASE",
+    "SERVICE_MEMORY_OVERVIEWS",
+    "memory_overview_directory",
     "SERVICE_SKILLS_DIR",
     "SERVICE_BUNDLED_SKILLS_DIR",
     "SERVICE_BUNDLED_UI",

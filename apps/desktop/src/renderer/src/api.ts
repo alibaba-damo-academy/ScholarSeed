@@ -681,6 +681,7 @@ export async function getSessionContinuation(
 }
 
 export interface SessionOpenOptions {
+  memory?: { global_enabled: boolean; project_enabled: boolean }
   projectPath?: string | null
   resumeSessionId?: string
   forkSessionId?: string
@@ -703,6 +704,7 @@ export function buildSessionOpenRequest(opts: SessionOpenOptions = {}): Record<s
   if (opts.resumeSessionId) request.resume_session_id = opts.resumeSessionId
   if (opts.forkSessionId) request.fork_session_id = opts.forkSessionId
   if (opts.forkTurnId) request.fork_turn_id = opts.forkTurnId
+  if (opts.memory && !opts.resumeSessionId && !opts.forkSessionId) request.memory = opts.memory
   if (opts.requireNativeFork) request.require_native_fork = true
   if (opts.modelId) request.model_id = opts.modelId
   if (opts.prepareRuntime) {

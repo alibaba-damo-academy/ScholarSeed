@@ -215,6 +215,15 @@ from service.literature.service.selected import PROVIDED_ONLY, SelectedSources
 from service.literature.service.selected import read_request as selected_request
 from service.literature.service.status import ResultStatusService
 from service.literature.service.taxonomy import LiteratureTaxonomyService
+from service.memory.api.bridge import register_memory_bridge
+from service.memory.api.routes import register_memory_routes
+from service.memory.domain.model import MemoryConfig
+from service.memory.persistence.bindings import MemoryBindings, MemoryBindingSchema
+from service.memory.persistence.schema import MemorySchema
+from service.memory.persistence.store import MemoryStore
+from service.memory.service.binding import SessionMemory
+from service.memory.service.client import REQUEST_LIMIT_ENV, JSONModelClient, request_limit
+from service.memory.service.reading import MemoryLibrary
 from service.paths import (
     AUTH_FILE,
     CONFIG_PATH,
@@ -231,6 +240,7 @@ from service.paths import (
     SERVICE_COMPONENTS_DATABASE,
     SERVICE_DIR,
     SERVICE_LITERATURE_DATABASE,
+    SERVICE_MEMORY_DATABASE,
     SERVICE_PROJECTS_FILE,
     SESSION_CATALOG_DB,
     SESSION_RUNTIME_DIR,
@@ -282,6 +292,11 @@ from service.platform.domains import (
 from service.platform.excerpts import ExcerptSourceKind
 from service.platform.guardian import from_environment as native_guardian
 from service.platform.local import local_listener
+from service.platform.memory import (
+    MEMORY_CREDENTIAL_ENV,
+    MEMORY_ENDPOINT_ENV,
+    MEMORY_MODEL_ENV,
+)
 from service.platform.notifications import ChangeHub
 from service.platform.reclamation import reclaim_coordination
 from service.platform.records import RecordOwner
@@ -785,6 +800,8 @@ class StartupSources:
     project_directories: tuple[str, ...] = ()
     isolated_projects: bool = False
     projects_deferred: bool = False
+    memory: MemorySchema | None = None
+    memory_bindings: MemoryBindingSchema | None = None
 
     @property
     def root_roles(self) -> dict[str, DirectoryRole]:
@@ -968,6 +985,8 @@ def _inspect_startup_sources(
             imports = ImportJobStore.inspect_schema(RESOURCE_IMPORTS_DB)
             handoff = HandoffClaimStore.inspect_schema(DESKTOP_HANDOFF_DB)
             credentials = ModelCredentialStore.inspect_schema(MODEL_CREDENTIALS_DB)
+            memory = MemoryStore.inspect_schema(SERVICE_MEMORY_DATABASE)
+            memory_bindings = MemoryBindings.inspect_schema(SERVICE_MEMORY_DATABASE)
             literature = inspect_literature_startup(SERVICE_LITERATURE_DATABASE)
     with startup_phase("source.provider_storage"):
         provider_inventory = runtime_discovery.inspect_storage(domains)
@@ -1167,6 +1186,8 @@ def _inspect_startup_sources(
         trace_sources.projection,
         trace_sources.formats,
         trace_sources.history,
+        memory=memory,
+        memory_bindings=memory_bindings,
         provider_storage=provider_storage,
         provider_sources=provider_inventory.sources,
         unavailable_projects=unavailable_projects,
@@ -1500,6 +1521,24 @@ def _startup_sqlite_owners(
                     ModelCredentialStore.inspect_connection,
                     ModelCredentialStore.initialize_schema,
                     ModelCredentialStore.inspect_rows,
+                ),
+            ),
+        ),
+        (
+            SERVICE_MEMORY_DATABASE,
+            "memory",
+            (
+                SchemaOwner(
+                    "memory-records",
+                    MemoryStore.inspect_connection,
+                    MemoryStore.initialize_schema,
+                    MemoryStore.inspect_rows,
+                ),
+                SchemaOwner(
+                    "memory-bindings",
+                    MemoryBindings.inspect_connection,
+                    MemoryBindings.initialize_schema,
+                    MemoryBindings.inspect_rows,
                 ),
             ),
         ),
@@ -2203,6 +2242,10 @@ def startup_storage_needs_write(snapshot: StartupSources) -> bool:
         return True
     if snapshot.session_journal is not None and snapshot.session_journal.needs_write:
         return True
+    if (snapshot.memory is not None and snapshot.memory.needs_write) or (
+        snapshot.memory_bindings is not None and snapshot.memory_bindings.needs_write
+    ):
+        return True
     if snapshot.pending_legacy_seeds or snapshot.catalog.has_receipts:
         return True
     if snapshot.config_seed is not None:
@@ -2418,6 +2461,12 @@ def initialize_startup_storage(
         HandoffClaimStore(DESKTOP_HANDOFF_DB).ensure_schema()
     if snapshot.credentials.needs_write:
         ModelCredentialStore(MODEL_CREDENTIALS_DB).ensure_schema()
+    if (snapshot.memory is not None and snapshot.memory.needs_write) or (
+        snapshot.memory_bindings is not None and snapshot.memory_bindings.needs_write
+    ):
+        with transaction(SERVICE_MEMORY_DATABASE, immediate=True, private=True) as connection:
+            MemoryStore.initialize_schema(connection)
+            MemoryBindings.initialize_schema(connection)
     if snapshot.literature.cutover:
         cutover_pdf_records(SERVICE_LITERATURE_DATABASE, ())
     if snapshot.literature.needs_write:
@@ -3830,6 +3879,66 @@ def _compose_app(
         notifications=changes,
         runtime_descriptors=runtime_descriptors,
     )
+    memory_store = MemoryStore(SERVICE_MEMORY_DATABASE, initialize=False)
+    memory_bindings = MemoryBindings(SERVICE_MEMORY_DATABASE)
+    memory_limiter = asyncio.Semaphore(request_limit(os.environ.get(REQUEST_LIMIT_ENV)))
+    memory_endpoint = os.environ.get(MEMORY_ENDPOINT_ENV, "").strip()
+    memory_model = os.environ.get(MEMORY_MODEL_ENV, "").strip()
+    memory_client = (
+        JSONModelClient(
+            memory_endpoint,
+            lambda: os.environ.get(MEMORY_CREDENTIAL_ENV, ""),
+            limiter=memory_limiter,
+            extraction_model=memory_model,
+            maintenance_model=memory_model,
+        )
+        if memory_endpoint and memory_model and os.environ.get(MEMORY_CREDENTIAL_ENV)
+        else None
+    )
+    memory_service = MemoryLibrary(memory_store, memory_client, MemoryConfig())
+
+    def memory_project_for_session(session_id: str, owner: str) -> str | None:
+        try:
+            path = app.state.session_service.memory_project_path(session_id, owner)
+        except ValueError as error:
+            raise ValueError("memory_project_required") from error
+        if path is None:
+            return None
+        project = content.project_for_path(str(path))
+        if project is None or not project.available or Path(project.root).resolve() != path:
+            raise ValueError("memory_project_required")
+        return project.id
+
+    def authorize_memory_project(project_id: str, owner: str) -> str:
+        try:
+            project = content.project(project_id)
+        except ContentError as error:
+            raise ValueError("memory_project_required") from error
+        if project.id != project_id or not project.available:
+            raise ValueError("memory_project_required")
+        app.state.session_service.require_memory_project(Path(project.root).resolve(), owner)
+        return project.id
+
+    session_memory = SessionMemory(memory_service, memory_bindings, memory_project_for_session)
+    app.state.memory_service = memory_service
+    app.state.session_memory = session_memory
+    app.state.session_service.bind_memory(session_memory.bind)
+    app.state.runtime_service.bind_memory(
+        session_memory.instructions, session_memory.refresh, session_memory.revision
+    )
+    app.state.memory_imports = register_memory_routes(
+        app,
+        memory_service,
+        memory_bindings,
+        activities=activities,
+        sessions=app.state.session_service,
+        events=app.state.event_service,
+        memory=session_memory,
+        authorize_project=authorize_memory_project,
+    )
+    memory_router = register_memory_bridge(
+        app, app.state.session_service, session_memory, activities=activities
+    )
     app.state.workbench_admission = admission
     app.state.browser_host_client = browser_host_client
     app.state.product_features = features
@@ -4322,6 +4431,7 @@ def _compose_app(
     if local_bridge_root is not None:
         bridge_router = APIRouter()
         bridge_router.include_router(history_router)
+        bridge_router.include_router(memory_router)
         bridge_router.include_router(mcp_router)
         bridge_router.include_router(artifact_router)
         bridge_router.include_router(skill_router)

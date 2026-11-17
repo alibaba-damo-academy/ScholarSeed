@@ -2047,6 +2047,10 @@ export function Composer({
         modelId: exactDraftModelId || state.model || undefined,
         reasoningEffort: selectedEffort,
         permissionMode: openingPermissionMode,
+        memory: {
+          global_enabled: state.draftGlobalMemoryEnabled,
+          project_enabled: Boolean(projectPath && state.draftProjectMemoryEnabled),
+        },
         prepareRuntime: true,
         serviceInstanceId: preparationInstanceId,
         signal: preparationController?.signal,

@@ -1,0 +1,275 @@
+"""Regression checks for single-call, independently scoped memory generation."""
+
+import asyncio
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from service.memory.api.routes import SessionMemoryJobs
+from service.memory.domain import model
+from service.memory.persistence.bindings import MemoryBindings
+from service.memory.persistence.library import LibraryAdministration
+from service.memory.persistence.store import GENERATION_USAGE_TRACKING, MemoryStore
+from service.memory.service.binding import SessionMemory
+from service.memory.service.generation import partition_snapshot
+from service.memory.service.reading import MemoryLibrary
+from service.platform.memory import MemoryBindingRequest
+
+
+class ScopedModel:
+    def __init__(self):
+        self.extractions = 0
+        self.fail_project_once = False
+
+    async def complete(self, system, payload, schema, purpose):
+        if purpose != "extraction":
+            if (
+                self.fail_project_once
+                and purpose == "maintenance"
+                and payload["dimension"] == "research_question"
+            ):
+                self.fail_project_once = False
+                raise ValueError("simulated interruption")
+            if purpose == "maintenance":
+                items = payload["existing_memories"]
+                for entry in payload["new_memories"]:
+                    target = next(
+                        (item for item in items if item["memory"] == entry["memory"]), None
+                    )
+                    if target is None:
+                        target = {
+                            "id": "new",
+                            "dimension": payload["dimension"],
+                            "memory": entry["memory"],
+                            "support_memory_ids": [],
+                        }
+                        items.append(target)
+                    target["support_memory_ids"].append(entry["id"])
+                return {"output": {"items": items}}
+            work = {dim: [] for dim in model.DIMENSIONS}
+            work.update(title=None, title_support_ids=[])
+            for entry in payload["entries"]:
+                work[entry["dimension"]].append(
+                    {
+                        "primary_record_id": entry["id"],
+                        "support_record_ids": [],
+                        "summary": entry["memory"],
+                    }
+                )
+            return {"output": {"store_revision": payload["store_revision"], "works": [work]}}
+        self.extractions += 1
+        message = payload["messages"][0]
+        background, research = message["text"].split(" | ")
+
+        def fact(dimension, text):
+            return {
+                "id": dimension,
+                "dimension": dimension,
+                "primary_evidence": [{"source_id": message["id"], "quote": text}],
+                "context_source_ids": [],
+                "scope": None,
+                "what": text,
+                "temporal_expression": None,
+            }
+
+        return {
+            "output": {
+                "user": [fact("personal_context", background), fact("research_question", research)],
+                "assistant": [],
+            }
+        }
+
+
+class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.path = Path(temporary.name) / "memory.sqlite3"
+        self.store = MemoryStore(self.path)
+        self.bindings = MemoryBindings(self.path)
+        self.bindings.initialize()
+        self.model = ScopedModel()
+        self.service = MemoryLibrary(self.store, self.model)
+        self.owner = "researcher"
+        self.a = "project-v3:A"
+        self.b = "project-v3:B"
+
+    def snapshot(self, project):
+        return {
+            "id": f"session-{project}",
+            "messages": [
+                {
+                    "id": "u1",
+                    "role": "user",
+                    "text": f"I study acoustics. | Evaluate {project}-private baseline.",
+                },
+            ],
+        }
+
+    async def test_projects_share_background_with_full_sources_and_generate_once_per_snapshot(self):
+        await asyncio.gather(
+            *(
+                self.service.ingest(self.owner, ns, self.snapshot(label))
+                for ns, label in ((self.a, "A"), (self.b, "B"))
+            )
+        )
+        self.assertEqual(self.model.extractions, 2)
+        for target, expected, hidden in (
+            ("global", "acoustics", "private"),
+            (self.a, "A-private", "B-private"),
+            (self.b, "B-private", "A-private"),
+        ):
+            rows = self.store.consolidated(self.owner, target)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["dimension"] == "personal_context", target == "global")
+            document = self.store.overview_document(
+                self.owner, target, self.store.revision(self.owner, target)
+            )
+            self.assertEqual(Path(document["path"]).name, "MEMORY.md")
+            self.assertIn(expected, document["text"])
+            self.assertNotIn(hidden, document["text"])
+            self.assertIn("(g1)" if target == "global" else "(p1)", document["text"])
+            sources = self.store.sources(self.owner, target)
+            if target != "global":
+                self.assertTrue(all(hidden not in row["text"] for row in sources))
+            else:
+                self.assertEqual(
+                    {s["text"] for s in sources},
+                    {self.snapshot(k)["messages"][0]["text"] for k in ("A", "B")},
+                )
+            self.assertTrue(all(expected in row["text"] for row in sources))
+            if target != "global":
+                self.assertTrue(all("acoustics" in row["text"] for row in sources))
+        global_rev = self.store.revision(self.owner, "global")
+        await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+        self.assertEqual(self.model.extractions, 2)
+        self.assertEqual(self.store.revision(self.owner, "global"), global_rev)
+        current = self.store.overview_document(self.owner, "global", global_rev)
+        old = self.store.overview_document(self.owner, "global", 1)
+        self.assertNotEqual(old["path"], current["path"])
+        self.assertEqual(Path(current["path"]).read_text(), current["text"])
+        LibraryAdministration(self.path).clear(self.owner, self.a)
+        self.assertTrue(Path(current["path"]).exists())
+        await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+        self.assertEqual(self.store.revision(self.owner, "global"), global_rev)
+
+    async def test_retry_resumes_from_successful_scope_and_cached_extraction(self):
+        self.model.fail_project_once = True
+        with self.assertRaises(Exception):
+            await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+        self.assertEqual(1, self.store.revision(self.owner, "global"))
+        self.assertEqual(0, self.store.revision(self.owner, self.a))
+        result = await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+        self.assertEqual(1, self.model.extractions)
+        self.assertEqual(result["scope_revisions"], {"global": 1, "project": 1})
+
+    def test_project_reads_original_message_independently_of_extraction_quotes(self):
+        snap = self.snapshot("A")
+        records = [
+            {"id": "user_background", "dimension": "personal_context", "source_ids": ["u1"]},
+            {"id": "user_task", "dimension": "research_question", "source_ids": ["u1"]},
+        ]
+
+        partitions = partition_snapshot(snap, records)
+        for scope in ("global", "project"):
+            self.assertEqual(partitions[scope]["records"][0]["source_ids"], ["u1"])
+            self.assertEqual(partitions[scope]["snapshot"]["messages"], snap["messages"])
+
+    async def test_restart_after_extraction_receipt_precedes_checkpoint(self):
+        with patch.object(
+            self.store, "save_scoped_extraction", side_effect=RuntimeError("interrupted")
+        ):
+            with self.assertRaisesRegex(RuntimeError, "interrupted"):
+                await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+        result = await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+        self.assertEqual(result["scope_revisions"], {"global": 1, "project": 1})
+        self.assertEqual(self.model.extractions, 1)
+
+    async def test_job_status_and_token_counts_cover_both_scopes(self):
+
+        jobs = SessionMemoryJobs(self.service, self.bindings, None)
+        job = self.bindings.create_job(
+            self.owner,
+            self.a,
+            {
+                "session_id": "metric-test",
+                "usage_call_ids": [],
+                "usage_tracking": GENERATION_USAGE_TRACKING,
+            },
+        )
+        self.bindings.update_job(job, "running")
+        phases = [
+            (self.a, "extraction", "extraction"),
+            ("global", "maintenance", "consolidation"),
+            ("global", "overview", "overview"),
+            (self.a, "maintenance", "consolidation"),
+            (self.a, "overview", "overview"),
+        ]
+        for ns, purpose, expected in phases:
+            call = self.store.start_call(
+                self.owner, ns, "batch", purpose, {}, generation_job_id=job
+            )
+            self.assertEqual(jobs.latest(self.owner, self.a, "metric-test")["stage"], expected)
+            self.store.finish_call(call, {"usage": {"input_tokens": 12, "output_tokens": 3}})
+        self.bindings.update_job(job, "completed")
+        metrics = jobs.latest(self.owner, self.a, "metric-test")["metrics"]
+        self.assertEqual(
+            (metrics["input_tokens"], metrics["output_tokens"], metrics["model_calls"]), (60, 15, 5)
+        )
+        self.assertGreaterEqual(metrics["elapsed_seconds"], 0)
+        self.assertTrue(metrics["usage_complete"])
+
+    async def test_switches_filter_maintenance_after_shared_extraction(self):
+        await self.service.ingest(
+            self.owner, self.a, self.snapshot("A"), maintenance_scopes=("project",)
+        )
+        self.assertEqual(0, self.store.revision(self.owner, "global"))
+        self.assertEqual(1, self.store.revision(self.owner, self.a))
+        await self.service.ingest(
+            self.owner, self.a, self.snapshot("A"), maintenance_scopes=("global",)
+        )
+        self.assertEqual(self.model.extractions, 1)
+        self.assertEqual(1, self.store.revision(self.owner, "global"))
+        self.assertEqual(1, self.store.revision(self.owner, self.a))
+
+    async def test_injection_search_and_readback_follow_the_same_switches(self):
+        await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+        await self.service.ingest(self.owner, self.b, self.snapshot("B"))
+        agent = SessionMemory(self.service, self.bindings, project_for_session=lambda *_: "A")
+        for global_on, project_on in ((False, False), (True, False), (False, True), (True, True)):
+            agent.set_switches(
+                "session",
+                self.owner,
+                MemoryBindingRequest(global_enabled=global_on, project_enabled=project_on),
+            )
+            instructions = agent.instructions("session")
+            self.assertEqual("acoustics" in instructions, global_on)
+            self.assertEqual("A-private" in instructions, project_on)
+            self.assertNotIn("B-private", instructions)
+            search = agent.query("session", "round", "search", {"query": ""})
+            previews = [r["preview"] for r in search.get("results", [])]
+            self.assertEqual(any("acoustics" in p for p in previews), global_on)
+            self.assertEqual(any("A-private" in p for p in previews), project_on)
+            self.assertFalse(any("B-private" in p for p in previews))
+            if not (project_on or global_on):
+                continue
+            for enabled, ref in ((global_on, "g1"), (project_on, "p1")):
+                if enabled:
+                    page = agent.query(
+                        "session", "read-" + str((global_on, project_on)), "read", {"refs": [ref]}
+                    )
+                    result = agent.query(
+                        "session",
+                        "source-" + str((global_on, project_on)),
+                        "source",
+                        {"source_ids": [page["source_ids"][0]]},
+                    )
+                    self.assertIn("study acoustics", result["sources"][0]["text"])
+                else:
+                    with self.assertRaisesRegex(ValueError, "scope_unavailable"):
+                        agent.query("session", "turn", "read", {"refs": [ref]})
+
+
+if __name__ == "__main__":
+    unittest.main()
