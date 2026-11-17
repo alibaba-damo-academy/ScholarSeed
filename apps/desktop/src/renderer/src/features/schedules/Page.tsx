@@ -419,11 +419,16 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
             )}
           </div>
           {failed && (
-            <Alert tone="error" description={t('loadFailed')}>
-              <Button variant="secondary" onClick={() => void refresh()}>
-                {t('retry')}
-              </Button>
-            </Alert>
+            <Alert
+              tone="error"
+              layout="stacked"
+              description={t('loadFailed')}
+              action={
+                <Button size="sm" variant="outline" onClick={() => void refresh()}>
+                  {t('retry')}
+                </Button>
+              }
+            />
           )}
           {error && <Alert tone="error" description={t('actionFailed')} />}
           {!snapshot && !failed ? (
