@@ -25,6 +25,7 @@ from service.platform.memory import (
 logger = logging.getLogger(__name__)
 
 MEMORY_CONTEXT_NOTICE = (
+    "## Memory\n\n"
     "Below is a memory overview. Some information may be outdated."
     "\n\n"
     "The Markdown overview is organized by dimension. A task heading applies to every bullet beneath "
