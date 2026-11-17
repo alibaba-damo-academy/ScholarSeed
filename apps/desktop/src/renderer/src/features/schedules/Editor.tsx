@@ -90,7 +90,7 @@ export function Editor({
   const original = useRef(value)
   const dirty = JSON.stringify(value) !== JSON.stringify(original.current)
   const close = (): void => {
-    if (!pending.current) {
+    if (!pending.current && !discard) {
       if (dirty) setDiscard(true)
       else onClose()
     }
@@ -126,11 +126,12 @@ export function Editor({
           if (!open) close()
         }}
       >
-        <DialogContent aria-describedby={undefined} data-testid="schedule-editor">
+        <DialogContent aria-describedby={undefined} data-testid="schedule-editor" inert={discard}>
           <DialogHeader>
             <DialogTitle>{t(editing ? 'edit' : 'create')}</DialogTitle>
           </DialogHeader>
           <Form
+            key={discard ? 'confirming-discard' : 'editing'}
             className="grid gap-[var(--vds-space-5)]"
             onSubmit={(event) => {
               event.preventDefault()
@@ -142,6 +143,7 @@ export function Editor({
               <Input
                 autoFocus
                 id={`${id}-name`}
+                placeholder={t('namePlaceholder')}
                 value={value.name}
                 onChange={(event) => update({ name: event.target.value })}
                 required
@@ -276,7 +278,10 @@ export function Editor({
         </DialogContent>
       </Dialog>
       <AlertDialog open={discard} onOpenChange={setDiscard}>
-        <AlertDialogContent>
+        <AlertDialogContent
+          className="!z-[var(--vds-z-dialog-nested)]"
+          overlayClassName="!z-[var(--vds-z-dialog-nested-overlay)]"
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>{t('discardTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{t('discardDescription')}</AlertDialogDescription>
