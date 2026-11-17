@@ -3,13 +3,14 @@ import { useTranslation } from 'react-i18next'
 import {
   AlarmClock,
   ChevronDown,
-  Clock,
   Ellipsis,
   History,
   MessageCircle,
   Pencil,
   Play,
   Plus,
+  Search,
+  Timer,
   Trash2,
 } from 'lucide-react'
 import {
@@ -88,14 +89,14 @@ import {
   type ScheduleSnapshot,
 } from './model'
 
-const GRID = 'grid grid-cols-1 gap-[var(--vds-space-4)] @[640px]:grid-cols-2 @[1000px]:grid-cols-3'
+const GRID = 'grid grid-cols-1 gap-[var(--vds-space-4)] @[480px]:grid-cols-2 @[640px]:grid-cols-3'
 const MUTED = 'text-[var(--vds-text-secondary)]'
 const CARD_TITLE =
   'text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]'
 const CARD_DESCRIPTION =
-  'text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]'
-const CARD_METADATA =
   'text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
+const CARD_METADATA =
+  'text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
 const METADATA_ICON = 'size-[var(--vds-icon-8)] shrink-0'
 const STATUS_COLOR = {
   running: 'text-[var(--vds-brand-text-primary)]',
@@ -318,7 +319,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
             }
             onChoose={create}
           />
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
+          <div className="mt-[var(--vds-space-4)] flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
             <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
               <TabsList aria-label={t('sections')}>
                 <TabsTrigger value="tasks">{t('myTasks')}</TabsTrigger>
@@ -326,13 +327,19 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
               </TabsList>
             </Tabs>
             {tab === 'tasks' ? (
-              <Input
-                aria-label={t('search')}
-                placeholder={t('search')}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                className="!w-auto"
-              />
+              <div className="relative min-w-0 max-w-full">
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute start-[var(--vds-space-3)] top-1/2 size-[var(--vds-icon-7)] -translate-y-1/2 text-[var(--vds-text-tertiary)]"
+                />
+                <Input
+                  aria-label={t('search')}
+                  placeholder={t('search')}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  className="!w-auto max-w-full !ps-[var(--vds-space-8)] !text-[length:var(--vds-font-body-lv1)]"
+                />
+              </div>
             ) : (
               <div className="flex min-w-0 max-w-full flex-wrap gap-[var(--vds-space-3)]">
                 <Select value={taskFilter} onValueChange={setTaskFilter}>
@@ -395,7 +402,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                       key={task.id}
                       padding="none"
                       data-testid="schedule-card"
-                      className="group/schedule self-start cursor-pointer overflow-hidden !bg-transparent !shadow-none"
+                      className="group/schedule min-w-0 cursor-pointer overflow-hidden !rounded-[var(--vds-radius-6)] !bg-transparent !shadow-none hover:!bg-[var(--vds-other-overlay-1)]"
                       onClick={(event) => {
                         if (
                           !(event.target instanceof Element) ||
@@ -405,12 +412,12 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                         openTask(task)
                       }}
                     >
-                      <div className="flex h-[132px] flex-col gap-[var(--vds-space-2)] py-[var(--vds-space-3)]">
-                        <div className="flex items-start justify-between gap-[var(--vds-space-2)] px-[var(--vds-space-4)]">
+                      <div className="flex h-full flex-col gap-[var(--vds-space-2)] py-[var(--vds-space-3)]">
+                        <div className="flex items-center justify-between gap-[var(--vds-space-2)] px-[var(--vds-space-4)]">
                           <Button
                             aria-label={task.name}
                             variant="ghost"
-                            className="!h-auto min-w-0 !justify-start !whitespace-nowrap !p-0 !text-start"
+                            className="!h-auto min-w-0 !justify-start !whitespace-nowrap !p-0 !text-start !bg-transparent"
                             disabled={busy !== null}
                             onClick={() => openTask(task)}
                           >
@@ -421,7 +428,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                               <DropdownMenuTrigger asChild>
                                 <IconButton
                                   variant="ghostIcon"
-                                  size="sm"
+                                  size="mini"
                                   label={t('actions')}
                                   icon={<Ellipsis />}
                                   disabled={busy !== null}
@@ -476,19 +483,23 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                           </div>
                         </div>
                         <p
-                          className={`line-clamp-2 break-words px-[var(--vds-space-4)] ${CARD_DESCRIPTION}`}
+                          className={`line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] break-words px-[var(--vds-space-4)] ${CARD_DESCRIPTION}`}
                         >
                           {task.prompt}
                         </p>
                         <div className="mx-[var(--vds-space-4)] mt-auto flex items-center justify-between gap-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-2)]">
                           <Tag
                             size="small"
-                            variant="secondary"
-                            className={`max-w-full ${CARD_METADATA}`}
+                            tone="neutral"
+                            className="min-w-0 !max-w-1/2 shrink-0 !border-transparent !bg-[var(--vds-bg-gray-default-transparent)]"
+                            title={cadence(task)}
                           >
-                            <span className="flex items-center gap-[var(--vds-space-1)]">
-                              <Clock aria-hidden="true" className={METADATA_ICON} />
-                              {cadence(task)}
+                            <span className="flex min-w-0 items-center gap-[var(--vds-space-1)]">
+                              <Timer
+                                aria-hidden="true"
+                                className="size-[length:var(--vds-font-caption)] shrink-0"
+                              />
+                              <span className="truncate">{cadence(task)}</span>
                             </span>
                           </Tag>
                           <p
