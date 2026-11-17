@@ -2,7 +2,7 @@
  * Design System Tokens
  * Token naming: --vds-{category}-{name}
  * Source: MasterGo 设计文件 193719579368871（基础色彩 / 语言色彩 / 字体 / 边角 / 间距 / 图标大小 / 阴影 / 线条）
- * 仅 :root 为设计稿真实值；:root[data-theme="dark"] 为按品牌色推导的暗色映射（设计稿未提供暗色）。
+ * 暗色的文字、线条与图标、功能和链接语义色取自设计稿色板，其余暗色映射沿用现有配置。
  */
 
 @layer base {
@@ -531,13 +531,14 @@
     --vds-skills-gold-tint: #3a3018;
     --vds-skills-danger: #d07a72;
     /* Semantic - Text */
-    --vds-text-primary: #e8e8e8;
+    --vds-text-primary: #f6f6f6;
     --vds-reading-info-value-color: var(--vds-text-primary);
     --vds-answer-annotation-text: var(--vds-text-primary);
-    --vds-text-secondary: #c2c2c2;
-    --vds-text-tertiary: #929292;
-    --vds-text-placeholder: #6d6d6d;
-    --vds-text-disabled: #4c4c4c;
+    --vds-text-secondary: #cacaca;
+    --vds-text-tertiary: #aaaaaa;
+    --vds-text-placeholder: #818181;
+    --vds-text-disabled: #5a5a5a;
+    --vds-text-inverse: #292929;
     --vds-text-highlight: #e0a94a;
 
     /* Semantic - Accent */
@@ -560,12 +561,12 @@
     --vds-bg-page: #1f1f1f;
 
     /* Semantic - Line & Border */
-    --vds-divider-default: #383838;
-    --vds-border-default: #404040;
+    --vds-divider-default: #292929;
+    --vds-border-default: #2e2e2e;
     --vds-border-brand: #2c5545;
-    --vds-icon-outline-muted: #6d6d6d;
-    --vds-icon-fill-default: #929292;
-    --vds-icon-outline-default: #b5b5b5;
+    --vds-icon-outline-muted: #6f6f6f;
+    --vds-icon-fill-default: #818181;
+    --vds-icon-outline-default: #aaaaaa;
 
     /* Semantic - Brand (绿色，暗色推导) */
     /* Derived foreground pairs preserve the existing dark brand backgrounds. */
@@ -584,70 +585,70 @@
     --vds-brand-text-placeholder: #74a994;
 
     /* Semantic - Success */
-    --vds-success-bg-default: #45a454;
-    --vds-success-bg-hover: #33813f;
-    --vds-success-bg-active: #1d642c;
-    --vds-success-bg-disabled: #1a3d1d;
-    --vds-success-light-bg-default: #0d2e12;
-    --vds-success-light-bg-hover: #1a3d1d;
-    --vds-success-light-bg-active: #2a5c2a;
-    --vds-success-light-border: #2a5c2a;
-    --vds-success-text-primary: #66c071;
-    --vds-success-text-placeholder: #45a454;
+    --vds-success-bg-default: #4e9266;
+    --vds-success-bg-hover: #67a67c;
+    --vds-success-bg-active: #88ba9a;
+    --vds-success-bg-disabled: #1f442d;
+    --vds-success-light-bg-default: #15211b;
+    --vds-success-light-bg-hover: #172c20;
+    --vds-success-light-bg-active: #1f442d;
+    --vds-success-light-border: #1f442d;
+    --vds-success-text-primary: #67a67c;
+    --vds-success-text-placeholder: #2c6242;
 
     /* Semantic - Error */
-    --vds-error-bg-default: #d65350;
-    --vds-error-bg-hover: #b02d2f;
-    --vds-error-bg-active: #8c2723;
-    --vds-error-bg-disabled: #4d1515;
-    --vds-error-light-bg-default: #3d1010;
-    --vds-error-light-bg-hover: #4d1515;
-    --vds-error-light-bg-active: #7a2525;
-    --vds-error-light-border: #7a2525;
-    --vds-error-text-primary: #e87070;
-    --vds-error-text-placeholder: #fe9187;
+    --vds-error-bg-default: #e04a4a;
+    --vds-error-bg-hover: #f25a5a;
+    --vds-error-bg-active: #ff7a7a;
+    --vds-error-bg-disabled: #5a2323;
+    --vds-error-light-bg-default: #2a1414;
+    --vds-error-light-bg-hover: #3a1a1a;
+    --vds-error-light-bg-active: #5a2323;
+    --vds-error-light-border: #5a2323;
+    --vds-error-text-primary: #f25a5a;
+    --vds-error-text-placeholder: #8a2f2f;
 
     /* Semantic - Warning */
-    --vds-warning-bg-default: #e17725;
-    --vds-warning-bg-hover: #d46300;
-    --vds-warning-bg-active: #b95600;
-    --vds-warning-bg-disabled: #3d2200;
-    --vds-warning-light-bg-default: #3d2200;
-    --vds-warning-light-bg-hover: #5b3300;
-    --vds-warning-light-bg-active: #7a4400;
-    --vds-warning-light-border: #7a4400;
-    --vds-warning-text-primary: #f5a851;
-    --vds-warning-text-placeholder: #f29555;
+    --vds-warning-bg-default: #e07b22;
+    --vds-warning-bg-hover: #f59e42;
+    --vds-warning-bg-active: #ffb86b;
+    --vds-warning-bg-disabled: #5a3416;
+    --vds-warning-light-bg-default: #2a1a0f;
+    --vds-warning-light-bg-hover: #3a2312;
+    --vds-warning-light-bg-active: #5a3416;
+    --vds-warning-light-border: #5a3416;
+    --vds-warning-text-primary: #f59e42;
+    --vds-warning-text-placeholder: #8a4a1a;
 
     /* Semantic - Notice */
-    --vds-notice-bg-default: #367abd;
-    --vds-notice-bg-hover: #2365a7;
-    --vds-notice-bg-active: #004e85;
-    --vds-notice-bg-disabled: #0d1a3d;
-    --vds-notice-light-bg-default: #0d1a3d;
-    --vds-notice-light-bg-hover: #13294f;
-    --vds-notice-light-bg-active: #1d3a6e;
-    --vds-notice-light-border: #1d3a6e;
-    --vds-notice-text-primary: #6caff8;
-    --vds-notice-text-placeholder: #6caff8;
+    --vds-notice-bg-default: #4c8ed9;
+    --vds-notice-bg-hover: #5aa0f2;
+    --vds-notice-bg-active: #7fb7ff;
+    --vds-notice-bg-disabled: #1f4a6e;
+    --vds-notice-light-bg-default: #0f2338;
+    --vds-notice-light-bg-hover: #16304a;
+    --vds-notice-light-bg-active: #1f4a6e;
+    --vds-notice-light-border: #1f4a6e;
+    --vds-notice-text-primary: #5aa0f2;
+    --vds-notice-text-placeholder: #2a6696;
 
     /* Semantic - Help */
-    --vds-help-bg-default: #34a1a9;
-    --vds-help-bg-hover: #027e87;
-    --vds-help-bg-active: #00616a;
-    --vds-help-bg-disabled: #002b2e;
-    --vds-help-light-bg-default: #002b2e;
-    --vds-help-light-bg-hover: #01383e;
-    --vds-help-light-bg-active: #104b52;
-    --vds-help-light-border: #104b52;
-    --vds-help-text-primary: #55b8c2;
-    --vds-help-text-placeholder: #34a1a9;
+    --vds-help-bg-default: #3faaaa;
+    --vds-help-bg-hover: #4fd1d1;
+    --vds-help-bg-active: #7fe4e4;
+    --vds-help-bg-disabled: #1f5a5a;
+    --vds-help-light-bg-default: #0f2a2a;
+    --vds-help-light-bg-hover: #163a3a;
+    --vds-help-light-bg-active: #1f5a5a;
+    --vds-help-light-border: #1f5a5a;
+    --vds-help-text-primary: #4fd1d1;
+    --vds-help-text-placeholder: #2a7a7a;
 
     /* Semantic - Link */
-    --vds-link: #6caff8;
-    --vds-link-hover: #4b96e0;
+    --vds-link: #004e85;
+    --vds-link-hover: #2365a7;
     --vds-link-active: #367abd;
-    --vds-link-disabled: #2a4a6e;
+    --vds-link-disabled: #1f3f5b;
 
     /* Overlay */
     --vds-other-balloon: rgba(20, 20, 20, 0.95);
@@ -715,13 +716,14 @@
       --vds-skills-gold: #d4a84a;
       --vds-skills-gold-tint: #3a3018;
       --vds-skills-danger: #d07a72;
-      --vds-text-primary: #e8e8e8;
+      --vds-text-primary: #f6f6f6;
       --vds-reading-info-value-color: var(--vds-text-primary);
       --vds-answer-annotation-text: var(--vds-text-primary);
-      --vds-text-secondary: #c2c2c2;
-      --vds-text-tertiary: #929292;
-      --vds-text-placeholder: #6d6d6d;
-      --vds-text-disabled: #4c4c4c;
+      --vds-text-secondary: #cacaca;
+      --vds-text-tertiary: #aaaaaa;
+      --vds-text-placeholder: #818181;
+      --vds-text-disabled: #5a5a5a;
+      --vds-text-inverse: #292929;
       --vds-text-highlight: #e0a94a;
 
       --vds-accent-bg-default: #e0a94a;
@@ -741,12 +743,12 @@
       --vds-bg-component: #252525;
       --vds-bg-page: #1f1f1f;
 
-      --vds-divider-default: #383838;
-      --vds-border-default: #404040;
+      --vds-divider-default: #292929;
+      --vds-border-default: #2e2e2e;
       --vds-border-brand: #2c5545;
-      --vds-icon-outline-muted: #6d6d6d;
-      --vds-icon-fill-default: #929292;
-      --vds-icon-outline-default: #b5b5b5;
+      --vds-icon-outline-muted: #6f6f6f;
+      --vds-icon-fill-default: #818181;
+      --vds-icon-outline-default: #aaaaaa;
 
       /* Derived foreground pairs preserve the existing dark brand backgrounds. */
       --vds-text-on-brand: var(--vds-brand-10);
@@ -763,65 +765,65 @@
       --vds-brand-text-primary: #9dc4b2;
       --vds-brand-text-placeholder: #74a994;
 
-      --vds-success-bg-default: #45a454;
-      --vds-success-bg-hover: #33813f;
-      --vds-success-bg-active: #1d642c;
-      --vds-success-bg-disabled: #1a3d1d;
-      --vds-success-light-bg-default: #0d2e12;
-      --vds-success-light-bg-hover: #1a3d1d;
-      --vds-success-light-bg-active: #2a5c2a;
-      --vds-success-light-border: #2a5c2a;
-      --vds-success-text-primary: #66c071;
-      --vds-success-text-placeholder: #45a454;
+      --vds-success-bg-default: #4e9266;
+      --vds-success-bg-hover: #67a67c;
+      --vds-success-bg-active: #88ba9a;
+      --vds-success-bg-disabled: #1f442d;
+      --vds-success-light-bg-default: #15211b;
+      --vds-success-light-bg-hover: #172c20;
+      --vds-success-light-bg-active: #1f442d;
+      --vds-success-light-border: #1f442d;
+      --vds-success-text-primary: #67a67c;
+      --vds-success-text-placeholder: #2c6242;
 
-      --vds-error-bg-default: #d65350;
-      --vds-error-bg-hover: #b02d2f;
-      --vds-error-bg-active: #8c2723;
-      --vds-error-bg-disabled: #4d1515;
-      --vds-error-light-bg-default: #3d1010;
-      --vds-error-light-bg-hover: #4d1515;
-      --vds-error-light-bg-active: #7a2525;
-      --vds-error-light-border: #7a2525;
-      --vds-error-text-primary: #e87070;
-      --vds-error-text-placeholder: #fe9187;
+      --vds-error-bg-default: #e04a4a;
+      --vds-error-bg-hover: #f25a5a;
+      --vds-error-bg-active: #ff7a7a;
+      --vds-error-bg-disabled: #5a2323;
+      --vds-error-light-bg-default: #2a1414;
+      --vds-error-light-bg-hover: #3a1a1a;
+      --vds-error-light-bg-active: #5a2323;
+      --vds-error-light-border: #5a2323;
+      --vds-error-text-primary: #f25a5a;
+      --vds-error-text-placeholder: #8a2f2f;
 
-      --vds-warning-bg-default: #e17725;
-      --vds-warning-bg-hover: #d46300;
-      --vds-warning-bg-active: #b95600;
-      --vds-warning-bg-disabled: #3d2200;
-      --vds-warning-light-bg-default: #3d2200;
-      --vds-warning-light-bg-hover: #5b3300;
-      --vds-warning-light-bg-active: #7a4400;
-      --vds-warning-light-border: #7a4400;
-      --vds-warning-text-primary: #f5a851;
-      --vds-warning-text-placeholder: #f29555;
+      --vds-warning-bg-default: #e07b22;
+      --vds-warning-bg-hover: #f59e42;
+      --vds-warning-bg-active: #ffb86b;
+      --vds-warning-bg-disabled: #5a3416;
+      --vds-warning-light-bg-default: #2a1a0f;
+      --vds-warning-light-bg-hover: #3a2312;
+      --vds-warning-light-bg-active: #5a3416;
+      --vds-warning-light-border: #5a3416;
+      --vds-warning-text-primary: #f59e42;
+      --vds-warning-text-placeholder: #8a4a1a;
 
-      --vds-notice-bg-default: #367abd;
-      --vds-notice-bg-hover: #2365a7;
-      --vds-notice-bg-active: #004e85;
-      --vds-notice-bg-disabled: #0d1a3d;
-      --vds-notice-light-bg-default: #0d1a3d;
-      --vds-notice-light-bg-hover: #13294f;
-      --vds-notice-light-bg-active: #1d3a6e;
-      --vds-notice-light-border: #1d3a6e;
-      --vds-notice-text-primary: #6caff8;
-      --vds-notice-text-placeholder: #6caff8;
+      --vds-notice-bg-default: #4c8ed9;
+      --vds-notice-bg-hover: #5aa0f2;
+      --vds-notice-bg-active: #7fb7ff;
+      --vds-notice-bg-disabled: #1f4a6e;
+      --vds-notice-light-bg-default: #0f2338;
+      --vds-notice-light-bg-hover: #16304a;
+      --vds-notice-light-bg-active: #1f4a6e;
+      --vds-notice-light-border: #1f4a6e;
+      --vds-notice-text-primary: #5aa0f2;
+      --vds-notice-text-placeholder: #2a6696;
 
-      --vds-help-bg-default: #34a1a9;
-      --vds-help-bg-hover: #027e87;
-      --vds-help-bg-active: #00616a;
-      --vds-help-bg-disabled: #002b2e;
-      --vds-help-light-bg-default: #002b2e;
-      --vds-help-light-bg-hover: #01383e;
-      --vds-help-light-bg-active: #104b52;
-      --vds-help-light-border: #104b52;
-      --vds-help-text-primary: #55b8c2;
-      --vds-help-text-placeholder: #34a1a9;
+      --vds-help-bg-default: #3faaaa;
+      --vds-help-bg-hover: #4fd1d1;
+      --vds-help-bg-active: #7fe4e4;
+      --vds-help-bg-disabled: #1f5a5a;
+      --vds-help-light-bg-default: #0f2a2a;
+      --vds-help-light-bg-hover: #163a3a;
+      --vds-help-light-bg-active: #1f5a5a;
+      --vds-help-light-border: #1f5a5a;
+      --vds-help-text-primary: #4fd1d1;
+      --vds-help-text-placeholder: #2a7a7a;
 
-      --vds-link: #6caff8;
-      --vds-link-hover: #4b96e0;
+      --vds-link: #004e85;
+      --vds-link-hover: #2365a7;
       --vds-link-active: #367abd;
-      --vds-link-disabled: #2a4a6e;
+      --vds-link-disabled: #1f3f5b;
 
       --vds-other-balloon: rgba(20, 20, 20, 0.95);
       --vds-other-mask: rgba(0, 0, 0, 0.7);
