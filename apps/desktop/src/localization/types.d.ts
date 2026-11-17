@@ -8116,7 +8116,7 @@ declare module 'i18next' {
             "chatPrompt": "我想创建一个论文推荐定时任务。{{prompt}} 请先和我确认兴趣方向、关键词与推荐时间，再创建任务。"
         },
         "recommendations": {
-            "refresh": "根据最新记忆刷新推荐",
+            "refresh": "根据记忆刷新推荐",
             "title": "为当前项目推荐",
             "loading": "正在整理项目推荐…",
             "failed": "暂时无法读取项目推荐依据，请重试。",

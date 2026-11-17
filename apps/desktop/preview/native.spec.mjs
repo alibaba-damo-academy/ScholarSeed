@@ -1964,7 +1964,25 @@ for (const [sceneId, expectedTotal] of [
     const cards = product.getByTestId('schedule-recommendation')
     await expect(cards.first()).toBeVisible()
     const identities = []
+    const refresh = product.getByRole('button', { name: schedulesZh.recommendations.refresh, exact: true })
     const next = product.getByRole('button', { name: '下一组推荐', exact: true })
+    const card = cards.first()
+    const create = card.getByRole('button', { name: /^创建 · / })
+    await refresh.hover()
+    await expect(create).toHaveCSS('opacity', '0')
+    const cardBounds = await card.boundingBox()
+    const refreshBounds = await refresh.boundingBox()
+    const nextBounds = await next.boundingBox()
+    expect(refreshBounds.y).toBeGreaterThanOrEqual(cardBounds.y + cardBounds.height)
+    expect(nextBounds.x).toBeGreaterThan(refreshBounds.x + refreshBounds.width)
+    expect(nextBounds.y).toBeLessThan(refreshBounds.y + refreshBounds.height)
+    await card.hover()
+    await expect(create).toHaveCSS('opacity', '1')
+    await product.screenshot({ path: testInfo.outputPath('recommendation-hover.png'), animations: 'disabled' })
+    await refresh.hover()
+    await create.focus()
+    await expect(create).toHaveCSS('opacity', '1')
+    await refresh.focus()
     for (let pageIndex = 0; pageIndex < expectedTotal; pageIndex += 1) {
       identities.push(...await cards.evaluateAll(elements => elements.map(element => element.getAttribute('data-recommendation-id'))))
       await product.screenshot({ path: testInfo.outputPath(`recommendations-${pageIndex + 1}.png`), animations: 'disabled' })
@@ -1989,8 +2007,10 @@ test('native PDFE fixed schedule examples prefill detailed bilingual instruction
   await scenario('page-schedules', 'schedules-new-project')
   for (const [language, dictionary] of [['zh', schedulesZh], ['en', schedulesEn]]) {
     if (language === 'en') {
+      await controls.getByTestId('preview-settings-toggle').click()
       await controls.getByRole('combobox', { name: zh.language, exact: true }).click()
       await controls.getByRole('option', { name: 'English', exact: true }).click()
+      await controls.keyboard.press('Escape')
     }
     const cards = product.getByTestId('schedule-recommendation')
     await expect(cards).toHaveCount(3)
