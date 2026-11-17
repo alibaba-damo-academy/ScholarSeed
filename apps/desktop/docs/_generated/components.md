@@ -194,7 +194,7 @@ If you are new to Desktop page development, start with the [reuse guide](../desi
 <a id="primitive-模块资产"></a>
 ## primitive Module Assets
 
-37 modules with exports. Exports include components, providers, hooks, types, and utilities; not every export is a JSX component. Direct dependencies come from imports, re-exports, and dynamic imports. Check required props, context, and APIs in source before use.
+38 modules with exports. Exports include components, providers, hooks, types, and utilities; not every export is a JSX component. Direct dependencies come from imports, re-exports, and dynamic imports. Check required props, context, and APIs in source before use.
 
 | Source / module | Exports (including types) | Direct dependencies |
 | --- | --- | --- |
@@ -211,6 +211,7 @@ If you are new to Desktop page development, start with the [reuse guide](../desi
 | [primitive/Fallback.tsx](../../src/renderer/src/components/primitive/Fallback.tsx) | `EmptyAnswer` | `react`, `react-i18next`, `../ui` |
 | [primitive/Figure.tsx](../../src/renderer/src/components/primitive/Figure.tsx) | `AnswerArtwork`, `AnswerFigure` | `react`, `react-i18next`, `lucide-react`, `../ui`, `./Code`, `./Answer`, `./clipboard`, `./Gallery` |
 | [primitive/FileIcon.tsx](../../src/renderer/src/components/primitive/FileIcon.tsx) | `FILE_FALLBACK_ICON_CLASS_NAME`, `FileFormatIcon`, `fileIconForName`, `hasFileFormatAsset` | `react`, `lucide-react`, `../../assets/fileIcon/fill-file-excel-l.svg`, `../../assets/fileIcon/fill-file-pdf-l.svg`, `../../assets/fileIcon/fill-file-zip-l.svg`, `../../assets/fileIcon/fill-file-text-l.svg`, `../../assets/fileIcon/fill-file-html-l.svg`, `../../assets/fileIcon/fill-file-image-l.svg`, `../../assets/fileIcon/fill-file-tsx-l.svg`, `../../assets/fileIcon/fill-file-ppt-l.svg`, `../../assets/fileIcon/fill-file-word-l.svg`, `../../assets/fileIcon/fill-file-mov-l.svg`, `../../assets/fileIcon/fill-file-music-l.svg`, `../../assets/fileIcon/fill-file-folder-l.svg`, `./utils` |
+| [primitive/FindPanel.tsx](../../src/renderer/src/components/primitive/FindPanel.tsx) | `FindLabels`, `FindPanel` | `react`, `lucide-react`, `../ui` |
 | [primitive/FloatingWindow.tsx](../../src/renderer/src/components/primitive/FloatingWindow.tsx) | `FloatingWindow` | `react`, `react-i18next`, `lucide-react`, `../ui`, `../../icons` |
 | [primitive/Formula.tsx](../../src/renderer/src/components/primitive/Formula.tsx) | `AnswerFormula`, `Formula`, `FormulaProps`, `InlineFormula` | `react`, `katex`, `katex/dist/katex.min.css`, `react-i18next`, `react-markdown`, `rehype-katex`, `remark-breaks`, `../ui`, `lucide-react`, `../../../../markdown/math.ts`, `../../../../markdown/source.ts`, `./clipboard`, `./utils` |
 | [primitive/Gallery.tsx](../../src/renderer/src/components/primitive/Gallery.tsx) | `ImagePreview`, `ImagePreviewItem`, `ImagePreviewProps` | `react`, `react-i18next`, `lucide-react`, `../ui`, `./geometry` |
