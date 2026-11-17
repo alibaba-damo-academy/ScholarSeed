@@ -138,7 +138,7 @@ export function Batches({
   if (!visible.length) {
     return (
       <div
-        className="flex h-[var(--vds-task-overview-row-height)] items-center justify-between gap-[var(--vds-space-2)] px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
+        className="flex items-center justify-between gap-[var(--vds-space-2)] px-[var(--vds-space-2)] py-[calc(var(--vds-space-1)+var(--vds-space-half))] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]"
         data-testid="schedule-overview-history"
       >
         <span>{t('history')}</span>
@@ -148,7 +148,7 @@ export function Batches({
   }
   return (
     <div className="grid min-w-0 gap-[var(--vds-space-1)]" data-testid="schedule-overview-history">
-      <OverviewSection title={t('history')} count={visible.length}>
+      <OverviewSection title={t('history')} count={visible.length} headerPadding="schedule">
         {(selecting ? visible : previewRuns(visible, sessionId, expanded)).map((run) => (
           <div
             key={run.id}
