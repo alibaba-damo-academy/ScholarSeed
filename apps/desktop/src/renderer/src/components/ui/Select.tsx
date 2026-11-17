@@ -309,7 +309,10 @@ export const SelectValue = forwardRef<HTMLSpanElement, SelectValueProps>(
 
 SelectValue.displayName = 'SelectValue'
 
-export type SelectTriggerProps = ButtonHTMLAttributes<HTMLButtonElement>
+export type SelectTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  hideIndicator?: boolean
+  variant?: 'outline' | 'ghost'
+}
 
 export const SelectTrigger = forwardRef<HTMLButtonElement, SelectTriggerProps>(
   ({ className, ...props }, ref) => (
@@ -318,7 +321,10 @@ export const SelectTrigger = forwardRef<HTMLButtonElement, SelectTriggerProps>(
 )
 
 const SelectTriggerInner = forwardRef<HTMLButtonElement, SelectTriggerProps>(
-  ({ children, className, disabled, onClick, onKeyDown, ...props }, ref) => {
+  (
+    { children, className, disabled, hideIndicator = false, onClick, onKeyDown, variant, ...props },
+    ref
+  ) => {
     const context = useContext(SelectContext)
     const innerRef = useRef<HTMLButtonElement>(null)
     const isDisabled = disabled || context?.disabled
@@ -331,7 +337,7 @@ const SelectTriggerInner = forwardRef<HTMLButtonElement, SelectTriggerProps>(
         aria-controls={context?.contentId}
         className={cx(
           selectClassName({ className, size: context?.size ?? 'md' }),
-          selectStyleClassName({ size: context?.size ?? 'md' }),
+          selectStyleClassName({ size: context?.size ?? 'md', variant }),
           'group'
         )}
         data-state={context?.open ? 'open' : 'closed'}
@@ -369,11 +375,13 @@ const SelectTriggerInner = forwardRef<HTMLButtonElement, SelectTriggerProps>(
         }}
       >
         <span className={selectTriggerValueClassName}>{children}</span>
-        <IconFont
-          aria-hidden="true"
-          className={selectTriggerIconClassName}
-          type="a-line-switch-arrow-down-s"
-        />
+        {!hideIndicator && (
+          <IconFont
+            aria-hidden="true"
+            className={selectTriggerIconClassName}
+            type="a-line-switch-arrow-down-s"
+          />
+        )}
       </button>
     )
   }
@@ -384,11 +392,20 @@ SelectTrigger.displayName = 'SelectTrigger'
 export interface SelectContentProps extends HTMLAttributes<HTMLDivElement> {
   align?: 'start' | 'end'
   minWidth?: number
+  maxWidth?: number
 }
 
 export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
   (
-    { align = 'start', className, minWidth = SELECT_CONTENT_MIN_WIDTH, style, onKeyDown, ...props },
+    {
+      align = 'start',
+      className,
+      minWidth = SELECT_CONTENT_MIN_WIDTH,
+      maxWidth = Infinity,
+      style,
+      onKeyDown,
+      ...props
+    },
     ref
   ) => {
     const document = usePortalDocument()
@@ -422,7 +439,7 @@ export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
     const fitsAbove = aboveTop >= SELECT_VIEWPORT_PADDING
     const top = fitsBelow || !fitsAbove ? belowTop : aboveTop
     const availableWidth = Math.max(0, window.innerWidth - SELECT_VIEWPORT_PADDING * 2)
-    const width = Math.min(Math.max(context.triggerRect.width, minWidth), availableWidth)
+    const width = Math.min(Math.max(context.triggerRect.width, minWidth), maxWidth, availableWidth)
     const left =
       context.triggerRect.left + (align === 'end' ? context.triggerRect.width - width : 0)
     const positionedStyle: CSSProperties = {
