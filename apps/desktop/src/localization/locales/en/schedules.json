@@ -27,7 +27,7 @@
     "chatPrompt": "I want to create a scheduled paper recommendation task. {{prompt}} Please confirm my interests, keywords and schedule with me before creating it."
   },
   "recommendations": {
-    "refresh": "Refresh recommendations using the latest memories",
+    "refresh": "Refresh recommendations from memory",
     "title": "Suggested for this project",
     "loading": "Preparing project suggestions…",
     "failed": "Could not load the project context. Please try again.",
