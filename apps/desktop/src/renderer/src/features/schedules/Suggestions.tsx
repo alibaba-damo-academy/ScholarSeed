@@ -65,10 +65,10 @@ export function Suggestions({
     setRefreshVersion((current) => current + 1)
     setRetry((current) => current + 1)
   }
-  const heading = useRef<HTMLSpanElement>(null)
+  const section = useRef<HTMLElement>(null)
   const [pageSize, setPageSize] = useState(RECOMMENDATION_PAGE_SIZE)
   useEffect(() => {
-    const element = heading.current
+    const element = section.current
     if (!element) return
     const observer = new ResizeObserver(([entry]) => {
       setPageSize(
@@ -197,12 +197,9 @@ export function Suggestions({
   const visible = recommendationPage(cards, page, pageSize)
   return (
     <PageSection
+      ref={section}
+      aria-label={t('examplesTitle')}
       className="shrink-0 !gap-[var(--vds-space-4)]"
-      title={
-        <span ref={heading} className="block">
-          {t('examplesTitle')}
-        </span>
-      }
     >
       {failed ? (
         <Alert
