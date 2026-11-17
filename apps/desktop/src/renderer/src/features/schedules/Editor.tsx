@@ -139,10 +139,13 @@ export function Editor({
             }}
           >
             <div className="grid gap-[var(--vds-space-2)]">
-              <Label htmlFor={`${id}-name`}>{t('name')}</Label>
+              <Label htmlFor={`${id}-name`} required>
+                {t('name')}
+              </Label>
               <Input
                 autoFocus
                 id={`${id}-name`}
+                aria-label={t('name')}
                 placeholder={t('namePlaceholder')}
                 value={value.name}
                 onChange={(event) => update({ name: event.target.value })}
@@ -152,7 +155,7 @@ export function Editor({
               />
             </div>
             <div className="grid gap-[var(--vds-space-2)]">
-              <Label>{t('plan')}</Label>
+              <Label required>{t('plan')}</Label>
               <div className="flex flex-wrap gap-[var(--vds-space-3)]">
                 <Select
                   value={value.frequency}
@@ -213,8 +216,8 @@ export function Editor({
                     <Button
                       type="button"
                       key={day}
-                      variant={value.weekdays.includes(day) ? 'primary' : 'secondary'}
-                      className="!rounded-full"
+                      variant={value.weekdays.includes(day) ? 'primary' : 'ghost'}
+                      className="!h-auto !rounded-[var(--vds-radius-4)] !px-[var(--vds-space-3)] !py-[var(--vds-space-1)] aria-[pressed=false]:enabled:!border-[var(--vds-border-default)]"
                       aria-pressed={value.weekdays.includes(day)}
                       disabled={busy}
                       onClick={() =>
@@ -243,7 +246,9 @@ export function Editor({
               )}
             </div>
             <div className="grid gap-[var(--vds-space-2)]">
-              <Label htmlFor={`${id}-prompt`}>{t('prompt')}</Label>
+              <Label htmlFor={`${id}-prompt`} required>
+                {t('prompt')}
+              </Label>
               <Configuration
                 promptId={`${id}-prompt`}
                 prompt={value.prompt}
