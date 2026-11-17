@@ -164,7 +164,10 @@ export function Editor({
                   }
                   disabled={busy}
                 >
-                  <SelectTrigger aria-label={t('frequency')}>
+                  <SelectTrigger
+                    className="!h-[var(--vds-control-height-md)]"
+                    aria-label={t('frequency')}
+                  >
                     <SelectValue>{labels.frequencies[value.frequency]}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>

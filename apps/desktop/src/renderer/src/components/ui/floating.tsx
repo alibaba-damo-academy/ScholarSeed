@@ -28,6 +28,7 @@ export interface OpenRootProps {
   defaultOpen?: boolean
   dismissOnEscape?: boolean
   dismissOnOutsidePointerDown?: boolean
+  outsidePointerDownCapture?: boolean
   onOpenChange?: (open: boolean) => void
   open?: boolean
 }
@@ -230,6 +231,7 @@ export function createOpenContext(
     defaultOpen = false,
     dismissOnEscape = true,
     dismissOnOutsidePointerDown = true,
+    outsidePointerDownCapture = false,
     onOpenChange,
     open,
   }: OpenRootProps): React.JSX.Element {
@@ -328,11 +330,22 @@ export function createOpenContext(
       const documents = new Set(
         [document, contentDocument].filter((target): target is Document => Boolean(target))
       )
-      for (const target of documents) target.addEventListener('pointerdown', handlePointerDown)
-      return () => {
-        for (const target of documents) target.removeEventListener('pointerdown', handlePointerDown)
+      for (const target of documents) {
+        target.addEventListener('pointerdown', handlePointerDown, outsidePointerDownCapture)
       }
-    }, [currentOpen, dismissOnOutsidePointerDown, setOpen, document, contentDocument])
+      return () => {
+        for (const target of documents) {
+          target.removeEventListener('pointerdown', handlePointerDown, outsidePointerDownCapture)
+        }
+      }
+    }, [
+      currentOpen,
+      dismissOnOutsidePointerDown,
+      outsidePointerDownCapture,
+      setOpen,
+      document,
+      contentDocument,
+    ])
 
     return (
       <Context.Provider
