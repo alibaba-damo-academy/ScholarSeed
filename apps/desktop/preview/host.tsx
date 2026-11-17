@@ -4,6 +4,7 @@ import type { Root } from 'react-dom/client'
 import { useTranslation } from 'react-i18next'
 import { mountRenderer } from '../src/renderer/src/app/root'
 import { App } from '../src/renderer/src/App'
+import { PdfeMaterialsProvider } from './Materials'
 import { DiscoveryFeedContext } from '../src/renderer/src/features/literature/feed'
 import { DISCOVERY_COLD_START } from './interests'
 import { ErrorBoundary } from '../src/renderer/src/app/Error'
@@ -449,7 +450,7 @@ export function mountPreviewHost(pageId: string): Root {
       <LiteratureConversationContext.Provider value={continueLiterature}>
         <MessageRevisionContext.Provider value={reviseMessage}>
         <DiscoveryFeedContext.Provider value={feed.eligible ? { ...feed, interests: DISCOVERY_COLD_START.interests } : DISCOVERY_COLD_START}>
-          <App />
+          <PdfeMaterialsProvider translate={rendererLocalization.getFixedT(null, 'preview' as never)}><App /></PdfeMaterialsProvider>
         </DiscoveryFeedContext.Provider>
         </MessageRevisionContext.Provider>
       </LiteratureConversationContext.Provider>
