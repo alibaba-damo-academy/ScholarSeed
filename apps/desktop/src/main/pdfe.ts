@@ -15,8 +15,14 @@ import {
 import { readFileSync, mkdtempSync } from 'node:fs'
 import { join } from 'node:path'
 import { type as systemType, tmpdir } from 'node:os'
-import { FEEDBACK_SCREENSHOT_MAX_BYTES, FEEDBACK_SCREENSHOT_MIME_TYPE } from '../feedback'
+import {
+  FEEDBACK_DEFAULT_BASE_URL,
+  FEEDBACK_SCREENSHOT_MAX_BYTES,
+  FEEDBACK_SCREENSHOT_MIME_TYPE,
+  type FeedbackSubmissionResult,
+} from '../feedback'
 import { captureFeedbackScreenshot, writeFeedbackClipboardImage } from './feedback'
+import { FeedbackSubmissionService, feedbackSubmissionRequest } from './submission'
 import {
   PDFE_CHANNEL,
   PDFE_CONTROL_SIZE,
@@ -25,6 +31,7 @@ import {
   PDFE_DIAGNOSTIC_HEADER,
   PDFE_DIAGNOSTIC_PATH,
   PDFE_REQUEST_TIMEOUT_MS,
+  PDFE_REAL_FEEDBACK_ENV,
   PDFE_RESET_PATH,
   PDFE_RESTART_ENV,
   PDFE_RESTART_EXIT,
@@ -83,6 +90,8 @@ const diagnosticAccess = process.env[PDFE_DIAGNOSTIC_ENV]
 delete process.env[PDFE_DIAGNOSTIC_ENV]
 const restartAvailable = process.env[PDFE_RESTART_ENV] === '1'
 delete process.env[PDFE_RESTART_ENV]
+const realFeedbackEnabled = process.env[PDFE_REAL_FEEDBACK_ENV] === '1'
+delete process.env[PDFE_REAL_FEEDBACK_ENV]
 const iterationRoot = process.env[PDFE_ITERATION_WORKTREE_ENV]
 delete process.env[PDFE_ITERATION_WORKTREE_ENV]
 const iterationEditing =
@@ -241,6 +250,7 @@ ipcMain.on(PDFE_CHANNEL.boot, (event) => {
       fullscreen: window.isFullScreen(),
       dock,
       restartAvailable: role === 'controls' && restartAvailable,
+      realFeedbackEnabled: role === 'product' && realFeedbackEnabled,
       iterationWritable:
         role === 'controls' && iterationEditing && Boolean(iterationReader?.writable),
     }
@@ -248,6 +258,57 @@ ipcMain.on(PDFE_CHANNEL.boot, (event) => {
     event.returnValue = null
   }
 })
+const feedbackSubmission = new FeedbackSubmissionService({
+  baseUrl: FEEDBACK_DEFAULT_BASE_URL,
+  accountBaseUrl: '',
+  version: app.getVersion(),
+  platform: process.platform,
+  arch: process.arch,
+  readToken: async () => '',
+  isCurrent: () => false,
+  collectBundle: async () => {
+    throw new Error('PDFE does not collect product diagnostics')
+  },
+  hostDiagnostics: () => '',
+  fetch,
+})
+
+ipcMain.handle(
+  PDFE_CHANNEL.submitFeedback,
+  async (event, value: unknown): Promise<FeedbackSubmissionResult> => {
+    sender(event, 'product')
+    if (!realFeedbackEnabled) return { ok: false, code: 'unavailable' }
+    if (!feedbackSubmissionRequest(value)) return { ok: false, code: 'invalid_request' }
+    const frame = event.senderFrame
+    const url = pdfeTargetUrl(manifest, target, 'product').href
+    let current = true
+    const invalidate = () => {
+      current = false
+    }
+    event.sender.once('did-start-navigation', invalidate)
+    try {
+      return await feedbackSubmission.submit(
+        {
+          description: value.description,
+          email: value.email,
+          images: value.images,
+          includeLogs: false,
+          includeTrace: false,
+        },
+        () =>
+          current &&
+          !navigating &&
+          !event.sender.isDestroyed() &&
+          frame === event.sender.mainFrame &&
+          frame?.url === url
+      )
+    } finally {
+      if (!event.sender.isDestroyed())
+        event.sender.removeListener('did-start-navigation', invalidate)
+    }
+  }
+)
+
 ipcMain.handle(PDFE_CHANNEL.open, async (event, value: unknown) => {
   sender(event, 'controls')
   if (navigating) throw new Error('PDFE navigation already pending')
