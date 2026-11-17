@@ -3,7 +3,7 @@ import type { ScheduledRun, ScheduledTask } from './model'
 export const ALL_FILTER = 'all'
 export const RUN_STATUSES = ['completed', 'failed', 'running', 'interrupted'] as const
 export const SECONDS_PER_MINUTE = 60
-export const HISTORY_PREVIEW_LIMIT = 4
+export const HISTORY_PREVIEW_LIMIT = 6
 
 export function newestTasks<T extends Pick<ScheduledTask, 'created_at'>>(tasks: readonly T[]): T[] {
   return [...tasks].sort((left, right) => right.created_at - left.created_at)
