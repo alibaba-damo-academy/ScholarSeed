@@ -452,6 +452,7 @@ export function OverviewSection({
   headerAction,
   defaultOpen = true,
   sectionGap = 'compact',
+  headerPadding,
   count,
 }: {
   title: string
@@ -461,6 +462,7 @@ export function OverviewSection({
   headerAction?: React.ReactNode
   defaultOpen?: boolean
   sectionGap?: 'compact' | 'roomy'
+  headerPadding?: 'schedule'
   count?: number
 }): React.JSX.Element {
   const [openOverride, setOpen] = React.useState<boolean>()
@@ -482,7 +484,7 @@ export function OverviewSection({
       <div className="relative flex min-w-0 items-center">
         <CollapsibleTrigger
           asChild
-          className="!min-h-0 !justify-start !border-0 !px-[var(--vds-space-2)] !py-0 !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-secondary)] hover:!bg-[var(--vds-bg-white-hover-transparent)]"
+          className={`!min-h-0 !justify-start !border-0 !px-[var(--vds-space-2)] !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-secondary)] hover:!bg-[var(--vds-bg-white-hover-transparent)] ${headerPadding === 'schedule' ? '!h-auto !py-[calc(var(--vds-space-1)+var(--vds-space-half))]' : '!py-0'}`}
         >
           <Button unstyled className={`${HEADING_CLASS} group/overview-heading flex-1`}>
             <EllipsisText

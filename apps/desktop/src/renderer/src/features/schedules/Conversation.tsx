@@ -320,11 +320,11 @@ export function ScheduleOverview(): React.JSX.Element | null {
   }
   return (
     <div data-testid="schedule-overview" className={OVERVIEW_CARD_CLASS}>
-      <OverviewSection title={t('title')} sectionGap="roomy">
-        <div className="grid min-w-0 gap-[var(--vds-space-2)]">
+      <OverviewSection title={t('title')} headerPadding="schedule">
+        <div className="grid min-w-0 gap-[var(--vds-space-1)]">
           {task ? (
             <div
-              className={`group/schedule-card grid min-w-0 gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] p-[var(--vds-space-2)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-within:bg-[var(--vds-bg-white-hover-transparent)] ${menuOpen ? 'bg-[var(--vds-bg-white-hover-transparent)]' : ''}`}
+              className={`group/schedule-card grid min-w-0 gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] px-[var(--vds-space-2)] py-[calc(var(--vds-space-1)+var(--vds-space-half))] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-within:bg-[var(--vds-bg-white-hover-transparent)] ${menuOpen ? 'bg-[var(--vds-bg-white-hover-transparent)]' : ''}`}
             >
               <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
                 <span
