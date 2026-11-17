@@ -50,7 +50,31 @@ Component authors should use the [Interaction Guide](../../../../skills/communit
 `pack` accepts directories only, and output must be outside the source directory. Dependency declarations in an existing `.scholarseed-package.json` are retained by default; they may also be specified explicitly with `--dependencies <JSON文件>` (`JSON文件` means a JSON file). The dependency format reuses the existing reviewed-dependency declaration rules, but the tool does not install dependencies, run probes, or claim that the declared dependencies are actually usable. If the source has no dependency manifest, it is treated as an empty declaration; authors must explicitly add any required dependencies.
 
 <a id="最小声明"></a>
-## Minimal Descriptor
+## Fixed OpenUI packages / 固定 OpenUI 包契约
+
+New fixed display plugins use schema 3. The root `.scholarseed-plugin.json` lists
+`components/<id>/component.json` references. Each registration points to its
+local `layout.openui`, `input.schema.json`, preview and optional requests, and
+maps literal Lang placeholders to required schema fields with `bindings`.
+Source and ZIP use the same structure. The new host can read schema 2 packages;
+older hosts do not support schema 3.
+
+Pack, check, request validation and installation share a resolver and read only
+package members. The pinned parser and production registry ship in official
+`ui.zip`; an unavailable compiler is an error. `package_schema` reports the
+on-disk format; `descriptor` is the resolved runtime view, not a file in the ZIP.
+Display calls take business JSON only.
+
+新固定展示插件使用 schema 3：根描述文件引用组件目录中的 `component.json`，组件登记
+本目录内的 `layout.openui`、`input.schema.json`、预览和可选请求示例，并通过 `bindings`
+将 Lang 字面量占位绑定到 Schema 必填字段。源码与 ZIP 保留同一结构；新宿主可读取旧的
+schema 2 包，旧宿主不支持 schema 3。
+
+打包、检查、请求校验和安装共用解析入口，只读取包成员。锁定版解析器与生产注册表随官方
+`ui.zip` 分发，编译器不可用时返回错误。`package_schema` 表示包格式，`descriptor` 是解析后的
+运行时视图，不是 ZIP 中的文件；展示调用只提交业务 JSON。
+
+## Minimal Descriptor (schema 2) / 最小内联声明
 
 ```json
 {
