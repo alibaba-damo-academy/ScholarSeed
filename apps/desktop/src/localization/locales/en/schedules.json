@@ -27,7 +27,7 @@
     "chatPrompt": "I want to create a scheduled paper recommendation task. {{prompt}} Please confirm my interests, keywords and schedule with me before creating it."
   },
   "recommendations": {
-    "refresh": "Refresh recommendations using the latest memories",
+    "refresh": "Refresh recommendations from project materials",
     "title": "Suggested for this project",
     "loading": "Preparing project suggestions…",
     "failed": "Could not load the project context. Please try again.",
@@ -103,7 +103,6 @@
   "noSkills": "No skills available",
   "configurationFailed": "Could not load configuration options. Reopen the menu to retry.",
   "timeMinutes": "Minutes",
-  "chooseStandardFrequency": "This task uses a legacy custom schedule. Choose a frequency before saving.",
   "weekdays": "Days of the week",
   "frequencyLabels": {
     "once": "Does not repeat",
