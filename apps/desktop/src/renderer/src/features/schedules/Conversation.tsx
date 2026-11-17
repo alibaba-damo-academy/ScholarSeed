@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { AlarmClock, Clock, Ellipsis, Pencil } from 'lucide-react'
+import { AlarmClock, Ellipsis, Pencil, Timer } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   Alert,
@@ -278,43 +278,6 @@ export function ScheduleRunSelector(): React.JSX.Element | null {
   )
 }
 
-function Description({ text }: { text: string }): React.JSX.Element {
-  const { t } = useTranslation('schedules')
-  const content = useRef<HTMLParagraphElement>(null)
-  const [expanded, setExpanded] = useState(false)
-  const [overflowing, setOverflowing] = useState(false)
-  useEffect(() => {
-    const element = content.current
-    if (!element || expanded) return
-    const measure = (): void => setOverflowing(element.scrollHeight > element.clientHeight)
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    measure()
-    return () => observer.disconnect()
-  }, [text, expanded])
-  return (
-    <div className="grid min-w-0 gap-[var(--vds-space-1)]">
-      <p
-        ref={content}
-        data-testid="schedule-overview-description"
-        className={`${SECONDARY} m-0 whitespace-pre-wrap break-words !text-[var(--vds-text-tertiary)] ${expanded ? '' : 'line-clamp-2'}`}
-      >
-        {text}
-      </p>
-      {overflowing && (
-        <Button
-          variant="ghost"
-          className="justify-self-start"
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
-        >
-          {expanded ? t('hideDescription') : t('showDescription')}
-        </Button>
-      )}
-    </div>
-  )
-}
-
 export function ScheduleOverview(): React.JSX.Element | null {
   const { result, sessionId, project, failed, refresh } = useConversation()
   const { t, i18n } = useTranslation('schedules')
@@ -344,15 +307,10 @@ export function ScheduleOverview(): React.JSX.Element | null {
       <OverviewSection title={t('title')} sectionGap="roomy">
         <div className="grid min-w-0 gap-[var(--vds-space-2)]">
           {task ? (
-            <div
-              className={
-                hasHistory
-                  ? 'grid min-w-0 gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] bg-[var(--vds-bg-white-hover-transparent)] p-[var(--vds-space-2)]'
-                  : 'min-w-0 px-[var(--vds-space-2)]'
-              }
-            >
+            <div className="group/schedule-card grid min-w-0 gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] p-[var(--vds-space-2)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-within:bg-[var(--vds-bg-white-hover-transparent)]">
               <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
                 <span
+                  tabIndex={0}
                   title={task.name}
                   className="min-w-0 flex-1 truncate text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
                 >
@@ -362,7 +320,7 @@ export function ScheduleOverview(): React.JSX.Element | null {
                   size="xs"
                   variant="ghostIcon"
                   icon={hasHistory ? <Ellipsis /> : <Pencil />}
-                  className="!size-[var(--vds-lh-body-lv1)] [&_svg]:!size-[var(--vds-icon-7)]"
+                  className="!hidden !size-[var(--vds-lh-body-lv1)] group-hover/schedule-card:!inline-flex group-focus-within/schedule-card:!inline-flex [&_svg]:!size-[var(--vds-icon-7)]"
                   label={t('edit')}
                   disabled={busy}
                   onClick={() => setEditing(true)}
@@ -386,41 +344,48 @@ export function ScheduleOverview(): React.JSX.Element | null {
                   }}
                 />
               </div>
-              {hasHistory && (
-                <>
-                  <Description key={task.id} text={task.prompt} />
-                  <div
-                    className={`${METADATA} flex flex-wrap items-center justify-between gap-x-[var(--vds-space-2)] gap-y-[var(--vds-space-1)]`}
-                  >
-                    <Tooltip content={t('timezone', { zone: task.timezone })} portalled side="left">
-                      <span
-                        tabIndex={0}
-                        className="flex items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-2)] bg-[var(--vds-bg-white-hover-transparent)] px-[calc(var(--vds-icon-6)/2)] py-[var(--vds-space-half)] leading-[var(--vds-lh-caption)]"
-                      >
-                        <Clock className="size-[var(--vds-icon-6)] shrink-0" />
-                        <span className="text-[var(--vds-text-secondary)]">
-                          {scheduleCadence(task, t)}
-                        </span>
+              <div className="hidden min-w-0 gap-[var(--vds-space-2)] group-hover/schedule-card:grid group-focus-within/schedule-card:grid">
+                <p
+                  data-testid="schedule-overview-description"
+                  className={`${SECONDARY} m-0 line-clamp-2 min-w-0 whitespace-pre-wrap break-words !text-[var(--vds-text-tertiary)]`}
+                >
+                  {task.prompt}
+                </p>
+                <div
+                  className={`${METADATA} flex flex-wrap items-center justify-between gap-x-[var(--vds-space-2)] gap-y-[var(--vds-space-1)]`}
+                >
+                  <Tooltip content={t('timezone', { zone: task.timezone })} portalled side="left">
+                    <span
+                      tabIndex={0}
+                      className="flex items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-2)] bg-[var(--vds-bg-white-hover-transparent)] px-[calc(var(--vds-icon-6)/2)] py-[var(--vds-space-half)] leading-[var(--vds-lh-caption)]"
+                    >
+                      <Timer strokeWidth={1.5} className="size-[var(--vds-icon-6)] shrink-0" />
+                      <span className="text-[var(--vds-text-secondary)]">
+                        {scheduleCadence(task, t)}
                       </span>
-                    </Tooltip>
-                    <span className={METADATA}>
-                      {!task.enabled
-                        ? t('paused')
-                        : !task.next_at
-                          ? t('ended')
-                          : t('next', {
-                              time: new Intl.DateTimeFormat(i18n.language, {
-                                month: 'short',
-                                day: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit',
-                                timeZone: task.timezone,
-                              }).format(task.next_at * 1000),
-                            })}
                     </span>
-                  </div>
-                </>
-              )}
+                  </Tooltip>
+                  <span className={METADATA}>
+                    {!task.enabled
+                      ? t('paused')
+                      : !task.next_at
+                        ? t('ended')
+                        : t('next', {
+                            time: `${new Intl.DateTimeFormat('en-US', {
+                              month: 'numeric',
+                              day: 'numeric',
+                              timeZone: task.timezone,
+                            })
+                              .format(task.next_at * 1000)
+                              .replace('/', '.')} ${new Intl.DateTimeFormat(i18n.language, {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              timeZone: task.timezone,
+                            }).format(task.next_at * 1000)}`,
+                          })}
+                  </span>
+                </div>
+              </div>
             </div>
           ) : (
             <p className={SECONDARY}>{t('taskDeleted')}</p>
