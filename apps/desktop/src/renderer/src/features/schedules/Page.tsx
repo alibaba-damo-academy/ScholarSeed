@@ -3,18 +3,13 @@ import { useTranslation } from 'react-i18next'
 import {
   AlarmClock,
   ChevronDown,
-  Ellipsis,
   Filter,
-  History,
   LoaderCircle,
   CirclePause,
   MessageCircle,
-  Pencil,
-  Play,
   Plus,
   Search,
   Timer,
-  Trash2,
 } from 'lucide-react'
 import {
   Alert,
@@ -31,12 +26,10 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
   EmptyState,
   EllipsisText,
   Input,
-  IconButton,
   Page,
   PageHeader,
   PageBody,
@@ -55,6 +48,7 @@ import {
   TabsTrigger,
 } from '../../components/ui'
 import { IconFont } from '../../components/primitive/Iconfont'
+import { ScheduleMenu } from './Menu'
 import { selectedProject, useApp } from '../../store'
 import { interruptSession, type Project } from '../../api'
 import {
@@ -146,11 +140,17 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
   const runAndOpen = useScheduleExecution()
   useEffect(() => {
     if (creation.pending?.projectId !== projectId) return
-    setEditor({
-      id: creation.pending.task?.id ?? crypto.randomUUID(),
-      schedule: creation.pending.schedule,
-      task: creation.pending.task,
-    })
+    if (creation.pending.history && creation.pending.task) {
+      setTaskFilter(creation.pending.task.id)
+      setStatusFilter(ALL_FILTER)
+      setTab('runs')
+    } else {
+      setEditor({
+        id: creation.pending.task?.id ?? crypto.randomUUID(),
+        schedule: creation.pending.schedule,
+        task: creation.pending.task,
+      })
+    }
     creation.clear()
   }, [creation, projectId])
   const pending = useRef(false)
@@ -459,48 +459,14 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                             <strong className={`truncate ${CARD_TITLE}`}>{task.name}</strong>
                           </Button>
                           <div className="flex shrink-0 items-center gap-[var(--vds-space-2)]">
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <IconButton
-                                  variant="ghostIcon"
-                                  size="mini"
-                                  label={t('actions')}
-                                  icon={<Ellipsis />}
-                                  disabled={busy !== null}
-                                />
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onSelect={() => showHistory(task)}>
-                                  <History aria-hidden="true" className={METADATA_ICON} />
-                                  {t('viewHistory')}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  disabled={busy !== null || running(task)}
-                                  onSelect={() =>
-                                    void mutate(task.id, () => runAndOpen(projectId, task))
-                                  }
-                                >
-                                  <Play aria-hidden="true" className={METADATA_ICON} />
-                                  {t('runNow')}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  disabled={busy !== null}
-                                  onSelect={() => edit(task)}
-                                >
-                                  <Pencil aria-hidden="true" className={METADATA_ICON} />
-                                  {t('edit')}
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                  destructive
-                                  disabled={busy !== null || running(task)}
-                                  onSelect={() => setDeleting(task)}
-                                >
-                                  <Trash2 aria-hidden="true" className={METADATA_ICON} />
-                                  {t('delete')}
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
+                            <ScheduleMenu
+                              busy={busy !== null}
+                              running={running(task)}
+                              onHistory={() => showHistory(task)}
+                              onRun={() => void mutate(task.id, () => runAndOpen(projectId, task))}
+                              onEdit={() => edit(task)}
+                              onDelete={() => setDeleting(task)}
+                            />
                             <Tooltip
                               content={t(task.enabled ? 'turnOffTask' : 'turnOnTask')}
                               side="top"
