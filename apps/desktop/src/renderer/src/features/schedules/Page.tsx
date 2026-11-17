@@ -45,6 +45,7 @@ import {
   Spinner,
   Switch,
   Tag,
+  Tooltip,
   Table,
   TableBody,
   TableCell,
@@ -466,20 +467,25 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                                 </DropdownMenuItem>
                               </DropdownMenuContent>
                             </DropdownMenu>
-                            <Switch
-                              aria-label={t(task.enabled ? 'pauseTask' : 'enableTask', {
-                                name: task.name,
-                              })}
-                              checked={task.enabled}
-                              disabled={
-                                busy !== null || (task.frequency === 'once' && task.next_at === 0)
-                              }
-                              onCheckedChange={(enabled) =>
-                                void mutate(task.id, () =>
-                                  saveSchedule(projectId, task.id, task, task.revision, enabled)
-                                )
-                              }
-                            />
+                            <Tooltip
+                              content={t(task.enabled ? 'turnOffTask' : 'turnOnTask')}
+                              side="top"
+                            >
+                              <Switch
+                                aria-label={t(task.enabled ? 'pauseTask' : 'enableTask', {
+                                  name: task.name,
+                                })}
+                                checked={task.enabled}
+                                disabled={
+                                  busy !== null || (task.frequency === 'once' && task.next_at === 0)
+                                }
+                                onCheckedChange={(enabled) =>
+                                  void mutate(task.id, () =>
+                                    saveSchedule(projectId, task.id, task, task.revision, enabled)
+                                  )
+                                }
+                              />
+                            </Tooltip>
                           </div>
                         </div>
                         <p
