@@ -240,7 +240,7 @@ function OverviewPanel({
       >
         <div ref={bindBoundary} className="grid gap-[var(--vds-space-2)] py-[var(--vds-space-2)]">
           {children}
-          <div className={`${OVERVIEW_CARD_CLASS} !rounded-[var(--vds-radius-6)]`}>
+          <div className={OVERVIEW_CARD_CLASS}>
             <SessionArtifacts
               boundaryRef={boundaryRef}
               onOpenDirectory={onOpenDirectory}
