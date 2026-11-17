@@ -4392,7 +4392,12 @@ def _compose_app(
         schedule_store,
         Scheduler(
             schedule_store,
-            ScheduledExecution(schedule_store, app.state.session_service, app.state.turn_service),
+            ScheduledExecution(
+                schedule_store,
+                app.state.session_service,
+                app.state.turn_service,
+                app.state.assistant,
+            ),
         ),
         ScheduledConversations(schedule_store, app.state.session_service).open,
     )
