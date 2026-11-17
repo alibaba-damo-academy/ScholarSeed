@@ -122,19 +122,19 @@ test('all archived or deleted batches leave no destination until restored or exe
   assert.equal(runs[0], completed)
 })
 
-test('history preview keeps four records and retains an older selected batch', () => {
+test('history preview keeps six records and retains an older selected batch', () => {
   const runs = Array.from({ length: 8 }, (_, index) => ({
     ...completed,
     id: `run-${index}`,
     session_id: `session-${index}`,
   }))
-  assert.deepEqual(previewRuns(runs, null, false), runs.slice(0, 4))
-  assert.deepEqual(previewRuns(runs, 'session-7', false), [...runs.slice(0, 3), runs[7]])
+  assert.deepEqual(previewRuns(runs, null, false), runs.slice(0, 6))
+  assert.deepEqual(previewRuns(runs, 'session-7', false), [...runs.slice(0, 5), runs[7]])
   assert.deepEqual(previewRuns(runs, 'session-7', true), runs)
   assert.deepEqual(previewRuns([], null, false), [])
   assert.equal(runs.length, 8)
   const missed = [...runs.slice(0, 7), { ...runs[7], session_id: null }]
-  assert.deepEqual(previewRuns(missed, null, false), missed.slice(0, 4))
+  assert.deepEqual(previewRuns(missed, null, false), missed.slice(0, 6))
 })
 
 test('batch labels have minute precision without merging runs in the same minute', () => {

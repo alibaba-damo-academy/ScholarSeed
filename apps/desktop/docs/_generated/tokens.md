@@ -1601,6 +1601,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-text-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
 | `--vds-text-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-text-highlight` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-text-inverse` | `src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (2) |
 | `--vds-text-on-brand` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-text-on-brand-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-text-on-brand-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |

@@ -1,9 +1,19 @@
 import React, { useState } from 'react'
-import { Archive, ListChecks, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react'
+import {
+  Archive,
+  CircleAlert,
+  CircleX,
+  EllipsisVertical,
+  ListChecks,
+  LoaderCircle,
+  Pencil,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { deleteSession, setSessionArchived } from '../../api'
 import { useApp } from '../../store'
-import { OverviewSection } from '../../components/business/SessionArtifacts'
+import { OVERVIEW_ROW_CLASS, OverviewSection } from '../../components/business/SessionArtifacts'
 import {
   Alert,
   AlertDialog,
@@ -29,25 +39,35 @@ import {
   HISTORY_PREVIEW_LIMIT,
   previewRuns,
   runDate,
+  runStatus,
   remainingSession,
 } from './history'
 import { SCHEDULE_CHANGED, SCHEDULE_ROUTE, type ScheduledRun } from './model'
 import { ExecutionDeleteDescription } from './Archive'
 import { stopScheduleSession } from './api'
+import { scheduleLabels } from './labels'
+
+const RUN_INDICATORS = {
+  running: <LoaderCircle className="motion-safe:animate-spin" />,
+  completed: (
+    <span className="size-[var(--vds-space-1)] rounded-full bg-[var(--vds-success-bg-default)]" />
+  ),
+  failed: <CircleX className="text-[var(--vds-error-text-primary)]" />,
+  interrupted: <CircleAlert className="text-[var(--vds-warning-text-primary)]" />,
+}
 
 export function Batches({
   projectId,
   runs,
   sessionId,
-  renderLabel,
 }: {
   projectId: string
   runs: ScheduledRun[]
   sessionId: string | null
-  renderLabel: (run: ScheduledRun) => React.ReactNode
 }): React.JSX.Element {
   const { act, set } = useApp()
   const { t, i18n } = useTranslation('schedules')
+  const { t: componentText } = useTranslation('components')
   const [expanded, setExpanded] = useState(false)
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
@@ -115,14 +135,24 @@ export function Batches({
       setBusy(false)
     }
   }
+  if (!visible.length) {
+    return (
+      <div
+        className="flex h-[var(--vds-task-overview-row-height)] items-center justify-between gap-[var(--vds-space-2)] px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
+        data-testid="schedule-overview-history"
+      >
+        <span>{t('history')}</span>
+        <span className="text-[var(--vds-text-tertiary)]">{componentText('overview.empty')}</span>
+      </div>
+    )
+  }
   return (
     <div className="grid min-w-0 gap-[var(--vds-space-1)]" data-testid="schedule-overview-history">
-      <OverviewSection title={t('history')}>
-        {!visible.length && <p className="text-[var(--vds-text-tertiary)]">{t('noRuns')}</p>}
+      <OverviewSection title={t('history')} count={visible.length}>
         {(selecting ? visible : previewRuns(visible, sessionId, expanded)).map((run) => (
           <div
             key={run.id}
-            className="group flex min-w-0 items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-4)] aria-[current=true]:bg-[var(--vds-bg-white-hover-transparent)]"
+            className="group/batch relative flex h-[var(--vds-task-overview-directory-height)] min-w-0 items-center rounded-[var(--vds-radius-2)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-within:bg-[var(--vds-bg-white-hover-transparent)]"
             aria-current={run.session_id === sessionId ? 'true' : undefined}
           >
             {selecting && (
@@ -138,9 +168,9 @@ export function Batches({
               />
             )}
             <Button
-              variant="ghost"
+              unstyled
               disabled={!run.session_id || busy}
-              className="!h-auto !min-w-0 flex-1 !justify-start !px-[var(--vds-space-2)] !py-[var(--vds-space-2)] !font-[var(--vds-fw-regular)]"
+              className={`${OVERVIEW_ROW_CLASS} !h-full flex-1 hover:!bg-transparent`}
               onClick={() => {
                 if (selecting) {
                   if (eligible.includes(run))
@@ -150,15 +180,25 @@ export function Batches({
                 } else if (run.session_id) act.openSession(run.session_id, undefined, 'task')
               }}
             >
-              {renderLabel(run)}
+              <span className="min-w-0 flex-1 truncate" title={label(run)}>
+                {label(run)}
+              </span>
+              <span
+                role="img"
+                aria-label={scheduleLabels(t).statuses[runStatus(run)]}
+                className={`flex size-[var(--vds-icon-6)] shrink-0 items-center justify-center [&_svg]:!size-full ${!selecting && run.session_id ? 'group-hover/batch:invisible group-focus-within/batch:invisible' : ''}`}
+              >
+                {RUN_INDICATORS[runStatus(run)]}
+              </span>
             </Button>
             {!selecting && run.session_id && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <IconButton
-                    icon={<MoreHorizontal />}
+                    icon={<EllipsisVertical />}
                     size="xs"
                     variant="ghostIcon"
+                    className="absolute right-[var(--vds-space-1)] opacity-0 group-hover/batch:opacity-100 group-focus-within/batch:opacity-100 data-[state=open]:opacity-100 [&_svg]:!size-[var(--vds-icon-7)]"
                     label={t('batchActions', { name: label(run) })}
                   />
                 </DropdownMenuTrigger>
@@ -257,11 +297,13 @@ export function Batches({
             <Button
               variant="ghost"
               size="xs"
-              className="justify-self-start !px-0 !font-[var(--vds-fw-regular)] !text-[var(--vds-text-secondary)]"
+              className="h-[var(--vds-task-overview-directory-height)] justify-self-start !px-[var(--vds-space-2)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]"
               aria-expanded={expanded}
               onClick={() => setExpanded(!expanded)}
             >
-              {expanded ? t('showLessHistory') : t('showMoreHistory', { count: visible.length })}
+              {expanded
+                ? t('showLessHistory')
+                : t('showMoreHistory', { count: visible.length - HISTORY_PREVIEW_LIMIT })}
             </Button>
           )
         )}

@@ -7,6 +7,7 @@ import { useOpenWebSource } from '../../features/assistant/Citations'
 import { LABEL_KEYS } from './labels'
 import { OpenUIDirectory } from './OpenUI'
 import { conversationEntries } from './navigation'
+import { CorePreview, coreData } from '../../../../../../../packages/ui/preview/core'
 
 const FIRST_OFFICIAL_SCENE = conversationEntries.length
 const OFFICIAL_PREFIX = 'official-'
@@ -131,6 +132,20 @@ const conversationPreviews = {
     ],
   },
 } as const
+
+export const officialCoreData = coreData
+export function OfficialCore({ name }: { name: string }): JSX.Element {
+  return <CorePreview name={name} />
+}
+export function conversationCoreName(id: string): string | undefined {
+  return id === 'conversation-artifacts'
+    ? 'Artifact'
+    : id === 'conversation-citations'
+      ? 'CitationSources'
+      : id === 'conversation-body'
+        ? 'Markdown'
+        : undefined
+}
 
 export function conversationPreviewKind(id: string): keyof typeof conversationPreviews | undefined {
   return (Object.keys(conversationPreviews) as (keyof typeof conversationPreviews)[]).find(

@@ -138,7 +138,7 @@ export function Proposal({
   if (created)
     return (
       <Card data-testid="schedule-proposal" aria-label={t('created')} padding="none">
-        <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-3)] p-[var(--vds-space-3)]">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-[var(--vds-space-3)] p-[var(--vds-space-3)]">
           <Button
             variant="ghost"
             data-testid="schedule-proposal-edit"
@@ -147,7 +147,7 @@ export function Proposal({
             disabled={checking || busy || thread.readOnly}
             onClick={() => void operate(false)}
           >
-            <span className="shrink-0 rounded-[var(--vds-radius-4)] bg-[var(--vds-surface-hover)] p-[var(--vds-space-3)]">
+            <span className="shrink-0 rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] p-[var(--vds-space-3)]">
               <Clock aria-hidden="true" className="size-[var(--vds-icon-6)]" />
             </span>
             <span className="grid min-w-0 gap-[var(--vds-space-1)]">
@@ -165,7 +165,7 @@ export function Proposal({
             {t('openTask')}
           </Button>
           <Button
-            variant="secondary"
+            variant="outline"
             disabled={checking || busy || thread.readOnly}
             loading={busy}
             onClick={() => void operate(true)}

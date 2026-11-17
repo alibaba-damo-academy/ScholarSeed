@@ -97,7 +97,7 @@ export function Editor({
   const original = useRef(value)
   const dirty = JSON.stringify(value) !== JSON.stringify(original.current)
   const close = (): void => {
-    if (!pending.current) {
+    if (!pending.current && !discard) {
       if (dirty) setDiscard(true)
       else onClose()
     }
@@ -133,11 +133,12 @@ export function Editor({
           if (!open) close()
         }}
       >
-        <DialogContent aria-describedby={undefined} data-testid="schedule-editor">
+        <DialogContent aria-describedby={undefined} data-testid="schedule-editor" inert={discard}>
           <DialogHeader>
             <DialogTitle>{t(editing ? 'edit' : 'create')}</DialogTitle>
           </DialogHeader>
           <Form
+            key={discard ? 'confirming-discard' : 'editing'}
             className="grid gap-[var(--vds-space-5)]"
             onSubmit={(event) => {
               event.preventDefault()
@@ -145,10 +146,14 @@ export function Editor({
             }}
           >
             <div className="grid gap-[var(--vds-space-2)]">
-              <Label htmlFor={`${id}-name`}>{t('name')}</Label>
+              <Label htmlFor={`${id}-name`} required>
+                {t('name')}
+              </Label>
               <Input
                 autoFocus
                 id={`${id}-name`}
+                aria-label={t('name')}
+                placeholder={t('namePlaceholder')}
                 value={value.name}
                 onChange={(event) => update({ name: event.target.value })}
                 required
@@ -157,7 +162,7 @@ export function Editor({
               />
             </div>
             <div className="grid gap-[var(--vds-space-2)]">
-              <Label>{t('plan')}</Label>
+              <Label required>{t('plan')}</Label>
               <div className="flex flex-wrap gap-[var(--vds-space-3)]">
                 <Select
                   value={value.frequency}
@@ -218,8 +223,8 @@ export function Editor({
                     <Button
                       type="button"
                       key={day}
-                      variant={value.weekdays.includes(day) ? 'primary' : 'secondary'}
-                      className="!rounded-full"
+                      variant={value.weekdays.includes(day) ? 'primary' : 'ghost'}
+                      className="!h-auto !rounded-[var(--vds-radius-4)] !px-[var(--vds-space-3)] !py-[var(--vds-space-1)] aria-[pressed=false]:enabled:!border-[var(--vds-border-default)]"
                       aria-pressed={value.weekdays.includes(day)}
                       disabled={busy}
                       onClick={() =>
@@ -268,7 +273,9 @@ export function Editor({
               )}
             </div>
             <div className="grid gap-[var(--vds-space-2)]">
-              <Label htmlFor={`${id}-prompt`}>{t('prompt')}</Label>
+              <Label htmlFor={`${id}-prompt`} required>
+                {t('prompt')}
+              </Label>
               <Configuration
                 promptId={`${id}-prompt`}
                 prompt={value.prompt}
@@ -300,7 +307,10 @@ export function Editor({
         </DialogContent>
       </Dialog>
       <AlertDialog open={discard} onOpenChange={setDiscard}>
-        <AlertDialogContent>
+        <AlertDialogContent
+          className="!z-[var(--vds-z-dialog-nested)]"
+          overlayClassName="!z-[var(--vds-z-dialog-nested-overlay)]"
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>{t('discardTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{t('discardDescription')}</AlertDialogDescription>
