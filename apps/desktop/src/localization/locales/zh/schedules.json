@@ -185,6 +185,8 @@
   "retry": "重试",
   "actionFailed": "操作未完成，请刷新后重试。任务正在运行时不能重复运行或删除。",
   "pauseTask": "暂停{{name}}",
+  "turnOffTask": "关闭定时任务",
+  "turnOnTask": "打开定时任务",
   "enableTask": "启用{{name}}",
   "next": "下次执行：{{time}}",
   "paused": "已暂停",
