@@ -3,6 +3,7 @@ import { resolveContentResponse } from './app/api/content.ts'
 import { feedback, type FeedbackDescriptor } from './contracts/feedback.ts'
 import { apiBase, apiFetch, getJson, postJson, LIVE_CATALOG_REQUEST } from './app/api/client.ts'
 import { flushApiDiagnostics, reportApiFailure } from './app/api/diagnostics.ts'
+import { readApiJson, reportCatalogReady, reportCatalogFailure } from './app/api/timing.ts'
 import {
   MODEL_PROFILES_PATH,
   MODEL_PROVIDERS_PATH,
@@ -684,6 +685,7 @@ export interface SessionOpenOptions {
   resumeSessionId?: string
   forkSessionId?: string
   forkTurnId?: string
+  requireNativeFork?: boolean
   modelId?: string
   reasoningEffort?: string
   permissionMode?: string
@@ -701,6 +703,7 @@ export function buildSessionOpenRequest(opts: SessionOpenOptions = {}): Record<s
   if (opts.resumeSessionId) request.resume_session_id = opts.resumeSessionId
   if (opts.forkSessionId) request.fork_session_id = opts.forkSessionId
   if (opts.forkTurnId) request.fork_turn_id = opts.forkTurnId
+  if (opts.requireNativeFork) request.require_native_fork = true
   if (opts.modelId) request.model_id = opts.modelId
   if (opts.prepareRuntime) {
     request.prepare_runtime = true
@@ -1062,7 +1065,7 @@ async function requestSessionCatalog(
     }
     let payload: unknown
     try {
-      payload = await response.json()
+      payload = await readApiJson(response)
     } catch (error) {
       reportApiFailure(SESSION_CATALOG_PATH, 'GET', response.status, startedAt, 'decode', error)
       if (
@@ -1074,16 +1077,20 @@ async function requestSessionCatalog(
     }
     const catalog = parseSessionCatalogResult(payload)
     if (!catalog) {
+      reportCatalogFailure(response, 'schema')
       reportApiFailure(SESSION_CATALOG_PATH, 'GET', response.status, startedAt, 'schema')
       return { ok: false, failure: { kind: 'schema', retryable: false } }
     }
     if (synchronizeRoots) syncSessionRoots(catalog.sessions)
+    reportCatalogReady(response, catalog.sessions.length)
     return { ok: true, catalog }
   } catch (error) {
     // apiFetch owns HTTP/transport diagnostics. A received response distinguishes
     // subsequent client processing failures without logging its body or paths.
-    if (response)
+    if (response) {
+      reportCatalogFailure(response, 'projection', error)
       reportApiFailure(SESSION_CATALOG_PATH, 'GET', response.status, startedAt, 'projection', error)
+    }
     return { ok: false, failure: { kind: 'transport', retryable: true } }
   }
 }
@@ -2194,7 +2201,7 @@ export async function setMode(
   sid: string,
   mode: string,
   application: PermissionApplication = 'auto',
-  continuation?: TurnContextAdmission
+  continuation?: TurnContextAdmission & { locale: string }
 ): Promise<ModeChangeResult> {
   try {
     const response = await apiFetch(`/api/serve/sessions/${sid}/mode`, {
@@ -2206,6 +2213,7 @@ export async function setMode(
         ...(continuation
           ? {
               continuation_context: {
+                locale: continuation.locale,
                 client_user_message_id: continuation.clientUserMessageId,
                 assistant_context_revision: continuation.assistantContextRevision,
                 active_document: continuation.activeDocument,

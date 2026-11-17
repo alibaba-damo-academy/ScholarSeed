@@ -9,6 +9,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import AsyncMock, patch
 
 from scholarseed_runtime.contract import CapabilitySet, RuntimeBinding, RuntimePermissionMode
@@ -32,6 +33,7 @@ from service.chat.persistence.catalog import (
     SessionAccessError,
     SessionCatalogStore,
     SessionPrincipal,
+    SessionStateConflictError,
     SessionStatus,
 )
 from service.chat.persistence.events import (
@@ -205,6 +207,46 @@ class ForkTests(unittest.TestCase):
             self.assertIsNone(
                 snapshots.inherit_snapshot("source", "other-owner", "snapshot", connection)
             )
+
+        for source_id in ("source", "child"):
+            self.catalog.release(source_id, SessionPrincipal(user_id="owner"))
+            for target_id in ("legacy", "grandchild"):
+                with self.subTest(deleted=source_id, target=target_id):
+                    before = self.events.replay(target_id)
+                    binding = self.catalog.runtime_binding(target_id)
+                    inherited = snapshots.snapshot_for_turn(target_id, "client")
+                    assert inherited is not None
+                    self.service._access = SessionCatalogStore(self.catalog.database)
+                    self.service._events = ProductEventStore(self.catalog.database)
+                    for _ in range(2):
+                        asyncio.run(
+                            self.service._restore_fork_history(
+                                cast(
+                                    LiveSession,
+                                    SimpleNamespace(
+                                        id=target_id, restore_local_input_paths=lambda: None
+                                    ),
+                                )
+                            )
+                        )
+                    self.assertEqual(self.events.replay(target_id), before)
+                    self.assertEqual(self.catalog.runtime_binding(target_id), binding)
+                    self.assertEqual(
+                        AssistantStore(self.catalog.database).snapshot_for_turn(
+                            target_id, "client"
+                        ),
+                        inherited,
+                    )
+                    self.assertEqual(
+                        CitationStore(self.catalog.database).get(
+                            target_id, inherited.snapshot_id, "public-handle"
+                        ),
+                        receipt,
+                    )
+
+        unimported = self.register("unimported")
+        with self.assertRaisesRegex(SessionStateConflictError, SESSION_FORK_SOURCE_CHANGED):
+            self.events.inherit_history("source", unimported, terminal.product_seq)
 
     def test_workspace_copy_is_independent_and_excludes_private_runtime_files(self) -> None:
         source = self.root / "workspace"
@@ -398,6 +440,25 @@ class ForkTests(unittest.TestCase):
         create.assert_not_called()
         with self.assertRaises(ValueError):
             asyncio.run(self.service._copy_fork_workspace(self.origin(), self.root / "child"))
+
+    def test_message_edit_native_fork_requires_an_idle_source(self) -> None:
+        self.shared_source()
+        self.append("done", PRODUCT_EVENT_TURN_COMPLETED, {"status": "completed"})
+        request = {
+            "fork_session_id": "source",
+            "fork_turn_id": "done",
+            "require_native_fork": True,
+        }
+        with patch.object(self.service, "_create", new_callable=AsyncMock) as create:
+            create.return_value = ({"session_id": "child"}, 200)
+            self.assertEqual(self.open(request)[1], 409)
+            create.assert_not_called()
+            self.service._sessions["source"].running = False
+            self.assertEqual(self.open(request)[1], 200)
+            origin = create.call_args.kwargs["fork_origin"]
+            self.service._sessions["source"].running = True
+            with self.assertRaises(ValueError):
+                asyncio.run(self.service._copy_fork_workspace(origin, self.root))
 
     def test_running_shared_source_rejects_incomplete_and_non_native_origins(self) -> None:
         self.shared_source()
@@ -813,6 +874,39 @@ class ForkTests(unittest.TestCase):
                     self.open({"fork_session_id": "source", "fork_turn_id": "done"})[0]["error"],
                     SESSION_FORK_SOURCE_CHANGED,
                 )
+            self.assertEqual(create.call_count, 1)
+
+    def test_native_only_fork_requires_an_anchor_and_uses_native_history(self) -> None:
+        terminal = self.append("done", PRODUCT_EVENT_TURN_COMPLETED, {"status": "completed"})
+        portable = self.register("portable")
+        self.events.inherit_history("source", portable, terminal.product_seq)
+        with patch.object(self.service, "_create", new_callable=AsyncMock) as create:
+            create.return_value = ({"session_id": "child"}, 200)
+            self.assertEqual(
+                self.open({"fork_session_id": "source", "require_native_fork": True})[0]["error"],
+                SESSION_FORK_INVALID,
+            )
+            self.assertEqual(
+                self.open(
+                    {
+                        "fork_session_id": "source",
+                        "fork_turn_id": "done",
+                        "require_native_fork": True,
+                    }
+                )[1],
+                200,
+            )
+            self.assertTrue(create.call_args.kwargs["fork_origin"].native_fork)
+            self.assertEqual(
+                self.open(
+                    {
+                        "fork_session_id": "portable",
+                        "fork_turn_id": "done",
+                        "require_native_fork": True,
+                    }
+                )[1],
+                409,
+            )
             self.assertEqual(create.call_count, 1)
 
     def test_child_fork_keeps_actual_source_and_shared_display_parent(self) -> None:
