@@ -4,7 +4,10 @@ import {
   AlarmClock,
   ChevronDown,
   Ellipsis,
+  Filter,
   History,
+  LoaderCircle,
+  Pause,
   MessageCircle,
   Pencil,
   Play,
@@ -23,7 +26,6 @@ import {
   AlertDialogFooter,
   AlertDialogCancel,
   AlertDialogAction,
-  BadgeDot,
   Button,
   Card,
   DropdownMenu,
@@ -46,16 +48,11 @@ import {
   Switch,
   Tag,
   Tooltip,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   Tabs,
   TabsList,
   TabsTrigger,
 } from '../../components/ui'
+import { IconFont } from '../../components/primitive/Iconfont'
 import { selectedProject, useApp } from '../../store'
 import { interruptSession, type Project } from '../../api'
 import {
@@ -76,8 +73,8 @@ import {
   historyTasks,
   newestTasks,
   runActions,
-  runStatus,
   runSeconds,
+  runStatus,
   type StatusFilter,
 } from './history'
 import { scheduleCadence, scheduleLabels } from './labels'
@@ -85,13 +82,14 @@ import {
   REFRESH_INTERVAL,
   newSchedule,
   type Schedule,
-  type ScheduledTask,
   type ScheduledRun,
+  type ScheduledTask,
   type ScheduleSnapshot,
 } from './model'
 
 const GRID = 'grid grid-cols-1 gap-[var(--vds-space-4)] @[480px]:grid-cols-2 @[640px]:grid-cols-3'
-const MUTED = 'text-[var(--vds-text-secondary)]'
+const HISTORY_FILTER_TRIGGER =
+  '!h-[var(--vds-control-height-md)] !px-[var(--vds-space-2)] !leading-[var(--vds-control-label-line-height)]'
 const CARD_TITLE =
   'text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]'
 const CARD_DESCRIPTION =
@@ -100,11 +98,14 @@ const CARD_METADATA =
   'text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
 const METADATA_ICON = 'size-[var(--vds-icon-8)] shrink-0'
 const STATUS_COLOR = {
-  running: 'text-[var(--vds-brand-text-primary)]',
-  completed: 'text-[var(--vds-success-text-primary)]',
+  running: 'text-[var(--vds-text-tertiary)]',
   failed: 'text-[var(--vds-error-text-primary)]',
-  interrupted: 'text-[var(--vds-text-secondary)]',
-} satisfies Record<ReturnType<typeof runStatus>, string>
+  interrupted: 'text-[var(--vds-warning-text-primary)]',
+}
+const STATUS_ICON = {
+  failed: 'a-line-status-error',
+  interrupted: 'a-line-status-warning',
+}
 
 export function SchedulesPage(): React.JSX.Element {
   const { state } = useApp()
@@ -223,7 +224,13 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
   const taskOptions = historyTasks(snapshot?.tasks ?? [], snapshot?.runs ?? [])
   const runs = filterRuns(snapshot?.runs ?? [], taskFilter, statusFilter)
   const filteringRuns = taskFilter !== ALL_FILTER || statusFilter !== ALL_FILTER
-  const runDate = (timestamp: number): string =>
+  const runTime = (timestamp: number): string =>
+    new Intl.DateTimeFormat(i18n.language, {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(timestamp * 1000)
+  const completedRunTime = (run: ScheduledRun): string =>
     new Intl.DateTimeFormat(i18n.language, {
       year: 'numeric',
       month: '2-digit',
@@ -231,16 +238,18 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
       hour: '2-digit',
       minute: '2-digit',
       hourCycle: 'h23',
-    }).format(timestamp * 1000)
-  const duration = (run: ScheduledRun): string => {
-    const seconds = runSeconds(run, Date.now() / 1000)
-    if (seconds === null) return '—'
-    return seconds < SECONDS_PER_MINUTE
-      ? t('durationSeconds', { seconds })
-      : t('durationMinutes', {
-          minutes: Math.floor(seconds / SECONDS_PER_MINUTE),
-          seconds: seconds % SECONDS_PER_MINUTE,
-        })
+    }).format((run.finished_at ?? run.started_at) * 1000)
+  const completedRunDuration = (run: ScheduledRun): string | null => {
+    const seconds = runSeconds(run, 0)
+    if (seconds === null) return null
+    const duration =
+      seconds < SECONDS_PER_MINUTE
+        ? t('durationSeconds', { seconds })
+        : t('durationMinutes', {
+            minutes: Math.floor(seconds / SECONDS_PER_MINUTE),
+            seconds: seconds % SECONDS_PER_MINUTE,
+          })
+    return t('completedRunDuration', { duration })
   }
   const openRun = (sessionId: string): void => {
     act.openWorkbenchView('resource', { preserveProject: true })
@@ -342,15 +351,20 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                 />
               </div>
             ) : (
-              <div className="flex min-w-0 max-w-full flex-wrap gap-[var(--vds-space-3)]">
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-[var(--vds-space-2)]">
                 <Select value={taskFilter} onValueChange={setTaskFilter}>
                   <SelectTrigger
                     aria-label={t('filterTask')}
-                    className="w-[var(--vds-schedule-task-filter-width)] max-w-full"
+                    hideIndicator
+                    variant="ghost"
+                    className={`${HISTORY_FILTER_TRIGGER} max-w-[var(--vds-schedule-task-filter-width)]`}
                   >
-                    <SelectValue />
+                    <span className="flex min-w-0 items-center gap-[calc(var(--vds-space-1)+var(--vds-space-half))] [&>*:last-child]:truncate">
+                      <Filter aria-hidden="true" className="size-[var(--vds-icon-7)] shrink-0" />
+                      <SelectValue />
+                    </span>
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent align="end">
                     <SelectItem value={ALL_FILTER}>{t('allTasks')}</SelectItem>
                     {taskOptions.map((task) => (
                       <SelectItem
@@ -369,10 +383,18 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                   value={statusFilter}
                   onValueChange={(value) => setStatusFilter(value as StatusFilter)}
                 >
-                  <SelectTrigger aria-label={t('filterStatus')}>
-                    <SelectValue />
+                  <SelectTrigger
+                    aria-label={t('filterStatus')}
+                    className={HISTORY_FILTER_TRIGGER}
+                    hideIndicator
+                    variant="ghost"
+                  >
+                    <span className="flex items-center gap-[calc(var(--vds-space-1)+var(--vds-space-half))]">
+                      <Filter aria-hidden="true" className="size-[var(--vds-icon-7)] shrink-0" />
+                      <SelectValue />
+                    </span>
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent align="end">
                     <SelectItem value={ALL_FILTER}>{t('allStatuses')}</SelectItem>
                     {RUN_STATUSES.map((status) => (
                       <SelectItem key={status} value={status}>
@@ -538,40 +560,28 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
               )}
             </>
           ) : (
-            <Card padding="none" className="min-h-0 flex-1 overflow-hidden">
+            <Card
+              padding="none"
+              className="min-h-0 flex-1 overflow-hidden !rounded-[var(--vds-radius-6)] !bg-transparent !shadow-none"
+            >
               <div
-                className="h-full overflow-auto overscroll-contain px-[var(--vds-space-3)]"
+                className="h-full overflow-auto overscroll-contain"
                 role="region"
                 aria-label={t('history')}
                 tabIndex={0}
               >
-                <Table aria-label={t('history')} className="w-full">
-                  <TableHeader className="sticky top-0 z-[var(--vds-z-sticky-header)] bg-[var(--vds-surface-raised)] [--vds-table-cell-padding-y:var(--vds-space-2)]">
-                    <TableRow>
-                      <TableHead>{t('name')}</TableHead>
-                      <TableHead className="whitespace-nowrap">{t('statusColumn')}</TableHead>
-                      <TableHead className="whitespace-nowrap">{t('runTime')}</TableHead>
-                      <TableHead className="whitespace-nowrap">{t('duration')}</TableHead>
-                      <TableHead className="whitespace-nowrap !text-center">
-                        {t('actions')}
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                {runs.length ? (
+                  <ul>
                     {runs.map((run) => {
                       const task = snapshot?.tasks.find((task) => task.id === run.task_id)
                       const actions = runActions(run, Boolean(task))
                       const status = runStatus(run)
                       return (
-                        <TableRow
+                        <li
                           key={run.id}
                           data-testid="schedule-run-row"
                           tabIndex={run.session_id ? 0 : undefined}
-                          className={
-                            run.session_id
-                              ? 'cursor-pointer hover:bg-[var(--vds-bg-white-hover)] focus-visible:bg-[var(--vds-bg-white-hover)]'
-                              : undefined
-                          }
+                          className={`flex min-h-[calc(var(--vds-space-6)+var(--vds-space-7))] items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] ${run.session_id ? 'cursor-pointer hover:bg-[var(--vds-other-overlay-1)] focus-visible:bg-[var(--vds-other-overlay-1)]' : ''}`}
                           onClick={() => {
                             if (run.session_id) openRun(run.session_id)
                           }}
@@ -586,74 +596,73 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                             }
                           }}
                         >
-                          <TableCell>
-                            <div className="min-w-0 [overflow-wrap:anywhere]">
-                              <strong>{run.name}</strong>
-                              {run.status !== 'interrupted' && run.error ? (
-                                <p className="mt-[var(--vds-space-1)] text-[var(--vds-error-text-primary)]">
-                                  {t(run.status === 'missed' ? 'missedDescription' : 'runFailed')}
-                                </p>
-                              ) : null}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <span
-                              className={`inline-flex items-center gap-[var(--vds-space-2)] whitespace-nowrap ${STATUS_COLOR[status]}`}
-                            >
-                              <BadgeDot tone="neutral" aria-hidden="true" />
-                              {labels.statuses[status]}
+                          <span
+                            aria-hidden="true"
+                            className={`flex items-center justify-center ${METADATA_ICON}`}
+                          >
+                            {status === 'completed' ? (
+                              <span className="size-[calc(var(--vds-space-1)+var(--vds-space-half))] rounded-full bg-[var(--vds-success-bg-default)]" />
+                            ) : status === 'running' ? (
+                              <LoaderCircle className={`size-full ${STATUS_COLOR.running}`} />
+                            ) : (
+                              <IconFont
+                                type={STATUS_ICON[status]}
+                                className={`!text-[length:var(--vds-icon-8)] ${STATUS_COLOR[status]}`}
+                              />
+                            )}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <span className="sr-only">{labels.statuses[status]}</span>
+                            <strong className={`block break-words ${CARD_TITLE}`}>
+                              {runTime(run.started_at)} {run.name}
+                            </strong>
+                          </div>
+                          {status === 'completed' && (
+                            <span className="min-w-0 shrink-0 text-right text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)] tabular-nums">
+                              {completedRunTime(run)} {completedRunDuration(run)}
                             </span>
-                          </TableCell>
-                          <TableCell className={`whitespace-nowrap tabular-nums ${MUTED}`}>
-                            {runDate(run.started_at)}
-                          </TableCell>
-                          <TableCell className={`whitespace-nowrap tabular-nums ${MUTED}`}>
-                            {duration(run)}
-                          </TableCell>
-                          <TableCell className="!text-center">
-                            <div className="flex items-center justify-center gap-[var(--vds-space-2)] whitespace-nowrap">
-                              {actions.map((action) => (
-                                <Button
-                                  key={action}
-                                  variant="ghost"
-                                  size="sm"
-                                  disabled={
-                                    busy !== null ||
-                                    (action === 'retryRun' && Boolean(task && running(task)))
-                                  }
-                                  onClick={(event) => {
-                                    event.stopPropagation()
-                                    if (action === 'retryRun') {
-                                      if (task) void execute(task)
-                                    } else if (action === 'stopRun') {
-                                      void mutate(run.id, async () => {
-                                        const result = await interruptSession(run.session_id!)
-                                        if (!result.ok) throw new Error(result.error)
-                                      })
-                                    }
-                                  }}
-                                >
-                                  {t(action)}
-                                </Button>
-                              ))}
-                              {!actions.length && '—'}
-                            </div>
-                          </TableCell>
-                        </TableRow>
+                          )}
+                          {actions.map((action) => (
+                            <Button
+                              key={action}
+                              variant={action === 'stopRun' ? 'danger' : 'tertiary'}
+                              size="sm"
+                              icon={
+                                action === 'retryRun' ? (
+                                  <IconFont type="line-operation-refresh" aria-hidden="true" />
+                                ) : (
+                                  <Pause aria-hidden="true" />
+                                )
+                              }
+                              disabled={
+                                busy !== null ||
+                                (action === 'retryRun' && Boolean(task && running(task)))
+                              }
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                if (action === 'retryRun') {
+                                  if (task) void execute(task)
+                                } else if (action === 'stopRun') {
+                                  void mutate(run.id, async () => {
+                                    const result = await interruptSession(run.session_id!)
+                                    if (!result.ok) throw new Error(result.error)
+                                  })
+                                }
+                              }}
+                            >
+                              {t(action)}
+                            </Button>
+                          ))}
+                        </li>
                       )
                     })}
-                    {!runs.length && (
-                      <TableRow>
-                        <TableCell colSpan={5}>
-                          <EmptyState
-                            title={t(filteringRuns ? 'noMatchingRuns' : 'noRuns')}
-                            description={filteringRuns ? t('changeFilters') : undefined}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
+                  </ul>
+                ) : (
+                  <EmptyState
+                    title={t(filteringRuns ? 'noMatchingRuns' : 'noRuns')}
+                    description={filteringRuns ? t('changeFilters') : undefined}
+                  />
+                )}
               </div>
             </Card>
           )}
