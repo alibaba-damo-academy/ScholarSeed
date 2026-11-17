@@ -25,10 +25,10 @@ packages. Enterprise is private; Lattice and DamoCli are separate repositories.
 ### Open-Source Language
 
 For content intended for the public [ScholarSeed repository](https://github.com/alibaba-damo-academy/ScholarSeed),
-use English by default for documentation, code comments and product copy. Provide
-documentation in both English and Chinese, and keep the two versions consistent
-when changing them. This requirement does not change the language of internal-only
-materials or prohibit localized product copy.
+use English by default for documentation, code comments and product copy. Use
+other languages in documentation only when explicitly specified. This requirement
+does not change the language of internal-only materials or prohibit localized
+product copy.
 
 ### Git Revert And Worktree Rules (hard gate)
 
