@@ -129,7 +129,11 @@ export function ScheduleCreationProvider({
             aria-label={t('creation.methodHint')}
             className="gap-[var(--vds-space-4)]"
           >
-            <RadioGroupItem value={METHODS.conversation} label={t('creation.conversation')}>
+            <RadioGroupItem
+              align="first-line"
+              value={METHODS.conversation}
+              label={t('creation.conversation')}
+            >
               <span className="grid gap-[var(--vds-space-1)]">
                 <strong>{t('creation.conversation')}</strong>
                 <span className="text-[var(--vds-text-secondary)]">
@@ -137,7 +141,7 @@ export function ScheduleCreationProvider({
                 </span>
               </span>
             </RadioGroupItem>
-            <RadioGroupItem value={METHODS.form} label={t('creation.form')}>
+            <RadioGroupItem align="first-line" value={METHODS.form} label={t('creation.form')}>
               <span className="grid gap-[var(--vds-space-1)]">
                 <strong>{t('creation.form')}</strong>
                 <span className="text-[var(--vds-text-secondary)]">{t('creation.formHint')}</span>
@@ -172,7 +176,7 @@ export function ScheduleCreationProvider({
             )}
           </div>
           <DialogFooter>
-            <Button variant="secondary" onClick={() => setSeed(null)}>
+            <Button variant="outline" onClick={() => setSeed(null)}>
               {t('cancel')}
             </Button>
             <Button disabled={!project} onClick={proceed}>
