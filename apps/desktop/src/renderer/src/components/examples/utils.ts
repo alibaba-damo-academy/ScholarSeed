@@ -21,12 +21,14 @@ export function materialSessionRead(
 }
 
 export function exampleSectionCode(source: string, id: string): string {
-  const sectionStart = source.indexOf(
-    `<section className={exampleSectionClass('${id}', activeExample)} id="${id}">`
-  )
+  const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const match = new RegExp(
+    `<section\\s+className=\\{exampleSectionClass\\('${escaped}', activeExample\\)\\}\\s+id="${escaped}"\\s*>`
+  ).exec(source)
+  const sectionStart = match?.index ?? -1
   if (sectionStart < 0) return ''
   const indentation = source.slice(source.lastIndexOf('\n', sectionStart) + 1, sectionStart)
-  const afterStart = source.indexOf('\n', sectionStart)
+  const afterStart = source.indexOf('\n', sectionStart + (match?.[0].length ?? 0))
   const sectionEnd = source.indexOf(`\n${indentation}</section>`, sectionStart)
   if (afterStart < 0 || sectionEnd < 0) return ''
   const lines = source

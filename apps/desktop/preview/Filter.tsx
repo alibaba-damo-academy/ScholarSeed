@@ -4,8 +4,8 @@ import type { PdfeIteration, PdfeIterationManifest } from '../src/iterations.ts'
 import { PDFE_ITERATION_SCOPES, type PdfeIterationFilter } from './iterations.ts'
 import type { PdfeTranslate } from './collaboration.ts'
 
-export function iterationLabel(iteration: PdfeIteration, translate: PdfeTranslate): string {
-  return 'v' + iteration.version + ' · ' + translate(iteration.status === 'released' ? 'iterationReleased' : 'iterationPrototype')
+export function iterationLabel(iteration: PdfeIteration, _translate: PdfeTranslate): string {
+  return 'v' + iteration.version
 }
 
 export function PdfeIterationFilter({ manifest, value, pending, translate, onChange }: {
@@ -15,15 +15,14 @@ export function PdfeIterationFilter({ manifest, value, pending, translate, onCha
   translate: PdfeTranslate
   onChange: (value: PdfeIterationFilter) => void
 }): React.JSX.Element {
-  const current = manifest.iterations.find(entry => entry.version === manifest.current)!
-  return <section aria-label={translate('iterationFilter')} className="grid min-w-0 grid-cols-1 gap-[var(--vds-space-1)]">
+  return <section aria-label={translate('iterationFilter')} className="col-span-2 grid min-w-0 grid-cols-1 gap-[var(--vds-space-1)]">
     <div className="grid min-w-0 grid-cols-2 gap-[var(--vds-space-2)]">
       <div className="grid min-w-0 gap-[var(--vds-space-1)]">
         <Label htmlFor="preview-iteration">{translate('iteration')}</Label>
         <Select value={value.version} onValueChange={version => onChange({ version, scope: 'any' })} disabled={pending} size="standard">
           <SelectTrigger id="preview-iteration"><SelectValue /></SelectTrigger>
           <SelectContent className="!z-[var(--vds-z-modal-nested-flyout)]">
-            <SelectItem value="all">{translate('iterationAll')}</SelectItem>
+            <SelectItem value="all">{translate('iterationAny')}</SelectItem>
             <SelectItem value="unconfirmed">{translate('iterationPending')}</SelectItem>
             {manifest.iterations.map(iteration => <SelectItem key={iteration.version} value={iteration.version}>{iterationLabel(iteration, translate)}</SelectItem>)}
           </SelectContent>
@@ -41,6 +40,5 @@ export function PdfeIterationFilter({ manifest, value, pending, translate, onCha
         </Select>
       </div>
     </div>
-    <p className="text-[length:var(--vds-font-body-lv3)] leading-[var(--vds-lh-body-lv3)] text-[var(--vds-text-secondary)]">{translate('iterationCurrent')}: {iterationLabel(current, translate)}</p>
   </section>
 }

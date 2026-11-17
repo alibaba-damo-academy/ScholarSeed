@@ -22,6 +22,8 @@ import { PREVIEW_CONTENT } from './content.ts'
 import { PREVIEW_SCHEDULE_RECOVERY } from './constants.ts'
 import { pdfeFeatureTarget, pdfeGuidance, pdfeNavigationPages, pdfeTitle, pdfeStateLabel, type PdfeTranslate } from './collaboration.ts'
 import { PdfeNavigation } from './Navigation'
+import { PdfeMaterials } from './Materials'
+import { PDFE_STAGES, PdfeProgressSelect } from './Progress'
 import { PdfeHeader } from './Header'
 import { PdfeDivider } from './Divider'
 import { PdfeControls } from './Controls'
@@ -62,6 +64,7 @@ async function request(path: string, init?: RequestInit): Promise<{ preferences:
 }
 
 function PreviewConsole(): React.JSX.Element {
+  const [progressFilter, setProgressFilter] = useState('all')
   const native = window.pdfe
   if (native?.kind !== 'controls') throw new Error('PDFE control window required')
   useThemeEffect(window.scholarseed.preferences.theme)
@@ -74,7 +77,6 @@ function PreviewConsole(): React.JSX.Element {
   const materials = initialPage.launch?.kind === 'components'
   const [section, setSection] = useState(materials ? 'materials' : 'features')
   const featuresOpen = section === 'features'
-  const showSharedControls = featuresOpen || section === 'materials'
   const featureTargetKey = FEATURE_TARGET_PREFIX + instance
   useEffect(() => {
     if (!materials) sessionStorage.setItem(featureTargetKey, JSON.stringify({ pageId: initialPage.id, sceneId: currentScene }))
@@ -93,7 +95,7 @@ function PreviewConsole(): React.JSX.Element {
   const iteration = iterations.filter
   const searchTerm = query.trim().toLocaleLowerCase()
   const autoExpandKey = searchTerm || iteration.version !== PDFE_ITERATION_DEFAULT.version
-    ? JSON.stringify([searchTerm, iteration.version, iteration.scope]) : null
+    || progressFilter !== 'all' ? JSON.stringify([searchTerm, iteration.version, iteration.scope, progressFilter]) : null
   const iterationManifest = iterations.snapshot?.manifest ?? null
   const iterationRequest = useRef(0)
   const [iterationDraft, setIterationDraft] = useState(false)
@@ -124,7 +126,9 @@ function PreviewConsole(): React.JSX.Element {
   const guidance = pdfeGuidance(selectedPage, selectedScenario, translate)
   const currentScenario = initialPage.scenarios.find((scenario) => scenario.id === currentScene)
   const accountControl = true
-  const matches = pdfeNavigationPages(pdfeIterationPages(iterationManifest, PREVIEW_CATALOG, iteration), query, translate)
+  const progressPages = pdfeIterationPages(iterationManifest, PREVIEW_CATALOG, iteration).map(page => ({ ...page, scenarios: page.scenarios.filter(scene => progressFilter === 'all' || (scene.developmentStage ?? PDFE_STAGES[0]) === progressFilter) }))
+  const matchedProgressPages = progressPages.filter(page => page.scenarios.length > 0)
+  const matches = pdfeNavigationPages(progressPages.filter(page => matchedProgressPages.includes(page) || matchedProgressPages.some(child => typeof child.navigation === 'object' && child.navigation.parentPage === page.id)), query, translate)
   const [theme, setTheme] = useState<PreferenceTheme>(window.scholarseed.preferences.theme)
   const [language, setLanguage] = useState<PreferenceLanguage>(window.scholarseed.preferences.language)
   const copyScene = native.copyScene
@@ -231,7 +235,7 @@ function PreviewConsole(): React.JSX.Element {
     <div id={PREVIEW_CONSOLE_ROOT_ID} className="h-full min-h-0 min-w-0 overflow-hidden">
         <DialogContent hideCloseButton aria-label={translate('title')} className="!relative !top-auto !left-auto !h-full !w-full !max-w-none !transform-none !rounded-none !border-0 !shadow-none grid-rows-[minmax(0,1fr)] overflow-hidden">
           {dock === 'docked' && <PdfeDivider label={translate('resizeWorkbench')} onResize={native.resizeControls} onError={() => setError(true)} />}
-          <Tabs value={section} disabled={pending} className="!grid min-h-0 min-w-0 grid-rows-[auto_auto_auto_minmax(0,1fr)] gap-[var(--vds-space-4)]" onValueChange={next => {
+          <Tabs value={section} disabled={pending} className={'!grid min-h-0 min-w-0 gap-[var(--vds-space-4)] ' + (featuresOpen || pending || error ? 'grid-rows-[auto_auto_auto_minmax(0,1fr)]' : 'grid-rows-[auto_auto_minmax(0,1fr)]')} onValueChange={next => {
             if (iterationDraft && next !== section) return
             if (next === 'materials' && !materials && components) void run(() => reset(components.scenarios[0].id, components.id))
             else if (next === 'features' && materials) void run(() => native.openScenario(pdfeFeatureTarget(sessionStorage.getItem(featureTargetKey))))
@@ -241,35 +245,36 @@ function PreviewConsole(): React.JSX.Element {
             <PdfeHeader dock={dock} pending={pending} translate={translate} onHelp={() => setHelpOpen(true)} onDock={() => void run(() => native.setDock(dock === 'docked' ? 'detached' : 'docked'))} onReload={() => void run(() => native.reload())} onScreenshot={native.captureScreenshot ? () => void captureScreenshot() : undefined} onRestart={restart ? () => void run(restart) : undefined} />
             {screenshotFailed && <p role="alert">{translate('screenshotFailed')}</p>}
           </div>
-          <TabsList aria-label={translate('workbenchSections')} className="w-full">
+          <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
+          <TabsList aria-label={translate('workbenchSections')} className="!h-auto min-w-0 flex-1 !items-stretch">
             <TabsTrigger value="features" className="min-w-0 flex-1 whitespace-normal">{translate('featureSection')}</TabsTrigger>
             <TabsTrigger value="materials" data-testid="preview-components" className="min-w-0 flex-1 whitespace-normal">{translate('componentsEntry')}</TabsTrigger>
             <TabsTrigger value="requests" className="min-w-0 flex-1 whitespace-normal">{translate('diagnosticTab')}</TabsTrigger>
             <TabsTrigger value="iterations" className="min-w-0 flex-1 whitespace-normal">{translate('iterationMaintenance')}</TabsTrigger>
           </TabsList>
-          <div className={SECTION_CLASS}>
-            {showSharedControls && <>
               <PdfeControls theme={theme} language={language} login={login} accountControl={accountControl} pending={pending} translate={translate} onTheme={theme => void run(() => saveAppearance({ theme }))} onLanguage={language => void run(() => saveAppearance(rendererLanguagePatch(language)))} onLogin={mode => void run(async () => {
                 const saved = await request(PREVIEW_LOGIN.path + '?' + new URLSearchParams({ [PREVIEW_INSTANCE_PARAMETER]: instance }), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode }) })
                 if (!isPreviewLoginMode(saved.login)) throw new Error('Invalid preview login control state')
                 setLogin(saved.login)
                 await native.reload()
               })} />
-              {currentScenario?.simulation?.account && <p className="text-[length:var(--vds-font-body-lv3)] text-[var(--vds-text-secondary)]">{translate('loginOverride')}</p>}
-            </>}
+          </div>
+          {(featuresOpen || pending || error) && <div className={SECTION_CLASS}>
+            <div className="grid min-w-0 grid-cols-3 gap-[var(--vds-space-2)]">
             {featuresOpen && iterationManifest && <PdfeIterationFilter manifest={iterationManifest} value={iteration} pending={pending} translate={translate} onChange={filter => dispatchIterations({ type: 'filter', filter })} />}
+            {featuresOpen && <PdfeProgressSelect id="preview-development-status" label={translate('currentDevelopmentStatus')} value={progressFilter} onChange={setProgressFilter} translate={translate} all />}
+            </div>
             {featuresOpen && iterations.failed && <p role="status">{translate(iterationManifest ? 'iterationStale' : 'iterationUnavailable')}</p>}
             {featuresOpen && <SearchBox aria-label={translate('discovery')} value={query} onChange={event => setQuery(event.target.value)} placeholder={translate('discoveryPlaceholder')} size="standard" />}
-            <p data-testid="preview-current-scene" className="text-[length:var(--vds-font-body-lv3)] leading-[var(--vds-lh-body-lv3)] text-[var(--vds-text-secondary)]">{translate('currentScene')}: {pdfeTitle(initialPage, translate)} · {pdfeTitle(currentScenario ?? initialPage.scenarios[0], translate)}</p>
             {pending && <p role="status">{translate('operationPending')}</p>}
             {error && <p role="alert">{translate('requestFailed')}</p>}
-          </div>
+          </div>}
           {section === 'requests' && <TabsContent value="requests" className={CONSOLE_PANEL_CLASS}><PdfeRequests key={activity?.generation} snapshot={activity} pending={diagnosticPending} failed={diagnosticFailed} onCopy={native.copyDiagnostics} translate={translate} /></TabsContent>}
           {section === 'iterations' && <TabsContent value="iterations" className={CONSOLE_PANEL_CLASS}><PdfeIterationsPanel
             state={iterations} pages={PREVIEW_CATALOG} onRefresh={refreshIterations}
             onSave={native.saveIteration ? saveIteration : undefined} onDraft={trackIterationDraft} translate={translate}
           /></TabsContent>}
-          {section === 'materials' && <TabsContent value="materials" className={CONSOLE_PANEL_CLASS}><section className={SECTION_CLASS} aria-label={translate('componentsEntry')}><h2>{translate('componentsEntry')}</h2><p className="text-[var(--vds-text-secondary)]">{translate('materialsDescription')}</p></section></TabsContent>}
+          {section === 'materials' && <TabsContent value="materials" className={CONSOLE_PANEL_CLASS}><PdfeMaterials translate={translate} pending={pending} onSelect={scene => { if (components) void run(() => reset(scene, components.id)) }} /></TabsContent>}
           <TabsContent value="features" className={featuresOpen ? CONSOLE_PANEL_CLASS : 'hidden'}>
             <PdfeNavigation manifest={iterationManifest} pages={matches} selected={selectedPage} activePage={initialPage.id} scene={currentScene} autoExpandKey={autoExpandKey} revealActive={featuresOpen && !iterations.loading} query={query} pending={pending} translate={translate} stateLabel={state => pdfeStateLabel(state, translate)} onSelect={page => setPageId(page.id)} onLaunch={(page, scene) => void run(() => reset(scene, page.id))} onCopy={copyScene ? (reference) => copyScene(reference, language) : undefined} />
             {!matches.length && <p role="status">{translate(iteration.version !== 'all' && !query.trim() ? 'iterationEmpty' : 'discoveryEmpty')}</p>}
