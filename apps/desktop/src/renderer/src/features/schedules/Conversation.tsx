@@ -125,31 +125,17 @@ function useConversation() {
   }
 }
 
-export function ScheduleConversationIcon({
-  children,
-  overview = false,
-  requestOverviewOpen,
-}: {
-  children?: React.ReactNode
-  overview?: boolean
-  requestOverviewOpen?: (sessionId: string) => void
-}): React.JSX.Element {
-  const { result, sessionId } = useConversation()
+export function ScheduleConversationIcon(): React.JSX.Element | null {
+  const { result } = useConversation()
   const { t } = useTranslation('schedules')
-  const resolved = Boolean(result)
-  useEffect(() => {
-    if (resolved && sessionId) requestOverviewOpen?.(sessionId)
-  }, [resolved, sessionId, requestOverviewOpen])
-  return result && !overview ? (
+  return result ? (
     <AlarmClock
       role="img"
       aria-label={t('title')}
       data-testid="schedule-conversation-icon"
       className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-text-secondary)]"
     />
-  ) : (
-    <>{children}</>
-  )
+  ) : null
 }
 
 export function ScheduleArchiveNotice({

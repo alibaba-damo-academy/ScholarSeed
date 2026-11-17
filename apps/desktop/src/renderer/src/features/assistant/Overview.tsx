@@ -90,15 +90,13 @@ export function TaskOverview({
   menuItem = false,
   children,
   icon = <ListTodo />,
-  openForSessionId,
 }: {
   menuItem?: boolean
   children?: React.ReactNode
   icon?: React.ReactNode
-  openForSessionId?: string | null
 }): React.JSX.Element {
   return (
-    <Overview menuItem={menuItem} icon={icon} openForSessionId={openForSessionId}>
+    <Overview menuItem={menuItem} icon={icon}>
       {children}
     </Overview>
   )
@@ -108,12 +106,10 @@ function Overview({
   menuItem,
   children,
   icon,
-  openForSessionId,
 }: {
   menuItem: boolean
   children?: React.ReactNode
   icon: React.ReactNode
-  openForSessionId?: string | null
 }): React.JSX.Element {
   const { state, act } = useApp()
   const thread = activeThread(state)
@@ -123,7 +119,6 @@ function Overview({
     <>
       <OverviewPanel
         sessionId={thread.sessionId}
-        openForSessionId={openForSessionId}
         menuItem={menuItem}
         icon={icon}
         onOpenDirectory={thread.sessionId ? setDirectory : undefined}
@@ -148,20 +143,18 @@ function OverviewPanel({
   children,
   icon,
   sessionId,
-  openForSessionId,
 }: {
   menuItem: boolean
   onOpenDirectory?: (artifact: SessionArtifact) => void
   children?: React.ReactNode
   icon: React.ReactNode
   sessionId?: string | null
-  openForSessionId?: string | null
 }): React.JSX.Element {
   const { t } = useTranslation('components')
   const [open, setOpen] = React.useState(false)
   React.useEffect(() => {
-    setOpen(Boolean(sessionId && sessionId === openForSessionId))
-  }, [sessionId, openForSessionId])
+    setOpen(false)
+  }, [sessionId])
   const host = React.useContext(OverviewLayoutContext)
   const reserved = Boolean(host?.reserveSpace && host.target && !menuItem)
   const setHostOpen = host?.setOpen
