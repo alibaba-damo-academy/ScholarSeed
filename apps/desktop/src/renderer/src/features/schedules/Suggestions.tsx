@@ -4,12 +4,13 @@ import {
   BookOpenCheck,
   ChevronLeft,
   ChevronRight,
-  Clock,
   FolderArchive,
   FolderClock,
   MessageCircleHeart,
   Newspaper,
+  Plus,
   RefreshCw,
+  Timer,
 } from 'lucide-react'
 import {
   Alert,
@@ -38,8 +39,6 @@ import {
   type RecommendationEvidence,
 } from './recommendations'
 
-const ICON = 'size-[var(--vds-icon-8)] shrink-0'
-
 export function Suggestions({
   project,
   excludedSessions,
@@ -50,6 +49,7 @@ export function Suggestions({
   onChoose: (draft: Schedule) => void
 }): React.JSX.Element {
   const { t } = useTranslation('schedules')
+  const { t: tUi } = useTranslation('ui')
   const { state } = useApp()
   const [evidence, setEvidence] = useState<Omit<RecommendationEvidence, 'sessions'> | null>(null)
   const [failed, setFailed] = useState(false)
@@ -65,10 +65,10 @@ export function Suggestions({
     setRefreshVersion((current) => current + 1)
     setRetry((current) => current + 1)
   }
-  const heading = useRef<HTMLSpanElement>(null)
+  const section = useRef<HTMLElement>(null)
   const [pageSize, setPageSize] = useState(RECOMMENDATION_PAGE_SIZE)
   useEffect(() => {
-    const element = heading.current
+    const element = section.current
     if (!element) return
     const observer = new ResizeObserver(([entry]) => {
       setPageSize(
@@ -197,35 +197,9 @@ export function Suggestions({
   const visible = recommendationPage(cards, page, pageSize)
   return (
     <PageSection
+      ref={section}
+      aria-label={t('examplesTitle')}
       className="shrink-0 !gap-[var(--vds-space-4)]"
-      title={
-        <span ref={heading} className="flex items-center justify-between gap-[var(--vds-space-3)]">
-          <span>{t('examplesTitle')}</span>
-          {evidence && visible.total > 1 && (
-            <span className="flex items-center gap-[var(--vds-space-2)]">
-              <span aria-live="polite" className="sr-only">
-                {t('recommendations.page', { current: visible.index + 1, total: visible.total })}
-              </span>
-              <IconButton
-                size="sm"
-                variant="outline"
-                label={t('recommendations.previous')}
-                icon={<ChevronLeft />}
-                disabled={visible.index === 0}
-                onClick={() => setPage(visible.index - 1)}
-              />
-              <IconButton
-                size="sm"
-                variant="outline"
-                label={t('recommendations.next')}
-                icon={<ChevronRight />}
-                disabled={visible.index === visible.total - 1}
-                onClick={() => setPage(visible.index + 1)}
-              />
-            </span>
-          )}
-        </span>
-      }
     >
       {failed ? (
         <Alert
@@ -258,45 +232,59 @@ export function Suggestions({
             {visible.items.map((card) => (
               <Card
                 key={card.id}
-                className="min-w-0 !border-dashed !bg-transparent !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !shadow-none"
+                className="group relative flex min-w-0 flex-col gap-[var(--vds-space-3)] !rounded-[var(--vds-radius-6)] !border-dashed !border-[var(--vds-border-default)] !bg-transparent !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !shadow-none hover:!bg-[var(--vds-other-overlay-1)] focus-within:!bg-[var(--vds-other-overlay-1)]"
                 data-testid="schedule-recommendation"
                 data-recommendation-id={card.id}
               >
-                <Button
-                  variant="ghost"
-                  className="!h-auto h-full w-full !justify-start !whitespace-normal !p-0 !text-start"
-                  onClick={() => onChoose(card.draft)}
-                >
-                  <span className="flex h-full min-w-0 flex-col gap-[var(--vds-space-2)]">
+                <div className="flex min-w-0 flex-col gap-[var(--vds-space-2)]">
+                  <div className="flex h-[var(--vds-space-6)] items-center justify-between">
                     <card.Icon
                       aria-hidden="true"
-                      className="my-[var(--vds-space-1)] size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-text-secondary)]"
+                      className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-text-secondary)]"
                     />
-                    <strong className="line-clamp-1 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
-                      {card.name}
-                    </strong>
-                    <span className="line-clamp-2 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]">
-                      {card.description}
-                    </span>
-                    <span className="mt-auto grid min-w-0 gap-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
-                      <Tag variant="secondary" size="small" className="w-fit">
-                        <span className="flex items-center gap-[var(--vds-space-1)]">
-                          <Clock aria-hidden="true" className={ICON} />
-                          {scheduleCadence(card.draft, t)}
-                        </span>
-                      </Tag>
-                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      icon={<Plus aria-hidden="true" />}
+                      aria-label={`${tUi('create')} · ${card.name}`}
+                      className="!gap-[calc(var(--vds-space-1)+var(--vds-space-half))] !px-[var(--vds-space-3)] !text-[length:var(--vds-font-body-lv1)] after:absolute after:inset-0 after:cursor-pointer group-[:not(:hover):not(:focus-within)]:opacity-0"
+                      onClick={() => onChoose(card.draft)}
+                    >
+                      {tUi('create')}
+                    </Button>
+                  </div>
+                  <strong className="line-clamp-1 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
+                    {card.name}
+                  </strong>
+                  <span className="line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                    {card.description}
                   </span>
-                </Button>
+                </div>
+                <div className="mt-auto flex min-h-[var(--vds-lh-body-lv2)] items-center">
+                  <Tag
+                    tone="neutral"
+                    size="small"
+                    className="!border-transparent !bg-[var(--vds-bg-gray-default-transparent)]"
+                  >
+                    <span className="flex items-center gap-[var(--vds-space-1)]">
+                      <Timer
+                        aria-hidden="true"
+                        className="size-[length:var(--vds-font-caption)] shrink-0"
+                      />
+                      {scheduleCadence(card.draft, t)}
+                    </span>
+                  </Tag>
+                </div>
               </Card>
             ))}
           </div>
-          <div className="mt-[var(--vds-space-3)] flex justify-end">
+          <div className="-mt-[var(--vds-space-2)] flex items-center justify-between gap-[var(--vds-space-2)]">
             <Tooltip content={t('recommendations.refresh')} side="top">
               <Button
                 variant="ghost"
                 size="sm"
                 icon={<RefreshCw />}
+                className="!px-0 !text-[length:var(--vds-font-body-lv1)] !text-[var(--vds-text-secondary)]"
                 loading={refreshing}
                 disabled={refreshing}
                 onClick={refresh}
@@ -304,6 +292,27 @@ export function Suggestions({
                 {t('recommendations.refresh')}
               </Button>
             </Tooltip>
+            <div className="flex shrink-0 items-center">
+              <span aria-live="polite" className="sr-only">
+                {t('recommendations.page', { current: visible.index + 1, total: visible.total })}
+              </span>
+              <IconButton
+                size="xs"
+                variant="ghost"
+                label={t('recommendations.previous')}
+                icon={<ChevronLeft />}
+                disabled={visible.index === 0}
+                onClick={() => setPage(visible.index - 1)}
+              />
+              <IconButton
+                size="xs"
+                variant="ghost"
+                label={t('recommendations.next')}
+                icon={<ChevronRight />}
+                disabled={visible.index === visible.total - 1}
+                onClick={() => setPage(visible.index + 1)}
+              />
+            </div>
           </div>
         </>
       )}

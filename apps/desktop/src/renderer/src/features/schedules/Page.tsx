@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   AlarmClock,
+  ChevronDown,
   Clock,
   Ellipsis,
   History,
@@ -260,24 +261,51 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
       className={`@container h-full min-h-0 ${tab === 'runs' ? 'overflow-hidden' : 'overflow-auto'}`}
       data-testid="schedules-page"
     >
-      <Page className={`max-w-[1040px] !p-[var(--vds-space-5)] ${tab === 'runs' ? 'h-full' : ''}`}>
+      <Page
+        className={`max-w-[1040px] !gap-[var(--vds-space-8)] !p-[var(--vds-space-5)] ${tab === 'runs' ? 'h-full' : ''}`}
+      >
         <PageHeader
           title={t('title')}
+          description={t('description')}
+          className="[&_h1]:[font-family:var(--vds-font-serif)] [&_h1]:text-[length:var(--vds-font-display-lv1)] [&_h1]:leading-[var(--vds-space-8)] [&_h1]:!font-[var(--vds-fw-semibold)] [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[var(--vds-text-tertiary)]"
           actions={
-            <>
-              <Button
-                variant="outline"
-                icon={<MessageCircle />}
-                onClick={() =>
-                  act.startDraft({ projectId, projectLocked: true, composerText: t('chatPrompt') })
-                }
-              >
-                {t('throughChat')}
-              </Button>
-              <Button icon={<Plus />} onClick={() => create()}>
-                {t('create')}
-              </Button>
-            </>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button icon={<Plus aria-hidden="true" />}>
+                  {t('create')}
+                  <ChevronDown aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem className="h-auto" onSelect={() => create()}>
+                  <Plus aria-hidden="true" />
+                  <span className="flex flex-col">
+                    <span>{t('manualCreate')}</span>
+                    <span className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
+                      {t('manualCreateDescription')}
+                    </span>
+                  </span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="h-auto"
+                  onSelect={() =>
+                    act.startDraft({
+                      projectId,
+                      projectLocked: true,
+                      composerText: t('chatPrompt'),
+                    })
+                  }
+                >
+                  <MessageCircle aria-hidden="true" />
+                  <span className="flex flex-col">
+                    <span>{t('throughChat')}</span>
+                    <span className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
+                      {t('throughChatDescription')}
+                    </span>
+                  </span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           }
         />
         <PageBody className={tab === 'runs' ? '!flex flex-1 flex-col overflow-hidden' : undefined}>
