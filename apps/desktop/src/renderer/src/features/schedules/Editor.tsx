@@ -11,6 +11,7 @@ import {
   Alert,
   Button,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -171,7 +172,10 @@ export function Editor({
                   }
                   disabled={busy}
                 >
-                  <SelectTrigger aria-label={t('frequency')}>
+                  <SelectTrigger
+                    className="!h-[var(--vds-control-height-md)]"
+                    aria-label={t('frequency')}
+                  >
                     <SelectValue>{labels.frequencies[value.frequency]}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
@@ -296,9 +300,7 @@ export function Editor({
               />
             )}
             <DialogFooter>
-              <Button type="button" variant="secondary" onClick={close} disabled={busy}>
-                {t('cancel')}
-              </Button>
+              <DialogClose disabled={busy}>{t('cancel')}</DialogClose>
               <Button type="submit" disabled={busy || !scheduleValid(value)}>
                 {t(busy ? 'saving' : editing ? 'save' : 'createTask')}
               </Button>
