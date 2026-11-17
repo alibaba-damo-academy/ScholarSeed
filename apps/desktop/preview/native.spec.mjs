@@ -1934,6 +1934,7 @@ test('native PDFE schedules use the shared task editor and isolated run history'
   const page = product.getByTestId('schedules-page')
   await expect(page.getByText('暂无定时任务', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '新建定时任务', exact: true }).click()
+  await product.getByRole('menuitem', { name: /^手动创建/ }).click()
   const editor = product.getByTestId('schedule-editor')
   await editor.getByLabel('任务名称', { exact: true }).fill('PDFE 原型计划')
   await editor.getByLabel('任务内容', { exact: true }).fill('仅用于模拟预览')
@@ -2035,6 +2036,7 @@ test('native PDFE fixed schedule examples prefill detailed bilingual instruction
 test('native PDFE schedule composer shares selection menus and keeps saved references', async ({}, testInfo) => {
   await scenario('page-schedules', 'schedules-empty')
   await product.getByRole('button', { name: '新建定时任务', exact: true }).click()
+  await product.getByRole('menuitem', { name: /^手动创建/ }).click()
   const editor = product.getByTestId('schedule-editor')
   const input = editor.getByTestId('schedule-composer-input')
   await expect(input).toHaveAttribute('placeholder', '描述希望书深定期完成的事情…')
@@ -2117,7 +2119,8 @@ test('native PDFE clarified schedule creation retains a separate execution conve
 
 test('native PDFE schedule conversation starts with a generic task template', async ({}, testInfo) => {
   await scenario('page-schedules', 'schedules-empty')
-  await product.getByRole('button', { name: '通过对话创建', exact: true }).click()
+  await product.getByRole('button', { name: '新建定时任务', exact: true }).click()
+  await product.getByRole('menuitem', { name: /^通过对话创建/ }).click()
   await expect(product.getByRole('textbox').filter({ visible: true }).last()).toHaveValue('帮我创建一个定时任务：每【时间间隔】执行【具体任务】')
   await product.screenshot({ path: testInfo.outputPath('schedule-chat-template.png'), animations: 'disabled' })
 })
