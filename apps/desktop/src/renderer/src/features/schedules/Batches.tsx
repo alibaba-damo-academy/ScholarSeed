@@ -188,9 +188,7 @@ export function Batches({
                 aria-label={scheduleLabels(t).statuses[runStatus(run)]}
                 className={`flex size-[var(--vds-icon-6)] shrink-0 items-center justify-center [&_svg]:!size-full ${!selecting && run.session_id ? 'group-hover/batch:invisible group-focus-within/batch:invisible' : ''}`}
               >
-                {run.status === 'missed'
-                  ? RUN_INDICATORS.interrupted
-                  : RUN_INDICATORS[runStatus(run)]}
+                {RUN_INDICATORS[runStatus(run)]}
               </span>
             </Button>
             {!selecting && run.session_id && (

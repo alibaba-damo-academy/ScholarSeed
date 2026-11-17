@@ -300,10 +300,7 @@ export function ScheduleOverview(): React.JSX.Element | null {
     window.dispatchEvent(new Event('scholarseed:refresh-session-list'))
   }
   return (
-    <div
-      data-testid="schedule-overview"
-      className={`${OVERVIEW_CARD_CLASS} !rounded-[var(--vds-radius-6)]`}
-    >
+    <div data-testid="schedule-overview" className={OVERVIEW_CARD_CLASS}>
       <OverviewSection title={t('title')} sectionGap="roomy">
         <div className="grid min-w-0 gap-[var(--vds-space-2)]">
           {task ? (
