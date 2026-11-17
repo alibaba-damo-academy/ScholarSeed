@@ -210,6 +210,65 @@ class AuthoringContract(unittest.TestCase):
         self.assertNotEqual(duplicate.returncode, 0)
         self.assertEqual(before, (source / "SKILL.md").read_bytes())
 
+    def test_interactive_scaffold_packages_a_private_request_with_answer_examples(self):
+        script = (
+            Path(__file__).resolve().parents[3]
+            / "skills/community/plugin-create/scripts/scaffold.py"
+        )
+        source = self.root / "selection"
+        generated = subprocess.run(
+            [
+                sys.executable,
+                str(script),
+                "interaction",
+                str(source),
+                "--name",
+                "test-selection",
+                "--host",
+                "==0.2.0",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(generated.returncode, 0, generated.stderr)
+        report = json.loads(generated.stdout)
+        self.assertFalse(report["ready_for_delivery"])
+        component_root = source / "components/interaction"
+        descriptor = source / PLUGIN_DESCRIPTOR
+        request = component_root / "requests/request.json"
+        status, validation = self.call("validate", descriptor, request)
+        self.assertEqual(status, 0, validation)
+        self.assertFalse((component_root / "entry.js").exists())
+        (component_root / "entry.js").write_text("(() => {})();", encoding="utf-8")
+        archive = self.root / "selection.zip"
+        status, checked = self.call(
+            "pack",
+            source,
+            "--name",
+            "test-selection",
+            "--version",
+            "0.1.0",
+            "--output",
+            archive,
+            "--check-entries",
+        )
+        self.assertEqual(status, 0, checked)
+        self.assertEqual(checked["descriptor"]["schema"], 2)
+        (component,) = checked["descriptor"]["components"]
+        self.assertEqual(component["slot"], "test-selection.interaction")
+        self.assertTrue(component["workbench"])
+        validate_component_submission(component, "apply", {"selected": False})
+        with self.assertRaises(ValueError):
+            validate_component_submission(component, "apply", {"selected": "false"})
+        scenario = checked["scenarios"]["interaction"]
+        self.assertEqual(
+            {item["selected"] for item in scenario["submissions"]["apply"]}, {True, False}
+        )
+        self.assertFalse(checked["runtime_verified"])
+        with zipfile.ZipFile(archive) as package:
+            for name in ("view.jsx", "entry.js", "example.json", "requests/request.json"):
+                self.assertIn(f"components/interaction/{name}", package.namelist())
+
     def test_external_paths_are_rejected_and_missing_compiler_fails_closed(self):
         declaration = {
             **self.descriptor,

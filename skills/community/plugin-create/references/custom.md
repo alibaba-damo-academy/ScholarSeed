@@ -10,6 +10,8 @@ Use a plugin-local OpenUI library for a new visual element such as an evidence b
 
 Call React Hooks unconditionally and in the same order on every render. Place all Hooks before loading, invalid-data or other early returns; derive values safely while data is absent. Exercise the initial empty state followed by valid host data, later state updates and an invalid payload in a real mounted component. A syntax check or a successful bundle does not exercise these transitions.
 
+For an editor, reuse the [interaction scaffold](interaction.md#start-from-the-interaction-scaffold). Let a boundary component receive and validate host data. Mount the editor with a complete initial state from the data and draft in that render. Use Effects to subscribe to the host, not to fill state that the first render already reads.
+
 ## Build and register
 
 Copy the template to `components/evidence-badge/` in the editable plugin source. In a build directory under `work/`, put copies of `package.json`, `view.jsx` and `layout.openui`, then run:
