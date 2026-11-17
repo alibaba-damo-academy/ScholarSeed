@@ -32,12 +32,14 @@ interface PendingCreation {
   projectId: string
   schedule: Schedule
   task?: ScheduledTask
+  history?: boolean
 }
 const PendingContext = createContext<{
   pending: PendingCreation | null
   clear: () => void
   edit: (projectId: string, task: ScheduledTask) => void
-}>({ pending: null, clear: () => undefined, edit: () => undefined })
+  showHistory: (projectId: string, task: ScheduledTask) => void
+}>({ pending: null, clear: () => undefined, edit: () => undefined, showHistory: () => undefined })
 
 export const useScheduleCreation = (): React.ContextType<typeof PendingContext> =>
   useContext(PendingContext)
@@ -105,6 +107,11 @@ export function ScheduleCreationProvider({
           clear: () => setPending(null),
           edit: (targetProject, task) => {
             setPending({ projectId: targetProject, schedule: task, task })
+            act.selectProject(targetProject)
+            act.openWorkbenchView(SCHEDULE_ROUTE, { preserveProject: true })
+          },
+          showHistory: (targetProject, task) => {
+            setPending({ projectId: targetProject, schedule: task, task, history: true })
             act.selectProject(targetProject)
             act.openWorkbenchView(SCHEDULE_ROUTE, { preserveProject: true })
           },
