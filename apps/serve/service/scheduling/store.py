@@ -58,8 +58,11 @@ class ScheduleStore:
 
     @staticmethod
     def task(row) -> dict:
+        body = Schedule.model_validate_json(row["body"]).model_dump(mode="json")
+        if body.get("execution") is None:
+            body.pop("execution", None)
         return {
-            **Schedule.model_validate_json(row["body"]).model_dump(mode="json"),
+            **body,
             **{key: row[key] for key in ("id", "revision", "next_at", "created_at")},
             "enabled": bool(row["enabled"]),
         }
