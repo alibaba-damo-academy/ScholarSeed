@@ -151,7 +151,7 @@
   "discardDescription": "关闭后，本次填写的内容将不会保存。",
   "keepEditing": "继续编辑",
   "discard": "放弃修改",
-  "examplesTitle": "推荐案例",
+  "examplesTitle": "为你推荐",
   "examples": {
     "papers": {
       "name": "文献追踪",
