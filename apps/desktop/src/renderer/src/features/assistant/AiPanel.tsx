@@ -1,3 +1,4 @@
+import { DraftMemoryControls, MemoryControls } from '../memory/Controls'
 import { PROJECT_GUIDE_ANCHORS } from '../../contracts/onboarding'
 import { sessionDisplayTitle } from '../../session'
 import { useTranslation } from 'react-i18next'
@@ -1365,6 +1366,22 @@ export function AiPanel({
           </div>
         </div>
 
+        {!thread.sessionId && !compact && !thread.readOnly && (
+          <DraftMemoryControls
+            projectId={assistantProject(state).projectId}
+            globalEnabled={state.draftGlobalMemoryEnabled}
+            onGlobalChange={(enabled) => set({ draftGlobalMemoryEnabled: enabled })}
+            enabled={state.draftProjectMemoryEnabled}
+            onChange={(enabled) => set({ draftProjectMemoryEnabled: enabled })}
+          />
+        )}
+        {thread.sessionId && !compact && !thread.readOnly && thread.resumeState !== 'pending' && (
+          <MemoryControls
+            key={thread.sessionId}
+            sessionId={thread.sessionId}
+            busy={Boolean(thread.running || thread.interrupting || thread.recoveryPending)}
+          />
+        )}
         <TaskOverviewBody>
           <div className={compact || inlineComposer || thread.readOnly ? 'hidden' : 'contents'}>
             <Translation />

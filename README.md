@@ -182,6 +182,10 @@ Switch models per conversation. Keys stay on your machine.
 
 ---
 
+### Research memory
+
+Set the three memory variables listed in [.env.example](.env.example) in the local Serve environment to enable generation. In a conversation, enable global memory for your personal background, project memory for the current project, or both. Choose **Generate memory** to process that conversation. Each switch also controls which overview and sources the assistant can consult. Use the overview to inspect each library or clear it separately.
+
 ## Integrations
 
 **Literature**

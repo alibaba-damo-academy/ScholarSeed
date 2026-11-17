@@ -223,6 +223,8 @@ def create_chat_app(
                             raise result
 
                     await close(close_diagnostics)
+                if memory_jobs := getattr(_app.state, "memory_imports", None):
+                    await close(memory_jobs.aclose)
                 await close(turn_service.aclose)
                 await close(runtime_service.aclose)
                 await close(connector_broker.aclose)
@@ -446,6 +448,7 @@ def create_chat_app(
 
     app.state.session_catalog = access_store
     app.state.product_events = event_store
+    app.state.event_service = event_service
     app.state.session_artifacts = artifact_store
     app.state.artifact_service = artifact_service
     app.state.session_workspaces = session_workspaces

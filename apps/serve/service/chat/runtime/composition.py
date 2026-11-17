@@ -52,7 +52,6 @@ from scholarseed_runtime.contract.command import (
     SkillConfigurationRequest,
     ThreadReplacementProof,
 )
-from scholarseed_runtime.contract.resource import ResourceLease
 from scholarseed_runtime.contract.evidence import NOOP_RUNTIME_TIMING, RuntimeTimingPort
 from scholarseed_runtime.contract.incident import RuntimeRetryability
 from scholarseed_runtime.contract.input import TurnAdmission as RuntimeTurnAdmission
@@ -72,6 +71,7 @@ from scholarseed_runtime.contract.resource import (
     RESOURCE_HOST_CONFIGURATION_CONFLICT,
     RESOURCE_HOST_CONFIGURATION_UNCERTAIN,
     RESOURCE_HOST_CONTEXT_REQUIRED,
+    ResourceLease,
     ResourcePurpose,
     ResourceRequest,
 )
@@ -137,6 +137,7 @@ from service.chat.runtime.secrets import _launch_secret_contract
 from service.chat.runtime.selection import RuntimeDiscovery, RuntimeGateway
 from service.chat.runtime.timing import ActivationStage, InvocationTiming
 from service.chat.runtime.tools import (
+    MEMORY_SERVICE_TOOLS,
     SERVICE_BRIDGE_TOOL,
     SESSION_SERVICE_TOOLS,
     execute_service_tool,
@@ -337,6 +338,10 @@ class LiveSessionService:
         self._citation_coverage: CitationCoverage | None = None
         self._answer_guard: Callable[[str, bool], str] | None = None
         self._readiness_task: asyncio.Task[None] | None = None
+        self._memory_instructions: Callable[[str], str] | None = None
+        self._memory_revision: Callable[[str], tuple] | None = None
+        self._memory_refresh: Callable[[str], tuple] | None = None
+        self._applied_memory: dict[str, tuple] = {}
         self._host_warmup_cwd: Path | None = None
         self._host_environment: Callable[[str], Awaitable[Mapping[str, str]]] | None = None
         self.reconfiguration = HostReconfiguration(
@@ -569,6 +574,20 @@ class LiveSessionService:
                 process_environment=process_environment,
             ) as (host, _identity):
                 yield host
+
+    def bind_memory(
+        self,
+        provider: Callable[[str], str],
+        refresh: Callable[[str], tuple],
+        revision: Callable[[str], tuple],
+    ) -> None:
+        self._memory_instructions = provider
+        self._memory_revision = revision
+        self._memory_refresh = refresh
+
+    def memory_changed(self, live: LiveSession) -> bool:
+        desired = self._memory_refresh(live.id) if self._memory_refresh else ()
+        return self._applied_memory.get(live.id, ()) != desired
 
     def bind_publications(self, publications: PublicationService) -> None:
         self._publications = publications
@@ -1533,6 +1552,7 @@ class LiveSessionService:
             self._catalog.runtime_binding(live.id),
             record.archived,
             live.closing,
+            self._memory_revision(live.id) if self._memory_revision else (),
         )
 
     @staticmethod
@@ -1879,7 +1899,14 @@ class LiveSessionService:
                 "session's working files. File bytes reflect fork creation time, not a historical turn."
             )
         binding = self._catalog.runtime_binding(live.id)
-        service_tools = SESSION_SERVICE_TOOLS
+        memory_instructions = (
+            self._memory_instructions(live.id) if self._memory_instructions else ""
+        )
+        if memory_instructions:
+            instructions += "\n\n" + memory_instructions
+        service_tools = SESSION_SERVICE_TOOLS + (
+            MEMORY_SERVICE_TOOLS if memory_instructions else ()
+        )
         replaces = (
             binding
             if binding
@@ -2098,6 +2125,7 @@ class LiveSessionService:
                 driver.start()
                 await live.refresh_skills()
             await live.reconcile_resumed_turns()
+            self._applied_memory[live.id] = plan.revision[-1]
             release_opening = True
         except BaseException as error:
             try:
