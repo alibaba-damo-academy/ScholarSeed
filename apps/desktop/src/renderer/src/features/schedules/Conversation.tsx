@@ -398,7 +398,9 @@ export function ScheduleOverview(): React.JSX.Element | null {
                         className="flex items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-2)] bg-[var(--vds-bg-white-hover-transparent)] px-[calc(var(--vds-icon-6)/2)] py-[var(--vds-space-half)] leading-[var(--vds-lh-caption)]"
                       >
                         <Clock className="size-[var(--vds-icon-6)] shrink-0" />
-                        {scheduleCadence(task, t)}
+                        <span className="text-[var(--vds-text-secondary)]">
+                          {scheduleCadence(task, t)}
+                        </span>
                       </span>
                     </Tooltip>
                     <span className={METADATA}>
