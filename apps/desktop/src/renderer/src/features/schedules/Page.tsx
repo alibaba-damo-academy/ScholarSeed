@@ -359,7 +359,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     variant="ghost"
                     className={`${HISTORY_FILTER_TRIGGER} max-w-[var(--vds-schedule-task-filter-width)]`}
                   >
-                    <span className="flex min-w-0 items-center gap-[calc(var(--vds-space-1)+var(--vds-space-half))] [&>*:last-child]:truncate">
+                    <span className="flex min-w-0 items-center text-[var(--vds-text-tertiary)] gap-[calc(var(--vds-space-1)+var(--vds-space-half))] [&>*:last-child]:truncate">
                       <Filter aria-hidden="true" className="size-[var(--vds-icon-7)] shrink-0" />
                       <SelectValue />
                     </span>
@@ -389,7 +389,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     hideIndicator
                     variant="ghost"
                   >
-                    <span className="flex items-center gap-[calc(var(--vds-space-1)+var(--vds-space-half))]">
+                    <span className="flex items-center text-[var(--vds-text-tertiary)] gap-[calc(var(--vds-space-1)+var(--vds-space-half))]">
                       <Filter aria-hidden="true" className="size-[var(--vds-icon-7)] shrink-0" />
                       <SelectValue />
                     </span>
