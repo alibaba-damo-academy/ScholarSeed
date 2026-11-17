@@ -268,6 +268,7 @@ export function createPreviewBridge(
   }
   return {
     ...browser,
+    ...(options.native?.submitFeedback ? { submitFeedback: options.native.submitFeedback } : {}),
     browserEnabled: options.simulation?.browser?.surface?.paperPdf === true,
     ...(options.simulation?.browser
       ? {

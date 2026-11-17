@@ -127,7 +127,12 @@ export function ProjectMenu({
                 >
                   {project.name}
                 </span>
-                <span className="flex w-[var(--vds-control-height-sm)] shrink-0 items-center justify-end">
+                <span
+                  className={cx(
+                    'w-[var(--vds-control-height-sm)] shrink-0 items-center justify-end group-hover/project-row:flex group-has-[[aria-expanded=true]]/project-row:flex group-has-[button[aria-haspopup]:focus-visible]/project-row:flex',
+                    active ? 'flex' : 'hidden'
+                  )}
+                >
                   {active && (
                     <Check
                       aria-hidden="true"
