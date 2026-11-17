@@ -3,7 +3,7 @@ name: plugin-create
 display_name_zh: 创建插件
 description: Create or revise a local ScholarSeed workflow plugin with editable source and an inspected installation ZIP. Use to build plugins, author fixed OpenUI layouts or custom OpenUI components, and revise existing workflows.
 description_zh: 创建或迭代书深本地工作流插件，交付可编辑源码和经检查的安装包。适用于新建插件、编写固定 OpenUI 布局或自定义 OpenUI 组件，以及修改已有工作流。
-version: "0.7.1"
+version: "0.7.2"
 ---
 
 # Create a ScholarSeed workflow plugin
@@ -80,6 +80,8 @@ For custom OpenUI, follow the [custom component guide](references/custom.md) or 
 
 The generated Skill prepares real data against the component schema and sends it to the private slot. The component owns its layout; sample values belong in preview, and decisions and business actions stay in the workflow.
 
+For a component with an edit, apply, confirm or export action, write the actual `component/request` call into the generated Skill, followed by the steps that consume its submitted action and values. A `component/display` call has no pending answer: declaring actions in the descriptor, adding buttons to the view, or moving the card to the workbench does not make that call interactive. Use `component/display` only for results that do not require a submission. If an interactive route is unavailable, report the missing capability rather than telling the user to submit a display card.
+
 ### 8. Validate and prepare delivery
 
 Check the source structure, YAML, canonical ID and version, localized copy, referenced files and example commands. Confirm the description matches the workflow and the package contains only intended files.
@@ -87,6 +89,8 @@ Check the source structure, YAML, canonical ID and version, localized copy, refe
 #### 8.1 Verify scripts and the plugin
 
 Run included helpers against representative valid and invalid inputs; compare the outputs and errors with step 1. For components, validate actual-shaped requests according to the [testing guide](references/testing.md) and check custom slots with `component/preflight`; success does not reserve a slot.
+
+Before packing, trace each required user action through the generated Skill's actual bridge operation, component declaration and subsequent result handling. In particular, reject a workflow that calls `component/display` and then expects a user submission; use the supported request route and verify the edited values reach the next step.
 
 [Pack and inspect a new ZIP](#examples), retain its SHA-256 and preview that exact candidate where supported. Deliver editable source and the ZIP, then publish the installation card through `scholarseed_bridge` → `plugin/install` with `{request_id, path, sha256}`. Use the workspace-relative path and checked digest. If delivery is unknown, retry with identical values. Never install directly, wait, or poll for the user's decision.
 
