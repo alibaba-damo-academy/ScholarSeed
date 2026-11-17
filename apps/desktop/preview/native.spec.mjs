@@ -11,6 +11,7 @@ import { PDFE_ITERATION_FILENAME, PDFE_ITERATION_WORKTREE_ENV } from '../src/ite
 import { PREVIEW_HOME } from './home.ts'
 import { PREVIEW_ARCHIVE } from './archive.ts'
 import { conversationEntries } from '../src/renderer/src/components/examples/navigation.ts'
+import { exampleMenuItems, primitiveMenuItems } from '../src/renderer/src/components/examples/catalog.ts'
 import { API_DIAGNOSTIC_PREFIX, SESSION_CATALOG_PATH } from '../src/requests.ts'
 import { NOTIFICATION_PATH } from '../src/notifications.ts'
 import { previewConsumption } from './coverage.ts'
@@ -129,7 +130,6 @@ test.beforeAll(async () => {
   const runtime = await createPdfeServer({ strictPort: false })
   server = runtime.server
   grantDiagnostics = runtime.grantDiagnostics
-  server = await createServer({ configFile: resolve(desktop, 'vite.preview.config.ts'), clearScreen: false, server: { strictPort: false } })
   // Native acceptance runs against fixed source; metadata-only file events must not reset a scenario.
   await server.watcher.close()
   await server.listen()
@@ -570,55 +570,27 @@ test('native API calls load automatically and follow the active Mock scene', asy
   await expect(writes).toHaveCount(0)
 })
 
-test('native API calls and iteration versions omit shared controls without changing the active scene', async ({}, testInfo) => {
-  const shared = controls.getByRole('group', { name: zh.publicControls })
-  const scene = controls.getByTestId('preview-current-scene')
+test('native global settings stay square beside the tabs on every workbench section', async ({}, testInfo) => {
   const settings = controls.getByTestId('preview-settings-toggle')
-  await expect(settings).toHaveAttribute('aria-expanded', 'false')
-  await expect(shared).toBeHidden()
-  await settings.click()
-  await expect(shared).toBeVisible()
-  const originalScene = await scene.innerText()
-  const location = product.url()
   const navigation = controls.getByRole('tablist', { name: zh.workbenchSections })
-
-  await openRequests(zh, false)
-  await expect(navigation.getByRole('tab', { name: 'API调用', exact: true })).toBeVisible({ timeout: 2500 })
-  await expect(controls.getByRole('region', { name: 'API调用', exact: true })).toBeVisible()
-  await expect(controls.getByRole('heading', { name: 'API调用', exact: true })).toHaveCount(0)
-  await expect(shared).toHaveCount(0)
-  await expect(scene).toHaveText(originalScene)
-  await expect(controls.getByRole('searchbox', { name: zh.diagnosticSearch })).toBeVisible()
-  await controls.screenshot({ path: testInfo.outputPath('api-calls.png'), animations: 'disabled' })
-
-  await navigation.getByRole('tab', { name: '迭代版本', exact: true }).click()
-  await expect(controls.getByRole('heading', { name: '迭代版本', exact: true })).toBeVisible()
-  await expect(shared).toHaveCount(0)
-  await expect(controls.getByText('v0.4', { exact: true })).toBeVisible()
-  await expect(scene).toHaveText(originalScene)
-  expect(product.url()).toBe(location)
-  await controls.screenshot({ path: testInfo.outputPath('iteration-versions.png'), animations: 'disabled' })
-
-  await navigation.getByRole('tab', { name: zh.featureSection, exact: true }).click()
-  await expect(shared.getByRole('combobox', { name: zh.theme, exact: true })).toBeVisible()
-  await shared.getByRole('combobox', { name: zh.theme, exact: true }).click()
-  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
-  await expect(controls.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await shared.getByRole('combobox', { name: zh.language, exact: true }).click()
-  await controls.getByRole('option', { name: zh.english, exact: true }).click()
-  const englishNavigation = controls.getByRole('tablist', { name: en.workbenchSections })
-  await englishNavigation.getByRole('tab', { name: 'API Calls', exact: true }).click()
-  await expect(controls.getByRole('region', { name: 'API Calls', exact: true })).toBeVisible()
-  await englishNavigation.getByRole('tab', { name: 'Versions', exact: true }).click()
-  await expect(controls.getByRole('heading', { name: 'Versions', exact: true })).toBeVisible()
-  await expect(controls.getByRole('group', { name: en.publicControls })).toHaveCount(0)
-  await expect(controls.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await controls.screenshot({ path: testInfo.outputPath('iteration-versions-dark-en.png'), animations: 'disabled' })
-
-  const materials = englishNavigation.getByRole('tab', { name: en.componentsEntry, exact: true })
-  await materials.click()
-  await expect(materials).toHaveAttribute('aria-selected', 'true')
-  await expect(controls.getByRole('group', { name: en.publicControls })).toBeVisible()
+  const location = product.url()
+  for (const label of [zh.featureSection, zh.diagnosticTab, zh.iterationMaintenance, zh.componentsEntry]) {
+    await controls.getByRole('tab', { name: label, exact: true }).click()
+    await expect(settings).toBeVisible()
+    const button = await settings.boundingBox()
+    const tabs = await navigation.boundingBox()
+    expect(button.width).toBe(button.height)
+    expect(button.x).toBeGreaterThanOrEqual(tabs.x + tabs.width)
+    expect(button.y + button.height / 2).toBeGreaterThanOrEqual(tabs.y)
+    expect(button.y + button.height / 2).toBeLessThanOrEqual(tabs.y + tabs.height)
+    await settings.click()
+    await expect(controls.getByRole('combobox', { name: zh.theme, exact: true })).toBeVisible()
+    await controls.keyboard.press('Escape')
+    await expect(settings).toBeFocused()
+    if (label !== zh.componentsEntry) expect(product.url()).toBe(location)
+  }
+  await expect(controls.getByRole('navigation', { name: zh.componentsEntry }).getByRole('button')).toHaveCount(3)
+  await controls.screenshot({ path: testInfo.outputPath('global-settings-and-filled-cards.png') })
 })
 
 test('native scene navigation reveals the selected row after reload', async ({}, testInfo) => {
@@ -630,6 +602,73 @@ test('native scene navigation reveals the selected row after reload', async ({},
   await expect(selected).toHaveAttribute('aria-current', 'page')
   await expect(selected).toBeInViewport()
   await controls.screenshot({ path: testInfo.outputPath('active-scene-revealed.png'), animations: 'disabled' })
+})
+
+test('native scene selection uses overlay and reveals copy on hover or focus', async ({}, testInfo) => {
+  const row = controls.getByTestId('preview-scene-page-home-home-browse')
+  const tools = row.locator('..').locator('[data-pdfe-copy-tools]')
+  await expect(row).toHaveAttribute('aria-current', 'page')
+  await controls.getByRole('heading', { name: zh.title, exact: true }).hover()
+  await expect(tools).toHaveCSS('opacity', '0')
+  await expect(row).toHaveCSS('background-color', await row.evaluate(element => getComputedStyle(element).getPropertyValue('--vds-other-overlay-2').trim()))
+  await controls.screenshot({ path: testInfo.outputPath('scene-selected-overlay.png') })
+  await row.hover()
+  await expect(tools).toHaveCSS('opacity', '1')
+  await controls.screenshot({ path: testInfo.outputPath('scene-hover-copy.png') })
+  await controls.getByRole('heading', { name: zh.title, exact: true }).hover()
+  await row.focus()
+  await expect(tools).toHaveCSS('opacity', '1')
+})
+
+test('native compact scene toolbar and location hierarchy', async ({}, testInfo) => {
+  const version = controls.getByLabel(zh.iteration, { exact: true })
+  const scope = controls.getByLabel(zh.iterationScope, { exact: true })
+  const status = controls.getByLabel(zh.currentDevelopmentStatus, { exact: true })
+  const bounds = await Promise.all([version, scope, status].map(control => control.boundingBox()))
+  expect(bounds.every(bound => bound && Math.abs(bound.y - bounds[0].y) < 1)).toBe(true)
+  await version.click()
+  await controls.getByRole('option', { name: 'v0.4', exact: true }).click()
+  await controls.getByRole('searchbox', { name: zh.discovery, exact: true }).fill('AI科研工具月度动态')
+  await expect(controls.getByTestId('preview-group-conversation')).toBeVisible()
+  await expect(controls.getByRole('button', { name: zh.navigationSchedules, exact: true })).toBeVisible()
+  await expect(controls.getByRole('button', { name: zh.navigationScheduleCard, exact: true }).first()).toBeVisible()
+  await expect(controls.getByText(/可体验:/)).toHaveCount(0)
+  await controls.getByRole('searchbox', { name: zh.discovery, exact: true }).fill('AI科研工具')
+  await expect(controls.getByRole('button', { name: zh.navigationScheduleClarification, exact: true })).toBeVisible()
+  await controls.screenshot({ path: testInfo.outputPath('compact-scenes.png') })
+  await controls.getByTestId('preview-settings-toggle').click()
+  const dialog = controls.getByRole('dialog', { name: zh.previewSettings, exact: true })
+  await expect(dialog.getByRole('heading', { name: zh.previewSettings })).toBeVisible()
+  await expect(dialog.getByLabel(zh.theme, { exact: true })).toBeVisible()
+  await expect(dialog.getByLabel(zh.language, { exact: true })).toBeVisible()
+  await expect(dialog.getByLabel(zh.loginState, { exact: true })).toBeVisible()
+  await controls.screenshot({ path: testInfo.outputPath('preview-settings-dialog.png') })
+  await controls.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(controls.getByTestId('preview-settings-toggle')).toBeFocused()
+})
+
+test('native development status filters scenes without per-scene controls', async ({}, testInfo) => {
+  await expect(controls.getByTestId('preview-current-scene')).toHaveCount(0)
+  await expect(controls.locator('[data-testid^="preview-version-"]')).toHaveCount(0)
+  await expect(controls.locator('[data-testid^="preview-play-scene-"]')).toHaveCount(0)
+  const status = controls.getByLabel(zh.currentDevelopmentStatus, { exact: true })
+  await expect(controls.locator('[id^="progress-"]')).toHaveCount(0)
+  const scenes = controls.locator('[data-testid^="preview-scene-"]')
+  const count = await scenes.count()
+  expect(count).toBeGreaterThan(0)
+  await status.click()
+  await controls.getByRole('option', { name: zh.prototypeComplete, exact: true }).click()
+  await expect(scenes.first()).toBeVisible()
+  await controls.screenshot({ path: testInfo.outputPath('development-status.png') })
+  for (const stage of [zh.designComplete, zh.developmentComplete, zh.reviewComplete]) {
+    await status.click()
+    await controls.getByRole('option', { name: stage, exact: true }).click()
+    await expect(scenes).toHaveCount(0)
+  }
+  await status.click()
+  await controls.getByRole('option', { name: zh.iterationAny, exact: true }).click()
+  await expect(scenes).toHaveCount(count)
 })
 
 test('native filtered navigation can collapse and reopen branches with the mouse', async ({}, testInfo) => {
@@ -691,14 +730,15 @@ test('native iteration filter distinguishes the released baseline from the proto
   const prototype = 'v0.4 · ' + zh.iterationPrototype
   const feature = controls.getByTestId('preview-version-page-home-home-browse')
 
-  await expect(filter.getByText(zh.iterationCurrent + ': ' + prototype)).toBeVisible()
+  await expect(filter.getByText(zh.iterationCurrent + ': ' + prototype)).toHaveCount(0)
   await expect(scope).toBeDisabled()
   await iteration.press('Enter')
   await expect(controls.getByRole('option', { name: prototype })).toBeVisible()
   await controls.getByRole('option', { name: released }).click()
   await scope.click()
   await controls.getByRole('option', { name: zh.iterationAdded }).click()
-  await expect(feature).toHaveText('v0.3 新增')
+  await expect(feature).toHaveCount(0)
+  await expect(controls.getByTestId('preview-scene-page-home-home-browse')).toBeVisible()
   await controls.screenshot({ path: testInfo.outputPath('iteration-released.png'), animations: 'disabled' })
 
   await scope.click()
@@ -719,7 +759,7 @@ test('native iteration filter distinguishes the released baseline from the proto
   const native = await app.browserWindow(product)
   await native.evaluate((window, minimum) => window.setSize(minimum.width, minimum.height), WORKSPACE_WINDOW_MINIMUM)
   const englishFilter = controls.getByRole('region', { name: en.iterationFilter })
-  await expect(englishFilter.getByText(en.iterationCurrent + ': v0.4 · ' + en.iterationPrototype)).toBeVisible()
+  await expect(englishFilter.getByText(en.iterationCurrent + ': v0.4 · ' + en.iterationPrototype)).toHaveCount(0)
   const englishIteration = englishFilter.getByLabel(en.iteration, { exact: true })
   await englishIteration.press('Enter')
   await expect(controls.getByRole('option', { name: 'v0.3 · ' + en.iterationReleased })).toBeVisible()
@@ -763,7 +803,7 @@ test('native iteration editing persists safely and retains drafts on conflict or
   await button(zh.iterationSave, modal(zh.iterationSelect)).click()
   await expect(entry('0.5')).toContainText(zh.iterationCurrent)
   await controls.getByRole('tab', { name: zh.featureSection, exact: true }).click()
-  await expect(controls.getByRole('region', { name: zh.iterationFilter })).toContainText(zh.iterationCurrent + ': v0.5')
+  await expect(controls.getByRole('region', { name: zh.iterationFilter }).getByText(zh.iterationCurrent + ': v0.5')).toHaveCount(0)
   await tab()
   await button(zh.iterationEdit, entry('0.5')).click()
   const editor = modal(zh.iterationEdit)
@@ -840,14 +880,7 @@ test('native scene copy identifies exact aliases without launching a scene', asy
   const rowBounds = await controls.getByTestId('preview-scene-page-home-home-browse').boundingBox()
   const copyBounds = await active.boundingBox()
   const play = controls.getByTestId('preview-play-scene-page-home-home-browse')
-  const playBounds = await play.boundingBox()
-  expect(copyBounds.x + copyBounds.width / 2).toBeCloseTo(playBounds.x + playBounds.width / 2)
-  expect(copyBounds.y).toBeGreaterThanOrEqual(playBounds.y + playBounds.height)
-  expect(await play.evaluate((icon) => {
-    const bounds = icon.getBoundingClientRect()
-    return document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
-      ?.closest('button')?.getAttribute('data-testid')
-  })).toBe('preview-scene-page-home-home-browse')
+  await expect(play).toHaveCount(0)
   expect(copyBounds.x).toBeGreaterThanOrEqual(rowBounds.x)
   expect(copyBounds.y).toBeGreaterThanOrEqual(rowBounds.y)
   expect(copyBounds.x + copyBounds.width).toBeLessThanOrEqual(rowBounds.x + rowBounds.width)
@@ -936,7 +969,7 @@ test('native iteration maintenance shares a single reloadable snapshot without r
   await expect(controls.getByTestId('preview-iteration-entry-0.3')).toContainText(zh.iterationBaseline)
   await expect(controls.getByTestId('preview-iteration-entry-0.4')).toContainText(zh.iterationCurrent)
   await openFeatures()
-  await expect(badge).toContainText('v0.3')
+  await expect(badge).toHaveCount(0)
   const select = filter.getByLabel(zh.iteration, { exact: true })
   await select.press('Enter')
   await controls.getByRole('option', { name: 'v0.4 · ' + zh.iterationPrototype }).click()
@@ -955,9 +988,10 @@ test('native iteration maintenance shares a single reloadable snapshot without r
   await controls.screenshot({ path: testInfo.outputPath('iteration-maintenance-ready.png'), animations: 'disabled' })
   await openFeatures()
   await expect(select).toContainText('v0.4')
-  await expect(filter).toContainText(zh.iterationCurrent + ': v0.5')
-  await expect(badge).toHaveText('v0.4 新增')
-  await expect(controls.getByTestId('preview-version-page-home-home-browse-updated-0.5')).toHaveText('v0.5 变更')
+  await expect(filter.getByText(zh.iterationCurrent + ': v0.5')).toHaveCount(0)
+  await expect(badge).toHaveCount(0)
+  await expect(featured).toBeVisible()
+  await expect(controls.getByTestId('preview-version-page-home-home-browse-updated-0.5')).toHaveCount(0)
   await controls.screenshot({ path: testInfo.outputPath('iteration-synchronized-filter.png'), animations: 'disabled' })
 
   writeFileSync(iterationFixture, '{broken', 'utf8')
@@ -968,7 +1002,7 @@ test('native iteration maintenance shares a single reloadable snapshot without r
   await controls.screenshot({ path: testInfo.outputPath('iteration-stale.png'), animations: 'disabled' })
   await openFeatures()
   await expect(select).toContainText('v0.4')
-  await expect(badge).toContainText('v0.4')
+  await expect(badge).toHaveCount(0)
 
   changed.iterations = changed.iterations.filter(entry => entry.version !== '0.4')
   changed.features['project-browse'] = { introducedIn: '0.5', changes: [] }
@@ -982,7 +1016,7 @@ test('native iteration maintenance shares a single reloadable snapshot without r
   await expect(controls.getByTestId('preview-iteration-entry-0.4')).toHaveCount(0)
   await openFeatures()
   await expect(select).toHaveText(zh.iterationAll)
-  await expect(badge).toContainText('v0.5')
+  await expect(badge).toHaveCount(0)
   expect(product.url()).toBe(currentUrl)
   expect((await controls.evaluate(() => window.pdfe.readDiagnostics())).generation).toBe(initial.generation)
 })
@@ -1018,6 +1052,56 @@ test('native failure evidence captures rendered surfaces without showing hidden 
   const hidden = JSON.parse(readFileSync(testInfo.outputPath('hidden-surfaces.json'), 'utf8'))
   expect(hidden.surfaces.map(surface => ({ role: surface.role, status: surface.status }))).toEqual([{ role: 'product', status: 'captured' }, { role: 'controls', status: 'hidden' }])
   expect((await nativeEvidenceSurfaces()).find(surface => surface.role === 'controls').viewVisible).toBe(false)
+})
+
+test('native design system keeps category entries in the workbench and component directories on the left', {
+  annotation: [MATERIALS_INITIAL_TARGET],
+}, async ({}, testInfo) => {
+  const errors = []
+  product.on('pageerror', error => errors.push(error.message))
+  controls.on('pageerror', error => errors.push(error.message))
+  const categories = controls.getByRole('navigation', { name: zh.componentsEntry })
+  await expect(categories.getByRole('button')).toHaveCount(3)
+  await expect(product.getByTestId('conversation-directory')).toBeVisible()
+  await expect(controls.getByTestId('conversation-directory')).toHaveCount(0)
+  await controls.screenshot({ path: testInfo.outputPath('design-system-categories.png') })
+  await categories.getByTestId('preview-materials-atomic').click()
+  const directory = product.getByRole('complementary')
+  await expect(directory.getByRole('heading', { name: zh.materialsGeneral, exact: true })).toBeVisible()
+  await expect(directory.getByRole('heading', { name: zh.materialsNavigation, exact: true })).toBeVisible()
+  await expect(directory.getByRole('button')).toHaveCount(exampleMenuItems.length + primitiveMenuItems.length)
+  await expect(product.locator('#button')).toBeVisible()
+  const search = directory.getByRole('searchbox', { name: zh.materialsSearch })
+  await search.fill('Markdown')
+  await directory.getByRole('button', { name: /Markdown/ }).click()
+  await expect(product.locator('#markdown')).toBeVisible()
+  await expect(directory.getByRole('button')).toHaveCount(1)
+  await search.fill('')
+  await product.screenshot({ path: testInfo.outputPath('design-system-atomic-light.png') })
+  await categories.getByTestId('preview-materials-business').click()
+  await expect(product.locator('#account-panel')).toBeVisible()
+  await categories.getByTestId('preview-materials-atomic').focus()
+  await controls.keyboard.press('Enter')
+  await expect(product.locator('#markdown')).toBeVisible()
+  for (const [label, option] of [[zh.theme, zh.dark], [zh.language, zh.english]]) {
+    await controls.getByTestId('preview-settings-toggle').click()
+    await controls.getByRole('combobox', { name: label, exact: true }).click()
+    await Promise.all([
+      product.waitForEvent('framenavigated', frame => frame === product.mainFrame()),
+      controls.waitForEvent('framenavigated', frame => frame === controls.mainFrame()),
+      controls.getByRole('option', { name: option, exact: true }).click(),
+    ])
+    await expect(controls.getByTestId('preview-settings-toggle')).toHaveAttribute('aria-expanded', 'false')
+  }
+  await expect(product.getByRole('heading', { name: en.componentsEntry, exact: true })).toBeVisible()
+  await expect(controls.getByTestId('preview-materials-atomic')).toHaveAttribute('aria-pressed', 'true')
+  await expect(product.locator('html')).toHaveAttribute('data-theme', 'dark')
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, minimum) => window.setSize(minimum.width, minimum.height), WORKSPACE_WINDOW_MINIMUM)
+  await expect(directory.getByRole('searchbox', { name: en.materialsSearch })).toBeVisible()
+  await product.screenshot({ path: testInfo.outputPath('design-system-atomic-dark-minimum.png') })
+  await controls.screenshot({ path: testInfo.outputPath('design-system-categories-dark.png') })
+  expect(errors).toEqual([])
 })
 
 test('native conversation directory follows prototype categories and marks unbuilt entries', async ({}, testInfo) => {

@@ -2,8 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   AlarmClock,
-  ArrowRight,
   Clock,
+  Ellipsis,
   History,
   MessageCircle,
   Pencil,
@@ -24,6 +24,11 @@ import {
   BadgeDot,
   Button,
   Card,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   EmptyState,
   Input,
   IconButton,
@@ -37,6 +42,7 @@ import {
   SelectValue,
   Spinner,
   Switch,
+  Tag,
   Table,
   TableBody,
   TableCell,
@@ -84,9 +90,9 @@ import {
 const GRID = 'grid grid-cols-1 gap-[var(--vds-space-4)] @[640px]:grid-cols-2 @[1000px]:grid-cols-3'
 const MUTED = 'text-[var(--vds-text-secondary)]'
 const CARD_TITLE =
-  'text-[length:var(--vds-font-subhead)] leading-[var(--vds-lh-subhead)] font-[var(--vds-fw-semibold)] text-[var(--vds-text-primary)]'
+  'text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]'
 const CARD_DESCRIPTION =
-  'text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]'
+  'text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]'
 const CARD_METADATA =
   'text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
 const METADATA_ICON = 'size-[var(--vds-icon-8)] shrink-0'
@@ -254,14 +260,13 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
       className={`@container h-full min-h-0 ${tab === 'runs' ? 'overflow-hidden' : 'overflow-auto'}`}
       data-testid="schedules-page"
     >
-      <Page className={tab === 'runs' ? 'h-full' : undefined}>
+      <Page className={`max-w-[1040px] !p-[var(--vds-space-5)] ${tab === 'runs' ? 'h-full' : ''}`}>
         <PageHeader
           title={t('title')}
-          description={t('description')}
           actions={
             <>
               <Button
-                variant="secondary"
+                variant="outline"
                 icon={<MessageCircle />}
                 onClick={() =>
                   act.startDraft({ projectId, projectLocked: true, composerText: t('chatPrompt') })
@@ -360,8 +365,9 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                   {filtered.map((task) => (
                     <Card
                       key={task.id}
+                      padding="none"
                       data-testid="schedule-card"
-                      className="group/schedule cursor-pointer"
+                      className="group/schedule self-start cursor-pointer overflow-hidden !bg-transparent !shadow-none"
                       onClick={(event) => {
                         if (
                           !(event.target instanceof Element) ||
@@ -371,47 +377,94 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                         openTask(task)
                       }}
                     >
-                      <div className="flex items-start justify-between gap-[var(--vds-space-3)]">
-                        <Button
-                          aria-label={task.name}
-                          variant="ghost"
-                          className="!h-auto min-w-0 !justify-start !whitespace-normal !p-0 !text-start"
-                          disabled={busy !== null}
-                          onClick={() => openTask(task)}
-                        >
-                          <strong className={`break-words ${CARD_TITLE}`}>{task.name}</strong>
-                        </Button>
-                        <Switch
-                          aria-label={t(task.enabled ? 'pauseTask' : 'enableTask', {
-                            name: task.name,
-                          })}
-                          checked={task.enabled}
-                          disabled={
-                            busy !== null || (task.frequency === 'once' && task.next_at === 0)
-                          }
-                          onCheckedChange={(enabled) =>
-                            void mutate(task.id, () =>
-                              saveSchedule(projectId, task.id, task, task.revision, enabled)
-                            )
-                          }
-                        />
-                      </div>
-                      <p
-                        className={`my-[var(--vds-space-4)] line-clamp-2 break-words ${CARD_DESCRIPTION}`}
-                      >
-                        {task.prompt}
-                      </p>
-                      <p className={`flex items-center gap-[var(--vds-space-2)] ${CARD_METADATA}`}>
-                        <Clock aria-hidden="true" className={METADATA_ICON} />
-                        {cadence(task)}
-                      </p>
-                      <div className="mt-[var(--vds-space-2)] flex items-center justify-between gap-[var(--vds-space-2)]">
+                      <div className="flex h-[132px] flex-col gap-[var(--vds-space-2)] py-[var(--vds-space-3)]">
+                        <div className="flex items-start justify-between gap-[var(--vds-space-2)] px-[var(--vds-space-4)]">
+                          <Button
+                            aria-label={task.name}
+                            variant="ghost"
+                            className="!h-auto min-w-0 !justify-start !whitespace-nowrap !p-0 !text-start"
+                            disabled={busy !== null}
+                            onClick={() => openTask(task)}
+                          >
+                            <strong className={`truncate ${CARD_TITLE}`}>{task.name}</strong>
+                          </Button>
+                          <div className="flex shrink-0 items-center gap-[var(--vds-space-2)]">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <IconButton
+                                  variant="ghostIcon"
+                                  size="sm"
+                                  label={t('actions')}
+                                  icon={<Ellipsis />}
+                                  disabled={busy !== null}
+                                />
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onSelect={() => showHistory(task)}>
+                                  <History aria-hidden="true" className={METADATA_ICON} />
+                                  {t('viewHistory')}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  disabled={busy !== null || running(task)}
+                                  onSelect={() =>
+                                    void mutate(task.id, () => runAndOpen(projectId, task))
+                                  }
+                                >
+                                  <Play aria-hidden="true" className={METADATA_ICON} />
+                                  {t('runNow')}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  disabled={busy !== null}
+                                  onSelect={() => edit(task)}
+                                >
+                                  <Pencil aria-hidden="true" className={METADATA_ICON} />
+                                  {t('edit')}
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  destructive
+                                  disabled={busy !== null || running(task)}
+                                  onSelect={() => setDeleting(task)}
+                                >
+                                  <Trash2 aria-hidden="true" className={METADATA_ICON} />
+                                  {t('delete')}
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                            <Switch
+                              aria-label={t(task.enabled ? 'pauseTask' : 'enableTask', {
+                                name: task.name,
+                              })}
+                              checked={task.enabled}
+                              disabled={
+                                busy !== null || (task.frequency === 'once' && task.next_at === 0)
+                              }
+                              onCheckedChange={(enabled) =>
+                                void mutate(task.id, () =>
+                                  saveSchedule(projectId, task.id, task, task.revision, enabled)
+                                )
+                              }
+                            />
+                          </div>
+                        </div>
                         <p
-                          className={`flex min-w-0 items-center gap-[var(--vds-space-2)] ${CARD_METADATA}`}
+                          className={`line-clamp-2 break-words px-[var(--vds-space-4)] ${CARD_DESCRIPTION}`}
                         >
-                          <ArrowRight aria-hidden="true" className={METADATA_ICON} />
-                          <span
-                            className="truncate"
+                          {task.prompt}
+                        </p>
+                        <div className="mx-[var(--vds-space-4)] mt-auto flex items-center justify-between gap-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-2)]">
+                          <Tag
+                            size="small"
+                            variant="secondary"
+                            className={`max-w-full ${CARD_METADATA}`}
+                          >
+                            <span className="flex items-center gap-[var(--vds-space-1)]">
+                              <Clock aria-hidden="true" className={METADATA_ICON} />
+                              {cadence(task)}
+                            </span>
+                          </Tag>
+                          <p
+                            className={`min-w-0 truncate text-right ${CARD_METADATA}`}
                             title={
                               task.enabled
                                 ? t('next', { time: date(task.next_at, task.timezone) })
@@ -425,37 +478,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                                     ? 'ended'
                                     : 'paused'
                                 )}
-                          </span>
-                        </p>
-                        <div className="flex shrink-0 items-center opacity-0 group-hover/schedule:opacity-[var(--vds-opacity-full)] group-focus-within/schedule:opacity-[var(--vds-opacity-full)] [@media(hover:none)]:opacity-[var(--vds-opacity-full)]">
-                          <IconButton
-                            variant="ghost"
-                            label={t('viewHistory')}
-                            icon={<History />}
-                            onClick={() => showHistory(task)}
-                          />
-                          <IconButton
-                            variant="ghost"
-                            label={t('runNow')}
-                            icon={<Play />}
-                            disabled={busy !== null || running(task)}
-                            loading={busy === task.id}
-                            onClick={() => void mutate(task.id, () => runAndOpen(projectId, task))}
-                          />
-                          <IconButton
-                            variant="ghost"
-                            label={t('edit')}
-                            icon={<Pencil />}
-                            disabled={busy !== null}
-                            onClick={() => edit(task)}
-                          />
-                          <IconButton
-                            variant="ghost"
-                            label={t('delete')}
-                            icon={<Trash2 />}
-                            disabled={busy !== null || running(task)}
-                            onClick={() => setDeleting(task)}
-                          />
+                          </p>
                         </div>
                       </div>
                     </Card>

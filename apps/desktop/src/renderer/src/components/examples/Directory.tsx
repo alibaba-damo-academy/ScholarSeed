@@ -11,11 +11,17 @@ import {
 export function ConversationDirectory({
   activeId,
   onSelect,
+  query = '',
+  showOverview = true,
 }: {
   activeId: string
   onSelect: (id: string) => void
+  query?: string
+  showOverview?: boolean
 }): JSX.Element {
   const { t } = useTranslation('examples')
+  const matches = (item: ConversationDirectoryEntry): boolean =>
+    t(item.labelKey).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
   const entry = (item: ConversationDirectoryEntry): JSX.Element =>
     'directory' in item ? (
       <OpenUIDirectory
@@ -62,20 +68,22 @@ export function ConversationDirectory({
     )
   return (
     <div className="grid min-w-0 gap-[var(--vds-space-3)]" data-testid="conversation-directory">
-      {entry(conversationOverview)}
-      {conversationSections.map((section) => (
-        <div
-          key={section.id}
-          role="group"
-          aria-label={t(section.labelKey)}
-          className="grid min-w-0 gap-[var(--vds-space-1)]"
-        >
-          <h3 className="mb-[var(--vds-space-1)] mt-[var(--vds-space-2)] px-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] font-[var(--vds-fw-medium)] text-[var(--vds-text-tertiary)]">
-            {t(section.labelKey)}
-          </h3>
-          {section.items.map(entry)}
-        </div>
-      ))}
+      {showOverview && matches(conversationOverview) && entry(conversationOverview)}
+      {conversationSections
+        .filter((section) => section.items.some(matches))
+        .map((section) => (
+          <div
+            key={section.id}
+            role="group"
+            aria-label={t(section.labelKey)}
+            className="grid min-w-0 gap-[var(--vds-space-1)]"
+          >
+            <h3 className="mb-[var(--vds-space-1)] mt-[var(--vds-space-2)] px-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] font-[var(--vds-fw-medium)] text-[var(--vds-text-tertiary)]">
+              {t(section.labelKey)}
+            </h3>
+            {section.items.filter(matches).map(entry)}
+          </div>
+        ))}
     </div>
   )
 }
