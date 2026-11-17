@@ -1206,7 +1206,7 @@ declare module 'i18next' {
             "sourceUnavailable": "无法打开来源，来源可能已删除或不可用。",
             "empty": "暂无",
             "directory": "在文件夹中打开",
-            "directoryMac": "在访达中打开",
+            "directoryMac": "访达中打开",
             "directoryFailed": "无法打开产物工作目录，请重试。"
         },
         "loginPrompt": {
@@ -5067,7 +5067,7 @@ declare module 'i18next' {
                 "copied": "原文链接已复制",
                 "hide": "不感兴趣",
                 "restore": "恢复隐藏的论文",
-                "subtitle": "探索感兴趣的研究方向，发现值得阅读的论文。",
+                "subtitle": "探索感兴趣的研究方向，发现值得阅读的论文，数据更新于 {{date}}。",
                 "edition": "更新于 {{date}}",
                 "configureHint": "去配置",
                 "new": "新",
