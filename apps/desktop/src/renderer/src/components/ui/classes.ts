@@ -344,10 +344,9 @@ const SWITCH_THUMB_CLASS_NAME =
   'pointer-events-none z-[var(--vds-z-local-raised)] block [width:14px] [height:14px] [border-radius:var(--vds-radius-circle)] [background:var(--vds-static-white)] [box-shadow:var(--vds-shadow-1-center)] [transform:translateX(0)] transition-transform duration-[var(--vds-duration-fast)] ease-[var(--vds-ease-standard)] group-[.vds-switch--checked]:![transform:translateX(14px)]'
 const SELECT_BASE_CLASS_NAME = [
   'flex items-center justify-between [gap:var(--vds-space-2)] [width:100%] min-w-[96px] appearance-none',
-  '![border:var(--vds-border-width-1)_solid_var(--vds-control-border)] ![background:var(--vds-bg-white-default)]',
   '![color:var(--vds-text-primary)] cursor-pointer [font-family:var(--vds-font-main)] ![font-weight:400] text-left',
   'transition-[background-color,border-color,box-shadow] duration-[var(--vds-duration-fast)] ease-[var(--vds-ease-standard)]',
-  'enabled:hover:![border-color:var(--vds-control-border-hover)] focus:outline-none focus-visible:![border-color:var(--vds-border-brand)] focus-visible:[box-shadow:var(--vds-focus-brand)]',
+  'focus:outline-none focus-visible:[box-shadow:var(--vds-focus-brand)]',
   'disabled:cursor-default disabled:![color:var(--vds-text-disabled)]',
 ].join(' ')
 const SELECT_SIZE_CLASS_NAMES: Record<ControlSize, string> = {
@@ -693,12 +692,17 @@ export function selectClassName({
 export function selectStyleClassName({
   invalid = false,
   size = 'md',
+  variant = 'outline',
 }: {
   invalid?: boolean
   size?: ControlSize
+  variant?: 'outline' | 'ghost'
 }): string {
   return cx(
     SELECT_BASE_CLASS_NAME,
+    variant === 'ghost'
+      ? '![border:0] ![background:transparent] enabled:hover:![background:var(--vds-other-overlay-1)] data-[state=open]:![background:var(--vds-other-overlay-1)]'
+      : '![border:var(--vds-border-width-1)_solid_var(--vds-control-border)] ![background:var(--vds-bg-white-default)] enabled:hover:![border-color:var(--vds-control-border-hover)] focus-visible:![border-color:var(--vds-border-brand)]',
     SELECT_SIZE_CLASS_NAMES[size],
     '![border-radius:var(--vds-radius-4)]',
     invalid &&
