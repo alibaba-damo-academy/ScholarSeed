@@ -2117,6 +2117,32 @@ test('native PDFE clarified schedule creation retains a separate execution conve
   await product.screenshot({ path: testInfo.outputPath('schedule-created-execution.png'), animations: 'disabled' })
 })
 
+test('native PDFE schedule discard closes editor popups and keeps the draft on return', async () => {
+  await scenario('page-schedules', 'schedules-empty')
+  await product.getByRole('button', { name: '新建定时任务', exact: true }).click()
+  await product.getByRole('menuitem', { name: /^手动创建/ }).click()
+  const editor = product.getByTestId('schedule-editor')
+  const input = editor.getByTestId('schedule-composer-input')
+  const close = editor.getByRole('button', { name: '关闭', exact: true })
+  const confirmation = product.getByRole('alertdialog')
+  await input.fill('临时任务草稿')
+  for (const id of ['schedule-plus', 'schedule-model-selector-toggle', 'schedule-time']) {
+    const menu = editor.getByTestId(id)
+    await menu.click()
+    await expect(menu).toHaveAttribute('aria-expanded', 'true')
+    await close.click()
+    await expect(confirmation).toBeVisible()
+    await expect(editor).toHaveAttribute('inert', '')
+    await expect(menu).toHaveAttribute('aria-expanded', 'false')
+    await confirmation.getByRole('button', { name: '继续编辑', exact: true }).click()
+    await expect(input).toHaveValue('临时任务草稿')
+    await expect(menu).toHaveAttribute('aria-expanded', 'false')
+  }
+  await close.click()
+  await confirmation.getByRole('button', { name: '放弃修改', exact: true }).click()
+  await expect(editor).toHaveCount(0)
+})
+
 test('native PDFE schedule conversation starts with a generic task template', async ({}, testInfo) => {
   await scenario('page-schedules', 'schedules-empty')
   await product.getByRole('button', { name: '新建定时任务', exact: true }).click()
