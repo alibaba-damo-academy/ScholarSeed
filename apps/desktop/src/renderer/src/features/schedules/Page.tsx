@@ -631,7 +631,9 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                             {status === 'completed' ? (
                               <span className="size-[calc(var(--vds-space-1)+var(--vds-space-half))] rounded-full bg-[var(--vds-success-bg-default)]" />
                             ) : status === 'running' ? (
-                              <LoaderCircle className={`size-full ${STATUS_COLOR.running}`} />
+                              <LoaderCircle
+                                className={`size-full animate-spin ${STATUS_COLOR.running}`}
+                              />
                             ) : (
                               <IconFont
                                 type={STATUS_ICON[status]}
