@@ -7,7 +7,7 @@ import {
   Filter,
   History,
   LoaderCircle,
-  Pause,
+  CirclePause,
   MessageCircle,
   Pencil,
   Play,
@@ -372,9 +372,9 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                         value={task.id}
                         className="min-w-0 whitespace-nowrap"
                       >
-                        <span className="block truncate" title={task.name}>
-                          {task.name}
-                        </span>
+                        <Tooltip content={task.name} side="right">
+                          <span className="block truncate">{task.name}</span>
+                        </Tooltip>
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -631,7 +631,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                                 action === 'retryRun' ? (
                                   <IconFont type="line-operation-refresh" aria-hidden="true" />
                                 ) : (
-                                  <Pause aria-hidden="true" />
+                                  <CirclePause aria-hidden="true" />
                                 )
                               }
                               disabled={
