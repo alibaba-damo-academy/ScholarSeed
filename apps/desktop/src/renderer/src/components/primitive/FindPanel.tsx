@@ -1,9 +1,7 @@
 import type * as React from 'react'
 import { useRef, useState, type RefObject } from 'react'
 import { ArrowDown, ArrowUp, GripVertical, X } from 'lucide-react'
-import { IconButton, Input, Popover, PopoverContent } from '../../components/ui'
-import { PAGE_LIMIT } from '../../../../browser'
-import type { MenuModel } from '../../../../menu'
+import { IconButton, Input, Popover, PopoverContent } from '../ui'
 
 export interface FindLabels {
   title: string
@@ -18,14 +16,24 @@ export function FindPanel({
   input,
   text,
   labels,
+  testId,
+  maxLength,
+  canNavigate = Boolean(text),
+  dismissOnOutsidePointerDown = true,
+  trapFocus = true,
   onText,
   onSubmit,
   onClose,
 }: {
-  anchor: MenuModel['anchor']
+  anchor: { x: number; y: number; height: number; width: number }
   input: RefObject<HTMLInputElement | null>
   text: string
   labels: FindLabels
+  testId: string
+  maxLength?: number
+  canNavigate?: boolean
+  dismissOnOutsidePointerDown?: boolean
+  trapFocus?: boolean
   onText(text: string, composing: boolean): void
   onSubmit(direction: 'forward' | 'backward'): void
   onClose(): void
@@ -35,17 +43,21 @@ export function FindPanel({
   return (
     <Popover
       open
+      dismissOnOutsidePointerDown={dismissOnOutsidePointerDown}
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
     >
       <PopoverContent
         autoFocus={false}
-        trapFocus
+        trapFocus={trapFocus}
         side="bottom"
         align="end"
         aria-label={labels.title}
-        data-testid="browser-find"
+        data-testid={testId}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && event.nativeEvent.isComposing) event.stopPropagation()
+        }}
         className="w-[var(--vds-browser-find-width)] max-w-full"
         position={
           position ?? {
@@ -103,7 +115,7 @@ export function FindPanel({
               ref={input}
               aria-label={labels.title}
               value={text}
-              maxLength={PAGE_LIMIT.text}
+              maxLength={maxLength}
               onChange={(event) =>
                 onText(event.target.value, (event.nativeEvent as InputEvent).isComposing)
               }
@@ -125,14 +137,14 @@ export function FindPanel({
             variant="ghost"
             label={labels.previous}
             icon={<ArrowUp />}
-            disabled={!text}
+            disabled={!canNavigate}
             onClick={() => onSubmit('backward')}
           />
           <IconButton
             variant="ghost"
             label={labels.next}
             icon={<ArrowDown />}
-            disabled={!text}
+            disabled={!canNavigate}
             onClick={() => onSubmit('forward')}
           />
           <IconButton variant="ghost" label={labels.close} icon={<X />} onClick={onClose} />
