@@ -1,0 +1,9 @@
+{
+  "request_id": "evidence-count-example",
+  "slot": "review.evidence-count",
+  "title": "Evidence count",
+  "data": {
+    "label": "Verified source passages",
+    "count": 18
+  }
+}

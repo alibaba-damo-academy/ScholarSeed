@@ -10,7 +10,9 @@ Validate actual-shaped private-slot invocation payloads, including a malformed O
 scholarseed-skill-python -m service.cli.plugins validate ./plugin-source/.scholarseed-plugin.json ./work/request.json
 ```
 
-Fix the reported path rather than weakening the schema. For a fixed layout, check that two data sets populate the same tree with correctly aligned values and evidence. Verify there is no component JavaScript for that layout or dependency on the shared plugin UI SDK. For an agreed executable workbench, require entry syntax success and applicable submission examples: cover declared actions with preview `responses` and real-shaped `submissions`, not preview-only controls.
+Fix the reported path rather than weakening the schema. For a fixed layout, check that two data sets populate the same tree with correctly aligned values and evidence. For custom OpenUI, check the built entry with `node --check` and verify the new component in a real installed result. For an executable workbench with actions, include preview `responses` and real-shaped `submissions` for declared actions.
+
+Check that a schema 3 ZIP retains the component registration, OpenUI Lang, input schema, preview and request examples under `components/<id>/`. The root points to the registration and does not duplicate its content. Packaging must reject missing or escaping references, invalid Lang, and invalid bindings. An unavailable host compiler means validation failed, not that the layout is ready to ship.
 
 Pack and inspect one candidate. Retain its digest and use the same ZIP for preview and installation. Run `check <zip> --check-entries` for external or transferred archives, not as a duplicate check of unchanged output from `pack`.
 
@@ -19,5 +21,7 @@ Pack and inspect one candidate. Retain its digest and use the same ZIP for previ
 Inspect the first view before scrolling. Check labels, values, evidence, narrow widths, themes, and keyboard and pointer operation where applicable. Preview samples are not real model inputs or actual receipts; if preview is unavailable, mark it unverified.
 
 After user-authorized installation and enablement, run the real generated Skill with fresh data. For fixed OpenUI, verify that the Agent sends business data only, Desktop renders the expected values, and an earlier result retains its own data when reopened. If the workflow depends on a decision or workbench, operate the actual surface: check selection and edit retention, the real receipt, continuation only on success, and the final artifact or export. Check recovery and copy where required; a preview or tool response does not prove the installed workflow worked.
+
+For a component migration or workbench-only restyle, use the same representative input on the baseline and the candidate. Independently check the conversation entry point, applicable native prompts or grants, existing card actions and reopen behavior, and the receipt and resulting artifact. For an edit-and-submit flow, verify that the final edited value reaches the next step. Compare layout and readability in the workbench separately. A required action that has become display-only is a regression even when the layout renders and the ZIP passes its checks.
 
 Report creation/package, preview, installation and usage separately. Keep evidence of failures and retest affected steps against the new digest after changes. If a required host action or installation consent is unavailable, record the stage and reason; do not replace it with a fixture.

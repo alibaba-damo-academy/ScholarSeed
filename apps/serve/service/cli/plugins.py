@@ -15,13 +15,14 @@ from service.capabilities.service.authoring import (
     inspect_package,
     validate_request,
 )
-from service.capabilities.service.descriptor import MAX_DESCRIPTOR_BYTES
+from service.capabilities.service.descriptor import EXTERNAL_PLUGIN_SCHEMA, MAX_DESCRIPTOR_BYTES
 from service.capabilities.service.install import MAX_PACKAGE_BYTES
 from service.capabilities.service.package import (
     MAX_FILE_BYTES,
     PACKAGE_MANIFEST,
     PackageError,
     declaration,
+    directory_files,
     pack_skill,
 )
 from service.capabilities.service.utils import json_object
@@ -140,13 +141,20 @@ def main(argv: list[str] | None = None) -> int:
                 **({} if matched else {"contract": contract}),
             }
         elif args.command == "validate":
+            if args.descriptor.is_symlink() or args.descriptor.is_junction():
+                raise PackageError("descriptor cannot be a symlink or junction")
             with args.descriptor.open("rb") as stream:
                 descriptor = json_object(
                     stream.read(MAX_DESCRIPTOR_BYTES + 1), limit=MAX_DESCRIPTOR_BYTES
                 )
             with args.request.open("rb") as stream:
                 request = json_object(stream.read())
-            result = validate_request(descriptor, request)
+            files = (
+                {name: item.data for name, item in directory_files(args.descriptor.parent).items()}
+                if descriptor.get("schema") == EXTERNAL_PLUGIN_SCHEMA
+                else {}
+            )
+            result = validate_request(descriptor, request, files)
         else:
             host_version = args.host_version or version(PRODUCT_DISTRIBUTION)
             result = (

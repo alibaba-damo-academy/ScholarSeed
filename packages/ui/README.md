@@ -76,6 +76,19 @@ preview and live display. No plugin JavaScript, actions, draft or iframe is used
 业务数据，Desktop 在预览与正式展示中用同一对话组件注册表绑定字面值并渲染；
 不加载插件 JavaScript，不提供动作、草稿或 iframe。
 
+For fixed OpenUI schema 3, authors write `layout.openui`: one explicit
+`root = Conversation(...)` and named assignments of registered component calls,
+arrays, references or literals. Bound names are literal placeholders, not
+defaults; `component.json` maps them to required input fields. The bundled
+compiler rejects malformed statements, duplicate names, dynamic expressions
+and non-display constructs rather than accepting parser recovery. It checks
+the preview data with the same literal binding used for live display.
+
+固定 OpenUI schema 3 使用 `layout.openui`：显式声明
+`root = Conversation(...)`，命名赋值只允许注册组件调用、数组、引用或字面量。
+`component.json` 将字面量占位映射到必填数据字段，占位不是默认值。随包编译器拒绝坏语句、
+重复名称、动态表达式和非展示语法，不接受解析器的容错结果；预览数据和正式展示使用相同字面值绑定。
+
 The following 2.0 resource contract remains limited to executable sandboxed plugins;
 it does not grant host execution to a plugin or a resource with an official name.
 

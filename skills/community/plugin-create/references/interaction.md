@@ -5,21 +5,16 @@ Discover the active contract with `scholarseed_bridge` → `component/catalog`. 
 | Requirement | Current host route |
 | --- | --- |
 | Reusable conversation result | An installed private slot with a fixed `openui` layout; publish with `component/display`. Discover primitives with `{include_ui: true, ui_mode: "declarative"}`. The public `conversation.ui` accepts a document, not the private slot's business JSON; do not substitute it for a packaged layout. |
+| Custom OpenUI visual | Define the component in a [plugin-local OpenUI library](custom.md) ([中文版](custom_zh.md)). Package the executable entry in an isolated frame and publish business data to its private slot. |
 | Choice or authorization | Use native user input or the operation owned by the domain. For example, literature authorization uses its own host operation and returned grants, not a generic card answer. Continue dependent work only on the actual successful decision. |
 | Task Canvas | Discover with `{slot: "canvas.ui", include_ui: true, ui_mode: "canvas"}`. Canvas has its own document contract: use display without interaction, or request with a supported interaction and output schema. It is not a fixed conversation slot or a generic graph editor. Use only verified Canvas components and actions. |
 | Independent custom workbench | A packaged sandbox component can declare `workbench: true` when the host supports that route. This is a separate executable surface with a package-local entry and the host `window.plugin` bridge, not an OpenUI layout. Use only if it meets the requirements without the shared plugin UI SDK and is within the agreed design; never use it as an automatic fallback. The host moves the same instance; do not add a navigation button or open another window. |
 
 ## Fixed OpenUI layout
 
-Require descriptor support for `openui`. Declare the component ID, private slot, `input_schema`, fixed tree and JSON preview in schema 2. Omit `entry`, `ui`, `workbench` and actions for this path.
+See the [OpenUI authoring guide](openui.md) ([中文版](openui_zh.md)) for the fixed layout profile, schema bindings, preview and private slot payload. Use this surface for results only; route decisions and authorization through the native operations above.
 
-```json
-{"component":"Conversation","args":[[{"component":"TextContent","args":[{"field":"summary"}]}]]}
-```
-
-Use registered names and positional arguments from the active declarative catalog, not the developer gallery or sandbox catalog. Arguments are literals, arrays, nested nodes or `{"field":"name"}`. Bind required top-level fields with scalar or array-of-literals schemas. Field values cannot provide component names, markup, actions or code.
-
-Preview with `{"data": {...}, "responses": {}}`. The generated Skill checks its installed slot and calls `component/display` with `{request_id, slot, title, data}` (optional `prompt` is not a title). Send only real business JSON in `data`; Desktop binds the values and renders the fixed tree. Do not send source or call `component/request` for this slot. Use summaries, stable IDs and source pointers within `bridge_request_max_bytes`, measured in UTF-8.
+When migrating to an external layout or custom OpenUI renderer, change the presentation without changing how the workflow obtains inputs, grants, drafts, or final answers. Keep existing conversation card actions and receipts on the supported route. Schema 3 registers only fixed display components. If a package still needs an executable request, retain its schema 2 registration and keep the OpenUI sources and build entry in its component directory. A result summary can sit beside the editable request but cannot replace it. Keep workbench-only styling in that view instead of applying it to the conversation layout.
 
 ## Decisions, drafts and receipts
 

@@ -48,6 +48,14 @@ lock file. Product installation state and runtime resources do not belong in the
 Pack validation, distribution contents, and real product invocation provide separate evidence; a
 successful installation alone does not prove discovery, loading, and model decisions all work.
 
+Fixed OpenUI plugins keep registration, Lang layout, input schema and examples in
+the component directory. Generated Skills pass business data to an installed slot;
+the [Serve plugin contract](../../apps/serve/service/capabilities/README.md#fixed-openui-packages--固定-openui-包契约)
+owns the package format and [UI Owner](../../packages/ui/README.md) owns layout bindings.
+
+固定 OpenUI 插件将组件登记、Lang 布局、输入约束和样例保留在组件目录；生成的 Skill 向已安装的
+slot 传递业务数据。包格式由 [Serve 插件契约](../../apps/serve/service/capabilities/README.md#fixed-openui-packages--固定-openui-包契约)维护，布局绑定由 [UI Owner](../../packages/ui/README.md)维护。
+
 The source-code compilation Owner is [source.py](../../apps/serve/service/capabilities/service/source.py):
 `prebundle --build` compiles offline into `SERVICE_BUNDLED_SKILLS_DIR` and generates
 `.scholarseed-package.json` from the copied payload and dependency declarations. Desktop uses
