@@ -55,11 +55,18 @@ Publishing proposes a schedule, not an active task. Ask the user to review the
 card and click **确认创建** (Confirm creation); they can edit its form first.
 Never claim that publishing alone saved, enabled or executed it. If publication
 fails, explain the error instead of presenting a plain-text imitation as success.
+Do not invent an `execution` block in the card: on confirmation the app saves the
+execution configuration (the currently selected model, plus any files, folders
+or skills chosen in the form) with the task.
 
-The saved task belongs to this project. Execution uses the configured model and
-current permission policy, not elevated permissions. The app must be running and
-the computer awake; runs missed by more than five minutes are recorded as missed,
-not silently replayed. One-time tasks are disabled after their automatic occurrence, including a missed occurrence. Manual runs do not consume or shift the planned occurrence. Results and failures appear in Scheduled tasks → Run
-history; actual run conversations can require user approval. To edit, pause,
-delete or run a saved task now, direct the user to that page; this card is only
-for creation, not a management API.
+The saved task belongs to this project. Each run uses the model and references
+saved with the task, re-validating access at run time under the current
+permission policy, not elevated permissions. If the saved model is unavailable
+the run fails visibly instead of silently substituting another model. The app
+must be running and the computer awake; runs missed by more than five minutes
+are recorded as missed, not silently replayed. One-time tasks are disabled after
+their automatic occurrence, including a missed occurrence. Manual runs do not
+consume or shift the planned occurrence. Results and failures appear in
+Scheduled tasks → Run history; actual run conversations can require user
+approval. To edit, pause, delete or run a saved task now, direct the user to that
+page; this card is only for creation, not a management API.
