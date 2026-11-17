@@ -38,6 +38,7 @@ import {
   Dialog,
   DialogContent,
   DialogHeader,
+  DialogPortal,
   DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
@@ -497,37 +498,42 @@ export function Configuration({
             if (!open) setSourceId(null)
           }}
         >
-          <DialogContent
-            aria-describedby={undefined}
-            className="!max-w-[var(--vds-layout-reading-width)]"
-          >
-            <DialogHeader>
-              <DialogTitle>
-                {t('composer.referenceSource', { source: renderFeedback(i18n, source.label) })}
-              </DialogTitle>
-            </DialogHeader>
-            {error && <Alert tone="error" description={scheduleText('configurationFailed')} />}
-            <ReferencePicker
-              browse={source.browse}
-              candidates={candidates}
-              emptyLabel={renderFeedback(i18n, source.emptyLabel)}
-              loading={loading}
-              onQueryChange={setQuery}
-              projectId={project.id}
-              query={query}
-              sourceId={source.id}
-              sourceLabel={renderFeedback(i18n, source.label)}
-              onCancel={() => setSourceId(null)}
-              onConfirm={async (entries) => {
-                const contexts = new Map(
-                  value.contexts.map((entry) => [`${entry.kind}:${entry.source_id}`, entry])
-                )
-                entries.forEach((entry) => contexts.set(`${entry.kind}:${entry.source_id}`, entry))
-                onChange({ ...value, contexts: [...contexts.values()] })
-                setSourceId(null)
-              }}
-            />
-          </DialogContent>
+          <DialogPortal>
+            <DialogContent
+              aria-describedby={undefined}
+              className="!max-w-[var(--vds-layout-reading-width)] !z-[var(--vds-z-dialog-nested)]"
+              overlayClassName="!z-[var(--vds-z-dialog-nested-overlay)]"
+            >
+              <DialogHeader>
+                <DialogTitle>
+                  {t('composer.referenceSource', { source: renderFeedback(i18n, source.label) })}
+                </DialogTitle>
+              </DialogHeader>
+              {error && <Alert tone="error" description={scheduleText('configurationFailed')} />}
+              <ReferencePicker
+                browse={source.browse}
+                candidates={candidates}
+                emptyLabel={renderFeedback(i18n, source.emptyLabel)}
+                loading={loading}
+                onQueryChange={setQuery}
+                projectId={project.id}
+                query={query}
+                sourceId={source.id}
+                sourceLabel={renderFeedback(i18n, source.label)}
+                onCancel={() => setSourceId(null)}
+                onConfirm={async (entries) => {
+                  const contexts = new Map(
+                    value.contexts.map((entry) => [`${entry.kind}:${entry.source_id}`, entry])
+                  )
+                  entries.forEach((entry) =>
+                    contexts.set(`${entry.kind}:${entry.source_id}`, entry)
+                  )
+                  onChange({ ...value, contexts: [...contexts.values()] })
+                  setSourceId(null)
+                }}
+              />
+            </DialogContent>
+          </DialogPortal>
         </Dialog>
       )}
     </div>
