@@ -228,6 +228,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
   const taskOptions = historyTasks(snapshot?.tasks ?? [], snapshot?.runs ?? [])
   const runs = filterRuns(snapshot?.runs ?? [], taskFilter, statusFilter)
   const filteringRuns = taskFilter !== ALL_FILTER || statusFilter !== ALL_FILTER
+  const showTaskEmptyState = tab === 'tasks' && filtered.length === 0 && Boolean(snapshot || failed)
   const runTime = (timestamp: number): string =>
     new Intl.DateTimeFormat(i18n.language, {
       hour: '2-digit',
@@ -277,7 +278,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
       data-testid="schedules-page"
     >
       <Page
-        className={`max-w-[1040px] !gap-[var(--vds-space-8)] !p-[var(--vds-space-5)] ${tab === 'runs' ? 'h-full' : ''}`}
+        className={`max-w-[1040px] !gap-[var(--vds-space-8)] !p-[var(--vds-space-5)] ${tab === 'runs' ? 'h-full' : '!min-h-full'}`}
       >
         <PageHeader
           title={t('title')}
@@ -323,7 +324,15 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
             </DropdownMenu>
           }
         />
-        <PageBody className={tab === 'runs' ? '!flex flex-1 flex-col overflow-hidden' : undefined}>
+        <PageBody
+          className={
+            tab === 'runs'
+              ? '!flex flex-1 flex-col overflow-hidden'
+              : showTaskEmptyState
+                ? '!flex flex-1 flex-col'
+                : undefined
+          }
+        >
           <Suggestions
             project={project}
             excludedSessions={
@@ -570,9 +579,14 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                 </div>
               ) : (
                 <EmptyState
+                  className="flex-1 !content-center"
                   icon={<AlarmClock />}
                   title={t(query ? 'noMatches' : 'empty')}
-                  description={t(query ? 'changeSearch' : 'emptyDescription')}
+                  description={
+                    <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
+                      {t(query ? 'changeSearch' : 'emptyDescription')}
+                    </span>
+                  }
                 />
               )}
             </>
@@ -676,6 +690,8 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                   </ul>
                 ) : (
                   <EmptyState
+                    className="min-h-full !content-center"
+                    icon={<History />}
                     title={t(filteringRuns ? 'noMatchingRuns' : 'noRuns')}
                     description={filteringRuns ? t('changeFilters') : undefined}
                   />
