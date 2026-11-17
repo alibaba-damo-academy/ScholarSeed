@@ -47,7 +47,7 @@ export function Timing({
           onValueChange={(next) => onChange({ time: `00:${next}` })}
           disabled={disabled}
         >
-          <SelectTrigger aria-label={t('hourMinute')}>
+          <SelectTrigger className="!h-[var(--vds-control-height-md)]" aria-label={t('hourMinute')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -68,7 +68,7 @@ export function Timing({
   return (
     <>
       {value.frequency === 'monthly' && (
-        <Popover open={monthOpen} onOpenChange={setMonthOpen}>
+        <Popover open={monthOpen} onOpenChange={setMonthOpen} outsidePointerDownCapture>
           <PopoverTrigger asChild>
             <Button type="button" variant="outline" disabled={disabled} aria-label={t('monthDay')}>
               {t('monthlyOn', { day: value.month_day })}
@@ -94,7 +94,7 @@ export function Timing({
           </PopoverContent>
         </Popover>
       )}
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={setOpen} outsidePointerDownCapture>
         <PopoverTrigger asChild>
           <Button
             type="button"
