@@ -1,6 +1,5 @@
-import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import {
-  AlarmClock,
   Link2,
   ThumbsUp,
   ThumbsDown,
@@ -10,13 +9,14 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { IconFont } from '../../components/primitive'
 import {
   Badge,
   Button,
   Card,
   EmptyState,
   Page,
-  PageBody,
+  ScrollArea,
   Tooltip,
   Tabs,
   TabsList,
@@ -157,12 +157,13 @@ export function Discovery(): React.JSX.Element {
       active = false
     }
   }, [reload, t, toast])
-  useLayoutEffect(() => {
-    if (!paper && listRef.current) {
-      listRef.current.scrollTop = scrollPosition.current
+  const attachListViewport = useCallback((viewport: HTMLDivElement | null) => {
+    listRef.current = viewport
+    if (viewport) {
+      viewport.scrollTop = scrollPosition.current
       lastCard.current?.focus({ preventScroll: true })
     }
-  }, [paper])
+  }, [])
   const admissionMetadata = (
     metadata: LiteratureSearchPaper,
     iconOnly = false
@@ -205,9 +206,12 @@ export function Discovery(): React.JSX.Element {
 
   const scheduleEntry = (): React.JSX.Element => (
     <Button
-      variant="secondary"
-      size="sm"
-      icon={<AlarmClock />}
+      variant="primary"
+      size="md"
+      icon={
+        <IconFont type="icon-line-operation-add" className="!text-[length:var(--vds-icon-7)]" />
+      }
+      className="min-w-[var(--vds-discovery-schedule-min-width)] shrink-0"
       disabled={!createSchedule}
       onClick={() =>
         createSchedule?.({
@@ -302,15 +306,21 @@ export function Discovery(): React.JSX.Element {
           }
         />
       ) : (
-        <PageBody ref={listRef} scroll="content" className="!block">
-          <div className="mx-auto flex w-full max-w-[var(--vds-discovery-width)] flex-col gap-[var(--vds-space-5)] px-[var(--vds-discovery-grid-gap)] pt-[var(--vds-discovery-section-y)] pb-[var(--vds-discovery-page-bottom)] @[900px]:px-[var(--vds-discovery-page-x)] @[900px]:pt-[var(--vds-discovery-page-y)]">
-            <header className="flex flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
-              <div className="grid gap-[var(--vds-space-2)]">
-                <h1 className="m-0 text-[length:var(--vds-discovery-title)] font-[var(--vds-fw-semibold)]">
+        <ScrollArea
+          overlay
+          overlayScrollOnly
+          className="flex min-h-0 min-w-0 flex-1 flex-col"
+          viewportClassName="min-h-0 flex-1"
+          viewportRef={attachListViewport}
+        >
+          <div className="mx-auto flex w-full max-w-[var(--vds-discovery-width)] flex-col gap-[var(--vds-space-5)] px-[var(--vds-discovery-grid-gap)] pt-[var(--vds-space-8)] pb-[var(--vds-discovery-page-bottom)] @[900px]:px-[var(--vds-discovery-page-x)]">
+            <header className="flex flex-wrap items-start gap-[var(--vds-space-3)]">
+              <div className="grid min-w-0 grow gap-[var(--vds-space-2)]">
+                <h1 className="m-0 [font-family:var(--vds-font-serif)] text-[length:var(--vds-font-display-lv1)] leading-[var(--vds-control-height-md)] font-[var(--vds-fw-semibold)]">
                   {t('discovery.title')}
                 </h1>
-                <p className={`m-0 text-[length:var(--vds-discovery-body)] ${SECONDARY}`}>
-                  {t('discovery.prototype.subtitle')}
+                <p className="m-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                  {t('discovery.prototype.subtitle', { date: DISCOVERY_EDITION })}
                 </p>
               </div>
               {scheduleEntry()}
@@ -400,9 +410,6 @@ export function Discovery(): React.JSX.Element {
                   </Tabs>
                 </div>
               )}
-              <span className={`ml-auto ${META}`}>
-                {t('discovery.prototype.edition', { date: DISCOVERY_EDITION })}
-              </span>
             </div>
             {mode === 'personal' && (
               <section
@@ -625,7 +632,7 @@ export function Discovery(): React.JSX.Element {
               })}
             </div>
           </div>
-        </PageBody>
+        </ScrollArea>
       )}
     </Page>
   )

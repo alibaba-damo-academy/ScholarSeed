@@ -204,7 +204,7 @@
       "copied": "Original link copied",
       "hide": "Not interested",
       "restore": "Restore hidden papers",
-      "subtitle": "Explore your research interests and discover papers worth reading.",
+      "subtitle": "Explore your research interests and discover papers worth reading. Data updated {{date}}.",
       "edition": "Updated {{date}}",
       "configureHint": "Configure",
       "new": "New",
