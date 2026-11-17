@@ -1,0 +1,94 @@
+{
+  "categories": [
+    {
+      "id": "color",
+      "title": {
+        "zh": "用色",
+        "en": "Color"
+      },
+      "do": {
+        "zh": "### 使用语义颜色\n关键操作和选中状态使用品牌色；成功、警告、危险采用对应语义色。\n\n### 同时验证两种主题\n使用统一设计变量，检查浅色与深色背景上的文字、边框和图标对比。",
+        "en": "### Use semantic colors\nUse brand color for primary actions and selection, and semantic colors for success, warning and danger.\n\n### Verify both themes\nUse shared tokens and check text, border and icon contrast in light and dark themes."
+      },
+      "dont": {
+        "zh": "### 不用颜色作为唯一提示\n状态同时配合文字或图标，避免仅靠红绿区分。\n\n### 不为单个页面另造颜色\n避免固定色值、装饰性渐变和没有语义依据的品牌色强调。",
+        "en": "### Do not rely on color alone\nPair status colors with text or icons.\n\n### Do not invent page-specific colors\nAvoid fixed colors, decorative gradients and arbitrary brand emphasis."
+      }
+    },
+    {
+      "id": "fallback",
+      "title": {
+        "zh": "兜底",
+        "en": "Fallbacks"
+      },
+      "do": {
+        "zh": "### 覆盖完整状态\n为加载、空内容、成功、失败和不可用状态提供可理解的说明。\n\n### 给出恢复路径\n错误提示说明当前影响与下一步；可重试的操作提供重试入口，并保留用户已有输入。",
+        "en": "### Cover every state\nExplain loading, empty, successful, failed and unavailable states.\n\n### Offer recovery\nDescribe the impact and next step, offer retry where supported and preserve user input."
+      },
+      "dont": {
+        "zh": "### 不假装成功\n提交成功不等于执行完成，未知结果不显示为成功。\n\n### 不吞掉局部错误\n某段内容无法呈现时保留原文或失败说明，不让整页消失，也不悄悄改写用户内容。",
+        "en": "### Do not imply false success\nSubmission is not completion. Unknown outcomes must remain unknown.\n\n### Do not hide local failures\nPreserve source text or an explanation when content cannot render; do not blank the page or silently change user content."
+      }
+    },
+    {
+      "id": "layout",
+      "title": {
+        "zh": "布局",
+        "en": "Layout"
+      },
+      "do": {
+        "zh": "### 以任务安排信息层级\n让标题、说明、内容和主要操作各有明确位置，同类页面使用一致的结构。\n\n### 明确滚动与尺寸\n由一个合适的区域承担滚动；窄窗口、长标题和密集内容下仍能访问关键操作。",
+        "en": "### Organize around the task\nGive headings, explanations, content and primary actions clear positions; keep similar pages consistent.\n\n### Own scrolling and sizing\nChoose a clear scroll owner and keep actions reachable with narrow windows, long headings and dense content."
+      },
+      "dont": {
+        "zh": "### 不用卡片嵌套代替层级\n避免无意义的多层卡片、分隔和装饰。\n\n### 不依赖固定内容长度\n不要为了某张截图固定高度而裁掉真实内容，也不要让多个滚动区域争夺操作。",
+        "en": "### Do not replace hierarchy with nested cards\nAvoid unnecessary containers, separators and decoration.\n\n### Do not assume fixed content length\nDo not clip real content to match a screenshot or make nested scroll regions compete."
+      }
+    },
+    {
+      "id": "agent",
+      "title": {
+        "zh": "Agent 交互",
+        "en": "Agent interaction"
+      },
+      "do": {
+        "zh": "### 清楚区分过程与结果\n让用户看见当前任务、执行状态和结果来源，引用与产物提供可追溯入口。\n\n### 关键动作由用户掌控\n执行需要授权的操作前说明影响，提供确认与拒绝；澄清问题保留补充输入。",
+        "en": "### Distinguish activity from outcomes\nShow the task, execution state and evidence, with traceable sources and artifacts.\n\n### Keep consequential actions under user control\nExplain permission requests, offer allow and deny, and retain free-text input for clarification."
+      },
+      "dont": {
+        "zh": "### 不把模型推测变成事实\n缺少依据时说明不确定性，不伪造来源、进度或完成状态。\n\n### 不扩大一次授权\n确认只作用于明确的操作与范围；取消或失败后不自行继续有风险的动作。",
+        "en": "### Do not turn guesses into facts\nExpress uncertainty and never fabricate sources, progress or completion.\n\n### Do not broaden permission\nApply approval only to its stated action and scope; do not resume risky work after cancellation or failure."
+      }
+    },
+    {
+      "id": "reuse",
+      "title": {
+        "zh": "组件复用",
+        "en": "Component reuse"
+      },
+      "do": {
+        "zh": "### 先查已有组件\n按使用意图寻找组件，核对实际示例、状态与接口后再组合页面。\n\n### 在原组件内完善能力\n保持相同语义的控件、焦点和反馈一致，将真正通用的能力沉淀回组件。",
+        "en": "### Find existing components first\nChoose by intent and inspect actual examples, states and interfaces before composing a page.\n\n### Improve the existing owner\nKeep controls, focus and feedback consistent, and return reusable capabilities to their component."
+      },
+      "dont": {
+        "zh": "### 不复制相似控件\n不要在页面内部另造一套按钮、选择器或弹窗。\n\n### 不混淆页面与组件职责\n业务流程由页面组织，基础组件不读取业务状态或承担特定任务流程。",
+        "en": "### Do not duplicate look-alike controls\nDo not create private buttons, selectors or dialogs inside pages.\n\n### Do not mix responsibilities\nPages own business workflows; foundational controls do not depend on business state."
+      }
+    },
+    {
+      "id": "access",
+      "title": {
+        "zh": "文案与可访问性",
+        "en": "Writing and accessibility"
+      },
+      "do": {
+        "zh": "### 用具体语言说明操作\n按钮使用明确的动作词，错误说明原因与下一步，中英文分别自然表达。\n\n### 支持键盘与辅助阅读\n交互控件有可访问名称与可见焦点；表单标签、提示和错误保持关联。",
+        "en": "### Make actions concrete\nUse clear verbs, explain errors and next steps, and write natural copy in each language.\n\n### Support keyboards and assistive reading\nProvide accessible names and visible focus; connect labels, hints and errors to fields."
+      },
+      "dont": {
+        "zh": "### 不依赖悬停或图标猜测\n重要操作不能只在悬停时发现，图标不能缺少名称。\n\n### 不把技术细节当用户说明\n避免用内部状态、接口名或占位文案解释用户任务。",
+        "en": "### Do not depend on hover or guessed icons\nKeep important actions discoverable and name icon controls.\n\n### Do not substitute implementation details for guidance\nAvoid internal states, API names and placeholder copy in task explanations."
+      }
+    }
+  ]
+}
