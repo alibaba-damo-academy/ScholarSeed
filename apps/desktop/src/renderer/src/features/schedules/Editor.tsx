@@ -11,6 +11,7 @@ import {
   Alert,
   Button,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -272,9 +273,7 @@ export function Editor({
               />
             )}
             <DialogFooter>
-              <Button type="button" variant="secondary" onClick={close} disabled={busy}>
-                {t('cancel')}
-              </Button>
+              <DialogClose disabled={busy}>{t('cancel')}</DialogClose>
               <Button
                 type="submit"
                 disabled={busy || value.frequency === 'custom' || !scheduleValid(value)}
