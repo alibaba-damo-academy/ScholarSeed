@@ -1,7 +1,15 @@
 import type * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { ImageStrip, PortalProvider, usePortalDocument } from '../ui'
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {
   Copy,
   EllipsisVertical,
@@ -22,6 +30,17 @@ import { AnnotationDetails, type AnnotationDisplay } from '../../features/assist
 import { ConversationDirectory } from './Directory'
 import { conversationEntries } from './navigation'
 import {
+  businessMenuItems,
+  componentMenuGroups,
+  exampleMenuItems,
+  primitiveMenuItems,
+  type ComponentMenuGroupId,
+} from './catalog'
+import { ExampleNavigationContext } from './context'
+import { CoreExample, coreCode } from './Core'
+import { Showcase } from './Showcase'
+import { OfficialCore, conversationCoreName, officialCoreData } from './Official'
+import {
   ConversationPreview,
   OfficialPreview,
   conversationPreviewKind,
@@ -41,7 +60,7 @@ import {
   type AccountSettingsPage,
   type ComposerReference,
 } from '../../store'
-import { applyTheme } from '../../theme'
+import { useThemeEffect } from '../../theme'
 import { AccountPanel } from '../business/AccountPanel'
 import { Chrome } from '../business/Chrome'
 import { Composer } from '../business/Composer'
@@ -445,59 +464,6 @@ const collapsibleSettingsItems = [
   { contentKey: 'disclosure.notificationsBody', titleKey: 'disclosure.notifications' },
 ] as const
 
-const exampleMenuItems = [
-  { id: 'label-form', labelKey: 'menu.label-form' },
-  { id: 'alert', labelKey: 'menu.alert' },
-  { id: 'alert-dialog', labelKey: 'menu.alert-dialog' },
-  { id: 'progress-avatar', labelKey: 'menu.progress-avatar' },
-  { id: 'calendar', labelKey: 'menu.calendar' },
-  { id: 'carousel', labelKey: 'menu.carousel' },
-  { id: 'chart', labelKey: 'menu.chart' },
-  { id: 'empty-copy', labelKey: 'menu.empty-copy' },
-  { id: 'link', labelKey: 'menu.link' },
-  { id: 'ellipsis-text', labelKey: 'menu.ellipsis-text' },
-  { id: 'floating-toolbar', labelKey: 'menu.floating-toolbar' },
-  { id: 'loading-overlay', labelKey: 'menu.loading-overlay' },
-  { id: 'table-pagination', labelKey: 'menu.table-pagination' },
-  { id: 'aspect-breadcrumb', labelKey: 'menu.aspect-breadcrumb' },
-  { id: 'collapsible', labelKey: 'menu.collapsible' },
-  { id: 'tabs', labelKey: 'menu.tabs' },
-  { id: 'accordion', labelKey: 'menu.accordion' },
-  { id: 'scroll-area', labelKey: 'menu.scroll-area' },
-  { id: 'slider', labelKey: 'menu.slider' },
-  { id: 'input-otp', labelKey: 'menu.input-otp' },
-  { id: 'command', labelKey: 'menu.command' },
-  { id: 'context-menu', labelKey: 'menu.context-menu' },
-  { id: 'dialog', labelKey: 'menu.dialog' },
-  { id: 'dropdown-menu', labelKey: 'menu.dropdown-menu' },
-  { id: 'hover-card', labelKey: 'menu.hover-card' },
-  { id: 'menubar', labelKey: 'menu.menubar' },
-  { id: 'navigation-menu', labelKey: 'menu.navigation-menu' },
-  { id: 'navigation-tabs', labelKey: 'menu.navigation-tabs' },
-  { id: 'popover', labelKey: 'menu.popover' },
-  { id: 'resizable', labelKey: 'menu.resizable' },
-  { id: 'toggle-group', labelKey: 'menu.toggle-group' },
-  { id: 'tooltip', labelKey: 'menu.tooltip' },
-  { id: 'toast', labelKey: 'menu.toast' },
-  { id: 'sheet-drawer', labelKey: 'menu.sheet-drawer' },
-  { id: 'button', labelKey: 'menu.button' },
-  { id: 'icon-button', labelKey: 'menu.icon-button' },
-  { id: 'input', labelKey: 'menu.input' },
-  { id: 'badge', labelKey: 'menu.badge' },
-  { id: 'tag', labelKey: 'menu.tag' },
-  { id: 'page', labelKey: 'menu.page' },
-  { id: 'card', labelKey: 'menu.card' },
-  { id: 'divider', labelKey: 'menu.divider' },
-  { id: 'switch', labelKey: 'menu.switch' },
-  { id: 'checkbox', labelKey: 'menu.checkbox' },
-  { id: 'radio', labelKey: 'menu.radio' },
-  { id: 'textarea', labelKey: 'menu.textarea' },
-  { id: 'select', labelKey: 'menu.select' },
-  { id: 'loading', labelKey: 'menu.loading' },
-  { id: 'theme', labelKey: 'menu.theme' },
-  { id: 'token-swatches', labelKey: 'menu.token-swatches' },
-] as const
-
 function ImagePreviewExample(): React.JSX.Element {
   const { t } = useTranslation('examples')
   const [open, setOpen] = useState(false)
@@ -532,62 +498,6 @@ function ImagePreviewExample(): React.JSX.Element {
     </div>
   )
 }
-
-const primitiveMenuItems = [
-  { id: 'image-preview', labelKey: 'menu.image-preview' },
-  { id: 'attachments', labelKey: 'menu.attachments' },
-  { id: 'icon-font', labelKey: 'menu.icon-font' },
-  { id: 'markdown', labelKey: 'menu.markdown' },
-  { id: 'transition-progress', labelKey: 'menu.transition-progress' },
-] as const
-
-const businessMenuItems = [
-  { id: 'account-panel', labelKey: 'menu.account-panel' },
-  { id: 'chrome', labelKey: 'menu.chrome' },
-  { id: 'composer', labelKey: 'menu.composer' },
-  { id: 'feedback', labelKey: 'menu.feedback' },
-  { id: 'file-context-menu', labelKey: 'menu.file-context-menu' },
-  { id: 'model-menu', labelKey: 'menu.model-menu' },
-  { id: 'project-form', labelKey: 'menu.project-form' },
-  { id: 'research-context', labelKey: 'menu.research-context' },
-  { id: 'session-artifacts', labelKey: 'menu.session-artifacts' },
-  { id: 'session-context-menu', labelKey: 'menu.session-context-menu' },
-  { id: 'session-title', labelKey: 'menu.session-title' },
-  { id: 'sidebar', labelKey: 'menu.sidebar' },
-  { id: 'skill-refs', labelKey: 'menu.skill-refs' },
-  { id: 'status-strip', labelKey: 'menu.status-strip' },
-  { id: 'stream', labelKey: 'menu.stream' },
-  { id: 'task-monitor', labelKey: 'menu.task-monitor' },
-  { id: 'todo-panel', labelKey: 'menu.todo-panel' },
-  { id: 'workspace-files', labelKey: 'menu.workspace-files' },
-] as const
-
-const componentMenuGroups = [
-  {
-    id: 'conversation',
-    titleKey: 'groups.conversation',
-    subtitle: 'Stream / ComposerAttachments / TodoPanel',
-  },
-  {
-    id: 'ui',
-    items: exampleMenuItems,
-    titleKey: 'groups.ui',
-    subtitle: 'components/ui',
-  },
-  {
-    id: 'primitive',
-    items: primitiveMenuItems,
-    titleKey: 'groups.primitive',
-    subtitle: 'components/primitive',
-  },
-  {
-    id: 'business',
-    items: businessMenuItems,
-    titleKey: 'groups.business',
-    subtitle: 'components/business',
-  },
-] as const
-type ComponentMenuGroupId = (typeof componentMenuGroups)[number]['id']
 
 function exampleSectionClass(id: string, activeId: string): string {
   const baseClassName =
@@ -624,7 +534,9 @@ function ComponentMenuGroup({
   const renderMenuItem = (
     item: (typeof exampleMenuItems | typeof primitiveMenuItems | typeof businessMenuItems)[number]
   ): React.JSX.Element => (
-    <button
+    <Button
+      variant="ghost"
+      size="content"
       aria-current={item.id === activeExample ? 'page' : undefined}
       className={exampleMenuItemClass(item.id, activeExample)}
       key={item.id}
@@ -632,7 +544,7 @@ function ComponentMenuGroup({
       type="button"
     >
       {t(item.labelKey)}
-    </button>
+    </Button>
   )
   return (
     <Collapsible
@@ -2348,8 +2260,10 @@ function NextStepsMaterialExample({
 
 function ConversationMaterialExample({
   material,
+  compact = false,
 }: {
   material: ConversationMaterial
+  compact?: boolean
 }): React.JSX.Element {
   const { t, i18n } = useTranslation('examples')
   const [sampleState, setSampleState] = useState<ConversationSampleState>(
@@ -2519,7 +2433,7 @@ function ConversationMaterialExample({
   }, [material, sampleState, t, interactive, generation])
   return (
     <div className="grid min-w-0 gap-[var(--vds-space-4)]" data-testid="conversation-material">
-      {material !== 'context' && (
+      {!compact && material !== 'context' && (
         <div
           role="group"
           aria-label={t('conversation.states')}
@@ -2963,6 +2877,7 @@ export function ComponentsPage({
   const portalDocument = usePortalDocument()
   const { state, act } = useApp()
   const { t } = useTranslation('examples')
+  const externalNavigation = useContext(ExampleNavigationContext)
   const chartExampleConfig = {
     expenses: {
       color: 'var(--vds-chart-blue)',
@@ -2982,6 +2897,18 @@ export function ComponentsPage({
     },
   }
   const [activeExample, setActiveExample] = useState<string>('conversation-messages')
+  const rememberedExamples = useRef<Record<string, string>>({})
+  const category = externalNavigation?.category
+  const initialExample = externalNavigation?.initialExample
+  useEffect(() => {
+    if (category && initialExample)
+      setActiveExample(rememberedExamples.current[category] ?? initialExample)
+  }, [category, initialExample])
+  const selectExample = (id: string): void => {
+    if (category) rememberedExamples.current[category] = id
+    externalNavigation?.onSelect?.(id)
+    setActiveExample(id)
+  }
   const selectedConversationEntry = conversationEntries.find((item) => item.id === activeExample)
   const officialPreview =
     selectedConversationEntry && 'preview' in selectedConversationEntry
@@ -2990,7 +2917,9 @@ export function ComponentsPage({
   const selectedOfficialEntry = officialEntries.find(
     (item) => item.id === activeExample || item.name === officialPreview
   )
-  const selectedOpenUIEntry = openUIEntries.find((item) => item.id === activeExample)
+  const selectedOpenUIEntry =
+    openUIEntries.find((item) => item.id === activeExample) ??
+    (activeExample === 'conversation-openui' ? openUIEntries[0] : undefined)
   const selectedConversationPreview = conversationPreviewKind(activeExample)
   const [floatingToolbarOffset, setFloatingToolbarOffset] = useState({ x: 0, y: 0 })
   const [openMenuGroup, setOpenMenuGroup] = useState<ComponentMenuGroupId | null>('conversation')
@@ -3034,48 +2963,124 @@ export function ComponentsPage({
     label: navigationTabLabel(item.id, t),
   }))
 
-  useEffect(() => {
-    applyTheme(themePreview)
-  }, [themePreview])
+  useThemeEffect(externalNavigation ? state.theme : themePreview)
+
+  const sample = (id: string): ReactNode => {
+    const entry = conversationEntries.find((item) => item.id === id)
+    const officialName =
+      conversationCoreName(id) ??
+      (entry && 'preview' in entry ? entry.preview : undefined) ??
+      officialEntries.find((item) => item.id === id)?.name
+    if (officialName) return <OfficialCore name={officialName} />
+    const examples: Record<string, ReactNode> = {
+      'account-panel': <AccountPanelExample />,
+      chrome: <ChromeExample />,
+      composer: <Composer />,
+      feedback: <Feedback phone="" sessionId="business-preview" onClose={() => undefined} />,
+      'file-context-menu': <FileContextMenuExample />,
+      'model-menu': <ModelMenu />,
+      'project-form': (
+        <ProjectForm
+          target={{ mode: 'edit', project: localizedBusinessPreviewProject(t) }}
+          onClose={() => undefined}
+          onDone={async () => undefined}
+        />
+      ),
+      'research-context': <ResearchContext />,
+      'session-artifacts': <SessionArtifacts />,
+      'session-context-menu': <SessionContextMenuExample />,
+      'session-title': (
+        <SessionTitleEditor
+          node={{
+            ...businessPreviewSessionNode,
+            title: t('business.seed.sessionTitle'),
+            timeLabel: t('business.seed.now'),
+          }}
+        />
+      ),
+      sidebar: <Sidebar />,
+      'skill-refs': <ComposerSkillRefs refs={[]} onRemove={() => undefined} />,
+      'status-strip': <StatusStrip />,
+      stream: <Message text={t('conversation.messageAnswer')} />,
+      'task-monitor': <TaskMonitor onToggle={() => undefined} />,
+      'todo-panel': <TodoPanel continueDisabled />,
+      'workspace-files': <WorkspaceFiles />,
+      'image-preview': <ImagePreviewExample />,
+      attachments: <AttachmentsExample filesOnly />,
+      'conversation-messages': <Message text={t('conversation.sampleText')} />,
+      'conversation-context': <AttachmentsExample filesOnly />,
+      'conversation-clarify': <ConversationMaterialExample material="clarification" compact />,
+      'conversation-openui': <OpenUIPreview name={openUIEntries[0].name} />,
+      chart: <ExampleBarChart />,
+      toast: <ToastExampleControls />,
+      'sheet-drawer': <SheetDrawerExample />,
+    }
+    return (
+      <CoreExample
+        key={id}
+        id={id}
+        fallback={examples[id] ?? <EmptyState title={t('prototype.unbuilt')} />}
+      />
+    )
+  }
+  if (
+    externalNavigation?.renderOverview &&
+    (activeExample === 'category-overview' || activeExample === 'prototype-overview')
+  )
+    return <>{externalNavigation.renderOverview(selectExample, sample)}</>
+  const selectedLabel = [
+    ...conversationEntries,
+    ...exampleMenuItems,
+    ...primitiveMenuItems,
+    ...businessMenuItems,
+  ].find((item) => item.id === activeExample)?.labelKey
+  const coreName = conversationCoreName(activeExample) ?? selectedOfficialEntry?.name
+  const sampleCode = coreName
+    ? `<${coreName}\n  {...${JSON.stringify(officialCoreData(coreName), null, 2)}}\n/>`
+    : coreCode(activeExample) || activeExampleCode
 
   return (
     <main className={examplesPageClassName}>
       <header className="mb-[var(--vds-space-6)] flex flex-wrap items-center justify-between gap-[var(--vds-space-4)]">
         <div className="grid gap-[var(--vds-space-2)]">
           <h1 className="m-0 text-[length:var(--vds-font-headline)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-headline)]">
-            {t('title')}
+            {externalNavigation?.heading ?? t('title')}
           </h1>
           <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
-            {t('subtitle')}
+            {externalNavigation?.title ?? t('subtitle')}
           </p>
-          <ToggleGroup
-            aria-label={t('language')}
-            allowEmpty={false}
-            type="single"
-            value={state.lang}
-            onValueChange={(value) => {
-              if (value === 'zh' || value === 'en') act.setLang(value)
-            }}
-          >
-            <ToggleGroupItem value="zh">{t('chinese')}</ToggleGroupItem>
-            <ToggleGroupItem value="en">{t('english')}</ToggleGroupItem>
-          </ToggleGroup>
+          {!externalNavigation && (
+            <ToggleGroup
+              aria-label={t('language')}
+              allowEmpty={false}
+              type="single"
+              value={state.lang}
+              onValueChange={(value) => {
+                if (value === 'zh' || value === 'en') act.setLang(value)
+              }}
+            >
+              <ToggleGroupItem value="zh">{t('chinese')}</ToggleGroupItem>
+              <ToggleGroupItem value="en">{t('english')}</ToggleGroupItem>
+            </ToggleGroup>
+          )}
         </div>
-        <div className="grid w-full gap-[var(--vds-space-2)] sm:w-40">
-          <Label htmlFor="theme-preview-mode">{t('theme.preview')}</Label>
-          <Select
-            value={themePreview}
-            onValueChange={(value) => setThemePreview(value === 'dark' ? 'dark' : 'light')}
-          >
-            <SelectTrigger id="theme-preview-mode">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="light">{t('theme.light')}</SelectItem>
-              <SelectItem value="dark">{t('theme.dark')}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        {!externalNavigation && (
+          <div className="grid w-full gap-[var(--vds-space-2)] sm:w-40">
+            <Label htmlFor="theme-preview-mode">{t('theme.preview')}</Label>
+            <Select
+              value={themePreview}
+              onValueChange={(value) => setThemePreview(value === 'dark' ? 'dark' : 'light')}
+            >
+              <SelectTrigger id="theme-preview-mode">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="light">{t('theme.light')}</SelectItem>
+                <SelectItem value="dark">{t('theme.dark')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
       </header>
 
       <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_minmax(0,3fr)] items-start gap-[var(--vds-space-5)]">
@@ -3084,1941 +3089,1974 @@ export function ComponentsPage({
           aria-label={t('shell.menu')}
         >
           <div className="px-[var(--vds-space-2)] text-[13px] font-[var(--vds-fw-medium)] uppercase leading-[var(--vds-lh-caption)] text-[var(--vds-text-secondary)]">
-            Components
+            {externalNavigation?.title ?? t('shell.menu')}
           </div>
           <nav className="grid min-h-0 content-start gap-[var(--vds-space-2)] overflow-auto pr-[var(--vds-space-1)]">
-            {componentMenuGroups.map((group) => (
-              <ComponentMenuGroup
-                activeExample={activeExample}
-                group={group}
-                key={group.id}
-                onOpenChange={(open) => setOpenMenuGroup(open ? group.id : null)}
-                onSelect={setActiveExample}
-                open={openMenuGroup === group.id}
-              />
-            ))}
+            {externalNavigation
+              ? externalNavigation.renderDirectory(activeExample, selectExample)
+              : componentMenuGroups.map((group) => (
+                  <ComponentMenuGroup
+                    activeExample={activeExample}
+                    group={group}
+                    key={group.id}
+                    onOpenChange={(open) => setOpenMenuGroup(open ? group.id : null)}
+                    onSelect={setActiveExample}
+                    open={openMenuGroup === group.id}
+                  />
+                ))}
           </nav>
         </aside>
 
         <div
           className={
-            selectedOfficialEntry || selectedOpenUIEntry || selectedConversationPreview
+            !externalNavigation &&
+            (selectedOfficialEntry || selectedOpenUIEntry || selectedConversationPreview)
               ? 'h-full min-h-0 min-w-0 overflow-hidden'
               : 'h-full min-h-0 min-w-0 overflow-y-auto pr-[var(--vds-space-1)]'
           }
           aria-label={t('shell.preview')}
         >
-          <div
-            className={
-              selectedOfficialEntry || selectedOpenUIEntry || selectedConversationPreview
-                ? 'flex h-full min-h-0 min-w-0 flex-col'
-                : 'mb-[var(--vds-space-4)] grid min-h-0 grid-cols-[minmax(0,1fr)] gap-[var(--vds-space-4)]'
-            }
+          <Showcase
+            key={activeExample}
+            title={selectedLabel ? t(selectedLabel) : activeExample}
+            description={externalNavigation?.description?.(activeExample) ?? ''}
+            sample={sample(activeExample)}
+            code={sampleCode}
+            usageLabel={externalNavigation?.usageLabel ?? t('shell.preview')}
           >
-            {selectedConversationPreview && (
-              <ConversationPreview kind={selectedConversationPreview} />
-            )}
-            {selectedOfficialEntry && (
-              <OfficialPreview name={selectedOfficialEntry.name} onOpened={onExitPreview} />
-            )}
-            {selectedOpenUIEntry && (
-              <OpenUIPreview key={selectedOpenUIEntry.name} name={selectedOpenUIEntry.name} />
-            )}
-            {selectedConversationEntry?.status === 'unbuilt' && (
-              <section
-                className={exampleSectionClass(activeExample, activeExample)}
-                data-testid="conversation-unbuilt"
-              >
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
-                  {t(selectedConversationEntry.labelKey)}
-                </h2>
-                <EmptyState
-                  title={t('prototype.unbuilt')}
-                  description={t('prototype.unbuiltDescription')}
-                />
-              </section>
-            )}
-            {activeExample === 'conversation-plugin-installation' && (
-              <section
-                id="conversation-plugin-installation"
-                className={exampleSectionClass('conversation-plugin-installation', activeExample)}
-              >
-                <h2>{t('conversation.pluginInstallation')}</h2>
-                <p>{t('conversation.pluginInstallationDescription')}</p>
-                <PluginInstallationCard
-                  report={{
-                    valid: true,
-                    sha256: '',
-                    descriptor: {
-                      id: 'example-plugin',
-                      version: '1.0.0',
-                      capabilities: [],
-                      components: [{ id: 'example', preview: 'preview.json', actions: [] }],
-                    },
-                    issues: [],
-                    dependencies: {},
-                  }}
-                  status="pending"
-                  done={false}
-                  busy={false}
-                  working={false}
-                  onAction={() => undefined}
-                />
-              </section>
-            )}
-            {(activeExample === 'conversation-approval' ||
-              activeExample === 'conversation-confirmation') && (
-              <section
-                id={activeExample}
-                className={exampleSectionClass(activeExample, activeExample)}
-              >
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
-                  {t('conversation.approval')}
-                </h2>
-                <ConfirmationExample />
-              </section>
-            )}
-            {activeExample === 'conversation-processing' && (
-              <section
-                id="conversation-processing"
-                className={exampleSectionClass('conversation-processing', activeExample)}
-              >
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
-                  {t('processingPreview.title')}
-                </h2>
-                <Tabs defaultValue="tools">
-                  <TabsList aria-label={t('processingPreview.title')}>
-                    <TabsTrigger value="tools">{t('conversation.tools')}</TabsTrigger>
-                    <TabsTrigger value="plan">{t('conversation.plan')}</TabsTrigger>
-                    <TabsTrigger value="exceptions">
-                      {t('processingPreview.exceptions')}
-                    </TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="tools" className="mt-[var(--vds-space-4)]">
-                    <ConversationMaterialExample material="tools" />
-                  </TabsContent>
-                  <TabsContent value="plan" className="mt-[var(--vds-space-4)]">
-                    <ConversationMaterialExample material="plan" />
-                  </TabsContent>
-                  <TabsContent value="exceptions" className="mt-[var(--vds-space-4)]">
-                    <div className="grid gap-[var(--vds-space-3)]">
-                      <ConversationAlertExamples />
-                    </div>
-                  </TabsContent>
-                </Tabs>
-              </section>
-            )}
-            {activeExample === 'conversation-context' && (
-              <section
-                id="conversation-context"
-                className={exampleSectionClass('conversation-context', activeExample)}
-              >
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
-                  {t('conversation.context')}
-                </h2>
-                <Tabs defaultValue="images">
-                  <TabsList aria-label={t('conversation.context')}>
-                    <TabsTrigger value="images">{t('prototype.images')}</TabsTrigger>
-                    <TabsTrigger value="files">{t('prototype.files')}</TabsTrigger>
-                    <TabsTrigger value="context">{t('conversation.context')}</TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="images" className="mt-[var(--vds-space-4)]">
-                    <AttachmentsExample imagesOnly />
-                  </TabsContent>
-                  <TabsContent value="files" className="mt-[var(--vds-space-4)]">
-                    <AttachmentsExample filesOnly />
-                  </TabsContent>
-                  <TabsContent value="context" className="mt-[var(--vds-space-4)]">
-                    <ConversationMaterialExample material="context" />
-                  </TabsContent>
-                </Tabs>
-              </section>
-            )}
-            {(Object.keys(conversationStates) as ConversationMaterial[]).map((material) => {
-              const id = `conversation-${material}`
-              const selected =
-                activeExample === id || activeExample === conversationMaterialAliases[material]
-              return material !== 'context' && selected ? (
+            <div
+              className={
+                selectedOfficialEntry || selectedOpenUIEntry || selectedConversationPreview
+                  ? 'flex h-[700px] min-h-0 min-w-0 flex-col'
+                  : 'mb-[var(--vds-space-4)] grid min-h-0 grid-cols-[minmax(0,1fr)] gap-[var(--vds-space-4)]'
+              }
+            >
+              {selectedConversationPreview && (
+                <ConversationPreview kind={selectedConversationPreview} />
+              )}
+              {selectedOfficialEntry && (
+                <OfficialPreview name={selectedOfficialEntry.name} onOpened={onExitPreview} />
+              )}
+              {selectedOpenUIEntry && (
+                <OpenUIPreview key={selectedOpenUIEntry.name} name={selectedOpenUIEntry.name} />
+              )}
+              {selectedConversationEntry?.status === 'unbuilt' && (
                 <section
-                  key={activeExample}
+                  className={exampleSectionClass(activeExample, activeExample)}
+                  data-testid="conversation-unbuilt"
+                >
+                  <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
+                    {t(selectedConversationEntry.labelKey)}
+                  </h2>
+                  <EmptyState
+                    title={t('prototype.unbuilt')}
+                    description={t('prototype.unbuiltDescription')}
+                  />
+                </section>
+              )}
+              {activeExample === 'conversation-plugin-installation' && (
+                <section
+                  id="conversation-plugin-installation"
+                  className={exampleSectionClass('conversation-plugin-installation', activeExample)}
+                >
+                  <h2>{t('conversation.pluginInstallation')}</h2>
+                  <p>{t('conversation.pluginInstallationDescription')}</p>
+                  <PluginInstallationCard
+                    report={{
+                      valid: true,
+                      sha256: '',
+                      descriptor: {
+                        id: 'example-plugin',
+                        version: '1.0.0',
+                        capabilities: [],
+                        components: [{ id: 'example', preview: 'preview.json', actions: [] }],
+                      },
+                      issues: [],
+                      dependencies: {},
+                    }}
+                    status="pending"
+                    done={false}
+                    busy={false}
+                    working={false}
+                    onAction={() => undefined}
+                  />
+                </section>
+              )}
+              {(activeExample === 'conversation-approval' ||
+                activeExample === 'conversation-confirmation') && (
+                <section
                   id={activeExample}
                   className={exampleSectionClass(activeExample, activeExample)}
                 >
                   <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
-                    {t(selectedConversationEntry?.labelKey ?? conversationLabels[material])}
+                    {t('conversation.approval')}
                   </h2>
-                  <ConversationMaterialExample material={material} />
+                  <ConfirmationExample />
                 </section>
-              ) : null
-            })}
-            <section
-              className={exampleSectionClass('account-panel', activeExample)}
-              id="account-panel"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                AccountPanel
-              </h2>
-              <AccountPanelExample />
-            </section>
-
-            <section className={exampleSectionClass('chrome', activeExample)} id="chrome">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Chrome
-              </h2>
-              <ChromeExample />
-            </section>
-
-            <section className={exampleSectionClass('composer', activeExample)} id="composer">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Composer
-              </h2>
-              <ComposerExample />
-            </section>
-
-            <section className={exampleSectionClass('feedback', activeExample)} id="feedback">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Feedback
-              </h2>
-              {renderActiveExample('feedback', activeExample, <FeedbackExample />)}
-            </section>
-
-            <section
-              className={exampleSectionClass('file-context-menu', activeExample)}
-              id="file-context-menu"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                FileContextMenu
-              </h2>
-              {renderActiveExample('file-context-menu', activeExample, <FileContextMenuExample />)}
-            </section>
-
-            <section className={exampleSectionClass('model-menu', activeExample)} id="model-menu">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                ModelMenu
-              </h2>
-              {renderActiveExample('model-menu', activeExample, <ModelMenuExample />)}
-            </section>
-
-            <section
-              className={exampleSectionClass('project-form', activeExample)}
-              id="project-form"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                ProjectForm
-              </h2>
-              {renderActiveExample('project-form', activeExample, <ProjectFormExample />)}
-            </section>
-
-            <section
-              className={exampleSectionClass('research-context', activeExample)}
-              id="research-context"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                ResearchContext
-              </h2>
-              {renderActiveExample('research-context', activeExample, <ResearchContextExample />)}
-            </section>
-
-            <section
-              className={exampleSectionClass('session-artifacts', activeExample)}
-              id="session-artifacts"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                SessionArtifacts
-              </h2>
-              {renderActiveExample('session-artifacts', activeExample, <SessionArtifactsExample />)}
-            </section>
-
-            <section
-              className={exampleSectionClass('session-context-menu', activeExample)}
-              id="session-context-menu"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                SessionContextMenu
-              </h2>
-              {renderActiveExample(
-                'session-context-menu',
-                activeExample,
-                <SessionContextMenuExample />
               )}
-            </section>
+              {activeExample === 'conversation-processing' && (
+                <section
+                  id="conversation-processing"
+                  className={exampleSectionClass('conversation-processing', activeExample)}
+                >
+                  <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
+                    {t('processingPreview.title')}
+                  </h2>
+                  <Tabs defaultValue="tools">
+                    <TabsList aria-label={t('processingPreview.title')}>
+                      <TabsTrigger value="tools">{t('conversation.tools')}</TabsTrigger>
+                      <TabsTrigger value="plan">{t('conversation.plan')}</TabsTrigger>
+                      <TabsTrigger value="exceptions">
+                        {t('processingPreview.exceptions')}
+                      </TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="tools" className="mt-[var(--vds-space-4)]">
+                      <ConversationMaterialExample material="tools" />
+                    </TabsContent>
+                    <TabsContent value="plan" className="mt-[var(--vds-space-4)]">
+                      <ConversationMaterialExample material="plan" />
+                    </TabsContent>
+                    <TabsContent value="exceptions" className="mt-[var(--vds-space-4)]">
+                      <div className="grid gap-[var(--vds-space-3)]">
+                        <ConversationAlertExamples />
+                      </div>
+                    </TabsContent>
+                  </Tabs>
+                </section>
+              )}
+              {activeExample === 'conversation-context' && (
+                <section
+                  id="conversation-context"
+                  className={exampleSectionClass('conversation-context', activeExample)}
+                >
+                  <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
+                    {t('conversation.context')}
+                  </h2>
+                  <Tabs defaultValue="images">
+                    <TabsList aria-label={t('conversation.context')}>
+                      <TabsTrigger value="images">{t('prototype.images')}</TabsTrigger>
+                      <TabsTrigger value="files">{t('prototype.files')}</TabsTrigger>
+                      <TabsTrigger value="context">{t('conversation.context')}</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="images" className="mt-[var(--vds-space-4)]">
+                      <AttachmentsExample imagesOnly />
+                    </TabsContent>
+                    <TabsContent value="files" className="mt-[var(--vds-space-4)]">
+                      <AttachmentsExample filesOnly />
+                    </TabsContent>
+                    <TabsContent value="context" className="mt-[var(--vds-space-4)]">
+                      <ConversationMaterialExample material="context" />
+                    </TabsContent>
+                  </Tabs>
+                </section>
+              )}
+              {(Object.keys(conversationStates) as ConversationMaterial[]).map((material) => {
+                const id = `conversation-${material}`
+                const selected =
+                  activeExample === id || activeExample === conversationMaterialAliases[material]
+                return material !== 'context' && selected ? (
+                  <section
+                    key={activeExample}
+                    id={activeExample}
+                    className={exampleSectionClass(activeExample, activeExample)}
+                  >
+                    <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
+                      {t(selectedConversationEntry?.labelKey ?? conversationLabels[material])}
+                    </h2>
+                    <ConversationMaterialExample material={material} />
+                  </section>
+                ) : null
+              })}
+              <section
+                className={exampleSectionClass('account-panel', activeExample)}
+                id="account-panel"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  AccountPanel
+                </h2>
+                <AccountPanelExample />
+              </section>
 
-            <section
-              className={exampleSectionClass('session-title', activeExample)}
-              id="session-title"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                SessionTitle
-              </h2>
-              {renderActiveExample('session-title', activeExample, <SessionTitleExample />)}
-            </section>
+              <section className={exampleSectionClass('chrome', activeExample)} id="chrome">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Chrome
+                </h2>
+                <ChromeExample />
+              </section>
 
-            <section className={exampleSectionClass('sidebar', activeExample)} id="sidebar">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Sidebar
-              </h2>
-              {renderActiveExample('sidebar', activeExample, <SidebarExample />)}
-            </section>
+              <section className={exampleSectionClass('composer', activeExample)} id="composer">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Composer
+                </h2>
+                <ComposerExample />
+              </section>
 
-            <section className={exampleSectionClass('skill-refs', activeExample)} id="skill-refs">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                SkillRefs
-              </h2>
-              {renderActiveExample('skill-refs', activeExample, <SkillRefsExample />)}
-            </section>
+              <section className={exampleSectionClass('feedback', activeExample)} id="feedback">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Feedback
+                </h2>
+                {renderActiveExample('feedback', activeExample, <FeedbackExample />)}
+              </section>
 
-            <section
-              className={exampleSectionClass('status-strip', activeExample)}
-              id="status-strip"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                StatusStrip
-              </h2>
-              {renderActiveExample('status-strip', activeExample, <StatusStripExample />)}
-            </section>
+              <section
+                className={exampleSectionClass('file-context-menu', activeExample)}
+                id="file-context-menu"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  FileContextMenu
+                </h2>
+                {renderActiveExample(
+                  'file-context-menu',
+                  activeExample,
+                  <FileContextMenuExample />
+                )}
+              </section>
 
-            <section className={exampleSectionClass('stream', activeExample)} id="stream">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Stream
-              </h2>
-              {renderActiveExample('stream', activeExample, <StreamExample />)}
-            </section>
+              <section className={exampleSectionClass('model-menu', activeExample)} id="model-menu">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  ModelMenu
+                </h2>
+                {renderActiveExample('model-menu', activeExample, <ModelMenuExample />)}
+              </section>
 
-            <section
-              className={exampleSectionClass('task-monitor', activeExample)}
-              id="task-monitor"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                TaskMonitor
-              </h2>
-              {renderActiveExample('task-monitor', activeExample, <TaskMonitorExample />)}
-            </section>
+              <section
+                className={exampleSectionClass('project-form', activeExample)}
+                id="project-form"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  ProjectForm
+                </h2>
+                {renderActiveExample('project-form', activeExample, <ProjectFormExample />)}
+              </section>
 
-            <section className={exampleSectionClass('todo-panel', activeExample)} id="todo-panel">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                TodoPanel
-              </h2>
-              {renderActiveExample('todo-panel', activeExample, <TodoPanelExample />)}
-            </section>
+              <section
+                className={exampleSectionClass('research-context', activeExample)}
+                id="research-context"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  ResearchContext
+                </h2>
+                {renderActiveExample('research-context', activeExample, <ResearchContextExample />)}
+              </section>
 
-            <section
-              className={exampleSectionClass('workspace-files', activeExample)}
-              id="workspace-files"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                WorkspaceFiles
-              </h2>
-              {renderActiveExample('workspace-files', activeExample, <WorkspaceFilesExample />)}
-            </section>
+              <section
+                className={exampleSectionClass('session-artifacts', activeExample)}
+                id="session-artifacts"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  SessionArtifacts
+                </h2>
+                {renderActiveExample(
+                  'session-artifacts',
+                  activeExample,
+                  <SessionArtifactsExample />
+                )}
+              </section>
 
-            <section className={exampleSectionClass('attachments', activeExample)} id="attachments">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Attachments
-              </h2>
-              <AttachmentsExample />
-            </section>
+              <section
+                className={exampleSectionClass('session-context-menu', activeExample)}
+                id="session-context-menu"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  SessionContextMenu
+                </h2>
+                {renderActiveExample(
+                  'session-context-menu',
+                  activeExample,
+                  <SessionContextMenuExample />
+                )}
+              </section>
 
-            <section className={exampleSectionClass('icon-font', activeExample)} id="icon-font">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                IconFont
-              </h2>
-              <div className="grid gap-[var(--vds-space-5)]">
-                <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-3)]">
-                  <span className="grid size-[48px] place-items-center rounded-[var(--vds-radius-4)] bg-[var(--vds-surface-muted)] text-[var(--vds-text-primary)]">
-                    <IconFont
-                      className="leading-none"
-                      style={{ fontSize: 24 }}
-                      type="line-tool-setting"
+              <section
+                className={exampleSectionClass('session-title', activeExample)}
+                id="session-title"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  SessionTitle
+                </h2>
+                {renderActiveExample('session-title', activeExample, <SessionTitleExample />)}
+              </section>
+
+              <section className={exampleSectionClass('sidebar', activeExample)} id="sidebar">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Sidebar
+                </h2>
+                {renderActiveExample('sidebar', activeExample, <SidebarExample />)}
+              </section>
+
+              <section className={exampleSectionClass('skill-refs', activeExample)} id="skill-refs">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  SkillRefs
+                </h2>
+                {renderActiveExample('skill-refs', activeExample, <SkillRefsExample />)}
+              </section>
+
+              <section
+                className={exampleSectionClass('status-strip', activeExample)}
+                id="status-strip"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  StatusStrip
+                </h2>
+                {renderActiveExample('status-strip', activeExample, <StatusStripExample />)}
+              </section>
+
+              <section className={exampleSectionClass('stream', activeExample)} id="stream">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Stream
+                </h2>
+                {renderActiveExample('stream', activeExample, <StreamExample />)}
+              </section>
+
+              <section
+                className={exampleSectionClass('task-monitor', activeExample)}
+                id="task-monitor"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  TaskMonitor
+                </h2>
+                {renderActiveExample('task-monitor', activeExample, <TaskMonitorExample />)}
+              </section>
+
+              <section className={exampleSectionClass('todo-panel', activeExample)} id="todo-panel">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  TodoPanel
+                </h2>
+                {renderActiveExample('todo-panel', activeExample, <TodoPanelExample />)}
+              </section>
+
+              <section
+                className={exampleSectionClass('workspace-files', activeExample)}
+                id="workspace-files"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  WorkspaceFiles
+                </h2>
+                {renderActiveExample('workspace-files', activeExample, <WorkspaceFilesExample />)}
+              </section>
+
+              <section
+                className={exampleSectionClass('attachments', activeExample)}
+                id="attachments"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Attachments
+                </h2>
+                <AttachmentsExample />
+              </section>
+
+              <section className={exampleSectionClass('icon-font', activeExample)} id="icon-font">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  IconFont
+                </h2>
+                <div className="grid gap-[var(--vds-space-5)]">
+                  <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-3)]">
+                    <span className="grid size-[48px] place-items-center rounded-[var(--vds-radius-4)] bg-[var(--vds-surface-muted)] text-[var(--vds-text-primary)]">
+                      <IconFont
+                        className="leading-none"
+                        style={{ fontSize: 24 }}
+                        type="line-tool-setting"
+                      />
+                    </span>
+                    <span className="grid size-[48px] place-items-center rounded-[var(--vds-radius-4)] bg-[var(--vds-help-light-bg-default)] text-[var(--vds-help-text-primary)]">
+                      <IconFont
+                        className="leading-none"
+                        style={{ fontSize: 24 }}
+                        type="a-line-status-help"
+                      />
+                    </span>
+                    <span className="grid size-[48px] place-items-center rounded-[var(--vds-radius-4)] bg-[var(--vds-success-light-bg-default)] text-[var(--vds-success-text-primary)]">
+                      <IconFont
+                        className="leading-none"
+                        style={{ fontSize: 24 }}
+                        type="line-operation-select"
+                      />
+                    </span>
+                    <span className="grid size-[48px] place-items-center rounded-[var(--vds-radius-4)] bg-[var(--vds-warning-light-bg-default)] text-[var(--vds-warning-text-primary)]">
+                      <IconFont
+                        className="leading-none"
+                        style={{ fontSize: 24 }}
+                        type="line-tool-flash"
+                      />
+                    </span>
+                  </div>
+                  <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
+                    <Button icon={<IconFont type="line-tool-appendix" />}>
+                      {t('attachments.add')}
+                    </Button>
+                    <Button
+                      icon={<IconFont type="line-operation-filter-shape" />}
+                      variant="outline"
+                    >
+                      {t('attachments.filter')}
+                    </Button>
+                    <Button icon={<IconFont type="line-tool-setting" />} variant="secondary">
+                      {t('attachments.settings')}
+                    </Button>
+                  </div>
+                </div>
+              </section>
+
+              <section
+                className={exampleSectionClass('image-preview', activeExample)}
+                id="image-preview"
+              >
+                <ImagePreviewExample />
+              </section>
+
+              <section className={exampleSectionClass('markdown', activeExample)} id="markdown">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Markdown
+                </h2>
+                <div className="grid gap-[var(--vds-space-3)]">
+                  <Markdown
+                    className="rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] p-[var(--vds-space-4)]"
+                    orderedLists
+                    texMath
+                    text={t('business.seed.markdown')}
+                  />
+                </div>
+              </section>
+
+              <section
+                className={exampleSectionClass('transition-progress', activeExample)}
+                id="transition-progress"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Progress
+                </h2>
+                <div className="grid gap-[var(--vds-space-4)]">
+                  <div className="grid grid-cols-2 gap-[var(--vds-space-4)] max-[960px]:grid-cols-1">
+                    <div className="grid min-h-[280px] min-w-0 overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)]">
+                      <TransitionProgress
+                        detail={t('transition.connecting')}
+                        surface="conversation"
+                        title={t('transition.restoring')}
+                      />
+                    </div>
+                    <div className="grid min-h-[280px] min-w-0 overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)]">
+                      <TransitionProgress
+                        detail={t('transition.preparing')}
+                        surface="workspace"
+                        title={t('transition.creating')}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid min-h-[280px] min-w-0 overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)]">
+                    <TransitionProgress
+                      actionLabel={t('transition.reload')}
+                      detail={t('transition.errorDescription')}
+                      error
+                      onAction={() => undefined}
+                      surface="conversation"
+                      title={t('transition.errorTitle')}
                     />
-                  </span>
-                  <span className="grid size-[48px] place-items-center rounded-[var(--vds-radius-4)] bg-[var(--vds-help-light-bg-default)] text-[var(--vds-help-text-primary)]">
-                    <IconFont
-                      className="leading-none"
-                      style={{ fontSize: 24 }}
-                      type="a-line-status-help"
-                    />
-                  </span>
-                  <span className="grid size-[48px] place-items-center rounded-[var(--vds-radius-4)] bg-[var(--vds-success-light-bg-default)] text-[var(--vds-success-text-primary)]">
-                    <IconFont
-                      className="leading-none"
-                      style={{ fontSize: 24 }}
-                      type="line-operation-select"
-                    />
-                  </span>
-                  <span className="grid size-[48px] place-items-center rounded-[var(--vds-radius-4)] bg-[var(--vds-warning-light-bg-default)] text-[var(--vds-warning-text-primary)]">
-                    <IconFont
-                      className="leading-none"
-                      style={{ fontSize: 24 }}
-                      type="line-tool-flash"
-                    />
-                  </span>
+                  </div>
+                  <Button aria-busy="true" className="w-max" disabled loading size="sm">
+                    {t('transition.sending')}
+                  </Button>
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('label-form', activeExample)} id="label-form">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Label and Form
+                </h2>
+                <div className="grid gap-[var(--vds-space-3)]">
+                  <Label htmlFor="components-label-required" required>
+                    {t('form.required')}
+                  </Label>
+                  <Label disabled htmlFor="components-label-optional" optional>
+                    {t('form.optionalDisabled')}
+                  </Label>
+                  <FormField>
+                    <FormLabel variant="display">{t('form.displayLabel')}</FormLabel>
+                    <FormControl>
+                      <Input defaultValue={t('form.displayValue')} readOnly />
+                    </FormControl>
+                  </FormField>
+                  <Input
+                    label={t('form.simpleLabel')}
+                    labelVariant="display"
+                    placeholder={t('form.placeholder')}
+                  />
+                  <FormField>
+                    <FormLabel required>{t('form.name')}</FormLabel>
+                    <FormControl invalid>
+                      <Input placeholder={t('form.placeholder')} />
+                    </FormControl>
+                    <FormDescription>{t('form.description')}</FormDescription>
+                    <FormMessage>{t('form.error')}</FormMessage>
+                  </FormField>
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('alert', activeExample)} id="alert">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Alert
+                </h2>
+                <div className="grid gap-[var(--vds-space-3)]">
+                  <InlineAlertExamples />
+                  {alertExampleItems.map((item) =>
+                    closedAlertIds.has(item.id) ? null : (
+                      <Alert
+                        closable
+                        description={t('alert.description')}
+                        key={item.id}
+                        onClose={() =>
+                          setClosedAlertIds((current) => new Set(current).add(item.id))
+                        }
+                        title={t(item.titleKey)}
+                        tone={item.tone}
+                      />
+                    )
+                  )}
+                  <ConversationAlertExamples />
+                  <Alert
+                    action={
+                      <div className="flex gap-[var(--vds-space-2)]">
+                        <Button size="sm" variant="ghost">
+                          {t('alerts.keepMine')}
+                        </Button>
+                        <Button size="sm" variant="outline">
+                          {t('alerts.reload')}
+                        </Button>
+                      </div>
+                    }
+                    description={t('alerts.conflictDescription')}
+                    layout="stacked"
+                    title={t('alerts.conflictTitle')}
+                    tone="warning"
+                  />
+                  <Alert
+                    action={
+                      <div className="flex gap-[var(--vds-space-2)]">
+                        <Button size="sm" variant="ghost">
+                          {t('alerts.approve')}
+                        </Button>
+                        <Button size="sm" variant="outline">
+                          {t('alerts.reject')}
+                        </Button>
+                      </div>
+                    }
+                    description={t('alerts.reviewDescription')}
+                    layout="stacked"
+                    title={t('alerts.reviewTitle')}
+                    tone="info"
+                  />
+                  <Alert
+                    action={
+                      <div className="flex gap-[var(--vds-space-2)]">
+                        <Button size="sm" variant="ghost">
+                          {t('alerts.overwrite')}
+                        </Button>
+                        <Button size="sm" variant="outline">
+                          {t('alerts.skip')}
+                        </Button>
+                      </div>
+                    }
+                    description={t('alerts.importDescription')}
+                    layout="stacked"
+                    title={t('alerts.importTitle')}
+                    tone="error"
+                  />
+                </div>
+              </section>
+
+              <section
+                className={exampleSectionClass('alert-dialog', activeExample)}
+                id="alert-dialog"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  AlertDialog
+                </h2>
+                <AlertDialog>
+                  <AlertDialogTrigger>{t('delete.title')}</AlertDialogTrigger>
+                  <AlertDialogContent aria-label={t('delete.title')} showCloseButton>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>{t('delete.title')}</AlertDialogTitle>
+                      <AlertDialogDescription>{t('delete.description')}</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>{t('delete.cancel')}</AlertDialogCancel>
+                      <AlertDialogAction>{t('delete.confirm')}</AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </section>
+
+              <section
+                className={exampleSectionClass('progress-avatar', activeExample)}
+                id="progress-avatar"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Progress and Avatar
+                </h2>
+                <div className="grid gap-[var(--vds-space-3)]">
+                  <ProgressBar label={t('progress.upload')} value={64} />
+                  <ProgressBar
+                    shape="circle"
+                    className="size-[var(--vds-icon-10)]"
+                    label={t('progress.upload')}
+                    value={64}
+                  />
+                  <ProgressBar indeterminate label={t('progress.processing')} />
+                  <Progress
+                    color="success"
+                    subtitle={t('progress.business')}
+                    title={t('progress.intent')}
+                    value={70}
+                  />
+                  <Progress
+                    color="warning"
+                    showPercentage={false}
+                    subtitle={t('progress.hidden')}
+                    title={t('progress.download')}
+                    value={33}
+                  />
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                  <Button icon={<IconFont type="line-tool-appendix" />}>
-                    {t('attachments.add')}
-                  </Button>
-                  <Button icon={<IconFont type="line-operation-filter-shape" />} variant="outline">
-                    {t('attachments.filter')}
-                  </Button>
-                  <Button icon={<IconFont type="line-tool-setting" />} variant="secondary">
-                    {t('attachments.settings')}
-                  </Button>
+                  <Avatar fallback="书" size="sm" />
+                  <Avatar fallback="深" />
+                  <Avatar fallback="研" size="lg" />
                 </div>
-              </div>
-            </section>
+              </section>
 
-            <section
-              className={exampleSectionClass('image-preview', activeExample)}
-              id="image-preview"
-            >
-              <ImagePreviewExample />
-            </section>
+              <section className={exampleSectionClass('calendar', activeExample)} id="calendar">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Calendar
+                </h2>
+                <Calendar selectedDay={15} />
+              </section>
 
-            <section className={exampleSectionClass('markdown', activeExample)} id="markdown">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Markdown
-              </h2>
-              <div className="grid gap-[var(--vds-space-3)]">
-                <Markdown
-                  className="rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] p-[var(--vds-space-4)]"
-                  orderedLists
-                  texMath
-                  text={t('business.seed.markdown')}
-                />
-              </div>
-            </section>
-
-            <section
-              className={exampleSectionClass('transition-progress', activeExample)}
-              id="transition-progress"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Progress
-              </h2>
-              <div className="grid gap-[var(--vds-space-4)]">
-                <div className="grid grid-cols-2 gap-[var(--vds-space-4)] max-[960px]:grid-cols-1">
-                  <div className="grid min-h-[280px] min-w-0 overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)]">
-                    <TransitionProgress
-                      detail={t('transition.connecting')}
-                      surface="conversation"
-                      title={t('transition.restoring')}
-                    />
+              <section className={exampleSectionClass('carousel', activeExample)} id="carousel">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Carousel
+                </h2>
+                <div className="grid gap-[var(--vds-space-8)] bg-[repeating-linear-gradient(45deg,transparent,transparent_7px,var(--vds-other-overlay-1)_7px,var(--vds-other-overlay-1)_14px)] py-[var(--vds-space-2)] pb-[var(--vds-space-4)]">
+                  <div className="mx-auto grid min-w-0 justify-items-center w-[min(320px,100%)]">
+                    <h3 className="m-0 mb-[var(--vds-space-4)] text-center text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('carousel.basic')}
+                    </h3>
+                    <Carousel autoPlay className="w-full">
+                      <CarouselContent>
+                        {Array.from({ length: 5 }).map((_, index) => (
+                          <CarouselItem key={index}>
+                            <Card className="h-full w-full">
+                              <CardContent className="grid min-h-[240px] place-items-center">
+                                <span className="text-[length:var(--vds-font-display-lv4)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-display-lv4)] text-[var(--vds-text-primary)]">
+                                  {index + 1}
+                                </span>
+                              </CardContent>
+                            </Card>
+                          </CarouselItem>
+                        ))}
+                      </CarouselContent>
+                      <CarouselIndicators />
+                    </Carousel>
                   </div>
-                  <div className="grid min-h-[280px] min-w-0 overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)]">
-                    <TransitionProgress
-                      detail={t('transition.preparing')}
-                      surface="workspace"
-                      title={t('transition.creating')}
-                    />
+
+                  <div className="mx-auto grid min-w-0 justify-items-center w-[min(720px,100%)]">
+                    <h3 className="m-0 mb-[var(--vds-space-4)] text-center text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('carousel.multiple')}
+                    </h3>
+                    <Carousel className="w-full" opts={{ align: 'start' }} visibleItems={3}>
+                      <CarouselContent>
+                        {Array.from({ length: 10 }).map((_, index) => (
+                          <CarouselItem key={index}>
+                            <Card className="h-full w-full">
+                              <CardContent className="grid min-h-[180px] place-items-center text-center">
+                                <div className="mb-[var(--vds-space-2)] text-[length:var(--vds-font-display-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-display-lv1)]">
+                                  {t('carousel.item', { position: index + 1 })}
+                                </div>
+                                <div className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
+                                  {t('carousel.description')}
+                                </div>
+                              </CardContent>
+                            </Card>
+                          </CarouselItem>
+                        ))}
+                      </CarouselContent>
+                      <CarouselPrevious />
+                      <CarouselNext />
+                    </Carousel>
                   </div>
-                </div>
-                <div className="grid min-h-[280px] min-w-0 overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)]">
-                  <TransitionProgress
-                    actionLabel={t('transition.reload')}
-                    detail={t('transition.errorDescription')}
-                    error
-                    onAction={() => undefined}
-                    surface="conversation"
-                    title={t('transition.errorTitle')}
-                  />
-                </div>
-                <Button aria-busy="true" className="w-max" disabled loading size="sm">
-                  {t('transition.sending')}
-                </Button>
-              </div>
-            </section>
 
-            <section className={exampleSectionClass('label-form', activeExample)} id="label-form">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Label and Form
-              </h2>
-              <div className="grid gap-[var(--vds-space-3)]">
-                <Label htmlFor="components-label-required" required>
-                  {t('form.required')}
-                </Label>
-                <Label disabled htmlFor="components-label-optional" optional>
-                  {t('form.optionalDisabled')}
-                </Label>
-                <FormField>
-                  <FormLabel variant="display">{t('form.displayLabel')}</FormLabel>
-                  <FormControl>
-                    <Input defaultValue={t('form.displayValue')} readOnly />
-                  </FormControl>
-                </FormField>
-                <Input
-                  label={t('form.simpleLabel')}
-                  labelVariant="display"
-                  placeholder={t('form.placeholder')}
-                />
-                <FormField>
-                  <FormLabel required>{t('form.name')}</FormLabel>
-                  <FormControl invalid>
-                    <Input placeholder={t('form.placeholder')} />
-                  </FormControl>
-                  <FormDescription>{t('form.description')}</FormDescription>
-                  <FormMessage>{t('form.error')}</FormMessage>
-                </FormField>
-              </div>
-            </section>
+                  <div className="mx-auto grid min-w-0 justify-items-center w-[min(420px,100%)]">
+                    <h3 className="m-0 mb-[var(--vds-space-4)] text-center text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('carousel.content')}
+                    </h3>
+                    <Carousel className="w-full">
+                      <CarouselContent>
+                        {carouselContentItems.map((item, index) => (
+                          <CarouselItem key={index}>
+                            <Card className={carouselContentCardClass(item.tone)}>
+                              <CardContent>
+                                <h4 className="m-0 mb-[var(--vds-space-3)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)]">
+                                  {t(item.titleKey)}
+                                </h4>
+                                <p className="m-0 text-[var(--vds-text-secondary)]">
+                                  {t(item.contentKey)}
+                                </p>
+                              </CardContent>
+                            </Card>
+                          </CarouselItem>
+                        ))}
+                      </CarouselContent>
+                      <CarouselPrevious />
+                      <CarouselNext />
+                    </Carousel>
+                  </div>
 
-            <section className={exampleSectionClass('alert', activeExample)} id="alert">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Alert
-              </h2>
-              <div className="grid gap-[var(--vds-space-3)]">
-                <InlineAlertExamples />
-                {alertExampleItems.map((item) =>
-                  closedAlertIds.has(item.id) ? null : (
-                    <Alert
-                      closable
-                      description={t('alert.description')}
-                      key={item.id}
-                      onClose={() => setClosedAlertIds((current) => new Set(current).add(item.id))}
-                      title={t(item.titleKey)}
-                      tone={item.tone}
-                    />
-                  )
-                )}
-                <ConversationAlertExamples />
-                <Alert
-                  action={
-                    <div className="flex gap-[var(--vds-space-2)]">
-                      <Button size="sm" variant="ghost">
-                        {t('alerts.keepMine')}
-                      </Button>
-                      <Button size="sm" variant="outline">
-                        {t('alerts.reload')}
-                      </Button>
-                    </div>
-                  }
-                  description={t('alerts.conflictDescription')}
-                  layout="stacked"
-                  title={t('alerts.conflictTitle')}
-                  tone="warning"
-                />
-                <Alert
-                  action={
-                    <div className="flex gap-[var(--vds-space-2)]">
-                      <Button size="sm" variant="ghost">
-                        {t('alerts.approve')}
-                      </Button>
-                      <Button size="sm" variant="outline">
-                        {t('alerts.reject')}
-                      </Button>
-                    </div>
-                  }
-                  description={t('alerts.reviewDescription')}
-                  layout="stacked"
-                  title={t('alerts.reviewTitle')}
-                  tone="info"
-                />
-                <Alert
-                  action={
-                    <div className="flex gap-[var(--vds-space-2)]">
-                      <Button size="sm" variant="ghost">
-                        {t('alerts.overwrite')}
-                      </Button>
-                      <Button size="sm" variant="outline">
-                        {t('alerts.skip')}
-                      </Button>
-                    </div>
-                  }
-                  description={t('alerts.importDescription')}
-                  layout="stacked"
-                  title={t('alerts.importTitle')}
-                  tone="error"
-                />
-              </div>
-            </section>
-
-            <section
-              className={exampleSectionClass('alert-dialog', activeExample)}
-              id="alert-dialog"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                AlertDialog
-              </h2>
-              <AlertDialog>
-                <AlertDialogTrigger>{t('delete.title')}</AlertDialogTrigger>
-                <AlertDialogContent aria-label={t('delete.title')} showCloseButton>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>{t('delete.title')}</AlertDialogTitle>
-                    <AlertDialogDescription>{t('delete.description')}</AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>{t('delete.cancel')}</AlertDialogCancel>
-                    <AlertDialogAction>{t('delete.confirm')}</AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </section>
-
-            <section
-              className={exampleSectionClass('progress-avatar', activeExample)}
-              id="progress-avatar"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Progress and Avatar
-              </h2>
-              <div className="grid gap-[var(--vds-space-3)]">
-                <ProgressBar label={t('progress.upload')} value={64} />
-                <ProgressBar
-                  shape="circle"
-                  className="size-[var(--vds-icon-10)]"
-                  label={t('progress.upload')}
-                  value={64}
-                />
-                <ProgressBar indeterminate label={t('progress.processing')} />
-                <Progress
-                  color="success"
-                  subtitle={t('progress.business')}
-                  title={t('progress.intent')}
-                  value={70}
-                />
-                <Progress
-                  color="warning"
-                  showPercentage={false}
-                  subtitle={t('progress.hidden')}
-                  title={t('progress.download')}
-                  value={33}
-                />
-              </div>
-              <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                <Avatar fallback="书" size="sm" />
-                <Avatar fallback="深" />
-                <Avatar fallback="研" size="lg" />
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('calendar', activeExample)} id="calendar">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Calendar
-              </h2>
-              <Calendar selectedDay={15} />
-            </section>
-
-            <section className={exampleSectionClass('carousel', activeExample)} id="carousel">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Carousel
-              </h2>
-              <div className="grid gap-[var(--vds-space-8)] bg-[repeating-linear-gradient(45deg,transparent,transparent_7px,var(--vds-other-overlay-1)_7px,var(--vds-other-overlay-1)_14px)] py-[var(--vds-space-2)] pb-[var(--vds-space-4)]">
-                <div className="mx-auto grid min-w-0 justify-items-center w-[min(320px,100%)]">
-                  <h3 className="m-0 mb-[var(--vds-space-4)] text-center text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('carousel.basic')}
-                  </h3>
-                  <Carousel autoPlay className="w-full">
-                    <CarouselContent>
-                      {Array.from({ length: 5 }).map((_, index) => (
-                        <CarouselItem key={index}>
-                          <Card className="h-full w-full">
-                            <CardContent className="grid min-h-[240px] place-items-center">
-                              <span className="text-[length:var(--vds-font-display-lv4)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-display-lv4)] text-[var(--vds-text-primary)]">
-                                {index + 1}
-                              </span>
-                            </CardContent>
-                          </Card>
-                        </CarouselItem>
-                      ))}
-                    </CarouselContent>
-                    <CarouselIndicators />
-                  </Carousel>
-                </div>
-
-                <div className="mx-auto grid min-w-0 justify-items-center w-[min(720px,100%)]">
-                  <h3 className="m-0 mb-[var(--vds-space-4)] text-center text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('carousel.multiple')}
-                  </h3>
-                  <Carousel className="w-full" opts={{ align: 'start' }} visibleItems={3}>
-                    <CarouselContent>
-                      {Array.from({ length: 10 }).map((_, index) => (
-                        <CarouselItem key={index}>
-                          <Card className="h-full w-full">
-                            <CardContent className="grid min-h-[180px] place-items-center text-center">
-                              <div className="mb-[var(--vds-space-2)] text-[length:var(--vds-font-display-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-display-lv1)]">
-                                {t('carousel.item', { position: index + 1 })}
-                              </div>
-                              <div className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
-                                {t('carousel.description')}
-                              </div>
-                            </CardContent>
-                          </Card>
-                        </CarouselItem>
-                      ))}
-                    </CarouselContent>
-                    <CarouselPrevious />
-                    <CarouselNext />
-                  </Carousel>
-                </div>
-
-                <div className="mx-auto grid min-w-0 justify-items-center w-[min(420px,100%)]">
-                  <h3 className="m-0 mb-[var(--vds-space-4)] text-center text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('carousel.content')}
-                  </h3>
-                  <Carousel className="w-full">
-                    <CarouselContent>
-                      {carouselContentItems.map((item, index) => (
-                        <CarouselItem key={index}>
-                          <Card className={carouselContentCardClass(item.tone)}>
-                            <CardContent>
-                              <h4 className="m-0 mb-[var(--vds-space-3)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)]">
-                                {t(item.titleKey)}
-                              </h4>
-                              <p className="m-0 text-[var(--vds-text-secondary)]">
-                                {t(item.contentKey)}
-                              </p>
-                            </CardContent>
-                          </Card>
-                        </CarouselItem>
-                      ))}
-                    </CarouselContent>
-                    <CarouselPrevious />
-                    <CarouselNext />
-                  </Carousel>
-                </div>
-
-                <div className="mx-auto grid min-w-0 justify-items-center w-[min(320px,100%)]">
-                  <h3 className="m-0 mb-[var(--vds-space-4)] text-center text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('carousel.vertical')}
-                  </h3>
-                  <Carousel
-                    className="w-full"
-                    opts={{ align: 'start' }}
-                    orientation="vertical"
-                    visibleItems={3}
-                  >
-                    <CarouselContent>
-                      {Array.from({ length: 5 }).map((_, index) => (
-                        <CarouselItem key={index}>
-                          <Card className="h-full w-full">
-                            <CardContent className="grid min-h-[72px] place-items-center">
-                              <span className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)]">
-                                {t('carousel.verticalItem', { position: index + 1 })}
-                              </span>
-                            </CardContent>
-                          </Card>
-                        </CarouselItem>
-                      ))}
-                    </CarouselContent>
-                    <CarouselPrevious />
-                    <CarouselNext />
-                  </Carousel>
-                </div>
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('chart', activeExample)} id="chart">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Chart
-              </h2>
-              <div className="grid w-[min(520px,100%)] gap-[var(--vds-space-8)] [--vds-chart-blue:#3478b9] [--vds-chart-green:#2f7d3d] [--vds-chart-purple:#6f3df4]">
-                <div className="grid min-w-0">
-                  <h3 className="m-0 mb-[var(--vds-space-1)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                    {t('chart.bar')}
-                  </h3>
-                  <p className="m-0 mb-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[#64748b]">
-                    {t('chart.compare')}
-                  </p>
-                  <ChartContainer
-                    className="h-[260px] w-full [aspect-ratio:auto]"
-                    config={chartExampleConfig}
-                  >
-                    <ExampleBarChart />
-                  </ChartContainer>
-                  <ExampleChartLegend
-                    items={[
-                      { color: 'var(--vds-chart-blue)', label: t('chart.expenses') },
-                      { color: 'var(--vds-chart-purple)', label: t('chart.revenue') },
-                    ]}
-                  />
-                </div>
-
-                <div className="grid min-w-0">
-                  <h3 className="m-0 mb-[var(--vds-space-1)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                    {t('chart.line')}
-                  </h3>
-                  <p className="m-0 mb-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[#64748b]">
-                    {t('chart.trend')}
-                  </p>
-                  <ChartContainer
-                    className="h-[260px] w-full [aspect-ratio:auto]"
-                    config={chartExampleConfig}
-                  >
-                    <ExampleLineChart />
-                  </ChartContainer>
-                  <ExampleChartLegend
-                    items={[
-                      { color: 'var(--vds-chart-green)', label: t('chart.profit') },
-                      { color: 'var(--vds-chart-purple)', label: t('chart.revenue') },
-                    ]}
-                  />
-                </div>
-
-                <div className="grid min-w-0">
-                  <h3 className="m-0 mb-[var(--vds-space-1)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                    {t('chart.area')}
-                  </h3>
-                  <p className="m-0 mb-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[#64748b]">
-                    {t('chart.stacked')}
-                  </p>
-                  <ChartContainer
-                    className="h-[260px] w-full [aspect-ratio:auto]"
-                    config={chartExampleConfig}
-                  >
-                    <ExampleAreaChart />
-                  </ChartContainer>
-                  <ExampleChartLegend
-                    items={[
-                      { color: 'var(--vds-chart-blue)', label: t('chart.expenses') },
-                      { color: 'var(--vds-chart-purple)', label: t('chart.revenue') },
-                    ]}
-                  />
-                </div>
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('link', activeExample)} id="link">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                {t('link.title')}
-              </h2>
-              <p className="text-[var(--vds-text-secondary)]">{t('link.description')}</p>
-              <div className="grid min-w-0 gap-[var(--vds-space-4)]" data-testid="link-examples">
-                <div>
-                  <Link href="#link">{t('link.default')}</Link>
-                </div>
-                <div>
-                  <Link href="#link" icon={<Link2 />}>
-                    {t('link.icon')}
-                  </Link>
-                </div>
-                <div>
-                  <Link href="https://example.com/" target="_blank">
-                    {t('link.newTab')}
-                  </Link>
-                </div>
-                <div>
-                  <Link href="#link" disabled>
-                    {t('link.disabled')}
-                  </Link>
-                </div>
-                <div className="min-w-0 max-w-[var(--vds-layout-reading-width)]">
-                  <Link href="https://example.com/research?query=long-address-without-spaces-and-with-original-query-parameters&source=component-preview#result">
-                    https://example.com/research?query=long-address-without-spaces-and-with-original-query-parameters&amp;source=component-preview#result
-                  </Link>
-                </div>
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('empty-copy', activeExample)} id="empty-copy">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                EmptyState and CopyButton
-              </h2>
-              <EmptyState
-                action={<Button variant="secondary">{t('empty.new')}</Button>}
-                description={t('empty.description')}
-                icon="∅"
-                title={t('empty.title')}
-              />
-              <EmptyState variant="compact" icon={<Copy />} title={t('empty.title')} />
-              <EmptyState
-                variant="panel"
-                iconTone="subtle"
-                icon={<File />}
-                title={t('empty.openFile')}
-                description={t('empty.chooseTreeFile')}
-              />
-              <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                <CopyButton value="DeepRD">{t('copy.name')}</CopyButton>
-                <CopyButton
-                  iconOnly
-                  icon={<Copy size={14} />}
-                  size="xs"
-                  className="![--vds-icon-button-glyph:var(--vds-icon-7)]"
-                  variant="ghost"
-                  value="DeepRD"
-                />
-                <CopyButton disabled value="DeepRD">
-                  {t('copy.disabled')}
-                </CopyButton>
-              </div>
-            </section>
-
-            <section
-              className={exampleSectionClass('ellipsis-text', activeExample)}
-              id="ellipsis-text"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                {t('ellipsis.title')}
-              </h2>
-              <div className="grid w-[260px] max-w-full gap-[var(--vds-space-3)]">
-                <div className="grid min-w-0 gap-[var(--vds-space-1)]">
-                  <span className="text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)]">
-                    {t('ellipsis.normal')}
-                  </span>
-                  <EllipsisText>{t('ellipsis.short')}</EllipsisText>
-                </div>
-                <div className="grid min-w-0 gap-[var(--vds-space-1)]">
-                  <span className="text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)]">
-                    {t('ellipsis.overflow')}
-                  </span>
-                  <EllipsisText tooltipSide="bottom" wrapperClassName="w-[190px]">
-                    {t('ellipsis.documentTitle')}
-                  </EllipsisText>
-                </div>
-                <div className="grid min-w-0 gap-[var(--vds-space-1)]">
-                  <span className="text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)]">
-                    {t('ellipsis.portalled')}
-                  </span>
-                  <EllipsisText
-                    tooltipAlign="start"
-                    tooltipOffset={10}
-                    tooltipPortalled
-                    tooltipSide="bottom"
-                    wrapperClassName="w-[190px]"
-                  >
-                    {t('ellipsis.analysisTitle')}
-                  </EllipsisText>
-                </div>
-              </div>
-            </section>
-
-            <section
-              className={exampleSectionClass('loading-overlay', activeExample)}
-              id="loading-overlay"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                LoadingOverlay
-              </h2>
-              <div className="relative grid min-h-[var(--vds-loading-overlay-preview-height)] place-items-center rounded-[var(--vds-radius-4)] border border-dashed border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] p-[var(--vds-space-4)] text-[var(--vds-text-secondary)]">
-                <span>{t('loading.background')}</span>
-                <LoadingOverlay visible label={t('loading.syncing')} />
-              </div>
-            </section>
-
-            <section
-              className={exampleSectionClass('table-pagination', activeExample)}
-              id="table-pagination"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Table and Pagination
-              </h2>
-              <Table>
-                <TableCaption>{t('table.recent')}</TableCaption>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t('table.name')}</TableHead>
-                    <TableHead>{t('table.status')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  <TableRow>
-                    <TableCell>DeepRD</TableCell>
-                    <TableCell>{t('table.progress')}</TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell>Veda</TableCell>
-                    <TableCell>{t('table.synced')}</TableCell>
-                  </TableRow>
-                </TableBody>
-              </Table>
-              <Pagination page={4} pageCount={12} onPageChange={() => undefined} />
-            </section>
-
-            <section
-              className={exampleSectionClass('aspect-breadcrumb', activeExample)}
-              id="aspect-breadcrumb"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                AspectRatio and Breadcrumb
-              </h2>
-              <AspectRatio
-                className="rounded-[var(--vds-radius-4)] bg-[var(--vds-brand-light-bg-default)]"
-                ratio={16 / 9}
-              >
-                <div className="grid place-items-center text-[length:var(--vds-font-title)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-title)] text-[var(--vds-brand-text-primary)]">
-                  16:9
-                </div>
-              </AspectRatio>
-              <Breadcrumb label={t('breadcrumb.path')}>
-                <BreadcrumbList>
-                  <BreadcrumbItem>
-                    <BreadcrumbLink href="#workspace">{t('breadcrumb.workspace')}</BreadcrumbLink>
-                  </BreadcrumbItem>
-                  <BreadcrumbItem>
-                    <BreadcrumbSeparator />
-                    <BreadcrumbEllipsis />
-                  </BreadcrumbItem>
-                  <BreadcrumbItem>
-                    <BreadcrumbSeparator />
-                    <BreadcrumbLink href="#projects">{t('breadcrumb.projects')}</BreadcrumbLink>
-                  </BreadcrumbItem>
-                  <BreadcrumbItem>
-                    <BreadcrumbSeparator />
-                    <BreadcrumbPage>DeepRD</BreadcrumbPage>
-                  </BreadcrumbItem>
-                </BreadcrumbList>
-              </Breadcrumb>
-            </section>
-
-            <section className={exampleSectionClass('collapsible', activeExample)} id="collapsible">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Collapsible
-              </h2>
-              <div className="grid w-[min(460px,100%)] gap-[var(--vds-space-4)]">
-                <div className="w-[min(360px,100%)]">
-                  <Collapsible open={basicCollapsibleOpen} onOpenChange={setBasicCollapsibleOpen}>
-                    <CollapsibleTrigger asChild>
-                      <Button className="w-full justify-start" variant="ghost">
-                        <span
-                          className="inline-grid h-4 w-4 flex-none place-items-center text-current transition-transform duration-150 before:h-[6px] before:w-[6px] before:rotate-45 before:border-b-[1.5px] before:border-r-[1.5px] before:border-current before:content-[''] data-[state=open]:rotate-180"
-                          data-state={basicCollapsibleOpen ? 'open' : 'closed'}
-                        />
-                        {t('disclosure.expand')}
-                      </Button>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent className="mt-[var(--vds-space-2)] gap-[var(--vds-space-2)] bg-transparent p-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)] [&_p]:m-0">
-                      <p>{t('disclosure.area')}</p>
-                      <p>{t('disclosure.contents')}</p>
-                      <div className="mt-[var(--vds-space-1)] flex flex-wrap gap-[var(--vds-space-2)]">
-                        <Badge>{t('disclosure.badge1')}</Badge>
-                        <Badge variant="secondary">{t('disclosure.badge2')}</Badge>
-                      </div>
-                    </CollapsibleContent>
-                  </Collapsible>
-                </div>
-
-                <div className="w-[min(420px,100%)]">
-                  <Collapsible>
-                    <CollapsibleTrigger asChild>
-                      <Button className="w-full justify-between" variant="outline">
-                        <span>{t('disclosure.faq')}</span>
-                        <span className="inline-grid h-4 w-4 flex-none place-items-center text-current transition-transform duration-150 before:h-[6px] before:w-[6px] before:rotate-45 before:border-b-[1.5px] before:border-r-[1.5px] before:border-current before:content-[''] data-[state=open]:rotate-180" />
-                      </Button>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent className="mt-[var(--vds-space-2)] gap-[var(--vds-space-2)] bg-transparent p-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)] [&_p]:m-0">
-                      <p className="font-[var(--vds-fw-medium)]">{t('disclosure.steps')}</p>
-                      <ol className="m-0 grid gap-[var(--vds-space-1)] pl-[var(--vds-space-5)] text-[var(--vds-text-secondary)]">
-                        <li>{t('disclosure.import')}</li>
-                        <li>{t('disclosure.trigger')}</li>
-                        <li>{t('disclosure.content')}</li>
-                        <li>{t('disclosure.control')}</li>
-                      </ol>
-                    </CollapsibleContent>
-                  </Collapsible>
-                </div>
-
-                <div className="grid w-[min(420px,100%)] gap-[var(--vds-space-2)]">
-                  {collapsibleSettingsItems.map((item) => (
-                    <Collapsible
-                      animated
-                      defaultOpen={item.titleKey === 'disclosure.account'}
-                      key={item.titleKey}
+                  <div className="mx-auto grid min-w-0 justify-items-center w-[min(320px,100%)]">
+                    <h3 className="m-0 mb-[var(--vds-space-4)] text-center text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('carousel.vertical')}
+                    </h3>
+                    <Carousel
+                      className="w-full"
+                      opts={{ align: 'start' }}
+                      orientation="vertical"
+                      visibleItems={3}
                     >
+                      <CarouselContent>
+                        {Array.from({ length: 5 }).map((_, index) => (
+                          <CarouselItem key={index}>
+                            <Card className="h-full w-full">
+                              <CardContent className="grid min-h-[72px] place-items-center">
+                                <span className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)]">
+                                  {t('carousel.verticalItem', { position: index + 1 })}
+                                </span>
+                              </CardContent>
+                            </Card>
+                          </CarouselItem>
+                        ))}
+                      </CarouselContent>
+                      <CarouselPrevious />
+                      <CarouselNext />
+                    </Carousel>
+                  </div>
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('chart', activeExample)} id="chart">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Chart
+                </h2>
+                <div className="grid w-[min(520px,100%)] gap-[var(--vds-space-8)] [--vds-chart-blue:#3478b9] [--vds-chart-green:#2f7d3d] [--vds-chart-purple:#6f3df4]">
+                  <div className="grid min-w-0">
+                    <h3 className="m-0 mb-[var(--vds-space-1)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                      {t('chart.bar')}
+                    </h3>
+                    <p className="m-0 mb-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[#64748b]">
+                      {t('chart.compare')}
+                    </p>
+                    <ChartContainer
+                      className="h-[260px] w-full [aspect-ratio:auto]"
+                      config={chartExampleConfig}
+                    >
+                      <ExampleBarChart />
+                    </ChartContainer>
+                    <ExampleChartLegend
+                      items={[
+                        { color: 'var(--vds-chart-blue)', label: t('chart.expenses') },
+                        { color: 'var(--vds-chart-purple)', label: t('chart.revenue') },
+                      ]}
+                    />
+                  </div>
+
+                  <div className="grid min-w-0">
+                    <h3 className="m-0 mb-[var(--vds-space-1)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                      {t('chart.line')}
+                    </h3>
+                    <p className="m-0 mb-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[#64748b]">
+                      {t('chart.trend')}
+                    </p>
+                    <ChartContainer
+                      className="h-[260px] w-full [aspect-ratio:auto]"
+                      config={chartExampleConfig}
+                    >
+                      <ExampleLineChart />
+                    </ChartContainer>
+                    <ExampleChartLegend
+                      items={[
+                        { color: 'var(--vds-chart-green)', label: t('chart.profit') },
+                        { color: 'var(--vds-chart-purple)', label: t('chart.revenue') },
+                      ]}
+                    />
+                  </div>
+
+                  <div className="grid min-w-0">
+                    <h3 className="m-0 mb-[var(--vds-space-1)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                      {t('chart.area')}
+                    </h3>
+                    <p className="m-0 mb-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[#64748b]">
+                      {t('chart.stacked')}
+                    </p>
+                    <ChartContainer
+                      className="h-[260px] w-full [aspect-ratio:auto]"
+                      config={chartExampleConfig}
+                    >
+                      <ExampleAreaChart />
+                    </ChartContainer>
+                    <ExampleChartLegend
+                      items={[
+                        { color: 'var(--vds-chart-blue)', label: t('chart.expenses') },
+                        { color: 'var(--vds-chart-purple)', label: t('chart.revenue') },
+                      ]}
+                    />
+                  </div>
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('link', activeExample)} id="link">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  {t('link.title')}
+                </h2>
+                <p className="text-[var(--vds-text-secondary)]">{t('link.description')}</p>
+                <div className="grid min-w-0 gap-[var(--vds-space-4)]" data-testid="link-examples">
+                  <div>
+                    <Link href="#link">{t('link.default')}</Link>
+                  </div>
+                  <div>
+                    <Link href="#link" icon={<Link2 />}>
+                      {t('link.icon')}
+                    </Link>
+                  </div>
+                  <div>
+                    <Link href="https://example.com/" target="_blank">
+                      {t('link.newTab')}
+                    </Link>
+                  </div>
+                  <div>
+                    <Link href="#link" disabled>
+                      {t('link.disabled')}
+                    </Link>
+                  </div>
+                  <div className="min-w-0 max-w-[var(--vds-layout-reading-width)]">
+                    <Link href="https://example.com/research?query=long-address-without-spaces-and-with-original-query-parameters&source=component-preview#result">
+                      https://example.com/research?query=long-address-without-spaces-and-with-original-query-parameters&amp;source=component-preview#result
+                    </Link>
+                  </div>
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('empty-copy', activeExample)} id="empty-copy">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  EmptyState and CopyButton
+                </h2>
+                <EmptyState
+                  action={<Button variant="secondary">{t('empty.new')}</Button>}
+                  description={t('empty.description')}
+                  icon="∅"
+                  title={t('empty.title')}
+                />
+                <EmptyState variant="compact" icon={<Copy />} title={t('empty.title')} />
+                <EmptyState
+                  variant="panel"
+                  iconTone="subtle"
+                  icon={<File />}
+                  title={t('empty.openFile')}
+                  description={t('empty.chooseTreeFile')}
+                />
+                <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
+                  <CopyButton value="DeepRD">{t('copy.name')}</CopyButton>
+                  <CopyButton
+                    iconOnly
+                    icon={<Copy size={14} />}
+                    size="xs"
+                    className="![--vds-icon-button-glyph:var(--vds-icon-7)]"
+                    variant="ghost"
+                    value="DeepRD"
+                  />
+                  <CopyButton disabled value="DeepRD">
+                    {t('copy.disabled')}
+                  </CopyButton>
+                </div>
+              </section>
+
+              <section
+                className={exampleSectionClass('ellipsis-text', activeExample)}
+                id="ellipsis-text"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  {t('ellipsis.title')}
+                </h2>
+                <div className="grid w-[260px] max-w-full gap-[var(--vds-space-3)]">
+                  <div className="grid min-w-0 gap-[var(--vds-space-1)]">
+                    <span className="text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)]">
+                      {t('ellipsis.normal')}
+                    </span>
+                    <EllipsisText>{t('ellipsis.short')}</EllipsisText>
+                  </div>
+                  <div className="grid min-w-0 gap-[var(--vds-space-1)]">
+                    <span className="text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)]">
+                      {t('ellipsis.overflow')}
+                    </span>
+                    <EllipsisText tooltipSide="bottom" wrapperClassName="w-[190px]">
+                      {t('ellipsis.documentTitle')}
+                    </EllipsisText>
+                  </div>
+                  <div className="grid min-w-0 gap-[var(--vds-space-1)]">
+                    <span className="text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)]">
+                      {t('ellipsis.portalled')}
+                    </span>
+                    <EllipsisText
+                      tooltipAlign="start"
+                      tooltipOffset={10}
+                      tooltipPortalled
+                      tooltipSide="bottom"
+                      wrapperClassName="w-[190px]"
+                    >
+                      {t('ellipsis.analysisTitle')}
+                    </EllipsisText>
+                  </div>
+                </div>
+              </section>
+
+              <section
+                className={exampleSectionClass('loading-overlay', activeExample)}
+                id="loading-overlay"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  LoadingOverlay
+                </h2>
+                <div className="relative grid min-h-[var(--vds-loading-overlay-preview-height)] place-items-center rounded-[var(--vds-radius-4)] border border-dashed border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] p-[var(--vds-space-4)] text-[var(--vds-text-secondary)]">
+                  <span>{t('loading.background')}</span>
+                  <LoadingOverlay visible label={t('loading.syncing')} />
+                </div>
+              </section>
+
+              <section
+                className={exampleSectionClass('table-pagination', activeExample)}
+                id="table-pagination"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Table and Pagination
+                </h2>
+                <Table>
+                  <TableCaption>{t('table.recent')}</TableCaption>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t('table.name')}</TableHead>
+                      <TableHead>{t('table.status')}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <TableRow>
+                      <TableCell>DeepRD</TableCell>
+                      <TableCell>{t('table.progress')}</TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell>Veda</TableCell>
+                      <TableCell>{t('table.synced')}</TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+                <Pagination page={4} pageCount={12} onPageChange={() => undefined} />
+              </section>
+
+              <section
+                className={exampleSectionClass('aspect-breadcrumb', activeExample)}
+                id="aspect-breadcrumb"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  AspectRatio and Breadcrumb
+                </h2>
+                <AspectRatio
+                  className="rounded-[var(--vds-radius-4)] bg-[var(--vds-brand-light-bg-default)]"
+                  ratio={16 / 9}
+                >
+                  <div className="grid place-items-center text-[length:var(--vds-font-title)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-title)] text-[var(--vds-brand-text-primary)]">
+                    16:9
+                  </div>
+                </AspectRatio>
+                <Breadcrumb label={t('breadcrumb.path')}>
+                  <BreadcrumbList>
+                    <BreadcrumbItem>
+                      <BreadcrumbLink href="#workspace">{t('breadcrumb.workspace')}</BreadcrumbLink>
+                    </BreadcrumbItem>
+                    <BreadcrumbItem>
+                      <BreadcrumbSeparator />
+                      <BreadcrumbEllipsis />
+                    </BreadcrumbItem>
+                    <BreadcrumbItem>
+                      <BreadcrumbSeparator />
+                      <BreadcrumbLink href="#projects">{t('breadcrumb.projects')}</BreadcrumbLink>
+                    </BreadcrumbItem>
+                    <BreadcrumbItem>
+                      <BreadcrumbSeparator />
+                      <BreadcrumbPage>DeepRD</BreadcrumbPage>
+                    </BreadcrumbItem>
+                  </BreadcrumbList>
+                </Breadcrumb>
+              </section>
+
+              <section
+                className={exampleSectionClass('collapsible', activeExample)}
+                id="collapsible"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Collapsible
+                </h2>
+                <div className="grid w-[min(460px,100%)] gap-[var(--vds-space-4)]">
+                  <div className="w-[min(360px,100%)]">
+                    <Collapsible open={basicCollapsibleOpen} onOpenChange={setBasicCollapsibleOpen}>
                       <CollapsibleTrigger asChild>
-                        <Button
-                          className="h-auto w-full justify-between p-[var(--vds-space-3)]"
-                          variant="ghost"
-                        >
-                          <span className="font-[var(--vds-fw-medium)]">{t(item.titleKey)}</span>
+                        <Button className="w-full justify-start" variant="ghost">
+                          <span
+                            className="inline-grid h-4 w-4 flex-none place-items-center text-current transition-transform duration-150 before:h-[6px] before:w-[6px] before:rotate-45 before:border-b-[1.5px] before:border-r-[1.5px] before:border-current before:content-[''] data-[state=open]:rotate-180"
+                            data-state={basicCollapsibleOpen ? 'open' : 'closed'}
+                          />
+                          {t('disclosure.expand')}
+                        </Button>
+                      </CollapsibleTrigger>
+                      <CollapsibleContent className="mt-[var(--vds-space-2)] gap-[var(--vds-space-2)] bg-transparent p-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)] [&_p]:m-0">
+                        <p>{t('disclosure.area')}</p>
+                        <p>{t('disclosure.contents')}</p>
+                        <div className="mt-[var(--vds-space-1)] flex flex-wrap gap-[var(--vds-space-2)]">
+                          <Badge>{t('disclosure.badge1')}</Badge>
+                          <Badge variant="secondary">{t('disclosure.badge2')}</Badge>
+                        </div>
+                      </CollapsibleContent>
+                    </Collapsible>
+                  </div>
+
+                  <div className="w-[min(420px,100%)]">
+                    <Collapsible>
+                      <CollapsibleTrigger asChild>
+                        <Button className="w-full justify-between" variant="outline">
+                          <span>{t('disclosure.faq')}</span>
                           <span className="inline-grid h-4 w-4 flex-none place-items-center text-current transition-transform duration-150 before:h-[6px] before:w-[6px] before:rotate-45 before:border-b-[1.5px] before:border-r-[1.5px] before:border-current before:content-[''] data-[state=open]:rotate-180" />
                         </Button>
                       </CollapsibleTrigger>
-                      <CollapsibleContent className="mx-[var(--vds-space-3)] mb-[var(--vds-space-3)] mt-0 border-0 bg-transparent p-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
-                        {t(item.contentKey)}
+                      <CollapsibleContent className="mt-[var(--vds-space-2)] gap-[var(--vds-space-2)] bg-transparent p-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)] [&_p]:m-0">
+                        <p className="font-[var(--vds-fw-medium)]">{t('disclosure.steps')}</p>
+                        <ol className="m-0 grid gap-[var(--vds-space-1)] pl-[var(--vds-space-5)] text-[var(--vds-text-secondary)]">
+                          <li>{t('disclosure.import')}</li>
+                          <li>{t('disclosure.trigger')}</li>
+                          <li>{t('disclosure.content')}</li>
+                          <li>{t('disclosure.control')}</li>
+                        </ol>
                       </CollapsibleContent>
                     </Collapsible>
-                  ))}
+                  </div>
+
+                  <div className="grid w-[min(420px,100%)] gap-[var(--vds-space-2)]">
+                    {collapsibleSettingsItems.map((item) => (
+                      <Collapsible
+                        animated
+                        defaultOpen={item.titleKey === 'disclosure.account'}
+                        key={item.titleKey}
+                      >
+                        <CollapsibleTrigger asChild>
+                          <Button
+                            className="h-auto w-full justify-between p-[var(--vds-space-3)]"
+                            variant="ghost"
+                          >
+                            <span className="font-[var(--vds-fw-medium)]">{t(item.titleKey)}</span>
+                            <span className="inline-grid h-4 w-4 flex-none place-items-center text-current transition-transform duration-150 before:h-[6px] before:w-[6px] before:rotate-45 before:border-b-[1.5px] before:border-r-[1.5px] before:border-current before:content-[''] data-[state=open]:rotate-180" />
+                          </Button>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent className="mx-[var(--vds-space-3)] mb-[var(--vds-space-3)] mt-0 border-0 bg-transparent p-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
+                          {t(item.contentKey)}
+                        </CollapsibleContent>
+                      </Collapsible>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            </section>
+              </section>
 
-            <section className={exampleSectionClass('tabs', activeExample)} id="tabs">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Tabs
-              </h2>
-              <Tabs className="w-[min(448px,100%)]" defaultValue="account">
-                <TabsList
-                  aria-label={t('disclosure.tabLabel')}
-                  className="w-full [&_.vds-tabs__trigger]:flex-1"
-                >
-                  <TabsTrigger value="account">{t('disclosure.accountTab')}</TabsTrigger>
-                  <TabsTrigger value="password">{t('disclosure.passwordTab')}</TabsTrigger>
-                  <TabsTrigger disabled value="disabled">
-                    {t('disclosure.disabled')}
-                  </TabsTrigger>
-                </TabsList>
-                <TabsContent className="mt-[var(--vds-space-4)]" value="account">
-                  <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-[var(--vds-lh-body-lv1)] [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[#64748b]">
-                    <h4>{t('disclosure.account')}</h4>
-                    <p>{t('disclosure.manage')}</p>
-                  </div>
-                </TabsContent>
-                <TabsContent className="mt-[var(--vds-space-4)]" value="password">
-                  <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-[var(--vds-lh-body-lv1)] [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[#64748b]">
-                    <h4>{t('disclosure.password')}</h4>
-                    <p>{t('disclosure.security')}</p>
-                  </div>
-                </TabsContent>
-                <TabsContent className="mt-[var(--vds-space-4)]" value="disabled">
-                  <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-[var(--vds-lh-body-lv1)] [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[#64748b]">
-                    <h4>{t('disclosure.disabledTab')}</h4>
-                    <p>{t('disclosure.disabledBody')}</p>
-                  </div>
-                </TabsContent>
-              </Tabs>
-            </section>
+              <section className={exampleSectionClass('tabs', activeExample)} id="tabs">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Tabs
+                </h2>
+                <Tabs className="w-[min(448px,100%)]" defaultValue="account">
+                  <TabsList
+                    aria-label={t('disclosure.tabLabel')}
+                    className="w-full [&_.vds-tabs__trigger]:flex-1"
+                  >
+                    <TabsTrigger value="account">{t('disclosure.accountTab')}</TabsTrigger>
+                    <TabsTrigger value="password">{t('disclosure.passwordTab')}</TabsTrigger>
+                    <TabsTrigger disabled value="disabled">
+                      {t('disclosure.disabled')}
+                    </TabsTrigger>
+                  </TabsList>
+                  <TabsContent className="mt-[var(--vds-space-4)]" value="account">
+                    <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-[var(--vds-lh-body-lv1)] [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[#64748b]">
+                      <h4>{t('disclosure.account')}</h4>
+                      <p>{t('disclosure.manage')}</p>
+                    </div>
+                  </TabsContent>
+                  <TabsContent className="mt-[var(--vds-space-4)]" value="password">
+                    <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-[var(--vds-lh-body-lv1)] [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[#64748b]">
+                      <h4>{t('disclosure.password')}</h4>
+                      <p>{t('disclosure.security')}</p>
+                    </div>
+                  </TabsContent>
+                  <TabsContent className="mt-[var(--vds-space-4)]" value="disabled">
+                    <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-[var(--vds-lh-body-lv1)] [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[#64748b]">
+                      <h4>{t('disclosure.disabledTab')}</h4>
+                      <p>{t('disclosure.disabledBody')}</p>
+                    </div>
+                  </TabsContent>
+                </Tabs>
+              </section>
 
-            <section className={exampleSectionClass('accordion', activeExample)} id="accordion">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Accordion
-              </h2>
-              <Accordion defaultValue="summary">
-                <AccordionItem value="summary">
-                  <AccordionTrigger>{t('controls.summary')}</AccordionTrigger>
-                  <AccordionContent>{t('controls.summaryBody')}</AccordionContent>
-                </AccordionItem>
-                <AccordionItem value="detail">
-                  <AccordionTrigger>{t('controls.details')}</AccordionTrigger>
-                  <AccordionContent>{t('controls.single')}</AccordionContent>
-                </AccordionItem>
-                <AccordionItem disabled value="disabled">
-                  <AccordionTrigger>{t('controls.disabled')}</AccordionTrigger>
-                  <AccordionContent>{t('controls.disabledBody')}</AccordionContent>
-                </AccordionItem>
-              </Accordion>
-              <Accordion defaultValue={['first']} mode="multiple">
-                <AccordionItem value="first">
-                  <AccordionTrigger>{t('controls.first')}</AccordionTrigger>
-                  <AccordionContent>{t('controls.multiple')}</AccordionContent>
-                </AccordionItem>
-                <AccordionItem value="second">
-                  <AccordionTrigger>{t('controls.second')}</AccordionTrigger>
-                  <AccordionContent>{t('controls.collapse')}</AccordionContent>
-                </AccordionItem>
-              </Accordion>
-            </section>
+              <section className={exampleSectionClass('accordion', activeExample)} id="accordion">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Accordion
+                </h2>
+                <Accordion defaultValue="summary">
+                  <AccordionItem value="summary">
+                    <AccordionTrigger>{t('controls.summary')}</AccordionTrigger>
+                    <AccordionContent>{t('controls.summaryBody')}</AccordionContent>
+                  </AccordionItem>
+                  <AccordionItem value="detail">
+                    <AccordionTrigger>{t('controls.details')}</AccordionTrigger>
+                    <AccordionContent>{t('controls.single')}</AccordionContent>
+                  </AccordionItem>
+                  <AccordionItem disabled value="disabled">
+                    <AccordionTrigger>{t('controls.disabled')}</AccordionTrigger>
+                    <AccordionContent>{t('controls.disabledBody')}</AccordionContent>
+                  </AccordionItem>
+                </Accordion>
+                <Accordion defaultValue={['first']} mode="multiple">
+                  <AccordionItem value="first">
+                    <AccordionTrigger>{t('controls.first')}</AccordionTrigger>
+                    <AccordionContent>{t('controls.multiple')}</AccordionContent>
+                  </AccordionItem>
+                  <AccordionItem value="second">
+                    <AccordionTrigger>{t('controls.second')}</AccordionTrigger>
+                    <AccordionContent>{t('controls.collapse')}</AccordionContent>
+                  </AccordionItem>
+                </Accordion>
+              </section>
 
-            <section className={exampleSectionClass('scroll-area', activeExample)} id="scroll-area">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                ScrollArea
-              </h2>
-              <ScrollArea
-                className="max-h-[var(--vds-example-scroll-height)] max-w-[var(--vds-example-scroll-width)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-raised)]"
-                orientation="both"
-                overlay
-                shadow="auto"
-                horizontalControls={{
-                  previous: t('controls.scrollPrevious'),
-                  next: t('controls.scrollNext'),
-                  variant: 'image',
-                  hoverOnly: true,
-                }}
+              <section
+                className={exampleSectionClass('scroll-area', activeExample)}
+                id="scroll-area"
               >
-                <div className="w-[var(--vds-example-scroll-content-width)] p-[var(--vds-space-4)] text-[var(--vds-text-secondary)]">
-                  {t('controls.scroll')}
-                </div>
-              </ScrollArea>
-            </section>
-
-            <section className={exampleSectionClass('slider', activeExample)} id="slider">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Slider
-              </h2>
-              <div className="grid w-[min(448px,100%)] gap-[var(--vds-space-6)]">
-                <div className="grid gap-[var(--vds-space-3)]">
-                  <Label>{t('controls.volume', { value: sliderVolume[0] })}</Label>
-                  <Slider
-                    className="w-full"
-                    max={100}
-                    step={1}
-                    value={sliderVolume}
-                    onValueChange={setSliderVolume}
-                  />
-                </div>
-
-                <div className="grid gap-[var(--vds-space-3)]">
-                  <Label>
-                    {t('controls.price', { minimum: sliderPrice[0], maximum: sliderPrice[1] })}
-                  </Label>
-                  <Slider
-                    className="w-full"
-                    max={100}
-                    step={1}
-                    value={sliderPrice}
-                    onValueChange={setSliderPrice}
-                  />
-                </div>
-
-                <div className="grid gap-[var(--vds-space-3)]">
-                  <Label>{t('controls.opacity')}</Label>
-                  <Slider className="w-full" defaultValue={[80]} max={100} step={5} />
-                </div>
-
-                <div className="grid gap-[var(--vds-space-3)]">
-                  <Label>{t('controls.disabledState')}</Label>
-                  <Slider className="w-full" defaultValue={[30]} disabled max={100} step={1} />
-                </div>
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('input-otp', activeExample)} id="input-otp">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                InputOTP
-              </h2>
-              <div className="grid gap-[var(--vds-space-3)]">
-                <InputOTP
-                  defaultValue="123"
-                  description={t('controls.otpHelp')}
-                  label={t('controls.otp')}
-                />
-                <InputOTP
-                  defaultValue="AB"
-                  inputMode="text"
-                  label={t('controls.textCode')}
-                  length={4}
-                  separatorEvery={2}
-                />
-                <InputOTP error={t('controls.otpError')} invalid label={t('controls.errorState')} />
-                <InputOTP
-                  label={t('controls.controlled')}
-                  maxLength={3}
-                  value={otpValue}
-                  onChange={setOtpValue}
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  ScrollArea
+                </h2>
+                <ScrollArea
+                  className="max-h-[var(--vds-example-scroll-height)] max-w-[var(--vds-example-scroll-width)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-raised)]"
+                  orientation="both"
+                  overlay
+                  shadow="auto"
+                  horizontalControls={{
+                    previous: t('controls.scrollPrevious'),
+                    next: t('controls.scrollNext'),
+                    variant: 'image',
+                    hoverOnly: true,
+                  }}
                 >
-                  <InputOTPGroup>
-                    <InputOTPSlot index={0} />
-                    <InputOTPSlot index={1} />
-                    <InputOTPSlot index={2} />
-                  </InputOTPGroup>
-                  <InputOTPSeparator />
-                </InputOTP>
-              </div>
-            </section>
+                  <div className="w-[var(--vds-example-scroll-content-width)] p-[var(--vds-space-4)] text-[var(--vds-text-secondary)]">
+                    {t('controls.scroll')}
+                  </div>
+                </ScrollArea>
+              </section>
 
-            <section className={exampleSectionClass('command', activeExample)} id="command">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Command
-              </h2>
-              <div className="grid gap-[var(--vds-space-8)]">
-                <div className="grid gap-[var(--vds-space-4)] [&_.vds-examples__demo-title]:m-0 [&_.vds-examples__demo-title]:text-left">
-                  <h3 className="m-0 mb-[var(--vds-space-4)] text-center text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('controls.commandBasic')}
-                  </h3>
-                  <Command
-                    className="w-[min(448px,100%)] border border-[var(--vds-border-default)] shadow-[var(--vds-shadow-1-center)]"
-                    defaultValue="calendar"
+              <section className={exampleSectionClass('slider', activeExample)} id="slider">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Slider
+                </h2>
+                <div className="grid w-[min(448px,100%)] gap-[var(--vds-space-6)]">
+                  <div className="grid gap-[var(--vds-space-3)]">
+                    <Label>{t('controls.volume', { value: sliderVolume[0] })}</Label>
+                    <Slider
+                      className="w-full"
+                      max={100}
+                      step={1}
+                      value={sliderVolume}
+                      onValueChange={setSliderVolume}
+                    />
+                  </div>
+
+                  <div className="grid gap-[var(--vds-space-3)]">
+                    <Label>
+                      {t('controls.price', { minimum: sliderPrice[0], maximum: sliderPrice[1] })}
+                    </Label>
+                    <Slider
+                      className="w-full"
+                      max={100}
+                      step={1}
+                      value={sliderPrice}
+                      onValueChange={setSliderPrice}
+                    />
+                  </div>
+
+                  <div className="grid gap-[var(--vds-space-3)]">
+                    <Label>{t('controls.opacity')}</Label>
+                    <Slider className="w-full" defaultValue={[80]} max={100} step={5} />
+                  </div>
+
+                  <div className="grid gap-[var(--vds-space-3)]">
+                    <Label>{t('controls.disabledState')}</Label>
+                    <Slider className="w-full" defaultValue={[30]} disabled max={100} step={1} />
+                  </div>
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('input-otp', activeExample)} id="input-otp">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  InputOTP
+                </h2>
+                <div className="grid gap-[var(--vds-space-3)]">
+                  <InputOTP
+                    defaultValue="123"
+                    description={t('controls.otpHelp')}
+                    label={t('controls.otp')}
+                  />
+                  <InputOTP
+                    defaultValue="AB"
+                    inputMode="text"
+                    label={t('controls.textCode')}
+                    length={4}
+                    separatorEvery={2}
+                  />
+                  <InputOTP
+                    error={t('controls.otpError')}
+                    invalid
+                    label={t('controls.errorState')}
+                  />
+                  <InputOTP
+                    label={t('controls.controlled')}
+                    maxLength={3}
+                    value={otpValue}
+                    onChange={setOtpValue}
                   >
-                    <CommandInput placeholder={t('controls.search')} />
-                    <CommandList>
-                      <CommandEmpty>{t('controls.noResults')}</CommandEmpty>
-                      <CommandGroup heading={t('controls.suggestions')}>
-                        <CommandItem keywords={['calendar']} value="calendar">
-                          {CommandDemoIcon({ name: 'calendar' })}
-                          <span>{t('controls.calendar')}</span>
-                        </CommandItem>
-                        <CommandItem keywords={['search emoji']} value="emoji">
-                          {CommandDemoIcon({ name: 'search' })}
-                          <span>{t('controls.emoji')}</span>
-                        </CommandItem>
-                        <CommandItem keywords={['calculator']} value="calculator">
-                          {CommandDemoIcon({ name: 'calculator' })}
-                          <span>{t('controls.calculator')}</span>
-                        </CommandItem>
-                      </CommandGroup>
-                      <CommandSeparator />
-                      <CommandGroup heading={t('controls.settings')}>
-                        <CommandItem keywords={['profile']} value="profile">
-                          {CommandDemoIcon({ name: 'user' })}
-                          <span>{t('controls.profile')}</span>
-                          <CommandShortcut>⌘P</CommandShortcut>
-                        </CommandItem>
-                        <CommandItem keywords={['billing']} value="billing">
-                          {CommandDemoIcon({ name: 'card' })}
-                          <span>{t('controls.billing')}</span>
-                          <CommandShortcut>⌘B</CommandShortcut>
-                        </CommandItem>
-                        <CommandItem keywords={['settings']} value="settings">
-                          {CommandDemoIcon({ name: 'settings' })}
-                          <span>{t('controls.settings')}</span>
-                          <CommandShortcut>⌘S</CommandShortcut>
-                        </CommandItem>
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
+                    <InputOTPGroup>
+                      <InputOTPSlot index={0} />
+                      <InputOTPSlot index={1} />
+                      <InputOTPSlot index={2} />
+                    </InputOTPGroup>
+                    <InputOTPSeparator />
+                  </InputOTP>
                 </div>
+              </section>
 
-                <div className="grid gap-[var(--vds-space-4)] [&_.vds-examples__demo-title]:m-0 [&_.vds-examples__demo-title]:text-left">
-                  <h3 className="m-0 mb-[var(--vds-space-4)] text-center text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('controls.commandDialog')}
-                  </h3>
-                  <Button
-                    className="w-[min(256px,100%)] justify-start text-[var(--vds-text-tertiary)] [&_.vds-command__shortcut]:ml-auto"
-                    variant="outline"
-                    onClick={() => setCommandDialogOpen(true)}
-                  >
-                    {CommandDemoIcon({ name: 'search' })}
-                    <span>{t('controls.searchCommands')}</span>
-                    <CommandShortcut>⌘K</CommandShortcut>
-                  </Button>
-                  <CommandDialog open={commandDialogOpen} onOpenChange={setCommandDialogOpen}>
-                    <CommandInput placeholder={t('controls.search')} />
-                    <CommandList>
-                      <CommandEmpty>{t('controls.noResults')}</CommandEmpty>
-                      <CommandGroup heading={t('controls.quick')}>
-                        <CommandItem keywords={['new document']} value="new-document">
-                          {CommandDemoIcon({ name: 'plus' })}
-                          <span>{t('controls.newDocument')}</span>
-                          <CommandShortcut>⌘N</CommandShortcut>
-                        </CommandItem>
-                        <CommandItem keywords={['open file']} value="open-file">
-                          {CommandDemoIcon({ name: 'file' })}
-                          <span>{t('controls.openFile')}</span>
-                          <CommandShortcut>⌘O</CommandShortcut>
-                        </CommandItem>
-                        <CommandItem keywords={['new folder']} value="new-folder">
-                          {CommandDemoIcon({ name: 'folder' })}
-                          <span>{t('controls.newFolder')}</span>
-                          <CommandShortcut>⇧⌘N</CommandShortcut>
-                        </CommandItem>
-                      </CommandGroup>
-                      <CommandSeparator />
-                      <CommandGroup heading={t('controls.navigation')}>
-                        <CommandItem keywords={['home']} value="home">
-                          {CommandDemoIcon({ name: 'home' })}
-                          <span>{t('controls.home')}</span>
-                          <CommandShortcut>⌘H</CommandShortcut>
-                        </CommandItem>
-                        <CommandItem keywords={['profile']} value="profile-dialog">
-                          {CommandDemoIcon({ name: 'user' })}
-                          <span>{t('controls.profile')}</span>
-                          <CommandShortcut>⌘P</CommandShortcut>
-                        </CommandItem>
-                        <CommandItem keywords={['messages']} value="messages">
-                          {CommandDemoIcon({ name: 'mail' })}
-                          <span>{t('controls.messages')}</span>
-                          <CommandShortcut>⌘M</CommandShortcut>
-                        </CommandItem>
-                        <CommandItem keywords={['notifications']} value="notifications">
-                          {CommandDemoIcon({ name: 'bell' })}
-                          <span>{t('controls.notifications')}</span>
-                        </CommandItem>
-                      </CommandGroup>
-                      <CommandSeparator />
-                      <CommandGroup heading={t('controls.settings')}>
-                        <CommandItem keywords={['preferences']} value="preferences">
-                          {CommandDemoIcon({ name: 'settings' })}
-                          <span>{t('controls.preferences')}</span>
-                          <CommandShortcut>⌘,</CommandShortcut>
-                        </CommandItem>
-                        <CommandItem keywords={['billing payments']} value="billing-payments">
-                          {CommandDemoIcon({ name: 'card' })}
-                          <span>{t('controls.payments')}</span>
-                        </CommandItem>
-                      </CommandGroup>
-                    </CommandList>
-                  </CommandDialog>
+              <section className={exampleSectionClass('command', activeExample)} id="command">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Command
+                </h2>
+                <div className="grid gap-[var(--vds-space-8)]">
+                  <div className="grid gap-[var(--vds-space-4)] [&_.vds-examples__demo-title]:m-0 [&_.vds-examples__demo-title]:text-left">
+                    <h3 className="m-0 mb-[var(--vds-space-4)] text-center text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('controls.commandBasic')}
+                    </h3>
+                    <Command
+                      className="w-[min(448px,100%)] border border-[var(--vds-border-default)] shadow-[var(--vds-shadow-1-center)]"
+                      defaultValue="calendar"
+                    >
+                      <CommandInput placeholder={t('controls.search')} />
+                      <CommandList>
+                        <CommandEmpty>{t('controls.noResults')}</CommandEmpty>
+                        <CommandGroup heading={t('controls.suggestions')}>
+                          <CommandItem keywords={['calendar']} value="calendar">
+                            {CommandDemoIcon({ name: 'calendar' })}
+                            <span>{t('controls.calendar')}</span>
+                          </CommandItem>
+                          <CommandItem keywords={['search emoji']} value="emoji">
+                            {CommandDemoIcon({ name: 'search' })}
+                            <span>{t('controls.emoji')}</span>
+                          </CommandItem>
+                          <CommandItem keywords={['calculator']} value="calculator">
+                            {CommandDemoIcon({ name: 'calculator' })}
+                            <span>{t('controls.calculator')}</span>
+                          </CommandItem>
+                        </CommandGroup>
+                        <CommandSeparator />
+                        <CommandGroup heading={t('controls.settings')}>
+                          <CommandItem keywords={['profile']} value="profile">
+                            {CommandDemoIcon({ name: 'user' })}
+                            <span>{t('controls.profile')}</span>
+                            <CommandShortcut>⌘P</CommandShortcut>
+                          </CommandItem>
+                          <CommandItem keywords={['billing']} value="billing">
+                            {CommandDemoIcon({ name: 'card' })}
+                            <span>{t('controls.billing')}</span>
+                            <CommandShortcut>⌘B</CommandShortcut>
+                          </CommandItem>
+                          <CommandItem keywords={['settings']} value="settings">
+                            {CommandDemoIcon({ name: 'settings' })}
+                            <span>{t('controls.settings')}</span>
+                            <CommandShortcut>⌘S</CommandShortcut>
+                          </CommandItem>
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </div>
+
+                  <div className="grid gap-[var(--vds-space-4)] [&_.vds-examples__demo-title]:m-0 [&_.vds-examples__demo-title]:text-left">
+                    <h3 className="m-0 mb-[var(--vds-space-4)] text-center text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('controls.commandDialog')}
+                    </h3>
+                    <Button
+                      className="w-[min(256px,100%)] justify-start text-[var(--vds-text-tertiary)] [&_.vds-command__shortcut]:ml-auto"
+                      variant="outline"
+                      onClick={() => setCommandDialogOpen(true)}
+                    >
+                      {CommandDemoIcon({ name: 'search' })}
+                      <span>{t('controls.searchCommands')}</span>
+                      <CommandShortcut>⌘K</CommandShortcut>
+                    </Button>
+                    <CommandDialog open={commandDialogOpen} onOpenChange={setCommandDialogOpen}>
+                      <CommandInput placeholder={t('controls.search')} />
+                      <CommandList>
+                        <CommandEmpty>{t('controls.noResults')}</CommandEmpty>
+                        <CommandGroup heading={t('controls.quick')}>
+                          <CommandItem keywords={['new document']} value="new-document">
+                            {CommandDemoIcon({ name: 'plus' })}
+                            <span>{t('controls.newDocument')}</span>
+                            <CommandShortcut>⌘N</CommandShortcut>
+                          </CommandItem>
+                          <CommandItem keywords={['open file']} value="open-file">
+                            {CommandDemoIcon({ name: 'file' })}
+                            <span>{t('controls.openFile')}</span>
+                            <CommandShortcut>⌘O</CommandShortcut>
+                          </CommandItem>
+                          <CommandItem keywords={['new folder']} value="new-folder">
+                            {CommandDemoIcon({ name: 'folder' })}
+                            <span>{t('controls.newFolder')}</span>
+                            <CommandShortcut>⇧⌘N</CommandShortcut>
+                          </CommandItem>
+                        </CommandGroup>
+                        <CommandSeparator />
+                        <CommandGroup heading={t('controls.navigation')}>
+                          <CommandItem keywords={['home']} value="home">
+                            {CommandDemoIcon({ name: 'home' })}
+                            <span>{t('controls.home')}</span>
+                            <CommandShortcut>⌘H</CommandShortcut>
+                          </CommandItem>
+                          <CommandItem keywords={['profile']} value="profile-dialog">
+                            {CommandDemoIcon({ name: 'user' })}
+                            <span>{t('controls.profile')}</span>
+                            <CommandShortcut>⌘P</CommandShortcut>
+                          </CommandItem>
+                          <CommandItem keywords={['messages']} value="messages">
+                            {CommandDemoIcon({ name: 'mail' })}
+                            <span>{t('controls.messages')}</span>
+                            <CommandShortcut>⌘M</CommandShortcut>
+                          </CommandItem>
+                          <CommandItem keywords={['notifications']} value="notifications">
+                            {CommandDemoIcon({ name: 'bell' })}
+                            <span>{t('controls.notifications')}</span>
+                          </CommandItem>
+                        </CommandGroup>
+                        <CommandSeparator />
+                        <CommandGroup heading={t('controls.settings')}>
+                          <CommandItem keywords={['preferences']} value="preferences">
+                            {CommandDemoIcon({ name: 'settings' })}
+                            <span>{t('controls.preferences')}</span>
+                            <CommandShortcut>⌘,</CommandShortcut>
+                          </CommandItem>
+                          <CommandItem keywords={['billing payments']} value="billing-payments">
+                            {CommandDemoIcon({ name: 'card' })}
+                            <span>{t('controls.payments')}</span>
+                          </CommandItem>
+                        </CommandGroup>
+                      </CommandList>
+                    </CommandDialog>
+                  </div>
                 </div>
-              </div>
-            </section>
+              </section>
 
-            <section
-              className={exampleSectionClass('context-menu', activeExample)}
-              id="context-menu"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                ContextMenu
-              </h2>
-              <div className="grid gap-[var(--vds-space-8)]">
-                <div className="grid gap-[var(--vds-space-4)] [&_.vds-examples__demo-title]:m-0 [&_.vds-examples__demo-title]:text-left">
-                  <h3 className="m-0 mb-[var(--vds-space-4)] text-center text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('menus.contextBasic')}
-                  </h3>
-                  <ContextMenu>
-                    <ContextMenuTrigger className="flex h-32 w-full cursor-context-menu flex-col items-center justify-center border-dashed bg-[var(--vds-bg-white-default)]">
-                      <span className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
-                        {t('menus.rightClick')}
-                      </span>
-                      <span className="mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
-                        {t('menus.viewBasic')}
-                      </span>
-                    </ContextMenuTrigger>
-                    <ContextMenuContent className="![width:16rem]">
-                      <ContextMenuItem>
-                        {CommandDemoIcon({ name: 'copy' })}
-                        <span>{t('menus.copy')}</span>
-                        <ContextMenuShortcut>⌘C</ContextMenuShortcut>
-                      </ContextMenuItem>
-                      <ContextMenuItem>
-                        {CommandDemoIcon({ name: 'scissors' })}
-                        <span>{t('menus.cut')}</span>
-                        <ContextMenuShortcut>⌘X</ContextMenuShortcut>
-                      </ContextMenuItem>
-                      <ContextMenuItem>
-                        {CommandDemoIcon({ name: 'clipboard' })}
-                        <span>{t('menus.paste')}</span>
-                        <ContextMenuShortcut>⌘V</ContextMenuShortcut>
-                      </ContextMenuItem>
-                      <ContextMenuSeparator />
-                      <ContextMenuItem>
-                        {CommandDemoIcon({ name: 'settings' })}
-                        <span>{t('menus.settings')}</span>
-                      </ContextMenuItem>
-                    </ContextMenuContent>
-                  </ContextMenu>
-                </div>
-
-                <div className="grid gap-[var(--vds-space-4)] [&_.vds-examples__demo-title]:m-0 [&_.vds-examples__demo-title]:text-left">
-                  <h3 className="m-0 mb-[var(--vds-space-4)] text-center text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('menus.fileMenu')}
-                  </h3>
-                  <div className="grid grid-cols-2 gap-[var(--vds-space-4)]">
+              <section
+                className={exampleSectionClass('context-menu', activeExample)}
+                id="context-menu"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  ContextMenu
+                </h2>
+                <div className="grid gap-[var(--vds-space-8)]">
+                  <div className="grid gap-[var(--vds-space-4)] [&_.vds-examples__demo-title]:m-0 [&_.vds-examples__demo-title]:text-left">
+                    <h3 className="m-0 mb-[var(--vds-space-4)] text-center text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('menus.contextBasic')}
+                    </h3>
                     <ContextMenu>
-                      <ContextMenuTrigger className="grid min-h-[136px] cursor-context-menu justify-items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)] hover:bg-[var(--vds-bg-white-hover)]">
-                        <span className="mb-[var(--vds-space-1)] inline-flex h-[42px] w-[42px] items-center justify-center rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-light-bg-default)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] text-[var(--vds-brand-text-primary)]">
-                          PDF
+                      <ContextMenuTrigger className="flex h-32 w-full cursor-context-menu flex-col items-center justify-center border-dashed bg-[var(--vds-bg-white-default)]">
+                        <span className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
+                          {t('menus.rightClick')}
                         </span>
-                        <span className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                          document.pdf
-                        </span>
-                        <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
-                          245 KB
+                        <span className="mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                          {t('menus.viewBasic')}
                         </span>
                       </ContextMenuTrigger>
                       <ContextMenuContent className="![width:16rem]">
-                        <ContextMenuItem>
-                          {CommandDemoIcon({ name: 'eye' })}
-                          <span>{t('menus.open')}</span>
-                        </ContextMenuItem>
-                        <ContextMenuItem>
-                          {CommandDemoIcon({ name: 'edit' })}
-                          <span>{t('menus.edit')}</span>
-                        </ContextMenuItem>
-                        <ContextMenuSeparator />
                         <ContextMenuItem>
                           {CommandDemoIcon({ name: 'copy' })}
                           <span>{t('menus.copy')}</span>
                           <ContextMenuShortcut>⌘C</ContextMenuShortcut>
                         </ContextMenuItem>
                         <ContextMenuItem>
-                          {CommandDemoIcon({ name: 'download' })}
-                          <span>{t('menus.download')}</span>
+                          {CommandDemoIcon({ name: 'scissors' })}
+                          <span>{t('menus.cut')}</span>
+                          <ContextMenuShortcut>⌘X</ContextMenuShortcut>
                         </ContextMenuItem>
                         <ContextMenuItem>
-                          {CommandDemoIcon({ name: 'share' })}
-                          <span>{t('menus.share')}</span>
-                        </ContextMenuItem>
-                        <ContextMenuSeparator />
-                        <ContextMenuCheckboxItem
-                          indicatorAlign="end"
-                          checked={contextBookmarked}
-                          onCheckedChange={setContextBookmarked}
-                        >
-                          {CommandDemoIcon({ name: 'bookmark' })}
-                          <span>{t('menus.bookmark')}</span>
-                        </ContextMenuCheckboxItem>
-                        <ContextMenuCheckboxItem
-                          checked={contextStarred}
-                          onCheckedChange={setContextStarred}
-                        >
-                          {CommandDemoIcon({ name: 'star' })}
-                          <span>{t('menus.star')}</span>
-                        </ContextMenuCheckboxItem>
-                        <ContextMenuSeparator />
-                        <ContextMenuItem
-                          destructive
-                          className="[&_.vds-examples__command-icon]:text-current [&_.vds-menu__shortcut]:text-current"
-                        >
-                          {CommandDemoIcon({ name: 'trash' })}
-                          <span>{t('delete.confirm')}</span>
-                          <ContextMenuShortcut>⌦</ContextMenuShortcut>
-                        </ContextMenuItem>
-                      </ContextMenuContent>
-                    </ContextMenu>
-
-                    <ContextMenu>
-                      <ContextMenuTrigger className="grid min-h-[136px] cursor-context-menu justify-items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)] hover:bg-[var(--vds-bg-white-hover)]">
-                        <span className="mb-[var(--vds-space-1)] inline-flex h-[42px] w-[42px] items-center justify-center rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-light-bg-default)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] text-[var(--vds-brand-text-primary)]">
-                          IMG
-                        </span>
-                        <span className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                          photo.jpg
-                        </span>
-                        <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
-                          1.2 MB
-                        </span>
-                      </ContextMenuTrigger>
-                      <ContextMenuContent className="![width:16rem]">
-                        <ContextMenuItem>
-                          {CommandDemoIcon({ name: 'eye' })}
-                          <span>{t('menus.preview')}</span>
-                        </ContextMenuItem>
-                        <ContextMenuItem>
-                          {CommandDemoIcon({ name: 'edit' })}
-                          <span>{t('menus.edit')}</span>
+                          {CommandDemoIcon({ name: 'clipboard' })}
+                          <span>{t('menus.paste')}</span>
+                          <ContextMenuShortcut>⌘V</ContextMenuShortcut>
                         </ContextMenuItem>
                         <ContextMenuSeparator />
                         <ContextMenuItem>
-                          {CommandDemoIcon({ name: 'copy' })}
-                          <span>{t('menus.copyImage')}</span>
-                        </ContextMenuItem>
-                        <ContextMenuItem>
-                          {CommandDemoIcon({ name: 'download' })}
-                          <span>{t('menus.saveLocal')}</span>
-                        </ContextMenuItem>
-                        <ContextMenuSub>
-                          <ContextMenuSubTrigger>
-                            {CommandDemoIcon({ name: 'share' })}
-                            <span>{t('menus.shareTo')}</span>
-                          </ContextMenuSubTrigger>
-                          <ContextMenuSubContent className="![width:12rem]">
-                            <ContextMenuItem>{t('menus.email')}</ContextMenuItem>
-                            <ContextMenuItem>{t('menus.wechat')}</ContextMenuItem>
-                            <ContextMenuItem>QQ</ContextMenuItem>
-                            <ContextMenuItem>{t('menus.weibo')}</ContextMenuItem>
-                          </ContextMenuSubContent>
-                        </ContextMenuSub>
-                        <ContextMenuSeparator />
-                        <ContextMenuItem>
-                          {CommandDemoIcon({ name: 'archive' })}
-                          <span>{t('menus.trash')}</span>
+                          {CommandDemoIcon({ name: 'settings' })}
+                          <span>{t('menus.settings')}</span>
                         </ContextMenuItem>
                       </ContextMenuContent>
                     </ContextMenu>
                   </div>
-                </div>
-              </div>
-            </section>
 
-            <PortalProvider document={portalDocument}>
-              <section className={exampleSectionClass('dialog', activeExample)} id="dialog">
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  Dialog
-                </h2>
-                <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                  <Dialog>
-                    <DialogTrigger asChild>
-                      <Button>{t('menus.openDialog')}</Button>
-                    </DialogTrigger>
-                    <DialogContent headerLayout="aligned" aria-label={t('menus.projectSettings')}>
-                      <DialogHeader>
-                        <DialogTitle>{t('menus.projectSettings')}</DialogTitle>
-                        <DialogDescription>{t('menus.dialogDescription')}</DialogDescription>
-                      </DialogHeader>
-                      <DialogFooter>
-                        <DialogClose asChild>
-                          <Button variant="outline">{t('delete.cancel')}</Button>
-                        </DialogClose>
-                        <DialogClose asChild>
-                          <Button>{t('menus.confirm')}</Button>
-                        </DialogClose>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
-                  {(
-                    [
-                      { tone: 'info', labelKey: 'menus.feedbackInfo' },
-                      { tone: 'danger', labelKey: 'menus.feedbackDanger' },
-                      { tone: 'warning', labelKey: 'menus.feedbackWarning' },
-                    ] as const
-                  ).map(({ tone, labelKey }) => (
-                    <Dialog key={tone}>
+                  <div className="grid gap-[var(--vds-space-4)] [&_.vds-examples__demo-title]:m-0 [&_.vds-examples__demo-title]:text-left">
+                    <h3 className="m-0 mb-[var(--vds-space-4)] text-center text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('menus.fileMenu')}
+                    </h3>
+                    <div className="grid grid-cols-2 gap-[var(--vds-space-4)]">
+                      <ContextMenu>
+                        <ContextMenuTrigger className="grid min-h-[136px] cursor-context-menu justify-items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)] hover:bg-[var(--vds-bg-white-hover)]">
+                          <span className="mb-[var(--vds-space-1)] inline-flex h-[42px] w-[42px] items-center justify-center rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-light-bg-default)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] text-[var(--vds-brand-text-primary)]">
+                            PDF
+                          </span>
+                          <span className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                            document.pdf
+                          </span>
+                          <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                            245 KB
+                          </span>
+                        </ContextMenuTrigger>
+                        <ContextMenuContent className="![width:16rem]">
+                          <ContextMenuItem>
+                            {CommandDemoIcon({ name: 'eye' })}
+                            <span>{t('menus.open')}</span>
+                          </ContextMenuItem>
+                          <ContextMenuItem>
+                            {CommandDemoIcon({ name: 'edit' })}
+                            <span>{t('menus.edit')}</span>
+                          </ContextMenuItem>
+                          <ContextMenuSeparator />
+                          <ContextMenuItem>
+                            {CommandDemoIcon({ name: 'copy' })}
+                            <span>{t('menus.copy')}</span>
+                            <ContextMenuShortcut>⌘C</ContextMenuShortcut>
+                          </ContextMenuItem>
+                          <ContextMenuItem>
+                            {CommandDemoIcon({ name: 'download' })}
+                            <span>{t('menus.download')}</span>
+                          </ContextMenuItem>
+                          <ContextMenuItem>
+                            {CommandDemoIcon({ name: 'share' })}
+                            <span>{t('menus.share')}</span>
+                          </ContextMenuItem>
+                          <ContextMenuSeparator />
+                          <ContextMenuCheckboxItem
+                            indicatorAlign="end"
+                            checked={contextBookmarked}
+                            onCheckedChange={setContextBookmarked}
+                          >
+                            {CommandDemoIcon({ name: 'bookmark' })}
+                            <span>{t('menus.bookmark')}</span>
+                          </ContextMenuCheckboxItem>
+                          <ContextMenuCheckboxItem
+                            checked={contextStarred}
+                            onCheckedChange={setContextStarred}
+                          >
+                            {CommandDemoIcon({ name: 'star' })}
+                            <span>{t('menus.star')}</span>
+                          </ContextMenuCheckboxItem>
+                          <ContextMenuSeparator />
+                          <ContextMenuItem
+                            destructive
+                            className="[&_.vds-examples__command-icon]:text-current [&_.vds-menu__shortcut]:text-current"
+                          >
+                            {CommandDemoIcon({ name: 'trash' })}
+                            <span>{t('delete.confirm')}</span>
+                            <ContextMenuShortcut>⌦</ContextMenuShortcut>
+                          </ContextMenuItem>
+                        </ContextMenuContent>
+                      </ContextMenu>
+
+                      <ContextMenu>
+                        <ContextMenuTrigger className="grid min-h-[136px] cursor-context-menu justify-items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)] hover:bg-[var(--vds-bg-white-hover)]">
+                          <span className="mb-[var(--vds-space-1)] inline-flex h-[42px] w-[42px] items-center justify-center rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-light-bg-default)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] text-[var(--vds-brand-text-primary)]">
+                            IMG
+                          </span>
+                          <span className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                            photo.jpg
+                          </span>
+                          <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                            1.2 MB
+                          </span>
+                        </ContextMenuTrigger>
+                        <ContextMenuContent className="![width:16rem]">
+                          <ContextMenuItem>
+                            {CommandDemoIcon({ name: 'eye' })}
+                            <span>{t('menus.preview')}</span>
+                          </ContextMenuItem>
+                          <ContextMenuItem>
+                            {CommandDemoIcon({ name: 'edit' })}
+                            <span>{t('menus.edit')}</span>
+                          </ContextMenuItem>
+                          <ContextMenuSeparator />
+                          <ContextMenuItem>
+                            {CommandDemoIcon({ name: 'copy' })}
+                            <span>{t('menus.copyImage')}</span>
+                          </ContextMenuItem>
+                          <ContextMenuItem>
+                            {CommandDemoIcon({ name: 'download' })}
+                            <span>{t('menus.saveLocal')}</span>
+                          </ContextMenuItem>
+                          <ContextMenuSub>
+                            <ContextMenuSubTrigger>
+                              {CommandDemoIcon({ name: 'share' })}
+                              <span>{t('menus.shareTo')}</span>
+                            </ContextMenuSubTrigger>
+                            <ContextMenuSubContent className="![width:12rem]">
+                              <ContextMenuItem>{t('menus.email')}</ContextMenuItem>
+                              <ContextMenuItem>{t('menus.wechat')}</ContextMenuItem>
+                              <ContextMenuItem>QQ</ContextMenuItem>
+                              <ContextMenuItem>{t('menus.weibo')}</ContextMenuItem>
+                            </ContextMenuSubContent>
+                          </ContextMenuSub>
+                          <ContextMenuSeparator />
+                          <ContextMenuItem>
+                            {CommandDemoIcon({ name: 'archive' })}
+                            <span>{t('menus.trash')}</span>
+                          </ContextMenuItem>
+                        </ContextMenuContent>
+                      </ContextMenu>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <PortalProvider document={portalDocument}>
+                <section className={exampleSectionClass('dialog', activeExample)} id="dialog">
+                  <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                    Dialog
+                  </h2>
+                  <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
+                    <Dialog>
                       <DialogTrigger asChild>
-                        <Button variant="outline">{t(labelKey)}</Button>
+                        <Button>{t('menus.openDialog')}</Button>
                       </DialogTrigger>
-                      <DialogContent tone={tone} hideCloseButton aria-label={t(labelKey)}>
+                      <DialogContent headerLayout="aligned" aria-label={t('menus.projectSettings')}>
                         <DialogHeader>
-                          <DialogTitle>{t(labelKey)}</DialogTitle>
-                          <DialogDescription>{t('menus.feedbackDescription')}</DialogDescription>
+                          <DialogTitle>{t('menus.projectSettings')}</DialogTitle>
+                          <DialogDescription>{t('menus.dialogDescription')}</DialogDescription>
                         </DialogHeader>
                         <DialogFooter>
                           <DialogClose asChild>
                             <Button variant="outline">{t('delete.cancel')}</Button>
                           </DialogClose>
                           <DialogClose asChild>
-                            <Button variant={tone === 'danger' ? 'danger' : 'primary'}>
-                              {tone === 'danger' ? t('delete.confirm') : t('menus.confirm')}
-                            </Button>
+                            <Button>{t('menus.confirm')}</Button>
                           </DialogClose>
                         </DialogFooter>
                       </DialogContent>
                     </Dialog>
-                  ))}
-                  <Dialog>
-                    <DialogTrigger asChild>
-                      <Button variant="outline">{t('menus.hideClose')}</Button>
-                    </DialogTrigger>
-                    <DialogContent
-                      hideCloseButton
-                      overlayClassName="bg-black/40"
-                      aria-label={t('menus.compatibility')}
-                    >
-                      <DialogHeader>
-                        <DialogTitle>{t('menus.compatibilityTitle')}</DialogTitle>
-                        <DialogDescription>{t('menus.compatibilityDescription')}</DialogDescription>
-                      </DialogHeader>
-                      <DialogFooter>
-                        <DialogClose asChild>
-                          <Button variant="secondary">{t('menus.customClose')}</Button>
-                        </DialogClose>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
+                    {(
+                      [
+                        { tone: 'info', labelKey: 'menus.feedbackInfo' },
+                        { tone: 'danger', labelKey: 'menus.feedbackDanger' },
+                        { tone: 'warning', labelKey: 'menus.feedbackWarning' },
+                      ] as const
+                    ).map(({ tone, labelKey }) => (
+                      <Dialog key={tone}>
+                        <DialogTrigger asChild>
+                          <Button variant="outline">{t(labelKey)}</Button>
+                        </DialogTrigger>
+                        <DialogContent tone={tone} hideCloseButton aria-label={t(labelKey)}>
+                          <DialogHeader>
+                            <DialogTitle>{t(labelKey)}</DialogTitle>
+                            <DialogDescription>{t('menus.feedbackDescription')}</DialogDescription>
+                          </DialogHeader>
+                          <DialogFooter>
+                            <DialogClose asChild>
+                              <Button variant="outline">{t('delete.cancel')}</Button>
+                            </DialogClose>
+                            <DialogClose asChild>
+                              <Button variant={tone === 'danger' ? 'danger' : 'primary'}>
+                                {tone === 'danger' ? t('delete.confirm') : t('menus.confirm')}
+                              </Button>
+                            </DialogClose>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
+                    ))}
+                    <Dialog>
+                      <DialogTrigger asChild>
+                        <Button variant="outline">{t('menus.hideClose')}</Button>
+                      </DialogTrigger>
+                      <DialogContent
+                        hideCloseButton
+                        overlayClassName="bg-black/40"
+                        aria-label={t('menus.compatibility')}
+                      >
+                        <DialogHeader>
+                          <DialogTitle>{t('menus.compatibilityTitle')}</DialogTitle>
+                          <DialogDescription>
+                            {t('menus.compatibilityDescription')}
+                          </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter>
+                          <DialogClose asChild>
+                            <Button variant="secondary">{t('menus.customClose')}</Button>
+                          </DialogClose>
+                        </DialogFooter>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
+                </section>
+              </PortalProvider>
+              <section
+                className={exampleSectionClass('dropdown-menu', activeExample)}
+                id="dropdown-menu"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  DropdownMenu
+                </h2>
+                <div className="flex flex-wrap items-center gap-[var(--vds-space-4)]">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline">{t('menus.openMenu')}</Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="center" className="![width:14rem]">
+                      <DropdownMenuLabel>{t('menus.myAccount')}</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuGroup>
+                        <DropdownMenuItem>
+                          <span>{t('menus.profile')}</span>
+                          <DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem>
+                          <span>{t('disclosure.account')}</span>
+                          <DropdownMenuShortcut>⌘S</DropdownMenuShortcut>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem>
+                          <span>{t('menus.shortcuts')}</span>
+                          <DropdownMenuShortcut>⌘K</DropdownMenuShortcut>
+                        </DropdownMenuItem>
+                      </DropdownMenuGroup>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem>{t('menus.team')}</DropdownMenuItem>
+                      <DropdownMenuItem>{t('menus.invite')}</DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem>
+                        <span>{t('menus.signOut')}</span>
+                        <DropdownMenuShortcut>⇧⌘Q</DropdownMenuShortcut>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button>{t('menus.actions')}</Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="center" className="![width:12rem]">
+                      <DropdownMenuItem>{t('menus.details')}</DropdownMenuItem>
+                      <DropdownMenuItem>{t('menus.edit')}</DropdownMenuItem>
+                      <DropdownMenuItem>{t('menus.copy')}</DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem destructive>{t('delete.confirm')}</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button size="sm" variant="ghost">
+                        ⋮
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="center" className="![width:10rem]">
+                      <DropdownMenuItem>{t('menus.share')}</DropdownMenuItem>
+                      <DropdownMenuItem>{t('menus.bookmark')}</DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem>{t('menus.report')}</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </section>
-            </PortalProvider>
-            <section
-              className={exampleSectionClass('dropdown-menu', activeExample)}
-              id="dropdown-menu"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                DropdownMenu
-              </h2>
-              <div className="flex flex-wrap items-center gap-[var(--vds-space-4)]">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline">{t('menus.openMenu')}</Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="center" className="![width:14rem]">
-                    <DropdownMenuLabel>{t('menus.myAccount')}</DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuGroup>
-                      <DropdownMenuItem>
-                        <span>{t('menus.profile')}</span>
-                        <DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem>
-                        <span>{t('disclosure.account')}</span>
-                        <DropdownMenuShortcut>⌘S</DropdownMenuShortcut>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem>
-                        <span>{t('menus.shortcuts')}</span>
-                        <DropdownMenuShortcut>⌘K</DropdownMenuShortcut>
-                      </DropdownMenuItem>
-                    </DropdownMenuGroup>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem>{t('menus.team')}</DropdownMenuItem>
-                    <DropdownMenuItem>{t('menus.invite')}</DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem>
-                      <span>{t('menus.signOut')}</span>
-                      <DropdownMenuShortcut>⇧⌘Q</DropdownMenuShortcut>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
 
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button>{t('menus.actions')}</Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="center" className="![width:12rem]">
-                    <DropdownMenuItem>{t('menus.details')}</DropdownMenuItem>
-                    <DropdownMenuItem>{t('menus.edit')}</DropdownMenuItem>
-                    <DropdownMenuItem>{t('menus.copy')}</DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem destructive>{t('delete.confirm')}</DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button size="sm" variant="ghost">
-                      ⋮
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="center" className="![width:10rem]">
-                    <DropdownMenuItem>{t('menus.share')}</DropdownMenuItem>
-                    <DropdownMenuItem>{t('menus.bookmark')}</DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem>{t('menus.report')}</DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('hover-card', activeExample)} id="hover-card">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                HoverCard
-              </h2>
-              <div className="grid gap-[var(--vds-space-8)]">
-                <div>
-                  <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('menus.hoverBasic')}
-                  </h3>
-                  <HoverCard>
-                    <HoverCardTrigger asChild>
-                      <Button variant="link">@shadcn</Button>
-                    </HoverCardTrigger>
-                    <HoverCardContent className="w-80 p-[var(--vds-space-4)] block [&_.vds-examples__hover-card-row]:items-start [&_.vds-examples__hover-card-row]:justify-between">
-                      <div className="flex items-center gap-[var(--vds-space-4)]">
-                        <Avatar>
-                          <AvatarImage alt="@shadcn" src="https://github.com/shadcn.png" />
-                          <AvatarFallback>SC</AvatarFallback>
-                        </Avatar>
-                        <div className="grid min-w-0 gap-[var(--vds-space-1)]">
-                          <h4 className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
-                            @shadcn
-                          </h4>
-                          <p className="m-0 mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
-                            The React framework - created and maintained by @vercel.
-                          </p>
-                          <div className="inline-flex min-w-0 items-center gap-[var(--vds-space-1)] pt-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4 [&_.vds-examples__command-icon]:opacity-70">
-                            <CommandDemoIcon name="calendar" />
-                            <span>Joined December 2021</span>
-                          </div>
-                        </div>
-                      </div>
-                    </HoverCardContent>
-                  </HoverCard>
-                </div>
-
-                <div>
-                  <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('menus.profileCard')}
-                  </h3>
-                  <div className="grid justify-items-center gap-[var(--vds-space-4)] text-center">
-                    <p className="m-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
-                      {t('menus.hoverHelp')}
-                    </p>
+              <section className={exampleSectionClass('hover-card', activeExample)} id="hover-card">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  HoverCard
+                </h2>
+                <div className="grid gap-[var(--vds-space-8)]">
+                  <div>
+                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('menus.hoverBasic')}
+                    </h3>
                     <HoverCard>
                       <HoverCardTrigger asChild>
-                        <Avatar className="cursor-pointer">
-                          <AvatarImage alt="Vercel" src="https://github.com/vercel.png" />
-                          <AvatarFallback>VL</AvatarFallback>
-                        </Avatar>
+                        <Button variant="link">@shadcn</Button>
                       </HoverCardTrigger>
-                      <HoverCardContent className="w-80 p-[var(--vds-space-4)] block">
-                        <div className="grid min-w-0 gap-[var(--vds-space-1)]">
-                          <div className="flex items-center gap-[var(--vds-space-4)]">
-                            <Avatar>
-                              <AvatarImage alt="Vercel" src="https://github.com/vercel.png" />
-                              <AvatarFallback>VL</AvatarFallback>
-                            </Avatar>
-                            <div>
-                              <h4 className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
-                                Vercel
-                              </h4>
-                              <p className="m-0 mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
-                                @vercel
-                              </p>
+                      <HoverCardContent className="w-80 p-[var(--vds-space-4)] block [&_.vds-examples__hover-card-row]:items-start [&_.vds-examples__hover-card-row]:justify-between">
+                        <div className="flex items-center gap-[var(--vds-space-4)]">
+                          <Avatar>
+                            <AvatarImage alt="@shadcn" src="https://github.com/shadcn.png" />
+                            <AvatarFallback>SC</AvatarFallback>
+                          </Avatar>
+                          <div className="grid min-w-0 gap-[var(--vds-space-1)]">
+                            <h4 className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
+                              @shadcn
+                            </h4>
+                            <p className="m-0 mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
+                              The React framework - created and maintained by @vercel.
+                            </p>
+                            <div className="inline-flex min-w-0 items-center gap-[var(--vds-space-1)] pt-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4 [&_.vds-examples__command-icon]:opacity-70">
+                              <CommandDemoIcon name="calendar" />
+                              <span>Joined December 2021</span>
                             </div>
-                          </div>
-                          <p className="m-0 mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
-                            Vercel is the platform for frontend developers, providing the speed and
-                            reliability innovators need to create at the moment of inspiration.
-                          </p>
-                          <div className="mt-[var(--vds-space-1)] flex flex-wrap items-center gap-[var(--vds-space-4)] [&_.vds-examples__hover-card-meta-row]:pt-0 [&_.vds-examples__hover-card-meta-row]:text-[length:var(--vds-font-body-lv1)] [&_.vds-examples__hover-card-meta-row]:leading-[var(--vds-lh-body-lv1)]">
-                            <span className="inline-flex min-w-0 items-center gap-[var(--vds-space-1)] pt-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4 [&_.vds-examples__command-icon]:opacity-70">
-                              <CommandDemoIcon name="users" />
-                              2.3k followers
-                            </span>
-                            <span className="inline-flex min-w-0 items-center gap-[var(--vds-space-1)] pt-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4 [&_.vds-examples__command-icon]:opacity-70">
-                              <CommandDemoIcon name="star" />
-                              1.2k stars
-                            </span>
-                          </div>
-                          <div className="inline-flex min-w-0 items-center gap-[var(--vds-space-1)] pt-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4 [&_.vds-examples__command-icon]:opacity-70">
-                            <CommandDemoIcon name="mapPin" />
-                            San Francisco, CA
-                          </div>
-                          <div className="inline-flex min-w-0 items-center gap-[var(--vds-space-1)] pt-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4 [&_.vds-examples__command-icon]:opacity-70">
-                            <CommandDemoIcon name="link" />
-                            <span className="underline underline-offset-2">vercel.com</span>
                           </div>
                         </div>
                       </HoverCardContent>
                     </HoverCard>
                   </div>
-                </div>
-              </div>
-            </section>
 
-            <section className={exampleSectionClass('menubar', activeExample)} id="menubar">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Menubar
-              </h2>
-              <div className="grid gap-[var(--vds-space-8)]">
-                <div>
-                  <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('menus.menubar')}
-                  </h3>
-                  <Menubar>
-                    <MenubarMenu>
-                      <MenubarTrigger>{t('menus.file')}</MenubarTrigger>
-                      <MenubarContent>
-                        <MenubarItem>
-                          {t('menus.new')} <MenubarShortcut>⌘T</MenubarShortcut>
-                        </MenubarItem>
-                        <MenubarItem>
-                          {t('menus.open')} <MenubarShortcut>⌘O</MenubarShortcut>
-                        </MenubarItem>
-                        <MenubarSeparator />
-                        <MenubarItem>{t('menus.save')}</MenubarItem>
-                        <MenubarItem>{t('menus.saveAs')}</MenubarItem>
-                        <MenubarSeparator />
-                        <MenubarItem>{t('menus.quit')}</MenubarItem>
-                      </MenubarContent>
-                    </MenubarMenu>
-                    <MenubarMenu>
-                      <MenubarTrigger>{t('menus.edit')}</MenubarTrigger>
-                      <MenubarContent>
-                        <MenubarItem>
-                          {t('menus.undo')} <MenubarShortcut>⌘Z</MenubarShortcut>
-                        </MenubarItem>
-                        <MenubarItem>
-                          {t('menus.redo')} <MenubarShortcut>⇧⌘Z</MenubarShortcut>
-                        </MenubarItem>
-                        <MenubarSeparator />
-                        <MenubarItem>
-                          {t('menus.cut')} <MenubarShortcut>⌘X</MenubarShortcut>
-                        </MenubarItem>
-                        <MenubarItem>
-                          {t('menus.copy')} <MenubarShortcut>⌘C</MenubarShortcut>
-                        </MenubarItem>
-                        <MenubarItem>
-                          {t('menus.paste')} <MenubarShortcut>⌘V</MenubarShortcut>
-                        </MenubarItem>
-                      </MenubarContent>
-                    </MenubarMenu>
-                    <MenubarMenu>
-                      <MenubarTrigger>{t('menus.view')}</MenubarTrigger>
-                      <MenubarContent>
-                        <MenubarCheckboxItem
-                          checked={showBookmarks}
-                          onCheckedChange={setShowBookmarks}
-                        >
-                          {t('menus.showBookmarks')}
-                        </MenubarCheckboxItem>
-                        <MenubarCheckboxItem checked={showUrls} onCheckedChange={setShowUrls}>
-                          {t('menus.showUrls')}
-                        </MenubarCheckboxItem>
-                        <MenubarSeparator />
-                        <MenubarRadioGroup value={menubarTheme} onValueChange={setMenubarTheme}>
-                          <MenubarLabel>{t('menus.theme')}</MenubarLabel>
-                          <MenubarRadioItem value="light">{t('menus.light')}</MenubarRadioItem>
-                          <MenubarRadioItem value="dark">{t('menus.dark')}</MenubarRadioItem>
-                          <MenubarRadioItem value="auto">{t('menus.system')}</MenubarRadioItem>
-                        </MenubarRadioGroup>
-                      </MenubarContent>
-                    </MenubarMenu>
-                  </Menubar>
-                </div>
-              </div>
-            </section>
-
-            <section
-              className={exampleSectionClass('navigation-menu', activeExample)}
-              id="navigation-menu"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                NavigationMenu
-              </h2>
-              <div className="min-h-80">
-                <NavigationMenu>
-                  <NavigationMenuList>
-                    <NavigationMenuItem>
-                      <NavigationMenuLink href="/" className={navigationMenuTriggerStyle()}>
-                        {t('menus.home')}
-                      </NavigationMenuLink>
-                    </NavigationMenuItem>
-
-                    <NavigationMenuItem>
-                      <NavigationMenuTrigger>
-                        <IconFont className="h-4 w-4 text-base leading-none" type="line-tool-box" />
-                        {t('menus.products')}
-                      </NavigationMenuTrigger>
-                      <NavigationMenuContent>
-                        <div className="grid w-[min(500px,calc(100vw-48px))] grid-cols-[0.75fr_1fr] gap-[var(--vds-space-3)] p-[var(--vds-space-6)]">
-                          <div className="row-span-3">
-                            <NavigationMenuLink asChild>
-                              <a
-                                className="flex h-full min-h-[180px] w-full flex-col justify-end rounded-[var(--vds-radius-3)] bg-[linear-gradient(180deg,var(--vds-bg-white-hover),var(--vds-bg-white-active))] p-[var(--vds-space-6)] text-[var(--vds-text-primary)] no-underline hover:shadow-[var(--vds-shadow-focus)] hover:outline-none focus-visible:shadow-[var(--vds-shadow-focus)] focus-visible:outline-none"
-                                href="/"
-                              >
-                                <IconFont
-                                  className="h-6 w-6 text-2xl leading-none"
-                                  type="line-tool-flash"
-                                />
-                                <div className="mb-[var(--vds-space-2)] mt-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)]">
-                                  DI-FEBase
-                                </div>
-                                <p className="m-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
-                                  {t('menus.template')}
+                  <div>
+                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('menus.profileCard')}
+                    </h3>
+                    <div className="grid justify-items-center gap-[var(--vds-space-4)] text-center">
+                      <p className="m-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
+                        {t('menus.hoverHelp')}
+                      </p>
+                      <HoverCard>
+                        <HoverCardTrigger asChild>
+                          <Avatar className="cursor-pointer">
+                            <AvatarImage alt="Vercel" src="https://github.com/vercel.png" />
+                            <AvatarFallback>VL</AvatarFallback>
+                          </Avatar>
+                        </HoverCardTrigger>
+                        <HoverCardContent className="w-80 p-[var(--vds-space-4)] block">
+                          <div className="grid min-w-0 gap-[var(--vds-space-1)]">
+                            <div className="flex items-center gap-[var(--vds-space-4)]">
+                              <Avatar>
+                                <AvatarImage alt="Vercel" src="https://github.com/vercel.png" />
+                                <AvatarFallback>VL</AvatarFallback>
+                              </Avatar>
+                              <div>
+                                <h4 className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
+                                  Vercel
+                                </h4>
+                                <p className="m-0 mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                                  @vercel
                                 </p>
-                              </a>
-                            </NavigationMenuLink>
+                              </div>
+                            </div>
+                            <p className="m-0 mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
+                              Vercel is the platform for frontend developers, providing the speed
+                              and reliability innovators need to create at the moment of
+                              inspiration.
+                            </p>
+                            <div className="mt-[var(--vds-space-1)] flex flex-wrap items-center gap-[var(--vds-space-4)] [&_.vds-examples__hover-card-meta-row]:pt-0 [&_.vds-examples__hover-card-meta-row]:text-[length:var(--vds-font-body-lv1)] [&_.vds-examples__hover-card-meta-row]:leading-[var(--vds-lh-body-lv1)]">
+                              <span className="inline-flex min-w-0 items-center gap-[var(--vds-space-1)] pt-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4 [&_.vds-examples__command-icon]:opacity-70">
+                                <CommandDemoIcon name="users" />
+                                2.3k followers
+                              </span>
+                              <span className="inline-flex min-w-0 items-center gap-[var(--vds-space-1)] pt-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4 [&_.vds-examples__command-icon]:opacity-70">
+                                <CommandDemoIcon name="star" />
+                                1.2k stars
+                              </span>
+                            </div>
+                            <div className="inline-flex min-w-0 items-center gap-[var(--vds-space-1)] pt-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4 [&_.vds-examples__command-icon]:opacity-70">
+                              <CommandDemoIcon name="mapPin" />
+                              San Francisco, CA
+                            </div>
+                            <div className="inline-flex min-w-0 items-center gap-[var(--vds-space-1)] pt-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4 [&_.vds-examples__command-icon]:opacity-70">
+                              <CommandDemoIcon name="link" />
+                              <span className="underline underline-offset-2">vercel.com</span>
+                            </div>
                           </div>
-                          <NavigationListItem href="/docs" title={t('menus.web')}>
-                            {t('menus.webDescription')}
-                          </NavigationListItem>
-                          <NavigationListItem href="/docs/installation" title={t('menus.mobile')}>
-                            {t('menus.mobileDescription')}
-                          </NavigationListItem>
-                          <NavigationListItem
-                            href="/docs/primitives/typography"
-                            title={t('menus.desktop')}
+                        </HoverCardContent>
+                      </HoverCard>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('menubar', activeExample)} id="menubar">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Menubar
+                </h2>
+                <div className="grid gap-[var(--vds-space-8)]">
+                  <div>
+                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('menus.menubar')}
+                    </h3>
+                    <Menubar>
+                      <MenubarMenu>
+                        <MenubarTrigger>{t('menus.file')}</MenubarTrigger>
+                        <MenubarContent>
+                          <MenubarItem>
+                            {t('menus.new')} <MenubarShortcut>⌘T</MenubarShortcut>
+                          </MenubarItem>
+                          <MenubarItem>
+                            {t('menus.open')} <MenubarShortcut>⌘O</MenubarShortcut>
+                          </MenubarItem>
+                          <MenubarSeparator />
+                          <MenubarItem>{t('menus.save')}</MenubarItem>
+                          <MenubarItem>{t('menus.saveAs')}</MenubarItem>
+                          <MenubarSeparator />
+                          <MenubarItem>{t('menus.quit')}</MenubarItem>
+                        </MenubarContent>
+                      </MenubarMenu>
+                      <MenubarMenu>
+                        <MenubarTrigger>{t('menus.edit')}</MenubarTrigger>
+                        <MenubarContent>
+                          <MenubarItem>
+                            {t('menus.undo')} <MenubarShortcut>⌘Z</MenubarShortcut>
+                          </MenubarItem>
+                          <MenubarItem>
+                            {t('menus.redo')} <MenubarShortcut>⇧⌘Z</MenubarShortcut>
+                          </MenubarItem>
+                          <MenubarSeparator />
+                          <MenubarItem>
+                            {t('menus.cut')} <MenubarShortcut>⌘X</MenubarShortcut>
+                          </MenubarItem>
+                          <MenubarItem>
+                            {t('menus.copy')} <MenubarShortcut>⌘C</MenubarShortcut>
+                          </MenubarItem>
+                          <MenubarItem>
+                            {t('menus.paste')} <MenubarShortcut>⌘V</MenubarShortcut>
+                          </MenubarItem>
+                        </MenubarContent>
+                      </MenubarMenu>
+                      <MenubarMenu>
+                        <MenubarTrigger>{t('menus.view')}</MenubarTrigger>
+                        <MenubarContent>
+                          <MenubarCheckboxItem
+                            checked={showBookmarks}
+                            onCheckedChange={setShowBookmarks}
                           >
-                            {t('menus.desktopDescription')}
-                          </NavigationListItem>
-                        </div>
-                      </NavigationMenuContent>
-                    </NavigationMenuItem>
+                            {t('menus.showBookmarks')}
+                          </MenubarCheckboxItem>
+                          <MenubarCheckboxItem checked={showUrls} onCheckedChange={setShowUrls}>
+                            {t('menus.showUrls')}
+                          </MenubarCheckboxItem>
+                          <MenubarSeparator />
+                          <MenubarRadioGroup value={menubarTheme} onValueChange={setMenubarTheme}>
+                            <MenubarLabel>{t('menus.theme')}</MenubarLabel>
+                            <MenubarRadioItem value="light">{t('menus.light')}</MenubarRadioItem>
+                            <MenubarRadioItem value="dark">{t('menus.dark')}</MenubarRadioItem>
+                            <MenubarRadioItem value="auto">{t('menus.system')}</MenubarRadioItem>
+                          </MenubarRadioGroup>
+                        </MenubarContent>
+                      </MenubarMenu>
+                    </Menubar>
+                  </div>
+                </div>
+              </section>
 
-                    <NavigationMenuItem>
-                      <NavigationMenuLink href="/support" className={navigationMenuTriggerStyle()}>
-                        <IconFont
-                          className="h-4 w-4 text-base leading-none"
-                          type="a-line-status-help"
-                        />
-                        {t('menus.support')}
-                      </NavigationMenuLink>
-                    </NavigationMenuItem>
+              <section
+                className={exampleSectionClass('navigation-menu', activeExample)}
+                id="navigation-menu"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  NavigationMenu
+                </h2>
+                <div className="min-h-80">
+                  <NavigationMenu>
+                    <NavigationMenuList>
+                      <NavigationMenuItem>
+                        <NavigationMenuLink href="/" className={navigationMenuTriggerStyle()}>
+                          {t('menus.home')}
+                        </NavigationMenuLink>
+                      </NavigationMenuItem>
 
-                    <NavigationMenuItem>
-                      <NavigationMenuLink href="/settings" className={navigationMenuTriggerStyle()}>
-                        <IconFont
-                          className="h-4 w-4 text-base leading-none"
-                          type="line-tool-setting"
-                        />
-                        {t('menus.settings')}
-                      </NavigationMenuLink>
-                    </NavigationMenuItem>
-                  </NavigationMenuList>
-                </NavigationMenu>
-              </div>
-            </section>
+                      <NavigationMenuItem>
+                        <NavigationMenuTrigger>
+                          <IconFont
+                            className="h-4 w-4 text-base leading-none"
+                            type="line-tool-box"
+                          />
+                          {t('menus.products')}
+                        </NavigationMenuTrigger>
+                        <NavigationMenuContent>
+                          <div className="grid w-[min(500px,calc(100vw-48px))] grid-cols-[0.75fr_1fr] gap-[var(--vds-space-3)] p-[var(--vds-space-6)]">
+                            <div className="row-span-3">
+                              <NavigationMenuLink asChild>
+                                <a
+                                  className="flex h-full min-h-[180px] w-full flex-col justify-end rounded-[var(--vds-radius-3)] bg-[linear-gradient(180deg,var(--vds-bg-white-hover),var(--vds-bg-white-active))] p-[var(--vds-space-6)] text-[var(--vds-text-primary)] no-underline hover:shadow-[var(--vds-shadow-focus)] hover:outline-none focus-visible:shadow-[var(--vds-shadow-focus)] focus-visible:outline-none"
+                                  href="/"
+                                >
+                                  <IconFont
+                                    className="h-6 w-6 text-2xl leading-none"
+                                    type="line-tool-flash"
+                                  />
+                                  <div className="mb-[var(--vds-space-2)] mt-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)]">
+                                    DI-FEBase
+                                  </div>
+                                  <p className="m-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
+                                    {t('menus.template')}
+                                  </p>
+                                </a>
+                              </NavigationMenuLink>
+                            </div>
+                            <NavigationListItem href="/docs" title={t('menus.web')}>
+                              {t('menus.webDescription')}
+                            </NavigationListItem>
+                            <NavigationListItem href="/docs/installation" title={t('menus.mobile')}>
+                              {t('menus.mobileDescription')}
+                            </NavigationListItem>
+                            <NavigationListItem
+                              href="/docs/primitives/typography"
+                              title={t('menus.desktop')}
+                            >
+                              {t('menus.desktopDescription')}
+                            </NavigationListItem>
+                          </div>
+                        </NavigationMenuContent>
+                      </NavigationMenuItem>
 
-            <section
-              className={exampleSectionClass('navigation-tabs', activeExample)}
-              id="navigation-tabs"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                NavigationTabs
-              </h2>
-              <div className="grid gap-[var(--vds-space-6)]">
-                <NavigationTabs
-                  className="w-full"
-                  trailing={
-                    <IconButton
-                      icon={<IconFont type="line-operation-add" />}
-                      label={t('elements.iconAction')}
-                      variant="ghost"
-                    />
-                  }
-                  defaultIcon={<IconFont type="line-operation-addfile" />}
-                  onClose={closeNavigationTab}
-                  onValueChange={setNavigationTabsValue}
-                  onReorder={reorderNavigationTabs}
-                  overviewIcon={<IconFont type="line-tool-QRcode" />}
-                  tabs={localizedNavigationTabsItems}
-                  value={navigationTabsValue}
-                />
-                <NavigationTabsMenu
-                  tabs={localizedNavigationTabsItems}
-                  value={navigationTabsValue}
-                  onValueChange={setNavigationTabsValue}
-                />
-                <div className="w-[420px] max-w-full">
+                      <NavigationMenuItem>
+                        <NavigationMenuLink
+                          href="/support"
+                          className={navigationMenuTriggerStyle()}
+                        >
+                          <IconFont
+                            className="h-4 w-4 text-base leading-none"
+                            type="a-line-status-help"
+                          />
+                          {t('menus.support')}
+                        </NavigationMenuLink>
+                      </NavigationMenuItem>
+
+                      <NavigationMenuItem>
+                        <NavigationMenuLink
+                          href="/settings"
+                          className={navigationMenuTriggerStyle()}
+                        >
+                          <IconFont
+                            className="h-4 w-4 text-base leading-none"
+                            type="line-tool-setting"
+                          />
+                          {t('menus.settings')}
+                        </NavigationMenuLink>
+                      </NavigationMenuItem>
+                    </NavigationMenuList>
+                  </NavigationMenu>
+                </div>
+              </section>
+
+              <section
+                className={exampleSectionClass('navigation-tabs', activeExample)}
+                id="navigation-tabs"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  NavigationTabs
+                </h2>
+                <div className="grid gap-[var(--vds-space-6)]">
                   <NavigationTabs
-                    appearance="underline"
+                    className="w-full"
+                    trailing={
+                      <IconButton
+                        icon={<IconFont type="line-operation-add" />}
+                        label={t('elements.iconAction')}
+                        variant="ghost"
+                      />
+                    }
                     defaultIcon={<IconFont type="line-operation-addfile" />}
                     onClose={closeNavigationTab}
                     onValueChange={setNavigationTabsValue}
@@ -5027,1117 +5065,1150 @@ export function ComponentsPage({
                     tabs={localizedNavigationTabsItems}
                     value={navigationTabsValue}
                   />
-                </div>
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('popover', activeExample)} id="popover">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Popover
-              </h2>
-              <div className="grid gap-[var(--vds-space-8)]">
-                <div className="grid justify-items-center gap-[var(--vds-space-4)] text-center">
-                  <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('interaction.basic')}
-                  </h3>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button variant="outline">{t('interaction.open')}</Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-80 text-left">
-                      <div className="grid gap-[var(--vds-space-4)]">
-                        <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-none [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[var(--vds-text-secondary)]">
-                          <h4>{t('interaction.dimensions')}</h4>
-                          <p>{t('interaction.dimensionsBody')}</p>
-                        </div>
-                        <div className="grid gap-[var(--vds-space-2)]">
-                          <div className="grid grid-cols-[1fr_2fr] items-center gap-[var(--vds-space-4)]">
-                            <Label htmlFor="popover-width">{t('interaction.width')}</Label>
-                            <Input
-                              id="popover-width"
-                              className="min-w-0"
-                              defaultValue="100%"
-                              size="sm"
-                            />
-                          </div>
-                          <div className="grid grid-cols-[1fr_2fr] items-center gap-[var(--vds-space-4)]">
-                            <Label htmlFor="popover-height">{t('interaction.height')}</Label>
-                            <Input
-                              id="popover-height"
-                              className="min-w-0"
-                              defaultValue="25px"
-                              size="sm"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </PopoverContent>
-                  </Popover>
-                </div>
-
-                <div className="grid justify-items-center gap-[var(--vds-space-4)] text-center">
-                  <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('interaction.settingsPopover')}
-                  </h3>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button variant="outline" icon={<IconFont type="line-tool-setting" />}>
-                        {t('interaction.settings')}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-80 text-left">
-                      <div className="grid gap-[var(--vds-space-4)]">
-                        <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-none [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[var(--vds-text-secondary)]">
-                          <h4>{t('interaction.display')}</h4>
-                          <p>{t('interaction.displayBody')}</p>
-                        </div>
-                        <div className="grid gap-[var(--vds-space-3)]">
-                          <label
-                            className="flex items-center justify-between gap-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)] [&_input[type=checkbox]]:h-4 [&_input[type=checkbox]]:w-4 [&_input[type=checkbox]]:accent-[var(--vds-brand-6)]"
-                            htmlFor="dark-mode"
-                          >
-                            <span>{t('interaction.dark')}</span>
-                            <input id="dark-mode" title={t('interaction.dark')} type="checkbox" />
-                          </label>
-                          <label
-                            className="flex items-center justify-between gap-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)] [&_input[type=checkbox]]:h-4 [&_input[type=checkbox]]:w-4 [&_input[type=checkbox]]:accent-[var(--vds-brand-6)]"
-                            htmlFor="notifications"
-                          >
-                            <span>{t('interaction.notifications')}</span>
-                            <input
-                              defaultChecked
-                              id="notifications"
-                              title={t('interaction.notifications')}
-                              type="checkbox"
-                            />
-                          </label>
-                        </div>
-                      </div>
-                    </PopoverContent>
-                  </Popover>
-                </div>
-
-                <div className="grid justify-items-center gap-[var(--vds-space-4)] text-center">
-                  <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('interaction.controlled')}
-                  </h3>
-                  <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant="outline"
-                        icon={<IconFont type="line-operation-filter-shape" />}
-                      >
-                        {t('interaction.options')}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent trapFocus autoFocus className="w-80 text-left">
-                      <div className="grid gap-[var(--vds-space-4)]">
-                        <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-none [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[var(--vds-text-secondary)]">
-                          <h4>{t('interaction.advanced')}</h4>
-                          <p>{t('interaction.controlledBody')}</p>
-                        </div>
-                        <div className="grid gap-[var(--vds-space-3)]">
-                          <label
-                            className="flex items-center justify-between gap-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)] [&_input[type=checkbox]]:h-4 [&_input[type=checkbox]]:w-4 [&_input[type=checkbox]]:accent-[var(--vds-brand-6)]"
-                            htmlFor="debug-mode"
-                          >
-                            <span>{t('interaction.debug')}</span>
-                            <input id="debug-mode" title={t('interaction.debug')} type="checkbox" />
-                          </label>
-                          <div className="grid grid-cols-[1fr_2fr] items-center gap-[var(--vds-space-4)]">
-                            <Label>{t('interaction.timeout')}</Label>
-                            <Input
-                              className="min-w-0"
-                              defaultValue="5000"
-                              placeholder={t('interaction.milliseconds')}
-                              size="sm"
-                            />
-                          </div>
-                        </div>
-                        <div className="flex justify-end gap-[var(--vds-space-2)]">
-                          <Button size="sm" variant="outline" onClick={() => setPopoverOpen(false)}>
-                            {t('interaction.close')}
-                          </Button>
-                          <Button size="sm" onClick={() => setPopoverOpen(false)}>
-                            {t('interaction.apply')}
-                          </Button>
-                        </div>
-                      </div>
-                    </PopoverContent>
-                  </Popover>
-                </div>
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('resizable', activeExample)} id="resizable">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Resizable
-              </h2>
-              <div className="grid gap-[var(--vds-space-8)]">
-                <div className="relative h-[var(--vds-space-10)]">
-                  <output>{resizeOffset}</output>
-                  <ResizableHandle
-                    aria-label={t('interaction.columns')}
-                    appearance="invisible"
-                    className="!absolute inset-y-0 left-1/2 !h-auto !w-[var(--vds-space-3)]"
-                    onOffsetChange={setResizeOffset}
+                  <NavigationTabsMenu
+                    tabs={localizedNavigationTabsItems}
+                    value={navigationTabsValue}
+                    onValueChange={setNavigationTabsValue}
                   />
-                </div>
-                <div>
-                  <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('interaction.columns')}
-                  </h3>
-                  <div className="h-[300px] overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)]">
-                    <ResizablePanel
-                      animated
-                      leftPanel={
-                        <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-semibold)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)] bg-[var(--vds-bg-white-hover)]">
-                          <span>{t('interaction.leftPanel')}</span>
-                        </div>
-                      }
-                      leftWidth="50%"
-                      rightPanel={
-                        <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-semibold)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)]">
-                          <span>{t('interaction.rightPanel')}</span>
-                        </div>
-                      }
+                  <div className="w-[420px] max-w-full">
+                    <NavigationTabs
+                      appearance="underline"
+                      defaultIcon={<IconFont type="line-operation-addfile" />}
+                      onClose={closeNavigationTab}
+                      onValueChange={setNavigationTabsValue}
+                      onReorder={reorderNavigationTabs}
+                      overviewIcon={<IconFont type="line-tool-QRcode" />}
+                      tabs={localizedNavigationTabsItems}
+                      value={navigationTabsValue}
                     />
                   </div>
                 </div>
+              </section>
 
-                <div>
-                  <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('interaction.fixedSidebar')}
-                  </h3>
-                  <div className="h-[300px] overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)]">
-                    <ResizablePanel
-                      leftPanel={
-                        <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-semibold)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)] bg-[var(--vds-bg-white-hover)] flex-col gap-[var(--vds-space-2)] p-[var(--vds-space-4)] text-center">
-                          <span>{t('interaction.sidebar')}</span>
-                          <div>{t('interaction.initialWidth')}</div>
-                        </div>
-                      }
-                      leftWidth="250px"
-                      rightPanel={
-                        <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-semibold)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)]">
-                          <span>{t('interaction.mainContent')}</span>
-                        </div>
-                      }
-                    />
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <section
-              className={exampleSectionClass('toggle-group', activeExample)}
-              id="toggle-group"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Toggle and ToggleGroup
-              </h2>
-              <div className="grid gap-[var(--vds-space-8)]">
-                <div>
-                  <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('interaction.toggle')}
-                  </h3>
-                  <div className="flex flex-wrap items-center gap-[var(--vds-space-2)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4">
-                    <Toggle
-                      aria-label={t('interaction.italic')}
-                      pressed={togglePressed}
-                      onPressedChange={setTogglePressed}
-                    >
-                      <CommandDemoIcon name="italic" />
-                    </Toggle>
-                    <span className="m-0 mt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
-                      {t(togglePressed ? 'interaction.active' : 'interaction.inactive')}
-                    </span>
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('interaction.styles')}
-                  </h3>
-                  <div className="flex flex-wrap items-center gap-[var(--vds-space-2)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4">
-                    <Toggle aria-label={t('interaction.defaultToggle')} variant="secondary">
-                      <CommandDemoIcon name="bold" />
-                    </Toggle>
-                    <Toggle aria-label={t('interaction.outlineToggle')} variant="outline">
-                      <CommandDemoIcon name="italic" />
-                    </Toggle>
-                    <Toggle aria-label={t('interaction.smallToggle')} size="sm">
-                      <CommandDemoIcon name="underline" />
-                    </Toggle>
-                    <Toggle aria-label={t('interaction.largeToggle')} size="lg">
-                      <CommandDemoIcon name="type" />
-                    </Toggle>
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('interaction.formatting')}
-                  </h3>
-                  <ToggleGroup
-                    type="multiple"
-                    value={textFormatting}
-                    onValueChange={(value) =>
-                      setTextFormatting(Array.isArray(value) ? value : [value])
-                    }
-                  >
-                    <ToggleGroupItem aria-label={t('interaction.bold')} value="bold">
-                      <CommandDemoIcon name="bold" />
-                    </ToggleGroupItem>
-                    <ToggleGroupItem aria-label={t('interaction.italic')} value="italic">
-                      <CommandDemoIcon name="italic" />
-                    </ToggleGroupItem>
-                    <ToggleGroupItem aria-label={t('interaction.underline')} value="underline">
-                      <CommandDemoIcon name="underline" />
-                    </ToggleGroupItem>
-                  </ToggleGroup>
-                  <p className="m-0 mt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
-                    {t('interaction.selected', {
-                      value: textFormatting.join(', ') || t('interaction.none'),
-                    })}
-                  </p>
-                </div>
-
-                <div>
-                  <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('interaction.alignment')}
-                  </h3>
-                  <ToggleGroup
-                    type="single"
-                    value={alignment}
-                    onValueChange={(value) =>
-                      setAlignment(Array.isArray(value) ? (value[0] ?? '') : value)
-                    }
-                  >
-                    <ToggleGroupItem aria-label={t('interaction.left')} value="left">
-                      <CommandDemoIcon name="alignLeft" />
-                    </ToggleGroupItem>
-                    <ToggleGroupItem aria-label={t('interaction.center')} value="center">
-                      <CommandDemoIcon name="alignCenter" />
-                    </ToggleGroupItem>
-                    <ToggleGroupItem aria-label={t('interaction.right')} value="right">
-                      <CommandDemoIcon name="alignRight" />
-                    </ToggleGroupItem>
-                    <ToggleGroupItem aria-label={t('interaction.justify')} value="justify">
-                      <CommandDemoIcon name="alignJustify" />
-                    </ToggleGroupItem>
-                  </ToggleGroup>
-                  <p className="m-0 mt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
-                    {t('interaction.currentAlignment', {
-                      value: alignment || t('interaction.none'),
-                    })}
-                  </p>
-                </div>
-
-                <div>
-                  <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                    {t('interaction.disabled')}
-                  </h3>
-                  <div className="flex flex-wrap items-center gap-[var(--vds-space-2)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4">
-                    <Toggle aria-label={t('interaction.disabledToggle')} disabled>
-                      <CommandDemoIcon name="bold" />
-                    </Toggle>
-                    <Toggle aria-label={t('interaction.disabledPressed')} disabled pressed>
-                      <CommandDemoIcon name="italic" />
-                    </Toggle>
-                    <span className="m-0 mt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)] text-[var(--vds-text-tertiary)]">
-                      {t('interaction.disabledBody')}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('tooltip', activeExample)} id="tooltip">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Tooltip
-              </h2>
-              <TooltipProvider>
-                <div className="flex flex-wrap items-center gap-[var(--vds-space-4)] [&_.vds-tooltip__content_p]:m-0 [&_.iconfont]:text-base [&_.iconfont]:leading-none">
-                  <Tooltip consumeEscape={false}>
-                    <TooltipTrigger asChild>
-                      <Button variant="outline">{t('interaction.hover')}</Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <p>{t('interaction.tooltip')}</p>
-                    </TooltipContent>
-                  </Tooltip>
-
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button>{t('interaction.primary')}</Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <p>{t('interaction.primaryHelp')}</p>
-                    </TooltipContent>
-                  </Tooltip>
-
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button variant="destructive">{t('delete.confirm')}</Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <p>{t('interaction.irreversible')}</p>
-                    </TooltipContent>
-                  </Tooltip>
-
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button aria-label={t('interaction.copy')} size="sm" variant="ghost">
-                        <IconFont type="line-tool-appendix" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <p>{t('interaction.copy')}</p>
-                    </TooltipContent>
-                  </Tooltip>
-
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <div
-                        tabIndex={0}
-                        className="inline-block cursor-help text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)] underline decoration-dotted underline-offset-[3px]"
-                      >
-                        {t('interaction.help')}
-                      </div>
-                    </TooltipTrigger>
-                    <TooltipContent className="max-w-xs">
-                      <p>{t('interaction.helpBody')}</p>
-                    </TooltipContent>
-                  </Tooltip>
-                </div>
-              </TooltipProvider>
-            </section>
-
-            <section className={exampleSectionClass('toast', activeExample)} id="toast">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Toast
-              </h2>
-              <ToastProvider>
-                <ToastExampleControls />
-                <Toaster closeLabel={t('interaction.closeToast')} placement="top-right" />
-              </ToastProvider>
-            </section>
-
-            <section
-              className={exampleSectionClass('sheet-drawer', activeExample)}
-              id="sheet-drawer"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Sheet and Drawer
-              </h2>
-              <SheetDrawerExample />
-            </section>
-
-            <section className={exampleSectionClass('button', activeExample)} id="button">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Button
-              </h2>
-              <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                <Button size="content" variant="outline">
-                  <span>
-                    {t('elements.content')}
-                    <br />
-                    {t('elements.multiline')}
-                  </span>
-                </Button>
-                <Button className="min-h-24 min-w-48 flex-col" size="content" variant="dropzone">
-                  <span>{t('elements.dropzone')}</span>
-                  <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
-                    {t('elements.dropHelp')}
-                  </span>
-                </Button>
-                <Button size="standard">{t('elements.standard')}</Button>
-                <Button>{t('elements.default')}</Button>
-                <Button disabled>{t('elements.defaultDisabled')}</Button>
-                <Button variant="secondary">{t('elements.secondary')}</Button>
-                <Button disabled variant="secondary">
-                  {t('elements.secondaryDisabled')}
-                </Button>
-                <Button variant="tertiary">{t('elements.tertiary')}</Button>
-                <Button disabled variant="tertiary">
-                  {t('elements.tertiaryDisabled')}
-                </Button>
-                <Button variant="destructive">{t('elements.destructive')}</Button>
-                <Button disabled variant="destructive">
-                  {t('elements.destructiveDisabled')}
-                </Button>
-                <Button variant="outline">{t('elements.outline')}</Button>
-                <Button disabled variant="outline">
-                  {t('elements.outlineDisabled')}
-                </Button>
-                <Button variant="ghost">{t('elements.ghost')}</Button>
-                <Button disabled variant="ghost">
-                  {t('elements.ghostDisabled')}
-                </Button>
-                <Button variant="warning">{t('elements.warning')}</Button>
-                <Button disabled variant="warning">
-                  {t('elements.warningDisabled')}
-                </Button>
-              </div>
-              <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                <Button size="md">{t('elements.medium')}</Button>
-                <Button size="sm">{t('elements.small')}</Button>
-                <Button size="xs">{t('elements.extraSmall')}</Button>
-                <Button size="lg">{t('elements.large')}</Button>
-                <Button aria-label={t('elements.refresh')} icon={refreshIcon} variant="icon" />
-                <Button aria-label={t('elements.add')} icon={refreshIcon} variant="ghostIcon" />
-                <Button
-                  aria-label={t('elements.smallGhost')}
-                  icon={refreshIcon}
-                  size="sm"
-                  variant="ghostIcon"
-                />
-              </div>
-              <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                <Button loading>{t('elements.loading')}</Button>
-                <Button className="max-w-[220px]">{t('elements.long')}</Button>
-                <NavigationButton
-                  className="w-[var(--vds-project-selector-width)]"
-                  label={t('elements.long')}
-                />
-                <NavigationButton disabled label={t('elements.ghostDisabled')} />
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('icon-button', activeExample)} id="icon-button">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                IconButton
-              </h2>
-              <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                <IconButton
-                  icon={<IconFont type="line-operation-add" />}
-                  label={t('elements.iconAction')}
-                  size="mini"
-                  variant="tertiary"
-                />
-                <IconButton
-                  icon={refreshIcon}
-                  label={t('elements.refresh')}
-                  size="xs"
-                  variant="ghost"
-                />
-                <IconButton
-                  icon={refreshIcon}
-                  label={t('elements.refresh')}
-                  size="sm"
-                  variant="ghost"
-                />
-                <IconButton icon={refreshIcon} label={t('elements.refresh')} />
-                <IconButton
-                  icon={refreshIcon}
-                  label={t('elements.refresh')}
-                  size="lg"
-                  variant="secondary"
-                />
-                <IconButton disabled icon={refreshIcon} label={t('elements.refresh')} />
-                <IconButton
-                  icon={<IconFont type="line-operation-add" />}
-                  label={t('elements.iconAction')}
-                  size="lg"
-                  variant="ghost"
-                />
-                <IconButton
-                  aria-pressed
-                  icon={<IconFont type="line-operation-add" />}
-                  label={t('elements.iconSelected')}
-                  size="lg"
-                  variant="ghost"
-                />
-                <IconButton
-                  loading
-                  icon={refreshIcon}
-                  label={t('elements.iconLoading')}
-                  size="lg"
-                  variant="ghost"
-                />
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('input', activeExample)} id="input">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Input
-              </h2>
-              <div className="grid gap-[var(--vds-space-3)]">
-                <Input
-                  size="standard"
-                  label={t('elements.standardInput')}
-                  placeholder={t('elements.designControl')}
-                />
-                <Input label={t('elements.input')} placeholder={t('elements.namePlaceholder')} />
-                <Input defaultValue="已填写内容" label={t('elements.filled')} />
-                <PasswordInput
-                  label={t('elements.password')}
-                  placeholder={t('elements.passwordPlaceholder')}
-                />
-                <Input
-                  disabled
-                  label={t('elements.disabledInput')}
-                  placeholder={t('elements.readonly')}
-                />
-                <Input
-                  error={t('elements.invalidName')}
-                  label={t('elements.errorState')}
-                  placeholder={t('elements.namePlaceholder')}
-                />
-                <SearchBox placeholder={t('elements.searchPlaceholder')} />
-                <SearchBox
-                  placeholder={t('elements.searchPlaceholder')}
-                  trailing={
-                    <IconButton
-                      icon={refreshIcon}
-                      label={t('elements.refresh')}
-                      size="xs"
-                      variant="ghost"
-                    />
-                  }
-                />
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('badge', activeExample)} id="badge">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Badge
-              </h2>
-              <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                <Badge>{t('elements.badgeDefault')}</Badge>
-                <Badge variant="secondary">{t('elements.badgeSecondary')}</Badge>
-                <Badge variant="outline">{t('elements.badgeOutline')}</Badge>
-                <Badge variant="destructive">{t('elements.important')}</Badge>
-                <Badge tone="brand">{t('elements.brand')}</Badge>
-                <Badge tone="success">{t('elements.success')}</Badge>
-                <Badge tone="warning">{t('elements.caution')}</Badge>
-                <Badge tone="danger">{t('elements.error')}</Badge>
-                <BadgeDot role="img" aria-label={t('elements.error')} />
-                <BadgeDot tone="neutral" role="img" aria-label={t('elements.badgeDefault')} />
-              </div>
-              <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                <Badge size="sm">{t('elements.smallSize')}</Badge>
-                <Badge className="max-w-[220px]" tone="brand">
-                  {t('elements.longTag')}
-                </Badge>
-                {badgeVisible ? (
-                  <Badge variant="outline" onRemove={() => setBadgeVisible(false)}>
-                    {t('elements.removable')}
-                  </Badge>
-                ) : (
-                  <Button size="sm" variant="secondary" onClick={() => setBadgeVisible(true)}>
-                    {t('elements.restore')}
-                  </Button>
-                )}
-              </div>
-            </section>
-
-            <section
-              className={exampleSectionClass('tag', activeExample)}
-              data-registry-family="Tag classes"
-              id="tag"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Tag
-              </h2>
-              <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                <Tag>{t('elements.badgeDefault')}</Tag>
-                <Tag variant="secondary">{t('elements.badgeSecondary')}</Tag>
-                <Tag variant="outline">{t('elements.badgeOutline')}</Tag>
-                <Tag variant="destructive">{t('elements.important')}</Tag>
-                <Tag tone="brand">{t('elements.brand')}</Tag>
-                <Tag tone="success">{t('elements.success')}</Tag>
-                <Tag tone="warning">{t('elements.caution')}</Tag>
-                <Tag tone="danger">{t('elements.error')}</Tag>
-              </div>
-              <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                {tagVisible ? (
-                  <Tag onClose={() => setTagVisible(false)}>{t('elements.tagOne')}</Tag>
-                ) : (
-                  <Button size="sm" variant="secondary" onClick={() => setTagVisible(true)}>
-                    {t('elements.restore')}
-                  </Button>
-                )}
-                <Tag size="small">{t('elements.smallSize')}</Tag>
-                <Tag size="small" tone="success" onClose={() => setTagVisible(false)}>
-                  {t('elements.smallSize')}
-                </Tag>
-                <Tag className="max-w-[180px]">{t('elements.truncated')}</Tag>
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('page', activeExample)} id="page">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                {t('page.name')}
-              </h2>
-              <Page width="reading">
-                <PageHeader
-                  title={t('page.title')}
-                  description={t('page.description')}
-                  actions={
-                    <Button size="standard" disabled>
-                      {t('page.save')}
-                    </Button>
-                  }
-                />
-                <PageBody>
-                  <PageSection title={t('page.section')} description={t('page.hint')}>
-                    <Card>
-                      <Input
-                        label={t('page.name')}
-                        placeholder={t('page.placeholder')}
-                        size="standard"
-                      />
-                    </Card>
-                  </PageSection>
-                </PageBody>
-              </Page>
-            </section>
-
-            <section className={exampleSectionClass('card', activeExample)} id="card">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Card
-              </h2>
-              <div className="grid gap-[var(--vds-space-3)]">
-                <Card padding="sm">
-                  <div>
-                    <strong>Bordered</strong>
-                  </div>
-                  <div>{t('elements.container')}</div>
-                </Card>
-                <Card padding="md" variant="flat">
-                  <div>
-                    <strong>Flat</strong>
-                  </div>
-                  <div>{t('elements.muted')}</div>
-                </Card>
-                <Card padding="lg" variant="elevated">
-                  <CardHeader>
-                    <CardTitle>Elevated</CardTitle>
-                    <CardDescription>CardHeader / Title / Description</CardDescription>
-                  </CardHeader>
-                  <CardContent>{t('elements.elevatedBody')}</CardContent>
-                  <CardFooter>
-                    <Button size="sm" variant="secondary">
-                      {t('elements.details')}
-                    </Button>
-                  </CardFooter>
-                </Card>
-                <Card
-                  aria-label={t('elements.designContainer')}
-                  className="grid gap-[var(--vds-space-3)] [--vds-card-radius:var(--vds-radius-6)]"
-                  padding="md"
-                >
-                  <CardTitle>{t('elements.designContainerTitle')}</CardTitle>
-                  <CardContent>{t('elements.designContainerBody')}</CardContent>
-                </Card>
-              </div>
-            </section>
-
-            <section
-              className={exampleSectionClass('floating-toolbar', activeExample)}
-              id="floating-toolbar"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                FloatingToolbar
-              </h2>
-              <div className="grid min-h-32 place-items-center bg-[var(--vds-surface-muted)] p-[var(--vds-space-4)]">
-                <FloatingToolbar
-                  moveHandle="surface"
-                  style={{
-                    transform: `translate(${floatingToolbarOffset.x}px, ${floatingToolbarOffset.y}px)`,
-                  }}
-                  onMove={(delta) =>
-                    setFloatingToolbarOffset((previous) => ({
-                      x: previous.x + delta.x,
-                      y: previous.y + delta.y,
-                    }))
-                  }
-                  actions={
-                    <>
-                      <Button size="sm" variant="ghost">
-                        {t('elements.interpret')}
-                      </Button>
-                      <Button size="sm" variant="ghost">
-                        {t('elements.translate')}
-                      </Button>
-                      <Button size="sm" variant="ghost">
-                        {t('elements.addToChat')}
-                      </Button>
-                    </>
-                  }
-                  label={t('elements.selectionActions')}
-                />
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('divider', activeExample)} id="divider">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Divider
-              </h2>
-              <div className="grid gap-[var(--vds-space-3)]">
-                <span>{t('elements.above')}</span>
-                <Divider />
-                <span>{t('elements.below')}</span>
-                <Separator />
-                <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                  <span>{t('elements.left')}</span>
-                  <Divider orientation="vertical" />
-                  <span>{t('elements.right')}</span>
-                </div>
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('switch', activeExample)} id="switch">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Switch
-              </h2>
-              <div className="grid gap-[var(--vds-space-4)]">
-                <div className="flex items-center gap-[var(--vds-space-2)]">
-                  <Switch id="airplane-mode1" />
-                  <Label htmlFor="airplane-mode1">{t('elements.airplane')}</Label>
-                </div>
-
-                <div className="flex items-center gap-[var(--vds-space-2)]">
-                  <Switch defaultChecked id="notifications1" />
-                  <Label htmlFor="notifications1">{t('elements.push')}</Label>
-                </div>
-
-                <div className="flex items-center gap-[var(--vds-space-2)]">
-                  <Switch defaultChecked id="text-switch1" variant="text" />
-                  <Label htmlFor="text-switch1">{t('elements.textSwitch')}</Label>
-                </div>
-
-                <div className="flex items-center gap-[var(--vds-space-2)]">
-                  <Switch id="icon-switch1" variant="icon" />
-                  <Label htmlFor="icon-switch1">{t('elements.iconSwitch')}</Label>
-                </div>
-
-                <div className="flex items-center gap-[var(--vds-space-2)]">
-                  <Switch disabled id="disabled-switch1" />
-                  <Label htmlFor="disabled-switch1">{t('elements.disabledSwitch')}</Label>
-                </div>
-
-                <div className="flex items-center gap-[var(--vds-space-2)]">
-                  <Switch defaultChecked disabled id="disabled-checked1" />
-                  <Label htmlFor="disabled-checked1">{t('elements.disabledChecked')}</Label>
-                </div>
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('checkbox', activeExample)} id="checkbox">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Checkbox
-              </h2>
-              <div className="grid gap-[var(--vds-space-4)]">
-                <div className="flex items-center gap-[var(--vds-space-2)]">
-                  <Checkbox id="terms1" />
-                  <Label htmlFor="terms1">{t('elements.terms')}</Label>
-                </div>
-
-                <div className="flex items-center gap-[var(--vds-space-2)]">
-                  <Checkbox defaultChecked id="marketing1" />
-                  <Label htmlFor="marketing1">{t('elements.marketing')}</Label>
-                </div>
-
-                <div className="flex items-center gap-[var(--vds-space-2)]">
-                  <Checkbox disabled id="disabled1" />
-                  <Label disabled htmlFor="disabled1">
-                    {t('elements.disabledOption')}
-                  </Label>
-                </div>
-                <Checkbox align="first-line" checked="mixed" label="部分子项已选" />
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('radio', activeExample)} id="radio">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Radio
-              </h2>
-              <div className="grid gap-[var(--vds-space-3)]">
-                <Radio
-                  checked={false}
-                  label={t('elements.compact')}
-                  onCheckedChange={() => undefined}
-                />
-                <Radio
-                  checked
-                  label={t('elements.comfortable')}
-                  onCheckedChange={() => undefined}
-                />
-                <Radio
-                  align="first-line"
-                  checked
-                  label={t('elements.longRadio')}
-                  onCheckedChange={() => undefined}
-                />
-                <Radio
-                  checked={false}
-                  disabled
-                  label={t('elements.unselectedDisabled')}
-                  onCheckedChange={() => undefined}
-                />
-                <Radio
-                  checked
-                  disabled
-                  label={t('elements.selectedDisabled')}
-                  onCheckedChange={() => undefined}
-                />
-                <RadioGroup
-                  aria-label={t('elements.mode')}
-                  defaultValue="manual"
-                  name="example-mode"
-                  orientation="horizontal"
-                >
-                  <Radio label={t('elements.manual')} value="manual" />
-                  <Radio label={t('elements.auto')} value="auto" />
-                  <Radio disabled label={t('disclosure.disabled')} value="disabled" />
-                </RadioGroup>
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('textarea', activeExample)} id="textarea">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Textarea
-              </h2>
-              <div className="grid max-w-md gap-[var(--vds-space-6)]">
-                <div>
-                  <h4 className="m-0 mb-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
-                    {t('elements.textarea')}
-                  </h4>
-                  <Textarea placeholder={t('elements.messagePlaceholder')} />
-                </div>
-
-                <div className="grid gap-[var(--vds-space-2)]">
-                  <Label htmlFor="message1">{t('elements.feedback')}</Label>
-                  <Textarea
-                    className="min-h-20"
-                    id="message1"
-                    placeholder={t('elements.feedbackPlaceholder')}
-                  />
-                </div>
-
-                <div className="grid gap-[var(--vds-space-2)]">
-                  <Label htmlFor="bio1">{t('elements.bio')}</Label>
-                  <Textarea
-                    className="min-h-[120px]"
-                    defaultValue="我是一名前端开发者，热爱创建用户友好的界面和体验。专注于 React、TypeScript 和现代前端技术栈。"
-                    id="bio1"
-                    placeholder={t('elements.bioPlaceholder')}
-                  />
-                </div>
-
-                <div className="grid gap-[var(--vds-space-2)]">
-                  <Label htmlFor="disabled1">{t('elements.disabledState')}</Label>
-                  <Textarea
-                    defaultValue="这是一个禁用状态的文本框示例。"
-                    disabled
-                    id="disabled1"
-                    placeholder={t('elements.disabledPlaceholder')}
-                  />
-                </div>
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('select', activeExample)} id="select">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Select
-              </h2>
-              <div className="grid max-w-sm gap-[var(--vds-space-6)]">
-                <div>
-                  <Select size="standard" label={t('elements.standardSelect')} defaultValue="first">
-                    <option value="first">{t('elements.firstOption')}</option>
-                    <option value="second">{t('elements.secondOption')}</option>
-                  </Select>
-                  <h4 className="m-0 mb-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
-                    {t('elements.select')}
-                  </h4>
-                  <Select>
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder={t('elements.themePlaceholder')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="light">{t('elements.light')}</SelectItem>
-                      <SelectItem value="dark">{t('elements.dark')}</SelectItem>
-                      <SelectItem value="system">{t('elements.system')}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="grid gap-[var(--vds-space-2)]">
-                  <Label htmlFor="framework1">{t('elements.framework')}</Label>
-                  <Select>
-                    <SelectTrigger id="framework1">
-                      <SelectValue placeholder={t('elements.frameworkPlaceholder')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="react">React</SelectItem>
-                      <SelectItem value="vue">Vue.js</SelectItem>
-                      <SelectItem value="angular">Angular</SelectItem>
-                      <SelectItem value="svelte">Svelte</SelectItem>
-                      <SelectItem value="nextjs">Next.js</SelectItem>
-                      <SelectItem value="nuxtjs">Nuxt.js</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="grid gap-[var(--vds-space-2)]">
-                  <Label htmlFor="language1">{t('elements.language')}</Label>
-                  <Select defaultValue="typescript">
-                    <SelectTrigger id="language1">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="javascript">JavaScript</SelectItem>
-                      <SelectItem value="typescript">TypeScript</SelectItem>
-                      <SelectItem value="python">Python</SelectItem>
-                      <SelectItem value="java">Java</SelectItem>
-                      <SelectItem value="go">Go</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('loading', activeExample)} id="loading">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Loading
-              </h2>
-              <LoadingFallback className="py-[var(--vds-space-4)]" />
-              <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                <Spinner size="sm" />
-                <Spinner />
-                <Spinner size="lg" />
-                <Spinner imageSrc={aiThinking} size="sm" />
-              </div>
-              <div className="grid gap-[var(--vds-space-3)]">
-                <Skeleton width="80%" />
-                <Skeleton height={24} />
-                <Skeleton height={48} width="60%" />
-              </div>
-            </section>
-
-            <section className={exampleSectionClass('theme', activeExample)} id="theme">
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Theme
-              </h2>
-              <div className="grid gap-[var(--vds-space-4)]">
-                <div
-                  className="grid gap-[var(--vds-space-5)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-5)] text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-1-center)]"
-                  data-theme={themePreview}
-                >
-                  <div className="grid gap-[var(--vds-space-2)]">
-                    <Badge variant="brand">
-                      {t(themePreview === 'dark' ? 'theme.dark' : 'theme.light')}
-                    </Badge>
-                    <h3 className="m-0 text-[length:var(--vds-font-title)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-title)] text-[var(--vds-text-primary)]">
-                      {t('theme.title')}
+              <section className={exampleSectionClass('popover', activeExample)} id="popover">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Popover
+                </h2>
+                <div className="grid gap-[var(--vds-space-8)]">
+                  <div className="grid justify-items-center gap-[var(--vds-space-4)] text-center">
+                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('interaction.basic')}
                     </h3>
-                    <p className="m-0 max-w-2xl text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
-                      {t('theme.description')}
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline">{t('interaction.open')}</Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-80 text-left">
+                        <div className="grid gap-[var(--vds-space-4)]">
+                          <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-none [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[var(--vds-text-secondary)]">
+                            <h4>{t('interaction.dimensions')}</h4>
+                            <p>{t('interaction.dimensionsBody')}</p>
+                          </div>
+                          <div className="grid gap-[var(--vds-space-2)]">
+                            <div className="grid grid-cols-[1fr_2fr] items-center gap-[var(--vds-space-4)]">
+                              <Label htmlFor="popover-width">{t('interaction.width')}</Label>
+                              <Input
+                                id="popover-width"
+                                className="min-w-0"
+                                defaultValue="100%"
+                                size="sm"
+                              />
+                            </div>
+                            <div className="grid grid-cols-[1fr_2fr] items-center gap-[var(--vds-space-4)]">
+                              <Label htmlFor="popover-height">{t('interaction.height')}</Label>
+                              <Input
+                                id="popover-height"
+                                className="min-w-0"
+                                defaultValue="25px"
+                                size="sm"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+
+                  <div className="grid justify-items-center gap-[var(--vds-space-4)] text-center">
+                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('interaction.settingsPopover')}
+                    </h3>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" icon={<IconFont type="line-tool-setting" />}>
+                          {t('interaction.settings')}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-80 text-left">
+                        <div className="grid gap-[var(--vds-space-4)]">
+                          <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-none [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[var(--vds-text-secondary)]">
+                            <h4>{t('interaction.display')}</h4>
+                            <p>{t('interaction.displayBody')}</p>
+                          </div>
+                          <div className="grid gap-[var(--vds-space-3)]">
+                            <label
+                              className="flex items-center justify-between gap-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)] [&_input[type=checkbox]]:h-4 [&_input[type=checkbox]]:w-4 [&_input[type=checkbox]]:accent-[var(--vds-brand-6)]"
+                              htmlFor="dark-mode"
+                            >
+                              <span>{t('interaction.dark')}</span>
+                              <input id="dark-mode" title={t('interaction.dark')} type="checkbox" />
+                            </label>
+                            <label
+                              className="flex items-center justify-between gap-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)] [&_input[type=checkbox]]:h-4 [&_input[type=checkbox]]:w-4 [&_input[type=checkbox]]:accent-[var(--vds-brand-6)]"
+                              htmlFor="notifications"
+                            >
+                              <span>{t('interaction.notifications')}</span>
+                              <input
+                                defaultChecked
+                                id="notifications"
+                                title={t('interaction.notifications')}
+                                type="checkbox"
+                              />
+                            </label>
+                          </div>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+
+                  <div className="grid justify-items-center gap-[var(--vds-space-4)] text-center">
+                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('interaction.controlled')}
+                    </h3>
+                    <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          icon={<IconFont type="line-operation-filter-shape" />}
+                        >
+                          {t('interaction.options')}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent trapFocus autoFocus className="w-80 text-left">
+                        <div className="grid gap-[var(--vds-space-4)]">
+                          <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-none [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[var(--vds-text-secondary)]">
+                            <h4>{t('interaction.advanced')}</h4>
+                            <p>{t('interaction.controlledBody')}</p>
+                          </div>
+                          <div className="grid gap-[var(--vds-space-3)]">
+                            <label
+                              className="flex items-center justify-between gap-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)] [&_input[type=checkbox]]:h-4 [&_input[type=checkbox]]:w-4 [&_input[type=checkbox]]:accent-[var(--vds-brand-6)]"
+                              htmlFor="debug-mode"
+                            >
+                              <span>{t('interaction.debug')}</span>
+                              <input
+                                id="debug-mode"
+                                title={t('interaction.debug')}
+                                type="checkbox"
+                              />
+                            </label>
+                            <div className="grid grid-cols-[1fr_2fr] items-center gap-[var(--vds-space-4)]">
+                              <Label>{t('interaction.timeout')}</Label>
+                              <Input
+                                className="min-w-0"
+                                defaultValue="5000"
+                                placeholder={t('interaction.milliseconds')}
+                                size="sm"
+                              />
+                            </div>
+                          </div>
+                          <div className="flex justify-end gap-[var(--vds-space-2)]">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setPopoverOpen(false)}
+                            >
+                              {t('interaction.close')}
+                            </Button>
+                            <Button size="sm" onClick={() => setPopoverOpen(false)}>
+                              {t('interaction.apply')}
+                            </Button>
+                          </div>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('resizable', activeExample)} id="resizable">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Resizable
+                </h2>
+                <div className="grid gap-[var(--vds-space-8)]">
+                  <div className="relative h-[var(--vds-space-10)]">
+                    <output>{resizeOffset}</output>
+                    <ResizableHandle
+                      aria-label={t('interaction.columns')}
+                      appearance="invisible"
+                      className="!absolute inset-y-0 left-1/2 !h-auto !w-[var(--vds-space-3)]"
+                      onOffsetChange={setResizeOffset}
+                    />
+                  </div>
+                  <div>
+                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('interaction.columns')}
+                    </h3>
+                    <div className="h-[300px] overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)]">
+                      <ResizablePanel
+                        animated
+                        leftPanel={
+                          <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-semibold)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)] bg-[var(--vds-bg-white-hover)]">
+                            <span>{t('interaction.leftPanel')}</span>
+                          </div>
+                        }
+                        leftWidth="50%"
+                        rightPanel={
+                          <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-semibold)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)]">
+                            <span>{t('interaction.rightPanel')}</span>
+                          </div>
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('interaction.fixedSidebar')}
+                    </h3>
+                    <div className="h-[300px] overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)]">
+                      <ResizablePanel
+                        leftPanel={
+                          <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-semibold)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)] bg-[var(--vds-bg-white-hover)] flex-col gap-[var(--vds-space-2)] p-[var(--vds-space-4)] text-center">
+                            <span>{t('interaction.sidebar')}</span>
+                            <div>{t('interaction.initialWidth')}</div>
+                          </div>
+                        }
+                        leftWidth="250px"
+                        rightPanel={
+                          <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-semibold)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)]">
+                            <span>{t('interaction.mainContent')}</span>
+                          </div>
+                        }
+                      />
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section
+                className={exampleSectionClass('toggle-group', activeExample)}
+                id="toggle-group"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Toggle and ToggleGroup
+                </h2>
+                <div className="grid gap-[var(--vds-space-8)]">
+                  <div>
+                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('interaction.toggle')}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-[var(--vds-space-2)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4">
+                      <Toggle
+                        aria-label={t('interaction.italic')}
+                        pressed={togglePressed}
+                        onPressedChange={setTogglePressed}
+                      >
+                        <CommandDemoIcon name="italic" />
+                      </Toggle>
+                      <span className="m-0 mt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
+                        {t(togglePressed ? 'interaction.active' : 'interaction.inactive')}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('interaction.styles')}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-[var(--vds-space-2)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4">
+                      <Toggle aria-label={t('interaction.defaultToggle')} variant="secondary">
+                        <CommandDemoIcon name="bold" />
+                      </Toggle>
+                      <Toggle aria-label={t('interaction.outlineToggle')} variant="outline">
+                        <CommandDemoIcon name="italic" />
+                      </Toggle>
+                      <Toggle aria-label={t('interaction.smallToggle')} size="sm">
+                        <CommandDemoIcon name="underline" />
+                      </Toggle>
+                      <Toggle aria-label={t('interaction.largeToggle')} size="lg">
+                        <CommandDemoIcon name="type" />
+                      </Toggle>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('interaction.formatting')}
+                    </h3>
+                    <ToggleGroup
+                      type="multiple"
+                      value={textFormatting}
+                      onValueChange={(value) =>
+                        setTextFormatting(Array.isArray(value) ? value : [value])
+                      }
+                    >
+                      <ToggleGroupItem aria-label={t('interaction.bold')} value="bold">
+                        <CommandDemoIcon name="bold" />
+                      </ToggleGroupItem>
+                      <ToggleGroupItem aria-label={t('interaction.italic')} value="italic">
+                        <CommandDemoIcon name="italic" />
+                      </ToggleGroupItem>
+                      <ToggleGroupItem aria-label={t('interaction.underline')} value="underline">
+                        <CommandDemoIcon name="underline" />
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                    <p className="m-0 mt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
+                      {t('interaction.selected', {
+                        value: textFormatting.join(', ') || t('interaction.none'),
+                      })}
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-[var(--vds-space-3)] max-[960px]:grid-cols-1">
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>{t('theme.workspace')}</CardTitle>
-                        <CardDescription>{t('theme.colors')}</CardDescription>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="grid gap-[var(--vds-space-2)]">
-                          <ProgressBar label={t('theme.sync')} value={68} />
-                          <Alert
-                            description={t('theme.applied')}
-                            title={t('theme.healthy')}
-                            tone="success"
-                          />
-                        </div>
-                      </CardContent>
-                      <CardFooter>
-                        <Button size="sm">{t('theme.primary')}</Button>
-                        <Button size="sm" variant="secondary">
-                          {t('theme.secondary')}
-                        </Button>
-                      </CardFooter>
-                    </Card>
+                  <div>
+                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('interaction.alignment')}
+                    </h3>
+                    <ToggleGroup
+                      type="single"
+                      value={alignment}
+                      onValueChange={(value) =>
+                        setAlignment(Array.isArray(value) ? (value[0] ?? '') : value)
+                      }
+                    >
+                      <ToggleGroupItem aria-label={t('interaction.left')} value="left">
+                        <CommandDemoIcon name="alignLeft" />
+                      </ToggleGroupItem>
+                      <ToggleGroupItem aria-label={t('interaction.center')} value="center">
+                        <CommandDemoIcon name="alignCenter" />
+                      </ToggleGroupItem>
+                      <ToggleGroupItem aria-label={t('interaction.right')} value="right">
+                        <CommandDemoIcon name="alignRight" />
+                      </ToggleGroupItem>
+                      <ToggleGroupItem aria-label={t('interaction.justify')} value="justify">
+                        <CommandDemoIcon name="alignJustify" />
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                    <p className="m-0 mt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
+                      {t('interaction.currentAlignment', {
+                        value: alignment || t('interaction.none'),
+                      })}
+                    </p>
+                  </div>
 
-                    <div className="grid content-start gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]">
-                      <h4 className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
-                        {t('theme.semantic')}
-                      </h4>
-                      <div className="flex min-w-0 flex-wrap gap-[var(--vds-space-2)]">
-                        <Badge variant="brand">Brand</Badge>
-                        <Badge variant="success">Success</Badge>
-                        <Badge variant="warning">Warning</Badge>
-                        <Badge variant="danger">Danger</Badge>
-                      </div>
+                  <div>
+                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                      {t('interaction.disabled')}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-[var(--vds-space-2)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4">
+                      <Toggle aria-label={t('interaction.disabledToggle')} disabled>
+                        <CommandDemoIcon name="bold" />
+                      </Toggle>
+                      <Toggle aria-label={t('interaction.disabledPressed')} disabled pressed>
+                        <CommandDemoIcon name="italic" />
+                      </Toggle>
+                      <span className="m-0 mt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)] text-[var(--vds-text-tertiary)]">
+                        {t('interaction.disabledBody')}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('tooltip', activeExample)} id="tooltip">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Tooltip
+                </h2>
+                <TooltipProvider>
+                  <div className="flex flex-wrap items-center gap-[var(--vds-space-4)] [&_.vds-tooltip__content_p]:m-0 [&_.iconfont]:text-base [&_.iconfont]:leading-none">
+                    <Tooltip consumeEscape={false}>
+                      <TooltipTrigger asChild>
+                        <Button variant="outline">{t('interaction.hover')}</Button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p>{t('interaction.tooltip')}</p>
+                      </TooltipContent>
+                    </Tooltip>
+
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button>{t('interaction.primary')}</Button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p>{t('interaction.primaryHelp')}</p>
+                      </TooltipContent>
+                    </Tooltip>
+
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button variant="destructive">{t('delete.confirm')}</Button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p>{t('interaction.irreversible')}</p>
+                      </TooltipContent>
+                    </Tooltip>
+
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button aria-label={t('interaction.copy')} size="sm" variant="ghost">
+                          <IconFont type="line-tool-appendix" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p>{t('interaction.copy')}</p>
+                      </TooltipContent>
+                    </Tooltip>
+
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <div
+                          tabIndex={0}
+                          className="inline-block cursor-help text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)] underline decoration-dotted underline-offset-[3px]"
+                        >
+                          {t('interaction.help')}
+                        </div>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-xs">
+                        <p>{t('interaction.helpBody')}</p>
+                      </TooltipContent>
+                    </Tooltip>
+                  </div>
+                </TooltipProvider>
+              </section>
+
+              <section className={exampleSectionClass('toast', activeExample)} id="toast">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Toast
+                </h2>
+                <ToastProvider>
+                  <ToastExampleControls />
+                  <Toaster closeLabel={t('interaction.closeToast')} placement="top-right" />
+                </ToastProvider>
+              </section>
+
+              <section
+                className={exampleSectionClass('sheet-drawer', activeExample)}
+                id="sheet-drawer"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Sheet and Drawer
+                </h2>
+                <SheetDrawerExample />
+              </section>
+
+              <section className={exampleSectionClass('button', activeExample)} id="button">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Button
+                </h2>
+                <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
+                  <Button size="content" variant="outline">
+                    <span>
+                      {t('elements.content')}
+                      <br />
+                      {t('elements.multiline')}
+                    </span>
+                  </Button>
+                  <Button className="min-h-24 min-w-48 flex-col" size="content" variant="dropzone">
+                    <span>{t('elements.dropzone')}</span>
+                    <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+                      {t('elements.dropHelp')}
+                    </span>
+                  </Button>
+                  <Button size="standard">{t('elements.standard')}</Button>
+                  <Button>{t('elements.default')}</Button>
+                  <Button disabled>{t('elements.defaultDisabled')}</Button>
+                  <Button variant="secondary">{t('elements.secondary')}</Button>
+                  <Button disabled variant="secondary">
+                    {t('elements.secondaryDisabled')}
+                  </Button>
+                  <Button variant="tertiary">{t('elements.tertiary')}</Button>
+                  <Button disabled variant="tertiary">
+                    {t('elements.tertiaryDisabled')}
+                  </Button>
+                  <Button variant="destructive">{t('elements.destructive')}</Button>
+                  <Button disabled variant="destructive">
+                    {t('elements.destructiveDisabled')}
+                  </Button>
+                  <Button variant="outline">{t('elements.outline')}</Button>
+                  <Button disabled variant="outline">
+                    {t('elements.outlineDisabled')}
+                  </Button>
+                  <Button variant="ghost">{t('elements.ghost')}</Button>
+                  <Button disabled variant="ghost">
+                    {t('elements.ghostDisabled')}
+                  </Button>
+                  <Button variant="warning">{t('elements.warning')}</Button>
+                  <Button disabled variant="warning">
+                    {t('elements.warningDisabled')}
+                  </Button>
+                </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
+                  <Button size="md">{t('elements.medium')}</Button>
+                  <Button size="sm">{t('elements.small')}</Button>
+                  <Button size="xs">{t('elements.extraSmall')}</Button>
+                  <Button size="lg">{t('elements.large')}</Button>
+                  <Button aria-label={t('elements.refresh')} icon={refreshIcon} variant="icon" />
+                  <Button aria-label={t('elements.add')} icon={refreshIcon} variant="ghostIcon" />
+                  <Button
+                    aria-label={t('elements.smallGhost')}
+                    icon={refreshIcon}
+                    size="sm"
+                    variant="ghostIcon"
+                  />
+                </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
+                  <Button loading>{t('elements.loading')}</Button>
+                  <Button className="max-w-[220px]">{t('elements.long')}</Button>
+                  <NavigationButton
+                    className="w-[var(--vds-project-selector-width)]"
+                    label={t('elements.long')}
+                  />
+                  <NavigationButton disabled label={t('elements.ghostDisabled')} />
+                </div>
+              </section>
+
+              <section
+                className={exampleSectionClass('icon-button', activeExample)}
+                id="icon-button"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  IconButton
+                </h2>
+                <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
+                  <IconButton
+                    icon={<IconFont type="line-operation-add" />}
+                    label={t('elements.iconAction')}
+                    size="mini"
+                    variant="tertiary"
+                  />
+                  <IconButton
+                    icon={refreshIcon}
+                    label={t('elements.refresh')}
+                    size="xs"
+                    variant="ghost"
+                  />
+                  <IconButton
+                    icon={refreshIcon}
+                    label={t('elements.refresh')}
+                    size="sm"
+                    variant="ghost"
+                  />
+                  <IconButton icon={refreshIcon} label={t('elements.refresh')} />
+                  <IconButton
+                    icon={refreshIcon}
+                    label={t('elements.refresh')}
+                    size="lg"
+                    variant="secondary"
+                  />
+                  <IconButton disabled icon={refreshIcon} label={t('elements.refresh')} />
+                  <IconButton
+                    icon={<IconFont type="line-operation-add" />}
+                    label={t('elements.iconAction')}
+                    size="lg"
+                    variant="ghost"
+                  />
+                  <IconButton
+                    aria-pressed
+                    icon={<IconFont type="line-operation-add" />}
+                    label={t('elements.iconSelected')}
+                    size="lg"
+                    variant="ghost"
+                  />
+                  <IconButton
+                    loading
+                    icon={refreshIcon}
+                    label={t('elements.iconLoading')}
+                    size="lg"
+                    variant="ghost"
+                  />
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('input', activeExample)} id="input">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Input
+                </h2>
+                <div className="grid gap-[var(--vds-space-3)]">
+                  <Input
+                    size="standard"
+                    label={t('elements.standardInput')}
+                    placeholder={t('elements.designControl')}
+                  />
+                  <Input label={t('elements.input')} placeholder={t('elements.namePlaceholder')} />
+                  <Input defaultValue="已填写内容" label={t('elements.filled')} />
+                  <PasswordInput
+                    label={t('elements.password')}
+                    placeholder={t('elements.passwordPlaceholder')}
+                  />
+                  <Input
+                    disabled
+                    label={t('elements.disabledInput')}
+                    placeholder={t('elements.readonly')}
+                  />
+                  <Input
+                    error={t('elements.invalidName')}
+                    label={t('elements.errorState')}
+                    placeholder={t('elements.namePlaceholder')}
+                  />
+                  <SearchBox placeholder={t('elements.searchPlaceholder')} />
+                  <SearchBox
+                    placeholder={t('elements.searchPlaceholder')}
+                    trailing={
+                      <IconButton
+                        icon={refreshIcon}
+                        label={t('elements.refresh')}
+                        size="xs"
+                        variant="ghost"
+                      />
+                    }
+                  />
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('badge', activeExample)} id="badge">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Badge
+                </h2>
+                <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
+                  <Badge>{t('elements.badgeDefault')}</Badge>
+                  <Badge variant="secondary">{t('elements.badgeSecondary')}</Badge>
+                  <Badge variant="outline">{t('elements.badgeOutline')}</Badge>
+                  <Badge variant="destructive">{t('elements.important')}</Badge>
+                  <Badge tone="brand">{t('elements.brand')}</Badge>
+                  <Badge tone="success">{t('elements.success')}</Badge>
+                  <Badge tone="warning">{t('elements.caution')}</Badge>
+                  <Badge tone="danger">{t('elements.error')}</Badge>
+                  <BadgeDot role="img" aria-label={t('elements.error')} />
+                  <BadgeDot tone="neutral" role="img" aria-label={t('elements.badgeDefault')} />
+                </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
+                  <Badge size="sm">{t('elements.smallSize')}</Badge>
+                  <Badge className="max-w-[220px]" tone="brand">
+                    {t('elements.longTag')}
+                  </Badge>
+                  {badgeVisible ? (
+                    <Badge variant="outline" onRemove={() => setBadgeVisible(false)}>
+                      {t('elements.removable')}
+                    </Badge>
+                  ) : (
+                    <Button size="sm" variant="secondary" onClick={() => setBadgeVisible(true)}>
+                      {t('elements.restore')}
+                    </Button>
+                  )}
+                </div>
+              </section>
+
+              <section
+                className={exampleSectionClass('tag', activeExample)}
+                data-registry-family="Tag classes"
+                id="tag"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Tag
+                </h2>
+                <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
+                  <Tag>{t('elements.badgeDefault')}</Tag>
+                  <Tag variant="secondary">{t('elements.badgeSecondary')}</Tag>
+                  <Tag variant="outline">{t('elements.badgeOutline')}</Tag>
+                  <Tag variant="destructive">{t('elements.important')}</Tag>
+                  <Tag tone="brand">{t('elements.brand')}</Tag>
+                  <Tag tone="success">{t('elements.success')}</Tag>
+                  <Tag tone="warning">{t('elements.caution')}</Tag>
+                  <Tag tone="danger">{t('elements.error')}</Tag>
+                </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
+                  {tagVisible ? (
+                    <Tag onClose={() => setTagVisible(false)}>{t('elements.tagOne')}</Tag>
+                  ) : (
+                    <Button size="sm" variant="secondary" onClick={() => setTagVisible(true)}>
+                      {t('elements.restore')}
+                    </Button>
+                  )}
+                  <Tag size="small">{t('elements.smallSize')}</Tag>
+                  <Tag size="small" tone="success" onClose={() => setTagVisible(false)}>
+                    {t('elements.smallSize')}
+                  </Tag>
+                  <Tag className="max-w-[180px]">{t('elements.truncated')}</Tag>
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('page', activeExample)} id="page">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  {t('page.name')}
+                </h2>
+                <Page width="reading">
+                  <PageHeader
+                    title={t('page.title')}
+                    description={t('page.description')}
+                    actions={
+                      <Button size="standard" disabled>
+                        {t('page.save')}
+                      </Button>
+                    }
+                  />
+                  <PageBody>
+                    <PageSection title={t('page.section')} description={t('page.hint')}>
+                      <Card>
+                        <Input
+                          label={t('page.name')}
+                          placeholder={t('page.placeholder')}
+                          size="standard"
+                        />
+                      </Card>
+                    </PageSection>
+                  </PageBody>
+                </Page>
+              </section>
+
+              <section className={exampleSectionClass('card', activeExample)} id="card">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Card
+                </h2>
+                <div className="grid gap-[var(--vds-space-3)]">
+                  <Card padding="sm">
+                    <div>
+                      <strong>Bordered</strong>
+                    </div>
+                    <div>{t('elements.container')}</div>
+                  </Card>
+                  <Card padding="md" variant="flat">
+                    <div>
+                      <strong>Flat</strong>
+                    </div>
+                    <div>{t('elements.muted')}</div>
+                  </Card>
+                  <Card padding="lg" variant="elevated">
+                    <CardHeader>
+                      <CardTitle>Elevated</CardTitle>
+                      <CardDescription>CardHeader / Title / Description</CardDescription>
+                    </CardHeader>
+                    <CardContent>{t('elements.elevatedBody')}</CardContent>
+                    <CardFooter>
+                      <Button size="sm" variant="secondary">
+                        {t('elements.details')}
+                      </Button>
+                    </CardFooter>
+                  </Card>
+                  <Card
+                    aria-label={t('elements.designContainer')}
+                    className="grid gap-[var(--vds-space-3)] [--vds-card-radius:var(--vds-radius-6)]"
+                    padding="md"
+                  >
+                    <CardTitle>{t('elements.designContainerTitle')}</CardTitle>
+                    <CardContent>{t('elements.designContainerBody')}</CardContent>
+                  </Card>
+                </div>
+              </section>
+
+              <section
+                className={exampleSectionClass('floating-toolbar', activeExample)}
+                id="floating-toolbar"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  FloatingToolbar
+                </h2>
+                <div className="grid min-h-32 place-items-center bg-[var(--vds-surface-muted)] p-[var(--vds-space-4)]">
+                  <FloatingToolbar
+                    moveHandle="surface"
+                    style={{
+                      transform: `translate(${floatingToolbarOffset.x}px, ${floatingToolbarOffset.y}px)`,
+                    }}
+                    onMove={(delta) =>
+                      setFloatingToolbarOffset((previous) => ({
+                        x: previous.x + delta.x,
+                        y: previous.y + delta.y,
+                      }))
+                    }
+                    actions={
+                      <>
+                        <Button size="sm" variant="ghost">
+                          {t('elements.interpret')}
+                        </Button>
+                        <Button size="sm" variant="ghost">
+                          {t('elements.translate')}
+                        </Button>
+                        <Button size="sm" variant="ghost">
+                          {t('elements.addToChat')}
+                        </Button>
+                      </>
+                    }
+                    label={t('elements.selectionActions')}
+                  />
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('divider', activeExample)} id="divider">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Divider
+                </h2>
+                <div className="grid gap-[var(--vds-space-3)]">
+                  <span>{t('elements.above')}</span>
+                  <Divider />
+                  <span>{t('elements.below')}</span>
+                  <Separator />
+                  <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
+                    <span>{t('elements.left')}</span>
+                    <Divider orientation="vertical" />
+                    <span>{t('elements.right')}</span>
+                  </div>
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('switch', activeExample)} id="switch">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Switch
+                </h2>
+                <div className="grid gap-[var(--vds-space-4)]">
+                  <div className="flex items-center gap-[var(--vds-space-2)]">
+                    <Switch id="airplane-mode1" />
+                    <Label htmlFor="airplane-mode1">{t('elements.airplane')}</Label>
+                  </div>
+
+                  <div className="flex items-center gap-[var(--vds-space-2)]">
+                    <Switch defaultChecked id="notifications1" />
+                    <Label htmlFor="notifications1">{t('elements.push')}</Label>
+                  </div>
+
+                  <div className="flex items-center gap-[var(--vds-space-2)]">
+                    <Switch defaultChecked id="text-switch1" variant="text" />
+                    <Label htmlFor="text-switch1">{t('elements.textSwitch')}</Label>
+                  </div>
+
+                  <div className="flex items-center gap-[var(--vds-space-2)]">
+                    <Switch id="icon-switch1" variant="icon" />
+                    <Label htmlFor="icon-switch1">{t('elements.iconSwitch')}</Label>
+                  </div>
+
+                  <div className="flex items-center gap-[var(--vds-space-2)]">
+                    <Switch disabled id="disabled-switch1" />
+                    <Label htmlFor="disabled-switch1">{t('elements.disabledSwitch')}</Label>
+                  </div>
+
+                  <div className="flex items-center gap-[var(--vds-space-2)]">
+                    <Switch defaultChecked disabled id="disabled-checked1" />
+                    <Label htmlFor="disabled-checked1">{t('elements.disabledChecked')}</Label>
+                  </div>
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('checkbox', activeExample)} id="checkbox">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Checkbox
+                </h2>
+                <div className="grid gap-[var(--vds-space-4)]">
+                  <div className="flex items-center gap-[var(--vds-space-2)]">
+                    <Checkbox id="terms1" />
+                    <Label htmlFor="terms1">{t('elements.terms')}</Label>
+                  </div>
+
+                  <div className="flex items-center gap-[var(--vds-space-2)]">
+                    <Checkbox defaultChecked id="marketing1" />
+                    <Label htmlFor="marketing1">{t('elements.marketing')}</Label>
+                  </div>
+
+                  <div className="flex items-center gap-[var(--vds-space-2)]">
+                    <Checkbox disabled id="disabled1" />
+                    <Label disabled htmlFor="disabled1">
+                      {t('elements.disabledOption')}
+                    </Label>
+                  </div>
+                  <Checkbox align="first-line" checked="mixed" label="部分子项已选" />
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('radio', activeExample)} id="radio">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Radio
+                </h2>
+                <div className="grid gap-[var(--vds-space-3)]">
+                  <Radio
+                    checked={false}
+                    label={t('elements.compact')}
+                    onCheckedChange={() => undefined}
+                  />
+                  <Radio
+                    checked
+                    label={t('elements.comfortable')}
+                    onCheckedChange={() => undefined}
+                  />
+                  <Radio
+                    align="first-line"
+                    checked
+                    label={t('elements.longRadio')}
+                    onCheckedChange={() => undefined}
+                  />
+                  <Radio
+                    checked={false}
+                    disabled
+                    label={t('elements.unselectedDisabled')}
+                    onCheckedChange={() => undefined}
+                  />
+                  <Radio
+                    checked
+                    disabled
+                    label={t('elements.selectedDisabled')}
+                    onCheckedChange={() => undefined}
+                  />
+                  <RadioGroup
+                    aria-label={t('elements.mode')}
+                    defaultValue="manual"
+                    name="example-mode"
+                    orientation="horizontal"
+                  >
+                    <Radio label={t('elements.manual')} value="manual" />
+                    <Radio label={t('elements.auto')} value="auto" />
+                    <Radio disabled label={t('disclosure.disabled')} value="disabled" />
+                  </RadioGroup>
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('textarea', activeExample)} id="textarea">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Textarea
+                </h2>
+                <div className="grid max-w-md gap-[var(--vds-space-6)]">
+                  <div>
+                    <h4 className="m-0 mb-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
+                      {t('elements.textarea')}
+                    </h4>
+                    <Textarea placeholder={t('elements.messagePlaceholder')} />
+                  </div>
+
+                  <div className="grid gap-[var(--vds-space-2)]">
+                    <Label htmlFor="message1">{t('elements.feedback')}</Label>
+                    <Textarea
+                      className="min-h-20"
+                      id="message1"
+                      placeholder={t('elements.feedbackPlaceholder')}
+                    />
+                  </div>
+
+                  <div className="grid gap-[var(--vds-space-2)]">
+                    <Label htmlFor="bio1">{t('elements.bio')}</Label>
+                    <Textarea
+                      className="min-h-[120px]"
+                      defaultValue="我是一名前端开发者，热爱创建用户友好的界面和体验。专注于 React、TypeScript 和现代前端技术栈。"
+                      id="bio1"
+                      placeholder={t('elements.bioPlaceholder')}
+                    />
+                  </div>
+
+                  <div className="grid gap-[var(--vds-space-2)]">
+                    <Label htmlFor="disabled1">{t('elements.disabledState')}</Label>
+                    <Textarea
+                      defaultValue="这是一个禁用状态的文本框示例。"
+                      disabled
+                      id="disabled1"
+                      placeholder={t('elements.disabledPlaceholder')}
+                    />
+                  </div>
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('select', activeExample)} id="select">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Select
+                </h2>
+                <div className="grid max-w-sm gap-[var(--vds-space-6)]">
+                  <div>
+                    <Select
+                      size="standard"
+                      label={t('elements.standardSelect')}
+                      defaultValue="first"
+                    >
+                      <option value="first">{t('elements.firstOption')}</option>
+                      <option value="second">{t('elements.secondOption')}</option>
+                    </Select>
+                    <h4 className="m-0 mb-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
+                      {t('elements.select')}
+                    </h4>
+                    <Select>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder={t('elements.themePlaceholder')} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="light">{t('elements.light')}</SelectItem>
+                        <SelectItem value="dark">{t('elements.dark')}</SelectItem>
+                        <SelectItem value="system">{t('elements.system')}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="grid gap-[var(--vds-space-2)]">
+                    <Label htmlFor="framework1">{t('elements.framework')}</Label>
+                    <Select>
+                      <SelectTrigger id="framework1">
+                        <SelectValue placeholder={t('elements.frameworkPlaceholder')} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="react">React</SelectItem>
+                        <SelectItem value="vue">Vue.js</SelectItem>
+                        <SelectItem value="angular">Angular</SelectItem>
+                        <SelectItem value="svelte">Svelte</SelectItem>
+                        <SelectItem value="nextjs">Next.js</SelectItem>
+                        <SelectItem value="nuxtjs">Nuxt.js</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="grid gap-[var(--vds-space-2)]">
+                    <Label htmlFor="language1">{t('elements.language')}</Label>
+                    <Select defaultValue="typescript">
+                      <SelectTrigger id="language1">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="javascript">JavaScript</SelectItem>
+                        <SelectItem value="typescript">TypeScript</SelectItem>
+                        <SelectItem value="python">Python</SelectItem>
+                        <SelectItem value="java">Java</SelectItem>
+                        <SelectItem value="go">Go</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('loading', activeExample)} id="loading">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Loading
+                </h2>
+                <LoadingFallback className="py-[var(--vds-space-4)]" />
+                <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
+                  <Spinner size="sm" />
+                  <Spinner />
+                  <Spinner size="lg" />
+                  <Spinner imageSrc={aiThinking} size="sm" />
+                </div>
+                <div className="grid gap-[var(--vds-space-3)]">
+                  <Skeleton width="80%" />
+                  <Skeleton height={24} />
+                  <Skeleton height={48} width="60%" />
+                </div>
+              </section>
+
+              <section className={exampleSectionClass('theme', activeExample)} id="theme">
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Theme
+                </h2>
+                <div className="grid gap-[var(--vds-space-4)]">
+                  <div
+                    className="grid gap-[var(--vds-space-5)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-5)] text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-1-center)]"
+                    data-theme={themePreview}
+                  >
+                    <div className="grid gap-[var(--vds-space-2)]">
+                      <Badge variant="brand">
+                        {t(themePreview === 'dark' ? 'theme.dark' : 'theme.light')}
+                      </Badge>
+                      <h3 className="m-0 text-[length:var(--vds-font-title)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-title)] text-[var(--vds-text-primary)]">
+                        {t('theme.title')}
+                      </h3>
+                      <p className="m-0 max-w-2xl text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
+                        {t('theme.description')}
+                      </p>
                     </div>
 
-                    <div className="grid content-start gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]">
-                      <h4 className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
-                        {t('theme.palette')}
-                      </h4>
-                      <div className="grid grid-cols-4 gap-[var(--vds-space-2)]">
-                        <span className="min-h-10 rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)]" />
-                        <span className="min-h-10 rounded-[var(--vds-radius-3)] bg-[var(--vds-bg-gray-default)]" />
-                        <span className="min-h-10 rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-bg-default)]" />
-                        <span className="min-h-10 rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-light-bg-default)]" />
+                    <div className="grid grid-cols-3 gap-[var(--vds-space-3)] max-[960px]:grid-cols-1">
+                      <Card>
+                        <CardHeader>
+                          <CardTitle>{t('theme.workspace')}</CardTitle>
+                          <CardDescription>{t('theme.colors')}</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="grid gap-[var(--vds-space-2)]">
+                            <ProgressBar label={t('theme.sync')} value={68} />
+                            <Alert
+                              description={t('theme.applied')}
+                              title={t('theme.healthy')}
+                              tone="success"
+                            />
+                          </div>
+                        </CardContent>
+                        <CardFooter>
+                          <Button size="sm">{t('theme.primary')}</Button>
+                          <Button size="sm" variant="secondary">
+                            {t('theme.secondary')}
+                          </Button>
+                        </CardFooter>
+                      </Card>
+
+                      <div className="grid content-start gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]">
+                        <h4 className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
+                          {t('theme.semantic')}
+                        </h4>
+                        <div className="flex min-w-0 flex-wrap gap-[var(--vds-space-2)]">
+                          <Badge variant="brand">Brand</Badge>
+                          <Badge variant="success">Success</Badge>
+                          <Badge variant="warning">Warning</Badge>
+                          <Badge variant="danger">Danger</Badge>
+                        </div>
+                      </div>
+
+                      <div className="grid content-start gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]">
+                        <h4 className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
+                          {t('theme.palette')}
+                        </h4>
+                        <div className="grid grid-cols-4 gap-[var(--vds-space-2)]">
+                          <span className="min-h-10 rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)]" />
+                          <span className="min-h-10 rounded-[var(--vds-radius-3)] bg-[var(--vds-bg-gray-default)]" />
+                          <span className="min-h-10 rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-bg-default)]" />
+                          <span className="min-h-10 rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-light-bg-default)]" />
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            </section>
+              </section>
 
-            <section
-              className={exampleSectionClass('token-swatches', activeExample)}
-              id="token-swatches"
-            >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                Token Swatches
-              </h2>
-              <div className="grid grid-cols-5 gap-[var(--vds-space-2)] max-[860px]:grid-cols-2">
-                <span
-                  className="grid min-h-14 place-items-end rounded-[var(--vds-radius-3)] p-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-static-white)]"
-                  style={{ background: 'var(--vds-brand-6)' }}
-                >
-                  brand
-                </span>
-                <span
-                  className="grid min-h-14 place-items-end rounded-[var(--vds-radius-3)] p-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-static-white)]"
-                  style={{ background: 'var(--vds-success-6)' }}
-                >
-                  success
-                </span>
-                <span
-                  className="grid min-h-14 place-items-end rounded-[var(--vds-radius-3)] p-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-static-white)]"
-                  style={{ background: 'var(--vds-warning-6)' }}
-                >
-                  warning
-                </span>
-                <span
-                  className="grid min-h-14 place-items-end rounded-[var(--vds-radius-3)] p-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-static-white)]"
-                  style={{ background: 'var(--vds-error-6)' }}
-                >
-                  error
-                </span>
-                <span
-                  className="grid min-h-14 place-items-end rounded-[var(--vds-radius-3)] p-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-static-white)]"
-                  style={{ background: 'var(--vds-help-6)' }}
-                >
-                  help
-                </span>
-              </div>
-            </section>
-          </div>
-          {!selectedOfficialEntry &&
-            !selectedOpenUIEntry &&
-            !selectedConversationPreview &&
-            selectedConversationEntry?.status !== 'unbuilt' && (
-              <CodePreview code={activeExampleCode} />
-            )}
+              <section
+                className={exampleSectionClass('token-swatches', activeExample)}
+                id="token-swatches"
+              >
+                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                  Token Swatches
+                </h2>
+                <div className="grid grid-cols-5 gap-[var(--vds-space-2)] max-[860px]:grid-cols-2">
+                  <span
+                    className="grid min-h-14 place-items-end rounded-[var(--vds-radius-3)] p-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-static-white)]"
+                    style={{ background: 'var(--vds-brand-6)' }}
+                  >
+                    brand
+                  </span>
+                  <span
+                    className="grid min-h-14 place-items-end rounded-[var(--vds-radius-3)] p-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-static-white)]"
+                    style={{ background: 'var(--vds-success-6)' }}
+                  >
+                    success
+                  </span>
+                  <span
+                    className="grid min-h-14 place-items-end rounded-[var(--vds-radius-3)] p-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-static-white)]"
+                    style={{ background: 'var(--vds-warning-6)' }}
+                  >
+                    warning
+                  </span>
+                  <span
+                    className="grid min-h-14 place-items-end rounded-[var(--vds-radius-3)] p-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-static-white)]"
+                    style={{ background: 'var(--vds-error-6)' }}
+                  >
+                    error
+                  </span>
+                  <span
+                    className="grid min-h-14 place-items-end rounded-[var(--vds-radius-3)] p-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-static-white)]"
+                    style={{ background: 'var(--vds-help-6)' }}
+                  >
+                    help
+                  </span>
+                </div>
+              </section>
+            </div>
+            {!externalNavigation &&
+              !selectedOfficialEntry &&
+              !selectedOpenUIEntry &&
+              !selectedConversationPreview &&
+              selectedConversationEntry?.status !== 'unbuilt' && (
+                <CodePreview code={activeExampleCode} />
+              )}
+          </Showcase>
         </div>
       </div>
     </main>

@@ -151,13 +151,16 @@ Preview also pins resources and reuses the same components, bridge, and action v
 
 | Public slot | Complete interaction and boundary |
 | --- | --- |
+| `canvas.ui` | Canvas-backed conversation layout; the host owns the renderer and interaction boundary |
+| `conversation.ui` | Declarative conversation UI resolved and rendered by the host |
 | `interaction.question` | Prerequisite questions, options, notes, confirmation, and submission state; continues the original waiting request |
 | `display.literature-search` | Search summary and full-result viewing; preserves the original detail operations |
 | `preview.literature-results` | Full results, filtering, pagination, sources, import, and categorization interactions; `preview` in the name does not grant permission for sample data to write to real business state |
 | `literature.selection` | Paper selection and `selected_paper_ids`; subset authorization only when allowed by the original domain |
 | `literature.authorization` | Authorization for the original full candidate set; approval or rejection is confirmed by the trusted host and does not expand into an arbitrary subset policy |
+| `literature.outline` | Literature-review outline interaction owned by the host |
 
-These eight slots are retained in the [host contract](service/descriptor.py). Any plugin may declare a reference to them, but may not provide replacement code. The four research Skills reference them as needed; the review Skill additionally retains two package-local custom slots, `literature.outline` and `display.literature-review`. Public implementations reuse the original complete components; simplified displays must not replace details, selection, or business operations.
+These eight slots are retained in the [host contract](service/descriptor.py). Any plugin may declare a reference to them, but may not provide replacement code. The four research Skills reference them as needed; the review Skill additionally retains the package-local custom slot `display.literature-review`. Public implementations reuse the original complete components; simplified displays must not replace details, selection, or business operations. Retired slots are not available for new plugin declarations.
 
 Real metadata for `agentic-search` uses `literature result` with `checkpoint: metadata`, passing both `run` (a session-relative directory) and `skill` (the package name). It reuses existing metadata validation, artifact publication, and result projection; it does not enter full-text authorization. The standalone search page continues to consume results through its original caller and does not fabricate conversation confirmation.
 
@@ -195,12 +198,7 @@ Configuration persistence, complete snapshots of task-execution code, automatic 
 <a id="原生能力发现与调用"></a>
 ### Native Capability Discovery and Calls
 
-In an actual Agent turn, the Skill uses only the `scholarseed_bridge` model tool. For a missing or stale operation contract, call `contract/describe` with `{"target_capability":"literature","target_operation":"read"}`. The returned parameter schema, result, and confirmation requirements are authoritative; there is no fixed capability set in which “all plugins are authorized.” The compatibility CLI may still be used when the host already has an authenticated scope, but it provides no model callback identity and cannot replace operations that require that identity. Do not copy session credentials into a plugin or directly call internal HTTP routes.
-
-Agent Skills use the `scholarseed_bridge` model tool. Describe only missing or stale
-operation contracts. The compatibility CLI remains for host-authenticated scopes,
-but supplies no model callback identity and cannot replace operations requiring it.
-Neither contract discovery nor a CLI executable grants permission; never copy credentials.
+In an actual Agent turn, the Skill uses the controlled `scholarseed_bridge` model tool. Use `contract/list` to discover registered capabilities and operations; for a missing or stale operation contract, call `contract/describe` with `{"target_capability":"literature","target_operation":"read"}`. The returned request schema, result schema, and confirmation requirements are authoritative; there is no fixed capability set in which “all plugins are authorized.” The `scholarseed-bridge` compatibility CLI is available only when the host has provided an authenticated scope. It supplies no model callback identity and cannot replace operations that require that identity. Neither discovery nor the CLI grants permission. Do not copy session credentials into a plugin or directly call internal HTTP routes.
 
 | Capability group | Common operations and use | Boundary |
 | --- | --- | --- |

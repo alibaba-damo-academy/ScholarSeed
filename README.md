@@ -30,6 +30,7 @@
   <a href="#what-it-does">Features</a> ·
   <a href="#recipes">Recipes</a> ·
   <a href="#integrations">Integrations</a> ·
+  <a href="#research-paper">Research paper</a> ·
   <a href="#for-developers">For developers</a> ·
   <a href="README_zh.md">中文</a>
 </p>
@@ -231,6 +232,52 @@ Switch models per conversation. Keys stay on your machine.
 
 ---
 
+## Research paper
+
+**[ScholarStack: Layered Research Asset Orchestration and Cross-Task Reuse for Scientific Agents](https://arxiv.org/abs/2609.23735v3)**
+
+ScholarSeed AI Team
+
+### Let understanding from one task support the next
+
+Research accumulates across tasks. Methods and terminology identified during search help organize a review. Disagreements and limitations motivate new ideas, while comparisons made during novelty assessment inform experimental baselines. When this understanding remains inside a single conversation or report, later tasks must reread the same papers and reconstruct earlier judgments.
+
+**ScholarStack organizes source facts, domain structure, and cross-paper understanding into reusable research assets.** It preserves both what individual papers report and how studies relate, together with their sources, study conditions, scope, and versions. Scientific agents can draw on this shared foundation across retrieval, question answering, writing, and claim assessment.
+
+![ScholarStack overview: offline construction of three asset layers and task-specific online reuse](assets/scholarstack-overview.png)
+
+*Figure 1 shows how ScholarStack compiles a collection into research assets and assembles task-specific Knowledge Views. Tasks use the layers they need. After initial checks, teams can register selected outputs as candidate assets. Semantic verification is a separate step.*
+
+### Three layers connecting source evidence and research understanding
+
+| Layer | What it preserves | How it supports subsequent research |
+| --- | --- | --- |
+| **L1 · Source-grounded facts** | Reported findings, methods, hypotheses, and limitations, with study conditions, source locations, and checking states | Answer specific questions and verify values and claims while retaining the conditions under which findings apply |
+| **L2 · Domain organization** | Canonical entities, domain categories, assignments, and relations linked to their evidence | Align terminology across papers, organize research directions, and establish dimensions for method comparison |
+| **L3 · Scoped cross-paper syntheses** | Interpretations across studies, with explicit coverage, supporting, opposing, and limiting evidence | Trace methodological developments, disagreements, and open questions to inform reviews and research planning |
+
+Agents retrieve, select, expand, compare, and synthesize assets into a task-specific **Knowledge View**. Single-paper questions may primarily use L1. Cross-paper comparisons can combine L2 with original study conditions, and reviews may also use L3. When a source or asset changes, dependent judgments require rechecking, while earlier versions retain the basis of previous outputs.
+
+### From literature understanding to research outputs
+
+Researchers can use the same assets to organize references and position contributions, trace themes and disagreements in reviews, recover experimental settings, baselines, and limitations, and identify open questions.
+
+![ScholarStack evidence-grounded generation for related work, reviews, experimental design, and research ideas](assets/scholarstack-generation.png)
+
+*Figure 4 shows how tasks combine the required layers to organize, compare, and synthesize evidence while linking claims to sources. Reported findings, synthesized interpretations, and proposed hypotheses remain distinct.*
+
+### Selected experimental results
+
+The paper evaluates **ten settings** covering literature retrieval, scientific question answering, evidence-grounded generation, and claim and consistency assessment. Selected results from the current manuscript are shown below.
+
+| Task and evaluation scope | Comparator | ScholarStack |
+| --- | --- | --- |
+| **Multi-paper QA** · MDAQA, 797 questions (Table 9) | Full-text: total score **8.46 / 20**; mean **20.8k tokens / question** | Total score **18.41 / 20**; mean **5.5k tokens / question**, approximately **73% fewer** |
+| **Literature review generation** · ReportBench-ML, 25 tasks (Table 13) | Claude Code DeepResearch: RACE overall score **7.54 / 10** | RACE overall score **9.18 / 10**; comprehensiveness **9.23** and insight **9.30** |
+| **Experimental design** · 12 fields, 38 targets (Table 14) | Full-text: coverage F1 **0.398**; mean **20.7k tokens / task** | Comparable coverage F1 of **0.404**; mean **12.4k tokens / task**, approximately **40% fewer** |
+
+The multi-paper QA total sums five dimensions (out of 20). The study uses model-based judging for both QA and review quality. The review results compare complete workflows. Token figures cover query or generation time and exclude initial asset construction. The small experimental-design F1 difference is not interpreted as a quality improvement. See the paper for task-specific settings, metrics, and evaluation scope.
+
 ## For developers
 
 ScholarSeed is a working research application you can extend rather than a framework you must assemble. PDF handling, the library, projects, model routing, sandboxing, citations, and the UI are already there.
@@ -301,9 +348,11 @@ pnpm ops pre   # pinned JS + Python deps, Office assets, bundled Skill pack
 pnpm ops dev   # starts Electron
 ```
 
-Run both on a fresh clone; afterwards `pnpm ops dev` alone, and rerun `pnpm ops pre` after dependency or Skill changes. The first run needs internet. No separate Python install or Git LFS is needed.
+On a fresh clone, run both commands. For subsequent launches, run `pnpm ops dev`. After dependency or Skill changes, stop the app and run `pnpm ops pre` again. The first run needs network access. The setup verifies downloaded runtimes against the manifests by size and SHA-256. Set `SCHOLARSEED_ARTIFACT_CACHE` to use a different cache directory. No separate Python installation or Git LFS is needed.
 
-- Package a macOS DMG or Windows EXE: [Packaging](CONTRIBUTING.md#packaging).
+Use `pnpm ops pre doctor` to inspect the toolchain, `pnpm ops cd build local --stage app` to compile Desktop, and `pnpm ops ci test --scope desktop` to run its tests. See the [development and testing guide](CONTRIBUTING.md#development-and-testing) for the complete commands.
+
+- Build the installer on the matching platform with `pnpm ops cd build local`. For an unsigned, unpacked release candidate, use `pnpm ops cd build release --stage dir --candidate`. See [Packaging](CONTRIBUTING.md#packaging) for release builds and signing requirements.
 - Rebuild the Skill pack: `pnpm ops cd build local --target skills`; check it against source: `pnpm ops ci check skills product --mode source`.
 - Windows gotchas: [Electron download stalls](CONTRIBUTING.md#windows-download-diagnostics), [stale ACL policy outputs](CONTRIBUTING.md#windows-checkout-line-endings), [private build directory rejection](CONTRIBUTING.md#windows-private-build-directory).
 - Optional env vars: [`.env.example`](.env.example). Never commit keys, tokens, session data or certificates.
@@ -361,13 +410,7 @@ Planned work is separate from the current capabilities above. Scope and availabi
 
 Plugins are currently in developer preview. See the [plugin guide](developer-docs/plugins.md) for development and installation.
 
-### ScholarStack — Reusable research knowledge · Coming soon
-
-Research often requires revisiting the same papers and reconstructing earlier comparisons. ScholarStack explores how to organize source-grounded facts, domain concepts, and cross-paper syntheses into reusable research assets, with provenance and scope preserved.
-
-The [ScholarStack paper](https://arxiv.org/abs/2609.23735v3), *Layered Research Asset Orchestration and Cross-Task Reuse for Scientific Agents*, presents the architecture and experimental evaluation.
-
-**ScholarStack has not yet been fully integrated into this repo.** Today's workbench keeps project materials and conversations available for later use; systematic reuse through ScholarStack's structured assets is coming-soon work.
+The [research paper](#research-paper) describes ScholarStack's architecture and evaluation. Full integration into the workbench is planned.
 
 ---
 

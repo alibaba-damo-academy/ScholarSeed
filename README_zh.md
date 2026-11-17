@@ -154,7 +154,9 @@ pnpm ops pre
 pnpm ops dev
 ```
 
-`pnpm ops pre` 安装固定版本的 JavaScript／Python 依赖、准备 Office 资源并构建内置 Skill 包；`pnpm ops dev` 启动 Electron。全新克隆依次执行这两条命令；后续启动只需 `pnpm ops dev`，更新依赖或技能源码后请先停止应用并重跑 `pnpm ops pre`。首次运行需要联网，无需另外安装 Python 或 Git LFS。使用时保持终端运行，按 Ctrl+C 停止。启动后，在设置中配置模型连接，或登录书深账号。日常开发和常见问题见[开发指南](CONTRIBUTING_zh.md)。
+`pnpm ops pre` 安装固定版本的 JavaScript／Python 依赖、准备 Office 资源并构建内置 Skill 包；`pnpm ops dev` 启动 Electron。全新克隆后依次执行这两条命令。后续启动运行 `pnpm ops dev` 即可，更新依赖或技能源码后请先停止应用并重跑 `pnpm ops pre`。首次运行需要联网。运行时下载后按清单校验大小及 SHA-256，可通过 `SCHOLARSEED_ARTIFACT_CACHE` 指定缓存目录。无需另装 Python 或 Git LFS。使用时保持终端运行，按 Ctrl+C 停止。启动后，在设置中配置模型连接，或登录书深账号。
+
+使用 `pnpm ops pre doctor` 检查工具链，使用 `pnpm ops cd build local --stage app` 编译桌面端，使用 `pnpm ops ci test --scope desktop` 运行桌面测试。完整命令和常见问题见[开发指南](CONTRIBUTING_zh.md)。
 
 Windows 遇到 [Electron 下载停滞](CONTRIBUTING_zh.md#windows-下载排查)、[`stale ACL policy outputs`](CONTRIBUTING_zh.md#windows-检出换行)或[构建目录权限拒绝](CONTRIBUTING_zh.md#windows-私有构建目录)时，请按对应步骤恢复。
 
@@ -212,7 +214,7 @@ Codex 桌面端同样支持 Skills、插件和 MCP（连接外部工具的协议
 
 ## 打包
 
-在本机平台生成 macOS DMG 或 Windows EXE，见开发指南中的[打包说明](CONTRIBUTING_zh.md#打包)。
+在对应平台运行 `pnpm ops cd build local` 生成 macOS DMG 或 Windows EXE。仅构建未签名、未封装成安装器的发布候选应用时，运行 `pnpm ops cd build release --stage dir --candidate`。发布构建与签名要求见[打包说明](CONTRIBUTING_zh.md#打包)。
 
 ## 模型与服务配置
 

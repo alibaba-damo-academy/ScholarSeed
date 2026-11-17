@@ -24,7 +24,7 @@
     "dev:web": "node scripts/dev/runner.cjs modules vite --config vite.web.config.ts",
     "predev:preview": "node ../../scripts/pre/toolchain.cjs frontend",
     "dev:preview": "node scripts/dev/runner.cjs modules vite --config vite.preview.config.ts",
-    "predev:pdfe": "node ../../scripts/pre/toolchain.cjs frontend",
+    "predev:pdfe": "node ../../scripts/pre/toolchain.cjs frontend && node scripts/pre/identity.cjs",
     "dev:pdfe": "node --experimental-transform-types scripts/dev/pdfe.mjs",
     "prepreview": "node ../../scripts/pre/toolchain.cjs run prepare:python && node ../../scripts/pre/toolchain.cjs check && node scripts/pre/identity.cjs",
     "preview": "node scripts/dev/runner.cjs desktop electron-vite preview",

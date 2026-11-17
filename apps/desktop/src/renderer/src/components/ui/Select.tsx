@@ -309,7 +309,10 @@ export const SelectValue = forwardRef<HTMLSpanElement, SelectValueProps>(
 
 SelectValue.displayName = 'SelectValue'
 
-export type SelectTriggerProps = ButtonHTMLAttributes<HTMLButtonElement>
+export type SelectTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  hideIndicator?: boolean
+  variant?: 'outline' | 'ghost'
+}
 
 export const SelectTrigger = forwardRef<HTMLButtonElement, SelectTriggerProps>(
   ({ className, ...props }, ref) => (
@@ -318,7 +321,10 @@ export const SelectTrigger = forwardRef<HTMLButtonElement, SelectTriggerProps>(
 )
 
 const SelectTriggerInner = forwardRef<HTMLButtonElement, SelectTriggerProps>(
-  ({ children, className, disabled, onClick, onKeyDown, ...props }, ref) => {
+  (
+    { children, className, disabled, hideIndicator = false, onClick, onKeyDown, variant, ...props },
+    ref
+  ) => {
     const context = useContext(SelectContext)
     const innerRef = useRef<HTMLButtonElement>(null)
     const isDisabled = disabled || context?.disabled
@@ -331,7 +337,7 @@ const SelectTriggerInner = forwardRef<HTMLButtonElement, SelectTriggerProps>(
         aria-controls={context?.contentId}
         className={cx(
           selectClassName({ className, size: context?.size ?? 'md' }),
-          selectStyleClassName({ size: context?.size ?? 'md' }),
+          selectStyleClassName({ size: context?.size ?? 'md', variant }),
           'group'
         )}
         data-state={context?.open ? 'open' : 'closed'}
@@ -369,11 +375,13 @@ const SelectTriggerInner = forwardRef<HTMLButtonElement, SelectTriggerProps>(
         }}
       >
         <span className={selectTriggerValueClassName}>{children}</span>
-        <IconFont
-          aria-hidden="true"
-          className={selectTriggerIconClassName}
-          type="a-line-switch-arrow-down-s"
-        />
+        {!hideIndicator && (
+          <IconFont
+            aria-hidden="true"
+            className={selectTriggerIconClassName}
+            type="a-line-switch-arrow-down-s"
+          />
+        )}
       </button>
     )
   }

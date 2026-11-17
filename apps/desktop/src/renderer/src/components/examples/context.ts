@@ -1,0 +1,14 @@
+import { createContext, type ReactNode } from 'react'
+
+export const ExampleNavigationContext = createContext<{
+  category: string
+  title: string
+  heading: string
+  initialExample: string
+  onSelect?: (id: string) => void
+  renderOverview?: (onSelect: (id: string) => void, sample: (id: string) => ReactNode) => ReactNode
+  description?: (id: string) => string
+  overviewLabel?: string
+  usageLabel?: string
+  renderDirectory: (activeId: string, onSelect: (id: string) => void) => ReactNode
+} | null>(null)

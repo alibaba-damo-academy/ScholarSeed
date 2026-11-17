@@ -176,6 +176,13 @@ test('composer skill menu separates upload from contextual library navigation an
     await expect(page.getByTestId('composer-skill-eln')).toBeVisible()
   }
   await menu()
+  await page.getByTestId('composer-skill-eln').hover()
+  await expect(page.getByTestId('composer-plus-submenu')).toBeVisible()
+  await page.getByTestId('composer-add-file').focus()
+  await expect(page.getByTestId('composer-plus-submenu')).toBeHidden()
+  await expect(page.getByTestId('composer-plus-menu')).toBeVisible()
+  await page.getByTestId('composer-skills-menu').click()
+  await expect(page.getByTestId('composer-skill-eln')).toBeVisible()
   await page.getByTestId('composer-skill-upload').click()
   assert.equal(
     await page.evaluate(() => Reflect.get(window, 'launchProbe').state.skillUploadOpen),

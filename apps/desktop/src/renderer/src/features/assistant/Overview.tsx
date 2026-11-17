@@ -1,3 +1,4 @@
+import { MemoryUpdates } from '../memory/Updates'
 import React from 'react'
 import { ListTodo } from 'lucide-react'
 import { createPortal } from 'react-dom'
@@ -6,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import {
   OverviewActionsContext,
   SessionArtifacts,
+  OVERVIEW_CARD_CLASS,
 } from '../../components/business/SessionArtifacts'
 import {
   DropdownMenuSub,
@@ -63,7 +65,7 @@ export function TaskOverviewBody({ children }: { children: React.ReactNode }): R
         <div
           ref={host.setTarget}
           hidden={!host.open}
-          className="h-full min-h-0 w-[calc(var(--vds-task-overview-width)+var(--vds-space-8))] shrink-0 px-[var(--vds-space-4)] pb-[var(--vds-space-3)] pt-[var(--vds-space-4)]"
+          className="h-full min-h-0 w-[calc(var(--vds-task-overview-width)+var(--vds-space-8))] shrink-0 px-[var(--vds-space-4)] pb-[var(--vds-space-3)] pt-[var(--vds-space-2)]"
           data-testid="task-overview-dock"
         />
       )}
@@ -71,21 +73,50 @@ export function TaskOverviewBody({ children }: { children: React.ReactNode }): R
   )
 }
 
-export function TaskOverview({ menuItem = false }: { menuItem?: boolean }): React.JSX.Element {
-  const { state } = useApp()
-  return <Overview key={activeThread(state).id} menuItem={menuItem} />
+export function TaskOverview({
+  menuItem = false,
+  children,
+  icon = <ListTodo />,
+  openForSessionId,
+}: {
+  menuItem?: boolean
+  children?: React.ReactNode
+  icon?: React.ReactNode
+  openForSessionId?: string | null
+}): React.JSX.Element {
+  return (
+    <Overview menuItem={menuItem} icon={icon} openForSessionId={openForSessionId}>
+      {children}
+    </Overview>
+  )
 }
 
-function Overview({ menuItem }: { menuItem: boolean }): React.JSX.Element {
+function Overview({
+  menuItem,
+  children,
+  icon,
+  openForSessionId,
+}: {
+  menuItem: boolean
+  children?: React.ReactNode
+  icon: React.ReactNode
+  openForSessionId?: string | null
+}): React.JSX.Element {
   const { state, act } = useApp()
   const thread = activeThread(state)
   const [directory, setDirectory] = React.useState<SessionArtifact | null>(null)
+  React.useEffect(() => setDirectory(null), [thread.sessionId])
   return (
     <>
       <OverviewPanel
+        sessionId={thread.sessionId}
+        openForSessionId={openForSessionId}
         menuItem={menuItem}
+        icon={icon}
         onOpenDirectory={thread.sessionId ? setDirectory : undefined}
-      />
+      >
+        {children}
+      </OverviewPanel>
       {directory && thread.sessionId && (
         <ArtifactDirectory
           artifact={directory}
@@ -101,12 +132,23 @@ function Overview({ menuItem }: { menuItem: boolean }): React.JSX.Element {
 function OverviewPanel({
   menuItem,
   onOpenDirectory,
+  children,
+  icon,
+  sessionId,
+  openForSessionId,
 }: {
   menuItem: boolean
   onOpenDirectory?: (artifact: SessionArtifact) => void
+  children?: React.ReactNode
+  icon: React.ReactNode
+  sessionId?: string | null
+  openForSessionId?: string | null
 }): React.JSX.Element {
   const { t } = useTranslation('components')
   const [open, setOpen] = React.useState(false)
+  React.useEffect(() => {
+    setOpen(Boolean(sessionId && sessionId === openForSessionId))
+  }, [sessionId, openForSessionId])
   const host = React.useContext(OverviewLayoutContext)
   const reserved = Boolean(host?.reserveSpace && host.target && !menuItem)
   const setHostOpen = host?.setOpen
@@ -183,7 +225,7 @@ function OverviewPanel({
     if (!actionsOpen.current) setOpen(next)
   }
   const contentClassName =
-    'group/task-overview max-h-[var(--vds-task-overview-max-height)] w-[var(--vds-task-overview-width)] max-w-[var(--vds-popover-available-width)] gap-0 overflow-hidden border border-[var(--vds-border-default)] bg-[var(--vds-surface-raised)] !p-0 text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-3-center)]'
+    'group/task-overview max-h-[var(--vds-task-overview-max-height)] w-[var(--vds-task-overview-width)] max-w-[var(--vds-popover-available-width)] gap-0 overflow-hidden !border-0 !bg-transparent !p-0 !shadow-none text-[var(--vds-text-primary)]'
   const content = (
     <OverviewActionsContext.Provider
       value={(next) => {
@@ -196,21 +238,22 @@ function OverviewPanel({
         viewportClassName={`${reserved ? 'min-h-0 max-h-none flex-1 ' : ''}![scrollbar-color:transparent_transparent] group-hover/task-overview:![scrollbar-color:var(--vds-scrollbar-thumb)_transparent] [&::-webkit-scrollbar-thumb]:!bg-transparent group-hover/task-overview:[&::-webkit-scrollbar-thumb]:!bg-[var(--vds-scrollbar-thumb)]`}
         viewportProps={{ 'data-testid': 'task-overview-scroll' }}
       >
-        <div ref={bindBoundary} className="px-[var(--vds-space-2)] py-[var(--vds-space-3)]">
-          <SessionArtifacts
-            boundaryRef={boundaryRef}
-            onOpenDirectory={onOpenDirectory}
-            onOpened={menuItem ? () => setOpen(false) : undefined}
-            renderActions={(file) => <OverviewFileActions file={file} boundaryRef={boundaryRef} />}
-            renderLiteratureActions={(document) => (
-              <OverviewLiteratureActions document={document} />
-            )}
-          />
-          <div
-            aria-hidden
-            className="mx-[var(--vds-space-2)] my-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)]"
-          />
-          <section className="!gap-0" data-testid="task-overview-references">
+        <div ref={bindBoundary} className="grid gap-[var(--vds-space-2)] py-[var(--vds-space-2)]">
+          {children}
+          <div className={OVERVIEW_CARD_CLASS}>
+            <SessionArtifacts
+              boundaryRef={boundaryRef}
+              onOpenDirectory={onOpenDirectory}
+              onOpened={menuItem ? () => setOpen(false) : undefined}
+              renderActions={(file) => (
+                <OverviewFileActions file={file} boundaryRef={boundaryRef} />
+              )}
+              renderLiteratureActions={(document) => (
+                <OverviewLiteratureActions document={document} />
+              )}
+            />
+          </div>
+          <section className={OVERVIEW_CARD_CLASS} data-testid="task-overview-references">
             <OverviewReferences
               boundaryRef={boundaryRef}
               onOpened={() => {
@@ -218,6 +261,7 @@ function OverviewPanel({
               }}
             />
           </section>
+          <MemoryUpdates sessionId={sessionId} />
         </div>
       </ScrollArea>
     </OverviewActionsContext.Provider>
@@ -232,7 +276,7 @@ function OverviewPanel({
             size="md"
             label={t('overview.title')}
             title={undefined}
-            icon={<ListTodo />}
+            icon={icon}
             aria-pressed={open}
             aria-expanded={open}
             aria-controls={panelId}
@@ -259,7 +303,7 @@ function OverviewPanel({
     return (
       <DropdownMenuSub open={open} onOpenChange={changeOpen}>
         <DropdownMenuSubTrigger data-testid="task-overview-toggle">
-          <ListTodo />
+          {icon}
           {t('overview.title')}
         </DropdownMenuSubTrigger>
         <DropdownMenuSubContent
@@ -286,7 +330,7 @@ function OverviewPanel({
             size="md"
             title={undefined}
             label={t('overview.title')}
-            icon={<ListTodo />}
+            icon={icon}
             aria-pressed={open}
             data-testid="task-overview-toggle"
           />

@@ -16,10 +16,12 @@ Run from the repository root. First install the repository-required Node/npm, De
 | `pnpm ops ci test --profile quality` | Offline tests with registered temporary isolation enabled | First validates executable deterministic flows without real models or SkillHub |
 | `pnpm ops ci test --profile quality --strict` | Offline tests without temporary isolation | Checks whether isolated items can be restored; still does not run external-model or SkillHub acceptance |
 | `pnpm ops ci test --profile quality --with-external` | Full-configuration mode without temporary isolation | Includes orchestrated real-model and SkillHub acceptance; missing configuration fails, with no automatic downgrade |
-| `pnpm ops cd build local --workflow package-acceptance` | Full tests → fixed smoke → package → new-package E2E | Build-delivery gate; proceeds only after each prerequisite stage passes |
-| `pnpm ops cd build release --workflow distribution <构建参数>` | Prepare dependencies → Desktop builder runs fixed smoke → release package | Smoke prerequisite before release packaging; does not replace full CI or release acceptance |
+| `pnpm ops cd build local --workflow package-acceptance` | Full tests → Desktop installer's fixed smoke gate → packaging → new-package E2E | Build-delivery gate; proceeds only after each prerequisite stage passes |
+| `pnpm ops cd build release --workflow distribution <构建参数>` | Prepare dependencies → wrapper runs fixed smoke → Desktop installer runs its own smoke gate → release package | Smoke prerequisite before release packaging; does not replace full CI or release acceptance |
 
-All package entry points share one fixed smoke run in the [Desktop builder](../../apps/desktop/scripts/cd/build.cjs); there is no skip parameter and old reports are not reused. `distribution` retains dependency preparation and does not run smoke a second time. Checks for `app`, `backend`, `dir`, and candidate directories do not trigger this gate. Standalone smoke requires dependencies to be prepared beforehand and the source fingerprint to remain unchanged before and after the run (the initial state may be dirty). `darwin` and `win32` use the same explicitly selected Python and Node cases; this does not change the full-CI platform execution plan, add platform skips, or relax decisions.
+The [distribution workflow](../cd/distribution.cjs) prepares the locked toolchain and Python environment, runs fixed smoke, and then invokes Desktop release packaging. It forwards extra arguments only to the build. The [Desktop builder](../../apps/desktop/scripts/cd/build.cjs) also runs its own fixed smoke gate before every installer build, including direct and distribution builds. Both runs use fresh results. The builder does not run installer smoke for the app, backend, unpacked-directory, or unsigned candidate stages.
+
+Standalone smoke requires dependencies to be prepared beforehand and the source fingerprint to stay unchanged during the run. The initial checkout may have uncommitted changes. macOS and Windows use the same selected Python and Node cases.
 
 Both entry points support `--result <path>` to specify the final JSON report path, for example:
 
@@ -130,6 +132,8 @@ ci:package
 | Current execution plan | Skills, Python main and standalone suites, model/SkillHub stages, Desktop tests, and source E2E | Skills, Desktop tests, and source E2E; currently does not orchestrate the Python main suite or SkillHub stages from the macOS branch |
 | Other-platform native cases | Designated Windows cases are marked not applicable according to the rules | Designated macOS cases are marked not applicable according to the rules |
 | Post-package input | The `.dmg` built in this run | The `.exe` built in this run |
+
+The native PDFE stage runs the shared regression selection on both platforms. On macOS, it also runs six workbench cases for diagnostic access and stream recovery, API and iteration controls, iteration persistence and editing, and scene copying. The plan declares each expected test title.
 
 Linux is not a supported platform. Platform not-applicable cases, external-dependency skips, and temporary quarantine are three different rules. Do not treat macOS results as Windows acceptance or interpret the currently selected stages as complete coverage.
 

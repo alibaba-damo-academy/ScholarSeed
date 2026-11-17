@@ -73,37 +73,6 @@ import {
   updateQueuedMessage,
 } from './api.ts'
 import { SKILL_CATALOG_CHANGED_EVENT } from '../../skills.ts'
-
-test('permission continuation sends the interface locale', async () => {
-  const previousFetch = globalThis.fetch
-  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
-  Object.defineProperty(globalThis, 'window', {
-    configurable: true,
-    value: { scholarseed: { getApiBase: () => '' }, sessionStorage: modelSelectionStorage },
-  })
-  try {
-    for (const locale of ['zh', 'en']) {
-      globalThis.fetch = async (_input, init) => {
-        const body = JSON.parse(String(init?.body))
-        assert.equal(body.continuation_context.locale, locale)
-        return Response.json({ ok: true, mode: 'ask' })
-      }
-      assert.equal(
-        (
-          await setMode('session', 'ask', 'interrupt_continue', {
-            clientUserMessageId: 'message',
-            locale,
-          })
-        ).ok,
-        true
-      )
-    }
-  } finally {
-    globalThis.fetch = previousFetch
-    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow)
-    else Reflect.deleteProperty(globalThis, 'window')
-  }
-})
 import { createModelSelectionGuard } from './modelselection.ts'
 
 const modelSelectionStorage: Storage = (() => {
@@ -2358,6 +2327,37 @@ test('queue editing sends text only and steering binds the selected task', async
       { method: 'PATCH', body: { text: 'edited text' } },
       { method: 'POST', body: { queued_message_id: 'queue-a', expected_turn_id: 'turn-a' } },
     ])
+  } finally {
+    globalThis.fetch = previousFetch
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
+})
+
+test('permission continuation sends the interface locale', async () => {
+  const previousFetch = globalThis.fetch
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { scholarseed: { getApiBase: () => '' }, sessionStorage: modelSelectionStorage },
+  })
+  try {
+    for (const locale of ['zh', 'en']) {
+      globalThis.fetch = async (_input, init) => {
+        const body = JSON.parse(String(init?.body))
+        assert.equal(body.continuation_context.locale, locale)
+        return Response.json({ ok: true, mode: 'ask' })
+      }
+      assert.equal(
+        (
+          await setMode('session', 'ask', 'interrupt_continue', {
+            clientUserMessageId: 'message',
+            locale,
+          })
+        ).ok,
+        true
+      )
+    }
   } finally {
     globalThis.fetch = previousFetch
     if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow)

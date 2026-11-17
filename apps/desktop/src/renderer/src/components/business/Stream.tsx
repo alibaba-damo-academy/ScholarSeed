@@ -9,7 +9,9 @@ import {
 import { markdownSummary } from '../../../../markdown/summary.ts'
 import { OPENUI_SLOT } from '../../../../../../../packages/ui/document'
 import { CANVAS_SLOT } from '../../../../../../../packages/ui/canvas'
-import { WebNavigationContext } from '../../contracts/navigation'
+import { MessageRevisionContext, WebNavigationContext } from '../../contracts/navigation'
+import { MessageRevisionEditor } from './Revision'
+import { upsertSessionNode } from '../../tree'
 import { LiteratureAuthorizationCard } from '../../features/literature/Scope'
 import { fulltextSelection } from '../../features/literature/interaction'
 import {
@@ -28,11 +30,12 @@ import type { PluginMount } from '../../../../plugins'
 import { availabilityPolicy } from '../../app/policy'
 import { attentionRequest, matchingAttentionAnchors } from '../../attention'
 import { referenceBaseLabel } from '../../features/assistant/text'
+import { ConversationFinder } from '../../features/assistant/Finder'
 import { isSelectionReference, selectionReferenceGroups } from '../../features/assistant/contexts'
 import { SelectionReference } from './Conversation'
 import { ForkOriginDivider } from '../../features/assistant/Branch'
 import { useForkOrigin } from '../../features/assistant/origin'
-import { forkBoundaryIndex } from '../../features/assistant/fork'
+import { editableForkAnchors, forkBoundaryIndex } from '../../features/assistant/fork'
 import { markInteractionAttentionRead } from '../../features/assistant/attention'
 import { deliveryLabel } from '../../delivery'
 import {
@@ -63,6 +66,7 @@ import {
   ChevronRight,
   Copy,
   GitBranch,
+  Pencil,
   TriangleAlert,
   CircleX,
   X,
@@ -236,6 +240,7 @@ import {
   useCardArtifacts,
   useLatestDisplayCards,
   usePostDeliveryCardTypes,
+  useAnswerCardTypes,
 } from './Cards'
 import { useInteractionPolicies } from './Interactions'
 import {
@@ -542,14 +547,39 @@ function useScrollControlPlacement(
   return target && visible ? placement : null
 }
 
+function canForkFromUserMessage(thread: Thread, launching: boolean): boolean {
+  return Boolean(
+    thread.sessionId &&
+    !launching &&
+    !thread.readOnly &&
+    !thread.terminated &&
+    !thread.running &&
+    thread.status !== 'running' &&
+    thread.status !== 'waiting' &&
+    thread.resumeState !== 'pending' &&
+    thread.resumeState !== 'failed' &&
+    !thread.interrupting &&
+    !thread.recoveryPending &&
+    !thread.recoveryBlocked &&
+    !thread.queuedMessages?.length &&
+    !pendingHilItems(thread.conversation).length
+  )
+}
+
 export function Stream({
   home = false,
   onOpenDelivery,
+  findOpen = false,
+  findRequest = 0,
+  onFindClose,
   scrollControlTarget = null,
 }: {
   home?: boolean
   scrollControlTarget?: HTMLDivElement | null
   onOpenDelivery?: (member: DeliveryCardMember) => void
+  findOpen?: boolean
+  findRequest?: number
+  onFindClose?: () => void
 }): React.JSX.Element {
   const { t, i18n } = useTranslation('components')
   const { state, set, patchThread, getSnapshot } = useApp()
@@ -569,6 +599,7 @@ export function Stream({
   const skillNames = useSkillNames(state.backendReady && hasSkillReferences, language)
   const currentConv = useLatestDisplayCards(conv)
   const postDeliveryCardTypes = usePostDeliveryCardTypes()
+  const answerCardTypes = useAnswerCardTypes()
   const pendingHil = pendingHilItems(conv)
   const pendingTurnIds = new Set(pendingHil.map((item) => item.turnId))
   const streamRef = useRef<HTMLDivElement>(null)
@@ -603,6 +634,13 @@ export function Stream({
   const activeTurnId = Object.entries(thread.turnOutcomes ?? {})
     .filter(([, outcome]) => outcome === 'running')
     .at(-1)?.[0]
+  const messageForkAnchors = useMemo(
+    () =>
+      canForkFromUserMessage(thread, Boolean(state.turnLaunch))
+        ? editableForkAnchors(thread.conversation, thread.turnOutcomes ?? {})
+        : null,
+    [thread, state.turnLaunch]
+  )
   const rows = activityRows(presented, thread.turnOutcomes, postDeliveryCardTypes)
   const navigationTurns = conversationTurns(
     presented.map((item) =>
@@ -956,9 +994,17 @@ export function Stream({
   }, [busy])
 
   useLayoutEffect(() => {
-    if (!state.aiPanel.messageFocus && focusedSessionRef.current !== thread.sessionId)
+    if (!findOpen && !state.aiPanel.messageFocus && focusedSessionRef.current !== thread.sessionId)
       followScroll.request()
-  }, [busy, conv, showWorking, followScroll, state.aiPanel.messageFocus, thread.sessionId])
+  }, [
+    busy,
+    conv,
+    showWorking,
+    followScroll,
+    state.aiPanel.messageFocus,
+    thread.sessionId,
+    findOpen,
+  ])
 
   useLayoutEffect(() => {
     const focus = state.aiPanel.messageFocus
@@ -1061,12 +1107,19 @@ export function Stream({
     const observer = new ResizeObserver(() => {
       updateFocusSpacer()
       updateScrollToBottomVisibility()
-      if (focusedSessionRef.current !== thread.sessionId) followScroll.request()
+      if (!findOpen && focusedSessionRef.current !== thread.sessionId) followScroll.request()
     })
     observer.observe(columnRef.current)
     if (streamRef.current) observer.observe(streamRef.current)
     return () => observer.disconnect()
-  }, [followScroll, home, thread.sessionId, updateFocusSpacer, updateScrollToBottomVisibility])
+  }, [
+    followScroll,
+    home,
+    thread.sessionId,
+    updateFocusSpacer,
+    updateScrollToBottomVisibility,
+    findOpen,
+  ])
 
   useEffect(() => {
     const stream = streamRef.current
@@ -1294,6 +1347,14 @@ export function Stream({
             ))}
           </nav>
         )}
+      {findOpen && onFindClose && (
+        <ConversationFinder
+          key={threadKey}
+          root={streamRef}
+          focusRequest={findRequest}
+          onClose={onFindClose}
+        />
+      )}
       <div
         ref={streamRef}
         onWheel={(event) => {
@@ -1313,6 +1374,7 @@ export function Stream({
           resumeFollowOnScroll.current = false
         }}
         className={cx(
+          '[&::highlight(conversation-find-match)]:bg-[var(--vds-warning-light-bg-active)] [&::highlight(conversation-find-active)]:bg-[var(--vds-warning-bg-default)] [&::highlight(conversation-find-active)]:text-[var(--vds-text-primary)]',
           'conversation-stream [--vds-card-radius:var(--vds-radius-6)] [container-name:conversation-stream] [container-type:inline-size] [scrollbar-gutter:stable_both-edges] [overflow-anchor:none] [&::-webkit-scrollbar]:w-[var(--vds-conversation-scrollbar-width)] [&_.vds-card]:!shadow-none',
           home ? 'pt-0' : 'pt-[var(--vds-space-4)]',
           scrollOverlap &&
@@ -1394,6 +1456,25 @@ export function Stream({
                   const next = rows[index + 1]
                   if (
                     row.kind === 'item' &&
+                    row.item.kind === 'display_card' &&
+                    row.item.turnId &&
+                    turnsWithFinalAgent.has(row.item.turnId) &&
+                    answerCardTypes.has(row.item.card.type)
+                  )
+                    return null
+                  const answerCards =
+                    finalAgentRows.has(index) && row.kind === 'item'
+                      ? rows.flatMap((candidate) =>
+                          candidate.kind === 'item' &&
+                          candidate.item.kind === 'display_card' &&
+                          candidate.item.turnId === row.item.turnId &&
+                          answerCardTypes.has(candidate.item.card.type)
+                            ? [candidate.item]
+                            : []
+                        )
+                      : []
+                  if (
+                    row.kind === 'item' &&
                     row.item.turnId &&
                     isUserStoppedStatus(row.item) &&
                     turnsWithFinalAgent.has(row.item.turnId)
@@ -1451,6 +1532,11 @@ export function Stream({
                     >
                       <Item
                         item={row.item}
+                        messageForkAnchor={
+                          row.item.kind === 'user' && row.item.itemId
+                            ? messageForkAnchors?.get(row.item.itemId)
+                            : undefined
+                        }
                         skillNames={skillNames}
                         awaitingConfirmation={pendingTurnIds.has(row.item.turnId)}
                         latestAgent={index === latestAgentRow}
@@ -1460,7 +1546,7 @@ export function Stream({
                             : undefined
                         }
                         trailingContent={
-                          attachedArtifacts || stoppedNotice ? (
+                          attachedArtifacts || stoppedNotice || answerCards.length > 0 ? (
                             <>
                               {attachedArtifacts && (
                                 <ArtifactCard
@@ -1469,6 +1555,11 @@ export function Stream({
                                 />
                               )}
                               {stoppedNotice && <StatusLine item={stoppedNotice} />}
+                              {answerCards.map((item) => (
+                                <div key={item.card.cardId} className="mt-[var(--vds-space-4)]">
+                                  <DisplayCardView card={item.card} turnId={item.turnId} />
+                                </div>
+                              ))}
                             </>
                           ) : undefined
                         }
@@ -1875,6 +1966,7 @@ function Empty({ home = false }: { home?: boolean }): React.JSX.Element {
 
 function Item({
   item,
+  messageForkAnchor,
   skillNames,
   awaitingConfirmation,
   latestAgent,
@@ -1888,6 +1980,7 @@ function Item({
   onOpenDelivery,
 }: {
   item: ConvItem
+  messageForkAnchor?: string
   skillNames: SkillNames
   awaitingConfirmation: boolean
   latestAgent: boolean
@@ -1914,7 +2007,9 @@ function Item({
     case 'user':
       return (
         <UserBubble
+          key={activeThread(state).sessionId}
           item={item}
+          forkAnchor={messageForkAnchor}
           skillNames={skillNames}
           running={running}
           onRewind={onRewind}
@@ -6420,12 +6515,14 @@ function Reentry({ item }: { item: Extract<ConvItem, { kind: 'reentry' }> }): Re
 
 function UserBubble({
   item,
+  forkAnchor,
   skillNames,
   running,
   onRewind,
   sentAt,
 }: {
   item: Extract<ConvItem, { kind: 'user' }>
+  forkAnchor?: string
   skillNames: SkillNames
   running: boolean
   onRewind: (anchor: number) => Promise<string | null>
@@ -6433,11 +6530,50 @@ function UserBubble({
 }): React.JSX.Element {
   const { t, i18n: localization } = useTranslation('components')
   const { t: assistantText } = useTranslation('assistant')
+  const { t: conversationText } = useTranslation('conversation')
+  const reviseMessage = useContext(MessageRevisionContext)
+  const [editing, setEditing] = useState(false)
   const displayText = item.displayMessage
     ? renderFeedback(localization, item.displayMessage)
     : item.text
   const hasMessageText = Boolean(displayText.trim())
-  const { state, act } = useApp()
+  const { state, act, set, getSnapshot } = useApp()
+  const thread = activeThread(state)
+  const firstUser = thread.conversation.find((entry) => entry.kind === 'user')
+  const canEdit = reviseMessage
+    ? Boolean(
+        thread.sessionId &&
+        !thread.readOnly &&
+        !running &&
+        !item.steer &&
+        item.itemId &&
+        item.turnId &&
+        firstUser?.turnId !== item.turnId
+      )
+    : Boolean(forkAnchor)
+  const editLabel = reviseMessage ? conversationText('revision.edit') : t('stream.editMessage')
+  const editTrigger = useRef<HTMLButtonElement>(null)
+  const cancelEdit = (): void => {
+    setEditing(false)
+    requestAnimationFrame(() => editTrigger.current?.focus())
+  }
+  const createEditedBranch = async (draft: string): Promise<void> => {
+    const current = getSnapshot()
+    const owner = activeThread(current)
+    if (
+      !forkAnchor ||
+      !item.itemId ||
+      !owner.sessionId ||
+      owner.sessionId !== thread.sessionId ||
+      !canForkFromUserMessage(owner, Boolean(current.turnLaunch)) ||
+      editableForkAnchors(owner.conversation, owner.turnOutcomes ?? {}).get(item.itemId) !==
+        forkAnchor
+    )
+      throw new Error(t('stream.forkFailed'))
+    if (!(await act.forkSession(owner.sessionId, forkAnchor, draft)))
+      throw new Error(t('stream.forkFailed'))
+    setEditing(false)
+  }
   const displayRefs = (item.refs ?? []).map((reference) =>
     reference.type === 'assistant_context' &&
     reference.kind === 'file' &&
@@ -6573,6 +6709,41 @@ function UserBubble({
       setError(reason)
       setRestoring(false)
     }
+  }
+  if (editing && canEdit) {
+    return (
+      <MessageRevisionEditor
+        text={item.text}
+        references={reviseMessage ? (item.refs ?? []) : undefined}
+        onCancel={cancelEdit}
+        onSubmit={async (text, references, requestId) => {
+          if (!reviseMessage) {
+            await createEditedBranch(text)
+            return
+          }
+          if (!thread.sessionId || !item.itemId || !item.turnId) return
+          const result = await reviseMessage({
+            sessionId: thread.sessionId,
+            itemId: item.itemId,
+            turnId: item.turnId,
+            text,
+            references,
+            requestId,
+          })
+          set((current) => ({
+            sessions: upsertSessionNode(current.sessions, {
+              id: result.sessionId,
+              title: result.title,
+              status: 'running',
+              projectPath: result.projectPath,
+            }),
+            sessionCatalogRevision: current.sessionCatalogRevision + 1,
+          }))
+          setEditing(false)
+          act.openSession(result.sessionId, { itemId: result.itemId, turnId: result.turnId })
+        }}
+      />
+    )
   }
   return (
     <>
@@ -6871,7 +7042,11 @@ function UserBubble({
                   reference={reference}
                 />
               ))}
-              {hasMessageText && <UserMessageText text={displayText} />}
+              {hasMessageText && (
+                <div data-conversation-search-text>
+                  <UserMessageText text={displayText} />
+                </div>
+              )}
             </div>
             {confirming &&
               createPortal(
@@ -6909,6 +7084,20 @@ function UserBubble({
               >
                 <Copy size={14} />
               </CopyButton>
+              {canEdit && (
+                <Tooltip content={editLabel} portalled>
+                  <IconButton
+                    ref={editTrigger}
+                    type="button"
+                    size="xs"
+                    variant={reviseMessage ? 'ghost' : 'ghostIcon'}
+                    label={editLabel}
+                    icon={<Pencil size={14} />}
+                    data-testid={reviseMessage ? undefined : 'message-edit-fork'}
+                    onClick={() => setEditing(true)}
+                  />
+                </Tooltip>
+              )}
             </MessageActions>
           )}
         </div>
@@ -7441,7 +7630,10 @@ function AgentMsg({
     <div className="group/message" style={{ display: 'flex', gap: 11, marginBottom: 28 }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         {!empty ? (
-          <div className="motion-safe:animate-[vds-answer-in_var(--vds-duration-fast)_var(--vds-ease-standard)_backwards]">
+          <div
+            data-conversation-search-text
+            className="motion-safe:animate-[vds-answer-in_var(--vds-duration-fast)_var(--vds-ease-standard)_backwards]"
+          >
             <AnnotatedAnswer
               loadRemoteImage={loadAnswerImage}
               pending={Boolean(item.turnId && owner.turnOutcomes?.[item.turnId] === 'running')}

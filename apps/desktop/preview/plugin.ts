@@ -3,6 +3,8 @@ import { sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { createPreviewService } from './service.ts'
+import { principlesDocument } from './document.ts'
+import { PREVIEW_DIAGNOSTIC_ACCESS_PLUGIN, type PreviewDiagnosticAuthorize } from './access.ts'
 import { PREVIEW_OFFICE_FRAME_PATH, previewOfficeFrameParameters } from './frames.ts'
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
@@ -86,7 +88,10 @@ export function previewWorkbench(): Plugin {
     configResolved(config) { requirePreviewDevelopment(config.command) },
     transformIndexHtml: { order: 'pre', handler: (html, context) => previewEntryHtml(html, context.filename) },
     configureServer(server) {
-      const service = createPreviewService()
+      const access = server.config.plugins.find(plugin => plugin.name === PREVIEW_DIAGNOSTIC_ACCESS_PLUGIN)
+        ?.api as { authorizeDiagnostics?: PreviewDiagnosticAuthorize } | undefined
+      const service = createPreviewService(access?.authorizeDiagnostics)
+      const document = principlesDocument()
       server.httpServer?.once('close', () => service.dispose())
       server.middlewares.use((request, response, next) => {
         if (!previewRequestAllowed(request)) {
@@ -95,6 +100,7 @@ export function previewWorkbench(): Plugin {
         }
         for (const [name, value] of Object.entries(previewHeaders(request.headers.host ?? ''))) response.setHeader(name, value)
         if (servePreviewOfficeFrame(request, response)) return
+        if (document(request, response)) return
         service.middleware(request, response, next)
       })
     },

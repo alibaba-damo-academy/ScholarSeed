@@ -27,6 +27,12 @@ Literature material extraction and AI reading share the block contract, parser, 
 
 Cross-domain protocols live in `platform/`, and implementations are injected by the composition root. Project paths are resolved through `ContentPort`; project business databases are opened uniformly through `persistence/project.py`.
 
+## Project-Scoped Scheduled Tasks
+
+Serve owns project-scoped scheduled tasks under `/api/serve/projects/{project_id}/schedules`. The API lists, saves, deletes, and manually runs schedules, and exposes their conversation groups and history. Requests are scoped to the authenticated owner and an available, non-archived project. Schedule revisions prevent stale updates; a task cannot be deleted while it is running.
+
+Schedules support one-time, interval, hourly, daily, weekly, monthly, and custom cron frequencies in an explicit IANA time zone. The lifespan-owned scheduler persists task and run state, prevents overlapping runs of the same task, and records completed, failed, interrupted, or missed runs. Each run opens a product session and submits the configured prompt through the normal session and turn services; the conversation endpoint can reopen a task's existing session or create one when none remains. Scheduled execution does not bypass normal model, credential, or turn admission.
+
 <a id="thread-completion-accounting--线程完成计数"></a>
 ## Thread Completion Accounting
 
@@ -110,12 +116,7 @@ Request sampling starts only if DEBUG or WARNING is enabled when the request is 
 | --- | --- |
 | `scholarseed` / `scholarseed-desktop` | Launch the Electron desktop product |
 | `scholarseed-serve` | Launch the backend, bound to the local loopback address by default |
-| `scholarseed-bridge` | Compatibility CLI for use when the host has provided an authenticated scope; ordinary Agents use the `scholarseed_bridge` model tool |
-
-The wheel retains this CLI. Desktop bundles place its relocatable launcher in
-`backend/compat/`, outside the Agent PATH; other launchers remain in `backend/bin/`.
-Compatibility callers must supply a valid host-owned scope. The CLI does not supply
-model callback identity and cannot replace operations that require it. Never copy credentials.
+| `scholarseed-bridge` | Controlled compatibility CLI for a host-provided authenticated scope; ordinary Agents use the `scholarseed_bridge` model tool |
 
 The wheel retains this CLI. Desktop bundles place its relocatable launcher in `backend/compat/`, outside the Agent PATH; other launchers remain in `backend/bin/`. Compatibility callers must have a valid host-provided scope. The CLI does not provide model callback identity and cannot replace operations that require it. Do not copy credentials.
 

@@ -1,13 +1,13 @@
 ---
 name: scholarseed-product-operations
-version: "2026.11.16+5"
+version: "2026.11.17+1"
 description: >-
   Use ScholarSeed product operations, conversation components, local code execution
   and project edits. Covers resources/PDFs, retrieval, history, delivery/imports,
-  plans, MCP, webpages and permission recovery. Load for choosing displayed rows,
+  plans, schedules, MCP, webpages and permission recovery. Load for choosing displayed rows,
   even if no card was requested. Skip for self-contained text answers and feature discussion.
 metadata:
-  version: "2026.11.16+5"
+  version: "2026.11.17+1"
 ---
 
 # ScholarSeed Product Operations
@@ -30,6 +30,7 @@ Do not load Bridge merely to run local code or use the native plan tool.
 | Transfer/process/publish files or directories | [Artifacts](references/scholarseed-bridge/guides/artifacts.md) |
 | Explicitly import into a library | [Imports](references/scholarseed-bridge/guides/imports.md) |
 | Manage a product plan | [Plans](references/scholarseed-bridge/guides/plans.md) |
+| Create a scheduled task for the current project | [Scheduled tasks](references/schedules.md) |
 | Inspect/change MCP servers | [MCP](references/scholarseed-bridge/guides/mcp.md) |
 | Open a webpage, including external-browser requests | [Browser](references/scholarseed-bridge/guides/browser.md) |
 | Provide a clickable source/result/file entry | [Links](references/scholarseed-frontend/README.md) |
