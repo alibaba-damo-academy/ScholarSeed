@@ -3,7 +3,7 @@ name: plugin-create
 display_name_zh: 创建插件
 description: Create or revise a local ScholarSeed workflow plugin with editable source and an inspected installation ZIP. Use to build plugins, author fixed OpenUI layouts or custom OpenUI components, and revise existing workflows.
 description_zh: 创建或迭代书深本地工作流插件，交付可编辑源码和经检查的安装包。适用于新建插件、编写固定 OpenUI 布局或自定义 OpenUI 组件，以及修改已有工作流。
-version: "0.7.3"
+version: "0.7.4"
 ---
 
 # Create a ScholarSeed workflow plugin
@@ -76,7 +76,7 @@ Put detailed guidance, examples and reusable assets in references or templates. 
 
 Keep one root `SKILL.md`. Read the [OpenUI authoring guide](references/openui.md) or its [Chinese edition](references/openui_zh.md) before drafting. For fixed OpenUI, use schema 3 and reference `components/<id>/component.json` from the root descriptor. Keep the layout, input schema, preview and request examples under that component directory in both source and ZIP.
 
-For custom OpenUI, follow the [custom component guide](references/custom.md) or its [Chinese edition](references/custom_zh.md). Use the executable component contract. Keep editable definitions, layout, preview, request examples and the built entry together under `components/<id>/`.
+For custom OpenUI, follow the [custom component guide](references/custom.md) or its [Chinese edition](references/custom_zh.md). For a component that edits or submits values, start from the [interaction scaffold](references/interaction.md#start-from-the-interaction-scaffold) and adapt its data and actions. Use the executable component contract. Keep editable definitions, layout when applicable, preview, request examples and the built entry together under `components/<id>/`.
 
 The generated Skill prepares real data against the component schema and sends it to the private slot. The component owns its layout; sample values belong in preview, and decisions and business actions stay in the workflow.
 
@@ -94,7 +94,7 @@ Before packing, trace each required user action through the generated Skill's ac
 
 Use `component/preflight` to check whether a new slot is free before installation. For an installed plugin, use `component/catalog` to discover its registered slot; `occupied` from preflight means a slot is registered and does not by itself mean the installed component is unusable. Do not instruct the generated Skill to treat its own installed slot as a conflict.
 
-[Pack and inspect a new ZIP](#examples), retain its SHA-256 and preview that exact candidate where supported. Deliver editable source and the ZIP, then publish the installation card through `scholarseed_bridge` → `plugin/install` with `{request_id, path, sha256}`. Use the workspace-relative path and checked digest. If delivery is unknown, retry with identical values. Never install directly, wait, or poll for the user's decision.
+[Pack and inspect a new ZIP](#examples) and retain its SHA-256. Deliver editable source and the ZIP, then publish the installation card through `scholarseed_bridge` → `plugin/install` with `{request_id, path, sha256}`. Use the workspace-relative path and checked digest. For an executable component, include the [preview checks](references/testing.md#preview-and-real-use) in the handoff and report which were actually run on that ZIP. If the host exposes Preview for the candidate, direct the user there before confirming installation. Otherwise mark the Desktop preview as unavailable. If delivery is unknown, retry with identical values. Never install directly, wait, or poll for the user's decision.
 
 For a revision, bump both source versions and use a fresh archive and request ID. Never replace a ZIP referenced by an earlier card. If keeping iteration notes, record package identity, source, ZIP, digest and request ID.
 

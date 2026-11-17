@@ -27,3 +27,15 @@ For an agreed sandbox workbench, use the host's `window.plugin` contract from `p
 Keep local edits separate from host data and draft; restore explicit empty values and preserve unsaved changes on state, theme or locale updates. Read the latest edits when saving or submitting. Mark a draft saved only after its receipt and do not overwrite later edits with an older receipt. Wait for the host state after submission; retain the final values for read-only review. If copy is required, register current content through the host contract after the saved revision updates.
 
 A custom submission cannot grant source access, navigate or perform native business actions. Use the owning handler and verify its actual result; declaring an action does not create a handler. If a required action or state transition is missing, expose the gap before packaging.
+
+## Start from the interaction scaffold
+
+For a private executable request, scaffold editable source:
+
+```sh
+scholarseed-skill-python "<skill-directory>/scripts/scaffold.py" interaction "$SESSION_DIR/item-review" --name item-review
+```
+
+The example initializes editable state from validated host data and the saved draft in the editor's first render. Adapt the data, actions and preview together. Mount the editor only when its required data is available. Keep the item identity stable across updates to theme, language, status and saved revision. A new business item may remount its editor. Restore explicit empty values such as `false`, an empty string or an empty list when the schema allows them. Use host-confirmed values for the resolved view, and keep buttons disabled or absent when the request is no longer pending.
+
+Copy `components/interaction/package.json`, `view.jsx` and any imports to a build directory under `work/`. Run `npm install --ignore-scripts --no-audit` and `npm run build`. Copy the resulting `entry.js` and lockfile into the component directory. Keep build caches and `node_modules` outside the source. Validate the request, pack the ZIP and follow the [preview checks](testing.md#preview-and-real-use).

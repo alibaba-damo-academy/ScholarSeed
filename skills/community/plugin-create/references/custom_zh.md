@@ -10,6 +10,8 @@
 
 每次渲染都必须无条件、按相同顺序调用 React Hook。所有 Hook 放在加载中、数据无效等提前返回之前；数据尚未到达时安全计算派生值。真实挂载组件，检查初始空状态到有效宿主数据、后续状态更新以及无效数据的转换。语法检查和打包成功不能验证这些过程。
 
+交互编辑器复用[交互脚手架](interaction.md#start-from-the-interaction-scaffold)。外层组件接收并校验宿主数据，再挂载编辑器。编辑器第一次渲染就用输入和草稿初始化完整状态。Effect 用于订阅宿主，首帧读取的数据在渲染时就要准备好。
+
 ## 构建和注册
 
 将模板复制到可编辑插件源码的 `components/evidence-badge/`。在 `work/` 下创建构建目录，放入 `package.json`、`view.jsx` 和 `layout.openui` 的副本，再执行：
