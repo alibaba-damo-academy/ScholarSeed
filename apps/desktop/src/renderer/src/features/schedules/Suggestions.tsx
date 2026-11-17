@@ -16,6 +16,7 @@ import {
   Alert,
   Button,
   Card,
+  EllipsisText,
   IconButton,
   PageSection,
   Spinner,
@@ -232,9 +233,14 @@ export function Suggestions({
             {visible.items.map((card) => (
               <Card
                 key={card.id}
-                className="group relative flex min-w-0 flex-col gap-[var(--vds-space-3)] !rounded-[var(--vds-radius-6)] !border-dashed !border-[var(--vds-border-default)] !bg-transparent !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !shadow-none hover:!bg-[var(--vds-other-overlay-1)] focus-within:!bg-[var(--vds-other-overlay-1)]"
+                className="group relative flex cursor-pointer min-w-0 flex-col gap-[var(--vds-space-3)] !rounded-[var(--vds-radius-6)] !border-dashed !border-[var(--vds-border-default)] !bg-transparent !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !shadow-none hover:!bg-[var(--vds-other-overlay-1)] focus-within:!bg-[var(--vds-other-overlay-1)]"
                 data-testid="schedule-recommendation"
                 data-recommendation-id={card.id}
+                onClick={(event) => {
+                  if (event.target instanceof Element && !event.target.closest('button')) {
+                    onChoose(card.draft)
+                  }
+                }}
               >
                 <div className="flex min-w-0 flex-col gap-[var(--vds-space-2)]">
                   <div className="flex h-[var(--vds-space-6)] items-center justify-between">
@@ -247,18 +253,23 @@ export function Suggestions({
                       size="sm"
                       icon={<Plus aria-hidden="true" />}
                       aria-label={`${tUi('create')} · ${card.name}`}
-                      className="!gap-[calc(var(--vds-space-1)+var(--vds-space-half))] !px-[var(--vds-space-3)] !text-[length:var(--vds-font-body-lv1)] after:absolute after:inset-0 after:cursor-pointer group-[:not(:hover):not(:focus-within)]:opacity-0"
+                      className="!gap-[calc(var(--vds-space-1)+var(--vds-space-half))] !px-[var(--vds-space-3)] !text-[length:var(--vds-font-body-lv1)] group-[:not(:hover):not(:focus-within)]:opacity-0"
                       onClick={() => onChoose(card.draft)}
                     >
                       {tUi('create')}
                     </Button>
                   </div>
-                  <strong className="line-clamp-1 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
-                    {card.name}
+                  <strong className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
+                    <EllipsisText tooltipPortalled>{card.name}</EllipsisText>
                   </strong>
-                  <span className="line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                  <EllipsisText
+                    multiline
+                    tooltipPortalled
+                    wrapperClassName="!w-full"
+                    className="line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] break-words text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]"
+                  >
                     {card.description}
-                  </span>
+                  </EllipsisText>
                 </div>
                 <div className="mt-auto flex min-h-[var(--vds-lh-body-lv2)] items-center">
                   <Tag
@@ -271,7 +282,7 @@ export function Suggestions({
                         aria-hidden="true"
                         className="size-[length:var(--vds-font-caption)] shrink-0"
                       />
-                      {scheduleCadence(card.draft, t)}
+                      <EllipsisText tooltipPortalled>{scheduleCadence(card.draft, t)}</EllipsisText>
                     </span>
                   </Tag>
                 </div>

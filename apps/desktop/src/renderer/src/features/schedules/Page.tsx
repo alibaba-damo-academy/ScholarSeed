@@ -470,7 +470,9 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                             disabled={busy !== null}
                             onClick={() => openTask(task)}
                           >
-                            <strong className={`truncate ${CARD_TITLE}`}>{task.name}</strong>
+                            <strong className={`min-w-0 ${CARD_TITLE}`}>
+                              <EllipsisText tooltipPortalled>{task.name}</EllipsisText>
+                            </strong>
                           </Button>
                           <div className="flex shrink-0 items-center gap-[var(--vds-space-2)]">
                             <DropdownMenu>
@@ -536,34 +538,29 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                             </Tooltip>
                           </div>
                         </div>
-                        <p
-                          className={`line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] break-words px-[var(--vds-space-4)] ${CARD_DESCRIPTION}`}
+                        <EllipsisText
+                          multiline
+                          tooltipPortalled
+                          wrapperClassName="!w-full px-[var(--vds-space-4)]"
+                          className={`line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] break-words ${CARD_DESCRIPTION}`}
                         >
                           {task.prompt}
-                        </p>
+                        </EllipsisText>
                         <div className="mx-[var(--vds-space-4)] mt-auto flex items-center justify-between gap-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-2)]">
                           <Tag
                             size="small"
                             tone="neutral"
                             className="min-w-0 !max-w-1/2 shrink-0 !border-transparent !bg-[var(--vds-bg-gray-default-transparent)]"
-                            title={cadence(task)}
                           >
                             <span className="flex min-w-0 items-center gap-[var(--vds-space-1)]">
                               <Timer
                                 aria-hidden="true"
                                 className="size-[length:var(--vds-font-caption)] shrink-0"
                               />
-                              <span className="truncate">{cadence(task)}</span>
+                              <EllipsisText tooltipPortalled>{cadence(task)}</EllipsisText>
                             </span>
                           </Tag>
-                          <p
-                            className={`min-w-0 truncate text-right ${CARD_METADATA}`}
-                            title={
-                              task.enabled
-                                ? t('next', { time: date(task.next_at, task.timezone) })
-                                : undefined
-                            }
-                          >
+                          <EllipsisText tooltipPortalled className={`text-right ${CARD_METADATA}`}>
                             {task.enabled
                               ? t('next', { time: date(task.next_at, task.timezone) })
                               : t(
@@ -571,7 +568,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                                     ? 'ended'
                                     : 'paused'
                                 )}
-                          </p>
+                          </EllipsisText>
                         </div>
                       </div>
                     </Card>
