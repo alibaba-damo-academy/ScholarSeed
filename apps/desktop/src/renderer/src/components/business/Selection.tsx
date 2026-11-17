@@ -281,6 +281,9 @@ export function ComposerMenuEntries({
   submenuClassName?: string
 }): React.JSX.Element {
   const { t } = useTranslation('components')
+  const closeSkills = (): void => {
+    if (skillsOpen) onSkillsOpenChange(false)
+  }
   return (
     <>
       <DropdownMenuSub open={skillsOpen} onOpenChange={onSkillsOpenChange}>
@@ -299,14 +302,24 @@ export function ComposerMenuEntries({
           {skills}
         </DropdownMenuSubContent>
       </DropdownMenuSub>
-      <DropdownMenuItem data-testid="composer-add-file" onSelect={onFile}>
+      <DropdownMenuItem
+        data-testid="composer-add-file"
+        onFocus={closeSkills}
+        onPointerEnter={closeSkills}
+        onSelect={onFile}
+      >
         <Paperclip className="size-[var(--vds-icon-8)]" />
         <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left">
           {t('composer.addLocal')}
         </span>
       </DropdownMenuItem>
       {onFolder && (
-        <DropdownMenuItem data-testid="composer-add-folder" onSelect={onFolder}>
+        <DropdownMenuItem
+          data-testid="composer-add-folder"
+          onFocus={closeSkills}
+          onPointerEnter={closeSkills}
+          onSelect={onFolder}
+        >
           <Folder className="size-[var(--vds-icon-8)]" />
           <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left">
             {t('composer.addLocalFolder')}
