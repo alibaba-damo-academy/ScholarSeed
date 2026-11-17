@@ -143,6 +143,7 @@ export function Editor({
               <Input
                 autoFocus
                 id={`${id}-name`}
+                placeholder={t('namePlaceholder')}
                 value={value.name}
                 onChange={(event) => update({ name: event.target.value })}
                 required

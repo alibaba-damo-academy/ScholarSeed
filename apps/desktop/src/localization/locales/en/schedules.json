@@ -99,6 +99,7 @@
   "save": "Save",
   "saving": "Saving…",
   "name": "Task name",
+  "namePlaceholder": "Enter a task name",
   "plan": "Schedule",
   "frequency": "Frequency",
   "time": "Time",
