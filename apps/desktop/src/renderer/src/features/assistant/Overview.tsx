@@ -32,6 +32,8 @@ const OverviewLayoutContext = React.createContext<{
   setTarget: React.Dispatch<React.SetStateAction<HTMLDivElement | null>>
   open: boolean
   setOpen: React.Dispatch<React.SetStateAction<boolean>>
+  findOpen: boolean
+  setFindOpen: React.Dispatch<React.SetStateAction<boolean>>
 } | null>(null)
 
 export function TaskOverviewLayout({
@@ -43,11 +45,22 @@ export function TaskOverviewLayout({
 }): React.JSX.Element {
   const [target, setTarget] = React.useState<HTMLDivElement | null>(null)
   const [open, setOpen] = React.useState(false)
+  const [findOpen, setFindOpen] = React.useState(false)
   return (
-    <OverviewLayoutContext.Provider value={{ reserveSpace, target, setTarget, open, setOpen }}>
+    <OverviewLayoutContext.Provider
+      value={{ reserveSpace, target, setTarget, open, setOpen, findOpen, setFindOpen }}
+    >
       {children}
     </OverviewLayoutContext.Provider>
   )
+}
+
+export function useTaskOverviewFindSpace(open: boolean): void {
+  const setFindOpen = React.useContext(OverviewLayoutContext)?.setFindOpen
+  React.useLayoutEffect(() => {
+    setFindOpen?.(open)
+    return () => setFindOpen?.(false)
+  }, [open, setFindOpen])
 }
 
 export function TaskOverviewBody({ children }: { children: React.ReactNode }): React.JSX.Element {
@@ -65,7 +78,7 @@ export function TaskOverviewBody({ children }: { children: React.ReactNode }): R
         <div
           ref={host.setTarget}
           hidden={!host.open}
-          className="h-full min-h-0 w-[calc(var(--vds-task-overview-width)+var(--vds-space-8))] shrink-0 px-[var(--vds-space-4)] pb-[var(--vds-space-3)] pt-[var(--vds-space-2)]"
+          className={`h-full min-h-0 w-[calc(var(--vds-task-overview-width)+var(--vds-space-8))] shrink-0 px-[var(--vds-space-4)] pb-[var(--vds-space-3)] ${host.findOpen ? 'pt-[calc(var(--vds-space-2)+var(--vds-space-10))]' : 'pt-[var(--vds-space-2)]'}`}
           data-testid="task-overview-dock"
         />
       )}
@@ -77,15 +90,13 @@ export function TaskOverview({
   menuItem = false,
   children,
   icon = <ListTodo />,
-  openForSessionId,
 }: {
   menuItem?: boolean
   children?: React.ReactNode
   icon?: React.ReactNode
-  openForSessionId?: string | null
 }): React.JSX.Element {
   return (
-    <Overview menuItem={menuItem} icon={icon} openForSessionId={openForSessionId}>
+    <Overview menuItem={menuItem} icon={icon}>
       {children}
     </Overview>
   )
@@ -95,12 +106,10 @@ function Overview({
   menuItem,
   children,
   icon,
-  openForSessionId,
 }: {
   menuItem: boolean
   children?: React.ReactNode
   icon: React.ReactNode
-  openForSessionId?: string | null
 }): React.JSX.Element {
   const { state, act } = useApp()
   const thread = activeThread(state)
@@ -110,7 +119,6 @@ function Overview({
     <>
       <OverviewPanel
         sessionId={thread.sessionId}
-        openForSessionId={openForSessionId}
         menuItem={menuItem}
         icon={icon}
         onOpenDirectory={thread.sessionId ? setDirectory : undefined}
@@ -135,20 +143,18 @@ function OverviewPanel({
   children,
   icon,
   sessionId,
-  openForSessionId,
 }: {
   menuItem: boolean
   onOpenDirectory?: (artifact: SessionArtifact) => void
   children?: React.ReactNode
   icon: React.ReactNode
   sessionId?: string | null
-  openForSessionId?: string | null
 }): React.JSX.Element {
   const { t } = useTranslation('components')
   const [open, setOpen] = React.useState(false)
   React.useEffect(() => {
-    setOpen(Boolean(sessionId && sessionId === openForSessionId))
-  }, [sessionId, openForSessionId])
+    setOpen(false)
+  }, [sessionId])
   const host = React.useContext(OverviewLayoutContext)
   const reserved = Boolean(host?.reserveSpace && host.target && !menuItem)
   const setHostOpen = host?.setOpen
@@ -350,11 +356,11 @@ function OverviewPanel({
             ...(anchorBottom === undefined
               ? {}
               : {
-                  '--vds-task-overview-max-height': `calc(100dvh - ${anchorBottom}px - var(--vds-space-6) - var(--vds-space-2))`,
+                  '--vds-task-overview-max-height': `calc(100dvh - ${anchorBottom}px - var(--vds-space-6) - var(--vds-space-2)${host?.findOpen ? ' - var(--vds-space-10)' : ''})`,
                 }),
           } as React.CSSProperties
         }
-        className={`!z-[var(--vds-z-inline-flyout)] !right-[calc(var(--vds-task-overview-right-offset)+var(--vds-space-4))] mt-[var(--vds-space-4)] ${contentClassName}`}
+        className={`!z-[var(--vds-z-inline-flyout)] !right-[calc(var(--vds-task-overview-right-offset)+var(--vds-space-4))] ${host?.findOpen ? 'mt-[calc(var(--vds-space-4)+var(--vds-space-10))]' : 'mt-[var(--vds-space-4)]'} ${contentClassName}`}
       >
         {content}
       </PopoverContent>

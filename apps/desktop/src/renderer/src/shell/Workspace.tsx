@@ -7,13 +7,13 @@ import {
   ChevronDown,
   ChevronUp,
   GripVertical,
-  ListTodo,
   Maximize2,
   MessageCircle,
   Minimize2,
   Minus,
   MoreVertical,
   PanelRight,
+  Search,
   Square,
   SquareArrowDownRight,
   SquareArrowUpLeft,
@@ -610,17 +610,10 @@ export function Workspace({
   const conversationOverview = featureRegistry.panels
     .filter((panel) => panel.slot === 'conversation-overview')
     .map((panel) => <React.Fragment key={panel.key}>{panel.render()}</React.Fragment>)
-  const [overviewSessionId, requestOverviewOpen] = useState<string | null>(null)
   const renderReadonlyNotice = (children: React.ReactNode): React.ReactNode =>
     featureRegistry.panels
       .filter((panel) => panel.slot === 'conversation-readonly-notice')
       .reduce((content, panel) => panel.render({ children: content }), children)
-  const conversationOverviewIcon = featureRegistry.panels
-    .filter((panel) => panel.slot === 'conversation-overview-icon')
-    .reduce<React.ReactNode>(
-      (content, panel) => panel.render({ children: content, requestOverviewOpen }),
-      <ListTodo />
-    )
   const openNewTab = (): void => {
     const tab = newProjectTab(state.homeSelectedProjectId)
     workspace.openPageTab(tab.id)
@@ -689,13 +682,9 @@ export function Workspace({
       />
     </Tooltip>
   )
-  const workspaceControls = (
+  const workspaceControls = (openFind?: () => void) => (
     <span className="contents">
-      {!floating && (
-        <TaskOverview icon={conversationOverviewIcon} openForSessionId={overviewSessionId}>
-          {conversationOverview}
-        </TaskOverview>
-      )}
+      {!floating && <TaskOverview>{conversationOverview}</TaskOverview>}
       {conversationFull && (
         <>
           {minimizeControl}
@@ -734,6 +723,17 @@ export function Workspace({
             />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" data-testid="floating-conversation-menu">
+            {openFind && (state.activeSession || state.turnLaunch) && (
+              <DropdownMenuItem
+                onSelect={() => {
+                  if (compact) changeLayout('toggleFloating')
+                  openFind()
+                }}
+              >
+                <Search />
+                {t('searchConversation')}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onSelect={() => changeLayout('moveConversationRight')}>
               <ArrowRightToLine />
               {t('moveConversationRight')}
@@ -1081,7 +1081,7 @@ export function Workspace({
                         data-testid="workbench-actions"
                         data-ob={PROJECT_GUIDE_ANCHORS.workspace}
                       >
-                        {layout.full && layout.taskTab && !conversationFull && workspaceControls}
+                        {layout.full && layout.taskTab && !conversationFull && workspaceControls()}
                         {conversationMode === 'hidden' && (
                           <Tooltip content={t('expandConversation')} side="bottom">
                             <IconButton
