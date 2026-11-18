@@ -26,12 +26,10 @@ code_refs:
   - "apps/desktop/scripts/cd/build.cjs"
 ---
 
-<a id="持久化边界"></a>
 # Persistence Boundaries
 
 Use this page when adding or changing persistence, checking path ownership, or reviewing migration safety. It explains mechanisms and invariants; it is not a migration script or fixed procedure. Source inspection describes the current implementation and does not prove real-product behavior, recovery, or cross-platform acceptance; see Section 6 for acceptance boundaries. Maintain cross-domain knowledge ownership according to the [Knowledge Architecture Standard](knowledge.md).
 
-<a id="1-路径真源与启动投影"></a>
 ## 1. Path Sources of Truth and Startup Projection
 
 | Owner | Current contract and rationale |
@@ -46,7 +44,6 @@ The old `VEDA_*` product environment-variable prefix is deprecated and is not a 
 
 The workspace is not the user-state root. [`bootstrap.resolve_workspace_root()`](../../apps/serve/service/bootstrap.py) is the sole resolution Owner: product settings take precedence, followed by `SCHOLARSEED_DEFAULT_WORKSPACE`, then the directory injected by the caller, and finally the process cwd. Do not restore the removed import-time `DEFAULT_WORKSPACE_DIR` constant or change precedence for test isolation. Resolving it independently at different entry points would cause the roots used by logs, registration, and actual operations to drift.
 
-<a id="desktop-启动选择与下次启动指针"></a>
 ### Desktop Startup Selection and Next-Startup Pointer
 
 Chromium `sessionData` is frozen by the same Storage Owner before the Session is created. The default valid `userData` (the current application name under Electron `appData`) continues to use the existing account-level session directory partitioned by credential lane, preserving existing sign-in state, caches, and browser partitions. A custom valid profile uses a session directory partitioned by lane under its own `userData` and is no longer redirected to another profile's shared directory. This rule does not depend on the test Home, workspace, or CDP port; a valid profile restored by an update follows the same selection. Historical shared data is not copied, migrated, or deleted automatically, and must not be assumed to belong to a particular custom profile. Path normalization is used only to classify the default profile; it does not replace native pin/lineage or reparse-point admission.
@@ -63,10 +60,8 @@ The Codex Adapter accepts only remote model connections explicitly supplied by t
 
 `paths.storage_instance_id()` computes an irreversible fingerprint of the normalized persistence root so the client can check whether the loopback backend belongs to the same storage profile; health responses do not expose the original path. This alone does not prove business availability, authorization, or successful recovery.
 
-<a id="2-用户级状态及隔离理由"></a>
 ## 2. User-Level State and Reasons for Isolation
 
-<a id="跨进程协调与旧目录退役"></a>
 ### Cross-Process Coordination and Retirement of the Old Directory
 
 Desktop and standalone Serve share the account-level registry. On macOS each
@@ -113,7 +108,6 @@ Use [`service/paths.py`](../../apps/serve/service/paths.py) as the complete path
 
 The Literature L1 storage interface reuses existing AI results and segmentation tables in `literature/persistence/analysis.py`. Extraction checkpoints are bound to the literature item, file revision, and attachment ID; `summary` stores the complete result, while metadata queries project only eligibility fields. A known reading-depth mislabel from an old producer is corrected only in the read projection; the original JSON is not rewritten. Writes use explicit column names to preserve existing extra columns. No separate database is added and no re-extraction occurs at startup. The literature domain's `reading_state()` determines only structure and source version; it does not establish evidence quality, review eligibility, or acceptance of a new consumer flow.
 
-<a id="windows-私有配置与运行目录权限"></a>
 ### Windows Private Configuration and Runtime Directory Permissions
 
 The identities for SYSTEM, Administrators, and OWNER RIGHTS are obtained uniformly by `service.platform.windows` through Windows `CreateWellKnownSid`; directory admission and private checks use the same source. The current user is read from the process token; no machine or user SID allowlist is configured. Sharing an identity source does not merge authorization policies.
@@ -124,7 +118,6 @@ The dedicated permission contracts for explicit `windows.validate_private`, prot
 
 Identity, reparse-point, hard-link, lock, atomic-publication, and uncertain-release checks remain; macOS/POSIX rules are unchanged. Targeted contracts such as `contract_lease` and `contract_browser_storage` cover native ACL and data operations. For this round, only lightweight verification is requested and no package build is performed; contract tests do not prove full post-install product acceptance.
 
-<a id="会话正文与定时维护"></a>
 ### Session Bodies and Scheduled Maintenance
 
 High-frequency streaming events are owned by `chat/persistence/blocks.py`; their location uses the path Owner's
@@ -154,17 +147,25 @@ If startup source inspection encounters a SQLite sidecar identity change, that s
 
 Runtime read-only schema checks use `inspect_database()` to discard failed observations made during normal sidecar reclamation. If `lstat()` briefly reports zero links for an ordinary sidecar, it only marks the file for re-observation; the file is not treated as verified. A reread closes the current connection, preserves the main-database identity, and is bounded in count. It does not retry business writes, tool calls, or an entire event batch. A main database with zero links, a hard link, a non-regular file, or a reparse point is still rejected; strict startup/update checks still require reacquiring full admission.
 
-<a id="3-项目级数据随项目迁移的资产"></a>
 ## 3. Project-Level Data: Assets That Move with a Project
 
-<a id="新会话工作目录与-agent-产物"></a>
 ### Working Directories for New Sessions and Agent Artifacts
 
-New project sessions use the registered project root as their execution cwd; they no longer get a `sessions/<ID>` working directory each. The Agent chooses `output/<可读名称>/` (`output/<readable-name>/`) according to product instructions and handles existing containers, duplicate names, and conflicts. The backend does not preallocate this directory or inject a fixed output path on every turn. Updating the display title does not move files; each turn's context uses the latest title. Actual artifact location and ownership are determined by session tool events and explicit publication records. Relative paths in the artifact API are based on the project cwd; the meaning of relative references inside a document is based on the document's directory, but the current session-artifact Markdown preview does not yet resolve relative images or ordinary relative-file links.
+New project sessions retain the registered project root as cwd. At the first real turn admission, the backend exclusively creates `output/<readable-name>/`, using the existing title or a stable default and an occupancy suffix, then commits the relative binding to the session catalog. Opening a chat without sending does not create a directory; a text-only turn may leave an empty one. Subsequent contexts provide `cwd` and the already allocated `output_dir`. Renaming or restarting retains the binding. Existing sessions keep the legacy policy without scans, inferred bindings or asset migration.
+
+新建项目会话保留项目根目录作为 cwd。首次真实回合准入时，后端按已有标题或稳定默认名排他创建 `output/<可读名称>/`，重名时添加后缀，再将相对路径写入会话目录账本。仅打开聊天不创建目录；纯文本回合允许留下空目录。后续上下文提供 `cwd` 和已分配的 `output_dir`，改标题、重启均复用原绑定。旧会话保留原策略，不扫描、推断或迁移历史目录。
+
+Catalog write transactions and exclusive mkdir serialize allocation. Names are bounded and normalized for macOS and Windows, including Windows reserved names and invalid characters. Existing storage handles reject symlinks/reparse points and remain held through commit. A missing or incompatible bound directory fails admission instead of silently changing paths. An interruption after mkdir but before commit can leave an unbound directory; recovery preserves it and allocates a different unique name. Allocation is not a permission boundary: existing path and publication authorization still apply. Explicit reassignment to another project clears a managed binding for allocation on the next turn in the destination; source files stay in place.
+
+并发分配由目录账本写事务与排他创建保证；名称按 macOS、Windows 共同约束清理并限制长度。现有存储层句柄拒绝符号链接或 reparse point，并持有到绑定提交。已绑定目录丢失或类型冲突时准入失败，不静默换路径。创建后、提交前中断可能留下未绑定目录；恢复时保留它并另取唯一名称。目录分配不替代权限校验。显式切换项目会清除托管绑定，在目标项目下一回合重新分配，不移动原文件。
+
+Artifact location and ownership still come from tool events and explicit publication records; relative API paths use project cwd. `publish_artifacts` validates the entire request structure first, then reuses single-file publication, snapshots, hashes, versions and event projection for each declared entry. File-level errors allow partial success; `retry_files` contains only failed entries. No scan discovers undeclared deliverables. Identical retries retain existing same-turn deduplication; a new turn can create another publication, and changed content creates a new snapshot. Directory entries retain whole-directory snapshot rules. Document-relative references use the document directory, but the current session-artifact Markdown preview does not yet resolve relative images or ordinary relative-file links.
+
+产物位置和归属仍以工具事件及显式发布记录为准，发布 API 的相对路径以项目 cwd 为基准。`publish_artifacts` 先校验整个请求结构，再逐项复用单文件发布、快照、哈希、版本及事件投影。文件级错误允许部分成功，`retry_files` 只包含失败项；不扫描发现未声明的交付物。同一回合相同发布重试沿用既有去重，新回合可新增发布记录，内容变化生成新快照，目录仍采用整体快照规则。文档内相对引用以文档目录为基准，但当前会话产物 Markdown 预览尚不解析相对图片或普通相对文件链接。
 
 For a project-cwd session, `output_root` remains an execution-root contract value; it does not denote a dedicated artifact subdirectory. Do not use it to enumerate the whole project as this session's artifacts or recursively clean the project. Deleting a session preserves project work files whose exclusive ownership cannot be proven; published snapshots are still cleaned up by their existing Owner. Attachments retain their session-level location through `paths.session_attachment_root()`. Existing sessions continue to use their saved cwd; this change does not migrate historical assets.
 
-Forking a project-root-cwd session forks only the conversation. Shared project files and historical references remain in place; the project directory is not copied, existing paths are not rewritten, and no file snapshot or first-edit copy is created automatically. Editing a shared original file affects other sessions that reference it; saving a copy depends on the user's request and the Agent's action. Inherited private attachments retain their original session identity, and access is checked against committed references; an arbitrary path in model context is not authorization. Non-project sessions with private cwd continue to use the existing copy flow. If old data lacks source identity, attachment access is not widened.
+Forking a project-root-cwd session forks only the conversation. The new fork receives its own managed output binding on its first turn, not the parent's binding. 新建分支会话在首次回合获得独立托管输出绑定，不继承父会话绑定。Shared project files and historical references remain in place; the project directory is not copied, existing paths are not rewritten, and no file snapshot or first-edit copy is created automatically. Editing a shared original file affects other sessions that reference it; saving a copy depends on the user's request and the Agent's action. Inherited private attachments retain their original session identity, and access is checked against committed references; an arbitrary path in model context is not authorization. Non-project sessions with private cwd continue to use the existing copy flow. If old data lacks source identity, attachment access is not widened.
 
 Legacy project sessions retain their separate cwd. A fork uses Content's session logical root to assign a separate directory and continues through the existing copy and historical path-mapping behavior; being in the same project is not a reason to skip copying. Moving a session to another project also retains the separate-directory layout and does not implicitly switch an existing session to the project-root cwd. Existing source events and files are retained; historical assets are not migrated automatically.
 
@@ -185,7 +186,6 @@ Synchronous IO for creation and attachment runs through `Activities.finish`/`to_
 
 The source of truth for `.scholarseed` is `PROJECT_STATE_DIRNAME` in [`content/domain/model.py`](../../apps/serve/service/content/domain/model.py); `paths.py` derives the relative path from it rather than repeating the literal. `IGNORED_NAMES` excludes the product-state directory so that, when the LEGACY layout's data root equals the project root, the business database is not shown as user content.
 
-<a id="路径和连接约束"></a>
 ### Path and Connection Constraints
 
 - The absolute path of a project business database may be obtained only through `ContentPort.resolve(project_id, PROJECT_DB_RELATIVE)`. The public protocol is in [`platform/content.py`](../../apps/serve/service/platform/content.py); implementations are in [`content/service/port.py`](../../apps/serve/service/content/service/port.py) and [`space.py`](../../apps/serve/service/content/service/space.py). Only Content interprets project identity, mounts, and boundary checks; business domains must not construct roots themselves.
@@ -195,10 +195,8 @@ The source of truth for `.scholarseed` is `PROJECT_STATE_DIRNAME` in [`content/d
 - `reader()` always checks using `mode=ro` and does not automatically elevate to writable mode because of a hot journal. At Trace startup, only the exact `SQLITE_READONLY_ROLLBACK` is recorded as pending recovery, then `recover_database()` runs under exclusive directory maintenance: it checks the existing main database and sidecar bindings, lets SQLite perform its normal rollback using `mode=rw`, and then the Trace Owner rechecks format and integrity. This primitive does not create a database, migrate it, or change journal mode; it is not write permission for an update preview or an ordinary reader. Other errors still fail.
 - Do not store credentials, cross-project indexes, or data requiring cross-project aggregate queries here. Cross-project lifecycle data and assets that move with a project must not be combined into one database.
 
-<a id="4-迁移保留用户资产"></a>
 ## 4. Migrations Preserve User Assets
 
-<a id="owner-local-schema-revisions--按-owner-管理结构版本"></a>
 ### Owner-Local Schema Revisions
 
 The session catalog keeps a separate schema-revision receipt, distinct from client release numbers and event-body versions. `persistence/revisions.py` runs a contiguous forward-migration chain on the caller's SQLite connection; `chat/persistence/catalog.py` owns schema declarations, historical recognition, and migration steps. This mechanism does not automatically version other session Owners, project databases, Trace, or vendor databases.
@@ -210,7 +208,6 @@ The first revision accepts only session-catalog shapes that were previously supp
 For this milestone, reuse native SQLite rather than introducing Alembic/SQLAlchemy. Alembic can share an application connection, but it would still need to integrate with existing admission, strict recognition, row preservation, and preview protocols; SQLite batch rebuilding does not replace these protections. Reevaluate direct adoption if multiple Owners need a shared branching revision graph or the persistence boundary moves to SQLAlchemy. See the [Alembic connection recipe](https://alembic.sqlalchemy.org/en/latest/cookbook.html#sharing-a-connection-across-one-or-more-programmatic-migration-commands) and [SQLite batch behavior](https://alembic.sqlalchemy.org/en/latest/batch.html). Targeted verification entry points are `contract_revisions`, `contract_session_catalog`, `contract_sqlite_preview`, and Desktop `failure.test.ts`; they do not replace real startup and cross-platform acceptance.
 
 
-<a id="工作目录-python-环境"></a>
 ### Working-Directory Python Environment
 
 The dependency environment for user Python is bound to the session's actual execution `cwd`, not the registered project or the shared App Server process's startup directory. Serve `paths.task_python_root()` is the sole path resolver; the environment is at `.scholarseed/python/venv` under that directory. The same cwd reuses its environment; different cwds are independent by default. Sessions without a project follow the same rule. An existing user `.venv` is neither overwritten nor taken over.
@@ -222,7 +219,6 @@ This venv depends on the machine's base interpreter and is not an asset that can
 The environment is projected into the session through the existing tool-environment contract; the backend and shared App Server process environments do not change with cwd. Fixed aliases `python`/`python3`/`pip`/`pip3` and `SCHOLARSEED_TASK_PYTHON` all run through the lazy bootstrap entry point; the interpreter actually used by user code remains the venv for its cwd. A session rebinds when its cwd is formally changed; `cd` within one Shell command does not switch it implicitly. User scripts and installations use the working-directory Python. Ordinary `pip` and `python -m pip` share a nonblocking installation lock and fail explicitly when it is busy; do not describe direct user invocation of an interpreter or a third-party installer as serialized too.
 The product-Python skill entry point accepts only scripts within the fixed bundled root whose files are in the build-frozen inventory and pass digest verification. The source of truth is the source lock written by the compiler to `.scholarseed.json.inventory`, containing product defaults and reviewed dependencies. The `.scholarseed-package.json` generated in the same build must also match the bytes derived from the receipt, but it is not the admission source of truth. If the receipt is missing, rebuild the product pack. Do not trust a shell's self-reported builtin identity; arbitrary `-c` or module execution is not accepted. Native v0.3 sessions do not pass Bridge credentials to the shell; do not widen native Bridge permissions to the shell for this purpose. If the host explicitly provides Bridge context, perform additional live admission checks. Without that context, only the reviewed-package boundary is guaranteed; this command entry point is not guaranteed to enforce the session's dynamically changing enabled/disabled state. A venv isolates dependencies; it is not an operating-system security sandbox, and the existing full-permission mode does not add a product-directory write-protection guarantee. Implementation and deterministic contracts do not replace real product acceptance on both platforms.
 
-<a id="会话目录与项目身份分别保存"></a>
 ### Session Directory and Project Identity Are Stored Separately
 
 [`SessionService._new_paths()`](../../apps/serve/service/chat/service/sessions.py)
@@ -239,7 +235,6 @@ This conclusion is limited to incremental migration of the main catalog. The sam
 Startup checks for Assistant context, reference credentials, and model-call tables allow a future version to add ordinary nullable columns or required columns with nonempty literal defaults; existing fields and constraints are still checked against the current Owner's declarations. Extra columns do not trigger rebuilding, and their declarations and data are preserved when current missing columns are added or known old foreign keys repaired. Currently compatible types are TEXT, INTEGER, REAL, BLOB, and NUMERIC. Defaults are limited to strings, numbers, and NULL for nullable columns; generated columns, expression defaults, new constraints, and required columns without defaults are explicitly rejected. Reference credentials are written with explicit column names to avoid a VALUES-count mismatch when a column is added. This is incremental schema compatibility, not a guarantee of arbitrary version downgrade, and it does not authorize deleting unknown columns or swallowing startup-validation errors.
 Multiple columns cannot mask a missing one: startup is still rejected, without writing to the database, when a currently required field is absent. Only an upgrade migration registered by the Owner may add the corresponding field first, and the complete validation must pass again after migration; a missing-column state is not itself compatible.
 
-<a id="旧审阅数据读取不等于恢复旧运行-owner"></a>
 ### Reading Legacy Review Data Does Not Restore the Legacy Runtime Owner
 
 [Resources migration persistence](../../apps/serve/service/resources/persistence/migration.py)
@@ -250,7 +245,6 @@ Do not delete a user's old tables or the migration entry point just because the 
 
 The [legacy Owner boundary contract](../../apps/serve/tests/contract_review_boundary.py) checks deletion boundaries across source, routes, Desktop fixtures, and test registration. The [migration contract](../../apps/serve/tests/contract_review_migration.py) separately covers cutover of legacy assets. Removing runtime registration and retaining user-data migration must be verified separately. A legacy symbol in a negative test or read-only migration does not mean the old runtime chain still exists; do not delete a user-data protection branch to achieve zero static matches.
 
-<a id="pdf-记录的独立身份与旧格式边界"></a>
 ### Independent Identity of PDF Records and Legacy-Format Boundaries
 
 The [project PDF record service](../../apps/serve/service/workbench/service/records.py) uses Content's stable asset identity to access the [project record table](../../apps/serve/service/workbench/persistence/records.py); record revision and PDF source revision are checked separately. These operations do not read or write a JSON file beside the PDF. When a shared record link exists, delegate to the corresponding RecordTarget Owner. Do not describe all literature annotations as project-local table data or create a second authoritative record for already-linked literature based on an old path.
@@ -263,10 +257,8 @@ Export draws the point mark and embeds the complete canonical record. Reimport f
 
 The current table-schema check requires the existing column set to equal `PDF_RECORD_COLUMNS` exactly; a difference raises `workbench_pdf_record_requires_cutover`. This differs from the old plan to “allow an unused `migrated_from` column to remain.” This governance work has not established that cutover is complete and does not authorize dropping columns, rebuilding, or discarding user records. The goal of preserving extra columns and legacy assets remains in effect. If there is a conflict, the storage Owner must verify it and design a resolution; do not describe the rejection branch as a passed compatibility migration. The existing [Workbench contract](../../apps/serve/tests/contract_file_workbench.py) checks that old adjacent files are ignored and old payloads rejected; the existence of those tests does not prove that real PDF reads and writes passed acceptance.
 
-<a id="5-私有数据与跨平台限制"></a>
 ## 5. Private Data and Cross-Platform Limitations
 
-<a id="原生目录能力而非跨平台裸-fd"></a>
 ### Native Directory Capabilities, Not Cross-Platform Raw File Descriptors
 
 `DirectoryHandle` in [`platform/storage.py`](../../apps/serve/service/platform/storage.py) holds a POSIX descriptor or Windows native handles and provides a common interface for closure and directory operations. Content interprets project identity and containment; the platform layer interprets no-follow behavior, publication, replacement, and handle lifetime. Business code must not treat a raw directory fd as a cross-platform contract.
@@ -275,7 +267,6 @@ Current Windows directory opens use reparse-point flags, reject reparse points b
 
 For explicit Windows private-permission checks (not ordinary data reads), the owner may be the current user's SID. The built-in Administrators SID is also allowed if it appears in the current process token's group list. A UAC deny-only marker does not remove membership for this check, which accommodates objects created by elevated processes; the owner check itself grants no read/write access. Trusted DACL principals and the read-only exception for the sign-in session follow the “Windows Private Configuration and Runtime Directory Permissions” section above. Ordinary Users, Everyone, other owners, and an empty DACL continue to be rejected. New objects still explicitly use the current user as owner. macOS/POSIX uid and private-mode checks are unchanged. This policy is implemented in [`platform/windows.py`](../../apps/serve/service/platform/windows.py); the [`权限契约` (permissions contract)](../../apps/serve/tests/contract_permissions.py) covers native descriptors and membership checks. Deterministic contracts do not replace real conversation acceptance in the final Desktop build.
 
-<a id="不可变产物对象与临时文件所有权"></a>
 ### Immutable Artifact Objects and Temporary-File Ownership
 
 The [Content snapshot](../../apps/serve/service/content/service/snapshot.py) first captures temporary bytes from a controlled source descriptor and compares signatures before and after reading, along with an optional expected hash. Object publication is managed by a persistent claim and copy lock: `copy_descriptor_exclusive` creates an independent object, which is then read back to verify its marker and bytes and complete the claim. The current implementation neither renames staging into the object nor shares an inode with staging; later changes to a working file or temporary file therefore cannot implicitly rewrite the published snapshot.
@@ -284,7 +275,6 @@ At cleanup, the temporary name is first compared with the open descriptor's devi
 
 The [snapshot contract](../../apps/serve/tests/contract_artifact_snapshots.py) includes cases for independent files, rejecting corrupt objects, and recovering prepared claims. Source and test code do not mean cross-platform storage acceptance has been run. When changing this mechanism, separately verify native copying, handle closure, crash recovery, and immutable bytes.
 
-<a id="目录产物快照-v1"></a>
 #### Directory Artifact Snapshot v1
 
 Desktop sessions' `artifact/publish` accepts an existing file or directory; the one-shot invocation entry point still supports files only.
@@ -310,7 +300,6 @@ File-only operations on a directory, including ordinary `raw` / `content`, expor
 
 Tests may create or select isolated runtime state (home, workspace, registry, session, database, snapshot) and use public startup/configuration paths. Do not change production precedence, add test-only branches, add configuration fallbacks, or overwrite real user data for tests. Path convenience cannot replace security-admission checks.
 
-<a id="6-owner维护触发与验证入口"></a>
 ## 6. Owners, Maintenance Triggers, and Verification Entry Points
 
 Serve `paths.py` / `brand.py` maintain paths and default projections; Content maintains project identity and resolution; `persistence/project.py` maintains connection and transaction primitives; the actual business persistence Owner maintains schema, migrations, and data semantics; Trace and Codex paths belong to their respective packages. Before adding persistence, decide ownership and migration scope, then change the owning source of truth; do not add business flows to a shared layer.

@@ -141,7 +141,7 @@ export function TopBarLeft({
   )
 }
 
-export function TopBarRight(): React.JSX.Element {
+function TopBarRight({ assistantAvailable }: { assistantAvailable: boolean }): React.JSX.Element {
   const { state, act } = useApp()
   const documents = useDocumentWorkspace()
   const { t } = useTranslation('shell')
@@ -185,7 +185,8 @@ export function TopBarRight(): React.JSX.Element {
         ref={actionsRef}
         className="vds-top-bar-actions no-drag absolute end-0 top-0 z-[var(--vds-z-elevated)] flex h-[var(--vds-workbench-header-height)] flex-none items-center gap-[var(--vds-space-3)] border-0 border-b border-solid border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] pe-[var(--vds-top-bar-inline-end)]"
       >
-        {!state.aiPanel.open &&
+        {assistantAvailable &&
+          !state.aiPanel.open &&
           (compactAiEntry ? (
             <Tooltip content={t('chrome.aiAssistant')} side="bottom" portalled>
               <IconButton
@@ -221,9 +222,10 @@ export function TopBarRight(): React.JSX.Element {
 
 interface TopBarProps {
   leftWidth: string
+  assistantAvailable: boolean
 }
 
-export function TopBar({ leftWidth }: TopBarProps): React.JSX.Element {
+export function TopBar({ leftWidth, assistantAvailable }: TopBarProps): React.JSX.Element {
   const { state } = useApp()
   const compactLiteratureHeader =
     state.mainView === 'discovery' ||
@@ -238,7 +240,7 @@ export function TopBar({ leftWidth }: TopBarProps): React.JSX.Element {
       <div className="vds-top-bar-collapsed-left transition-[width,flex-basis] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none">
         <TopBarLeft />
       </div>
-      <TopBarRight />
+      <TopBarRight assistantAvailable={assistantAvailable} />
     </header>
   )
 }

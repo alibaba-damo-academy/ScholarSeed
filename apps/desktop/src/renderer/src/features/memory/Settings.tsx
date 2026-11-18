@@ -3,6 +3,7 @@ import { FileText, FolderOpen, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
+  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -282,6 +283,7 @@ export function MemorySettings(): React.JSX.Element | null {
       >
         <AlertDialogPortal>
           <AlertDialogContent
+            tone="danger"
             className="!z-[var(--vds-z-modal-nested)]"
             overlayClassName="!z-[var(--vds-z-modal-nested-overlay)]"
           >
@@ -294,11 +296,12 @@ export function MemorySettings(): React.JSX.Element | null {
             {errorNotice}
             <AlertDialogFooter>
               <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
-              <Button
+              <AlertDialogAction
                 variant="danger"
                 disabled={memory.busy}
                 data-testid="memory-clear-confirm"
-                onClick={() => {
+                onClick={(event) => {
+                  event.preventDefault()
                   if (clearGroup)
                     void Promise.resolve(memory.clear(clearGroup.id))
                       .then(() => setClearId(null))
@@ -306,7 +309,7 @@ export function MemorySettings(): React.JSX.Element | null {
                 }}
               >
                 {t('clearConfirm')}
-              </Button>
+              </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialogPortal>

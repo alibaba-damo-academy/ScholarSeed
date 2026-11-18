@@ -473,6 +473,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-composer-selection-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-composer-selection-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-composer-suggestion-list-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-composer-template-field-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-connector-oauth-background` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-control-border` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
@@ -559,6 +560,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-caption` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-card-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-discovery-card-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-card-line` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-card-min` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-card-title` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -572,6 +574,8 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-eco-ink` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-energy-bg` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-energy-ink` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
+| `--vds-discovery-figure-ratio` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-discovery-figure-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-flow-min` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-focus-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-grid-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -596,6 +600,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-page-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-page-x` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-page-y` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-discovery-preferences-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-quantum-bg` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-quantum-ink` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-question-min` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -607,6 +612,8 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-robot-bg` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-robot-ink` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-rule-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-discovery-schedule-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-discovery-search-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-section-title` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-section-x` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-section-y` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -618,7 +625,6 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-stat-value` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-term-min` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-tight-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-title` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-divider-color` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
@@ -1083,6 +1089,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-message-center-content-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-message-center-list-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-message-center-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-message-revision-spacing` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-model-controls-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-model-menu-disabled-opacity` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -1187,6 +1194,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-pdf-translation-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-plan-list-max-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--vds-popover-arrow-size` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-popover-available-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-popover-width-md` | `src/renderer/src/design/theme.css` · `:root,
@@ -1368,6 +1376,10 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-retrieval-site-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-schedule-composer-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-schedule-create-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-schedule-filter-trigger-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-schedule-page-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-schedule-recommendation-icon-stroke` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-schedule-task-filter-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-scroll-area-radius` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
@@ -1601,6 +1613,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-text-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
 | `--vds-text-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-text-highlight` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-text-inverse` | `src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (2) |
 | `--vds-text-on-brand` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-text-on-brand-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-text-on-brand-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |

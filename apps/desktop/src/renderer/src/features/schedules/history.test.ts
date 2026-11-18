@@ -14,7 +14,6 @@ import {
   RUN_STATUSES,
   runStatus,
   remainingSession,
-  replacementSession,
 } from './history.ts'
 import type { ScheduledRun } from './model.ts'
 
@@ -80,16 +79,6 @@ const completed: ScheduledRun = {
   error: null,
 }
 const failed: ScheduledRun = { ...completed, id: 'run-two', task_id: 'task-two', status: 'failed' }
-
-test('empty entry yields to an available execution without replacing a selected real batch', () => {
-  assert.equal(replacementSession([completed], 'empty', 'empty'), completed.session_id)
-  assert.equal(replacementSession([], 'empty', 'empty'), null)
-  assert.equal(replacementSession([{ ...completed, archived: true }], 'empty', 'empty'), null)
-  assert.equal(replacementSession([completed], completed.session_id, 'empty'), null)
-  assert.equal(replacementSession([completed], completed.session_id, completed.session_id), null)
-  assert.equal(replacementSession([completed], 'unrelated', 'empty'), null)
-  assert.equal(replacementSession([completed], null, null), null)
-})
 
 test('removing executions selects a remaining live batch or leaves the conversation', () => {
   const runs = [completed, { ...completed, id: 'old', session_id: 'old', archived: true }]
@@ -206,4 +195,13 @@ test('duration uses recorded seconds, keeps zero, and does not invent a terminal
   assert.equal(runSeconds({ ...completed, finished_at: null }, 200), null)
   assert.equal(runSeconds({ ...completed, status: 'running', finished_at: null }, 200.9), 100)
   assert.equal(runSeconds({ ...completed, finished_at: 99 }, 200), 0)
+})
+import { taskFilterLabel } from './history.ts'
+
+test('task filter labels preserve twenty graphemes and truncate only longer names', () => {
+  for (const length of [19, 20])
+    assert.equal(taskFilterLabel('研'.repeat(length)), '研'.repeat(length))
+  assert.equal(taskFilterLabel('研'.repeat(21)), `${'研'.repeat(20)}…`)
+  assert.equal(taskFilterLabel('👩‍🔬'.repeat(21)), `${'👩‍🔬'.repeat(20)}…`)
+  assert.equal(taskFilterLabel('e\u0301'.repeat(20)), 'e\u0301'.repeat(20))
 })

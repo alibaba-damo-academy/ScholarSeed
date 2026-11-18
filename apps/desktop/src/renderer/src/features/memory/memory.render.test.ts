@@ -78,6 +78,7 @@ test('memory settings use saved switches, real documents and scoped confirmation
     },
   ]
   let cleared = false
+  let rejectClear = true
   const writes: string[] = []
   await page.route(origin + '/**', async (route) => {
     const request = route.request()
@@ -92,6 +93,10 @@ test('memory settings use saved switches, real documents and scoped confirmation
       return route.fulfill({ json: { ok: true, enabled } })
     }
     if (request.method() === 'DELETE') {
+      if (rejectClear) {
+        rejectClear = false
+        return route.fulfill({ status: 500, json: { error: 'clear_failed' } })
+      }
       cleared = true
       return route.fulfill({ json: { ok: true } })
     }
@@ -141,10 +146,16 @@ test('memory settings use saved switches, real documents and scoped confirmation
   assert.equal(cleared, false)
   await page.getByTestId('memory-clear-global').click()
   await page.getByTestId('memory-clear-confirm').click()
+  await expect(page.getByRole('alertdialog')).toBeVisible()
+  await expect(page.getByRole('alertdialog')).toContainText('Unable to update memory')
+  assert.equal(cleared, false)
+  await expect(page.getByTestId('memory-clear-confirm')).toBeEnabled()
+  await page.getByTestId('memory-clear-confirm').click()
   await expect(page.getByTestId('session-memory')).toHaveCount(0)
   assert.equal(cleared, true)
   assert.deepEqual(writes, [
     'PUT /api/serve/memory/settings',
+    'DELETE /api/serve/memory/global/library',
     'DELETE /api/serve/memory/global/library',
   ])
 })

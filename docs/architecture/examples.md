@@ -15,13 +15,11 @@ code_refs:
   - apps/desktop/preview/home.ts
   - apps/desktop/e2e/fixtures/runtime.ts
   - apps/desktop/e2e/fixtures/builders/project.ts
-  - apps/desktop/eval-scenarios/README.md
   - scripts/shared/examples.cjs
   - scripts/shared/preparation.cjs
   - examples/manifest.json
 ---
 
-<a id="评测自动化测试与-pdfe-的共享示例设计"></a>
 # Shared Examples for Evaluation, Automated Testing, and PDFE
 
 ## Scope / Non-goals
@@ -40,7 +38,6 @@ migration of all local unit fixtures is not required. This design adds no evalua
 scheduling framework, production data schema, or Runtime dependency, and changes no product paths
 or permission rules.
 
-<a id="-核心设计原则"></a>
 ## 🎯 Core Design Principles
 
 This design addresses “how one example project can be used reliably by different tools on different
@@ -85,7 +82,7 @@ configuration layer.
 | Projects, user roots, and real persistence | [Persistence boundaries](persistence.md), plus Serve paths and business APIs; data tools must not derive project database paths independently |
 | PDFE scenario policy, generators, and instance ledger | [PDFE overview design](../../apps/desktop/docs/architecture/PDFE.md), [runtime](../../apps/desktop/docs/architecture/preview.md) |
 | Automated runs and assertions | [Testing design](../../apps/desktop/docs/architecture/testing-strategy.md), [acceptance specification](../../apps/desktop/docs/quality/testing.md) |
-| Evaluation requirements, independent references, and adoption status | [Evaluation design](../../apps/desktop/docs/architecture/evaluation.md), [scenario library](../../apps/desktop/eval-scenarios/README.md); input samples do not determine the correct answer |
+| Evaluation requirements, independent references, and adoption status | [Evaluation design](../../apps/desktop/docs/architecture/evaluation.md); scenario assets are maintained separately from this branch, and input samples do not determine the correct answer |
 | Execution, authorization, and judgment | [Build engineering specification](../../apps/desktop/docs/architecture/evaluation.md), [execution engineering specification](../../apps/desktop/docs/architecture/evaluation.md); this document does not duplicate their workflows |
 
 ## Current / Required / Gap / Advisory
@@ -130,7 +127,6 @@ has been implemented.
 
 ## Ownership / Dependency
 
-<a id="-架构图一一份定义三种消费独立判据"></a>
 ### 🧩 Architecture Diagram 1: One Definition, Three Consumers, Independent Criteria
 
 ```mermaid
@@ -164,7 +160,6 @@ seed” that rewrites Serve, PDFE, and test business rules together. Creating th
 API is one preparation method; it is not equivalent to testing UI creation. The action under test
 must remain for execution time.
 
-<a id="公共准备边界与调用方式"></a>
 ### Shared Preparation Boundary and Invocation
 
 The goal is “one shared parsing and validation capability, two assembly methods,” not a separate
@@ -211,7 +206,6 @@ method: perform only preparation actions allowed for this run. If the interface 
 insufficient, report a blocker explicitly; do not bypass it with direct database writes, internal
 dispatch, or prebuilt results.
 
-<a id="共同业务不变量"></a>
 ### Shared Business Invariants
 
 Within the capabilities supported by each consumer, the same project definition must preserve:
@@ -232,7 +226,6 @@ Physical paths, run IDs, and valid run times may differ. Compare semantic identi
 not absolute strings from the author's environment. The shared manifest describes target conditions;
 adapters assemble and verify them instead of merely declaring “the files were copied.”
 
-<a id="-目标目录及渐进归属"></a>
 ### 📁 Target Directories and Incremental Ownership
 
 Shared examples live in the repository-root `examples/`, not `tests/datasets/`, so product examples
@@ -253,8 +246,12 @@ examples/
 
 apps/desktop/preview/           Scenario policies, generators, and VFS/DTO adapters that reference shared definitions
 apps/desktop/e2e/fixtures/      Adapters for real-project preparation and isolated lifecycles
-apps/desktop/eval-scenarios/    Requirements, criteria, independent references, and selected-data references
 ```
+
+Evaluation scenario requirements, criteria, and independent references are maintained separately
+from this branch. Consult the evaluation Owner for the applicable assets and their revision.
+
+评测场景的需求、标准和独立参考资料独立于当前分支维护；请向评测负责人确认适用资产及其版本。
 
 The top-level `examples/` holds reusable example inputs and project definitions; it does not own
 test execution, evaluation criteria, or PDFE business adapters. Each consumer Owner maintains its
@@ -279,7 +276,6 @@ integrity metadata. Do not create a separate asset directory and manifest for ev
 Extract materials into `assets/` only when there is real cross-project reuse. Store identical bytes
 only once; callers need not know the storage details.
 
-<a id="外部依赖分类"></a>
 ### External Dependency Categories
 
 | Type | Organization and failure semantics |
@@ -295,10 +291,8 @@ failures separately. If required input is unavailable, block the dependent item 
 independent items under their original rules. Do not report “not run” as a pass or delete frozen
 scope to turn results green.
 
-<a id="数据契约"></a>
 ## Data Contract
 
-<a id="资产-manifest"></a>
 ### Asset Manifest
 
 The manifest uses JSON. The table below defines the full target semantics of its fields; the shared
@@ -323,7 +317,6 @@ mechanical fields such as digests and actual sizes; maintainers need not calcula
 synchronize multiple manifests. IDs, source rights, and important content revisions still require
 human/AI review; generated metadata does not automatically approve content or change criteria.
 
-<a id="修订追溯与旧内容重建"></a>
 ### Revision Traceability and Reconstructing Old Content
 
 Revision numbers and digests can identify and validate content, but cannot recover bytes that have
@@ -355,7 +348,6 @@ revision. The bindings above and actual source establish historical availability
 file is not required. Later acceptance must verify both restoration of old inputs and explicit
 rejection when restoration is impossible.
 
-<a id="默认项目与按需条件"></a>
 ### Default Project and On-Demand Conditions
 
 Keep project definitions small and explicit: `schemaVersion`, `id`, `revision`, project name/
@@ -381,7 +373,6 @@ bytes or criteria.
 | Special file/format for one project | Select the necessary condition or specialized asset explicitly; do not expand every base project by default. |
 | Empty, multi-project, paginated, or large-data cases | Use a workspace recipe to combine projects and generation parameters; do not nest multiple profile layers. |
 
-<a id="轻量工作空间配方"></a>
 ### Lightweight Workspace Recipes
 
 Recipes describe only “which projects and how much data to prepare.” They contain no steps,
@@ -423,7 +414,6 @@ gaps where unsupported. Historical sessions may be identified only as legitimate
 not misrepresented as model work completed in this run. Ordinary business examples are not format
 coverage matrices; related materials, tasks, and results must share an explainable business context.
 
-<a id="数据准备与被测动作分离"></a>
 ### Separate Data Preparation from the Action Under Test
 
 For each data selection, make the `prepare` and `exercise` boundary explicit. Continue using existing
@@ -443,7 +433,6 @@ Judge materials on the evaluation control side; do not copy them into projects, 
 directories, or Driver input. Obtain dynamic references through an independently verified contract;
 do not infer expected values from the screen being judged.
 
-<a id="准备隔离与失败边界"></a>
 ## Preparation, Isolation, and Failure Boundaries
 
 Design preparation as “shared parsing, selection, and reference resolution → shared validation and
@@ -476,10 +465,8 @@ service or unregistered command.
   or shared caches. Reset to the revision specified for this run; do not silently upgrade materials
   or overwrite old evidence.
 
-<a id="-可移植性数据库路径与外部目录"></a>
 ## 🔒 Portability: Databases, Paths, and External Directories
 
-<a id="架构图二同一示例不同运行电脑独立重建"></a>
 ### Architecture Diagram 2: Reconstructing the Same Example Independently on Different Computers
 
 “Execution computer” means a machine that actually runs PDFE, automated tests, or evaluation,
@@ -513,7 +500,6 @@ belong to real product assembly; PDFE uses an independent in-memory ledger and d
 or generate these databases. Portability means “reconstruct from the definition in a different
 location,” not “move A's runtime state to B.” Until tested, portability remains a `gap`.
 
-<a id="工作空间不是可直接分发的产品快照"></a>
 ### A Workspace Is Not a Distributable Product Snapshot
 
 A workspace is a local directory containing projects, each with its own identity and business
@@ -547,7 +533,6 @@ complete state and required files. The migration result must be produced by the 
 This is not the default format for general examples and does not authorize reading or writing real
 databases from other environments or users.
 
-<a id="内容引用相对化本机映射运行时生成"></a>
 ### Use Relative Content References and Generate Local Mappings at Runtime
 
 - Definitions use logical IDs and controlled relative paths. Locate repository samples from the
@@ -569,7 +554,6 @@ databases from other environments or users.
   unsupported references must fail explicitly. Convert platform paths through the existing Owner;
   do not widen permissions or change production parsing rules to accommodate data.
 
-<a id="外部目录使用逻辑绑定"></a>
 ### Bind External Directories Logically
 
 Base projects are self-contained by default. They do not depend on the author's download directory,
@@ -589,10 +573,8 @@ preparation interface or authorization exists, block the dependent item; copying
 reported as a successful mount. PDFE may simulate this relationship where supported, but must keep
 its existing virtual boundary and not read arbitrary local directories.
 
-<a id="决策与迁移"></a>
 ## Decisions and Migration
 
-<a id="方案选择"></a>
 ### Option Selection
 
 | Option | Trade-off |
@@ -606,7 +588,6 @@ keep local fixtures and do not build a framework first. Keep engine/tool artifac
 merging them into the corpus would blur versions, licenses, and preparation permissions, so it is
 rejected.
 
-<a id="实施里程碑设计分解"></a>
 ### Implementation Milestones (Design Breakdown)
 
 1. Establish a default base project and shared parsing, validation, and metadata-generation
@@ -660,7 +641,6 @@ production exclusion do not mean that real runtime and platform acceptance have 
   dependency/resource-closure checks. Shared data, answers, and development adapters must not enter
   normal releases. Moving directories must not bypass the original checks that covered only preview.
 
-<a id="-简化使用与可移植性验收要求"></a>
 ### ✅ Acceptance Criteria for Ease of Use and Portability
 
 | Design goal | Required observable result |
@@ -686,7 +666,6 @@ cross-computer evidence; if such evidence is unavailable, list it separately as 
 Documentation checks prove only that this design text and its links are valid; they do not prove
 that any runtime result in the table has been achieved.
 
-<a id="ai-维护入口与-update-triggers"></a>
 ## AI Maintenance Entry Point and Update Triggers
 
 When Codex or other tools work on samples, example projects, or preparation logic, locate this page

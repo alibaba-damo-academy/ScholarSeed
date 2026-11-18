@@ -11,6 +11,7 @@ import React, {
   useRef,
   useState,
 } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Copy,
   EllipsisVertical,
@@ -23,7 +24,7 @@ import {
   RotateCcwClock,
   Trash,
   X,
-  Search,
+  TextSearch,
 } from 'lucide-react'
 
 import { getSkills, renameSession, terminateSession, type ServeSession } from '../../api'
@@ -81,7 +82,7 @@ import { AnnotationSummary, annotationDisplay } from './Notes'
 import { draftReferenceGroups } from './grouping'
 import { deletableAnswerAnnotationIds } from './state'
 import { Translation } from './Translation'
-import { TaskOverviewBody } from './Overview'
+import { TaskOverviewBody, useTaskOverviewFindSpace } from './Overview'
 import { assistantHeadingScope, truncateProjectName } from './heading'
 import { listTaskHistory } from './history'
 import {
@@ -192,6 +193,7 @@ export function AiPanel({
   inlineComposer = false,
   externalConfirmation = false,
   hideHeader = false,
+  findActionTarget,
   headerCollapsed = false,
   workspaceLeading,
   workspaceActions,
@@ -208,9 +210,10 @@ export function AiPanel({
   inlineComposer?: boolean
   externalConfirmation?: boolean
   hideHeader?: boolean
+  findActionTarget?: HTMLElement | null
   headerCollapsed?: boolean
   workspaceLeading?: React.ReactNode
-  workspaceActions?: React.ReactNode
+  workspaceActions?: (openFind: () => void) => React.ReactNode
   headerContent?: React.ReactNode
   titlePrefix?: React.ReactNode
   renderTitle?: (title: React.ReactNode) => React.ReactNode
@@ -262,20 +265,34 @@ export function AiPanel({
   const panelRef = useRef<HTMLElement | null>(null)
   const [findRequest, setFindRequest] = useState(0)
   const [findOpen, setFindOpen] = useState(false)
+  useTaskOverviewFindSpace(findOpen && !compact)
   const openFind = useCallback(() => {
     setFindOpen(true)
     setFindRequest((request) => request + 1)
   }, [])
+  const findAction = !inlineComposer && !compact && state.activeSession && (
+    <HeadAction
+      label={t('find.shortcut', {
+        shortcut: currentShortcutPlatform() === 'mac' ? '⌘F' : 'Ctrl+F',
+      })}
+      data-testid="conversation-find-open"
+      icon={<TextSearch />}
+      aria-pressed={findOpen}
+      onClick={openFind}
+    />
+  )
   useEffect(() => {
     setFindOpen(false)
   }, [thread.id, thread.sessionId])
+  useEffect(() => {
+    if (compact) setFindOpen(false)
+  }, [compact])
   useEffect(() => {
     const handleSearch = (event: KeyboardEvent) => {
       const panel = panelRef.current
       if (
         searchShortcut(event) !== 'conversation' ||
         compact ||
-        inlineComposer ||
         !panel?.getClientRects().length ||
         searchIsBlocked()
       )
@@ -288,7 +305,7 @@ export function AiPanel({
     }
     window.addEventListener('keydown', handleSearch)
     return () => window.removeEventListener('keydown', handleSearch)
-  }, [compact, inlineComposer, embedded, state.activeSession, state.turnLaunch, openFind])
+  }, [compact, embedded, state.activeSession, state.turnLaunch, openFind])
   const previousCompact = useRef(compact)
   useEffect(() => {
     if (previousCompact.current && !compact && !inlineComposer) focusComposer()
@@ -1064,17 +1081,10 @@ export function AiPanel({
           </div>
           <div className="vds-ai-head-actions flex flex-none items-center gap-[var(--vds-ai-header-actions-gap)]">
             <div className="contents">
-              {!inlineComposer && !compact && state.activeSession && (
-                <HeadAction
-                  label={t('find.shortcut', {
-                    shortcut: currentShortcutPlatform() === 'mac' ? '⌘F' : 'Ctrl+F',
-                  })}
-                  data-testid="conversation-find-open"
-                  icon={<Search />}
-                  onClick={openFind}
-                />
-              )}
-              {!inlineComposer && (
+              {hideHeader
+                ? findActionTarget && createPortal(findAction, findActionTarget)
+                : findAction}
+              {!inlineComposer && (!embedded || state.activeSession) && (
                 <HeadAction
                   label={t('panel.new')}
                   data-testid="ai-new-session"
@@ -1342,7 +1352,7 @@ export function AiPanel({
                 </PopoverContent>
               </Popover>
             </div>
-            {workspaceActions}
+            {workspaceActions?.(openFind)}
             <div className={embedded ? 'hidden' : 'contents'}>
               <HeadAction
                 label={ai.docked ? t('panel.float') : t('panel.dock')}
@@ -1422,6 +1432,7 @@ export function AiPanel({
               </div>
             ) : (
               <Stream
+                findBoundaryRef={panelRef}
                 findOpen={findOpen}
                 findRequest={findRequest}
                 onFindClose={() => setFindOpen(false)}

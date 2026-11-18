@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Clock } from 'lucide-react'
+import { Check, Timer } from 'lucide-react'
 import {
   Button,
   Popover,
@@ -47,7 +47,7 @@ export function Timing({
           onValueChange={(next) => onChange({ time: `00:${next}` })}
           disabled={disabled}
         >
-          <SelectTrigger aria-label={t('hourMinute')}>
+          <SelectTrigger className="!h-[var(--vds-control-height-md)]" aria-label={t('hourMinute')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -68,7 +68,7 @@ export function Timing({
   return (
     <>
       {value.frequency === 'monthly' && (
-        <Popover open={monthOpen} onOpenChange={setMonthOpen}>
+        <Popover open={monthOpen} onOpenChange={setMonthOpen} outsidePointerDownCapture>
           <PopoverTrigger asChild>
             <Button type="button" variant="outline" disabled={disabled} aria-label={t('monthDay')}>
               {t('monthlyOn', { day: value.month_day })}
@@ -94,7 +94,7 @@ export function Timing({
           </PopoverContent>
         </Popover>
       )}
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={setOpen} outsidePointerDownCapture>
         <PopoverTrigger asChild>
           <Button
             type="button"
@@ -105,7 +105,11 @@ export function Timing({
             data-testid="schedule-time"
           >
             {value.time}
-            <Clock aria-hidden="true" />
+            <Timer
+              strokeWidth={1.5}
+              aria-hidden="true"
+              className="text-[var(--vds-icon-outline-default)]"
+            />
           </Button>
         </PopoverTrigger>
         <PopoverContent aria-label={t('time')} className="!w-auto">
