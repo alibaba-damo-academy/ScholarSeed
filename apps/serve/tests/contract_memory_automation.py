@@ -100,6 +100,39 @@ class SynchronizationContract(unittest.TestCase):
         self.sync.completed("s", "local")
         self.assertEqual(len(self.submitted), 1)
 
+    def test_assistant_source_times_match_message_items_and_preserve_unknowns(self):
+        self.add_turn(1)
+        self.add_turn(2)
+        self.add_turn(3, "failed")
+        self.rows[0]["sent_at"] = 100
+        self.rows[3]["item_id"] = "a1"  # Same item name in a different turn is not a match.
+
+        def event(turn, item, timestamp, kind="message_delta", delta="text", session="s"):
+            return {
+                "session_id": session,
+                "turn_id": turn,
+                "item_id": item,
+                "type": kind,
+                "ts": timestamp,
+                "data": {"delta": delta},
+            }
+
+        self.sync.events.activity_snapshot = lambda _: [
+            event("1", "a1", 105),
+            event("1", "a1", 110),
+            event("1", "a1", 107),
+            event("1", "a1", 200, kind="reasoning_delta"),
+            event("1", "a1", 300, delta=""),
+            event("1", "a1", 400, session="other"),
+            event("3", "a3", 500),
+        ]
+        self.sync.generate("s", "local")
+        messages = {row["text"]: row for row in self.submitted[0]["messages"]}
+        self.assertEqual(messages["Question 1"]["time"], "1970-01-01T00:01:40+00:00")
+        self.assertEqual(messages["Answer 1"]["time"], "1970-01-01T00:01:50+00:00")
+        self.assertIsNone(messages["Answer 2"]["time"])
+        self.assertNotIn("Answer 3", messages)
+
 
 class PreferencesContract(unittest.TestCase):
     def test_defaults_persisted_choices_and_restored_session_binding(self):

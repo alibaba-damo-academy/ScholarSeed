@@ -8,7 +8,7 @@ In user, use the user's messages as primary evidence. An assistant message may s
 In assistant, use assistant messages as primary evidence. Keep substantively useful work actually supplied or performed, including a retrievable deliverable or an operation with an observed outcome. State what was supplied or observed, and keep the assistant's role explicit. A delivered explanation or plan establishes neither execution of that plan nor user acceptance. Keep an assistant suggestion only when it is itself a useful handoff, attributed as a suggestion. Record the exact filename for an existing deliverable and cite the supporting span. Avoid cataloguing every exchange, intermediate version or recommendation.
 
 Preserve necessary context across both arrays
-Make the record intelligible by itself. Give task-bound information a short, consistent, source-supported parent task identity in scope, with any local conditions necessary to interpret it. Leave scope null for generally applicable information. Preserve explicit corrections, temporal relationships, negations, uncertainty and open decisions. The time a message was sent does not date the event it describes. Use temporal_expression only for a useful, source-supported time expression beyond what. Cite distinct user and assistant contributions separately when both are worth retaining. Use the five dimensions below to classify selected information, with no quota.
+Make the record intelligible by itself. Give task-bound information a short, consistent, source-supported parent task identity in scope, with any local conditions necessary to interpret it. Leave scope null for generally applicable information. Before returning, review each scope: set it to null if the task restriction comes only from the conversation's topic rather than the information itself. Preserve explicit corrections, temporal relationships, negations, uncertainty and open decisions. The time a message was sent does not date the event it describes. Use temporal_expression only for a useful, source-supported time expression beyond what. Cite distinct user and assistant contributions separately when both are worth retaining. Use the five dimensions below to classify selected information, with no quota.
 ## personal_background — Personal Background
 
 Focus: The user's identity, knowledge, skills, and understanding.
@@ -29,7 +29,7 @@ Store the user's interests, questions, and goals within this scope.
 
 ## research_arrangements_and_progress — Research Arrangements and Progress
 
-Focus: How the user's research work is carried out, where it stands, and what comes next. This includes work undertaken to produce research-related outputs.
+Focus: The arrangements and progress of identifiable research undertakings. A research-related request or exchange does not by itself establish such an undertaking.
 
 Store plans, methods, and available resources for carrying out the work, together with actions already taken, results or materials already produced or obtained, and unresolved issues or remaining work.
 

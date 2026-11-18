@@ -3,6 +3,7 @@
 import asyncio
 import tempfile
 import unittest
+from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -14,6 +15,7 @@ from service.memory.persistence.library import LibraryAdministration
 from service.memory.persistence.store import GENERATION_USAGE_TRACKING, MemoryStore
 from service.memory.service.binding import SessionMemory
 from service.memory.service.generation import partition_snapshot
+from service.memory.service.identifiers import RequestIdentifiers
 from service.memory.service.presentation import library_group
 from service.memory.service.reading import MemoryLibrary
 from service.platform.activity import Activities
@@ -202,6 +204,85 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         result = await self.service.ingest(self.owner, self.a, self.snapshot("A"))
         self.assertEqual(1, self.model.extractions)
         self.assertEqual(result["scope_revisions"], {"global": 1, "project": 1})
+
+    async def test_overview_dates_follow_latest_new_evidence_not_all_historical_support(self):
+        calls = []
+        complete = self.model.complete
+
+        async def capture(system, payload, schema, purpose):
+            if purpose == "overview":
+                calls.append(deepcopy(payload))
+            return await complete(system, payload, schema, purpose)
+
+        self.model.complete = capture
+
+        async def ingest(name, timestamps, dimension="research_focus"):
+            messages = [
+                {"id": f"s{i}", "role": "user", "text": name, "time": timestamp}
+                for i, timestamp in enumerate(timestamps)
+            ]
+            await self.service.ingest_records(
+                self.owner,
+                self.a,
+                {"id": name, "messages": messages},
+                [
+                    {
+                        "id": "f1",
+                        "dimension": dimension,
+                        "memory": "A maintained statement.",
+                        "source_ids": [message["id"] for message in messages],
+                    }
+                ],
+            )
+            return self.store.consolidated_update_times(self.owner, self.a)
+
+        initial = await ingest("first", ["2026-11-18T12:00:00+00:00"])
+        ref = next(iter(initial))
+        self.assertEqual(initial[ref], "2026-11-18T12:00:00+00:00")
+        # Newly imported evidence can predate old evidence. Compare instants, not strings.
+        updated = await ingest("second", ["2026-11-17T10:00:00+08:00", "2026-11-17T03:00:00Z"])
+        self.assertEqual(updated[ref], "2026-11-17T03:00:00+00:00")
+        self.assertEqual(
+            len(calls), 2
+        )  # Same prose, different chronology: no stale overview reuse.
+        alias = calls[-1]["entries"][0]["id"]
+        self.assertEqual(calls[-1]["record_update_times"], {alias: updated[ref]})
+        self.assertNotIn(ref, calls[-1]["record_update_times"])
+        self.assertEqual(self.store.consolidated_update_times(self.owner, self.a, 1), initial)
+
+        unchanged = await ingest("other dimension", ["2026-11-19T12:00:00Z"], "output_requirements")
+        self.assertEqual(unchanged[ref], updated[ref])
+        missing = await ingest("unknown", [None, "invalid", "2026-11-20T12:00:00"])
+        self.assertIsNone(missing[ref])
+        self.assertEqual(self.store.consolidated_update_times(self.owner, self.b), {})
+
+        # Metadata is an overview input; it is not automatically rendered into Markdown.
+        document = self.store.overview_document(
+            self.owner, self.a, self.store.revision(self.owner, self.a)
+        )
+        self.assertNotIn("2026-11-", document["text"])
+        self.administration().clear(self.owner, self.a)
+        self.assertEqual(self.store.consolidated_update_times(self.owner, self.a), {})
+
+    def test_candidate_overview_dates_use_the_same_reference_aliases(self):
+        work = {dimension: [] for dimension in model.DIMENSIONS}
+        work.update(title="A task", title_support_ids=["task"])
+        work["research_focus"] = [
+            {"primary_record_id": "focus", "support_record_ids": ["task"], "summary": "A focus."}
+        ]
+        identifiers = RequestIdentifiers(
+            "overview",
+            {
+                "candidate_works": [work],
+                "record_update_times": {"focus": "2026-11-18T12:00:00+00:00", "task": None},
+            },
+            {},
+        )
+        item = identifiers.payload["candidate_works"][0]["research_focus"][0]
+        dates = identifiers.payload["record_update_times"]
+        self.assertEqual(dates[item["primary_record_id"]], "2026-11-18T12:00:00+00:00")
+        self.assertIsNone(dates[item["support_record_ids"][0]])
+        self.assertNotIn("focus", dates)
 
     async def test_no_project_publishes_global_documents_with_session_provenance(self):
         snapshot = self.snapshot("unscoped")

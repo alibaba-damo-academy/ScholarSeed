@@ -36,7 +36,6 @@ def schema(revision, record_dimensions):
         "title_support_ids": {
             "type": "array",
             "items": {"type": "string", "enum": ids},
-            "uniqueItems": True,
             "description": "Records supporting the shared task identity in title; at least one for a named task, empty for null title. These do not replace evidence for each content statement.",
         },
     }
@@ -51,7 +50,6 @@ def schema(revision, record_dimensions):
                 "support_record_ids": {
                     "type": "array",
                     "items": {"type": "string", "enum": ids},
-                    "uniqueItems": True,
                 },
                 "summary": {
                     "type": "string",

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -281,6 +282,55 @@ class ConsolidationStore:
             db.execute("BEGIN")
             revision = _revision(db, owner, namespace, revision)
             return visible_items(db, owner, namespace, revision)
+
+    def consolidated_update_times(
+        self, owner: str, namespace: str, revision: int | None = None
+    ) -> dict[str, str | None]:
+        """Date each record by the new source evidence behind its latest update."""
+        with reader(self.path) as db:
+            db.execute("BEGIN")
+            revision = _revision(db, owner, namespace, revision)
+            result = {item["id"]: None for item in _snapshot(db, owner, namespace, revision)}
+            unresolved = set(result)
+            rows = db.execute(
+                "SELECT revision,items,changes FROM memory_consolidations "
+                "WHERE owner=? AND namespace=? AND revision<=? ORDER BY revision DESC",
+                (owner, namespace, revision),
+            )
+            for row in rows:
+                if not unresolved or _cleared(db, owner, namespace, row["revision"]):
+                    break
+                changes = json.loads(row["changes"])
+                changed = unresolved.intersection(changes["added_ids"] + changes["updated_ids"])
+                if not changed:
+                    continue
+                previous = {
+                    item["id"]: item
+                    for item in _snapshot(db, owner, namespace, row["revision"] - 1)
+                }
+                for item in json.loads(row["items"]):
+                    if item["id"] not in changed:
+                        continue
+                    old_supports = previous.get(item["id"], {}).get("support_memory_ids", [])
+                    added = set(item["support_memory_ids"]) - set(old_supports)
+                    if not added:
+                        # Rewording or reordering existing evidence does not refresh its date.
+                        continue
+                    known = []
+                    for raw_id in added:
+                        evidence = _evidence(db, owner, namespace, raw_id, row["revision"])
+                        for source in evidence["source_times"]:
+                            value = source["time"]
+                            try:
+                                parsed = datetime.fromisoformat(value) if value else None
+                            except ValueError:
+                                parsed = None
+                            if parsed is not None and parsed.utcoffset() is not None:
+                                known.append(parsed)
+                    result[item["id"]] = max(known).astimezone(UTC).isoformat() if known else None
+                    # Missing dates on the latest evidence must not inherit an older date.
+                    unresolved.remove(item["id"])
+            return result
 
     def consolidation_changes(self, owner: str, namespace: str, batch_id: str) -> dict | None:
         string(owner, "owner_required")
