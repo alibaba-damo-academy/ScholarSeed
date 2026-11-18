@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from service.memory.api.routes import SessionMemoryJobs
-from service.memory.domain import model
+from service.memory.domain import attribution, model
 from service.memory.persistence.bindings import MemoryBindings
 from service.memory.persistence.library import LibraryAdministration
 from service.memory.persistence.store import GENERATION_USAGE_TRACKING, MemoryStore
@@ -17,7 +17,12 @@ from service.memory.service.generation import partition_snapshot
 from service.memory.service.presentation import library_group
 from service.memory.service.reading import MemoryLibrary
 from service.platform.activity import Activities
-from service.platform.memory import MemoryBindingRequest
+from service.platform.memory import (
+    MEMORY_DIMENSION_HEADINGS,
+    MEMORY_DIMENSIONS,
+    MemoryBindingRequest,
+    MemorySearch,
+)
 
 
 class ScopedModel:
@@ -32,7 +37,7 @@ class ScopedModel:
             if (
                 self.fail_project_once
                 and purpose == "maintenance"
-                and payload["dimension"] == "research_question"
+                and payload["dimension"] == "research_focus"
             ):
                 self.fail_project_once = False
                 raise ValueError("simulated interruption")
@@ -78,16 +83,16 @@ class ScopedModel:
                 "temporal_expression": None,
             }
 
-        facts = [fact("research_question", research)]
+        facts = [fact("research_focus", research)]
         if self.include_background:
-            facts.append(fact("personal_context", background))
+            facts.append(fact("personal_background", background))
         if self.all_dimensions:
             facts.extend(
                 fact(dimension, research)
                 for dimension in (
                     "collaboration_process",
                     "output_requirements",
-                    "research_implementation",
+                    "research_arrangements_and_progress",
                 )
             )
         return {
@@ -156,7 +161,7 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         ):
             rows = self.store.consolidated(self.owner, target)
             self.assertEqual(len(rows), 1)
-            self.assertEqual(rows[0]["dimension"] == "personal_context", target == "global")
+            self.assertEqual(rows[0]["dimension"] == "personal_background", target == "global")
             document = self.store.overview_document(
                 self.owner, target, self.store.revision(self.owner, target)
             )
@@ -252,15 +257,15 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         partitions = partition_snapshot(self.snapshot("A"), records)
         self.assertEqual(
             {r["dimension"] for r in partitions["global"]["records"]},
-            {"personal_context"},
+            {"personal_background"},
         )
         self.assertEqual(
             {r["dimension"] for r in partitions["project"]["records"]},
             {
                 "collaboration_process",
                 "output_requirements",
-                "research_question",
-                "research_implementation",
+                "research_focus",
+                "research_arrangements_and_progress",
             },
         )
 
@@ -305,7 +310,7 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         await self.service.ingest(self.owner, "global", self.snapshot("unscoped"))
         self.assertEqual(
             [row["dimension"] for row in self.store.consolidated(self.owner, "global")],
-            ["personal_context"],
+            ["personal_background"],
         )
         group = library_group(self.service, self.owner)
         self.assertEqual({file["name"] for file in group["files"]}, {"MEMORY.md", "background.md"})
@@ -314,7 +319,7 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         self.model.all_dimensions = True
         with patch(
             "service.memory.service.generation.MEMORY_GLOBAL_DIMENSIONS",
-            {"personal_context", "collaboration_process", "output_requirements"},
+            {"personal_background", "collaboration_process", "output_requirements"},
         ):
             await self.service.ingest(self.owner, self.a, self.snapshot("A"))
         original = self.store.consolidated(self.owner, "global")
@@ -338,8 +343,8 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
     def test_project_reads_original_message_independently_of_extraction_quotes(self):
         snap = self.snapshot("A")
         records = [
-            {"id": "user_background", "dimension": "personal_context", "source_ids": ["u1"]},
-            {"id": "user_task", "dimension": "research_question", "source_ids": ["u1"]},
+            {"id": "user_background", "dimension": "personal_background", "source_ids": ["u1"]},
+            {"id": "user_task", "dimension": "research_focus", "source_ids": ["u1"]},
         ]
 
         partitions = partition_snapshot(snap, records)
@@ -418,6 +423,44 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.model.extractions, 1)
         self.assertEqual(1, self.store.revision(self.owner, "global"))
         self.assertEqual(1, self.store.revision(self.owner, self.a))
+
+    async def test_dimension_ids_are_shared_by_extraction_storage_overview_and_search(self):
+        await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+        schema = MemorySearch.model_json_schema()
+        choices = schema["properties"]["dimensions"]["anyOf"][0]["items"]["enum"]
+        self.assertEqual(tuple(choices), MEMORY_DIMENSIONS)
+        self.assertEqual(tuple(MEMORY_DIMENSION_HEADINGS), MEMORY_DIMENSIONS)
+        self.assertEqual(tuple(attribution.USER_FIELDS["dimension"]["enum"]), MEMORY_DIMENSIONS)
+        prompt_root = Path(__file__).parents[1] / "service" / "memory" / "prompts"
+        for prompt in ("singlepassuser.txt", "dimensions.txt"):
+            content = (prompt_root / prompt).read_text()
+            for dimension, heading in MEMORY_DIMENSION_HEADINGS.items():
+                self.assertIn(f"{dimension} — {heading}", content)
+        for dimension in MEMORY_DIMENSIONS:
+            self.assertEqual(MemorySearch(query="", dimensions=[dimension]).dimensions, [dimension])
+            for namespace in ("global", self.a):
+                result = self.service.search(
+                    self.owner,
+                    namespace,
+                    **MemorySearch(query="", dimensions=[dimension]).model_dump(),
+                )["results"]
+                self.assertTrue(all(item["dimension"] == dimension for item in result))
+                records = [
+                    item
+                    for item in self.store.consolidated(self.owner, namespace)
+                    if item["dimension"] == dimension
+                ]
+                self.assertEqual({item["ref"] for item in result}, {item["id"] for item in records})
+        background = self.service.search(
+            self.owner, "global", "", dimensions=["personal_background"]
+        )["results"]
+        research = self.service.search(self.owner, self.a, "", dimensions=["research_focus"])[
+            "results"
+        ]
+        self.assertEqual(len(background), 1)
+        self.assertEqual(len(research), 1)
+        self.assertEqual(background[0]["dimension"], "personal_background")
+        self.assertEqual(research[0]["dimension"], "research_focus")
 
     async def test_injection_search_and_readback_follow_the_same_switches(self):
         await self.service.ingest(self.owner, self.a, self.snapshot("A"))

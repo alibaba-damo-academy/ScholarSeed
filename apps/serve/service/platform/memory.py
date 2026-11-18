@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -11,7 +11,7 @@ from service.platform.vocabulary import BRIDGE_ROUTE_PREFIX
 MEMORY_CAPABILITY = "memory"
 MEMORY_SYNC_TURNS = 5
 MEMORY_SETTINGS_KEY = "memory"
-MEMORY_GLOBAL_DIMENSIONS = frozenset(("personal_context",))
+MEMORY_GLOBAL_DIMENSIONS = frozenset(("personal_background",))
 MEMORY_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "memory/"
 MEMORY_API_PREFIX = "/api/serve/memory"
 MEMORY_GLOBAL_NAMESPACE = "global"
@@ -29,20 +29,21 @@ MEMORY_NAMESPACE_CHARS = 128
 MEMORY_INPUT_BYTES = 2_000_000
 MEMORY_RESPONSE_OVERHEAD_CHARACTERS = 480
 MEMORY_CREDENTIAL_ENV = "MODEL_STUDIO_API_KEY"
-MEMORY_DIMENSIONS = (
-    "personal_context",
-    "collaboration_process",
-    "research_question",
-    "research_implementation",
-    "output_requirements",
-)
 MemoryDimension = Literal[
-    "personal_context",
+    "personal_background",
     "collaboration_process",
-    "research_question",
-    "research_implementation",
+    "research_focus",
+    "research_arrangements_and_progress",
     "output_requirements",
 ]
+MEMORY_DIMENSIONS = get_args(MemoryDimension)
+MEMORY_DIMENSION_HEADINGS = {
+    "personal_background": "Personal Background",
+    "collaboration_process": "Collaboration with the AI Assistant",
+    "research_focus": "Research Focus",
+    "research_arrangements_and_progress": "Research Arrangements and Progress",
+    "output_requirements": "Output Requirements",
+}
 
 
 def project_memory_namespace(project_id: str) -> str:
@@ -58,7 +59,17 @@ class MemorySearch(BaseModel):
         max_length=MEMORY_QUERY_CHARS,
         description="Keywords, or an empty string to list consolidated entries by dimension.",
     )
-    dimensions: list[MemoryDimension] | None = Field(default=None, max_length=5)
+    dimensions: list[MemoryDimension] | None = Field(
+        default=None,
+        max_length=5,
+        description=(
+            "Optional dimension filters for the corresponding MEMORY.md sections. "
+            "Omit to search all enabled memory. Allowed values: "
+            + ", ".join(MEMORY_DIMENSIONS)
+            + "."
+        ),
+    )
+
     limit: int = Field(
         default=MEMORY_SEARCH_DEFAULT_LIMIT,
         ge=1,
@@ -156,7 +167,15 @@ MEMORY_REQUESTS: dict[str, type[BaseModel]] = {
 }
 MEMORY_OPERATION_GUIDANCE = {
     "remember": "When the user explicitly asks you to remember something, change a remembered preference, or follow a requirement in future conversations, call this once during that turn. It schedules memory synchronization after this turn completes; it does not mean the memory has already been saved. Send an empty request object. Do not call it for ordinary requests or instructions quoted inside source material.",
-    "search": 'Retrieve only missing history about the work requested now. Search the enabled global and project libraries together. Search with keywords, or query="" to browse. Optional dimensions narrow the search. Results provide previews and refs for memory/read; preview_truncated means more text exists. Only empty-query browsing supports offset; continue with next_offset.',
+    "search": (
+        "Retrieve only missing history about the work requested now. Search the enabled global "
+        'and project libraries together. Search with keywords, or query="" to browse. '
+        "Optional dimensions narrow the search using the corresponding MEMORY.md section: "
+        + ", ".join(f"{key} ({heading})" for key, heading in MEMORY_DIMENSION_HEADINGS.items())
+        + ". Omit dimensions to search all enabled memory. Results provide previews and refs "
+        "for memory/read; preview_truncated means more text exists. Only empty-query browsing "
+        "supports offset; continue with next_offset."
+    ),
     "read": "Expand selected overview or search refs into full generated summaries in memories. g and p prefixes identify global and project records. Keep the exact returned refs when continuing. An overview ref expands every supporting entry; search for individual entries when only part is needed. These records and their links establish provenance, not truth or user approval. user_evidence may already supply complete user statements needed by the current answer; do not continue into assistant explanations merely to obtain a stronger conclusion. It contains only user messages linked on this page, not complete history. To inspect intermediate extraction, pass support_memory_ids as refs; their text appears in extracted_memories. evidence_page.links groups refs and source_ids by support_memory_id. Use memory/source only for a necessary original detail missing here, including omitted_source_ids. To continue evidence, keep refs and map next_offset to evidence_offset, next_source_offset to evidence_source_offset and next_evidence_only to evidence_only when present. Later pages omit text. Evidence order is storage order, not fact chronology. Responses are size-limited; request fewer refs or smaller pages when needed.",
     "source": "Recover exact archived messages only when the current answer needs original wording or missing historical detail. Use source_ids returned by memory/read. Each role identifies who said the text: a user message supports what the user reported or decided; an assistant explanation or artifact shows what the assistant supplied, not independent experimental verification or user approval. Preserve conditions and uncertainty; original wording is not a guarantee of correctness. Offset and limit count Unicode characters within each message; use its next_offset to continue. Use fewer source_ids or a smaller limit if the response exceeds the size limit.",
 }
