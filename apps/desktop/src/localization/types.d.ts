@@ -4868,6 +4868,17 @@ declare module 'i18next' {
     },
     "literature": {
         "discovery": {
+            "reader": {
+                "feedback": "本论文的推荐是否满意？",
+                "summaryTabs": "论文概览",
+                "coreOverview": "核心概览",
+                "originalAbstract": "摘要原文",
+                "background": "背景与动机",
+                "method": "方法与创新机制",
+                "findings": "核心发现",
+                "limitations": "局限与展望",
+                "similar": "相似论文"
+            },
             "subjects": {
                 "choose": "筛选",
                 "title": "学科",
@@ -4912,6 +4923,8 @@ declare module 'i18next' {
                 "customPlaceholder": "填入研究领域或关键词，如：深度强化学习",
                 "addInterest": "添加",
                 "removeInterest": "移除{{topic}}",
+                "moreKeywords": "更多",
+                "collapseKeywords": "收起",
                 "interestEmptyHint": "当前样本中没有匹配的论文，可以调整兴趣或看看热门推荐。",
                 "selectedReason": "根据你选择的{{topics}}",
                 "refresh": "换一换",
@@ -4928,7 +4941,7 @@ declare module 'i18next' {
             "searchPlaceholder": "搜索相关论文，输入研究问题、方向或关键词",
             "searchHint": "仅搜索文献；查看结果后，可选择论文在书深 AI 中继续。",
             "continueAI": "在书深 AI 中继续",
-            "discussPaper": "与书深 AI 对话",
+            "discussPaper": "与书深对话",
             "discussPrompt": "请结合下面这篇论文，帮我理解这个问题：{{question}}\n请说明核心方法、关键发现与局限，并标明依据；若无法获取全文，请明确说明。\n\n论文：{{title}}\n作者：{{authors}}\n原文：{{url}}",
             "continuePrompt": "请围绕「{{query}}」继续分析；如有附上的论文，请优先参考，并说明信息来源与局限。",
             "figureAlt": "《{{title}}》原论文图 1",
@@ -4951,7 +4964,7 @@ declare module 'i18next' {
                 "subtitle": "从 AI 到生命与气候，发现值得读懂的研究。",
                 "all": "跨领域精选",
                 "read": "查看要点",
-                "back": "返回论文推荐",
+                "back": "返回论文发现",
                 "question": "01 · 它在解决什么问题？",
                 "method": "02 · 方法，一眼看懂",
                 "diagram": "编辑整理的方法示意，非论文原图",

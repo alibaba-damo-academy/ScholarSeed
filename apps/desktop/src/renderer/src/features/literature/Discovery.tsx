@@ -1,10 +1,8 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import {
-  Link2,
+  Link,
   ThumbsUp,
   ThumbsDown,
-  Bookmark,
-  BookmarkCheck,
   Search,
   RefreshCw,
   HandHelping,
@@ -25,11 +23,9 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
-  Toggle,
   useToast,
   Input,
   IconButton,
-  Tag,
   Popover,
   PopoverTrigger,
   PopoverContent,
@@ -53,12 +49,14 @@ import {
 import { writeClipboard } from '../../components/primitive/clipboard'
 import { Reader } from './Reader'
 import { Subjects } from './Subjects'
+import { Interests } from './Interests'
 import { DISCIPLINES, DISCIPLINE_GROUPS, filterHotPapers } from './disciplines'
 import { ScheduleCreationContext, WebNavigationContext } from '../../contracts/navigation'
 import { catalogue, useCatalogue } from './catalog'
 import type { LiteratureSearchPaper } from '../../contracts/literature'
 import { isAttachmentAvailable } from '../../contracts/literature'
 import { JoinLibraryMenu } from './JoinMenu'
+import { JoinedIcon } from './Joining'
 import {
   createLiteratureSearch,
   loadSearchLibraryStatus,
@@ -262,17 +260,7 @@ export function Discovery(): React.JSX.Element {
   ): React.JSX.Element =>
     saved.includes(metadata.paper_id) ? (
       iconOnly ? (
-        <Tooltip content={t('join.added')} portalled side="top">
-          <IconButton
-            label={t('join.added')}
-            title={undefined}
-            icon={<BookmarkCheck />}
-            className="!text-[var(--vds-brand-text-primary)] !bg-[var(--vds-brand-light-bg-default)]"
-            variant="ghost"
-            size="xs"
-            aria-disabled="true"
-          />
-        </Tooltip>
+        <JoinedIcon />
       ) : (
         <Badge tone="success">{t('join.added')}</Badge>
       )
@@ -280,18 +268,19 @@ export function Discovery(): React.JSX.Element {
       <JoinLibraryMenu
         papers={[metadata]}
         label={t('discovery.prototype.joinLibrary')}
-        icon={iconOnly ? <Bookmark className={ICON} /> : undefined}
+        icon={iconOnly ? <Plus className={ICON} /> : undefined}
         iconOnly={iconOnly}
         showChevron={false}
         className={
           iconOnly
-            ? '!size-[var(--vds-control-height-xs)] !min-w-[var(--vds-control-height-xs)] !p-0 [&_svg]:!size-[var(--vds-icon-6)] !bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-default)]'
+            ? '!size-[var(--vds-control-height-md)] !min-w-[var(--vds-control-height-md)] !p-0 [&_svg]:!size-[var(--vds-icon-8)] !border !border-[var(--vds-divider-default)] !rounded-[var(--vds-radius-4)] !text-[var(--vds-text-tertiary)] !bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-hover)]'
             : '!bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-default)]'
         }
         onJoined={() => setSaved((current) => [...current, metadata.paper_id])}
       />
     )
-  const admission = (item: CuratedPaper): React.JSX.Element => admissionMetadata(item.metadata)
+  const admission = (item: CuratedPaper, iconOnly = false): React.JSX.Element =>
+    admissionMetadata(item.metadata, iconOnly)
   const openOriginal = async (url: string): Promise<void> => {
     try {
       navigateWeb(url)
@@ -337,39 +326,43 @@ export function Discovery(): React.JSX.Element {
           }}
         />
       </Tooltip>
-      <Tooltip content={t('discovery.prototype.copyLink')} portalled side="top">
-        <IconButton
-          variant="ghost"
-          size="xs"
-          label={t('discovery.prototype.copyLink')}
-          title={undefined}
-          icon={<Link2 />}
-          onClick={() => {
-            if (item.metadata.url)
-              void writeClipboard(item.metadata.url)
-                .then(() => toast({ title: t('discovery.prototype.copied') }))
-                .catch(() => toast({ title: t('discovery.curated.openFailed'), tone: 'error' }))
-          }}
-        />
-      </Tooltip>
-      <Tooltip content={t('discovery.prototype.hide')} portalled side="top">
-        <IconButton
-          variant="ghost"
-          size="xs"
-          label={t('discovery.prototype.hide')}
-          title={undefined}
-          icon={<ThumbsDown />}
-          onClick={() => {
-            setVotes((current) => ({
-              ...current,
-              [item.id]: 'dislike',
-            }))
-            setHidden((current) => (current.includes(item.id) ? current : [...current, item.id]))
-            toast({ title: t('discovery.prototype.hidden') })
-          }}
-        />
-      </Tooltip>
     </div>
+  )
+  const copyAction = (item: CuratedPaper): React.JSX.Element => (
+    <Tooltip content={t('discovery.prototype.copyLink')} portalled side="top">
+      <IconButton
+        variant="ghost"
+        size="md"
+        label={t('discovery.prototype.copyLink')}
+        title={undefined}
+        icon={<Link />}
+        onClick={() => {
+          if (item.metadata.url)
+            void writeClipboard(item.metadata.url)
+              .then(() => toast({ title: t('discovery.prototype.copied') }))
+              .catch(() => toast({ title: t('discovery.curated.openFailed'), tone: 'error' }))
+        }}
+      />
+    </Tooltip>
+  )
+  const hideAction = (item: CuratedPaper): React.JSX.Element => (
+    <Tooltip content={t('discovery.prototype.hide')} portalled side="top">
+      <IconButton
+        variant="ghost"
+        size="xs"
+        label={t('discovery.prototype.hide')}
+        title={undefined}
+        icon={<ThumbsDown />}
+        onClick={() => {
+          setVotes((current) => ({
+            ...current,
+            [item.id]: 'dislike',
+          }))
+          setHidden((current) => (current.includes(item.id) ? current : [...current, item.id]))
+          toast({ title: t('discovery.prototype.hidden') })
+        }}
+      />
+    </Tooltip>
   )
 
   return (
@@ -391,6 +384,13 @@ export function Discovery(): React.JSX.Element {
           fulltextReady={fulltextReady.includes(paper.id)}
           fulltextError={fulltextError?.id === paper.id ? fulltextError.message : null}
           admission={admission}
+          copyAction={copyAction}
+          feedback={
+            <>
+              {paperActions(paper)}
+              {hideAction(paper)}
+            </>
+          }
           admissionReference={admissionMetadata}
           scroll={discovery.scroll}
           onScroll={(scroll) => catalogue.discovery({ scroll })}
@@ -541,63 +541,14 @@ export function Discovery(): React.JSX.Element {
               </div>
             </div>
             {mode === 'personal' && customInterests.length > 0 && (
-              <section
-                className="flex flex-wrap items-center gap-[var(--vds-space-2)]"
-                aria-label={t('discovery.feed.interests')}
-              >
-                {customInterests.length > 0 && (
-                  <div
-                    className="flex min-w-0 max-w-full flex-wrap gap-[var(--vds-space-2)]"
-                    role="group"
-                    aria-label={t('discovery.feed.interests')}
-                  >
-                    {customInterests.map((interest) => (
-                      <Tag
-                        key={interest.id}
-                        className="relative !inline-grid max-w-full grid-cols-[minmax(0,1fr)] !border-0 !rounded-[var(--vds-radius-4)] !bg-[var(--vds-bg-gray-default-transparent)] [--vds-tag-color:var(--vds-text-secondary)] [&>span]:w-full [&:hover>span]:!w-[calc(100%-var(--vds-space-4))] [&:focus-within>span]:!w-[calc(100%-var(--vds-space-4))] [&_button]:!absolute [&_button]:right-[var(--vds-space-2)] [&_button]:top-1/2 [&_button]:-translate-y-1/2 [&_button]:!m-0 [&_button]:!text-[var(--vds-tag-color)] [&_button]:!opacity-0 [&:hover_button]:!opacity-[var(--vds-opacity-full)] [&_button:focus-visible]:!opacity-[var(--vds-opacity-full)]"
-                        closeLabel={t('discovery.feed.removeInterest', {
-                          topic: interest.label[language],
-                        })}
-                        onClose={() => {
-                          setCustomInterests((current) =>
-                            current.filter((item) => item.id !== interest.id)
-                          )
-                        }}
-                      >
-                        {interest.label[language]}
-                      </Tag>
-                    ))}
-                  </div>
-                )}
-                <IconButton
-                  variant="ghost"
-                  size="sm"
-                  label={t('discovery.feed.customInterest')}
-                  icon={<Plus className={ICON} />}
-                  className="!bg-[var(--vds-bg-gray-default-transparent)]"
-                  onClick={openInterestDialog}
-                />
-              </section>
-            )}
-            {mode === 'hot' && (
-              <div
-                className="flex flex-wrap items-center gap-[var(--vds-space-1)]"
-                role="group"
-                aria-label={t('discovery.prototype.topics')}
-              >
-                <Toggle
-                  size="sm"
-                  variant={topic === 'all' ? 'primary' : 'ghost'}
-                  pressed={topic === 'all'}
-                  className="!h-[var(--vds-discovery-chip-height)] !rounded-[var(--vds-radius-pill)]"
-                  onPressedChange={() => {
-                    setTopic('all')
-                  }}
-                >
-                  {t('discovery.prototype.allTopics')}
-                  <span>{CURATED_PAPERS.filter((item) => !hidden.includes(item.id)).length}</span>
-                </Toggle>
-              </div>
+              <Interests
+                items={customInterests}
+                language={language}
+                onRemove={(id) =>
+                  setCustomInterests((current) => current.filter((item) => item.id !== id))
+                }
+                onAdd={openInterestDialog}
+              />
             )}
             {!visible.length && (
               <div className="flex min-h-0 flex-1 items-center justify-center">
@@ -640,14 +591,17 @@ export function Discovery(): React.JSX.Element {
                 />
               </div>
             )}
-            <div className="flex flex-col gap-[var(--vds-space-4)]">
+            <div
+              data-testid="discovery-paper-grid"
+              className="grid grid-cols-1 gap-[var(--vds-space-4)] [@media(width>1600px)]:grid-cols-2"
+            >
               {visible.map((item) => {
                 const copy = item.reading[language]
                 return (
                   <Card
                     key={item.id}
                     data-testid={`discovery-paper-${item.id}`}
-                    className="group relative flex min-w-0 min-h-[var(--vds-discovery-card-height)] flex-row overflow-hidden !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !p-0 !shadow-none transition-colors hover:!border-[var(--vds-brand-light-border)]"
+                    className="group/discovery-card relative isolate flex min-w-0 min-h-[var(--vds-discovery-card-height)] flex-row overflow-hidden !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-transparent !p-0 !shadow-none"
                   >
                     <Button
                       unstyled
@@ -659,7 +613,19 @@ export function Discovery(): React.JSX.Element {
                       onClick={(event) => openPaper(item, event.currentTarget)}
                     />
                     <PaperThumbnail paper={item.metadata} compact />
-                    <div className="pointer-events-none flex min-w-0 flex-1 flex-col gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]">
+                    <div
+                      aria-hidden="true"
+                      data-testid="discovery-card-hover-mask"
+                      className="pointer-events-none absolute inset-0 z-[var(--vds-z-local-raised)] bg-[var(--vds-bg-white-hover-transparent)] opacity-0 group-hover/discovery-card:opacity-[var(--vds-opacity-full)]"
+                    />
+                    <div
+                      data-testid="discovery-card-actions"
+                      className="pointer-events-none absolute right-[var(--vds-space-4)] top-[var(--vds-space-3)] z-[var(--vds-z-local-control)] flex gap-[var(--vds-space-1)] opacity-0 group-hover/discovery-card:pointer-events-auto group-hover/discovery-card:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/discovery-card:pointer-events-auto group-has-[:focus-visible]/discovery-card:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)]"
+                    >
+                      {copyAction(item)}
+                      {admissionMetadata(item.metadata, true)}
+                    </div>
+                    <div className="pointer-events-none flex min-w-0 flex-1 flex-col gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] font-[var(--vds-fw-regular)]">
                       {mode === 'personal' && (
                         <p className={`m-0 ${META} !text-[var(--vds-brand-text-primary)]`}>
                           {
@@ -669,8 +635,8 @@ export function Discovery(): React.JSX.Element {
                           }
                         </p>
                       )}
-                      <div className="flex flex-col gap-[var(--vds-space-half)] text-[var(--vds-brand-text-primary)]">
-                        <h2 className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)]">
+                      <div className="flex flex-col gap-[var(--vds-space-half)] pr-[calc(var(--vds-space-8)*2+var(--vds-space-1))] text-[var(--vds-brand-text-primary)]">
+                        <h2 className="m-0 truncate !text-[var(--vds-brand-text-primary)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)]">
                           {copy.headline}
                         </h2>
                         <p className="m-0 line-clamp-1 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]">
@@ -700,8 +666,8 @@ export function Discovery(): React.JSX.Element {
                           {t(TOPIC_LABELS[item.topic])}
                         </Badge>
                         <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
-                          {admissionMetadata(item.metadata, true)}
                           {paperActions(item)}
+                          {hideAction(item)}
                         </div>
                       </div>
                     </div>
