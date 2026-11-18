@@ -191,6 +191,7 @@ export function Summary({
             <Markdown
               key={block.start}
               math
+              blockMath={body}
               text={text}
               renderCitation={(_range, _children, href) => {
                 const citation = citations.find((item) => item.href === href)

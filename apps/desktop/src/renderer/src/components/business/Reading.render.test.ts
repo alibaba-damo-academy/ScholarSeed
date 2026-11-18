@@ -316,8 +316,14 @@ test(
           const section = page.getByTestId('reading-section-s1')
           for (const pending of [true, false]) {
             for (const show of [true, false]) {
-              await render('First:\n\n$$x=1$$[[S1]] Second:\n\n$$y=2$$[[S1]]', pending, true, show)
+              await render('First:$$x=1$$[[S1]] Second:\n\n$$y=2$$[[S1]]', pending, true, show)
               await expect(section.getByTestId('conversation-formula')).toHaveCount(2)
+              await expect(section.getByTestId('formula-references')).toHaveCount(show ? 2 : 0)
+              await expect(
+                section
+                  .getByTestId('conversation-formula')
+                  .getByRole('button', { name: '查看引用：[1]', exact: true })
+              ).toHaveCount(show ? 2 : 0)
               await expect(section.getByText('Second:', { exact: true })).toBeVisible()
               await expect(
                 section.getByRole('button', { name: '查看引用：[1]', exact: true })
@@ -334,6 +340,15 @@ test(
               }
             }
           }
+          await render('Before:$$x=1$$where $x$ is defined[[S1]].', false, true, true)
+          await expect(section.getByTestId('conversation-formula')).toHaveCount(1)
+          await expect(section.getByTestId('formula-references')).toHaveCount(0)
+          await expect(
+            section.getByRole('button', { name: '查看引用：[1]', exact: true })
+          ).toHaveCount(1)
+          await render('Before:\n\n$$\nx=1\n$$\n\n[[S1]]', false, true, true)
+          await expect(section.getByTestId('formula-references')).toHaveCount(1)
+          await expect(section.getByTestId('formula-references').getByRole('button')).toHaveCount(1)
           await render(table + '\n\n[[S1]]', false, true, true)
           await expect(section.locator('td').getByRole('button')).toHaveCount(1)
           await expect(

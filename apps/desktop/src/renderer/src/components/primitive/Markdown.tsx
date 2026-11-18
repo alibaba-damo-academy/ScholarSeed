@@ -484,7 +484,7 @@ function markdownComponents(): Components {
       if (typeof invalidTable === 'string')
         return <Tabulation invalidSource={invalidTable} onCopy={onCopy} pending={pending} />
       return typeof source === 'string' ? (
-        <Formula source={source} onCopy={onCopy} pending={pending} />
+        <Formula source={source} onCopy={onCopy} pending={pending} references={props.children} />
       ) : (
         <div {...props} />
       )
@@ -772,6 +772,7 @@ export function MarkdownContent({
   className,
   math,
   texMath = false,
+  blockMath = false,
   orderedLists: _orderedLists = false,
   evidence = [],
   sourceMapped = false,
@@ -797,6 +798,7 @@ export function MarkdownContent({
   className?: string
   math?: boolean
   texMath?: boolean
+  blockMath?: boolean
   orderedLists?: boolean
   evidence?: EvidenceAnnotation[]
   sourceMapped?: boolean
@@ -909,7 +911,16 @@ export function MarkdownContent({
             components={MARKDOWN_COMPONENTS}
             rehypePlugins={
               renderMath
-                ? [decoration, rehypeTabulation, [rehypeAnswerMath, preparedSource], rehypeKatex]
+                ? [
+                    decoration,
+                    rehypeTabulation,
+                    [
+                      rehypeAnswerMath,
+                      preparedSource,
+                      { blockMath, citationProperty: blockMath ? CITATION_MARKER : undefined },
+                    ],
+                    rehypeKatex,
+                  ]
                 : [decoration, rehypeTabulation]
             }
             remarkPlugins={
