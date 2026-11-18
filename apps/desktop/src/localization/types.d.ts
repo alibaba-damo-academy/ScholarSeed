@@ -6428,7 +6428,7 @@ declare module 'i18next' {
         "openDirectory": "打开{{name}}目录",
         "clear": "清空{{name}}",
         "clearTitle": "清空{{name}}？",
-        "clearDescription": "删除该范围内的记忆，其他记忆、原始会话和研究资料保留。若记忆开关仍开启，后续交流可生成新记忆。",
+        "clearDescription": "清除此范围内系统生成的记忆段落，保留 SQLite 文件记忆、手写内容和来源文件。文件记忆更新后可再次入选。",
         "clearConfirm": "清空记忆",
         "cancel": "取消",
         "filesTitle": "{{name}} · 记忆文件",
@@ -6452,7 +6452,10 @@ declare module 'i18next' {
         "openUnavailable": "当前模拟环境无法打开本地文件。",
         "openFailed": "无法打开文件，请确认文件存在且已设置默认打开应用。",
         "fileCount": "{{count}} 个记忆文件",
-        "previousContent": "修改前"
+        "previousContent": "修改前",
+        "capture": "感知记录",
+        "captureDescription": "在本地记录文件修改和阅读交互。关闭后停止新增感知，保留已有记忆。",
+        "syncFailed": "记忆读取或保存失败，已有数据保留。重新打开此页面可重试。"
     },
     "native": {
         "repair": {

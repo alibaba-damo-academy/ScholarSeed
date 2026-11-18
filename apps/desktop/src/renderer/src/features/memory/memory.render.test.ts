@@ -77,6 +77,7 @@ test('memory settings use saved switches, real documents and scoped confirmation
       dimension: 'background',
     },
   ]
+  let perceptionCleared = false
   let cleared = false
   let rejectClear = true
   const writes: string[] = []
@@ -86,6 +87,46 @@ test('memory settings use saved switches, real documents and scoped confirmation
     if (path === '/')
       return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' })
     if (request.method() !== 'GET') writes.push(request.method() + ' ' + path)
+    if (path.startsWith('/api/serve/perception/')) {
+      if (path.endsWith('/settings'))
+        return route.fulfill({ json: { enabled: false, delivery_scope: 'fixture' } })
+      if (path.endsWith('/clear')) perceptionCleared = true
+      return route.fulfill({
+        json: {
+          enabled,
+          captureEnabled: false,
+          groups: [
+            {
+              id: 'global',
+              scope: 'global',
+              name: '',
+              path: '/perception',
+              entries: perceptionCleared
+                ? []
+                : [
+                    {
+                      ...entry,
+                      id: 'perception',
+                      content: 'Observed reading',
+                      updatedAt: 0,
+                      source: { kind: 'literature', object_id: 'paper', project_id: '' },
+                    },
+                  ],
+              documents: [
+                {
+                  name: 'background.md',
+                  path: '/memory/background.md',
+                  content: perceptionCleared
+                    ? '# Manual text'
+                    : '# Manual text\nA researcher studies oceans\nObserved reading',
+                  dimension: 'background',
+                },
+              ],
+            },
+          ],
+        },
+      })
+    }
     if (path.endsWith('/settings')) {
       const body = request.postDataJSON()
       if ('global_enabled' in body) enabled.global = body.global_enabled
@@ -135,7 +176,9 @@ test('memory settings use saved switches, real documents and scoped confirmation
   )
   await expect(page.getByTestId('session-memory')).toBeVisible()
   await page.getByTestId('memory-directory-global').click()
+  await expect(page.getByTestId('memory-file-background.md')).toHaveCount(1)
   await page.getByTestId('memory-file-background.md').click()
+  await expect(page.getByTestId('memory-document-content')).toContainText('Manual text')
   await expect(page.getByTestId('memory-document-content')).toContainText(
     'A researcher studies oceans'
   )
@@ -153,9 +196,16 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await page.getByTestId('memory-clear-confirm').click()
   await expect(page.getByTestId('session-memory')).toHaveCount(0)
   assert.equal(cleared, true)
+  await page.getByTestId('memory-directory-global').click()
+  await page.getByTestId('memory-file-background.md').click()
+  await expect(page.getByTestId('memory-document-content')).toContainText('Manual text')
+  await expect(page.getByTestId('memory-document-content')).not.toContainText('Observed reading')
   assert.deepEqual(writes, [
     'PUT /api/serve/memory/settings',
+    'PUT /api/serve/perception/modes',
+    'POST /api/serve/perception/groups/global/clear',
     'DELETE /api/serve/memory/global/library',
+    'POST /api/serve/perception/groups/global/clear',
     'DELETE /api/serve/memory/global/library',
   ])
 })

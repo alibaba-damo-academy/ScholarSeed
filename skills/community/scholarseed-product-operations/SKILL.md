@@ -1,13 +1,13 @@
 ---
 name: scholarseed-product-operations
-version: "2026.11.18+3"
+version: "2026.11.18+4"
 description: >-
   Use ScholarSeed product operations, conversation components, local code execution
   and project edits. Covers resources/PDFs, retrieval, history, delivery/imports,
   memory recall and explicit requests to remember, plans, schedules, MCP, webpages and permission recovery. Load for choosing displayed rows,
   even if no card was requested. Skip for self-contained text answers and feature discussion.
 metadata:
-  version: "2026.11.18+3"
+  version: "2026.11.18+4"
 ---
 
 # ScholarSeed Product Operations
@@ -51,3 +51,11 @@ is a PDF. Evidence tasks route to `pdf-evidence`, `web-search` or `project-liter
 research reasoning remains with `academic-research-guidance`.
 Use text when clearer. Input, progress, clarification, authorization and recovery
 remain native product flows. This skill grants no access or write permission.
+
+
+For remembered file attention or annotations, use `perception.search` in the current
+project, then `perception.detail` or `perception.evidence` when the injected file
+memories are insufficient. These file memories complement the existing conversation
+`memory.*` tools. Read the generated reference for each operation. A paper comment
+is evidence of local attention, not a universal user belief; archived fragments
+are historical and must not be presented as current file contents.

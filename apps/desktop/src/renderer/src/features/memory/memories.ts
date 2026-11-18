@@ -201,3 +201,10 @@ export function clearMemoryLibrary(
   if (!target) throw new SessionMemoryError('memory_project_required')
   return memoryRequest(`${memoryLibraryPath(target)}/library`, 'DELETE')
 }
+
+/** Wait for both owners before refreshing, including when one rejects early. */
+export async function synchronizeMemoryChanges(operations: Promise<unknown>[]): Promise<void> {
+  const results = await Promise.allSettled(operations)
+  const failed = results.find((result) => result.status === 'rejected')
+  if (failed?.status === 'rejected') throw failed.reason
+}

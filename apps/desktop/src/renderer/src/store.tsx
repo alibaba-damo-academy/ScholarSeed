@@ -1,3 +1,4 @@
+import { perception } from './contracts/perception'
 import { CITATION_VIEW_STATE_KEY, type CitationFocus } from './contracts/citations'
 import { reconcileReferenceOrder } from './reference'
 import { ANNOTATION_VIEW_STATE_KEY, type AnnotationFocus } from './contracts/workbench'
@@ -2255,11 +2256,21 @@ export function StoreProvider({
 
   const switchEditorLanguage = useCallback(
     async (mode: PreferenceLanguageMode): Promise<boolean> => {
+      const previous = stateRef.current
       const changed = await preferenceWriter.current!.submitConfirmed(
         rendererLanguagePatch(mode),
         PREFERENCE_SUBMISSION_SOURCE.language
       )
       if (!changed) return false
+      perception.current?.action({
+        project_id: '',
+        context_project_id: previous.homeSelectedProjectId ?? '',
+        subject_type: 'setting',
+        subject_id: 'appearance.language',
+        action: 'change',
+        before: { value: previous.languageMode },
+        after: { value: mode },
+      })
       setState((current) =>
         current.languageSwitch ? { ...current, languageSwitch: null } : current
       )
@@ -2937,8 +2948,20 @@ export function StoreProvider({
           )
           return { ...current, literatureAiModels }
         }),
-      setTheme: (theme) =>
-        setState((current) => (current.theme === theme ? current : { ...current, theme })),
+      setTheme: (theme) => {
+        const previous = stateRef.current
+        if (previous.theme === theme) return
+        perception.current?.action({
+          project_id: '',
+          context_project_id: previous.homeSelectedProjectId ?? '',
+          subject_type: 'setting',
+          subject_id: 'appearance.theme',
+          action: 'change',
+          before: { value: previous.theme },
+          after: { value: theme },
+        })
+        setState((current) => (current.theme === theme ? current : { ...current, theme }))
+      },
       setPdfSelectionToolbarEnabled: (enabled) =>
         setState((current) =>
           current.pdfSelectionToolbarEnabled === enabled

@@ -94,6 +94,15 @@ os.environ.setdefault(brand.PROJECT_DIRNAME_ENV, brand.PROJECT_DIRNAME)
 # service.research.* / ActionActor 的 42 个套件同批移除 —— 门不再挂不可导入的套件。
 SUITES = [
     "contract_scheduling",
+    "contract_memory",
+    "contract_memory_port",
+    "contract_memory_coexistence",
+    "contract_perception_access",
+    "contract_memory_retention",
+    "contract_memory_scope",
+    "contract_memory_queries",
+    "contract_memory_actions",
+    "contract_memory_files",
     "contract_canvas",
     "contract_component_registry",
     "contract_ui_dependency",

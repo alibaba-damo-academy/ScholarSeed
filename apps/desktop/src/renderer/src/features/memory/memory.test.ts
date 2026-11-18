@@ -3,6 +3,7 @@ import test from 'node:test'
 import { buildSessionOpenRequest } from '../../api.ts'
 import {
   getSessionMemory,
+  synchronizeMemoryChanges,
   memoryErrorKey,
   memoryJobRunning,
   memoryStatusKey,
@@ -90,4 +91,21 @@ test('expired session auth uses the existing sign-in event without retrying memo
     if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow)
     else Reflect.deleteProperty(globalThis, 'window')
   }
+})
+
+test('a failed owner write is reported only after the other owner settles', async () => {
+  let finish!: () => void
+  let settled = false
+  const slow = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  const failure = new Error('perception_failed')
+  const operation = synchronizeMemoryChanges([Promise.reject(failure), slow])
+  void operation.catch(() => {
+    settled = true
+  })
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal(settled, false)
+  finish()
+  await assert.rejects(operation, failure)
 })

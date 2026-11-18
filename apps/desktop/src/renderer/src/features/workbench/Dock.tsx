@@ -30,6 +30,7 @@ import {
   type NavigationTabItem,
 } from '../../components/ui'
 import type { DocumentPanelContext, DocumentPanelContribution } from '../../contracts/features'
+import { perception } from '../../contracts/perception'
 
 import { Pending } from '../../shell/Pending'
 import { resourceFileIcon } from '../resources/icons'
@@ -356,6 +357,14 @@ export function DocumentView({
   const documentFailureText = useDocumentFailureText()
   const [activePanelId, setActivePanelId] = useState<string | null>(null)
   const session = state.sessions[tab.sessionId]
+  const perceptionElement = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (active && session?.loadState === 'ready' && perceptionElement.current)
+      return perception.current?.watch(
+        { ...session.source, project_id: workspace.projectId ?? '' },
+        perceptionElement.current
+      )
+  }, [active, session?.id, session?.source, session?.loadState, workspace])
   const missing = Boolean(
     session?.loadState === 'error' &&
     session.loadFailure &&
@@ -428,16 +437,27 @@ export function DocumentView({
     )
   }
   const viewer = featureRegistry.viewers.get(session.viewer)
-  const panelContext: DocumentPanelContext = documentPanelContext(session, tab)
+  const panelContext: DocumentPanelContext = documentPanelContext(session, tab, workspace.projectId)
   const panels = featureRegistry.documentPanels.filter((panel) => panel.matches(panelContext))
   const activePanel = panels.find((panel) => panel.id === activePanelId) ?? null
   const toolbarPanels = panels.filter((panel) => panel.placement !== 'viewer')
   const viewerPanels = panels.filter((panel) => panel.placement === 'viewer')
   const togglePanel = (panelId: string): void => {
-    setActivePanelId((current) => (current === panelId ? null : panelId))
+    const next = activePanelId === panelId ? null : panelId
+    perception.current?.action({
+      project_id: workspace.projectId ?? '',
+      context_project_id: workspace.projectId ?? '',
+      subject_type: 'panel',
+      subject_id: 'reader.panel',
+      action: 'change',
+      before: { panel: activePanelId },
+      after: { panel: next },
+    })
+    setActivePanelId(next)
   }
   return (
     <div
+      ref={perceptionElement}
       className={`has-[>.vds-document-toolbar>.vds-document-toolbar-spacer:only-child]:!grid-rows-[minmax(0,1fr)] vds-document-view${viewer?.toolbar === 'viewer' ? ' is-viewer-toolbar' : !showBreadcrumb ? ' !grid-rows-[auto_minmax(0,1fr)]' : ''}`}
     >
       {viewer?.toolbar !== 'viewer' && (
@@ -525,7 +545,18 @@ export function DocumentView({
           <DocumentPanelHost
             context={panelContext}
             panel={activePanel}
-            onClose={() => setActivePanelId(null)}
+            onClose={() => {
+              perception.current?.action({
+                project_id: workspace.projectId ?? '',
+                context_project_id: workspace.projectId ?? '',
+                subject_type: 'panel',
+                subject_id: 'reader.panel',
+                action: 'change',
+                before: { panel: activePanelId },
+                after: { panel: null },
+              })
+              setActivePanelId(null)
+            }}
           />
         )}
       </div>

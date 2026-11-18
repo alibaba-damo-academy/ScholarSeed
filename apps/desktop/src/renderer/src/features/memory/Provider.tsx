@@ -6,11 +6,17 @@ import {
   getMemoryLibraries,
   setMemoryPreferences,
   MEMORY_POLL_INTERVAL_MS,
+  synchronizeMemoryChanges,
 } from './memories'
+
+import { configure, installPerception, memoryRequest, refreshEnabled } from './api'
+import { mergeMemoryGroups, perceptionGroups, type PerceptionLibraries } from './files'
 
 interface Libraries {
   enabled: Record<MemoryScope, boolean>
   groups: readonly MemoryGroup[]
+  perception: readonly MemoryGroup[]
+  captureEnabled: boolean
 }
 
 export function MemoryProvider({
@@ -23,6 +29,8 @@ export function MemoryProvider({
   const [data, setData] = useState<Libraries>({
     enabled: { global: true, project: true },
     groups: [],
+    perception: [],
+    captureEnabled: false,
   })
   const [error, setError] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -34,19 +42,34 @@ export function MemoryProvider({
 
   useEffect(() => {
     if (!ready) return
+    installPerception()
+    void refreshEnabled()
     let current = true
     let timer: ReturnType<typeof setTimeout>
     const controller = new AbortController()
     const load = async (): Promise<void> => {
       const version = generation.current
       try {
-        const next = await getMemoryLibraries(controller.signal)
+        const [conversation, perception] = await Promise.allSettled([
+          getMemoryLibraries(controller.signal),
+          memoryRequest<PerceptionLibraries>('groups', undefined, 'GET', controller.signal),
+        ])
         if (current && version === generation.current && !pending.current) {
-          setData((previous) =>
-            JSON.stringify(previous) === JSON.stringify(next) ? previous : next
-          )
-          setLoaded(true)
-          setError(false)
+          setData((previous) => {
+            const next = {
+              ...previous,
+              ...(conversation.status === 'fulfilled' ? conversation.value : {}),
+              ...(perception.status === 'fulfilled'
+                ? {
+                    perception: perceptionGroups(perception.value),
+                    captureEnabled: perception.value.captureEnabled,
+                  }
+                : {}),
+            }
+            return JSON.stringify(previous) === JSON.stringify(next) ? previous : next
+          })
+          if (conversation.status === 'fulfilled') setLoaded(true)
+          setError(conversation.status === 'rejected' || perception.status === 'rejected')
         }
       } catch {
         if (current) setError(true)
@@ -61,6 +84,14 @@ export function MemoryProvider({
       clearTimeout(timer)
     }
   }, [ready, revision])
+
+  useEffect(() => {
+    const changed = (): void => {
+      if (document.visibilityState === 'visible') refresh()
+    }
+    window.addEventListener('focus', changed)
+    return () => window.removeEventListener('focus', changed)
+  }, [refresh])
 
   const perform = async (operation: () => Promise<unknown>): Promise<void> => {
     if (pending.current) return
@@ -83,21 +114,33 @@ export function MemoryProvider({
   return (
     <MemoryContext.Provider
       value={{
-        ...data,
+        enabled: data.enabled,
+        groups: mergeMemoryGroups(data.groups, data.perception),
+        captureEnabled: data.captureEnabled,
+        setCaptureEnabled: (enabled) => perform(() => configure(enabled)),
         busy: busy || !ready || !loaded,
         error,
         refresh,
         setEnabled: (scope, enabled) =>
           perform(async () => {
-            const result = await setMemoryPreferences(scope, enabled)
-            setData((previous) => ({ ...previous, enabled: result.enabled }))
+            await synchronizeMemoryChanges([
+              setMemoryPreferences(scope, enabled),
+              memoryRequest('modes', { scope, enabled }, 'PUT'),
+            ])
+            setData((previous) => ({
+              ...previous,
+              enabled: { ...previous.enabled, [scope]: enabled },
+            }))
           }),
         clear: (id) =>
           perform(() =>
-            clearMemoryLibrary(
-              id === 'global' ? null : { projectId: id },
-              id === 'global' ? 'global' : 'project'
-            )
+            synchronizeMemoryChanges([
+              memoryRequest(`groups/${encodeURIComponent(id)}/clear`, {}),
+              clearMemoryLibrary(
+                id === 'global' ? null : { projectId: id },
+                id === 'global' ? 'global' : 'project'
+              ),
+            ])
           ),
       }}
     >

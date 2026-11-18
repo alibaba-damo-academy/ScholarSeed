@@ -564,6 +564,7 @@ class SessionService:
         self._update_shutdown_sessions: tuple[LiveSession, ...] = ()
         self._update_shutdown_prepared = False
         self._turn_confirmation: Callable[[str, str], Awaitable[None]] | None = None
+        self._preparation_cancellation: Callable[[str], Awaitable[bool]] | None = None
         self._queue_cancellation: Callable[[str], Awaitable[None]] | None = None
         self._settlement_resume: Callable[[LiveSession], None] | None = None
         self._deletion: Callable[[SessionCatalogRecord], None] | None = None
@@ -586,6 +587,9 @@ class SessionService:
 
     def bind_deletion(self, callback: Callable[[SessionCatalogRecord], None]) -> None:
         self._deletion = callback
+
+    def bind_preparation_cancellation(self, callback: Callable[[str], Awaitable[bool]]) -> None:
+        self._preparation_cancellation = callback
 
     def bind_turn_confirmation(self, callback: Callable[[str, str], Awaitable[None]]) -> None:
         self._turn_confirmation = callback
@@ -2271,12 +2275,22 @@ class SessionService:
         live = self._sessions.get(session_id)
         if live is None:
             return {"ok": True, "idle": True, "interrupting": False}
+        cancelled_preparation = (
+            await self._preparation_cancellation(session_id)
+            if self._preparation_cancellation is not None
+            else False
+        )
         if live.resource_task is not None and not live.resource_task.done():
             if await live.cancel_resource_wait():
                 return {"ok": True, "idle": True, "interrupting": False, "cancelled_waiting": True}
         if not live.running:
             if live.runtime_session is None:
-                return {"ok": True, "idle": True, "interrupting": False}
+                return {
+                    "ok": True,
+                    "idle": True,
+                    "interrupting": False,
+                    **({"cancelled_waiting": True} if cancelled_preparation else {}),
+                }
             try:
                 activity = await live.runtime_session.activity()
             except Exception:
@@ -2288,7 +2302,12 @@ class SessionService:
             if activity.idle and not (
                 live.runtime_driver is not None and live.runtime_driver.projection_failed
             ):
-                return {"ok": True, "idle": True, "interrupting": False}
+                return {
+                    "ok": True,
+                    "idle": True,
+                    "interrupting": False,
+                    **({"cancelled_waiting": True} if cancelled_preparation else {}),
+                }
         try:
             await live.interrupt(cleanup_background_processes=True, user_requested=True)
             if not live.running:

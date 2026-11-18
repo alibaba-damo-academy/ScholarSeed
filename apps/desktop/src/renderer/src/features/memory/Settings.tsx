@@ -233,6 +233,21 @@ export function MemorySettings(): React.JSX.Element | null {
       </p>
       <PageSection title={t('behavior')}>
         <SettingsGroup>
+          {memory.setCaptureEnabled && (
+            <SettingsField title={t('capture')} description={t('captureDescription')}>
+              <Switch
+                label={t('capture')}
+                checked={memory.captureEnabled}
+                disabled={memory.busy}
+                onCheckedChange={(value) => {
+                  void Promise.resolve(memory.setCaptureEnabled?.(value)).catch(() =>
+                    setOpenError(t('requestFailed'))
+                  )
+                }}
+                data-testid="memory-capture-switch"
+              />
+            </SettingsField>
+          )}
           <SettingsField title={t('global')} description={t('globalDescription')}>
             <Switch
               label={t('global')}
