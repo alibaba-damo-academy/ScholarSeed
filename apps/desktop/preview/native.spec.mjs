@@ -15,7 +15,7 @@ import { exampleMenuItems, primitiveMenuItems } from '../src/renderer/src/compon
 import { API_DIAGNOSTIC_PREFIX, SESSION_CATALOG_PATH } from '../src/requests.ts'
 import { NOTIFICATION_PATH } from '../src/notifications.ts'
 import { previewConsumption } from './coverage.ts'
-import { parsePdfeManifest, PDFE_CONTROL_SIZE, PDFE_DIAGNOSTIC_PATH, PDFE_DOCK_STEP, pdfeDockWidth, pdfeWindowWidth, PREVIEW_INSTANCE_PARAMETER, PREVIEW_PAGE_PARAMETER, PREVIEW_SCENE_PARAMETER } from '../src/pdfe.ts'
+import { parsePdfeManifest, PDFE_CONTROL_SIZE, PDFE_DIAGNOSTIC_PATH, PDFE_DOCK_STEP, PDFE_REAL_FEEDBACK_ENV, pdfeDockWidth, pdfeWindowWidth, PREVIEW_INSTANCE_PARAMETER, PREVIEW_PAGE_PARAMETER, PREVIEW_SCENE_PARAMETER } from '../src/pdfe.ts'
 import { WORKSPACE_WINDOW_SIZE, WORKSPACE_WINDOW_MINIMUM } from '../src/window.ts'
 import zh from './locales/zh.json' with { type: 'json' }
 import en from './locales/en.json' with { type: 'json' }
@@ -73,6 +73,7 @@ const desktop = fileURLToPath(new URL('..', import.meta.url))
 const INITIAL_TARGET_ANNOTATION = 'pdfe-initial-target'
 const MISSING_ITERATION_ANNOTATION = 'pdfe-missing-iteration-manifest'
 const EDIT_ITERATION_ANNOTATION = 'pdfe-edit-iteration-manifest'
+const REAL_FEEDBACK_ANNOTATION = 'pdfe-real-feedback'
 const MATERIALS_INITIAL_TARGET = { type: INITIAL_TARGET_ANNOTATION, description: JSON.stringify({ pageId: 'development-components', sceneId: 'components-states' }) }
 const NATIVE_EVIDENCE_ROLES = ['product', 'controls']
 const NATIVE_EVIDENCE_STATUS = { captured: 'captured', hidden: 'hidden', unavailable: 'unavailable', failed: 'failed' }
@@ -149,6 +150,9 @@ test.beforeEach(async ({}, testInfo) => {
   iterationFixture = undefined
   const editing = testInfo.annotations.some(annotation => annotation.type === EDIT_ITERATION_ANNOTATION)
   const env = pdfeLaunchEnvironment(diagnosticGrant, { ...process.env, OPENAI_API_KEY: 'pdfe-test-must-not-forward' }, editing)
+  if (testInfo.annotations.some(annotation => annotation.type === REAL_FEEDBACK_ANNOTATION)) {
+    env[PDFE_REAL_FEEDBACK_ENV] = '1'
+  }
   if (editing || testInfo.annotations.some(annotation => annotation.type === MISSING_ITERATION_ANNOTATION)) {
     const root = testInfo.outputPath('iteration-worktree')
     mkdirSync(root, { recursive: true })
@@ -5071,7 +5075,8 @@ for (const feedback of [
       const submit = product.getByTestId('feedback-submit')
       await expect(dialog).toBeVisible()
       await expect(submit).toBeDisabled()
-      await expect(product.getByTestId('feedback-auto-screenshot')).toHaveCount(0)
+      await expect(product.getByTestId('feedback-auto-screenshot-thumb')).toBeVisible()
+      await expect(dialog.getByTestId('feedback-record')).toBeVisible()
       if (feedback.status === 200) {
         await product.keyboard.press('Escape')
         await expect(dialog).not.toBeVisible()
@@ -5079,6 +5084,7 @@ for (const feedback of [
         await entry.click()
         await expect(dialog).toBeVisible()
       }
+      await dialog.getByTestId('feedback-auto-screenshot-remove').click()
       await product.getByTestId('feedback-include-logs').uncheck()
       await expect(product.getByTestId('feedback-include-logs')).not.toBeChecked()
       await expect(product.getByTestId('feedback-include-trace')).not.toBeChecked()
@@ -5142,6 +5148,29 @@ for (const feedback of [
     }, feedback.status === 200 ? [] : [{ path: FEEDBACK_SUBMISSION_PATH, method: 'POST', status: feedback.status }])
   })
 }
+
+test('native feedback captures and records from the real-submission entry', { annotation: { type: REAL_FEEDBACK_ANNOTATION } }, async ({}, testInfo) => {
+  await normalUi(testInfo, async () => {
+    await product.getByTestId('feedback-recorder-entry').click()
+    const dialog = product.getByTestId('feedback-dialog')
+    await expect(dialog.getByTestId('feedback-auto-screenshot-thumb')).toBeVisible()
+    await expect(dialog.getByTestId('feedback-include-logs')).toBeHidden()
+    const formScreenshot = testInfo.outputPath('feedback-form.png')
+    await product.screenshot({ path: formScreenshot, animations: 'disabled' })
+    await dialog.getByTestId('feedback-images').setInputFiles(formScreenshot)
+    await expect(dialog.getByTestId('feedback-image-preview')).toBeVisible()
+    await dialog.getByTestId('feedback-record').click()
+    await expect(dialog).toBeHidden()
+    await expect(product.getByTestId('feedback-recorder-controls')).toBeVisible()
+    await product.getByPlaceholder('搜索项目', { exact: true }).fill('设计协作')
+    await product.getByTestId('feedback-recorder-stop').click()
+    const review = product.getByTestId('feedback-recorder-review')
+    await expect(review.getByTestId('feedback-review-screenshot').first()).toBeVisible()
+    await expect(review.getByTestId('feedback-review-step-title').nth(1)).toBeVisible()
+    await expect(review.getByTestId('feedback-recorder-diagnostics-notice')).toHaveCount(0)
+    await product.screenshot({ path: testInfo.outputPath('feedback-recording-review.png'), animations: 'disabled' })
+  })
+})
 
 test('native embedded render failure recovers locally without changing project or session state', { annotation: previewConsumption('surface-error', 'surface-error-states', ['closed', 'open', 'error']) }, async ({}, testInfo) => {
   const observations = { failures: [], externalOrigins: [], productErrors: [], controlErrors: [], caughtErrors: [] }
