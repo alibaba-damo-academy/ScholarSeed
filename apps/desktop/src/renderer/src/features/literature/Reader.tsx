@@ -39,6 +39,9 @@ import {
 } from './recommendations'
 import type { LiteratureSearchPaper } from '../../contracts/literature'
 
+// Interpretation and section navigation are deferred from this iteration.
+const SHOW_EXTENDED_READING = false
+
 const META =
   'text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
 const SECONDARY = 'text-[var(--vds-text-secondary)]'
@@ -227,6 +230,7 @@ export function Reader({
   const scrollRef = useRef<HTMLDivElement>(null)
   const initialScroll = useRef(scroll)
   function updateActiveSection() {
+    if (!SHOW_EXTENDED_READING) return
     const container = scrollRef.current
     if (!container) return
     const containerTop = container.getBoundingClientRect().top
@@ -361,7 +365,13 @@ export function Reader({
               )}
             </div>
           </header>
-          <div className="grid min-w-0 items-start gap-[var(--vds-space-4)] @[900px]:grid-cols-[minmax(0,1fr)_calc(var(--vds-space-7)*8)]">
+          <div
+            className={
+              SHOW_EXTENDED_READING
+                ? 'grid min-w-0 items-start gap-[var(--vds-space-4)] @[900px]:grid-cols-[minmax(0,1fr)_calc(var(--vds-space-7)*8)]'
+                : 'min-w-0'
+            }
+          >
             <div className="flex min-w-0 flex-col gap-[var(--vds-space-4)]">
               <Tabs
                 id={`${navigationId}-summary`}
@@ -470,77 +480,81 @@ export function Reader({
                   </Card>
                 </TabsContent>
               </Tabs>
-              <section
-                id={`${navigationId}-interpretation`}
-                data-reader-section="interpretation"
-                className="flex scroll-mt-[var(--vds-space-8)] flex-col gap-[var(--vds-space-3)]"
-                data-testid="discovery-interpretation"
-              >
-                <h2 className={HEADING}>
-                  <BookOpen className="size-[var(--vds-icon-8)]" />
-                  {t('discovery.prototype.overview')}
-                </h2>
-                <Card className="flex flex-col gap-[var(--vds-space-3)] !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-[var(--vds-bg-component)] !px-[var(--vds-space-5)] !py-[var(--vds-space-4)] !shadow-none">
-                  {[
-                    {
-                      id: 'background',
-                      title: t('discovery.reader.background'),
-                      text: reading.question,
-                      items: [],
-                    },
-                    {
-                      id: 'method',
-                      title: t('discovery.reader.method'),
-                      text: reading.approach,
-                      items: reading.steps,
-                    },
-                    {
-                      id: 'findings',
-                      title: t('discovery.reader.findings'),
-                      text: reading.finding,
-                      items: [],
-                    },
-                    {
-                      id: 'limitations',
-                      title: t('discovery.reader.limitations'),
-                      text: reading.caution,
-                      items: reading.limitations.filter((item) => !reading.caution.includes(item)),
-                    },
-                  ].map((section) => (
-                    <Collapsible
-                      key={section.id}
-                      defaultOpen
-                      className="!gap-[var(--vds-space-2)]"
-                      data-testid={`discovery-interpretation-${section.id}`}
-                    >
-                      <CollapsibleTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          className="group !h-auto w-full justify-start !gap-[var(--vds-space-2)] !rounded-[var(--vds-radius-2)] !p-0 !text-left !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-space-5)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)]"
-                        >
-                          <Play
-                            aria-hidden="true"
-                            fill="currentColor"
-                            strokeWidth={0}
-                            className="!size-[var(--vds-icon-6)] shrink-0 text-[var(--vds-icon-fill-default)] group-data-[state=open]:rotate-90"
-                          />
-                          {section.title}
-                        </Button>
-                      </CollapsibleTrigger>
-                      <CollapsibleContent className="!flex !flex-col !gap-[var(--vds-space-2)] !border-0 !bg-transparent !p-0 !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-subhead)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-primary)]">
-                        <p className="m-0">{section.text}</p>
-                        {section.items.length > 0 && (
-                          <ul className="m-0 flex list-disc flex-col gap-[var(--vds-space-2)] pl-[var(--vds-space-7)] marker:text-[var(--vds-static-black)]">
-                            {section.items.map((item) => (
-                              <li key={item}>{item}</li>
-                            ))}
-                          </ul>
-                        )}
-                      </CollapsibleContent>
-                    </Collapsible>
-                  ))}
-                </Card>
-              </section>
+              {SHOW_EXTENDED_READING && (
+                <section
+                  id={`${navigationId}-interpretation`}
+                  data-reader-section="interpretation"
+                  className="flex scroll-mt-[var(--vds-space-8)] flex-col gap-[var(--vds-space-3)]"
+                  data-testid="discovery-interpretation"
+                >
+                  <h2 className={HEADING}>
+                    <BookOpen className="size-[var(--vds-icon-8)]" />
+                    {t('discovery.prototype.overview')}
+                  </h2>
+                  <Card className="flex flex-col gap-[var(--vds-space-3)] !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-[var(--vds-bg-component)] !px-[var(--vds-space-5)] !py-[var(--vds-space-4)] !shadow-none">
+                    {[
+                      {
+                        id: 'background',
+                        title: t('discovery.reader.background'),
+                        text: reading.question,
+                        items: [],
+                      },
+                      {
+                        id: 'method',
+                        title: t('discovery.reader.method'),
+                        text: reading.approach,
+                        items: reading.steps,
+                      },
+                      {
+                        id: 'findings',
+                        title: t('discovery.reader.findings'),
+                        text: reading.finding,
+                        items: [],
+                      },
+                      {
+                        id: 'limitations',
+                        title: t('discovery.reader.limitations'),
+                        text: reading.caution,
+                        items: reading.limitations.filter(
+                          (item) => !reading.caution.includes(item)
+                        ),
+                      },
+                    ].map((section) => (
+                      <Collapsible
+                        key={section.id}
+                        defaultOpen
+                        className="!gap-[var(--vds-space-2)]"
+                        data-testid={`discovery-interpretation-${section.id}`}
+                      >
+                        <CollapsibleTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            className="group !h-auto w-full justify-start !gap-[var(--vds-space-2)] !rounded-[var(--vds-radius-2)] !p-0 !text-left !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-space-5)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)]"
+                          >
+                            <Play
+                              aria-hidden="true"
+                              fill="currentColor"
+                              strokeWidth={0}
+                              className="!size-[var(--vds-icon-6)] shrink-0 text-[var(--vds-icon-fill-default)] group-data-[state=open]:rotate-90"
+                            />
+                            {section.title}
+                          </Button>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent className="!flex !flex-col !gap-[var(--vds-space-2)] !border-0 !bg-transparent !p-0 !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-subhead)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-primary)]">
+                          <p className="m-0">{section.text}</p>
+                          {section.items.length > 0 && (
+                            <ul className="m-0 flex list-disc flex-col gap-[var(--vds-space-2)] pl-[var(--vds-space-7)] marker:text-[var(--vds-static-black)]">
+                              {section.items.map((item) => (
+                                <li key={item}>{item}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </CollapsibleContent>
+                      </Collapsible>
+                    ))}
+                  </Card>
+                </section>
+              )}
               <Card
                 className={MODULE}
                 id={`${navigationId}-references`}
@@ -701,33 +715,35 @@ export function Reader({
                 </Collapsible>
               </Card>
             </div>
-            <nav
-              aria-label={t('discovery.reader.navigation')}
-              className="sticky top-[var(--vds-space-8)] hidden min-w-0 flex-col rounded-[var(--vds-radius-6)] @[900px]:flex"
-            >
-              {navigation.map((section) => (
-                <Button
-                  key={section.key}
-                  variant="ghost"
-                  aria-controls={`${navigationId}-${section.key}`}
-                  aria-current={activeSection === section.key ? 'location' : undefined}
-                  onClick={() => navigateToSection(section.key)}
-                  className="!h-auto w-full !justify-start !gap-[calc(var(--vds-space-3)/2)] !border-0 !rounded-[var(--vds-radius-6)] !px-[var(--vds-space-3)] !py-0 !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-space-5)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)] aria-[current=location]:!text-[var(--vds-text-primary)]"
-                >
-                  <span className="flex h-[calc(var(--vds-space-5)+var(--vds-space-6))] w-full items-center gap-[calc(var(--vds-space-3)/2)] border-b border-[var(--vds-divider-default)]">
-                    <ChevronLeft
-                      aria-hidden="true"
-                      className={
-                        activeSection === section.key
-                          ? '!size-[var(--vds-icon-6)] shrink-0 text-[var(--vds-icon-fill-default)]'
-                          : '!size-[var(--vds-icon-6)] shrink-0 invisible'
-                      }
-                    />
-                    <span className="truncate">{section.label}</span>
-                  </span>
-                </Button>
-              ))}
-            </nav>
+            {SHOW_EXTENDED_READING && (
+              <nav
+                aria-label={t('discovery.reader.navigation')}
+                className="sticky top-[var(--vds-space-8)] hidden min-w-0 flex-col rounded-[var(--vds-radius-6)] @[900px]:flex"
+              >
+                {navigation.map((section) => (
+                  <Button
+                    key={section.key}
+                    variant="ghost"
+                    aria-controls={`${navigationId}-${section.key}`}
+                    aria-current={activeSection === section.key ? 'location' : undefined}
+                    onClick={() => navigateToSection(section.key)}
+                    className="!h-auto w-full !justify-start !gap-[calc(var(--vds-space-3)/2)] !border-0 !rounded-[var(--vds-radius-6)] !px-[var(--vds-space-3)] !py-0 !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-space-5)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)] aria-[current=location]:!text-[var(--vds-text-primary)]"
+                  >
+                    <span className="flex h-[calc(var(--vds-space-5)+var(--vds-space-6))] w-full items-center gap-[calc(var(--vds-space-3)/2)] border-b border-[var(--vds-divider-default)]">
+                      <ChevronLeft
+                        aria-hidden="true"
+                        className={
+                          activeSection === section.key
+                            ? '!size-[var(--vds-icon-6)] shrink-0 text-[var(--vds-icon-fill-default)]'
+                            : '!size-[var(--vds-icon-6)] shrink-0 invisible'
+                        }
+                      />
+                      <span className="truncate">{section.label}</span>
+                    </span>
+                  </Button>
+                ))}
+              </nav>
+            )}
           </div>
         </article>
       </div>
