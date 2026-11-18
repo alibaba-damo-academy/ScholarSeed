@@ -7,6 +7,7 @@ import { block } from '../../test-helpers/source-contract.ts'
 import { DEFAULT_RENDERER_PREFERENCES, defaultRendererPreferences } from '../../preferences.ts'
 import { defaultSelectionPrompts, sanitizeSelectionPrompts } from '../../prompts.ts'
 import { sanitizeOnboarding } from '../../onboarding.ts'
+import { PROJECT_PAGE_VIEWS } from '../../navigation.ts'
 
 import { StoreContext } from './storeContext.ts'
 import {
@@ -223,7 +224,7 @@ function sessionDraftHarness() {
   const listeners = new Map<string, () => void>()
   let restore = () => {}
   const result = {} as {
-    startPanelDraft: () => void
+    startPanelDraft: (seed?: { composerText?: string }) => void
     openPanelSession: (node: SessionNode) => void
     clearSessionSelection: () => void
     openWorkbenchView: (view: string) => void
@@ -297,6 +298,7 @@ function sessionDraftHarness() {
     assistantScopeReset: () => ({ activeSession: null, composerRefs: [] }),
     LITERATURE_SCOPE_KEY: 'literature',
     ASSISTANT_FALLBACK_VIEW: 'resource',
+    PROJECT_PAGE_VIEWS,
     SURFACE_RESET: {},
     COMPOSER_RESET: { composerRefs: [], composerSubmitRequested: false },
     HOME_RESET: { activeSession: null, composerRefs: [], composerSubmitRequested: false },
@@ -319,6 +321,93 @@ function sessionDraftHarness() {
     },
   }
 }
+
+test('discovery starts collapsed but an explicit paper discussion reveals its seeded draft', () => {
+  const harness = sessionDraftHarness()
+  const shellSource = readFileSync(new URL('./shell/WorkbenchShell.tsx', import.meta.url), 'utf8')
+  const panelVisibility = (): boolean =>
+    runInNewContext(
+      `${block(shellSource, 'const discoveryOverview =', 'const modulePanelWidthValue =')}
+       assistantOpen`,
+      {
+        state: { ...harness.state, activeTab: 'discovery' },
+        FIXED_TAB_BY_VIEW: { discovery: { id: 'discovery' } },
+      }
+    )
+
+  harness.navigate(() => harness.result.openWorkbenchView('discovery'))
+  assert.equal(harness.state.mainView, 'discovery')
+  assert.equal(harness.state.aiPanel.open, false)
+  assert.equal(panelVisibility(), false)
+
+  const composerText = 'Discuss this paper: Does Reasoning Improve Psychological Depth?'
+  harness.navigate(() => harness.result.startPanelDraft({ composerText }))
+  assert.equal(harness.state.mainView, 'discovery')
+  assert.equal(harness.state.activeSession, null)
+  assert.equal(harness.composerDraft.getSnapshot(), composerText)
+  assert.equal(harness.state.composerSubmitRequested, false)
+  assert.equal(panelVisibility(), true)
+})
+
+test('opening literature details can collapse the assistant without changing its draft or context', async () => {
+  for (const assistantOpen of [undefined, false]) {
+    let state = {
+      activeSession: 'existing-session',
+      tabs: [],
+      aiPanel: { open: true, refs: [{ id: 'existing-context' }] },
+      workbenchLayout: { open: false },
+      recentLiterature: [],
+    }
+    const originalPanel = state.aiPanel
+    const composerDraft = createComposerDraftStore('Existing unsent text')
+    const focused: Array<{ id: string; view?: 'reading' }> = []
+    const actions = {} as {
+      openLiteratureItem: (
+        id: string,
+        projectId: string,
+        options?: { assistantOpen?: boolean; detailView?: 'reading' }
+      ) => Promise<boolean>
+    }
+    runInNewContext(
+      transformSync(
+        `Object.assign(actions, {${block(storeSource, 'openLiteratureItem: async', 'markLiteratureFulltext:')}})`,
+        { loader: 'ts' }
+      ).code,
+      {
+        actions,
+        composerDraft,
+        beginNavigation: () => ({}),
+        stateRef: {
+          get current() {
+            return state
+          },
+        },
+        getLiterature: async () => ({}),
+        catalogue: {
+          scope: () => {},
+          focus: (id: string, view?: 'reading') => focused.push({ id, view }),
+        },
+        literatureNavigation,
+        touchRecentLiterature: (_current: unknown, item: unknown) => [item],
+        setState: (update: (current: typeof state) => typeof state) => {
+          state = update(state)
+        },
+      }
+    )
+    assert.equal(
+      await actions.openLiteratureItem('paper-record', '', {
+        assistantOpen,
+        detailView: 'reading',
+      }),
+      true
+    )
+    assert.deepEqual(focused, [{ id: 'paper-record', view: 'reading' }])
+    assert.equal(state.aiPanel.open, assistantOpen ?? true)
+    assert.equal(state.aiPanel.refs, originalPanel.refs)
+    assert.equal(state.activeSession, 'existing-session')
+    assert.equal(composerDraft.getSnapshot(), 'Existing unsent text')
+  }
+})
 
 test('leaving for a new task restores the same session draft and registered attachment without sending', () => {
   const harness = sessionDraftHarness()

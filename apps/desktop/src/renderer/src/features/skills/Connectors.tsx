@@ -812,7 +812,7 @@ export function Connectors({
                 </div>
                 <DialogFooter className="shrink-0">
                   {!selected.authorized && (
-                    <Button variant="outline" onClick={() => setDetail(null)}>
+                    <Button variant="ghost" onClick={() => setDetail(null)}>
                       {t('connectors.cancel')}
                     </Button>
                   )}
@@ -1136,7 +1136,7 @@ export function Connectors({
               {error && <Alert tone="error" description={errorText(error.code)} />}
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setUsing(null)}>
+              <Button variant="ghost" onClick={() => setUsing(null)}>
                 {t('connectors.cancel')}
               </Button>
               <Button
@@ -1305,7 +1305,7 @@ export function Connectors({
               {authError && <Alert tone="error" description={errorText(authError)} />}
             </div>
             <DialogFooter className="shrink-0">
-              <Button variant="outline" disabled={busy} onClick={() => void closeAuth()}>
+              <Button variant="ghost" disabled={busy} onClick={() => void closeAuth()}>
                 {t('connectors.cancel')}
               </Button>
               {(!attempt || method === 'oauth') && (
@@ -1372,7 +1372,11 @@ export function Connectors({
               <Alert tone="error" description={errorText(error.code)} />
             )}
             <AlertDialogFooter>
-              <Button variant="outline" disabled={busy} onClick={() => setConfirm(null)}>
+              <Button
+                variant={confirm?.operation === 'remove' ? 'outline' : 'ghost'}
+                disabled={busy}
+                onClick={() => setConfirm(null)}
+              >
                 {t('connectors.cancel')}
               </Button>
               <Button

@@ -183,7 +183,7 @@ export function ScheduleCreationProvider({
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setSeed(null)}>
+            <Button variant="ghost" onClick={() => setSeed(null)}>
               {t('cancel')}
             </Button>
             <Button disabled={!project} onClick={proceed}>

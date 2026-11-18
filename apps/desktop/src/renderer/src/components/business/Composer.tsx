@@ -349,11 +349,11 @@ const stopButtonClass = (interrupting: boolean): string =>
   ].join(' ')
 const sendButtonClass = (surface: SessionSurface, canSend: boolean, launching: boolean): string =>
   surface === 'assistant'
-    ? 'grid size-8 min-w-8 shrink-0 place-items-center rounded-[var(--vds-radius-4)] border-0 bg-[var(--vds-brand-bg-default)] p-0 text-[var(--vds-static-white)] disabled:cursor-not-allowed disabled:bg-[var(--vds-surface-muted)] disabled:text-[var(--vds-text-tertiary)]'
+    ? 'grid size-8 min-w-8 shrink-0 place-items-center rounded-[var(--vds-radius-4)] border-0 bg-[var(--vds-brand-bg-default)] p-0 text-[var(--vds-text-on-brand)] enabled:hover:text-[var(--vds-text-on-brand-hover)] enabled:active:text-[var(--vds-text-on-brand-active)] disabled:cursor-not-allowed disabled:bg-[var(--vds-surface-muted)] disabled:text-[var(--vds-text-tertiary)]'
     : [
         'grid h-[34px] min-h-[34px] w-[34px] min-w-[34px] place-items-center rounded-full border-0 [padding:0] transition-[background,color,transform] duration-[150ms]',
         canSend || launching
-          ? '[background:var(--brand-ink)] [color:white] opacity-100 hover:[background:var(--brand-ink-hover)]'
+          ? '[background:var(--brand-ink)] text-[var(--vds-text-on-brand)] enabled:hover:text-[var(--vds-text-on-brand-hover)] enabled:active:text-[var(--vds-text-on-brand-active)] opacity-100 hover:[background:var(--brand-ink-hover)]'
           : '[background:var(--bg-3)] [color:var(--text-3)] opacity-60',
         launching ? 'cursor-wait' : canSend ? 'cursor-pointer' : 'cursor-not-allowed',
       ].join(' ')
@@ -3184,7 +3184,7 @@ export function Composer({
               className={cx(
                 composerDropZoneClass(home, draggingFiles, surface),
                 inline &&
-                  '!min-h-[var(--vds-floating-composer-height)] !flex-row flex-wrap items-center gap-[var(--vds-space-1)] !rounded-[var(--vds-radius-6)] !px-[var(--vds-space-3)] !pt-[var(--vds-space-2)] !pb-[var(--vds-space-3)]'
+                  '!min-h-[var(--vds-floating-composer-height)] !flex-row flex-wrap items-center gap-[var(--vds-space-1)] !rounded-[var(--vds-radius-6)] !px-[var(--vds-space-3)] !py-[var(--vds-space-2)]'
               )}
             >
               {draggingFiles && (
@@ -3686,7 +3686,12 @@ export function Composer({
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
-                        <AlertDialogCancel data-testid="mode-application-cancel">
+                        <AlertDialogCancel
+                          variant={
+                            modeConfirmation?.mode === 'bypassPermissions' ? 'outline' : 'ghost'
+                          }
+                          data-testid="mode-application-cancel"
+                        >
                           {t('composer.cancel')}
                         </AlertDialogCancel>
                         <AlertDialogAction
@@ -3845,7 +3850,11 @@ export function Composer({
                     {launching || submittingMessage ? (
                       <Spinner imageSrc={aiThinking} size="sm" aria-hidden="true" />
                     ) : (
-                      <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
+                      <ArrowUp
+                        size={16}
+                        className="[--vds-icon-stroke-width:var(--vds-composer-send-icon-stroke)]"
+                        aria-hidden="true"
+                      />
                     )}
                   </Button>
                 )}

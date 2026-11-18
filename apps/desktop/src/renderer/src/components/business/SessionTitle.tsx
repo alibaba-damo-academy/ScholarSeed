@@ -87,7 +87,7 @@ export function SessionRenameDialog(): React.JSX.Element {
         </FormField>
         {failed && <Alert tone="error" description={t('sessionTitle.failed')} />}
         <DialogFooter>
-          <Button variant="outline" disabled={saving} onClick={close}>
+          <Button variant="ghost" disabled={saving} onClick={close}>
             {t('sessionTitle.cancel')}
           </Button>
           <Button disabled={saving || !value.trim()} onClick={() => void save()}>

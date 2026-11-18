@@ -84,7 +84,7 @@ function parseAiPanelWidth(width: string): number {
 function renderMainWorkbench(): React.JSX.Element {
   return (
     <main className="vds-workbench-main h-full min-h-0" id="main-content">
-      <div className="vds-workbench-pane flex-1 min-h-0 overflow-hidden bg-[var(--vds-bg-gray-default)]">
+      <div className="vds-workbench-pane flex-1 min-h-0 overflow-hidden bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)]">
         <ErrorBoundary embedded>
           <Workbench />
         </ErrorBoundary>
@@ -254,7 +254,7 @@ export function WorkbenchShell(): React.JSX.Element {
   const modulePanelVisible = state.modulePanelOpen && !panelBlocked
   const discoveryOverview =
     state.mainView === 'discovery' && state.activeTab === FIXED_TAB_BY_VIEW.discovery.id
-  const assistantAvailable = !discoveryOverview
+  const assistantAvailable = !discoveryOverview || state.aiPanel.open
   const assistantOpen = assistantAvailable && state.aiPanel.open
   const assistantExpanded = assistantOpen && state.aiPanel.cover
   const modulePanelWidthValue = modulePanelVisible

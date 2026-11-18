@@ -326,7 +326,6 @@ import {
 } from './features/resources/search'
 import { runWebSearchRoute } from './features/resources/driver'
 import {
-  isMissingDocumentFailure,
   resolveDocumentLocation,
   resolveDocumentRevealPath,
   type DocumentSource,
@@ -374,7 +373,6 @@ export type { AccountSettingsPage, MainView } from '../../navigation'
  */
 
 export type WorkspaceLoadState = 'loading' | 'ready' | 'error'
-const NAVIGATION_SESSION_NOT_FOUND_CODE = 'session_not_found'
 
 function preparationSnapshot(state: AppState): PreparationSnapshot {
   return {
@@ -1355,6 +1353,7 @@ export interface Actions extends AssistantIngress {
   setShortcutOverride: (id: ShortcutCommandId, binding: PreferenceShortcutBinding | null) => void
   resetShortcutOverride: (id: ShortcutCommandId) => void
   markOnboardingSeen: (group: OnboardingGroup) => void
+  markDiscoveryPreferencesSeen: () => void
   resetOnboardingGroup: (group: OnboardingGroup) => void
   resetOnboardingSeen: () => void
   rememberOnboardingProject: (projectId: string) => void
@@ -1680,7 +1679,11 @@ export interface Actions extends AssistantIngress {
   importLiteratureFiles: (source: ImportSourceKind) => Promise<void>
   /** 把资料库当前选中的文件标记为文献（PRD「资料库标记为文献」）。 */
   markResourceAsLiterature: () => Promise<void>
-  openLiteratureItem: (id: string, projectId: string) => Promise<boolean>
+  openLiteratureItem: (
+    id: string,
+    projectId: string,
+    options?: { assistantOpen?: boolean; detailView?: 'reading' }
+  ) => Promise<boolean>
   /** 标注全文获取状态。 */
   markLiteratureFulltext: (id: string, status: FulltextStatus) => Promise<void>
   /** 请求真实取回全文（本期后端 501，前端提示待实现）。 */
@@ -2313,18 +2316,21 @@ export function StoreProvider({
       if (draftChangingScope.current) return
       const current = stateRef.current
       const key = draftKey(current)
+      const text = composerDraft.current!.getSnapshot()
+      const template = composerDraft.current!.getTemplate()
       if (
         key &&
         (sessionDrafts.current!.has(key) ||
-          composerDraft.current!.getSnapshot() ||
+          text ||
+          template ||
           current.composerRefs.length ||
           (!current.activeSession &&
             (current.aiPanel.refs.length ||
               current.aiPanel.projectPolicy !== INITIAL_AI_PANEL_STATE.projectPolicy ||
               current.aiPanel.searchScope !== INITIAL_AI_PANEL_STATE.searchScope)))
       ) {
-        sessionDrafts.current!.set(key, {
-          text: composerDraft.current!.getSnapshot(),
+        const draft: ConversationDraft = {
+          text,
           refs: [...current.composerRefs],
           ...(!current.activeSession
             ? {
@@ -2335,7 +2341,12 @@ export function StoreProvider({
                 },
               }
             : {}),
-        })
+        }
+        if (template) {
+          const { generation: _generation, ...content } = template
+          draft.template = content
+        }
+        sessionDrafts.current!.set(key, draft)
         void preferenceWriter.current!.submit({
           composerDrafts: serializeComposerDrafts(sessionDrafts.current!),
         })
@@ -2354,7 +2365,7 @@ export function StoreProvider({
       const draft = key ? sessionDrafts.current!.get(key) : undefined
       if (draft) {
         draftChangingScope.current = true
-        composerDraft.current!.set(draft.text)
+        composerDraft.current!.reset(draft.text, draft.template)
         setState((current) =>
           draftKey(current) === key
             ? {
@@ -3059,6 +3070,19 @@ export function StoreProvider({
           setActiveShortcutOverrides(shortcutOverrides)
           return { ...current, shortcutOverrides }
         }),
+      markDiscoveryPreferencesSeen: () =>
+        setState((current) => {
+          if (current.onboarding.discoveryPreferencesSeen) return current
+          const onboarding = sanitizeOnboarding({
+            ...current.onboarding,
+            discoveryPreferencesSeen: true,
+          })
+          void preferenceWriter.current!.submit(
+            { onboarding },
+            PREFERENCE_SUBMISSION_SOURCE.onboarding
+          )
+          return { ...current, onboarding }
+        }),
       markOnboardingSeen: (group) =>
         setState((current) => {
           if (current.onboarding.seen[group]) return current
@@ -3736,6 +3760,7 @@ export function StoreProvider({
               tabs,
               activeTab,
             }
+            if (view === 'discovery') next.aiPanel = { ...next.aiPanel, open: false }
             return view === LITERATURE_SCOPE_KEY && next.homeSelectedProjectId === null
               ? restoreScopeConversation(next, LITERATURE_SCOPE_KEY, null)
               : next
@@ -6845,7 +6870,7 @@ export function StoreProvider({
         await actRef.current.reloadLiterature()
         actRef.current.noticeLiterature('ok', `已从资料库入库 ${result.added ?? 0} 条`)
       },
-      openLiteratureItem: async (id, projectId) => {
+      openLiteratureItem: async (id, projectId, options) => {
         const navigation = beginNavigation('literature-item')
         const sessionId = stateRef.current.activeSession
         try {
@@ -6856,7 +6881,7 @@ export function StoreProvider({
         }
         if (stateRef.current.activeSession !== sessionId) return false
         catalogue.scope(projectId)
-        catalogue.focus(id)
+        catalogue.focus(id, options?.detailView)
         setState(
           (current) =>
             current.activeSession !== sessionId
@@ -6866,6 +6891,10 @@ export function StoreProvider({
                   homeSelectedProjectId: projectId,
                   ...literatureNavigation(current.tabs, projectId),
                   workbenchReturnProjectId: null,
+                  aiPanel: {
+                    ...current.aiPanel,
+                    open: options?.assistantOpen ?? current.aiPanel.open,
+                  },
                   modulePanelOpen: true,
                   workbenchLayout: { ...current.workbenchLayout, open: true, taskTab: false },
                   recentLiterature: touchRecentLiterature(current.recentLiterature, {
@@ -7137,15 +7166,8 @@ export function StoreProvider({
             openable: true,
           }
           snapshot = { ...snapshot, sessions: upsertSessionNode(snapshot.sessions, node) }
-        } else if (
-          !opened ||
-          !('error' in opened) ||
-          opened.code !== NAVIGATION_SESSION_NOT_FOUND_CODE
-        ) {
-          navigationRestoreStarted.current = false
-          setState((current) =>
-            currentRestore() ? { ...current, workspaceLoadState: 'error' } : current
-          )
+        } else {
+          actRef.current.returnHome()
           return
         }
       }
@@ -7172,25 +7194,28 @@ export function StoreProvider({
         const documents = workspace.getSnapshot()
         const documentTab = documents.tabs[documentTabId]
         const document = documentTab ? documents.sessions[documentTab.sessionId] : undefined
-        if (document?.loadFailure && isMissingDocumentFailure(document.loadFailure)) {
+        if (!document || document.loadFailure) {
           workspace.closeCleanTab(documentTabId)
           actRef.current.returnHome()
           return
-        } else {
-          workspace.setTabNavigationView(
-            documentTabId,
-            navigationView === 'literature' ? 'literature' : 'resource'
-          )
         }
-      } else if (target?.kind === 'tab') {
-        const searches = await listLiteratureSearches()
-        if (!currentRestore()) return
-        const restored = restoredWorkbenchTab(target.id, searches, location.projectId)
-        if (
-          restored &&
-          (restored.projectId === undefined || restored.projectId === location.projectId)
+        workspace.setTabNavigationView(
+          documentTabId,
+          navigationView === 'literature' ? 'literature' : 'resource'
         )
-          tab = projectLiterature && restored.kind === 'literature' ? tab : restored
+      } else if (target?.kind === 'tab') {
+        const restored =
+          restoredWorkbenchTab(target.id, [], location.projectId) ??
+          restoredWorkbenchTab(target.id, await listLiteratureSearches(), location.projectId)
+        if (!currentRestore()) return
+        if (
+          !restored ||
+          (restored.projectId !== undefined && restored.projectId !== location.projectId)
+        ) {
+          actRef.current.returnHome()
+          return
+        }
+        tab = projectLiterature && restored.kind === 'literature' ? tab : restored
       }
       const settings = settingsSurface.current!.project({
         accountSettingsPage: location.settingsPage,
@@ -7225,11 +7250,8 @@ export function StoreProvider({
       }, navigation)
     })().catch((error: unknown) => {
       if (!currentRestore()) return
-      navigationRestoreStarted.current = false
       console.error('Navigation restoration failed', error)
-      setState((current) =>
-        currentRestore() ? { ...current, workspaceLoadState: 'error' } : current
-      )
+      actRef.current.returnHome()
     })
     return () => {
       active = false

@@ -11,7 +11,7 @@ import { WINDOW_FULLSCREEN_CHANNEL } from '../window'
 if (process.isMainFrame) {
   const boot = ipcRenderer.sendSync(PDFE_CHANNEL.boot) as Pick<
     PdfeNativeBridge,
-    'kind' | 'platform' | 'systemVersion' | 'version' | 'fullscreen' | 'dock'
+    'kind' | 'platform' | 'systemVersion' | 'version' | 'fullscreen' | 'dock' | 'workbench'
   > & { iterationWritable?: boolean; restartAvailable?: boolean; realFeedbackEnabled?: boolean }
   if (!boot || (boot.kind !== 'product' && boot.kind !== 'controls'))
     throw new Error('PDFE native bootstrap denied')
@@ -21,6 +21,14 @@ if (process.isMainFrame) {
     openScenario: (target) => ipcRenderer.invoke(PDFE_CHANNEL.open, target),
     reload: () => ipcRenderer.invoke(PDFE_CHANNEL.reload),
     hideControls: () => ipcRenderer.invoke(PDFE_CHANNEL.hide),
+    showControls: () => ipcRenderer.invoke(PDFE_CHANNEL.show),
+    setWorkbenchOverlay: (open) => ipcRenderer.invoke(PDFE_CHANNEL.overlay, open),
+    onWorkbenchChange: (callback) => {
+      const receive = (_event: unknown, state: PdfeNativeBridge['workbench']): void =>
+        callback(state)
+      ipcRenderer.on(PDFE_CHANNEL.layoutChanged, receive)
+      return () => ipcRenderer.removeListener(PDFE_CHANNEL.layoutChanged, receive)
+    },
     setDock: (mode) => ipcRenderer.invoke(PDFE_CHANNEL.dock, mode),
     resizeControls: (width) => ipcRenderer.invoke(PDFE_CHANNEL.resize, width),
     recordDiagnosticEnvironment: (generation, code) =>
@@ -36,6 +44,9 @@ if (process.isMainFrame) {
           readIterations: () => ipcRenderer.invoke(PDFE_CHANNEL.iterations),
         }
       : {
+          captureFeedbackScreenshot: () =>
+            ipcRenderer.invoke(PDFE_CHANNEL.captureFeedbackScreenshot),
+          copyComponent: (text) => ipcRenderer.invoke(PDFE_CHANNEL.copyComponent, text),
           copyScreenshot: (id, bytes) => ipcRenderer.invoke(PDFE_CHANNEL.copyScreenshot, id, bytes),
           closeScreenshot: (id) => ipcRenderer.invoke(PDFE_CHANNEL.closeScreenshot, id),
           ...(realFeedbackEnabled

@@ -168,11 +168,13 @@ export interface PanelContribution {
     | 'conversation-title-prefix'
     | 'conversation-title'
     | 'conversation-overview'
+    | 'conversation-overview-icon'
     | 'conversation-readonly-notice'
   render: (props?: {
     actions?: ReactNode
     sessionGroups?: SessionGroupSource[]
     children?: ReactNode
+    requestOverviewOpen?: (sessionId: string) => void
   }) => ReactNode
 }
 

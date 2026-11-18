@@ -13,6 +13,7 @@ import {
   Undo2,
 } from 'lucide-react'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import {
   getDocument,
@@ -2194,7 +2195,7 @@ export function PdfDocument({
         />
       ) : (
         <>
-          {analysis.floating}
+          {active && analysis.floating && createPortal(analysis.floating, document.body)}
           {cropBox && (
             <div
               aria-label={t('figureRegion')}
@@ -3086,7 +3087,7 @@ export function PdfDocument({
             }}
           />
           <DialogFooter>
-            <Button variant="outline" onClick={() => setGoToPageOpen(false)}>
+            <Button variant="ghost" onClick={() => setGoToPageOpen(false)}>
               {t('goToPageDialog.cancel')}
             </Button>
             <Button disabled={!canGoToPage} onClick={goToPage}>

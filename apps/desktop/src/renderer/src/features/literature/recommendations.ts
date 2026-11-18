@@ -53,6 +53,8 @@ export interface CuratedPaper {
   id: string
   topic: CuratedTopic
   topics: CuratedTopic[]
+  /** Editorial sample classification using GB/T 13745-2009 codes. */
+  disciplines: string[]
   label: string
   metadata: LiteratureSearchPaper
   originalLanguage: string

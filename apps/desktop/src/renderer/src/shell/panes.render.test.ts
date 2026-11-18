@@ -82,6 +82,7 @@ test('workspace actions and native title inset stay inside the first and last ta
         const patch = () => {}
         const changeLayout = () => {}
         const setTabOverflowTarget = () => {}
+        const setFindActionTarget = () => {}
         const tabOverflowTarget = null
         const NewTabButton = () => <IconButton label="New tab" icon={<MessageCircle/>}/>
         function Fixture() {
@@ -93,7 +94,7 @@ test('workspace actions and native title inset stay inside the first and last ta
           const conversationMode = scenario.full ? 'hidden' : 'split'
           const layout = {full:scenario.full,taskTab:scenario.full,open:true}
           const sidebarToggle = <IconButton label="Sidebar" icon={<PanelRight/>}/>
-          const workspaceControls = <IconButton label="Workspace controls" icon={<MessageCircle/>}/>
+          const workspaceControls = () => <IconButton label="Workspace controls" icon={<MessageCircle/>}/>
           function TabBar({leading:leadingAction,actions,trailing}) {
             ${declarations.get('renderPane')}
             const renderLeafTabs = (leaf,leading,last) => renderPane(

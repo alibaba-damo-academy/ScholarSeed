@@ -571,7 +571,7 @@ export function AttachmentImportDialog({
             >
               {preview?.path ?? ''}
             </EllipsisText>
-            <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
+            <Button variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>
               {t('import.cancel')}
             </Button>
             <Button

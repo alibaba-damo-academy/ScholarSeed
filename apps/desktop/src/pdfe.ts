@@ -1,5 +1,9 @@
 import type { OfficeFontCache, OfficeFontCatalog } from './fonts.ts'
-import type { FeedbackSubmissionRequest, FeedbackSubmissionResult } from './feedback.ts'
+import type {
+  FeedbackScreenshotResult,
+  FeedbackSubmissionRequest,
+  FeedbackSubmissionResult,
+} from './feedback.ts'
 import type {
   PdfeIterationEdit,
   PdfeIterationSaveResult,
@@ -11,7 +15,9 @@ export const PDFE_CHANNEL = {
   boot: 'scholarseed:pdfe-boot',
   open: 'scholarseed:pdfe-open',
   copyScene: 'scholarseed:pdfe-copy-scene',
+  copyComponent: 'scholarseed:pdfe-copy-component',
   captureScreenshot: 'scholarseed:pdfe-capture-screenshot',
+  captureFeedbackScreenshot: 'scholarseed:pdfe-capture-feedback-screenshot',
   submitFeedback: 'scholarseed:pdfe-submit-feedback',
   screenshotCaptured: 'scholarseed:pdfe-screenshot-captured',
   restart: 'scholarseed:pdfe-restart',
@@ -19,6 +25,9 @@ export const PDFE_CHANNEL = {
   closeScreenshot: 'scholarseed:pdfe-close-screenshot',
   reload: 'scholarseed:pdfe-reload',
   hide: 'scholarseed:pdfe-hide',
+  show: 'scholarseed:pdfe-show',
+  overlay: 'scholarseed:pdfe-overlay',
+  layoutChanged: 'scholarseed:pdfe-layout-changed',
   dock: 'scholarseed:pdfe-dock',
   dockChanged: 'scholarseed:pdfe-dock-changed',
   resize: 'scholarseed:pdfe-resize',
@@ -37,6 +46,26 @@ export const PREVIEW_PAGE_PARAMETER = 'page'
 export const PDFE_SHORTCUT = 'F8'
 export const PDFE_CONTROL_SIZE = { width: 420, height: 840, minWidth: 320, minHeight: 520 } as const
 export const PDFE_DOCK_STEP = 20
+export const PDFE_HEADER_HEIGHT = 48
+export const PDFE_COMPONENT_COPY_LIMIT = 256 * 1024
+export interface PdfeWorkbenchState {
+  navigationVisible: boolean
+  navigationWidth: number
+}
+export function pdfeWorkbenchLayout(
+  width: number,
+  height: number,
+  dock: PdfeDock,
+  visible: boolean,
+  requestedWidth: number
+) {
+  const panel = dock === 'docked' && visible ? pdfeDockWidth(width, requestedWidth) : 0
+  const top = dock === 'docked' ? PDFE_HEADER_HEIGHT : 0
+  return {
+    product: { x: 0, y: top, width: width - panel, height: Math.max(0, height - top) },
+    controls: { x: 0, y: 0, width, height },
+  }
+}
 export const PDFE_RESET_PATH = '/__preview/reset'
 export const PDFE_DIAGNOSTIC_PATH = '/__preview/diagnostics'
 export const PDFE_DIAGNOSTIC_HEADER = 'x-scholarseed-pdfe-diagnostic-access'
@@ -108,7 +137,9 @@ export interface PdfeNativeBridge {
   dock: PdfeDock
   openScenario: (target: PdfeTarget) => Promise<void>
   copyScene?: (target: PdfeTarget, locale?: 'zh' | 'en') => Promise<void>
+  copyComponent?: (text: string) => Promise<void>
   captureScreenshot?: () => Promise<void>
+  captureFeedbackScreenshot?: () => Promise<FeedbackScreenshotResult>
   submitFeedback?: (request: FeedbackSubmissionRequest) => Promise<FeedbackSubmissionResult>
   onScreenshotCaptured?: (callback: (capture: PdfeScreenshot) => void) => () => void
   restart?: () => Promise<void>
@@ -116,6 +147,10 @@ export interface PdfeNativeBridge {
   closeScreenshot?: (id: number) => Promise<void>
   reload: () => Promise<void>
   hideControls: () => Promise<void>
+  showControls: () => Promise<void>
+  setWorkbenchOverlay: (open: boolean) => Promise<void>
+  workbench: PdfeWorkbenchState
+  onWorkbenchChange: (callback: (state: PdfeWorkbenchState) => void) => () => void
   setDock: (mode: PdfeDock) => Promise<void>
   resizeControls: (width: number) => Promise<void>
   readDiagnostics?: () => Promise<PdfeDiagnosticStatus>

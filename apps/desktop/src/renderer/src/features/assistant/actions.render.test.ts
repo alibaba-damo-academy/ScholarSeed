@@ -29,7 +29,7 @@ const modules: Record<string, string> = {
     const thread = {id: 'session', sessionId: 'session', workdir: '/task', projectPath: '/project'}
     const state = {projects: [{id: 'project', path: '/project'}], homeSelectedProjectId: 'project',
       aiPanel: {sessionId: 'session', artifactLinks: []}, resource: {tree: []}}
-    export const activeThread = () => ({...thread, id: window.overviewSession ?? thread.id})
+    export const activeThread = () => ({...thread, id: window.overviewSession ?? thread.id, sessionId: window.overviewSession ?? thread.sessionId})
     export const useApp = () => ({state, act: {openFilePreview: (...args) => window.calls.push(['preview', ...args]), importResourceFiles: async (...args) => window.calls.push(['import', ...args])}, set: () => {}})
   `,
   '../../components/primitive/clipboard': `export const writeClipboard = async path => window.calls.push(['copy', path])`,
@@ -79,7 +79,7 @@ const plugin: Plugin = {
         <SessionFileLink mode="actions" path="request.txt" sessionId="session" onOpen={() => {}}>Request file</SessionFileLink>
         <div data-testid="workspace-conversation" style={window.docked ? {width: 800, height: 600, display: 'flex', flexDirection: 'column'} : {marginLeft: 600, marginTop: 80, width: 240}}>
           <TaskOverviewLayout reserveSpace={Boolean(window.docked)}>
-          <div className="vds-ai-head-actions" data-testid="overview-actions" style={{display: 'flex', width: window.docked ? 800 : 240}}><TaskOverview/></div>
+          <div className="vds-ai-head-actions" data-testid="overview-actions" style={{display: 'flex', width: window.docked ? 800 : 240}}><TaskOverview openForSessionId={window.defaultOverviewSession}/></div>
           <TaskOverviewBody><span>Conversation content</span></TaskOverviewBody>
           </TaskOverviewLayout>
           <OverviewGroup title="Outputs" testId="outputs" items={Array.from({length: 6}, (_, index) => React.cloneElement(row, {key: index}))}/>
@@ -218,6 +218,59 @@ test('fullscreen overview reserves room for its bubble, hides idle scrollbars an
     await expect(overview).toHaveCount(0)
     await expect(toggle).toBeFocused()
     await expect.poll(async () => (await conversation.boundingBox())!.width).toBe(closedWidth)
+  } finally {
+    await browser.close()
+    await server.close()
+  }
+})
+
+test('scheduled overview opens after resolution, respects manual collapse and leaves ordinary sessions closed', async () => {
+  const server = await servers.create({
+    configFile: false,
+    root: ROOT,
+    plugins: [plugin, react()],
+    cacheKey: 'actions',
+    optimizeDeps: { include: ['react', 'react-dom/client', 'lucide-react'] },
+    server: { host: '127.0.0.1', port: 0 },
+  })
+  await server.listen()
+  const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL })
+  try {
+    const page = await browser.newPage({ viewport: { width: 1040, height: 660 } })
+    await page.goto(`${server.resolvedUrls!.local[0]}__actions`)
+    const toggle = page.getByTestId('task-overview-toggle')
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await page.evaluate(() => {
+      const fixture = window as unknown as {
+        defaultOverviewSession: string
+        refreshOverview: () => void
+      }
+      fixture.defaultOverviewSession = 'session'
+      fixture.refreshOverview()
+    })
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await toggle.click()
+    await page.evaluate(() =>
+      (window as unknown as { refreshOverview: () => void }).refreshOverview()
+    )
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await page.evaluate(() => {
+      const fixture = window as unknown as { overviewSession: string; refreshOverview: () => void }
+      fixture.overviewSession = 'ordinary-session'
+      fixture.refreshOverview()
+    })
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await page.evaluate(() => {
+      const fixture = window as unknown as {
+        overviewSession: string
+        defaultOverviewSession: string
+        refreshOverview: () => void
+      }
+      fixture.overviewSession = 'next-scheduled-session'
+      fixture.defaultOverviewSession = 'next-scheduled-session'
+      fixture.refreshOverview()
+    })
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   } finally {
     await browser.close()
     await server.close()
