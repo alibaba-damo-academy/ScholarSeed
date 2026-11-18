@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import os
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable
@@ -52,7 +53,6 @@ from scholarseed_runtime.contract.command import (
     SkillConfigurationRequest,
     ThreadReplacementProof,
 )
-from scholarseed_runtime.contract.resource import ResourceLease
 from scholarseed_runtime.contract.evidence import NOOP_RUNTIME_TIMING, RuntimeTimingPort
 from scholarseed_runtime.contract.incident import RuntimeRetryability
 from scholarseed_runtime.contract.input import TurnAdmission as RuntimeTurnAdmission
@@ -72,6 +72,7 @@ from scholarseed_runtime.contract.resource import (
     RESOURCE_HOST_CONFIGURATION_CONFLICT,
     RESOURCE_HOST_CONFIGURATION_UNCERTAIN,
     RESOURCE_HOST_CONTEXT_REQUIRED,
+    ResourceLease,
     ResourcePurpose,
     ResourceRequest,
 )
@@ -166,7 +167,12 @@ from service.platform.python import prepare_commands
 from service.platform.resources import AgentResourceChangeSink
 from service.platform.startup import startup_phase
 from service.platform.storage import filesystem_path
-from service.platform.toolchain import CompilerResources, ToolchainReadiness, ToolchainState
+from service.platform.toolchain import (
+    COMPONENT_CHECK_LAUNCH_ENV,
+    CompilerResources,
+    ToolchainReadiness,
+    ToolchainState,
+)
 from service.platform.vocabulary import (
     BRIDGE_SESSION_ENV,
     BRIDGE_SOCKET_ENV,
@@ -1847,6 +1853,9 @@ class LiveSessionService:
         execution_environment = (
             compiler.prepare_environment(live.runtime_workdir) if compiler else {}
         )
+        component_check_launch = os.environ.get(COMPONENT_CHECK_LAUNCH_ENV)
+        if component_check_launch:
+            execution_environment[COMPONENT_CHECK_LAUNCH_ENV] = component_check_launch
         launch_secrets, secret_port = _launch_secret_contract(
             launch_environment,
             execution_environment=execution_environment,

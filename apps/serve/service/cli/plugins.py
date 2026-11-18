@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import sys
 import tempfile
@@ -24,6 +25,7 @@ from service.capabilities.service.package import (
     declaration,
     directory_files,
     pack_skill,
+    read_package,
 )
 from service.capabilities.service.utils import json_object
 
@@ -57,6 +59,9 @@ def parser() -> argparse.ArgumentParser:
         "check", help="check an immutable local package; no install or execution"
     )
     check.add_argument("package", type=Path)
+    commands.add_parser(
+        "render-input", help="prepare a validated executable component for local rendering"
+    )
     pack = commands.add_parser(
         "pack", help="build and check a package using the existing Skill packer"
     )
@@ -119,6 +124,51 @@ def _pack(args: argparse.Namespace, host_version: str) -> dict[str, Any]:
         return result
 
 
+def _render_input(host_version: str) -> dict[str, Any]:
+    request = json_object(sys.stdin.buffer.read(MAX_FILE_BYTES + 1), limit=MAX_FILE_BYTES)
+    payload = _read_package(Path(request["package"]))
+    report = inspect_package(payload, host_version=host_version)
+    if not report["valid"]:
+        return report
+    package = read_package(payload)
+    component = next(
+        (item for item in report["descriptor"]["components"] if item["id"] == request["component"]),
+        None,
+    )
+    if (
+        not component
+        or not component.get("entry")
+        or component.get("openui")
+        or component.get("public")
+    ):
+        raise ValueError("rendering requires a private executable component")
+    validation = validate_request(
+        json_object(package.files[".scholarseed-plugin.json"].data),
+        {
+            "request_id": "render-check",
+            "slot": component["slot"],
+            "title": "Component verification",
+            "data": request["data"],
+        },
+        {name: item.data for name, item in package.files.items()},
+    )
+    if not validation["valid"]:
+        return validation
+    return {
+        "valid": True,
+        "sha256": report["sha256"],
+        "snapshot": {
+            "descriptor": {**report["descriptor"], "components": [component]},
+            "fingerprint": report["fingerprint"],
+            "scenarios": {},
+            "files": {
+                name: base64.b64encode(item.data).decode("ascii")
+                for name, item in package.files.items()
+            },
+        },
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
@@ -155,6 +205,8 @@ def main(argv: list[str] | None = None) -> int:
                 else {}
             )
             result = validate_request(descriptor, request, files)
+        elif args.command == "render-input":
+            result = _render_input(args.host_version or version(PRODUCT_DISTRIBUTION))
         else:
             host_version = args.host_version or version(PRODUCT_DISTRIBUTION)
             result = (
@@ -166,7 +218,7 @@ def main(argv: list[str] | None = None) -> int:
                     check_entries=args.check_entries,
                 )
             )
-    except (OSError, ValueError, PackageNotFoundError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, PackageNotFoundError) as exc:
         result = {
             "valid": False,
             "authorized": False,

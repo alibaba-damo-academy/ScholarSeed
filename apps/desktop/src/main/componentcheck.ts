@@ -1,0 +1,245 @@
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { app, BrowserWindow, type NativeImage, type WebContents } from 'electron'
+import { PLUGIN_FRAME_PHASES, PLUGIN_MESSAGE_CHANNEL, type PluginSnapshot } from '../plugins'
+import { createPluginHost } from './plugins'
+
+export const COMPONENT_CHECK_ARGUMENT = '--component-check'
+export const COMPONENT_CHECK_LAUNCH_ENV = 'SCHOLARSEED_COMPONENT_CHECK_LAUNCH'
+const WIDTH = 900
+const HEIGHT = 720
+const TIMEOUT_MS = 10_000
+const MAX_CHECKS = 16
+const PAINT_SAMPLE_STEP = 128
+const HOST_PAGE =
+  'data:text/html,<meta charset=utf-8><style>body{margin:0}iframe{display:block;border:0;width:100vw;height:100vh}</style>'
+
+interface Alignment {
+  name: string
+  selectors: string[]
+  tolerance: number
+}
+
+interface Job {
+  component: string
+  snapshot: PluginSnapshot
+  data: unknown
+  checks: Alignment[]
+}
+
+// These globals are resolved in the isolated browser when the two functions are serialized.
+interface FrameMessage {
+  source: unknown
+  data: { channel?: string; lease?: string; requestId?: string; phase?: string } | null
+}
+interface CheckElement {
+  getBoundingClientRect(): { x: number; width: number; height: number }
+}
+interface CheckFrame {
+  sandbox: { add(value: string): void }
+  src: string
+  contentWindow: { postMessage(value: unknown, origin: string): void } | null
+}
+declare const window: {
+  addEventListener(type: 'message', listener: (event: FrameMessage) => void): void
+  removeEventListener(type: 'message', listener: (event: FrameMessage) => void): void
+}
+declare const document: {
+  createElement(tag: 'iframe'): CheckFrame
+  body: { append(frame: CheckFrame): void }
+  querySelectorAll(selector: string): Iterable<CheckElement>
+  querySelector(selector: string): CheckElement | null
+}
+declare function requestAnimationFrame(callback: () => void): number
+
+function mountFrame(
+  url: string,
+  lease: string,
+  channel: string,
+  phases: typeof PLUGIN_FRAME_PHASES,
+  data: unknown,
+  timeout: number
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const frame = document.createElement('iframe')
+    frame.sandbox.add('allow-scripts')
+    const timer = setTimeout(() => finish('component_render_timeout'), timeout)
+    function finish(error?: string): void {
+      clearTimeout(timer)
+      window.removeEventListener('message', receive)
+      if (error) reject(new Error(error))
+      else resolve()
+    }
+    function receive(event: FrameMessage): void {
+      const message = event.data
+      if (
+        event.source !== frame.contentWindow ||
+        message?.channel !== channel ||
+        message.lease !== lease
+      )
+        return
+      if (message.requestId) {
+        frame.contentWindow?.postMessage(
+          {
+            channel,
+            lease,
+            requestId: message.requestId,
+            error: 'component_check_read_only',
+          },
+          '*'
+        )
+      } else if (message.phase === phases.document) {
+        frame.contentWindow?.postMessage(
+          {
+            channel,
+            lease,
+            state: { data, language: 'zh-CN', theme: 'light', mode: 'display' },
+          },
+          '*'
+        )
+      } else if (message.phase === phases.ready) {
+        requestAnimationFrame(() => requestAnimationFrame(() => finish()))
+      } else if (message.phase === phases.script || message.phase === phases.resource) {
+        finish('component_render_failed')
+      }
+    }
+    window.addEventListener('message', receive)
+    frame.src = url
+    document.body.append(frame)
+  })
+}
+
+function checkAlignment(checks: Alignment[]) {
+  return checks.map(({ name, selectors, tolerance }) => {
+    const centers = selectors.flatMap((selector) =>
+      [...document.querySelectorAll(selector)].map((element) => {
+        const box = element.getBoundingClientRect()
+        return { x: box.x + box.width / 2, visible: box.width > 0 && box.height > 0 }
+      })
+    )
+    const complete =
+      centers.length >= 2 &&
+      selectors.every((selector) => document.querySelector(selector)) &&
+      centers.every((point) => point.visible)
+    const positions = centers.map((point) => point.x)
+    const spread = complete ? Math.max(...positions) - Math.min(...positions) : null
+    return { name, ok: spread !== null && spread <= tolerance, positions, spread, tolerance }
+  })
+}
+
+function captureComponent(owner: WebContents): Promise<NativeImage> {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      owner.removeListener('paint', onPaint)
+      reject(new Error('component did not produce a painted screenshot'))
+    }, TIMEOUT_MS)
+    function onPaint(_event: unknown, _dirty: unknown, image: NativeImage): void {
+      const bitmap = image.toBitmap()
+      const first = bitmap.length >= 4 ? bitmap.readUInt32LE() : 0
+      for (
+        let offset = PAINT_SAMPLE_STEP;
+        offset + 4 <= bitmap.length;
+        offset += PAINT_SAMPLE_STEP
+      ) {
+        if (bitmap.readUInt32LE(offset) === first) continue
+        clearTimeout(timeout)
+        owner.removeListener('paint', onPaint)
+        resolve(image)
+        return
+      }
+      owner.invalidate()
+    }
+    owner.on('paint', onPaint)
+    owner.invalidate()
+  })
+}
+
+export async function runComponentCheck(directory: string): Promise<boolean> {
+  app.setPath('userData', join(directory, 'profile'))
+  app.setPath('sessionData', join(directory, 'session'))
+  if (process.platform === 'darwin') app.setActivationPolicy('accessory')
+  await app.whenReady()
+  const { snapshot, component, data, checks } = JSON.parse(
+    await readFile(join(directory, 'input.json'), 'utf8')
+  ) as Job
+  if (
+    !Array.isArray(checks) ||
+    checks.length > MAX_CHECKS ||
+    checks.some(
+      (check) =>
+        !Array.isArray(check.selectors) ||
+        check.selectors.length < 2 ||
+        check.selectors.length > MAX_CHECKS ||
+        check.selectors.some(
+          (selector) => typeof selector !== 'string' || !selector || selector.length > 512
+        ) ||
+        typeof check.name !== 'string' ||
+        !Number.isFinite(check.tolerance) ||
+        check.tolerance < 0
+    )
+  )
+    throw new Error('invalid component checks')
+
+  const window = new BrowserWindow({
+    show: false,
+    focusable: false,
+    skipTaskbar: true,
+    width: WIDTH,
+    height: HEIGHT,
+    useContentSize: true,
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      offscreen: true,
+    },
+  })
+  const owner = window.webContents
+  owner.setWindowOpenHandler(() => ({ action: 'deny' }))
+  owner.on('will-navigate', (event) => event.preventDefault())
+  owner.on('will-frame-navigate', (event) => {
+    if (!event.url.startsWith('scholarseed-plugin:')) event.preventDefault()
+  })
+  const host = createPluginHost()
+  try {
+    await window.loadURL(HOST_PAGE)
+    const mount = await host.open(owner, snapshot, false)
+    const target = mount.frames[component]
+    if (!target) throw new Error('executable component unavailable')
+    const args = JSON.stringify([
+      target.url,
+      target.lease,
+      PLUGIN_MESSAGE_CHANNEL,
+      PLUGIN_FRAME_PHASES,
+      data,
+      TIMEOUT_MS,
+    ])
+    await owner.executeJavaScript(`(${mountFrame.toString()})(...${args})`, false)
+    const frame = owner.mainFrame.frames.find((child) => child.url === target.url)
+    if (!frame) throw new Error('component frame missing')
+    const assertions = (await frame.executeJavaScript(
+      `(${checkAlignment.toString()})(${JSON.stringify(checks)})`,
+      false
+    )) as Array<{ ok: boolean }>
+    const image = await captureComponent(owner)
+    const visible = window.isVisible()
+    const focused = window.isFocused()
+    const ok = !visible && !focused && assertions.every((assertion) => assertion.ok)
+    await writeFile(join(directory, 'component.png'), image.toPNG(), { flag: 'wx' })
+    await writeFile(
+      join(directory, 'result.json'),
+      JSON.stringify({
+        ok,
+        visible,
+        focused,
+        assertions,
+        viewport: { width: WIDTH, height: HEIGHT },
+      }),
+      { flag: 'wx' }
+    )
+    return ok
+  } finally {
+    host.close()
+    window.destroy()
+  }
+}

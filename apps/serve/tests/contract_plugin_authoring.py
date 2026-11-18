@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import hashlib
 import io
@@ -536,6 +537,44 @@ class AuthoringContract(unittest.TestCase):
         self.assertEqual(checked["validation_stage"], "offline")
         self.assertFalse(checked["authorized"])
         self.assertFalse(checked["runtime_verified"])
+
+    def test_render_input_binds_the_executable_and_checks_sample_data(self):
+        self.descriptor["components"] = [
+            {
+                "id": "card",
+                "slot": "sample-plugin.card",
+                "entry": "card.js",
+                "preview": "card.json",
+                "input_schema": {
+                    "type": "object",
+                    "properties": {"label": {"type": "string"}},
+                    "required": ["label"],
+                },
+            }
+        ]
+        self.save_descriptor()
+        entry = b"window.plugin.onState(() => {});"
+        (self.source / "card.js").write_bytes(entry)
+        (self.source / "card.json").write_text(
+            '{"data": {"label": "example"}, "responses": {}}', encoding="utf-8"
+        )
+        archive = self.root / "sample.zip"
+        status, package = self.pack(archive)
+        self.assertEqual(status, 0, package)
+        for sample in ({"label": "样例"}, {"label": False}):
+            request = {"package": str(archive), "component": "card", "data": sample}
+            with (
+                self.subTest(sample=sample),
+                patch("sys.stdin", io.TextIOWrapper(io.BytesIO(json.dumps(request).encode()))),
+            ):
+                status, result = self.call("render-input")
+            if isinstance(sample["label"], str):
+                self.assertEqual(status, 0, result)
+                self.assertEqual(result["sha256"], package["sha256"])
+                self.assertEqual(base64.b64decode(result["snapshot"]["files"]["card.js"]), entry)
+            else:
+                self.assertEqual(status, 1, result)
+                self.assertNotIn("snapshot", result)
 
     def test_invalid_plugin_does_not_publish_archive(self):
         self.descriptor["ui"] = {"entry": "missing.html", "preview": "preview.json"}

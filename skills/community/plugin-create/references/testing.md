@@ -18,6 +18,25 @@ Check that a schema 3 ZIP retains the component registration, OpenUI Lang, input
 
 Pack and inspect one candidate. Retain its digest and use the same ZIP for preview and installation. Run `check <zip> --check-entries` for external or transferred archives, not as a duplicate check of unchanged output from `pack`.
 
+### Background rendering
+
+For a private executable display component, save a verification request under the task work directory. Use the exact candidate archive, the descriptor's component ID, and representative business data. Pass CSS selectors for any critical horizontal alignment that can be measured in the rendered DOM. Each selector must match a visible element. The check compares the horizontal centers of all matches in CSS pixels.
+
+```json
+{
+  "package": "plugin.zip",
+  "component": "result",
+  "data": {"title": "Representative result"},
+  "checks": [{"name": "reference alignment", "selectors": [".reference-line", ".reference-label"], "tolerance": 1}]
+}
+```
+
+Run `node <skill-directory>/scripts/verify.cjs ./work/render.json ./work/render-result`. Use a fresh output directory for each candidate. Read the JSON result and inspect its PNG. Desktop renders the candidate in a hidden, isolated plugin window using the supplied sample state. Host actions that would change state are unavailable in this check. An exit code of 1 means a rendered check failed. Exit code 2 identifies a request, launch, or rendering failure. Fix the defect and rerun with a new candidate. If the host capability is unavailable, record the error and the outstanding browser checks.
+
+Record the input, ZIP digest, and observed result. Verify installed behavior with real data in the product flow separately.
+
+For workflows that match records across sources, exercise a valid match and a case where some fields agree while a required field differs. Verify that the workflow reports the latter as unmatched or unresolved and preserves the source locator.
+
 ## Preview and real use
 
 Inspect the first view before scrolling. Check labels, values, evidence, narrow widths, themes, and keyboard and pointer operation where applicable. Preview samples are not real model inputs or actual receipts; if preview is unavailable, mark it unverified.
