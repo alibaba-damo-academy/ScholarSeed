@@ -312,7 +312,7 @@ SelectValue.displayName = 'SelectValue'
 
 export type SelectTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   hideIndicator?: boolean
-  variant?: 'outline' | 'ghost'
+  variant?: 'outline' | 'ghost' | 'toolbar'
 }
 
 export const SelectTrigger = forwardRef<HTMLButtonElement, SelectTriggerProps>(

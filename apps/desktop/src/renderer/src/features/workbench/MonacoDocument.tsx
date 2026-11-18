@@ -731,7 +731,7 @@ export function MonacoDocument({
           }}
         />
         <DialogFooter>
-          <Button variant="outline" onClick={() => setGoToLineOpen(false)}>
+          <Button variant="ghost" onClick={() => setGoToLineOpen(false)}>
             {uiText('cancel')}
           </Button>
           <Button disabled={!canGoToLine} onClick={goToLine}>

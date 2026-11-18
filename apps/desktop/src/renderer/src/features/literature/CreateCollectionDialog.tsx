@@ -174,7 +174,7 @@ export function CreateCollectionDialog({
             </p>
           )}
           <DialogFooter>
-            <Button variant="outline" disabled={busy} onClick={close}>
+            <Button variant="ghost" disabled={busy} onClick={close}>
               {t('join.cancel')}
             </Button>
             <Button loading={busy} disabled={!validName || busy} onClick={onSubmit}>

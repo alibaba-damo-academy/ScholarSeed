@@ -106,8 +106,12 @@
   --vds-surface-muted: var(--vds-bg-gray-default);
   --vds-surface-hover: var(--vds-bg-gray-hover);
   --vds-surface-active: var(--vds-bg-gray-active);
+  --vds-button-outline-bg-default: var(--vds-static-white);
+  --vds-button-outline-bg-hover: var(--vds-bg-white-hover);
+  --vds-button-outline-bg-active: var(--vds-bg-gray-active);
   --vds-control-border: var(--vds-border-default);
   --vds-control-border-hover: var(--vds-line-4);
+  --vds-card-border: var(--vds-border-default);
   --vds-card-radius: var(--vds-radius-4);
   --vds-card-padding-sm: var(--vds-space-3);
   --vds-card-padding-md: var(--vds-space-4);
@@ -418,8 +422,12 @@
   --vds-surface-muted: var(--vds-bg-gray-default);
   --vds-surface-hover: var(--vds-bg-gray-hover);
   --vds-surface-active: var(--vds-bg-gray-active);
-  --vds-control-border: var(--vds-border-default);
-  --vds-control-border-hover: var(--vds-line-6);
+  --vds-control-border: #464646;
+  --vds-control-border-hover: #585858;
+  --vds-card-border: #383838;
+  --vds-button-outline-bg-default: var(--vds-other-overlay-1);
+  --vds-button-outline-bg-hover: var(--vds-other-overlay-2);
+  --vds-button-outline-bg-active: var(--vds-other-overlay-3);
   --vds-progress-track: var(--vds-bg-gray-default);
   --vds-progress-value-color: var(--vds-brand-bg-default);
   --vds-avatar-background: var(--vds-brand-light-bg-default);
@@ -430,6 +438,12 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]):not(.light) {
+    --vds-control-border: #464646;
+    --vds-control-border-hover: #585858;
+    --vds-card-border: #383838;
+    --vds-button-outline-bg-default: var(--vds-other-overlay-1);
+    --vds-button-outline-bg-hover: var(--vds-other-overlay-2);
+    --vds-button-outline-bg-active: var(--vds-other-overlay-3);
     --vds-chart-series-1: #8bb59d;
     --vds-chart-series-2: #d5ad60;
     --vds-chart-series-3: #ca9480;

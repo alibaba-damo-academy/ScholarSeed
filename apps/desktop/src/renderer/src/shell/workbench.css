@@ -1276,7 +1276,6 @@
   padding: 4px 8px;
   border: 1px solid var(--wb-line);
   border-radius: 8px;
-  background: var(--wb-white);
   font-size: 11.5px;
   color: var(--wb-ink);
 }
@@ -1975,6 +1974,10 @@
   min-height: 0;
   overflow: hidden;
   background: var(--paper);
+}
+
+:root[data-theme='dark'] :is(.vds-document-dock, .vds-dock-leaf, .vds-document-tab.is-active) {
+  background: var(--vds-bg-page);
 }
 
 .vds-dock-leaf.is-tabless {

@@ -124,11 +124,7 @@ export function CreateDialog(): React.JSX.Element | null {
           </div>
         </div>
         <DialogFooter>
-          <Button
-            variant="outline"
-            disabled={draft.submitting}
-            onClick={act.cancelResourceNameDraft}
-          >
+          <Button variant="ghost" disabled={draft.submitting} onClick={act.cancelResourceNameDraft}>
             {uiText('cancel')}
           </Button>
           <Button
@@ -183,6 +179,7 @@ export function LinkedCreateConfirm(): React.JSX.Element | null {
         </Alert>
         <AlertDialogFooter>
           <AlertDialogCancel
+            variant="ghost"
             data-testid="resource-linked-create-cancel"
             onClick={act.cancelLinkedResourceCreate}
           >
@@ -502,7 +499,9 @@ export function MoveDialog(): React.JSX.Element | null {
           <AlertDescription truncate={false}>{t('move.warning')}</AlertDescription>
         </Alert>
         <DialogFooter>
-          <DialogClose onClick={act.closeResourceMoveDialog}>{uiText('cancel')}</DialogClose>
+          <DialogClose variant="ghost" onClick={act.closeResourceMoveDialog}>
+            {uiText('cancel')}
+          </DialogClose>
           <Button
             data-testid="resource-move-go"
             disabled={!validateResourceMove(state.resource.tree, dialog.path, target).ok}
