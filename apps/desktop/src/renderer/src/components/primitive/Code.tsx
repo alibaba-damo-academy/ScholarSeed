@@ -1,7 +1,7 @@
 import type { JSX } from 'react'
 import React, { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, CopyButton, ScrollArea } from '../ui'
+import { Button, CopyButton, ScrollArea, cx } from '../ui'
 import { codeTokens } from './highlight'
 import { Check, ChevronDown, ChevronRight, Copy } from 'lucide-react'
 import { writeClipboard } from './clipboard'
@@ -10,6 +10,8 @@ import { SourceBoundary } from './Recovery'
 import { CARD_HEADER, CARD_ACTIONS } from './utils'
 
 const COLLAPSED_LINES = 12
+const CODE_FRAME =
+  'flex max-h-[var(--vds-conversation-block-max-height)] min-w-0 flex-col overflow-hidden'
 const CODE_BODY =
   'm-0 max-w-full overflow-x-auto bg-[var(--vds-fill-2)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] font-[family-name:var(--vds-code-font-family)] text-[length:var(--vds-code-font-size)] leading-[var(--vds-code-line-height)] text-[var(--vds-code-text)]'
 
@@ -59,14 +61,15 @@ function CodeContent({
   return (
     <div
       data-testid="conversation-code"
-      className={
+      className={cx(
+        CODE_FRAME,
         embedded
-          ? 'min-w-0 max-w-full overflow-hidden'
-          : 'group/conversation-card my-[var(--vds-space-3)] min-w-0 max-w-full overflow-hidden rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-divider-default)]'
-      }
+          ? 'max-w-full'
+          : 'group/conversation-card my-[var(--vds-space-3)] max-w-full rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-divider-default)]'
+      )}
     >
       {!embedded ? (
-        <div className={CARD_HEADER}>
+        <div className={cx(CARD_HEADER, 'shrink-0')}>
           <span className="min-w-0 truncate [font-weight:var(--vds-fw-regular)]">
             {language || t(CODE_LABELS[mode])}
           </span>
@@ -87,7 +90,7 @@ function CodeContent({
           ) : null}
         </div>
       ) : null}
-      <pre id={contentId} tabIndex={0} className={CODE_BODY}>
+      <pre id={contentId} tabIndex={0} className={cx(CODE_BODY, 'min-h-0 overflow-y-auto')}>
         <code className="!block !max-w-none !border-0 !bg-transparent !p-0 !text-[length:inherit] !text-inherit !whitespace-pre !break-normal ![overflow-wrap:normal]">
           {visible.map((line, index) => {
             const start = sourceMap?.boundaries[sourceOffset]
@@ -133,7 +136,7 @@ function CodeContent({
         </code>
       </pre>
       {collapsible ? (
-        <div className="flex justify-between border-t border-solid border-[var(--vds-border-default)] px-[var(--vds-space-3)] py-[var(--vds-space-1)]">
+        <div className="flex shrink-0 justify-between border-t border-solid border-[var(--vds-border-default)] px-[var(--vds-space-3)] py-[var(--vds-space-1)]">
           <Button
             variant="ghost"
             size="sm"
@@ -174,9 +177,12 @@ export function AnswerCode({
   return (
     <div
       data-testid="answer-code"
-      className="group/conversation-card min-w-0 overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)]"
+      className={cx(
+        CODE_FRAME,
+        'group/conversation-card rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)]'
+      )}
     >
-      <div className={CARD_HEADER}>
+      <div className={cx(CARD_HEADER, 'shrink-0')}>
         <span className="min-w-0 truncate [font-weight:var(--vds-fw-regular)]">
           {output ? t('answer.output') : language}
         </span>
@@ -193,7 +199,11 @@ export function AnswerCode({
           />
         </span>
       </div>
-      <ScrollArea orientation="horizontal" viewportProps={{ tabIndex: 0, 'aria-label': language }}>
+      <ScrollArea
+        orientation="both"
+        className="min-h-0"
+        viewportProps={{ tabIndex: 0, 'aria-label': language }}
+      >
         <pre className={CODE_BODY}>
           <code className="!block !max-w-none !border-0 !bg-transparent !p-0 !text-[length:inherit] !text-inherit !whitespace-pre !break-normal ![overflow-wrap:normal]">
             {(collapsible && !expanded ? tokens.slice(0, CODE_PREVIEW_LINES) : tokens).map(
@@ -213,7 +223,7 @@ export function AnswerCode({
       </ScrollArea>
       {collapsible && (
         <Button
-          className="w-full border-t border-[var(--vds-divider-default)]"
+          className="w-full shrink-0 border-t border-[var(--vds-divider-default)]"
           variant="ghost"
           size="sm"
           aria-expanded={expanded}
