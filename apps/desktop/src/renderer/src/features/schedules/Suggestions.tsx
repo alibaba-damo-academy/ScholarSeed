@@ -324,6 +324,7 @@ export function Suggestions({
                   >
                     <span className="flex items-center gap-[var(--vds-space-1)]">
                       <Timer
+                        strokeWidth={1.5}
                         aria-hidden="true"
                         className="size-[length:var(--vds-font-caption)] shrink-0"
                       />
