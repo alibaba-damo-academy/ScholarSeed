@@ -83,7 +83,6 @@ const GRID = 'grid grid-cols-1 gap-[var(--vds-space-4)] @[480px]:grid-cols-2 @[6
 const HISTORY_FILTER_TRIGGER =
   '!h-[var(--vds-control-height-md)] !px-[var(--vds-space-2)] !leading-[var(--vds-control-label-line-height)]'
 // Reserve twenty full-width glyphs, an ellipsis, selection marker and menu padding.
-const TASK_FILTER_MENU_WIDTH = 360
 const CARD_TITLE =
   'text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]'
 const CARD_DESCRIPTION =
@@ -342,11 +341,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                       <SelectValue className="min-w-0 truncate" />
                     </span>
                   </SelectTrigger>
-                  <SelectContent
-                    align="end"
-                    minWidth={TASK_FILTER_MENU_WIDTH}
-                    maxWidth={TASK_FILTER_MENU_WIDTH}
-                  >
+                  <SelectContent align="end" sizing="content" minWidth={0}>
                     <SelectItem value={ALL_FILTER}>{t('allTasks')}</SelectItem>
                     {taskOptions.map((task) => (
                       <SelectItem
