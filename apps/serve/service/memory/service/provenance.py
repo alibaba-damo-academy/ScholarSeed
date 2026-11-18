@@ -12,7 +12,7 @@ SUMMARY_KIND = "model_generated"
 LINK_MEANING = "provenance_not_verification_or_acceptance"
 TIME_BASIS = "original_message_time_not_fact_validity"
 PAGE_SCOPE = "linked_sources_on_this_evidence_page_only"
-SOURCE_TEXT_LOCATION = "read_source"
+SOURCE_TEXT_LOCATION = "memory/source"
 PROVENANCE_CONTEXT = {
     "summary_kind": SUMMARY_KIND,
     "link_meaning": LINK_MEANING,

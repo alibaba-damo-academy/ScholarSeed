@@ -137,7 +137,6 @@ from service.chat.runtime.secrets import _launch_secret_contract
 from service.chat.runtime.selection import RuntimeDiscovery, RuntimeGateway
 from service.chat.runtime.timing import ActivationStage, InvocationTiming
 from service.chat.runtime.tools import (
-    MEMORY_SERVICE_TOOLS,
     SERVICE_BRIDGE_TOOL,
     SESSION_SERVICE_TOOLS,
     execute_service_tool,
@@ -1904,9 +1903,7 @@ class LiveSessionService:
         )
         if memory_instructions:
             instructions += "\n\n" + memory_instructions
-        service_tools = SESSION_SERVICE_TOOLS + (
-            MEMORY_SERVICE_TOOLS if memory_instructions else ()
-        )
+        service_tools = SESSION_SERVICE_TOOLS
         replaces = (
             binding
             if binding

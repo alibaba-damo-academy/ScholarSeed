@@ -184,6 +184,8 @@ Switch models per conversation. Keys stay on your machine.
 
 ### Research memory
 
+The model accesses memory through `scholarseed_bridge` with capability `memory` and operations `search`, `read`, `source`, and `remember`. Their contracts are discoverable through the shared Bridge registry. `remember` schedules synchronization after the current turn; its acknowledgement does not confirm that memory has been saved.
+
 Memory uses the existing model connections in Settings, including the official model service when signed in. Global and project memory are enabled by default. A completed conversation synchronizes its new messages every five turns; an explicit request to remember something schedules synchronization after that turn. Conversations without a project can maintain global memory. Pause-based synchronization is deferred.
 
 Settings → Memory controls reading and updating for each scope. Global memory covers personal background, collaboration style, and output requirements; project memory covers research focus and progress. Browse the real Markdown files, preview their contents, or clear one scope with confirmation. The conversation overview shows only files updated by that conversation.

@@ -126,7 +126,10 @@ class PreferencesContract(unittest.TestCase):
             self.assertEqual(
                 memory.switches("unscoped"), {"global_enabled": True, "project_enabled": False}
             )
-            self.assertIn("remember_memory", memory.instructions("unscoped"))
+            instructions = memory.instructions("unscoped")
+            self.assertIn("scholarseed_bridge", instructions)
+            self.assertIn('"operation":"remember"', instructions)
+            self.assertNotIn("remember_memory", instructions)
             memory.query("unscoped", "turn", "remember", {})
             self.assertTrue(memory.consume_sync_request("unscoped", {"turn"}))
             self.assertFalse(memory.consume_sync_request("unscoped", {"turn"}))

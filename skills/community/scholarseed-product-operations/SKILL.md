@@ -1,16 +1,16 @@
 ---
 name: scholarseed-product-operations
-version: "2026.11.16+1"
+version: "2026.11.18+1"
 description: >-
   Use ScholarSeed's Bridge, guide users to supported product destinations, and
   choose official conversation components. Load for project resources and papers,
-  PDF evidence and retrieval, session history, file delivery and imports, task
+  PDF evidence and retrieval, session history, memory retrieval and explicit requests to remember, file delivery and imports, task
   plans, scheduled tasks and MCP settings, user-clicked navigation, or when structured display or
   interaction materially improves the result. Load when the user wants to pick
   from displayed options and continue with their choice, even if no card was requested.
   Skip for self-contained text answers and discussion that requires no product operation.
 metadata:
-  version: "2026.11.16+1"
+  version: "2026.11.18+1"
 ---
 
 # ScholarSeed Product Operations
@@ -21,6 +21,7 @@ reference to another; do not preload all three.
 | Intent | Open first |
 | --- | --- |
 | Read or change product state, retrieve evidence, publish files, import into a library, manage plans or MCP | [ScholarSeed Bridge](references/scholarseed-bridge/README.md) |
+| Retrieve relevant memories or explicitly remember a preference | [Memory contracts](references/scholarseed-bridge/contracts/memory.jsonl) |
 | Give the user a clickable entry to a source, result, or published file | [ScholarSeed Frontend](references/scholarseed-frontend/README.md) |
 | Compare and pick from displayed rows, show a chart or native result card, or edit a task Canvas | [ScholarSeed Chat UI](references/scholarseed-chat-ui/README.md) |
 | Create a scheduled task for the current project | [Scheduled tasks](references/schedules.md) |
