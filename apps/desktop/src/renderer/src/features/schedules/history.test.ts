@@ -14,7 +14,6 @@ import {
   RUN_STATUSES,
   runStatus,
   remainingSession,
-  replacementSession,
 } from './history.ts'
 import type { ScheduledRun } from './model.ts'
 
@@ -81,16 +80,6 @@ const completed: ScheduledRun = {
 }
 const failed: ScheduledRun = { ...completed, id: 'run-two', task_id: 'task-two', status: 'failed' }
 
-test('empty entry yields to an available execution without replacing a selected real batch', () => {
-  assert.equal(replacementSession([completed], 'empty', 'empty'), completed.session_id)
-  assert.equal(replacementSession([], 'empty', 'empty'), null)
-  assert.equal(replacementSession([{ ...completed, archived: true }], 'empty', 'empty'), null)
-  assert.equal(replacementSession([completed], completed.session_id, 'empty'), null)
-  assert.equal(replacementSession([completed], completed.session_id, completed.session_id), null)
-  assert.equal(replacementSession([completed], 'unrelated', 'empty'), null)
-  assert.equal(replacementSession([completed], null, null), null)
-})
-
 test('removing executions selects a remaining live batch or leaves the conversation', () => {
   const runs = [completed, { ...completed, id: 'old', session_id: 'old', archived: true }]
   assert.equal(remainingSession(runs, []), completed.session_id)
@@ -122,19 +111,19 @@ test('all archived or deleted batches leave no destination until restored or exe
   assert.equal(runs[0], completed)
 })
 
-test('history preview keeps six records and retains an older selected batch', () => {
+test('history preview keeps four records and retains an older selected batch', () => {
   const runs = Array.from({ length: 8 }, (_, index) => ({
     ...completed,
     id: `run-${index}`,
     session_id: `session-${index}`,
   }))
-  assert.deepEqual(previewRuns(runs, null, false), runs.slice(0, 6))
-  assert.deepEqual(previewRuns(runs, 'session-7', false), [...runs.slice(0, 5), runs[7]])
+  assert.deepEqual(previewRuns(runs, null, false), runs.slice(0, 4))
+  assert.deepEqual(previewRuns(runs, 'session-7', false), [...runs.slice(0, 3), runs[7]])
   assert.deepEqual(previewRuns(runs, 'session-7', true), runs)
   assert.deepEqual(previewRuns([], null, false), [])
   assert.equal(runs.length, 8)
   const missed = [...runs.slice(0, 7), { ...runs[7], session_id: null }]
-  assert.deepEqual(previewRuns(missed, null, false), missed.slice(0, 6))
+  assert.deepEqual(previewRuns(missed, null, false), missed.slice(0, 4))
 })
 
 test('batch labels have minute precision without merging runs in the same minute', () => {

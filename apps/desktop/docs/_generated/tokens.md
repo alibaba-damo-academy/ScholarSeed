@@ -607,6 +607,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-robot-bg` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-robot-ink` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-rule-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-discovery-schedule-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-section-title` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-section-x` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-section-y` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -618,7 +619,6 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-stat-value` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-term-min` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-tight-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-title` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-divider-color` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
