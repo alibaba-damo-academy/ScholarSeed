@@ -200,7 +200,7 @@ export function Suggestions({
     <PageSection
       ref={section}
       aria-label={t('examplesTitle')}
-      className="shrink-0 !gap-[var(--vds-space-4)]"
+      className="shrink-0 !gap-[var(--vds-space-3)]"
     >
       {failed ? (
         <Alert
@@ -229,7 +229,7 @@ export function Suggestions({
                 variant="ghost"
                 size="sm"
                 icon={<RefreshCw />}
-                className="!px-0 !text-[length:var(--vds-font-body-lv1)] !text-[var(--vds-text-secondary)]"
+                className="!gap-[calc(var(--vds-space-3)/2)] !px-0 !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !text-[var(--vds-text-secondary)]"
                 loading={refreshing}
                 disabled={refreshing}
                 onClick={refresh}
