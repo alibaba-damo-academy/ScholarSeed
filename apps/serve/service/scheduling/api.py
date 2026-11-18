@@ -23,7 +23,7 @@ def mount_schedules(
     app: FastAPI,
     store: ScheduleStore,
     scheduler: Scheduler,
-    open_conversation: Callable[[str, str, str, str], Awaitable[str]],
+    open_conversation: Callable[[str, str, str, str], Awaitable[str | None]],
 ) -> None:
     previous = app.router.lifespan_context
 

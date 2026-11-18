@@ -74,7 +74,6 @@ export interface ScheduleSnapshot {
   runs: ScheduledRun[]
 }
 export interface ScheduleConversation {
-  initial_session_id?: string | null
   task: ScheduledTask | null
   runs: ScheduledRun[]
   session_id: string | null

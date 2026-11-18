@@ -47,7 +47,6 @@ export function GroupActions({
           ...conversation.runs
             .filter((run) => operation === 'delete' || !run.archived)
             .flatMap((run) => (run.session_id ? [run.session_id] : [])),
-          ...(conversation.initial_session_id ? [conversation.initial_session_id] : []),
         ]),
       ]
       for (const sessionId of sessions) {
