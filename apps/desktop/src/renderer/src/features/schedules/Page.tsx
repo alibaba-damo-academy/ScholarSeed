@@ -2,12 +2,13 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   AlarmClock,
+  BookOpen,
   ChevronDown,
   Filter,
   History,
-  MessageCircle,
   Plus,
   Search,
+  SquarePen,
   Timer,
 } from 'lucide-react'
 import {
@@ -259,7 +260,12 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem className="h-auto" onSelect={() => create()}>
-                  <Plus aria-hidden="true" />
+                  <span
+                    aria-hidden="true"
+                    className="grid size-[var(--vds-space-8)] shrink-0 place-items-center rounded-[var(--vds-radius-3)] bg-[var(--vds-other-overlay-1)]"
+                  >
+                    <SquarePen />
+                  </span>
                   <span className="flex flex-col">
                     <span>{t('manualCreate')}</span>
                     <span className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
@@ -277,7 +283,12 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     })
                   }
                 >
-                  <MessageCircle aria-hidden="true" />
+                  <span
+                    aria-hidden="true"
+                    className="grid size-[var(--vds-space-8)] shrink-0 place-items-center rounded-[var(--vds-radius-3)] bg-[var(--vds-other-overlay-1)]"
+                  >
+                    <BookOpen />
+                  </span>
                   <span className="flex flex-col">
                     <span>{t('throughChat')}</span>
                     <span className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
