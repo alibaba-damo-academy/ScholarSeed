@@ -173,7 +173,7 @@ export function WorkbenchShell(): React.JSX.Element {
   const modulePanelVisible = state.modulePanelOpen && !panelBlocked
   const discoveryOverview =
     state.mainView === 'discovery' && state.activeTab === FIXED_TAB_BY_VIEW.discovery.id
-  const assistantAvailable = !discoveryOverview
+  const assistantAvailable = !discoveryOverview || state.aiPanel.open
   const assistantOpen = assistantAvailable && state.aiPanel.open
   const assistantExpanded = assistantOpen && state.aiPanel.cover
   const modulePanelWidthValue = modulePanelVisible

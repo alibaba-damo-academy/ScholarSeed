@@ -5530,6 +5530,35 @@ async function fixture(initialScene?: string, authorizeDiagnostics?: Parameters<
   }
 }
 
+test('discovery fulltext scenarios return readable attachments and recover from a timeout without duplicate records', async () => {
+  const runtime = await fixture()
+  try {
+    for (const scene of ['paper-fulltext-success', 'paper-fulltext-retry']) {
+      await runtime.request('/__preview/reset', scene, { pageId: 'page-discovery', scene })
+      const before = await runtime.request('/api/v1/literatures', scene)
+      const id = before.body.items[0].id
+      const route = `/api/v1/literatures/${id}/attachments/arxiv`
+      if (scene === 'paper-fulltext-retry') {
+        const failure = await runtime.request(route, scene, {})
+        assert.equal(failure.status, 504)
+        assert.equal(failure.body.detail.code, 'FULLTEXT_TIMEOUT')
+        assert.equal((await runtime.request(`/api/v1/literatures/${id}`, scene)).body.primary_attachment, null)
+      }
+      const success = await runtime.request(route, scene, {})
+      assert.equal(success.status, 200)
+      assert.equal(success.body.primary_attachment.availability, 'available')
+      assert.equal(success.body.attachment_count, 1)
+      assert.equal((await runtime.request(route, scene, {})).body.attachment_count, 1)
+      assert.equal((await runtime.request('/api/v1/literatures', scene)).body.total, before.body.total)
+      const content = await fetch(`${runtime.base}/api/v1/literatures/${id}/attachments/${success.body.primary_attachment.id}/content`, { headers: { referer: `${runtime.base}/?previewInstance=${scene}` } })
+      assert.equal(content.status, 200)
+      assert.match(content.headers.get('content-type') ?? '', /application\/pdf/)
+      assert.equal((await content.text()).slice(0, 5), '%PDF-')
+      assert.equal((await runtime.request(`/api/v1/literatures/${id}`, 'other')).status, 404)
+    }
+  } finally { runtime.close() }
+})
+
 test('diagnostic reads reject public or cross-instance access and do not create or record requests', async () => {
   const access = createPreviewDiagnosticAccess()
   const first = access.grant('first')
