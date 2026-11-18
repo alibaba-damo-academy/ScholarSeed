@@ -1088,6 +1088,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-message-center-content-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-message-center-list-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-message-center-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-message-revision-spacing` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-model-controls-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-model-menu-disabled-opacity` | `src/renderer/src/design/layout.css` · `:root` | single |
