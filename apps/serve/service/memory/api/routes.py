@@ -178,7 +178,9 @@ def register_memory_routes(
     synchronization = MemorySynchronization(sessions, events, memory, bindings, jobs.submit)
     if bind_sync is not None:
         bind_sync(synchronization.completed)
-    libraries = LibraryAdministration(service.store.path)
+    libraries = LibraryAdministration(
+        service.store.path, document_directory=service.store.document_directory
+    )
     router = APIRouter(prefix=MEMORY_API_PREFIX)
     admission = Depends(execution_admission(activities, ActivityDomain.IMPORT))
 

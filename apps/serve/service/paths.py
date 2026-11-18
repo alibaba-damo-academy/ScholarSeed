@@ -126,6 +126,7 @@ AUTH_FILE: Path = SCHOLARSEED_HOME / "auth.json"
 CREDENTIALS_FILE: Path = SCHOLARSEED_HOME / "credentials.json"
 USER_MEMORY_CONFIG_FILE: Path = SCHOLARSEED_HOME / "memory.yaml"
 USER_MEMORY_DIR: Path = SCHOLARSEED_HOME / "memory"
+PROJECT_MEMORY_RELATIVE = "memory"
 SERVICE_MEMORY_DATABASE: Path = SERVICE_DIR / "personalization.sqlite3"
 MEMORY_OVERVIEW_SUFFIX = ".overviews"
 
@@ -333,6 +334,7 @@ __all__ = [
     "CREDENTIALS_FILE",
     "USER_MEMORY_CONFIG_FILE",
     "USER_MEMORY_DIR",
+    "PROJECT_MEMORY_RELATIVE",
     "SERVICE_MEMORY_DATABASE",
     "SERVICE_MEMORY_OVERVIEWS",
     "memory_overview_directory",

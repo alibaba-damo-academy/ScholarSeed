@@ -5,14 +5,17 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from service.memory.persistence.artifacts import remove_documents
+from service.memory.persistence.artifacts import DocumentDirectory, remove_documents
 from service.memory.persistence.bindings import MEMORY_BINDINGS_TABLE, MEMORY_GLOBAL_BINDINGS_TABLE
 from service.persistence.project import reader, transaction
 
 
 class LibraryAdministration:
-    def __init__(self, database: Path) -> None:
+    def __init__(
+        self, database: Path, *, document_directory: DocumentDirectory | None = None
+    ) -> None:
         self.database = database
+        self.document_directory = document_directory
 
     @staticmethod
     def _busy(db, scope: tuple[str, str]) -> bool:
@@ -89,7 +92,15 @@ class LibraryAdministration:
             # Include the current revision: a failed overview transaction may have
             # published its derived file before the SQLite commit failed.
             revisions.append(revision - 1)
-            remove_documents(self.database, owner, namespace, revisions)
+            remove_documents(
+                self.database,
+                owner,
+                namespace,
+                revisions,
+                directory=(
+                    self.document_directory(owner, namespace) if self.document_directory else None
+                ),
+            )
             db.execute(
                 "DELETE FROM memory_batch_sources WHERE batch_id IN "
                 "(SELECT id FROM memory_batches WHERE owner=? AND namespace=?)",

@@ -174,7 +174,7 @@ from service.identity.service.policy import (
     enabled_for_mode,
     install_policy,
 )
-from service.identity.utils import owner_id_for
+from service.identity.utils import LOCAL_USER_ID, OWNERSHIP_AXIS_MACHINE, owner_id_for
 from service.inference.transport import InferenceProvider
 from service.invocation.api.routes import register_invocation_routes
 from service.invocation.service.runtime import InvocationService
@@ -234,6 +234,7 @@ from service.paths import (
     MODEL_CREDENTIALS_DB,
     PROJECT_CREATION_RECEIPT_FILENAME,
     PROJECT_DB_RELATIVE,
+    PROJECT_MEMORY_RELATIVE,
     RESOURCE_IMPORTS_DB,
     SCHOLARSEED_HOME,
     SERVE_SETTINGS_FILE,
@@ -245,6 +246,7 @@ from service.paths import (
     SERVICE_PROJECTS_FILE,
     SESSION_CATALOG_DB,
     SESSION_RUNTIME_DIR,
+    USER_MEMORY_DIR,
     coordination_root,
     texlive_cache_directory,
 )
@@ -293,6 +295,7 @@ from service.platform.domains import (
 from service.platform.excerpts import ExcerptSourceKind
 from service.platform.guardian import from_environment as native_guardian
 from service.platform.local import local_listener
+from service.platform.memory import MEMORY_GLOBAL_NAMESPACE, MEMORY_PROJECT_PREFIX
 from service.platform.notifications import ChangeHub
 from service.platform.reclamation import reclaim_coordination
 from service.platform.records import RecordOwner
@@ -3875,7 +3878,28 @@ def _compose_app(
         notifications=changes,
         runtime_descriptors=runtime_descriptors,
     )
-    memory_store = MemoryStore(SERVICE_MEMORY_DATABASE, initialize=False)
+
+    def memory_document_directory(owner: str, namespace: str) -> Path | None:
+        # Shared server deployments retain owner-scoped private projections.
+        # Desktop ownership is machine-wide, independent of the signed-in account.
+        if app.state.ownership_axis != OWNERSHIP_AXIS_MACHINE:
+            return None
+        if owner != LOCAL_USER_ID:
+            raise ValueError("memory_owner_invalid")
+        if namespace == MEMORY_GLOBAL_NAMESPACE:
+            return USER_MEMORY_DIR
+        if not namespace.startswith(MEMORY_PROJECT_PREFIX):
+            raise ValueError("memory_project_required")
+        project_id = authorize_memory_project(namespace.removeprefix(MEMORY_PROJECT_PREFIX), owner)
+        root = Path(content.resolve(project_id, ""))
+        destination = root / PROJECT_MEMORY_RELATIVE
+        if Path(content.resolve(project_id, PROJECT_MEMORY_RELATIVE)) != destination:
+            raise ValueError("memory_directory_redirected")
+        return destination
+
+    memory_store = MemoryStore(
+        SERVICE_MEMORY_DATABASE, initialize=False, document_directory=memory_document_directory
+    )
     memory_bindings = MemoryBindings(SERVICE_MEMORY_DATABASE)
     direct_model = InferenceProvider(app.state.model_service)
     memory_client = JSONModelClient(direct_model)

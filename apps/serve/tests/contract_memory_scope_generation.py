@@ -4,6 +4,7 @@ import asyncio
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from service.memory.api.routes import SessionMemoryJobs
@@ -88,7 +89,13 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.path = Path(temporary.name) / "memory.sqlite3"
-        self.store = MemoryStore(self.path)
+        self.home = self.path.parent / "home"
+        self.home.mkdir()
+        self.projects = {name: self.path.parent / name for name in ("A", "B")}
+        for root in self.projects.values():
+            root.mkdir()
+            (root / "sessions").mkdir()
+        self.store = MemoryStore(self.path, document_directory=self.document_directory)
         self.bindings = MemoryBindings(self.path)
         self.bindings.initialize()
         self.model = ScopedModel()
@@ -96,6 +103,17 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         self.owner = "researcher"
         self.a = "project-v3:A"
         self.b = "project-v3:B"
+
+    def document_directory(self, owner, namespace):
+        root = (
+            self.home
+            if namespace == "global"
+            else self.projects[namespace.removeprefix("project-v3:")]
+        )
+        return root / "memory"
+
+    def administration(self):
+        return LibraryAdministration(self.path, document_directory=self.document_directory)
 
     def snapshot(self, project):
         return {
@@ -151,7 +169,7 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         old = self.store.overview_document(self.owner, "global", 1)
         self.assertNotEqual(old["path"], current["path"])
         self.assertEqual(Path(current["path"]).read_text(), current["text"])
-        LibraryAdministration(self.path).clear(self.owner, self.a)
+        self.administration().clear(self.owner, self.a)
         self.assertTrue(Path(current["path"]).exists())
         await self.service.ingest(self.owner, self.a, self.snapshot("A"))
         self.assertEqual(self.store.revision(self.owner, "global"), global_rev)
@@ -171,13 +189,49 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         snapshot["id"] = "session_unscoped"
         await self.service.ingest(self.owner, "global", snapshot, maintenance_scopes=("global",))
         group = library_group(self.service, self.owner)
+        self.assertEqual(Path(group["path"]), self.home / "memory")
         self.assertEqual([file["name"] for file in group["files"]], ["MEMORY.md", "background.md"])
         self.assertEqual(group["entries"][0]["sessionIds"], ["unscoped"])
         for document in group["files"]:
             self.assertEqual(Path(document["path"]).read_text(), document["text"])
             self.assertNotIn("private baseline", document["text"])
-        LibraryAdministration(self.path).clear(self.owner, "global")
+        self.administration().clear(self.owner, "global")
         self.assertTrue(all(not Path(document["path"]).exists() for document in group["files"]))
+
+    async def test_project_documents_and_clear_are_scoped_to_project_root(self):
+        for name, namespace in (("A", self.a), ("B", self.b)):
+            await self.service.ingest(self.owner, namespace, self.snapshot(name))
+        groups = {
+            name: library_group(self.service, self.owner, SimpleNamespace(id=name, name=name))
+            for name in self.projects
+        }
+        for name, group in groups.items():
+            self.assertEqual(Path(group["path"]), self.projects[name] / "memory")
+            self.assertEqual(
+                [f["name"] for f in group["files"]], ["MEMORY.md", "research-focus.md"]
+            )
+            for document in group["files"]:
+                self.assertIn(name + "-private", Path(document["path"]).read_text())
+        note = self.projects["A"] / "memory" / "notes.md"
+        note.write_text("user-owned note")
+        self.administration().clear(self.owner, self.a)
+        self.assertEqual(note.read_text(), "user-owned note")
+        self.assertTrue((self.projects["A"] / "sessions").is_dir())
+        self.assertTrue(all(not Path(f["path"]).exists() for f in groups["A"]["files"]))
+        self.assertTrue(all(Path(f["path"]).exists() for f in groups["B"]["files"]))
+        with self.assertRaisesRegex(ValueError, "overview_revision_changed"):
+            self.store.detail_document(self.owner, self.a, 1, "stale read", "research-focus.md")
+
+    async def test_document_directory_symlink_cannot_redirect_publication(self):
+        target = self.path.parent / "outside"
+        target.mkdir()
+        (self.home / "memory").symlink_to(target, target_is_directory=True)
+        result = await self.service.ingest(
+            self.owner, "global", self.snapshot("unscoped"), maintenance_scopes=("global",)
+        )
+        self.assertFalse(result["overview_published"])
+        self.assertTrue(result["overview_error"])
+        self.assertEqual(list(target.iterdir()), [])
 
     def test_scope_partition_has_three_global_and_two_project_dimensions(self):
         records = [{"dimension": dimension, "source_ids": ["u1"]} for dimension in model.DIMENSIONS]
