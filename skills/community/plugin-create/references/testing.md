@@ -4,6 +4,8 @@
 
 Define expected results independently of the implementation: real inputs, decisive output values and locators, applicable actions and their failure conditions. Use different inputs when they can change the result. Include applicable invalid data, cancellation or unknown delivery; do not require irrelevant scenarios.
 
+Use authorized task samples when available. Otherwise, simulate data with the shapes, content lengths, and edge cases that matter in actual use. Before delivery, run the generated artifact with these inputs wherever the available environment supports it. For a display component, load the built entry with this data and inspect the rendered result. Check that the user can read the expected answer and follow the evidence locator when the task calls for it. Fix observed defects, rebuild, and rerun the affected checks. Record the inputs, observed results, and any checks the environment could not exercise. Record installed-workflow verification separately.
+
 Validate actual-shaped private-slot invocation payloads, including a malformed OpenUI input that must fail:
 
 ```sh

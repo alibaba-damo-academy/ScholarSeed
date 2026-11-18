@@ -3,7 +3,7 @@ name: plugin-create
 display_name_zh: 创建插件
 description: Create or revise a local ScholarSeed workflow plugin with editable source and an inspected installation ZIP. Use to build plugins, author fixed OpenUI layouts or custom OpenUI components, and revise existing workflows.
 description_zh: 创建或迭代书深本地工作流插件，交付可编辑源码和经检查的安装包。适用于新建插件、编写固定 OpenUI 布局或自定义 OpenUI 组件，以及修改已有工作流。
-version: "0.7.4"
+version: "0.7.5"
 ---
 
 # Create a ScholarSeed workflow plugin
@@ -90,6 +90,8 @@ Check the source structure, YAML, canonical ID and version, localized copy, refe
 
 Run included helpers against representative valid and invalid inputs; compare the outputs and errors with step 1. For components, validate actual-shaped requests according to the [testing guide](references/testing.md) and check custom slots with `component/preflight`; success does not reserve a slot.
 
+Before delivery, use realistic data to run as much of the generated artifact as the available environment and permissions allow. Check the result of the user's core task against the expected outcome from step 1. Fix any defects the checks reveal, rerun the affected checks, and report what ran and any remaining verification gaps. Follow the [testing guide](references/testing.md#before-packing) for preparing data and checking the rendered result.
+
 Before packing, trace each required user action through the generated Skill's actual bridge operation, component declaration and subsequent result handling. In particular, reject a workflow that calls `component/display` and then expects a user submission; use the supported request route and verify the edited values reach the next step.
 
 Use `component/preflight` to check whether a new slot is free before installation. For an installed plugin, use `component/catalog` to discover its registered slot; `occupied` from preflight means a slot is registered and does not by itself mean the installed component is unusable. Do not instruct the generated Skill to treat its own installed slot as a conflict.
@@ -106,7 +108,7 @@ After successful creation, include one copyable line in a plain-text code block 
 /document-compare Compare the two attached drafts and cite the passages that changed.
 ```
 
-The test case is for the user to try after installation and enablement. Do not run it as part of creation or report it as proof of activation or actual behavior.
+The copyable command is for use after installation and enablement. Report the checks you actually ran before delivery under step 8.1.
 
 ## Examples
 
