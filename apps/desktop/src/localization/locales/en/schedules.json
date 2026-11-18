@@ -1,4 +1,19 @@
 {
+  "enabled": "Enabled",
+  "noNextRun": "No upcoming run",
+  "notExecuted": "No execution is available yet. Edit the schedule or run it now.",
+  "resultsHint": "After the first run, view progress and results in Scheduled tasks → Execution history, or open a run from the project's conversation list.",
+  "expandDescription": "Expand task description",
+  "collapseDescription": "Collapse task description",
+  "failureReasons": {
+    "missed": "The scheduled time was missed. This run was not replayed.",
+    "interrupted": "This run was stopped. Existing content is retained.",
+    "session": "The execution conversation could not be created. Check the service and retry.",
+    "model": "The saved model is unavailable. Edit the task to select an available model.",
+    "turn": "The task could not be submitted. Check the model and service, then retry.",
+    "reference": "A referenced file or directory is unavailable. Check the task references and retry.",
+    "execution": "The run did not complete. Open its conversation for details if available; otherwise check the model and service before retrying."
+  },
   "confirmOperation": "Confirm",
   "groupActions": "Conversation actions for {{name}}",
   "archiveConversation": "Archive conversation",

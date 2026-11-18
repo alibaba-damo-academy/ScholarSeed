@@ -54,7 +54,11 @@ export function schedulesFeature(): FeatureModule {
               </GroupActions>
             ),
             open: snapshot.tasks.some((task) => task.id === group.id)
-              ? async () => (await openScheduleConversation(projectId, group.id)).session_id
+              ? async () => {
+                  const result = await openScheduleConversation(projectId, group.id)
+                  if (!result.session_id) throw new Error('schedule_run_session_unavailable')
+                  return result.session_id
+                }
               : undefined,
             renderDeleteDescription: (session) => (
               <ExecutionDeleteDescription name={session.title} />
