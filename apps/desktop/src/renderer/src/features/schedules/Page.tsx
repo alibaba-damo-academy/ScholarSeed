@@ -4,8 +4,7 @@ import {
   AlarmClock,
   ChevronDown,
   Filter,
-  LoaderCircle,
-  CirclePause,
+  History,
   MessageCircle,
   Plus,
   Search,
@@ -46,9 +45,10 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
+  useToast,
 } from '../../components/ui'
-import { IconFont } from '../../components/primitive/Iconfont'
 import { ScheduleMenu } from './Menu'
+import { Records } from './Records'
 import { selectedProject, useApp } from '../../store'
 import { interruptSession, type Project } from '../../api'
 import {
@@ -64,13 +64,9 @@ import { Suggestions } from './Suggestions'
 import {
   ALL_FILTER,
   RUN_STATUSES,
-  SECONDS_PER_MINUTE,
   filterRuns,
   historyTasks,
   newestTasks,
-  runActions,
-  runSeconds,
-  runStatus,
   type StatusFilter,
 } from './history'
 import { scheduleCadence, scheduleLabels } from './labels'
@@ -78,7 +74,6 @@ import {
   REFRESH_INTERVAL,
   newSchedule,
   type Schedule,
-  type ScheduledRun,
   type ScheduledTask,
   type ScheduleSnapshot,
 } from './model'
@@ -94,16 +89,6 @@ const CARD_DESCRIPTION =
   'text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
 const CARD_METADATA =
   'text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
-const METADATA_ICON = 'size-[var(--vds-icon-8)] shrink-0'
-const STATUS_COLOR = {
-  running: 'text-[var(--vds-text-tertiary)]',
-  failed: 'text-[var(--vds-error-text-primary)]',
-  interrupted: 'text-[var(--vds-warning-text-primary)]',
-}
-const STATUS_ICON = {
-  failed: 'a-line-status-error',
-  interrupted: 'a-line-status-warning',
-}
 
 export function SchedulesPage(): React.JSX.Element {
   const { state } = useApp()
@@ -122,6 +107,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
   const { t, i18n } = useTranslation('schedules')
   const labels = scheduleLabels(t)
   const { act } = useApp()
+  const { toast } = useToast()
   const [snapshot, setSnapshot] = useState<ScheduleSnapshot | null>(null)
   const [failed, setFailed] = useState(false)
   const [error, setError] = useState(false)
@@ -216,6 +202,11 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
   const openTask = (task: ScheduledTask): void => {
     void mutate(task.id, async () => {
       const conversation = await openScheduleConversation(projectId, task.id)
+      if (!conversation.session_id) {
+        edit(task)
+        toast({ title: t('notExecuted'), tone: 'info' })
+        return
+      }
       act.openWorkbenchView('resource', { preserveProject: true })
       act.openSession(conversation.session_id, undefined, 'task')
     })
@@ -229,33 +220,6 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
   const runs = filterRuns(snapshot?.runs ?? [], taskFilter, statusFilter)
   const filteringRuns = taskFilter !== ALL_FILTER || statusFilter !== ALL_FILTER
   const showTaskEmptyState = tab === 'tasks' && filtered.length === 0 && Boolean(snapshot || failed)
-  const runTime = (timestamp: number): string =>
-    new Intl.DateTimeFormat(i18n.language, {
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format(timestamp * 1000)
-  const completedRunTime = (run: ScheduledRun): string =>
-    new Intl.DateTimeFormat(i18n.language, {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format((run.finished_at ?? run.started_at) * 1000)
-  const completedRunDuration = (run: ScheduledRun): string | null => {
-    const seconds = runSeconds(run, 0)
-    if (seconds === null) return null
-    const duration =
-      seconds < SECONDS_PER_MINUTE
-        ? t('durationSeconds', { seconds })
-        : t('durationMinutes', {
-            minutes: Math.floor(seconds / SECONDS_PER_MINUTE),
-            seconds: seconds % SECONDS_PER_MINUTE,
-          })
-    return t('completedRunDuration', { duration })
-  }
   const openRun = (sessionId: string): void => {
     act.openWorkbenchView('resource', { preserveProject: true })
     act.openSession(sessionId, undefined, 'task')
@@ -565,92 +529,20 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                 viewportProps={{ role: 'region', 'aria-label': t('history'), tabIndex: 0 }}
               >
                 {runs.length ? (
-                  <ul>
-                    {runs.map((run) => {
-                      const task = snapshot?.tasks.find((task) => task.id === run.task_id)
-                      const actions = runActions(run, Boolean(task))
-                      const status = runStatus(run)
-                      return (
-                        <li
-                          key={run.id}
-                          data-testid="schedule-run-row"
-                          tabIndex={run.session_id ? 0 : undefined}
-                          className={`flex min-h-[calc(var(--vds-space-6)+var(--vds-space-7))] items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] ${run.session_id ? 'cursor-pointer hover:bg-[var(--vds-other-overlay-1)] focus-visible:bg-[var(--vds-other-overlay-1)]' : ''}`}
-                          onClick={() => {
-                            if (run.session_id) openRun(run.session_id)
-                          }}
-                          onKeyDown={(event) => {
-                            if (
-                              event.target === event.currentTarget &&
-                              run.session_id &&
-                              (event.key === 'Enter' || event.key === ' ')
-                            ) {
-                              event.preventDefault()
-                              openRun(run.session_id)
-                            }
-                          }}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className={`flex items-center justify-center ${METADATA_ICON}`}
-                          >
-                            {status === 'completed' ? (
-                              <span className="size-[calc(var(--vds-space-1)+var(--vds-space-half))] rounded-full bg-[var(--vds-success-bg-default)]" />
-                            ) : status === 'running' ? (
-                              <LoaderCircle className={`size-full ${STATUS_COLOR.running}`} />
-                            ) : (
-                              <IconFont
-                                type={STATUS_ICON[status]}
-                                className={`!text-[length:var(--vds-icon-8)] ${STATUS_COLOR[status]}`}
-                              />
-                            )}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <span className="sr-only">{labels.statuses[status]}</span>
-                            <strong className={`block break-words ${CARD_TITLE}`}>
-                              {runTime(run.started_at)} {run.name}
-                            </strong>
-                          </div>
-                          {status === 'completed' && (
-                            <span className="min-w-0 shrink-0 text-right text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)] tabular-nums">
-                              {completedRunTime(run)} {completedRunDuration(run)}
-                            </span>
-                          )}
-                          {actions.map((action) => (
-                            <Button
-                              key={action}
-                              variant={action === 'stopRun' ? 'danger' : 'tertiary'}
-                              size="sm"
-                              icon={
-                                action === 'retryRun' ? (
-                                  <IconFont type="line-operation-refresh" aria-hidden="true" />
-                                ) : (
-                                  <CirclePause aria-hidden="true" />
-                                )
-                              }
-                              disabled={
-                                busy !== null ||
-                                (action === 'retryRun' && Boolean(task && running(task)))
-                              }
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                if (action === 'retryRun') {
-                                  if (task) void execute(task)
-                                } else if (action === 'stopRun') {
-                                  void mutate(run.id, async () => {
-                                    const result = await interruptSession(run.session_id!)
-                                    if (!result.ok) throw new Error(result.error)
-                                  })
-                                }
-                              }}
-                            >
-                              {t(action)}
-                            </Button>
-                          ))}
-                        </li>
-                      )
-                    })}
-                  </ul>
+                  <Records
+                    runs={runs}
+                    tasks={snapshot?.tasks ?? []}
+                    busy={busy !== null}
+                    isTaskRunning={running}
+                    onOpen={openRun}
+                    onRetry={(task) => void execute(task)}
+                    onStop={(run) =>
+                      void mutate(run.id, async () => {
+                        const result = await interruptSession(run.session_id!)
+                        if (!result.ok) throw new Error(result.error)
+                      })
+                    }
+                  />
                 ) : (
                   <EmptyState
                     className="min-h-full !content-center"

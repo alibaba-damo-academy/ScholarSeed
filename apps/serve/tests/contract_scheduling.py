@@ -63,32 +63,32 @@ class ConversationContract(unittest.IsolatedAsyncioTestCase):
         sessions.open.assert_not_awaited()
         store.bind.assert_not_called()
 
-    async def test_concurrent_empty_opens_create_one_session_without_a_turn(self):
+    async def test_empty_or_unavailable_opens_never_create_a_session(self):
         store = Mock()
-        store.conversation.side_effect = [
-            {"runs": [], "initial_session_id": "old", "task": {"name": "Scheduled task"}},
-            {"runs": [], "initial_session_id": "empty"},
-        ]
-        store.content.project.return_value = SimpleNamespace(root="/project")
-        store.bind.return_value = "empty"
         sessions = SimpleNamespace(
-            open=AsyncMock(return_value=({"session_id": "empty"}, 200)),
+            open=AsyncMock(),
             rename=AsyncMock(),
-            status=Mock(
-                side_effect=[
-                    {"sessions": [{"session_id": "old", "archived": True}]},
-                    {"sessions": [{"session_id": "empty"}]},
-                ]
-            ),
+            status=Mock(return_value={"sessions": [{"session_id": "old", "archived": True}]}),
         )
         conversations = ScheduledConversations(store, sessions)
-        results = await asyncio.gather(
-            *[conversations.open("project", "task", "owner", "actor") for _ in range(2)]
-        )
-        self.assertEqual(results, ["empty", "empty"])
-        sessions.open.assert_awaited_once()
-        sessions.rename.assert_awaited_once()
-        store.bind.assert_called_once_with("project", "task", "owner", "empty", "old")
+        for runs in (
+            [],
+            [{"session_id": None}],
+            [{"session_id": "old"}],
+            [{"session_id": "deleted"}],
+        ):
+            store.conversation.return_value = {
+                "runs": runs,
+                "initial_session_id": "legacy",
+                "task": {"name": "Scheduled task"},
+            }
+            results = await asyncio.gather(
+                *[conversations.open("project", "task", "owner", "actor") for _ in range(2)]
+            )
+            self.assertEqual(results, [None, None])
+        sessions.open.assert_not_awaited()
+        sessions.rename.assert_not_awaited()
+        store.bind.assert_not_called()
 
 
 class SchedulingContract(unittest.TestCase):
@@ -134,21 +134,24 @@ class SchedulingContract(unittest.TestCase):
         self.assertEqual(len(history["runs"]), 2)
         self.assertEqual(len(self.store.groups("project", "owner")), 1)
 
-    def test_empty_conversation_anchor_is_idempotent(self):
+    def test_saved_plan_and_legacy_anchor_do_not_create_execution_entries(self):
         self.store.save("project", "task", "owner", "actor", self.schedule, None, True)
         self.assertIsNone(self.store.conversation("project", "task", "owner")["session_id"])
-        self.assertEqual(self.store.bind("project", "task", "owner", "empty"), "empty")
-        self.assertEqual(self.store.bind("project", "task", "owner", "duplicate"), "empty")
-        self.assertEqual(self.store.groups("project", "owner")[0]["sessionIds"], ["empty"])
-        self.assertEqual(
-            self.store.bind("project", "task", "owner", "replacement", "empty"), "replacement"
-        )
-        self.assertEqual(
-            self.store.bind("project", "task", "owner", "stale", "empty"), "replacement"
-        )
-        self.assertEqual(
-            self.store.conversation("project", "task", "owner")["initial_session_id"], "replacement"
-        )
+        with transaction(self.store.database("project")) as connection:
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS scheduled_conversations (task_id TEXT PRIMARY KEY, owner TEXT, session_id TEXT)"
+            )
+            connection.execute(
+                "INSERT INTO scheduled_conversations VALUES ('task','owner','legacy')"
+            )
+        self.assertEqual(self.store.groups("project", "owner"), [])
+        self.assertIsNone(self.store.conversation("project", "task", "owner")["session_id"])
+        self.assertEqual(self.store.list("project", "owner")["runs"], [])
+        with transaction(self.store.database("project")) as connection:
+            self.assertEqual(
+                connection.execute("SELECT session_id FROM scheduled_conversations").fetchone()[0],
+                "legacy",
+            )
 
     def test_extended_frequencies(self):
         after = datetime(2026, 11, 6, 1, 10, tzinfo=UTC).timestamp()
@@ -511,7 +514,11 @@ class ExecutionContract(unittest.IsolatedAsyncioTestCase):
             yield
 
         sessions.turn_admission = admission
-        turns = Mock(post=AsyncMock(return_value=({"ok": True, "turn_id": "turn"}, 202)))
+        turns = Mock(
+            post=AsyncMock(
+                return_value=({"ok": True, "turn_id": "turn", "status": "completed"}, 202)
+            )
+        )
         schedule = Schedule(
             name="Check", prompt="Reply once", time="09:00", timezone="Asia/Shanghai"
         )
@@ -531,36 +538,54 @@ class ExecutionContract(unittest.IsolatedAsyncioTestCase):
         )
         self.assertNotIn("assistant_context_revision", turns.post.call_args.args[1])
         self.assertTrue(turns.post.call_args.kwargs["prepared_activity"])
+        self.assertTrue(turns.post.call_args.args[1]["wait"])
+        sessions.status.assert_not_called()
         store.finish.assert_called_once_with("project", "run", RunState.COMPLETED, None)
-        for outcome, confirmed, expected in (
-            (None, True, RunState.INTERRUPTED),
-            (None, False, RunState.FAILED),
-            (None, None, RunState.FAILED),
-            ("interrupted", None, RunState.INTERRUPTED),
-            ("failed", True, RunState.FAILED),
-            ("completed", True, RunState.COMPLETED),
+        # Resource preparation can outlast the old polling window. Only this
+        # submitted turn's terminal result may finish the execution record.
+        started = asyncio.Event()
+        completed = asyncio.Event()
+
+        async def delayed_turn(*args, **kwargs):
+            started.set()
+            await completed.wait()
+            return {"status": "completed", "ok": True}, 202
+
+        store.finish.reset_mock()
+        turns.post.side_effect = delayed_turn
+        execution_task = asyncio.create_task(
+            ScheduledExecution(store, sessions, turns, Mock())(run)
+        )
+        await started.wait()
+        store.finish.assert_not_called()
+        sessions.status.assert_not_called()
+        completed.set()
+        await execution_task
+        store.finish.assert_called_once_with("project", "run", RunState.COMPLETED, None)
+        turns.post.side_effect = None
+        for outcome, expected in (
+            ("interrupted", RunState.INTERRUPTED),
+            ("failed", RunState.FAILED),
+            ("completed", RunState.COMPLETED),
         ):
-            with self.subTest(outcome=outcome, confirmed=confirmed):
+            with self.subTest(outcome=outcome):
                 store.finish.reset_mock()
-                sessions.status.side_effect = [
-                    {"sessions": [{"running": False, "interrupting": True}]},
-                    {
-                        "sessions": [
-                            {
-                                "running": False,
-                                "last_turn_status": outcome,
-                                "last_interrupt_succeeded": confirmed,
-                            }
-                        ]
-                    },
-                ]
+                turns.post.return_value = ({"status": outcome, "ok": outcome == "completed"}, 202)
                 with patch("service.chat.service.scheduling.asyncio.sleep", new=AsyncMock()):
                     await ScheduledExecution(store, sessions, turns, Mock())(run)
                 store.finish.assert_called_once_with(
                     "project",
                     "run",
                     expected,
-                    None if expected == RunState.COMPLETED else "schedule_execution_failed",
+                    (
+                        None
+                        if expected == RunState.COMPLETED
+                        else (
+                            "schedule_interrupted"
+                            if expected == RunState.INTERRUPTED
+                            else "schedule_execution_failed"
+                        )
+                    ),
                 )
 
     async def test_execution_applies_saved_model_references_and_context(self):
@@ -590,7 +615,7 @@ class ExecutionContract(unittest.IsolatedAsyncioTestCase):
             yield
 
         sessions.turn_admission = admission
-        turns = Mock(post=AsyncMock(return_value=({"ok": True}, 202)))
+        turns = Mock(post=AsyncMock(return_value=({"ok": True, "status": "completed"}, 202)))
         assistant = Mock()
         assistant.selection.return_value = SimpleNamespace(
             revision=0, project_policy="explicit_only", search_scope="web"
