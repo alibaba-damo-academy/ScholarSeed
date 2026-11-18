@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import scholarseedLogoMark from '../assets/logo.svg'
@@ -128,6 +129,52 @@ function renderMainSurface(
 export function WorkbenchShell(): React.JSX.Element {
   const { state, act, set } = useApp()
   const { t, i18n } = useTranslation('shell')
+  useEffect(() => {
+    // Keep the registration alive while navigation replaces individual activity rails.
+    const context = (
+      document as Document & {
+        modelContext?: {
+          registerTool: (
+            tool: {
+              name: string
+              description: string
+              inputSchema: { type: 'object'; properties: Record<string, never> }
+              execute: () => { content: Array<{ type: 'text'; text: string }> }
+            },
+            options: { signal: AbortSignal }
+          ) => void
+        }
+      }
+    ).modelContext
+    if (!context) return
+    const controller = new AbortController()
+    context.registerTool(
+      {
+        name: 'open_literature',
+        description: 'Open the literature view in the ScholarSeed workbench.',
+        inputSchema: { type: 'object', properties: {} },
+        execute: () => {
+          flushSync(() => act.openWorkbenchView('literature'))
+          return { content: [{ type: 'text', text: 'Opened the literature view.' }] }
+        },
+      },
+      { signal: controller.signal }
+    )
+    context.registerTool(
+      {
+        name: 'open_prompt_settings',
+        description:
+          'Open the AI prompts page in ScholarSeed settings without editing any prompts.',
+        inputSchema: { type: 'object', properties: {} },
+        execute: () => {
+          flushSync(() => act.openSettings('prompts'))
+          return { content: [{ type: 'text', text: 'Requested the AI prompts settings page.' }] }
+        },
+      },
+      { signal: controller.signal }
+    )
+    return () => controller.abort()
+  }, [act])
   useEffect(() => {
     const handleSearch = (event: KeyboardEvent) => {
       if (searchShortcut(event) !== 'project' || !hasProjectScope(state) || searchIsBlocked())
