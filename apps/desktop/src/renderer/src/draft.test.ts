@@ -40,6 +40,19 @@ test('incomplete templates cannot become ordinary drafts and reset clears templa
   assert.equal(draft.getTemplate(), null)
 })
 
+test('editing either side of a template preserves the inline field and updates the draft', () => {
+  const draft = createComposerDraftStore()
+  draft.setTemplate({ prefix: '研究：', suffix: '，附引用。', label: '方向', placeholder: '示例' })
+  const generation = draft.getTemplate()?.generation
+  draft.editTemplateText('suffix', '，附两条引用。')
+  assert.equal(draft.getSnapshot(), '研究：，附两条引用。')
+  draft.fillTemplate('土壤碳循环')
+  draft.editTemplateText('prefix', '请研究：')
+  assert.equal(draft.getSnapshot(), '请研究：土壤碳循环，附两条引用。')
+  assert.equal(draft.getTemplate()?.value, '土壤碳循环')
+  assert.equal(draft.getTemplate()?.generation, generation)
+})
+
 test('composer draft updates notify only draft subscribers', () => {
   const draft = createComposerDraftStore('seed')
   const snapshots: string[] = []

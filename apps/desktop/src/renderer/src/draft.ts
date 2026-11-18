@@ -108,6 +108,7 @@ export interface ComposerDraftStore {
   getTemplate: () => ComposerTemplate | null
   setTemplate: (template: Omit<ComposerTemplate, 'value' | 'generation'>) => void
   fillTemplate: (value: string) => void
+  editTemplateText: (part: 'prefix' | 'suffix', text: string) => void
   finishTemplate: () => void
 }
 
@@ -126,6 +127,12 @@ export function createComposerDraftStore(initialValue = ''): ComposerDraftStore 
     if (next === value) return
     value = next
     template = null
+    notify()
+  }
+  const updateTemplate = (part: 'prefix' | 'value' | 'suffix', text: string): void => {
+    if (!template || template[part] === text) return
+    template = { ...template, [part]: text }
+    value = template.prefix + template.value + template.suffix
     notify()
   }
 
@@ -147,12 +154,8 @@ export function createComposerDraftStore(initialValue = ''): ComposerDraftStore 
       value = next.prefix + next.suffix
       notify()
     },
-    fillTemplate: (next) => {
-      if (!template || template.value === next) return
-      template = { ...template, value: next }
-      value = template.prefix + next + template.suffix
-      notify()
-    },
+    fillTemplate: (next) => updateTemplate('value', next),
+    editTemplateText: updateTemplate,
     finishTemplate: () => {
       if (!template?.value.trim()) return
       template = null
