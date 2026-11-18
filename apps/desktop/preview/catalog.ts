@@ -2202,6 +2202,18 @@ const PAPER_SEARCH: PreviewScenario = {
   simulation: { schedules: 'empty', paperDiscovery: true, browser: { seed: 'empty', surface: { seed: 'empty', paperPdf: true } } },
 }
 
+const PAPER_FULLTEXT: PreviewScenario[] = [
+  ['paper-fulltext-success', 'paperFulltextSuccess', 'success'],
+  ['paper-fulltext-retry', 'paperFulltextRetry', 'fail-once'],
+].map(([id, titleKey, fulltext]) => ({
+  ...PAPER_DISCOVERY,
+  id,
+  title: zh[titleKey as 'paperFulltextSuccess' | 'paperFulltextRetry'],
+  titleKey: titleKey as 'paperFulltextSuccess' | 'paperFulltextRetry',
+  expectedKeys: ['paperFulltextExpected'],
+  simulation: { ...PAPER_DISCOVERY.simulation, literature: { seed: 'empty', read: 'normal', detail: 'normal', write: 'normal', fulltext: fulltext as 'success' | 'fail-once' } },
+}))
+
 const PRODUCT_PREVIEW_CATALOG: readonly PreviewPage[] = [
   ...PAGE_DEFINITIONS.map(([view, title, owner, source, availability]): PreviewPage => ({
     ...(view === 'projects' ? { navigation: 'hidden' as const } : {}),
@@ -2255,7 +2267,7 @@ const PRODUCT_PREVIEW_CATALOG: readonly PreviewPage[] = [
                     ]),
               ...(PRIMARY_BROWSE_SCENARIOS[view] ? [PRIMARY_BROWSE_SCENARIOS[view]!] : []),
               ...(view === 'literature' ? LITERATURE_SCENARIOS : []),
-              ...(view === 'discovery' ? [PAPER_DISCOVERY, { ...PAPER_DISCOVERY, id: 'paper-discovery-personalized', titleKey: 'paperPersonalized' as const, simulation: { ...PAPER_DISCOVERY.simulation, personalizedDiscovery: true as const } }, PAPER_SEARCH] : []),
+              ...(view === 'discovery' ? [PAPER_DISCOVERY, { ...PAPER_DISCOVERY, id: 'paper-discovery-personalized', titleKey: 'paperPersonalized' as const, simulation: { ...PAPER_DISCOVERY.simulation, personalizedDiscovery: true as const } }, ...PAPER_FULLTEXT, PAPER_SEARCH] : []),
               ...(view === 'resource'
                 ? [...PROJECT_ARCHIVE_SCENARIOS, ...PROJECT_LAYOUT_SCENARIOS, PROJECT_SEARCH_SCENARIO, SCHEDULE_ARCHIVED_RUNS]
                 : []),

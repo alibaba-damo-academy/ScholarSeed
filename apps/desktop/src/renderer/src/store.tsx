@@ -1669,7 +1669,11 @@ export interface Actions extends AssistantIngress {
   importLiteratureFiles: (source: ImportSourceKind) => Promise<void>
   /** 把资料库当前选中的文件标记为文献（PRD「资料库标记为文献」）。 */
   markResourceAsLiterature: () => Promise<void>
-  openLiteratureItem: (id: string, projectId: string) => Promise<boolean>
+  openLiteratureItem: (
+    id: string,
+    projectId: string,
+    options?: { assistantOpen?: boolean; detailView?: 'reading' }
+  ) => Promise<boolean>
   /** 标注全文获取状态。 */
   markLiteratureFulltext: (id: string, status: FulltextStatus) => Promise<void>
   /** 请求真实取回全文（本期后端 501，前端提示待实现）。 */
@@ -3706,6 +3710,7 @@ export function StoreProvider({
               tabs,
               activeTab,
             }
+            if (view === 'discovery') next.aiPanel = { ...next.aiPanel, open: false }
             return view === LITERATURE_SCOPE_KEY && next.homeSelectedProjectId === null
               ? restoreScopeConversation(next, LITERATURE_SCOPE_KEY, null)
               : next
@@ -6796,7 +6801,7 @@ export function StoreProvider({
         await actRef.current.reloadLiterature()
         actRef.current.noticeLiterature('ok', `已从资料库入库 ${result.added ?? 0} 条`)
       },
-      openLiteratureItem: async (id, projectId) => {
+      openLiteratureItem: async (id, projectId, options) => {
         const navigation = beginNavigation('literature-item')
         const sessionId = stateRef.current.activeSession
         try {
@@ -6807,7 +6812,7 @@ export function StoreProvider({
         }
         if (stateRef.current.activeSession !== sessionId) return false
         catalogue.scope(projectId)
-        catalogue.focus(id)
+        catalogue.focus(id, options?.detailView)
         setState(
           (current) =>
             current.activeSession !== sessionId
@@ -6817,6 +6822,10 @@ export function StoreProvider({
                   homeSelectedProjectId: projectId,
                   ...literatureNavigation(current.tabs, projectId),
                   workbenchReturnProjectId: null,
+                  aiPanel: {
+                    ...current.aiPanel,
+                    open: options?.assistantOpen ?? current.aiPanel.open,
+                  },
                   modulePanelOpen: true,
                   workbenchLayout: { ...current.workbenchLayout, open: true, taskTab: false },
                   recentLiterature: touchRecentLiterature(current.recentLiterature, {
