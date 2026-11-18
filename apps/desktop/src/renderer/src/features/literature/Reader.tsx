@@ -45,6 +45,8 @@ const MODULE =
   'flex flex-col gap-[var(--vds-space-3)] !border-0 !bg-transparent !p-0 !shadow-none scroll-mt-[var(--vds-space-4)]'
 const HEADING =
   'm-0 flex min-h-[var(--vds-space-8)] items-center gap-[var(--vds-space-2)] !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !leading-[var(--vds-lh-subhead)] !font-[var(--vds-fw-semibold)] !text-[var(--vds-text-primary)]'
+const CITATION_ACTION =
+  'pointer-events-none shrink-0 opacity-0 group-hover/citation:pointer-events-auto group-hover/citation:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/citation:pointer-events-auto group-has-[:focus-visible]/citation:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)] [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-[var(--vds-opacity-full)]'
 
 export function CitationCount({
   statistics,
@@ -202,7 +204,7 @@ export function Reader({
   onBack: () => void
   onOriginal: (url: string) => void
   onDiscuss: () => void
-  admissionReference: (paper: LiteratureSearchPaper) => React.ReactNode
+  admissionReference: (paper: LiteratureSearchPaper, iconOnly?: boolean) => React.ReactNode
   scroll: number
   onScroll: (position: number) => void
 }): React.JSX.Element {
@@ -527,8 +529,8 @@ export function Reader({
                             )}
                             <CitationCount statistics={reference.citations} />
                           </div>
-                          <div className="shrink-0 opacity-0 group-hover/citation:opacity-[var(--vds-opacity-full)] group-focus-within/citation:opacity-[var(--vds-opacity-full)] has-[[data-state=open]]:opacity-[var(--vds-opacity-full)] [@media(hover:none)]:opacity-[var(--vds-opacity-full)]">
-                            {admissionReference(metadata)}
+                          <div className={CITATION_ACTION}>
+                            {admissionReference(metadata, true)}
                           </div>
                         </li>
                       )
@@ -616,8 +618,10 @@ export function Reader({
                           }
                         />
                       </div>
-                      <div className="shrink-0 opacity-0 group-hover/citation:opacity-[var(--vds-opacity-full)] group-focus-within/citation:opacity-[var(--vds-opacity-full)] has-[[data-state=open]]:opacity-[var(--vds-opacity-full)] [@media(hover:none)]:opacity-[var(--vds-opacity-full)]">
-                        {item.curated ? admission(item.curated) : admissionReference(item.metadata)}
+                      <div className={CITATION_ACTION}>
+                        {item.curated
+                          ? admission(item.curated, true)
+                          : admissionReference(item.metadata, true)}
                       </div>
                     </div>
                   ))}
