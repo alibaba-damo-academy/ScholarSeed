@@ -684,7 +684,7 @@ export function Workspace({
   )
   const workspaceControls = (openFind?: () => void) => (
     <span className="contents">
-      {!floating && <TaskOverview>{conversationOverview}</TaskOverview>}
+      {!floating && state.activeSession && <TaskOverview>{conversationOverview}</TaskOverview>}
       {conversationFull && (
         <>
           {minimizeControl}

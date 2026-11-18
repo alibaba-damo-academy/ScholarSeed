@@ -1077,7 +1077,7 @@ export function AiPanel({
                   onClick={openFind}
                 />
               )}
-              {!inlineComposer && (
+              {!inlineComposer && (!embedded || state.activeSession) && (
                 <HeadAction
                   label={t('panel.new')}
                   data-testid="ai-new-session"
