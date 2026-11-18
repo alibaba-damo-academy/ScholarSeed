@@ -222,6 +222,7 @@ export function Joining({
           <Tooltip content={label ?? t('join.button')} portalled side="top">
             <DropdownMenuTrigger asChild>
               <IconButton
+                className={className}
                 label={label ?? t('join.button')}
                 title={undefined}
                 icon={icon}
