@@ -22,7 +22,6 @@ import {
   Switch,
   Tooltip,
 } from '../../components/ui'
-import { loadSessionStatus } from '../../api'
 import { OVERVIEW_CARD_CLASS, OverviewSection } from '../../components/business/SessionArtifacts'
 import { activeThread, useApp } from '../../store'
 import { deleteSchedule, loadScheduleConversation, loadScheduleGroups, saveSchedule } from './api'
@@ -30,7 +29,7 @@ import { useScheduleCreation, useScheduleExecution } from './Creation'
 import { ScheduleMenu } from './Menu'
 import { Editor } from './Editor'
 import { scheduleCadence, scheduleLabels } from './labels'
-import { replacementSession, runDate, runStatus } from './history'
+import { runDate, runStatus } from './history'
 import { Batches } from './Batches'
 import {
   REFRESH_INTERVAL,
@@ -57,19 +56,15 @@ function useConversation() {
   const project = state.projects.find((item) => item.path === projectPath)
   const projectId = project?.id
   const [revision, setRevision] = useState(0)
-  const creationTimes = useRef(new Map<string, number>())
   const [result, setResult] = useState<{
     sessionId: string
     id: string
-    initialSessionId: string | null
-    initialCreatedAt: number | null
     value: ScheduleConversation
   } | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     let disposed = false
     let sequence = 0
-    const controller = new AbortController()
     const refresh = async (): Promise<void> => {
       if (!projectId || !sessionId) return
       const current = ++sequence
@@ -78,23 +73,12 @@ function useConversation() {
         const group = groups.find((item) => item.sessionIds.includes(sessionId))
         const value = group ? await loadScheduleConversation(projectId, group.id) : null
         if (disposed || current !== sequence) return
-        const initialSessionId = value?.initial_session_id ?? null
-        if (initialSessionId && !creationTimes.current.has(initialSessionId)) {
-          const [initial] = await loadSessionStatus([initialSessionId], {}, controller.signal)
-          if (initial?.created_at !== undefined)
-            creationTimes.current.set(initialSessionId, initial.created_at)
-        }
-        if (disposed || current !== sequence) return
         setResult(
           group && value
             ? {
                 sessionId,
                 id: group.id,
                 value,
-                initialSessionId,
-                initialCreatedAt: initialSessionId
-                  ? (creationTimes.current.get(initialSessionId) ?? null)
-                  : null,
               }
             : null
         )
@@ -113,7 +97,6 @@ function useConversation() {
     window.addEventListener(SCHEDULE_CHANGED, changed)
     return () => {
       disposed = true
-      controller.abort()
       window.clearInterval(timer)
       window.removeEventListener(SCHEDULE_CHANGED, changed)
     }
@@ -134,17 +117,31 @@ function useConversation() {
   }
 }
 
-export function ScheduleConversationIcon(): React.JSX.Element | null {
-  const { result } = useConversation()
+export function ScheduleConversationIcon({
+  children,
+  overview = false,
+  requestOverviewOpen,
+}: {
+  children?: React.ReactNode
+  overview?: boolean
+  requestOverviewOpen?: (sessionId: string) => void
+}): React.JSX.Element {
+  const { result, sessionId } = useConversation()
   const { t } = useTranslation('schedules')
-  return result ? (
+  const resolved = Boolean(result)
+  useEffect(() => {
+    if (resolved && sessionId) requestOverviewOpen?.(sessionId)
+  }, [resolved, sessionId, requestOverviewOpen])
+  return result && !overview ? (
     <AlarmClock
       role="img"
       aria-label={t('title')}
       data-testid="schedule-conversation-icon"
       className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-text-secondary)]"
     />
-  ) : null
+  ) : (
+    <>{children}</>
+  )
 }
 
 export function ScheduleArchiveNotice({
@@ -228,12 +225,6 @@ function RunLabel({
 export function ScheduleRunSelector(): React.JSX.Element | null {
   const { result, sessionId, act } = useConversation()
   const { t } = useTranslation('schedules')
-  const replacement = result
-    ? replacementSession(result.value.runs, sessionId, result.initialSessionId)
-    : null
-  useEffect(() => {
-    if (replacement) act.openSession(replacement, undefined, 'task')
-  }, [replacement, act])
   if (!result) return null
   const runs = result.value.runs.filter((run) => !run.archived || run.session_id === sessionId)
   if (!runs.length) return null
@@ -280,6 +271,7 @@ export function ScheduleOverview(): React.JSX.Element | null {
   const runAndOpen = useScheduleExecution()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -290,7 +282,7 @@ export function ScheduleOverview(): React.JSX.Element | null {
     previousTask.current = result.id
     setEditing(false)
     setDeleting(false)
-    setMenuOpen(false)
+    setDescriptionExpanded(false)
     setError(false)
   }, [result?.id])
   if (!result || !project) return null
@@ -335,9 +327,9 @@ export function ScheduleOverview(): React.JSX.Element | null {
                   {task.name}
                 </span>
                 <ScheduleMenu
+                  onOpenChange={setMenuOpen}
                   busy={busy}
                   running={running}
-                  onOpenChange={setMenuOpen}
                   onHistory={() => showHistory(project.id, task)}
                   onRun={() => void mutate(() => runAndOpen(project.id, task))}
                   onEdit={() => setEditing(true)}
@@ -355,15 +347,22 @@ export function ScheduleOverview(): React.JSX.Element | null {
                   }
                 />
               </div>
-              <div
-                className={`${menuOpen ? 'grid' : 'hidden'} min-w-0 gap-[var(--vds-space-2)] group-hover/schedule-card:grid group-focus-within/schedule-card:grid`}
-              >
+              <div className="grid min-w-0 gap-[var(--vds-space-2)]">
                 <p
                   data-testid="schedule-overview-description"
-                  className={`${SECONDARY} m-0 line-clamp-2 min-w-0 whitespace-pre-wrap break-words !text-[var(--vds-text-tertiary)]`}
+                  className={`${SECONDARY} m-0 ${descriptionExpanded ? '' : 'line-clamp-3'} min-w-0 whitespace-pre-wrap break-words !text-[var(--vds-text-tertiary)]`}
                 >
                   {task.prompt}
                 </p>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="justify-self-start"
+                  aria-expanded={descriptionExpanded}
+                  onClick={() => setDescriptionExpanded((value) => !value)}
+                >
+                  {t(descriptionExpanded ? 'collapseDescription' : 'expandDescription')}
+                </Button>
                 <div
                   className={`${METADATA} flex flex-wrap items-center justify-between gap-x-[var(--vds-space-2)] gap-y-[var(--vds-space-1)]`}
                 >
