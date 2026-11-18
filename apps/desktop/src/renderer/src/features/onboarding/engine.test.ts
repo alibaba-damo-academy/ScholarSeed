@@ -317,6 +317,24 @@ test('onboarding preferences: only four boolean flags survive; reset preserves p
   assert.equal(sanitizeOnboarding({ ...value, seen: {} }).recentProjectId, 'p1')
 })
 
+test('discovery preference hint survives persistence without adding a replayable guide', () => {
+  const stored = JSON.parse(
+    JSON.stringify(
+      sanitizeOnboarding({
+        seen: { pdf: true },
+        discoveryPreferencesSeen: true,
+      })
+    )
+  )
+  assert.equal(sanitizeOnboarding(stored).discoveryPreferencesSeen, true)
+  assert.deepEqual(sanitizeOnboarding(stored).seen, { pdf: true })
+  assert(!onboardingEqual(stored, { seen: { pdf: true } }))
+  assert.equal(
+    sanitizeOnboarding({ discoveryPreferencesSeen: 'true' }).discoveryPreferencesSeen,
+    undefined
+  )
+})
+
 test('onboarding: a failed completion hook keeps the already viewed state', async () => {
   let notices = 0,
     cleaned = 0

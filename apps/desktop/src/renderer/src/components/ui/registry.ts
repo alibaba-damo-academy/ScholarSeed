@@ -530,9 +530,9 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
     avoid: '无限滚动场景不要放分页; 不要自己算省略号, 用 `getPaginationItems`',
   },
   Popover: {
-    exports: ['Popover', 'PopoverAnchor', 'PopoverContent', 'PopoverTrigger'],
+    exports: ['Popover', 'PopoverAnchor', 'PopoverArrow', 'PopoverContent', 'PopoverTrigger'],
     intents: ['浮层', '气泡面板', '轻量弹层', '筛选浮层', 'popover', 'floating panel'],
-    use: '点击唤起的非模态浮层，可放小表单与筛选项；position 可绑定跨文档锚点，autoFocus/trapFocus 复用公共焦点范围；dismissOnEscape/dismissOnOutsidePointerDown 默认开启，可显式关闭以常驻展示',
+    use: '点击唤起的非模态浮层，可放小表单与筛选项；PopoverContent arrow 显示跟随触发器及翻转位置的 PopoverArrow；position 可绑定跨文档锚点，autoFocus/trapFocus 复用公共焦点范围；dismissOnEscape/dismissOnOutsidePointerDown 默认开启，可显式关闭以常驻展示',
     replaces: ['div'],
     avoid: '需要模态与遮罩用 Dialog; 纯文字提示用 Tooltip; 菜单项列表用 DropdownMenu',
   },
