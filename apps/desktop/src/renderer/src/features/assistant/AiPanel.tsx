@@ -1074,6 +1074,7 @@ export function AiPanel({
                   })}
                   data-testid="conversation-find-open"
                   icon={<TextSearch />}
+                  aria-pressed={findOpen}
                   onClick={openFind}
                 />
               )}
