@@ -8146,7 +8146,7 @@ declare module 'i18next' {
         "runNavigationFailed": "执行已提交，暂时无法打开本次对话，请从执行记录查看。请勿重复提交。",
         "openTask": "打开",
         "runRequested": "已提交执行，可在执行记录中查看进度。",
-        "runImmediately": "立即运行",
+        "runImmediately": "运行",
         "taskUnavailable": "该定时任务已不存在，请到定时任务页面查看。",
         "creation": {
             "title": "配置论文推荐",
