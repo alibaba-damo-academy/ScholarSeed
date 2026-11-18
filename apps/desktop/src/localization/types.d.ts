@@ -4869,6 +4869,8 @@ declare module 'i18next' {
     "literature": {
         "discovery": {
             "reader": {
+                "navigation": "论文内容导航",
+                "overviewSummary": "概览与摘要",
                 "feedback": "本论文的推荐是否满意？",
                 "summaryTabs": "论文概览",
                 "coreOverview": "核心概览",
