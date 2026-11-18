@@ -32,20 +32,23 @@ from service.literature.service.interpretation import (
     INCOMPLETE_MARKER,
     PRESENTATION_GUIDANCE,
     SECTIONS,
-    TYPE_GUIDANCE,
     ReadingPlan,
     project_items,
 )
+from service.literature.service.utils import DYNAMIC_SECTION, map_reading_prose, reading_fences
 from service.platform.inference import ModelAttachment, ReasoningPolicy
 
-VERSION = "reading/joint-v19"
+VERSION = "reading/joint-v22"
 MAX_READING_PREAMBLE_CHARS = 1024
 # Allow a short prose preamble, but never skip an earlier protocol tag.
 READING_TEXT = re.compile(
     rf'\A[^<]{{0,{MAX_READING_PREAMBLE_CHARS}}}<reading paper_type="(method|benchmark|survey|theory)">\s*'
 )
 READING_END = "</reading>"
-SECTION_HEADER = re.compile(r"^## (problem|method|results|limitations|overview)[ \t]*\n", re.M)
+SECTION_HEADER = re.compile(
+    r"^## (problem|method|results|limitations|overview|s[1-9][0-9]*)(?:[ \t]+([^\n]+?))?[ \t]*\n",
+    re.M,
+)
 SOURCE_MARKER = re.compile(r"\[\[S[1-9][0-9]*\]\]")
 # Scan the entire malformed span, including nested openers or missing closers.
 # A line boundary bounds incomplete markers without consuming another section.
@@ -53,10 +56,12 @@ CITATION_MARKER = re.compile(r"\[\[(?:(?!\]\]|\n).)*(?:\]\]|(?=\n|$))|\]\]")
 
 
 def citation_issues(body: str, sources: dict) -> list[re.Match]:
+    fences = reading_fences(body)
     return [
         marker
         for marker in CITATION_MARKER.finditer(body)
-        if not SOURCE_MARKER.fullmatch(marker[0]) or marker[0][2:-2] not in sources
+        if not any(start <= marker.start() < end for start, end in fences)
+        and (not SOURCE_MARKER.fullmatch(marker[0]) or marker[0][2:-2] not in sources)
     ]
 
 
@@ -64,22 +69,18 @@ INSTRUCTIONS = """根据提供的论文原文及图像，用指定语言写一�
 <reading paper_type="method">
 ## overview
 <一句核心概览>
-## problem
-<研究背景与核心问题>
-## method
+## s1 <本节标题>
 <用短段落解释整体思想。**关键概念**及其含义>[[S12]]。
 
-<另一项机制与必要条件>[[S13]]。
-## results
+- **<机制一>**：<作用及必要条件>[[S13]]。
+- **<机制二>**：<作用及必要条件>[[S14]]。
+## s2 <本节标题>
 <主要发现、条件与比较对象>
-## limitations
-<作者讨论的局限，或说明文中未提供>
 </reading>
-paper_type依原文选择method/benchmark/survey/theory。先写overview，再按problem、method、results、limitations顺序写四章，五个固定标题全部保留，每章填实质正文，中文共800–1200字或英文约500词。先完成整个reading，再依次输出card、common_fields、source_map三个区块。
-方法先讲整体思想，再解释关键机制和必要公式；结果说明成立条件与比较对象；局限只依据作者明确讨论，不自行推测。缺失内容如实说明，不编造。
+paper_type依原文选择method/benchmark/survey/theory。先写overview，再输出正文；正文每章使用“## sN 标题”，N为从1开始的章节序号，标题使用指定语言。不额外输出规划或目录，中文共800–1200字或英文约500词。先完成整个reading，再依次输出card、common_fields、source_map三个区块。
+表格使用完整Markdown，在对应单元格内引用；示意图使用mermaid代码围栏，来源写在图外说明中，不写进代码。
 引用紧跟其直接支持的具体陈述，不把不同陈述的依据集中放在整段或列表末尾。引用[[SN]]使用原文SN标签；L1来源数组仍填写对应的整数N，通常选择1–3个直接来源，仅为补全必要条件或公式增加来源，不整节引用。公式优先引用解释其含义的原文；陈述具体公式或数值时，依据须覆盖符号定义或同一行条件、列标题，碎片不足则不写该具体断言。只用给出的编号，不自行编号表格单元格。保留原值、单位、条件、比较对象和LaTeX，不将相对增益写成绝对指标值。不输出引句、坐标或生成过程。
 每个引用独立写成[[S12]][[S13]]，只包含一个来源编号。图表名称属于正文，不属于引用标记。没有直接支持的来源时不补写具体断言。
-解读按reading_guidance中所选类型的章节职责组织。
 """
 
 
@@ -130,7 +131,6 @@ def compile_joint(source: ReadingInput) -> ReadingPlan:
             "title": source.title,
             "language": source.language,
             **reference,
-            "reading_guidance": TYPE_GUIDANCE,
             "original": re.sub(r"^#([1-9][0-9]*) ", r"S\1 ", source.content, flags=re.M),
             "images": {str(i.number): i.label for i in source.images},
         },
@@ -180,8 +180,11 @@ class JointStream:
         self.error: str | None = None
         self.preview: dict | None = None
         self.paper_type = ""
+        self.citation_diagnostics: list[dict] = []
 
-    def feed(self, text: str) -> dict | None:
+    def feed(self, text: str, *, clean_citations: bool = False) -> dict | None:
+        if clean_citations and self.error == "pdf_ai_reading_citations_invalid":
+            self.error = None
         self.output += text
         if self.summary is not None or self.error:
             return None
@@ -195,27 +198,45 @@ class JointStream:
         if not complete:
             # Never expose a half-arrived protocol tag, heading or citation.
             body = re.sub(r"<[^>]*$|\n#{1,2}[^\n]*$", "", body)
-        headers = list(SECTION_HEADER.finditer(body))
+        fences = reading_fences(body)
+        headers = [
+            header
+            for header in SECTION_HEADER.finditer(body)
+            if not any(start <= header.start() < end for start, end in fences)
+        ]
         items, overview = [], ""
         for position, header in enumerate(headers):
             end = headers[position + 1].start() if position + 1 < len(headers) else len(body)
-            text = body[header.end() : end].strip()
+            text = body[header.end() : end].lstrip()
             if header[1] == "overview":
-                overview = text
-            elif text:
-                items.append({"section": header[1], "text": text})
+                overview = text.strip()
+            elif text.strip():
+                items.append(
+                    {
+                        "section": header[1],
+                        "text": text.strip() if complete else text,
+                        **({"title": header[2].strip()} if header[2] else {}),
+                        **({"pending": position == len(headers) - 1} if not complete else {}),
+                    }
+                )
         value = {"items": items, "overview": overview, "paper_type": text_match[1]}
         visible = [
             {
                 **item,
-                "text": CITATION_MARKER.sub(
-                    lambda match: match[0] if SOURCE_MARKER.fullmatch(match[0]) else "",
-                    INCOMPLETE_MARKER.sub("", item["text"]),
+                "text": map_reading_prose(
+                    item["text"],
+                    lambda part: CITATION_MARKER.sub(
+                        lambda match: match[0] if SOURCE_MARKER.fullmatch(match[0]) else "",
+                        INCOMPLETE_MARKER.sub("", part),
+                    ),
                 ),
             }
             for item in items
         ]
         preview = project_items(visible, self.plan, fallback=False, streaming=True)[0]
+        for section in preview["sections"]:
+            for item in section["items"]:
+                item["source_warning"] = False
         preview["overview"] = {"text": overview, "evidence": []}
         preview["text"] = overview
         preview["paper_type"] = self.paper_type
@@ -224,13 +245,23 @@ class JointStream:
                 return None
             self.preview = preview
             return preview
-        if [header[1] for header in headers] not in (
-            ["overview", *SECTIONS],
-            [*SECTIONS, "overview"],
-        ):
+        keys = [header[1] for header in headers]
+        adaptive = any(DYNAMIC_SECTION.fullmatch(key) for key in keys)
+        valid_headers = (
+            (
+                len(keys) > 1
+                and keys[0] == "overview"
+                and len(set(keys)) == len(keys)
+                and all(DYNAMIC_SECTION.fullmatch(key) for key in keys[1:])
+                and all(header[2] and header[2].strip() for header in headers[1:])
+            )
+            if adaptive
+            else keys in (["overview", *SECTIONS], [*SECTIONS, "overview"])
+        )
+        if not valid_headers:
             self.error = "pdf_ai_interpretation_incomplete"
             return preview
-        if citation_issues(body, self.plan.sources):
+        if not clean_citations and citation_issues(body, self.plan.sources):
             self.error = "pdf_ai_reading_citations_invalid"
             return preview
         try:
@@ -238,17 +269,26 @@ class JointStream:
                 self.paper_type = value["paper_type"]
             if not isinstance(value, dict) or not isinstance(value.get("items"), list):
                 raise ComprehensionError("pdf_ai_interpretation_incomplete")
-            summary, rejected = project_items(value["items"], self.plan, fallback=False)
+            summary, rejected = project_items(
+                value["items"], self.plan, fallback=False, issues=self.citation_diagnostics
+            )
             if (
                 rejected
                 or summary["organization"] != "complete"
-                or any(
-                    item.get("source_warning")
-                    for section in summary["sections"]
-                    for item in section["items"]
+                or (
+                    not clean_citations
+                    and any(
+                        item.get("source_warning")
+                        for section in summary["sections"]
+                        for item in section["items"]
+                    )
                 )
             ):
                 raise ComprehensionError("pdf_ai_interpretation_incomplete")
+            if clean_citations:
+                for section in summary["sections"]:
+                    for item in section["items"]:
+                        item["source_warning"] = False
             overviewValue = value.get("overview")
             kind = value.get("paper_type")
             if (
@@ -263,10 +303,10 @@ class JointStream:
                 "text": overviewValue,
                 "overview": {"text": overviewValue, "evidence": []},
                 "paper_type": kind,
-                "contribution": groups["problem"][0],
-                "method": groups["method"][0],
-                "claims": groups["results"],
-                "limitations": groups["limitations"][0],
+                "contribution": groups.get("problem", [{"text": "", "evidence": []}])[0],
+                "method": groups.get("method", [{"text": "", "evidence": []}])[0],
+                "claims": groups.get("results", []),
+                "limitations": groups.get("limitations", [{"text": "", "evidence": []}])[0],
             }
             self.reading_output = json.dumps(value, ensure_ascii=False)
             return self.summary

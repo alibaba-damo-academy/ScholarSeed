@@ -418,6 +418,7 @@ def register_analysis_routes(
                         "metadata": {
                             **joint_metadata(prepared.reading),
                             **diagnostics([], complete=False),
+                            "citation_cleanup": joint_stream.citation_diagnostics,
                             "generated_at": datetime.now(timezone.utc).isoformat(),
                             "model_key": request.model_key,
                             "task_id": key[1],
@@ -642,6 +643,8 @@ def register_analysis_routes(
                     start_citation_repair(record.invocation_id)
                 if citation_repair_task is not None:
                     await citation_repair_task
+                if joint_stream.error == "pdf_ai_reading_citations_invalid":
+                    joint_stream.feed("", clean_citations=True)
                 if joint_result is None and joint_stream.summary is not None:
                     await publish_joint(record.invocation_id)
                 if joint_result is None:
@@ -864,7 +867,11 @@ def register_analysis_routes(
                                 organized.error_code or AnalysisErrorCode.GENERATION_FAILED.value
                             )
                         try:
-                            summary, rejected = validate_reading(organized.output_text, plan)
+                            citation_diagnostics: list[dict] = []
+                            summary, rejected = validate_reading(
+                                organized.output_text, plan, diagnostics=citation_diagnostics
+                            )
+                            attempt_detail["citation_diagnostics"] = citation_diagnostics
                             break
                         except ReadingValidationError as error:
                             attempt_detail["validation_errors"] = error.issues

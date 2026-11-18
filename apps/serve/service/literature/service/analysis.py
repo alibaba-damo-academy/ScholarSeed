@@ -40,7 +40,7 @@ from service.literature.service.structure import (
     source_structure,
     structure_context,
 )
-from service.literature.service.utils import translation_text
+from service.literature.service.utils import DYNAMIC_SECTION, translation_text
 from service.platform.citations import (
     LITERATURE_STORAGE,
     CitationDocument,
@@ -1034,10 +1034,14 @@ def validate_result(text: str, prepared: PreparedAnalysis) -> dict:
             raise AnalysisError(AnalysisErrorCode.INTERPRETATION_INCOMPLETE)
         result["modules"] = {key: result["modules"][key] for key in modules}
         for value in result["modules"].values():
-            if (
-                not isinstance(value.get("paper_type"), str)
-                or not isinstance(value.get("claims"), list)
-                or not value["claims"]
+            groups = value.get("sections")
+            adaptive = isinstance(groups, list) and any(
+                isinstance(group, dict)
+                and ("title" in group or DYNAMIC_SECTION.fullmatch(str(group.get("key", ""))))
+                for group in groups
+            )
+            if not isinstance(value.get("paper_type"), str) or (
+                not adaptive and (not isinstance(value.get("claims"), list) or not value["claims"])
             ):
                 logging.getLogger(__name__).warning(
                     "pdf_summary_schema_mismatch keys=%s field_types=%s",
@@ -1045,8 +1049,31 @@ def validate_result(text: str, prepared: PreparedAnalysis) -> dict:
                     {key: type(item).__name__ for key, item in value.items()},
                 )
                 raise AnalysisError(AnalysisErrorCode.SUMMARY_FIELDS_MISSING)
-            sections = [value.get(name) for name in ("contribution", "method", "limitations")]
-            sections += value["claims"]
+            if adaptive:
+                # Adaptive prose is owned by its sections, not the legacy four-field projection.
+                sections, keys = [], set()
+                if value.get("organization") != "complete":
+                    raise AnalysisError(AnalysisErrorCode.SUMMARY_STRUCTURE_INVALID)
+                for group in groups:
+                    if not isinstance(group, dict):
+                        raise AnalysisError(AnalysisErrorCode.SUMMARY_STRUCTURE_INVALID)
+                    key, title, items = group.get("key"), group.get("title"), group.get("items")
+                    if (
+                        not isinstance(key, str)
+                        or not DYNAMIC_SECTION.fullmatch(key)
+                        or key in keys
+                        or not isinstance(title, str)
+                        or not title.strip()
+                        or "\n" in title
+                        or not isinstance(items, list)
+                        or not items
+                    ):
+                        raise AnalysisError(AnalysisErrorCode.SUMMARY_STRUCTURE_INVALID)
+                    keys.add(key)
+                    sections.extend(items)
+            else:
+                sections = [value.get(name) for name in ("contribution", "method", "limitations")]
+                sections += value["claims"]
             for section in sections:
                 if (
                     not isinstance(section, dict)
@@ -1055,9 +1082,10 @@ def validate_result(text: str, prepared: PreparedAnalysis) -> dict:
                 ):
                     raise AnalysisError(AnalysisErrorCode.SUMMARY_STRUCTURE_INVALID)
                 verify_evidence(section, prepared.pages, source=prepared.reading)
-            for group in value.get("sections", []):
-                for section in group.get("items", []):
-                    verify_evidence(section, prepared.pages, source=prepared.reading)
+            if not adaptive:
+                for group in value.get("sections", []):
+                    for section in group.get("items", []):
+                        verify_evidence(section, prepared.pages, source=prepared.reading)
             if value.get("overview"):
                 verify_evidence(value["overview"], prepared.pages, source=prepared.reading)
             verify_evidence(value, prepared.pages, source=prepared.reading)
