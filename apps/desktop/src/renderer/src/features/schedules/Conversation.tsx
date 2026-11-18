@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
+  EllipsisText,
   Switch,
   Tooltip,
 } from '../../components/ui'
@@ -180,7 +181,6 @@ export function ScheduleOverview(): React.JSX.Element | null {
   const runAndOpen = useScheduleExecution()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [descriptionExpanded, setDescriptionExpanded] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -191,7 +191,6 @@ export function ScheduleOverview(): React.JSX.Element | null {
     previousTask.current = result.id
     setEditing(false)
     setDeleting(false)
-    setDescriptionExpanded(false)
     setError(false)
   }, [result?.id])
   if (!result || !project) return null
@@ -229,13 +228,17 @@ export function ScheduleOverview(): React.JSX.Element | null {
               data-menu-open={menuOpen}
             >
               <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
-                <span
+                <EllipsisText
                   tabIndex={0}
-                  title={task.name}
-                  className="min-w-0 flex-1 truncate text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
+                  tooltipPortalled
+                  tooltipSide="left"
+                  tooltipContentClassName="[overflow-wrap:anywhere]"
+                  wrapperClassName="flex-1"
+                  data-testid="schedule-overview-title"
+                  className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
                 >
                   {task.name}
-                </span>
+                </EllipsisText>
                 <ScheduleMenu
                   onOpenChange={setMenuOpen}
                   busy={busy}
@@ -262,22 +265,19 @@ export function ScheduleOverview(): React.JSX.Element | null {
                 className="grid min-w-0 grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] group-hover/schedule-card:grid-rows-[1fr] group-hover/schedule-card:opacity-100 group-focus-within/schedule-card:grid-rows-[1fr] group-focus-within/schedule-card:opacity-100 group-data-[menu-open=true]/schedule-card:grid-rows-[1fr] group-data-[menu-open=true]/schedule-card:opacity-100 motion-reduce:transition-none"
               >
                 <div className="min-h-0 overflow-hidden">
-                  <div className="grid min-w-0 gap-[var(--vds-space-2)] pt-[var(--vds-space-2)]">
-                    <p
+                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-[var(--vds-space-2)] pt-[var(--vds-space-2)]">
+                    <EllipsisText
+                      multiline
+                      tooltipPortalled
+                      tooltipSide="left"
+                      tooltipContentClassName="whitespace-pre-wrap [overflow-wrap:anywhere]"
+                      wrapperClassName="!w-full"
                       data-testid="schedule-overview-description"
-                      className={`${SECONDARY} m-0 ${descriptionExpanded ? '' : 'line-clamp-3'} min-w-0 whitespace-pre-wrap break-words !text-[var(--vds-text-tertiary)]`}
+                      tabIndex={0}
+                      className={`${SECONDARY} line-clamp-2 w-full whitespace-pre-wrap [overflow-wrap:anywhere] !text-[var(--vds-text-tertiary)]`}
                     >
                       {task.prompt}
-                    </p>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="justify-self-start"
-                      aria-expanded={descriptionExpanded}
-                      onClick={() => setDescriptionExpanded((value) => !value)}
-                    >
-                      {t(descriptionExpanded ? 'collapseDescription' : 'expandDescription')}
-                    </Button>
+                    </EllipsisText>
                     <div
                       className={`${METADATA} flex flex-wrap items-center justify-between gap-x-[var(--vds-space-2)] gap-y-[var(--vds-space-1)]`}
                     >

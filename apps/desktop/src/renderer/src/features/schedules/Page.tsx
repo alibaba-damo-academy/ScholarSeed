@@ -2,15 +2,15 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   AlarmClock,
-  BookOpen,
   ChevronDown,
   Filter,
   History,
+  PencilLine,
   Plus,
   Search,
-  SquarePen,
   Timer,
 } from 'lucide-react'
+import { IconFont } from '../../components/primitive/Iconfont'
 import {
   Alert,
   AlertDialog,
@@ -258,17 +258,25 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                   <ChevronDown aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent
+                align="end"
+                sideOffset="--vds-space-2"
+                className="!w-[var(--vds-schedule-create-menu-width)] max-w-[var(--vds-popover-available-width)] !min-w-0"
+              >
                 <DropdownMenuItem className="h-auto" onSelect={() => create()}>
                   <span
                     aria-hidden="true"
-                    className="grid size-[var(--vds-space-8)] shrink-0 place-items-center rounded-[var(--vds-radius-3)] bg-[var(--vds-other-overlay-1)]"
+                    className="grid size-[var(--vds-space-8)] shrink-0 place-items-center rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-raised)]"
                   >
-                    <SquarePen />
+                    <PencilLine
+                      size={16}
+                      strokeWidth={1.5}
+                      className="text-[var(--vds-icon-outline-default)]"
+                    />
                   </span>
-                  <span className="flex flex-col">
+                  <span className="flex min-w-0 flex-col text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-space-5)]">
                     <span>{t('manualCreate')}</span>
-                    <span className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
+                    <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
                       {t('manualCreateDescription')}
                     </span>
                   </span>
@@ -285,13 +293,16 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                 >
                   <span
                     aria-hidden="true"
-                    className="grid size-[var(--vds-space-8)] shrink-0 place-items-center rounded-[var(--vds-radius-3)] bg-[var(--vds-other-overlay-1)]"
+                    className="grid size-[var(--vds-space-8)] shrink-0 place-items-center rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-raised)]"
                   >
-                    <BookOpen />
+                    <IconFont
+                      type="icon-shushen"
+                      className="leading-none text-[var(--vds-icon-outline-default)]"
+                    />
                   </span>
-                  <span className="flex flex-col">
+                  <span className="flex min-w-0 flex-col text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-space-5)]">
                     <span>{t('throughChat')}</span>
-                    <span className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
+                    <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
                       {t('throughChatDescription')}
                     </span>
                   </span>

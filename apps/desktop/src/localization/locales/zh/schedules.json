@@ -3,8 +3,6 @@
   "noNextRun": "暂无下一次执行",
   "notExecuted": "尚无可查看的执行批次，可编辑计划或立即执行。",
   "resultsHint": "首次执行后，可在“定时任务 → 执行记录”查看进度和结果，也可从项目对话列表进入执行批次。",
-  "expandDescription": "展开任务描述",
-  "collapseDescription": "收起任务描述",
   "failureReasons": {
     "missed": "已错过计划执行时间，本次未补跑。",
     "interrupted": "本次执行已停止，已有内容保留。",

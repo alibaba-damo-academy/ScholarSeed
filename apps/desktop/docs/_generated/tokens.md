@@ -1368,6 +1368,8 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-retrieval-site-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-schedule-composer-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-schedule-create-menu-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
 | `--vds-schedule-task-filter-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-scroll-area-radius` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |

@@ -253,6 +253,7 @@
   --vds-reading-source-width: 340px;
   --vds-browser-find-width: 420px;
   --vds-popover-available-width: calc(100vw - var(--vds-space-6) * 2);
+  --vds-schedule-create-menu-width: 260px;
   --vds-reference-list-max-width: 460px;
   --vds-reference-list-max-height: 50vh;
   --vds-retrieval-site-width: 30%;
