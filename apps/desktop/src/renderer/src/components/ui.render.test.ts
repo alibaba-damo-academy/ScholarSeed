@@ -4567,6 +4567,32 @@ test('popover focuses content after positioning, restores on Escape and permits 
   })
 })
 
+test('popover arrow follows its trigger when the panel flips vertically', async () => {
+  await withFixture(async (page) => {
+    await page.setViewportSize({ width: 1000, height: 720 })
+    const trigger = page.getByTestId('focus-popover-trigger')
+    const content = page.getByTestId('focus-popover-content')
+    for (const [top, side] of [
+      [16, 'bottom'],
+      [660, 'top'],
+    ] as const) {
+      await trigger.evaluate(
+        (element, top) =>
+          Object.assign(element.style, { position: 'fixed', left: '250px', top: `${top}px` }),
+        top
+      )
+      await trigger.click()
+      const arrow = content.locator('[data-slot="popover-arrow"]')
+      await expect(arrow).toHaveAttribute('data-side', side)
+      const target = (await trigger.boundingBox())!
+      const tip = (await arrow.boundingBox())!
+      assert.ok(Math.abs(tip.x + tip.width / 2 - target.x - target.width / 2) < 1)
+      await page.keyboard.press('Escape')
+      await expect(content).toHaveCount(0)
+    }
+  })
+})
+
 test('controlled popover restores its trigger after early content focus', async () => {
   await withFixture(async (page) => {
     const trigger = page.getByTestId('controlled-popover-trigger')

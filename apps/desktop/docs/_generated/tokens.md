@@ -559,6 +559,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-caption` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-card-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-discovery-card-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-card-line` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-card-min` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-card-title` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -572,6 +573,8 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-eco-ink` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-energy-bg` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-energy-ink` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
+| `--vds-discovery-figure-ratio` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-discovery-figure-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-flow-min` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-focus-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-grid-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -596,6 +599,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-page-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-page-x` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-page-y` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-discovery-preferences-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-quantum-bg` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-quantum-ink` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-question-min` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -608,6 +612,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-robot-ink` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-rule-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-schedule-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-discovery-search-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-section-title` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-section-x` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-section-y` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -1187,6 +1192,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-pdf-translation-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-plan-list-max-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--vds-popover-arrow-size` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-popover-available-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-popover-width-md` | `src/renderer/src/design/theme.css` · `:root,
