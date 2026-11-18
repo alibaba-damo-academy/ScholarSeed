@@ -142,7 +142,9 @@ export function Batches({
         data-testid="schedule-overview-history"
       >
         <span>{t('history')}</span>
-        <span className="text-[var(--vds-text-tertiary)]">{componentText('overview.empty')}</span>
+        <span className="text-[var(--vds-text-placeholder)]">
+          {componentText('overview.empty')}
+        </span>
       </div>
     )
   }
