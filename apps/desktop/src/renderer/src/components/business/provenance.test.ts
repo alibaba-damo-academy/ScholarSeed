@@ -4,6 +4,30 @@ import { readingCitations } from './provenance.ts'
 
 const first = { page: 1, quote: 'Full evidence with its experimental condition.', fragment_id: 'a' }
 const second = { page: 2, quote: 'Continuation of the same evidence.', fragment_id: 'b' }
+test('table cells and diagram captions retain source positions without converting diagram code', () => {
+  const code = '```mermaid\nA[[S1]] --> B[Output]\n```'
+  const result = readingCitations(
+    {
+      text:
+        '| Setup | Result |\n| --- | --- |\n| A | 12[[S1]] |\n| B | 15[[S2]] |\n\n' +
+        code +
+        '\n\nProcess[[S2]].',
+      citations: [
+        { marker: 'S1', evidence: [first] },
+        { marker: 'S2', evidence: [second] },
+      ],
+    },
+    new Map()
+  )
+  assert.ok(result.text.includes('| A | 12 [1](scholarseed-cite:reading-1) |'))
+  assert.ok(result.text.includes('| B | 15 [2](scholarseed-cite:reading-2) |'))
+  assert.ok(result.text.includes(code))
+  assert.ok(result.text.includes('Process [2](scholarseed-cite:reading-2).'))
+  assert.deepEqual(
+    result.citations.map((citation) => citation.source),
+    [first, second]
+  )
+})
 test('selected source markers render only selected evidence and remain hidden in text-only views', () => {
   const item = {
     text: 'Selected finding.[[S7]]',

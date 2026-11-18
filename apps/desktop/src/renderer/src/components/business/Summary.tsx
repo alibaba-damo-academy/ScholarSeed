@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Markdown } from '../primitive/Markdown'
 import { CitationMarker } from '../primitive/Citation'
 import { readingCitations } from './provenance'
+import { readingBlocks } from './prose'
 import { Generation, GenerationDetails } from './Generation'
 import {
   Button,
@@ -58,7 +59,7 @@ const SECTION_TITLE_KEYS = {
   },
 } as const satisfies Record<
   (typeof PAPER_TYPES)[number] | 'default',
-  Record<ReadingSection['key'], string>
+  Record<'problem' | 'method' | 'results' | 'limitations', string>
 >
 const SECTION_HEADING_CLASS =
   '!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-subhead)] ![font-weight:var(--vds-fw-semibold)] !text-[var(--vds-text-primary)]'
@@ -169,21 +170,38 @@ export function Summary({
 }): React.JSX.Element {
   const { t } = useTranslation('literature')
   const evidenceNumbers = new Map<string, number>()
-  const content = (item: PdfAiContent & { path?: string }): React.JSX.Element => {
-    const { text, citations } = readingCitations(item, evidenceNumbers, showSources)
+  const content = (item: PdfAiContent & { path?: string }, body = false): React.JSX.Element => {
+    const blocks = body ? readingBlocks(item.text, item.pending) : [{ start: 0, text: item.text }]
     return (
-      <div className="min-w-0">
-        <Markdown
-          math
-          text={text}
-          renderCitation={(_range, _children, href) => {
-            const citation = citations.find((item) => item.href === href)
-            return citation ? (
-              <Evidence source={citation.source} index={citation.number} onSource={onSource} />
-            ) : null
-          }}
-          className={`${READING_TEXT_CLASS} ${/(?:^|\.)key_formulas(?:\[|$)/.test(item.path ?? '') ? FORMULA_CLASS : ''}`}
-        />
+      <div
+        className={
+          body
+            ? // Leave room for the table's existing copy control without covering a citation.
+              'min-w-0 [&_tbody_tr:last-child>td:last-child]:!pr-[calc(var(--vds-space-10)+var(--vds-space-2))]'
+            : 'min-w-0'
+        }
+      >
+        {blocks.map((block) => {
+          const { text, citations } = readingCitations(
+            { ...item, text: block.text },
+            evidenceNumbers,
+            showSources
+          )
+          return (
+            <Markdown
+              key={block.start}
+              math
+              text={text}
+              renderCitation={(_range, _children, href) => {
+                const citation = citations.find((item) => item.href === href)
+                return citation ? (
+                  <Evidence source={citation.source} index={citation.number} onSource={onSource} />
+                ) : null
+              }}
+              className={`${READING_TEXT_CLASS} ${/(?:^|\.)key_formulas(?:\[|$)/.test(item.path ?? '') ? FORMULA_CLASS : ''}`}
+            />
+          )
+        })}
         {item.origin === 'l1' && <p className="text-inherit">{t('summary.fromL1')}</p>}
         {showSources && item.source_warning && (
           <p className="text-inherit">{t('summary.sourceUnavailable')}</p>
@@ -253,9 +271,20 @@ export function Summary({
           data-testid={`reading-section-${section.key}`}
         >
           <Divider />
-          <SummarySection title={t(SECTION_TITLE_KEYS[paperType ?? 'default'][section.key])}>
+          <SummarySection
+            title={
+              section.title ||
+              (section.key in SECTION_TITLE_KEYS.default
+                ? t(
+                    SECTION_TITLE_KEYS[paperType ?? 'default'][
+                      section.key as keyof typeof SECTION_TITLE_KEYS.default
+                    ]
+                  )
+                : section.key)
+            }
+          >
             {section.items.map((item, index) => (
-              <div key={index}>{content(item)}</div>
+              <div key={index}>{content(item, true)}</div>
             ))}
           </SummarySection>
         </section>

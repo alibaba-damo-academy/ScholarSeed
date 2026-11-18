@@ -483,6 +483,7 @@ export interface ReadingEvidence {
 }
 export interface PdfAiContent {
   text: string
+  pending?: boolean
   uncertain?: boolean
   evidence?: ReadingEvidence[]
   source_warning?: boolean
@@ -490,7 +491,8 @@ export interface PdfAiContent {
   citations?: { marker: string; evidence: ReadingEvidence[] }[]
 }
 export interface ReadingSection {
-  key: 'problem' | 'method' | 'results' | 'limitations'
+  key: 'problem' | 'method' | 'results' | 'limitations' | `s${number}`
+  title?: string
   items: (PdfAiContent & { path?: string })[]
 }
 export interface ReadingSummary extends PdfAiContent {
