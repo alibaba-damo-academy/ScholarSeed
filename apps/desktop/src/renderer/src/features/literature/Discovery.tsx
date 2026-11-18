@@ -1,6 +1,6 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import {
-  Link2,
+  Link,
   ThumbsUp,
   ThumbsDown,
   BookmarkCheck,
@@ -27,7 +27,6 @@ import {
   useToast,
   Input,
   IconButton,
-  Tag,
   Popover,
   PopoverTrigger,
   PopoverContent,
@@ -51,6 +50,7 @@ import {
 import { writeClipboard } from '../../components/primitive/clipboard'
 import { Reader } from './Reader'
 import { Subjects } from './Subjects'
+import { Interests } from './Interests'
 import { DISCIPLINES, DISCIPLINE_GROUPS, filterHotPapers } from './disciplines'
 import { ScheduleCreationContext, WebNavigationContext } from '../../contracts/navigation'
 import { catalogue, useCatalogue } from './catalog'
@@ -289,7 +289,8 @@ export function Discovery(): React.JSX.Element {
         onJoined={() => setSaved((current) => [...current, metadata.paper_id])}
       />
     )
-  const admission = (item: CuratedPaper): React.JSX.Element => admissionMetadata(item.metadata)
+  const admission = (item: CuratedPaper, iconOnly = false): React.JSX.Element =>
+    admissionMetadata(item.metadata, iconOnly)
   const openOriginal = async (url: string): Promise<void> => {
     try {
       navigateWeb(url)
@@ -344,7 +345,7 @@ export function Discovery(): React.JSX.Element {
         size="md"
         label={t('discovery.prototype.copyLink')}
         title={undefined}
-        icon={<Link2 />}
+        icon={<Link />}
         onClick={() => {
           if (item.metadata.url)
             void writeClipboard(item.metadata.url)
@@ -393,6 +394,13 @@ export function Discovery(): React.JSX.Element {
           fulltextReady={fulltextReady.includes(paper.id)}
           fulltextError={fulltextError?.id === paper.id ? fulltextError.message : null}
           admission={admission}
+          copyAction={copyAction}
+          feedback={
+            <>
+              {paperActions(paper)}
+              {hideAction(paper)}
+            </>
+          }
           admissionReference={admissionMetadata}
           scroll={discovery.scroll}
           onScroll={(scroll) => catalogue.discovery({ scroll })}
@@ -543,43 +551,14 @@ export function Discovery(): React.JSX.Element {
               </div>
             </div>
             {mode === 'personal' && customInterests.length > 0 && (
-              <section
-                className="flex flex-wrap items-center gap-[var(--vds-space-2)]"
-                aria-label={t('discovery.feed.interests')}
-              >
-                {customInterests.length > 0 && (
-                  <div
-                    className="flex min-w-0 max-w-full flex-wrap gap-[var(--vds-space-2)]"
-                    role="group"
-                    aria-label={t('discovery.feed.interests')}
-                  >
-                    {customInterests.map((interest) => (
-                      <Tag
-                        key={interest.id}
-                        className="relative !inline-grid max-w-full grid-cols-[minmax(0,1fr)] !border-0 !rounded-[var(--vds-radius-4)] !bg-[var(--vds-bg-gray-default-transparent)] [--vds-tag-color:var(--vds-text-secondary)] [&>span]:w-full [&:hover>span]:!w-[calc(100%-var(--vds-space-4))] [&:focus-within>span]:!w-[calc(100%-var(--vds-space-4))] [&_button]:!absolute [&_button]:right-[var(--vds-space-2)] [&_button]:top-1/2 [&_button]:-translate-y-1/2 [&_button]:!m-0 [&_button]:!text-[var(--vds-tag-color)] [&_button]:!opacity-0 [&:hover_button]:!opacity-[var(--vds-opacity-full)] [&_button:focus-visible]:!opacity-[var(--vds-opacity-full)]"
-                        closeLabel={t('discovery.feed.removeInterest', {
-                          topic: interest.label[language],
-                        })}
-                        onClose={() => {
-                          setCustomInterests((current) =>
-                            current.filter((item) => item.id !== interest.id)
-                          )
-                        }}
-                      >
-                        {interest.label[language]}
-                      </Tag>
-                    ))}
-                  </div>
-                )}
-                <IconButton
-                  variant="ghost"
-                  size="sm"
-                  label={t('discovery.feed.customInterest')}
-                  icon={<Plus className={ICON} />}
-                  className="!bg-[var(--vds-bg-gray-default-transparent)]"
-                  onClick={openInterestDialog}
-                />
-              </section>
+              <Interests
+                items={customInterests}
+                language={language}
+                onRemove={(id) =>
+                  setCustomInterests((current) => current.filter((item) => item.id !== id))
+                }
+                onAdd={openInterestDialog}
+              />
             )}
             {!visible.length && (
               <div className="flex min-h-0 flex-1 items-center justify-center">
@@ -622,7 +601,10 @@ export function Discovery(): React.JSX.Element {
                 />
               </div>
             )}
-            <div className="flex flex-col gap-[var(--vds-space-4)]">
+            <div
+              data-testid="discovery-paper-grid"
+              className="grid grid-cols-1 gap-[var(--vds-space-4)] [@media(width>1600px)]:grid-cols-2"
+            >
               {visible.map((item) => {
                 const copy = item.reading[language]
                 return (
@@ -644,11 +626,11 @@ export function Discovery(): React.JSX.Element {
                     <div
                       aria-hidden="true"
                       data-testid="discovery-card-hover-mask"
-                      className="pointer-events-none absolute inset-0 z-[var(--vds-z-local-raised)] bg-[var(--vds-bg-white-hover-transparent)] opacity-0 group-hover/discovery-card:opacity-100"
+                      className="pointer-events-none absolute inset-0 z-[var(--vds-z-local-raised)] bg-[var(--vds-bg-white-hover-transparent)] opacity-0 group-hover/discovery-card:opacity-[var(--vds-opacity-full)]"
                     />
                     <div
                       data-testid="discovery-card-actions"
-                      className="pointer-events-none absolute right-[var(--vds-space-4)] top-[var(--vds-space-3)] z-[var(--vds-z-local-control)] flex gap-[var(--vds-space-1)] opacity-0 group-hover/discovery-card:pointer-events-auto group-hover/discovery-card:opacity-100 group-has-[:focus-visible]/discovery-card:pointer-events-auto group-has-[:focus-visible]/discovery-card:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-100"
+                      className="pointer-events-none absolute right-[var(--vds-space-4)] top-[var(--vds-space-3)] z-[var(--vds-z-local-control)] flex gap-[var(--vds-space-1)] opacity-0 group-hover/discovery-card:pointer-events-auto group-hover/discovery-card:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/discovery-card:pointer-events-auto group-has-[:focus-visible]/discovery-card:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)]"
                     >
                       {copyAction(item)}
                       {admissionMetadata(item.metadata, true)}
