@@ -21,7 +21,7 @@ from service.memory.domain.model import (
     string,
 )
 from service.memory.domain.utils import render_overview
-from service.memory.persistence.artifacts import publish_document
+from service.memory.persistence.artifacts import DocumentDirectory, publish_document
 from service.memory.persistence.bindings import MEMORY_JOBS_TABLE
 from service.memory.persistence.consolidation import (
     CONSOLIDATION_DDL,
@@ -60,10 +60,40 @@ class MemoryStore(ConsolidationStore, SchemaOwner):
 
     DDL = DDL
 
-    def __init__(self, path: Path, *, initialize: bool = True) -> None:
+    def __init__(
+        self,
+        path: Path,
+        *,
+        initialize: bool = True,
+        document_directory: DocumentDirectory | None = None,
+    ) -> None:
         self.path = Path(path)
+        self.document_directory = document_directory
         if initialize:
             self.ensure_schema(self.path)
+
+    def document_root(self, owner: str, namespace: str) -> Path | None:
+        return self.document_directory(owner, namespace) if self.document_directory else None
+
+    def detail_document(
+        self, owner: str, namespace: str, revision: int, text: str, filename: str
+    ) -> str:
+        """Serialize detail publication with scope clearing and overview updates."""
+        with transaction(self.path, immediate=True, private=True) as connection:
+            newest = connection.execute(
+                "SELECT MAX(revision) FROM memory_overviews WHERE owner=? AND namespace=?",
+                (owner, namespace),
+            ).fetchone()[0]
+            require(newest == revision, "overview_revision_changed")
+            return publish_document(
+                self.path,
+                owner,
+                namespace,
+                revision,
+                text,
+                filename=filename,
+                directory=self.document_root(owner, namespace),
+            )
 
     def scoped_extraction(self, owner, namespace, checkpoint):
         with reader(self.path) as db:
@@ -688,6 +718,7 @@ class MemoryStore(ConsolidationStore, SchemaOwner):
                 namespace,
                 revision,
                 render_overview(revision, items, namespace=namespace),
+                directory=self.document_root(owner, namespace),
             )
 
     def overview_generated(
@@ -750,7 +781,13 @@ class MemoryStore(ConsolidationStore, SchemaOwner):
             ).fetchone()[0]
             path = (
                 publish_document(
-                    self.path, owner, namespace, revision, text, latest=revision == newest
+                    self.path,
+                    owner,
+                    namespace,
+                    revision,
+                    text,
+                    latest=revision == newest,
+                    directory=self.document_root(owner, namespace) if revision == newest else None,
                 )
                 if items is not None
                 else ""

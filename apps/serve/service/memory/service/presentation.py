@@ -3,7 +3,6 @@
 from datetime import UTC, datetime
 from pathlib import Path
 
-from service.memory.persistence.artifacts import publish_document
 from service.platform.memory import MEMORY_GLOBAL_NAMESPACE, project_memory_namespace
 
 DIMENSION_FILES = {
@@ -73,9 +72,7 @@ def library_group(service, owner, project=None):
                 )
                 + "\n"
             )
-            path = publish_document(
-                service.store.path, owner, namespace, revision, text, filename=filename
-            )
+            path = service.store.detail_document(owner, namespace, revision, text, filename)
             documents.append(
                 {
                     "name": filename,

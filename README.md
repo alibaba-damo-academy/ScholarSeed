@@ -188,7 +188,9 @@ Memory uses the existing model connections in Settings, including the official m
 
 Settings → Memory controls reading and updating for each scope. Global memory covers personal background, collaboration style, and output requirements; project memory covers research focus and progress. Browse the real Markdown files, preview their contents, or clear one scope with confirmation. The conversation overview shows only files updated by that conversation.
 
-This iteration retains the existing `service/personalization.sqlite3` database and its adjacent `personalization.overviews/<scope-hash>/` Markdown projections under the configured data directory. Database consolidation and the final global/project file locations are deferred. **TODO:** define and implement reconciliation of local file edits and deletions; these generated projections are not yet an editable source of truth, and automatic regeneration does not preserve external edits.
+Desktop global memory is published to `<SCHOLARSEED_HOME>/memory/` (default `~/.scholarseed/memory/`): `MEMORY.md`, `background.md`, `collaboration.md`, and `expression.md`. Project memory is published to `<project root>/memory/`, alongside `sessions/`: `MEMORY.md`, `research-focus.md`, and `research-progress.md`. Dimension files appear when corresponding entries exist and the library is displayed. The directories are created on demand. Library clearing removes the generated memory files and leaves unrelated files intact.
+
+The existing `service/personalization.sqlite3` database is unchanged. Historical overview snapshots remain in its adjacent `personalization.overviews/` cache so reading an older session revision cannot overwrite current memory. Shared server deployments retain owner-scoped private projections. Existing cache files are not automatically migrated or deleted. **TODO:** define and implement reconciliation of local file edits and deletions; these generated projections are not yet an editable source of truth, and automatic regeneration does not preserve external edits.
 
 ## Integrations
 

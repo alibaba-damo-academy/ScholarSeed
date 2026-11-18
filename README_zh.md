@@ -228,7 +228,9 @@ Codex 桌面端同样支持 Skills、插件和 MCP（连接外部工具的协议
 
 在「设置 → 记忆」中分别控制两个范围的读取与更新。全局记忆包括个人背景、协作方式、内容与表达要求；项目记忆包括研究关注、安排与进展。可浏览实际 Markdown 文件、预览正文，并经确认清空单个范围。会话概览只展示该会话更新过的文件。
 
-本次保留配置数据目录下的 `service/personalization.sqlite3` 数据库及相邻 `personalization.overviews/<范围哈希>/` Markdown 投影目录。数据库整合和最终全局／项目文件位置暂缓。**TODO：**明确并实现本地文件修改与删除的协调机制；这些生成文件尚不是可编辑真源，自动重新生成目前不会保留外部修改。
+桌面端全局记忆写入 `<SCHOLARSEED_HOME>/memory/`（默认 `~/.scholarseed/memory/`）：`MEMORY.md`、`background.md`、`collaboration.md`、`expression.md`。项目记忆写入 `<项目根目录>/memory/`，与 `sessions/` 平级：`MEMORY.md`、`research-focus.md`、`research-progress.md`。维度文件在存在对应条目并展示记忆库时生成，目录按需创建。清空记忆库只删除生成的记忆文件，保留其他文件。
+
+现有 `service/personalization.sqlite3` 数据库保持不变。历史概览快照仍放在其相邻的 `personalization.overviews/` 缓存中，读取旧会话版本不会覆盖当前记忆。共享服务部署继续使用按所有者隔离的私有投影目录，不自动迁移或删除已有缓存文件。**TODO：**明确并实现本地文件修改与删除的协调机制；这些生成文件尚不是可编辑真源，自动重新生成目前不会保留外部修改。
 
 ## 安全与数据
 
