@@ -368,7 +368,7 @@ export function Discovery(): React.JSX.Element {
   return (
     <Page
       padding="none"
-      className="h-full @container !gap-0 [[data-theme=dark]_&]:bg-[var(--vds-bg-page)]"
+      className="h-full @container/discovery !gap-0 [[data-theme=dark]_&]:bg-[var(--vds-bg-page)]"
       data-testid="literature-discovery-page"
     >
       {paper ? (
@@ -417,7 +417,7 @@ export function Discovery(): React.JSX.Element {
           viewportClassName="min-h-0 flex-1"
           viewportRef={attachListViewport}
         >
-          <div className="mx-auto flex min-h-full w-full min-w-0 max-w-[var(--vds-discovery-width)] flex-col gap-[var(--vds-space-8)] px-[var(--vds-space-5)] pt-[var(--vds-space-8)] pb-[var(--vds-space-8)] @[900px]:px-[var(--vds-discovery-page-x)]">
+          <div className="mx-auto flex min-h-full w-full min-w-0 max-w-[var(--vds-discovery-width)] flex-col gap-[var(--vds-space-8)] px-[var(--vds-space-5)] pt-[var(--vds-space-8)] pb-[var(--vds-space-8)] @[900px]:px-[var(--vds-discovery-page-x)] discovery-wide:max-w-none discovery-wide:!px-[var(--vds-space-6)]">
             <header className="flex flex-wrap items-start gap-[var(--vds-space-3)]">
               <div className="grid min-w-0 grow gap-[var(--vds-space-2)]">
                 <h1 className="m-0 [font-family:var(--vds-font-serif)] text-[length:var(--vds-font-display-lv1)] leading-[var(--vds-control-height-md)] font-[var(--vds-fw-semibold)]">
@@ -593,7 +593,7 @@ export function Discovery(): React.JSX.Element {
             )}
             <div
               data-testid="discovery-paper-grid"
-              className="grid grid-cols-1 gap-[var(--vds-space-4)] [@media(width>1600px)]:grid-cols-2"
+              className="grid grid-cols-1 gap-[var(--vds-space-4)] discovery-wide:grid-cols-[repeat(2,minmax(var(--vds-discovery-wide-card-min-width),1fr))]"
             >
               {visible.map((item) => {
                 const copy = item.reading[language]
