@@ -11,14 +11,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  Badge,
-  BadgeDot,
   Button,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Switch,
   Tooltip,
 } from '../../components/ui'
@@ -28,22 +21,10 @@ import { deleteSchedule, loadScheduleConversation, loadScheduleGroups, saveSched
 import { useScheduleCreation, useScheduleExecution } from './Creation'
 import { ScheduleMenu } from './Menu'
 import { Editor } from './Editor'
-import { scheduleCadence, scheduleLabels } from './labels'
-import { runDate, runStatus } from './history'
+import { scheduleCadence } from './labels'
 import { Batches } from './Batches'
-import {
-  REFRESH_INTERVAL,
-  SCHEDULE_CHANGED,
-  type ScheduleConversation,
-  type ScheduledRun,
-} from './model'
+import { REFRESH_INTERVAL, SCHEDULE_CHANGED, type ScheduleConversation } from './model'
 
-const STATUS_TONES = {
-  running: 'brand',
-  completed: 'success',
-  failed: 'danger',
-  interrupted: 'neutral',
-} as const
 const SECONDARY =
   'text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]'
 const METADATA =
@@ -189,78 +170,6 @@ export function ScheduleConversationTitle({
         />
       )}
     </>
-  )
-}
-
-function RunLabel({
-  run,
-  latest = false,
-  compact = false,
-}: {
-  run: ScheduledRun
-  latest?: boolean
-  compact?: boolean
-}): React.JSX.Element {
-  const { t, i18n } = useTranslation('schedules')
-  const date = runDate(run.started_at, i18n.language)
-  const status = runStatus(run)
-  return (
-    <span className="inline-flex min-w-0 max-w-full items-center gap-[var(--vds-space-2)] whitespace-nowrap">
-      <span className="min-w-0 truncate" title={run.title || date}>
-        {run.title || date}
-      </span>
-      {latest && <span className={METADATA}>{t('latest')}</span>}
-      <Badge
-        size="sm"
-        tone={STATUS_TONES[status]}
-        className={compact ? 'gap-[var(--vds-space-1)] !bg-transparent !px-0' : undefined}
-      >
-        {compact && <BadgeDot tone="neutral" aria-hidden="true" />}
-        {scheduleLabels(t).statuses[status]}
-      </Badge>
-    </span>
-  )
-}
-
-export function ScheduleRunSelector(): React.JSX.Element | null {
-  const { result, sessionId, act } = useConversation()
-  const { t } = useTranslation('schedules')
-  if (!result) return null
-  const runs = result.value.runs.filter((run) => !run.archived || run.session_id === sessionId)
-  if (!runs.length) return null
-  const selected = runs.find((run) => run.session_id === sessionId)
-  if (!selected) return null
-  return (
-    <div
-      className="min-w-0 shrink [-webkit-app-region:no-drag]"
-      data-testid="schedule-run-selector"
-    >
-      <Select
-        size="sm"
-        value={selected.id}
-        onValueChange={(id) => {
-          const run = runs.find((item) => item.id === id)
-          if (run?.session_id) act.openSession(run.session_id, undefined, 'task')
-        }}
-        disabled={!runs.some((run) => run.session_id)}
-      >
-        <SelectTrigger
-          aria-label={t('selectRun')}
-          className="!min-w-0 !max-w-full [&]:!border-transparent [&]:!bg-transparent [&]:!text-[var(--vds-text-secondary)] [&]:enabled:hover:!border-transparent [&]:enabled:hover:!bg-[var(--vds-bg-white-hover)] [&]:data-[state=open]:!bg-[var(--vds-bg-white-hover)]"
-        >
-          <SelectValue>
-            <RunLabel run={selected} compact />
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent align="start" className="!w-max max-w-[var(--vds-popover-available-width)]">
-          {runs.map((run, index) => (
-            <SelectItem key={run.id} value={run.id} disabled={!run.session_id}>
-              <RunLabel run={run} latest={index === 0} />
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
   )
 }
 

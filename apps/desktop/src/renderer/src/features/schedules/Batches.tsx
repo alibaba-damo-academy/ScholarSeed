@@ -152,7 +152,7 @@ export function Batches({
         {(selecting ? visible : previewRuns(visible, sessionId, expanded)).map((run) => (
           <div
             key={run.id}
-            className="group/batch relative flex h-[var(--vds-task-overview-directory-height)] min-w-0 items-center rounded-[var(--vds-radius-2)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-within:bg-[var(--vds-bg-white-hover-transparent)]"
+            className="group/batch relative flex h-[var(--vds-task-overview-directory-height)] min-w-0 items-center rounded-[var(--vds-radius-2)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-within:bg-[var(--vds-bg-white-hover-transparent)] aria-[current=true]:bg-[var(--vds-brand-light-bg-default)]"
             aria-current={run.session_id === sessionId ? 'true' : undefined}
           >
             {selecting && (
