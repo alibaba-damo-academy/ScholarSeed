@@ -128,7 +128,11 @@ test('discovery reader keeps citations in supporting lists and discussion in the
       joining.getByTestId('literature-joined-icon').locator('.iconfont')
     ).toHaveAttribute('class', /line-operation-select/)
     await expect(page.getByRole('link', { name: 'arXiv：2611.09061' })).toBeVisible()
-    await expect(page.getByRole('button', { name: '书深解读', exact: true })).toHaveCount(0)
+    await expect(
+      page
+        .getByRole('navigation', { name: '论文内容导航', exact: true })
+        .getByRole('button', { name: '书深解读', exact: true })
+    ).toHaveCount(1)
     await expect(page.getByRole('tab', { name: '核心概览', exact: true })).toHaveAttribute(
       'aria-selected',
       'true'
@@ -245,9 +249,20 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     )
     await page.getByRole('button', { name: /^相似论文\s*4$/ }).click()
     await expect(page.getByLabel('引用 18 次')).not.toBeVisible()
+    const contents = page.getByRole('navigation', { name: '论文内容导航', exact: true })
+    await expect(contents.getByRole('button')).toHaveCount(4)
+    await contents.getByRole('button', { name: '相似论文', exact: true }).click()
+    await expect(page.getByLabel('引用 18 次')).toBeVisible()
+    await expect(contents.getByRole('button', { name: '相似论文', exact: true })).toHaveAttribute(
+      'aria-current',
+      'location'
+    )
     await page.getByRole('button', { name: '与书深对话', exact: true }).click()
     await expect(page.getByText('Discussion requested')).toBeVisible()
     await page.getByRole('button', { name: 'English', exact: true }).click()
+    await expect(
+      page.getByRole('navigation', { name: 'Paper contents', exact: true })
+    ).toBeVisible()
     await expect(page.getByRole('link', { name: 'arXiv:2611.09061' })).toBeVisible()
     await expect(page.getByRole('tab')).toHaveCount(2)
     await expect(page.getByRole('tab', { name: 'Original abstract', exact: true })).toHaveAttribute(
