@@ -692,7 +692,7 @@ export function Workspace({
   )
   const workspaceControls = (openFind?: () => void) => (
     <span className="contents">
-      {!floating && (
+      {!floating && state.activeSession && (
         <TaskOverview icon={conversationOverviewIcon} openForSessionId={overviewSessionId}>
           {conversationOverview}
         </TaskOverview>
