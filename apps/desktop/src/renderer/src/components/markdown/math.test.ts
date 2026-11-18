@@ -232,3 +232,19 @@ test('escaped dollars and code remain untouched', () => {
   assert.equal(code.type, 'code')
   if (code.type === 'code') assert.equal(code.value, '$20 $30')
 })
+
+test('reading block math promotes embedded double dollars but preserves inline and literal math', () => {
+  const source = 'Before $$x=1$$ after $y$ and `$$literal$$`.\n\n```text\n$$code$$\n```'
+  const html = renderToStaticMarkup(
+    createElement(ReactMarkdown, {
+      children: source,
+      remarkPlugins: [remarkBreaks, remarkAnswerMath],
+      rehypePlugins: [[rehypeAnswerMath, source, { blockMath: true }]],
+    })
+  )
+  assert.match(html, /<div data-conversation-formula="x=1"><\/div>/)
+  assert.match(html, /data-conversation-inline-formula="y"/)
+  assert.match(html, /<code>\$\$literal\$\$<\/code>/)
+  assert.match(html, /<pre><code class="language-text">\$\$code\$\$/)
+  assert.equal((html.match(/data-conversation-formula=/g) ?? []).length, 1)
+})
