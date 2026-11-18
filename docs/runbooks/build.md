@@ -58,7 +58,7 @@ install dependencies from the root and Desktop pnpm lockfiles; use `npm ci` or
 `yarn install` for compatible npm/Yarn installs, respectively. Worktree initialization
 also defaults to pnpm and shares the store, but not the entire `node_modules` directory.
 If a tool is missing or its version does not match, stop first. The [toolchain and
-authorized installation procedure](development.md#worktree-初始化与-pnpm-前提) explains
+authorized installation procedure](development.md#worktree-initialization-and-pnpm-prerequisites) explains
 how AI can install exact versions after user approval; initialization does not silently
 install global tools.
 All npm packaging commands prepare the Python archive and `.venv` build-time dependencies
@@ -134,7 +134,6 @@ The same-named nupkg archives from NuGet and GitHub have different digests and c
 interchanged as mirrors of the same digest. Tool preparation failure stops immediately;
 signing, the complete inventory check, and installer acceptance cannot be skipped.
 
-<a id="构建类型"></a>
 ## Build Types
 
 Local `pnpm ops cd` / `pnpm ops cd build local` (`type=dev`) allows uncommitted changes,
@@ -177,7 +176,6 @@ verification of the exact commit and installed package payload.
 `--candidate` explicitly to produce `preview-candidate` or `release-candidate`. A
 candidate runs the full functional self-check, but the uploader rejects it for release.
 
-<a id="mvp-v01-本地包限定"></a>
 ### MVP v0.1 Local Package Restrictions
 
 Before preparing an MVP local package or signed package, uploading through CI/CD, or
@@ -212,7 +210,6 @@ clean state, and initial/final source fingerprints. It does not implement the MV
 branch, remote parity, or integration-order checks above. These remain required
 prerequisites even though the source does not check them.
 
-<a id="平台"></a>
 ## Platforms
 
 | Platform | Arch | Release `arch_type` | Installer | Build environment |
@@ -228,10 +225,8 @@ the lookup key in `target.cjs` remains `win32-x86_64`.
 
 Cross-platform and cross-architecture builds are not supported.
 
-<a id="常用命令"></a>
 ## Common Commands
 
-<a id="统一开发入口"></a>
 ## Unified Development Entry Point
 
 | Command | Purpose | Signing/credentials |
@@ -256,7 +251,6 @@ Configure these variables as protected/masked secrets in GitLab/GitHub CI. The o
 repository commits only variable names, examples, and documentation—not certificates,
 profiles, private keys, or internal upload addresses.
 
-<a id="平台与参数示例"></a>
 ## Platform and Parameter Examples
 
 macOS dev:
@@ -332,7 +326,6 @@ rejected. `--build-number` must be 12 digits in `YYYYMMDDHHMM` format.
 builds also require `--team-id`, and signed Windows `preview`/`release` builds also
 require `--windows-publisher`.
 
-<a id="cicd-渠道与发布职责"></a>
 ### CI/CD Channels and Release Responsibilities
 
 Public source owns local build, package verification, channel behavior and artifact contracts.
@@ -346,7 +339,6 @@ platform, channel and real acceptance results. Routine development does not requ
 No hosted pipeline, signing, upload or release has been validated merely by checking a local command
 plan. Preserve existing native package and installed-product acceptance requirements below.
 
-<a id="构建结构"></a>
 ## Build Structure
 
 ```text
@@ -371,7 +363,6 @@ apps/desktop/out/renderer
 Electron Builder writes main/preload into `app.asar` and places renderer, backend,
 defaults, and `product.json` in the platform resources directory.
 
-<a id="electron-入口闭包与浏览器驱动-node"></a>
 ### Electron Entry Closure and Browser Driver Node
 
 [closure.cjs](../../apps/desktop/scripts/cd/closure.cjs) requires Electron entry points to
@@ -403,7 +394,6 @@ final signed installer, driver invocation, and real product acceptance are separ
 evidence; passing an unsigned check does not mean a release or all-platform acceptance
 has passed.
 
-<a id="第三方声明与对应源码"></a>
 ## Third-Party Notices and Corresponding Source
 
 The [notices](../../apps/desktop/resources/notices/README.md) published with the source
@@ -441,7 +431,6 @@ addresses or the moving `main` branch. After changing third-party source, distri
 must also provide the corresponding source with the actual modifications; an unmodified
 upstream archive is no longer sufficient.
 
-<a id="内置制品"></a>
 ## Bundled Artifacts
 
 | Artifact | Purpose |
@@ -600,7 +589,6 @@ pnpm ops pre install python
 npm --prefix apps/desktop run build
 ```
 
-<a id="python-发行依赖来源"></a>
 ## Python Distribution Dependency Sources
 
 Build tools use the exact versions declared by `.node-version`, Desktop's
@@ -666,7 +654,6 @@ acceptance.
 | Execution and paths | Argument arrays, system path separator | Argument arrays, `.exe`, CRLF, and drive paths |
 | Required verification | Native build, App package-check, real turn | Native build, isolated Velopack install, package-check, real turn |
 
-<a id="产品-skill-冻结与制品核验"></a>
 ### Product Skill Freezing and Artifact Verification
 
 Before changing product Skill source, prebundling, dependencies, pack, installation, or
@@ -699,7 +686,6 @@ mounted DMG; Windows verifies artifacts after a native Velopack install. Python 
 signature, and image checks do not replace standalone installed-state Skill verification
 or prove that a real product invocation succeeds.
 
-<a id="跨平台实现注意事项"></a>
 ## Cross-Platform Implementation Notes
 
 Changes involving paths, permissions, processes, file locks, archives, or executable
@@ -756,7 +742,6 @@ changing input methods, terminating host processes, weakening ACLs, extending cl
 deadlines, or ignoring cleanup failures. An independent native comparison does not
 replace the final result for the complete package.
 
-<a id="签名"></a>
 ## Signing
 
 The final macOS DMG uses the controlled `dmgbuild` entry point; a nonzero `ditto` exit
@@ -838,7 +823,6 @@ Do not apply an update if signing, path, or exit checks fail. Automatic rollback
 health-check failure and migration of old directories have been removed; macOS is
 unchanged.
 
-<a id="构建结果"></a>
 ## Build Results
 
 Each build target uses a fixed directory, `apps/desktop/release/<type>-<platform>-<arch>/`.
@@ -969,7 +953,6 @@ alias in Bundle metadata. npm/Python package names, commands, protocols, and int
 continue to use lowercase `scholarseed`; the interface display name remains controlled
 by `product.json`'s `product_name` and may display 「书深」.
 
-<a id="验证"></a>
 ## Verification
 
 The electron-builder `afterPack` intermediate check inspects only frozen inputs, file
@@ -1013,7 +996,6 @@ pnpm ops ci check docs workspace
 Final Windows acceptance must build the Velopack Setup EXE on a Windows x64 Runner, run
 the installer, and launch the installed real app to execute package-check.
 
-<a id="windows-组件缓存与验收续跑"></a>
 ## Windows Component Cache and Acceptance Reruns
 
 `pnpm ops cd build release --channel preview --component-cache <absolute-directory>`
@@ -1106,7 +1088,6 @@ and rerun the full build. Before a formal release, real-machine acceptance must 
 cover per-user install updates, delta, full fallback, different builds of the same
 version, runtime exit and full update, and signing/path rejection.
 
-<a id="ci-阶段耗时与缓存"></a>
 ### CI Stage Timing and Caches
 
 Packaging logs record stage start, end, status, and monotonic-clock seconds in `[stage]`
@@ -1231,7 +1212,6 @@ Windows Velopack acceptance does not start Go sessions or retirement for the old
 store/launcher. Clean only the installation directory and isolated HOME owned by this
 acceptance run; if uninstall fails, preserve the state and fail acceptance.
 
-<a id="启动诊断与存储维护资格"></a>
 ## Startup Diagnostics and Storage-Maintenance Eligibility
 
 Desktop continues to stream captured backend startup output to console/IPC in real time.
@@ -1259,7 +1239,6 @@ macOS does not generate this entry. The merged CI must still verify the formally
 package and complete install/update/uninstall results.
 
 
-<a id="安装失败诊断与留存"></a>
 ### Installer Failure Diagnostics and Retention
 
 Windows Velopack installer acceptance explicitly passes a separate `--log` path; use a
@@ -1303,7 +1282,6 @@ The real subprocess contract covers exit, timeout, log retention, redaction, tru
 and archive failure; this does not replace Windows signed-installer/product acceptance.
 
 
-<a id="windows-安装验收注册表预检查"></a>
 ### Windows Installer-Acceptance Registry Preflight
 
 Within the machine-level verification lock, installer acceptance runs
