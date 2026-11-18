@@ -1,32 +1,28 @@
-<a id="资料树浏览与版本能力投影"></a>
 # Resource Tree Browsing and Version Capability Projection
 
 Select the chapter for the current issue using the table below. Reading this page in its entirety is not required each time; applicable root and local AGENTS are still required. The source code link in the chapter locates the actual owner, and the affected owners are added when a cross-platform contract changes. For copy or association-import tasks, see also [Import knowledge](imports.md); reading, list capabilities, version writing, and background task final states are not the same operation. This page records the current source code and reasons for decision-making, and does not promise a fixed delay or completed hands-on acceptance.
 
-<a id="按任务读取"></a>
 ## Read by Task
 
 | Current Issues | Read Chapter First | Owners Involved |
 | --- | --- | --- |
-| Resource list loading, paging, refresh or slow request | [Version eligibility](#格式能力与版本准入规则), [Lazy activation](#项目惰性激活与批量版本发现) | Desktop resource projection, Serve Content/History |
-| Version status copy, resource tree and workbench prompts are inconsistent | [Version capability projection](#版本能力投影的展示边界) | Desktop resource status and workbench, Serve version observation |
-| File version count, size or retention policy settings | [Settings save boundary](#文件版本设置的保存与清理边界) | Desktop settings page, Serve retention policy |
-| Move, delete, disassociate or reference synchronization | [Resource lifecycle](#资料移动删除与当前引用同步) | Desktop life cycle and Store, Serve Content |
-| Save, version alias, delete confirmation or version comparison | [Auto-save](#项目工作区与自动保存边界), [Version management](#版本别名与确认式删除), [Compare identity](#版本对比的固定身份与格式呈现) | Desktop workbench, Serve VersionStore |
-| Review, revision commit, undo or restore | [Member final state](#审阅成员终态与批次投影), [Content fact and recovery point](#内容事实决定与恢复点), [Draft and undo](#审阅草稿修订提交与撤销边界) | Desktop review projection, Serve History/VersionStore |
-| Large file read, annotation changes or source identity | [Storage and read limit](#完整存储与交互式读取分别限额), [Source identity and annotation](#源文件身份与批注记录不可混同) | Serve Content/History/Version Object Storage |
-| Publish product, editable copy or Agent change attribution | [Publish and copy](#发布快照与可编辑产物副本), [Difference and attribute](#回合差分事实与-agent-归因) | Desktop workbench, Serve Delivery/History |
-| Office host, format capability or PDF reading record | [Office and Format Processors](#office-生命周期与格式处理器是两个维度), [PDF reading boundary](#pdf-阅读资源与业务状态) | Desktop Office/Processor, Serve Content/PDF |
-| Editor shortcut keys, rebinding or default behavior conflict | [Shortcut key boundary](#编辑器快捷键目录与用户覆盖) | Desktop command directory, editor adaptation and preference |
-| Markdown paper width, language prompts, source code search or reference jump | [Markdown reading and linking](#markdown-阅读与链接) | Desktop Markdown editor and saving reference analysis |
-| Automatic web search, local directory reference or excerpt import into the resource library | [Search evidence](#全网搜索的单次执行与阶段证据), [Current directory reference](#本轮本地目录引用不是资料库导入), [Answer excerpt](#回答摘录入库与来源保留) | Desktop resource interaction, Serve Context/Content, product Skill |
+| Resource list loading, paging, refresh or slow request | [Version eligibility](#format-capabilities-and-version-admission-rules), [Lazy activation](#project-lazy-activation-and-batch-version-discovery) | Desktop resource projection, Serve Content/History |
+| Version status copy, resource tree and workbench prompts are inconsistent | [Version capability projection](#display-boundary-for-version-capabilities) | Desktop resource status and workbench, Serve version observation |
+| File version count, size or retention policy settings | [Settings save boundary](#save-and-cleanup-boundaries-of-file-version-settings) | Desktop settings page, Serve retention policy |
+| Move, delete, disassociate or reference synchronization | [Resource lifecycle](#resource-movement-deletion-and-current-reference-synchronization) | Desktop life cycle and Store, Serve Content |
+| Save, version alias, delete confirmation or version comparison | [Auto-save](#project-workspace-and-auto-save-boundaries), [Version management](#version-alias-and-confirmed-deletion), [Compare identity](#fixed-identity-and-format-presentation-of-version-comparison) | Desktop workbench, Serve VersionStore |
+| Review, revision commit, undo or restore | [Member final state](#review-member-final-state-and-batch-projection), [Content fact and recovery point](#content-facts-decisions-and-recovery-points), [Draft and undo](#review-draft-revision-submission-and-withdrawal-boundaries) | Desktop review projection, Serve History/VersionStore |
+| Large file read, annotation changes or source identity | [Storage and read limit](#separate-limits-for-complete-storage-and-interactive-reading), [Source identity and annotation](#the-identity-of-the-source-file-and-the-annotation-record-cannot-be-confused) | Serve Content/History/Version Object Storage |
+| Publish product, editable copy or Agent change attribution | [Publish and copy](#publish-snapshots-and-editable-product-copies), [Difference and attribute](#round-differential-facts-and-agent-attribution) | Desktop workbench, Serve Delivery/History |
+| Office host, format capability or PDF reading record | [Office and Format Processors](#office-life-cycle-and-format-processor-are-two-dimensions), [PDF reading boundary](#pdf-reading-resources-and-business-status) | Desktop Office/Processor, Serve Content/PDF |
+| Editor shortcut keys, rebinding or default behavior conflict | [Shortcut key boundary](#editor-shortcut-key-directory-and-user-override) | Desktop command directory, editor adaptation and preference |
+| Markdown paper width, language prompts, source code search or reference jump | [Markdown reading and linking](#markdown-reading-and-linking) | Desktop Markdown editor and saving reference analysis |
+| Automatic web search, local directory reference or excerpt import into the resource library | [Search evidence](#single-execution-and-stage-evidence-for-web-search), [Current directory reference](#a-local-directory-reference-for-this-turn-is-not-a-resource-library-import), [Answer excerpt](#reply-excerpt-storage-and-source-retention) | Desktop resource interaction, Serve Context/Content, product Skill |
 
-Tasks may span rows; the table does not replace the security constraints, current gaps, and verification prerequisites in the chapter. Check after modification [Verify and update](#验证与更新), do not accept the existence of navigation or source code as a real product.
+Tasks may span rows; the table does not replace the security constraints, current gaps, and verification prerequisites in the chapter. Check after modification [Verify and update](#verify-and-update), do not accept the existence of navigation or source code as a real product.
 
-<a id="owner-与当前机制"></a>
 ## Owner and current mechanism
 
-<a id="项目根与关联根的授权边界"></a>
 ### Authorization boundaries between project root and associated root
 
 [The composition root](../../apps/serve/service/bootstrap.py) uniquely resolves the new project workspace root: the product `workspace_root` setting takes precedence over `SCHOLARSEED_DEFAULT_WORKSPACE`, and then takes the cwd or process cwd passed in by the caller. The launcher and Content must not independently infer the root path; the registry and actual root of an existing project cannot be re-guessed from the directory name. For path and database ownership, see [Persistence Boundary](../architecture/persistence.md).
@@ -37,12 +33,10 @@ Tasks may span rows; the table does not replace the security constraints, curren
 
 Real authorization acceptance must prove all three outcomes: an authorized root is writable, an unauthorized root is denied, and a new turn is denied after revocation. Negative examples must avoid temporary directories that may be allowed by the sandbox by default, and check the implicit allowed range of the actual version. Successful writing of `$TMPDIR` cannot be used to infer that explicit authorization has expired. True turn reports of historical versions are not proof that the current adapter, platform, or migration process has passed.
 
-<a id="资源名称与路径过长"></a>
 ### Overlong Resource Names and Paths
 
 [Content error classification](../../apps/serve/service/content/service/utils.py) only maps the actual file system `ENAMETOOLONG` and Windows corresponding path errors to `name_too_long`, and other I/O errors still retain the original classification; [Resources API](../../apps/serve/service/resources/api/routes.py) returns this business code 400. File and folder names have no universal character limit across file systems: Markdown's `.md` suffix and duplicate name suffix also occupy the real path length, and a failed operation must not leave a partial published artifact. The project **display name** also has a field length limit of [ProjectRegistry](../../apps/serve/service/content/service/port.py), and must not be mistaken for a resource filename limit. The regression entry is [Name Boundary Contract](../../apps/serve/tests/contract_folder_names.py); the Windows error-classification fixture does not replace real Windows file creation and error-message acceptance.
 
-<a id="资料移动删除与当前引用同步"></a>
 ### Resource Movement, Deletion, and Current Reference Synchronization
 
 [Lifecycle rules](../../apps/desktop/src/renderer/src/features/resources/lifecycle.ts) handles drag-and-drop target feedback and path subtree transformation; [Content assets](../../apps/serve/service/content/service/assets.py) finally checks the suffix, mount range and its own descendant target. Renaming or moving the associated data with the same root will affect the external source and cannot be confused with copy editing; canceling the association will deregister it and the external bytes will not be deleted. Local deletion uses a one-time trash token and the system trash, and the external source is not deleted; [Content completion receipt](../../apps/serve/service/content/service/port.py) registers the event after the verification target disappears, and the Electron receipt request keeps the original Chromium session. Physical operations, receipts, tabs, and reference updates are reported separately. You cannot pretend that the file operation did not occur or roll back silently due to subsequent synchronization failures.
@@ -51,7 +45,6 @@ Real authorization acceptance must prove all three outcomes: an authorized root 
 
 Check the lifecycle, Content contract and Workbench state consumer when modifying, and truly verify external source retention, same name avoidance, suffix, dirty page tags, concurrent references and partial failures; the current implementation fragment does not replace product acceptance.
 
-<a id="全网搜索的单次执行与阶段证据"></a>
 ### Single Execution and Stage Evidence for Web Search
 
 When changing automatic web search for the library, first look at [Execute Owner](../../apps/desktop/src/renderer/src/features/resources/driver.ts) and [Request and Projection Owner](../../apps/desktop/src/renderer/src/features/resources/search.ts). The search box first calls [Serve resource-search endpoint](../../apps/serve/service/resources/api/search.py), and the business service directly requests the official search API based on the current account and credentials. Valid `completed` or `empty` ends directly, zero Invocation; only enter `fallback` Invocation once if you are not logged in, the official is unavailable or the request fails, and is executed by native → browser. The official search API is no longer retried by the Agent. Choose Serve direct connection instead of Renderer external request to avoid exposing credentials or duplicating identity logic to the front end; choose resource-specific fallback instead of overwriting public automatic, and keep the dialog on the right and direct provider calls unchanged. The single execution here does not require the browser to merge the temporary context, nor can it be claimed that the real Runtime session life cycle has been accepted based solely on the number of front-end POSTs.
@@ -68,7 +61,6 @@ The search enablement is based on the execution requirements of this time, rathe
 
 The entrance to the directional projection contract is `node --experimental-transform-types --test apps/desktop/src/renderer/src/features/resources/driver.test.ts`. This test replaces fetch and provides SSE/artifact fixture, which only proves single request and projection assertion; real test acceptance still requires Desktop automatic search and Trace's invocation/session, and stage provider/status/artifact comparison. The implemented status of historical proposals, unit tests, or old screenshots cannot be used as a substitute for evidence of current product operation.
 
-<a id="本轮本地目录引用不是资料库导入"></a>
 ### A local directory reference for this turn is not a resource library import
 
 When the dialog refers to an external directory, first distinguish between the current round of input explicitly selected by the user and the database copy/association import. [Session registration Owner](../../apps/serve/service/chat/service/sessions.py)'s `register_local_paths` generates intra-session reference IDs for exact files or directories, does not copy directories, does not recursively authorize subfiles; directories are not frozen snapshots. Registration requires an absolute path, rejects the directory link root, and returns `kind` by true type. Just because the `/api/serve/sessions/{session_id}/file-references` route name does not mean that it can only handle normal files.
@@ -83,29 +75,24 @@ Directed deterministic entry: Implement `PYTHONPATH=../..:. python -m tests.cont
 
 [Git root identification](../../apps/serve/service/content/service/repository.py) only looks up for the nearest `.git` mark within the bounds of the authorized resource root or associated directory, does not run Git, and does not read the path pointed to by gitfile; the query cache for each request does not change across authorizations or file systems. Recognized files are projected as `git` by [version observation](../../apps/serve/service/resources/service/observe.py), version written by [History](../../apps/serve/service/resources/service/history.py) etc. Owner] are rejected as `git_version_disabled`; classification does not delete old history, nor prohibit ordinary content from being saved. Modifying this boundary requires separately verifying root/associated roots, damaged or missing Git tags, normal saves, version write rejection, and historical reads; old macOS import screenshots do not prove current Windows file system semantics. - [Version Observation Owner](../../apps/serve/service/resources/service/observe.py)'s `capability_states` deselects the path, uses `resource_entries` fixed-point observation files, batch reads persistent versions and manual access status, and does not recursively scan the entire library for each list capability query.   An empty path collection directly returns an empty projection; the result can still be calculated by Content when the caller lacks a Git root result.
 
-<a id="版本能力投影的展示边界"></a>
 ### Display Boundary for Version Capabilities
 
 Serve management states are projected by Desktop's [resource status mapping](../../apps/desktop/src/renderer/src/features/resources/state.ts) and [workbench mapping](../../apps/desktop/src/renderer/src/features/workbench/Dock.tsx). The localized copy distinguishes `migration_required` (set up version management), `ignored` and `unsupported` (not tracked by version management), `oversized` (over the configured limit), and `unavailable` (status could not be determined). Do not collapse these into a single “Version unavailable” message or imply that the file has been saved to version history. When changing the mapping, check the resource tree, workbench, and corresponding [behavior test](../../apps/desktop/src/renderer/src/features/workbench/office.test.ts); old screenshots or partial passes do not prove the current display or cross-platform behavior.
 
-<a id="文件版本设置的保存与清理边界"></a>
 ### Save and cleanup boundaries of file version settings
 
 [Desktop's settings page](../../apps/desktop/src/renderer/src/components/business/AccountPanel.tsx) saves the version count and maximum file size when the input loses focus. Pressing Enter first moves focus away from the input. Success, failure, and validation results appear in the global toast, and the user initiates any retry. The old notes' “debounced save on every input change” is not current behavior; a toast or UI readback also does not prove that old versions were cleaned up.
 
 [Serve sets the route](../../apps/serve/service/resources/api/settings.py) to only verify and persist the configuration for POST without preview token, and calls [`configure` of the retention policy Owner](../../apps/serve/service/resources/service/retention.py), without scanning or rewriting the project history. Explicit preview with token-carrying `apply` is another path that will re-verify and possibly clean up the history; subsequent execution of the new cap is not instantiated by the normal settings save. To modify this boundary, you should check [retain policy contract](../../apps/serve/tests/contract_resource_retention.py) and the real Desktop setting operation, observe the configuration readback and version history respectively, and do not use the old single screenshot. - [VersionStore](../../apps/serve/service/resources/persistence/version.py)'s `manual_admitted_states` accessed per project via the Resources service, queried within a transaction by SQLite parameter batch bounds. Multi-batch SQL does not mean reconnecting each file; when the database does not exist, an empty status is returned, and the `ensure`/connection overhead of the existing database cannot be regarded as non-existent.
 
-<a id="编辑器快捷键目录与用户覆盖"></a>
 ## Editor shortcut key directory and user override
 
 [shortcuts.ts](../../apps/desktop/src/renderer/src/shortcuts.ts) holds first-party command identity, default binding and matching; [preferences.ts](../../apps/desktop/src/preferences.ts) verifies user-level `shortcutOverrides`. If the key is missing, use the default, and the binding object replaces the default. `null` means disabled; restore the default and delete the key instead of writing back the current default value. Do not write user keys into the project file or create a separate editor constant directory.
 
 `resolveShortcut` is sorted by the activeScopes provided by the caller and does not discover the active DOM by itself or install listeners for all entrances; the editor and workbench adaptation still require actual wiring. The compilation, effective binding and command execution of `primary` on different platforms are verified separately. It cannot be inferred from the existence of the directory that the global key grabbing has been solved. Modify the command ownership of active editors, normal input, pop-up windows and Office iframes when clearing/rebinding to prevent old keys from accidentally falling into other scopes; pure matcher or preference serialization testing does not replace real focus/key acceptance.
 
-<a id="格式能力与版本准入规则"></a>
 ## Format Capabilities and Version Admission Rules
 
-<a id="显式打开与版本观察"></a>
 ### Explicitly open and version observation
 
 [Workbench open](../../apps/serve/service/workbench/api/routes.py) returns `versioning`, `can_version` is derived from the same capability projection; [Desktop loader](../../apps/desktop/src/renderer/src/features/workbench/api.ts) reuses this state after content succeeds, without guessing the version qualification by extension or making another first-screen capability request. Content bytes still go through independent binary channels, and the differences cannot be ignored after parallelizing the reads of two unbound generations for optimization. The current loader uses an open revision; this is not a single stable snapshot of open/content or conditional read proof.
@@ -122,15 +109,12 @@ The current [access policy](../../apps/serve/service/resources/domain/policy.py)
 
 The relevant basis is [Access Contract](../../apps/serve/tests/contract_resource_policy.py) and [Retention Setting Contract](../../apps/serve/tests/contract_resource_retention.py). When making changes, check active modes, missing/empty configurations, qualification projections, impact pre-checking, and existing history retention; source code mechanisms and historical UI screenshots do not replace the actual settings of the current code, independent readback, and scanning acceptance.
 
-<a id="版本历史入口与审阅入口"></a>
 ## Version history entrance and review entrance
 
-<a id="完整存储与交互式读取分别限额"></a>
 ### Separate limits for complete storage and interactive reading
 
 [History capture](../../apps/serve/service/resources/service/history.py) stably collects the source bytes through Content in the CAS private spool, and then publishes and verifies the expected object identity; [Content](../../apps/serve/service/content/service/port.py) holds the authorization path, ordinary file, size and stable read check, and does not hand over the physical project path to Resources for splicing by itself. [Platform stable reading](../../apps/serve/service/platform/storage.py) compares the complete identity before and after reading the same handle; then check that the path still points to the handle and its length. Windows Python 3.12's `fstat` has different semantics than path `stat` vs `st_ctime_ns`. The cross-API comparison skips this field, but still compares the device, file ID, size, and modification time; you cannot therefore suppress handle change checking. After checking [Storage contract](../../apps/serve/tests/contract_storage.py), Windows real Desktop still needs to be used for file opening, external changes and junction/reparse rejection, and macOS preview screenshots cannot be replaced. [CasStore](../../apps/serve/service/resources/persistence/objects.py) Small objects are fully buffered, large objects are released in chunks; verify incremental verification, materialize through temporary files, fsync and replacement. Full version storage, automatic admission settings, and inline reads of history previews/diffs are different limits, and the values ​​are only held by actual Owner constants and configurations. History.read rejects objects that exceed the inline limit before returning complete bytes, and cannot allow the Renderer to fill the arrayBuffer or fall back on unbounded reads to support large versions. These points are not acceptance of constant memory, lock duration, full HTTP streams, or cross-platform file security; performance optimization also requires checking the actual lock range, concurrency, source changes, insufficient space, corruption, and failed cleanup of large object releases.
 
-<a id="源文件身份与批注记录不可混同"></a>
 ### The identity of the source file and the annotation record cannot be confused.
 
 [source identity](../../apps/serve/service/resources/domain/version.py) explicitly only compares object/state/path/mode, not independent persistence annotations. Annotation records, anchor source_revision and file versions are not the same fact; new knowledge cannot automatically interpret additions, deletions and modifications of annotations as source file byte modifications, nor can it clean up historical lines or user comments because the old schema still has annotation fields. Current recovery and historical reading still retain the old annotation fields and compatible paths; the saved query of [pending.sync_working](../../apps/serve/service/resources/persistence/pending.py) still compares the annotation_object_id of head/version, so it cannot be asserted that the old annotation has exited in all new state decisions. This is the coverage boundary to be verified by the Owner. It does not prove that the user problem has been reproduced. It does not authorize modification of the database, modification of universal equality semantics, or product modification in knowledge governance. Changes must be accepted separately by source bytes, annotations are saved in real time, old history is retained, restored, and copies are exported explicitly. Documents cannot be used to claim that all isolation has been passed.
@@ -141,7 +125,6 @@ History availability is separated from whether the format supports history previ
 
 [The data-tree status projection](../../apps/desktop/src/renderer/src/features/resources/state.ts) finds the editing session for the exact project and path, then reports dirty state, pending review, and version exceptions. [The display layer](../../apps/desktop/src/renderer/src/features/resources/Indicators.tsx) shows a red dot, review entry point, and unavailable/drift warning; it no longer shows the historical “待存版本” (Pending save) or “已保存版本” (Saved) badges. Git-managed files may still show an edit-dirty indicator, but do not receive the product's version/review indicators. To adjust these states, first run the [projection contract](../../apps/desktop/src/renderer/src/features/resources/indicators.test.ts), then check hover behavior, warning actions, and project switching in the real data tree. Old screenshots do not prove the current behavior.
 
-<a id="版本别名与确认式删除"></a>
 ### Version alias and confirmed deletion
 
 [History service](../../apps/serve/service/resources/service/history.py)'s `update_alias` only modifies the display metadata, normalizes whitespace and verifies length and control characters; [VersionStore](../../apps/serve/service/resources/persistence/version.py) compares and saves idempotent receipts by `metadata_revision` within the transaction, and cannot overwrite version bytes, identities or sequence numbers. The actual projection should be re-read after a conflict, without relying on the client's last write to overwrite concurrent modifications.
@@ -150,7 +133,6 @@ Single version deletion first reads the blocking items and affected Delivery of 
 
 Restoring the historical version does not only restore the text: [Restore Owner](../../apps/serve/service/resources/service/recovery.py) uses the path of the source version as the present target, and checks the target path occupation and current revision during the preflight, preparation and execution phases; even if force is selected, the historical path occupied by another file cannot be overwritten. Replay must maintain the identity of the original file and not repeatedly append the version. Interrupted recovery must still continue from the persistent transaction. Success cannot be determined just by the editor displaying the old name. Directly look at [Restore Contract](../../apps/serve/tests/contract_resource_recovery.py). For real experiments, you need to read the disk, data tree, tags and history respectively, and test the new occupiers after pre-checking.
 
-<a id="版本对比的固定身份与格式呈现"></a>
 ### Fixed identity and format presentation of version comparison
 
 Document version qualifications are independent of round review qualifications. PDFs in the Workbench format registry retain reading, previewing, and versioning capabilities, but do not participate in round review baselines, closing snapshots, or new review candidates; the addition, modification, or deletion of PDFs should not block the review of other files. The Python environment (command entry, lock, receipt and venv) defined by `TASK_PYTHON_PARTS` in the project and session directories also does not participate in the review and does not affect the Python source files of ordinary users. Existing versions and frozen history are not overwritten, and missing old snapshots cannot be replaced with current files.
@@ -159,7 +141,6 @@ Document version qualifications are independent of round review qualifications. 
 
 [VersionDiff](../../apps/desktop/src/renderer/src/features/workbench/VersionDiff.tsx) reads two versions of the text concurrently, and the text is given to the read-only Diff; the current Office/Table is presented by switching the control to select a snapshot, instead of the draggable two columns displayed at the same time in the old proposal. Text Diff capabilities cannot be extrapolated to Office semantic differences, PDF pixel differences, or unknown binary comparisons, nor are new product features designed to undertake historical research. [OfficeSnapshot](../../apps/desktop/src/renderer/src/features/workbench/OfficeDocument.tsx) unregisters the explicit binding when uninstalling, and reuses the [native format host runtime](../../apps/desktop/src/renderer/src/features/workbench/office/runtime.tsx); the explicit binding does not obtain the ordinary workspace session, and the editable of the bind message is false. These named contacts do not prove full write path isolation or runtime acceptance; changes must check for content read failure, version switching, close release and non-editability, and do not use historical double-column screenshots to replace the current real results.
 
-<a id="office-生命周期与格式处理器是两个维度"></a>
 ## Office life cycle and format processor are two dimensions
 
 [viewer policy](../../apps/desktop/src/renderer/src/features/workbench/policy.ts) puts Office/Spreadsheet into the same exclusive group and declares that move, split and parallel comparison are not allowed; [host coordinates](../../apps/desktop/src/renderer/src/features/workbench/office/hosts.ts) to create a host only after the first demand; system fonts are not read when starting without a document. The created host is retained and reused after all documents are closed, the first demand is bound, and the rest are explicitly queued. The runtime merges the normal workspace and snapshot demand. It cannot just delete the extra iframe and declare that global access, dirty decision and cross-project replacement have been passed. The old “每Tab私有WASM/按文档字体” study has been superseded; currently [frame](../../apps/desktop/src/renderer/src/features/workbench/office/frame.ts) reads the default fonts and enumerable system fonts and injects them into preRun. The system font complete container first locates the candidates based on the summary, and then confirms the equality byte by byte and then removes duplication; all different contents are retained, and registration file name collisions will not be overwritten. The font-read diagnostic differentiates between read bytes and unique container bytes; does not skip directory entries by font family or size. The overall failure of permissions/enumerations is separate from the degradation of single fonts, and cannot be based on historical experiments that promise fixed startup delays, destruction on shutdown, or that real typesetting/memory acceptance has been completed.
@@ -172,10 +153,8 @@ When the Assistant panel changes the available viewport, [runtime](../../apps/de
 
 The format behavior is determined by [Content spreadsheet registry](../../apps/serve/service/content/service/spreadsheet.py) to register the processors of XLS, XLSX and CSV respectively, [Workbench](../../apps/serve/service/workbench/domain/model.py) to project the processor and capabilities; Desktop's [processor registry](../../apps/desktop/src/renderer/src/features/workbench/office/processors/registry.ts) select bind according to the protocol identity, missing or unknown identity is explicitly rejected, and suffix verification does not mean re-guessing the identity based on the suffix. Sharing a viewer/runtime does not authorize merging XLS/XLSX parsing or extrapolating editability from one format to another. Processor changes must separately verify inspection, preview, selection, loading and copy editing capabilities; runtime reuse and format isolation have their own evidence and cannot be replaced by a healthy screenshot or a single test of the same library.
 
-<a id="审阅成员终态与批次投影"></a>
 ## Review member final state and batch projection
 
-<a id="旧-docx-原生修订生成器已退出"></a>
 ### The old DOCX native revision generator has been retired
 
 The earlier independent Documents repository, user-level revision and native tracked changes solutions have been replaced by the project Resources/CAS/whole-file review. There is no preservation protocol for restoring the old service domain or verifying the hash first and then replacing it without protection for historical reasons. The old solution's independent engine host, CompatibilityReport and full document read-only classification are candidate designs and are not currently implemented mechanisms or universal read-only rules. When adding complex format editing capabilities, isolation, external links/active content, fidelity range, and round-trip acceptance should still be clearly defined; the ability to open the engine or ordinary byte Diff does not prove that complex typesetting, signatures, and unknown components are intact, nor can it be inferred from the old proposal that this capability has been accessed.
@@ -186,7 +165,6 @@ The current Workbench no longer holds the old `redline` generator, version histo
 
 Document Review belongs to Resources, not [Literature Review Workspace](review.md).
 
-<a id="内容事实决定与恢复点"></a>
 ### Content Facts, Decisions and Recovery Points
 
 base is the pre-Agent baseline, candidate is the post-Agent candidate, disk is the current stable read, and draft is the uncommitted memory content; external changes are not user revision decisions, and candidates are not accepted versions. [ReviewDraft](../../apps/desktop/src/renderer/src/features/resources/draft.ts) retains explicit actions and expected identities; cannot silently change actions, refresh expected revisions, and overwrite because disk and candidate are different.
@@ -203,7 +181,6 @@ After review submission, exit through the Store action `completeResourceReview`;
 
 [Batch contract](../../apps/serve/tests/contract_review_batches.py) has directed use cases for duplicate decisions, old applying projection recovery and subsequent file content protection; [Interface test](../../apps/desktop/src/renderer/src/features/resources/review.test.ts) checks member/batch button wiring. Actual acceptance also requires verification of API, UI exit, disk bytes and version number through real review submission; the success report of historical repair does not prove that the current code has completed the model round or cross-platform acceptance.
 
-<a id="审阅草稿修订提交与撤销边界"></a>
 ## Review draft, revision submission and withdrawal boundaries
 
 [ReviewDraftStore](../../apps/desktop/src/renderer/src/features/resources/draft.ts) Press project/batch/file to save temporary decisions and review, pending, candidate, and expected disk revision; the editing bytes are still held by the original workspace session, and no second set of editors or server-side variable draft libraries are added. When a member disappears, the review identity, or the candidate changes, hydrate discards the old selection; a pending revision of the same identity updates the selection. It is not proof of disk CAS or submission success, completion is still judged by the Serve receipt.
@@ -218,7 +195,7 @@ The left side of text comparison is base; the right side is selected as accept c
 
 [VersionStore](../../apps/serve/service/resources/persistence/version.py)'s `finalize_review` fixes the complete `SnapshotIdentity` before modification: text object, existence state, path, permission semantics, and annotation object. `base_version_id` is only a historical association, while `base_origin` retains the prior pending source. Rejection through `_cancel_pending` uses the exact `review.base` and verifies the identity before restoring it; it does not use the latest Version. Ordinary discard without review instead uses the latest Version and reprojects through `sync_working`. User input that has not been archived before modification must be protected, and rejecting a review must not be treated as ordinary discard. The old requirement to “avoid creating a new Version while keeping the user's existing changes pending” is not a current guarantee: `commit_restore` may conditionally seal the base when restoring a base that differs from the latest Version. External changes may also create a review backup, and preserving old history during migration may produce an ordinary pending state after recovery. Verify sealing and pending outcomes separately, and bring any differences from the old requirements to the Owner.
 
-`live_object_ids` uses the pending and batch members' base/candidate text and comments as strong references for garbage collection. Retention also preserves `base_version_id` while a review is open, so a baseline needed for review or dependency rejection is not collected prematurely. The [restore owner](../../apps/serve/service/resources/service/recovery.py) rechecks the target before resuming an apply: it continues only when the target records that the operation was applied, including partial or relocated states; other conflicts enter `NEEDS_ATTENTION`, with no blind overwrite. For migration that retains historical assets, see [Persistence Boundary](../architecture/persistence.md#旧审阅数据读取不等于恢复旧运行-owner). These branches do not establish full recovery or platform acceptance, and macOS/POSIX permission results cannot be extrapolated to Windows.
+`live_object_ids` uses the pending and batch members' base/candidate text and comments as strong references for garbage collection. Retention also preserves `base_version_id` while a review is open, so a baseline needed for review or dependency rejection is not collected prematurely. The [restore owner](../../apps/serve/service/resources/service/recovery.py) rechecks the target before resuming an apply: it continues only when the target records that the operation was applied, including partial or relocated states; other conflicts enter `NEEDS_ATTENTION`, with no blind overwrite. For migration that retains historical assets, see [Persistence Boundary](../architecture/persistence.md#reading-legacy-review-data-does-not-restore-the-legacy-runtime-owner). These branches do not establish full recovery or platform acceptance, and macOS/POSIX permission results cannot be extrapolated to Windows.
 
 [Turn admission](../../apps/serve/service/chat/service/turns.py) is decoupled from file review decisions: open, failed, or application review batches in the project do not block the same session, new session, queue sending, or failed resending; the presence of unsaved content in the review editor does not become a conversation admission condition. Send does not query review status and does not automatically accept, reject, or clear old reviews. Explicit review decisions are still handled by the Resources Owner; pre-round baseline collection, file revision conflicts, and recovery verification are retained, and errors are still clearly reported when real resource operations fail. Continuous Agent modifications follow the original review baseline and update the candidate, and the candidate to be reviewed is not considered an accepted version. See [draft.test.ts](../../apps/desktop/src/renderer/src/features/resources/draft.test.ts) for related draft-only tests; they do not verify actual Office serialization, submit CAS, undo disk operations, or actual next-round admissions.
 
@@ -241,7 +218,6 @@ The following is the pending acceptance of the old signature. Whether it has bee
 
 PASS53 for old partial evidence only delivers fixtures deterministically, 11pass only pure draft, 1pass only navigation source code wiring; neither closes the above pending nor proves full recovery, office or model acceptance.
 
-<a id="回合资源摘要与诊断证据"></a>
 ## Round resource summary and diagnostic evidence
 
 [Resource Summary](../../apps/serve/service/resources/service/context.py) Only projects the files associated with the open review of this session and the most recent non-empty capture; does not traverse the entire project, does not copy the file body, and does not create another memory or resource status Owner. After the paths are sorted, they are trimmed according to the upper limit of characters of the module. `omitted_count` is explicitly omitted. The paths are treated as data rather than instructions; the pending review is not an adopted version. This cap is the number of characters, not the token budget, and cannot be mixed with the text budget of other resource AI functions.
@@ -252,17 +228,14 @@ PASS53 for old partial evidence only delivers fixtures deterministically, 11pass
 
 [Capture contract](../../apps/serve/tests/contract_pending_capture.py) includes use cases for session isolation, same-round freeze replay, next-round state change, and missing counting; the budget use case uses mock state and cannot be regarded as a real long-term project or model acceptance. Real verification must check the input, resource status and Trace association of the previous and later rounds of the same session. Model responses and screenshots of historical designs do not prove that the current version is passed.
 
-<a id="回答摘录入库与来源保留"></a>
 ## Reply excerpt storage and source retention
 
 The entry is called [Annotations](../../apps/desktop/src/renderer/src/features/assistant/Annotations.tsx) to call the existing ResourceSaveDialog, submit the answer identity, answer revision, UTF-16 selection range, selected text hash, target item and location, and do not regard the number of visible bytes on the page as the character range. [Assistant resources](../../apps/serve/service/assistant/service/resources.py) checks the current answer revision, range slicing and hashing; answer changes, illegal ranges, and content mismatches fail respectively, and the data is not directly overwritten based on the old selection. The saving action and the entire copy are different entrances, and the clipboard cannot be used to successfully prove that it is stored in the database.
 
 Saved sources only pick retained handles from imported records for that project/path; self-contained citation metadata takes precedence, and older records are resolved by original answers for their retained handles. Explicitly fails if the log, original answer, or citation service is unavailable, and does not resolve any links to complete the source. Reuse the imported provenance table and existing reference resolution to avoid creating a second set of source libraries; the validity and source traceability/semantic correctness of the saved files are still judged separately. True regression requires checking the beginning and end of the long answer copy, selected Markdown and original question, reference count/source, target directory and file name, saved feedback, and panel status after opening. The HTTP fixture does not prove the system clipboard, native save dialog or original dialog/PDF bounce; historical macOS screenshots and access control numbers are not used as evidence of current pass.
 
-<a id="项目工作区与自动保存边界"></a>
 ## Project workspace and auto-save boundaries
 
-<a id="文档会话标签与关闭守卫"></a>
 ### Document sessions, tags and closing guards
 
 Document content, dirty, revision and editing status belong to DocumentSession; Tab only holds view and layout identities, and content authority cannot be re-established with the same path or local status of each Tab. The current [splitTab](../../apps/desktop/src/renderer/src/features/workbench/workspace.ts) copy tag keeps the original sessionId when projecting, and uses the tabId when moving; the dirty bytes of the Office editing view are collected before copying it into a preview. Successful movement and column separation does not mean that the Office runtime, undo or selection has been fully accepted by the actual machine.
@@ -285,7 +258,6 @@ The ordinary save entrance is different from the explicit archive entrance, but 
 
 Targeting criteria include [Workspace test](../../apps/desktop/src/renderer/src/features/workbench/workspace.test.ts), [Preference test](../../apps/desktop/src/preferences.test.ts) and [Autosave E2E](../../apps/desktop/e2e/autosave-workbench.spec.ts). Modifying this mechanism requires independent reading back of files after editing, checking new input during saving, switching between projects with the same path, as well as merging within the window, appending outside the window, and protection of referenced versions; it cannot be uniformly asserted that the number of versions will not increase. Status indications, screenshots of historical reports, or unit test names do not replace actual acceptance of the current code.
 
-<a id="保存时格式化与字节约定"></a>
 ### Formatting and byte convention when saving
 
 [`formatOnSave` in preference Owner](../../apps/desktop/src/preferences.ts) is currently off by default, missing or invalid values fall back to that default, and explicit boolean values are retained; it is different from `autoSave` which is on by default. Formatting is a Desktop save transformation, not a Server version policy, nor is it a migration when the file is opened. The default `true` in the old proposal conflicts with its default shutdown target and cannot be used to change the current preference.
@@ -294,7 +266,6 @@ Targeting criteria include [Workspace test](../../apps/desktop/src/renderer/src/
 
 [The text-byte boundary](../../apps/desktop/src/renderer/src/features/workbench/text.ts) determines LF/CRLF/CR from the first line ending in the original saved bytes. If there is no line ending, it uses LF and restores the original UTF-8 BOM. Serialization also normalizes mixed line endings, so disabling formatting does not guarantee byte-for-byte preservation; the old scheme's broad “save exactly as-is” promise cannot be carried forward. Enabling formatting must not mark the document dirty, and it must not reset normalized text to the saved baseline and thereby hide edits. When changing this behavior, combine the [format test](../../apps/desktop/src/renderer/src/features/workbench/format.test.ts) with preference and workspace tests, and verify opening, formatting failure, concurrent input, undo, and saved-byte readback. This page does not claim these product scenarios have been accepted.
 
-<a id="markdown-阅读与链接"></a>
 ### Markdown reading and linking
 
 [The](../../apps/desktop/src/renderer/src/features/workbench/MarkdownDocument.tsx) Markdown editor now expands to the container's available width. It no longer has the historical three-option selector for regular, extra-wide, and full-width paper, and the old prompt above the editor has been removed. When adjusting the layout, check the [current editor contract](../../apps/desktop/src/renderer/src/features/workbench/markdown.test.ts); old screenshots do not prove that the control still exists.
@@ -305,14 +276,12 @@ Monaco in source mode [Search occlusion adaptation](../../apps/desktop/src/rende
 
 [Link routing](../../apps/desktop/src/renderer/src/features/workbench/links.ts) only allows full HTTP(S) URLs to be opened via Desktop's `openExternal`; `#` fragment positioning must match [explicit in-text anchor](../../apps/desktop/src/renderer/src/features/workbench/anchors.ts), shorter source tags cannot be mistaken for targets; save refnums are parsed by the project source, and only direct access to the PDF is accurate, openable, and has a matching area. If it is unavailable or the source changes, an error will be reported, and the remaining valid status will be retained in the preview. Unknown protocols, local files, and naked relative paths are not targeted by browser navigation. Link interaction is still handled by the existing editor, the Tooltip is not a URL permission check. First run [Link Contract](../../apps/desktop/src/renderer/src/features/workbench/links.test.ts) and [Anchor Contract](../../apps/desktop/src/renderer/src/features/workbench/markdown.test.ts), then check the clicks, keyboard, source location and save and reopen on the real Desktop; historical delivery screenshots do not prove the current build.
 
-<a id="托管全文的引用定位"></a>
 ### Citation positioning of hosted full text
 
 The `managed_fulltext` that hosts the full text references the receipt retained by the [CitationService](../../apps/serve/service/assistant/service/citations.py) consumer server, and then retrieves the record through [ManagedFulltexts](../../apps/serve/service/literature/service/fulltexts.py) by the original project, original session, paper ID and original byte revision; there is no need to reactivate the full-text reading lease after the task ends. Not available when the exact record cannot be found, marked source changed when byte integrity changes, does not borrow from other sessions or new versions, and does not trust absolute paths in receipts to open files directly.
 
 Desktop hands this source to the existing session-file reference entry like attachments and document references; sessions, report products, and saved references continue to use their respective controlled raw/preview interfaces. File reading is still held by the document storage owner, and the entire hosted full text is not copied to the Agent workspace. The regression covers original receipt parsing, byte reading, session/project/version isolation, and workspace routing for sessions and saved references; for real experiments, you need to click on the session and report references, check the original PDF page numbers and highlights, and retain the normal full-text open comparison.
 
-<a id="引用-pdf-的翻译源身份--citation-pdf-translation-identity"></a>
 ### Citation PDF Translation Identity
 
 PDF full-text translation preserves answer, saved, or artifact citation identities in `session-file` without converting source handles to library IDs or disk paths. `citation` in the request is mutually exclusive with the library/project location, and must have a byte revision of the original PDF; the three reference carriers do not represent the underlying source category, and the actual attachments, hosted full-text, documents or project files are still read by the Assistant's receipt parsing and the original storage Owner. Direct missing identities or mixed identities should be rejected and should not be evaded through forced warehousing, hidden translation entries, or arbitrary file reading.
@@ -323,10 +292,8 @@ Full-document translation retains the answer, saved-report, or artifact citation
 
 The composition root injects the authorized reader into Literature AI. Session access uses the data-ownership principal, independently of the model billing account; answer/artifact revisions and receipt handles remain checked. Saved references use only the named project's retained import receipt. Preparation and execution rereads share that boundary. Task and frontend document identities retain the citation and PDF revision so switching documents cannot apply stale results. Existing library/project requests remain compatible and user data is not migrated.
 
-<a id="发布快照与可编辑产物副本"></a>
 ## Publish snapshots and editable product copies
 
-<a id="独立副本与发布身份"></a>
 ### Independent copy and publishing identity
 
 “Copy to resource library” (`复制到资料库`) does not move the source file or keep the target linked to later source changes. [Content descriptor copy](../../apps/serve/service/content/service/native.py)'s `copy_descriptor_exclusive` creates an independent target exclusively from the opened source, preserves the source descriptor's position, and syncs the target and directory. Exception cleanup checks the identity of that target and does not delete a same-name alternative. Do not replace this path with path re-resolution, hard links, or moves of consumed temporary names. Explicit moves, overwrites, replacements, and other atomic releases remain with their respective owners; this does not turn every file operation into a copy.
@@ -337,14 +304,12 @@ The composition root injects the authorized reader into Literature AI. Session a
 
 Changes are made according to [Snapshot contract](../../apps/serve/tests/contract_artifact_snapshots.py) and affected imports. The contract verifies independent physical identity, size/digest, old object reading, failure cleanup, conflicts and replays; true verification also requires generating products, importing non-default directories, reading back copies after modifying or deleting sources, restarting and repeating imports. Each platform descriptor and file system security semantics are verified separately, and the macOS results do not prove that Windows passes.
 
-<a id="旧文本批次方案的必要理由"></a>
 ### Necessary justification for the old text batch scheme
 
 The old Documents/ChangeSet implementation plan has been replaced by a document snapshot review and cannot restore its table names, APIs, status lists or assume that all formats still only support text. The reason why it still needs to be retained is that post-write monitoring cannot recover the complete baseline before the first write; path events, attribution evidence, actual before/after and user decisions are verified separately. Incomplete Diff cannot forge complete line numbers or quantities, and unsupported formats cannot claim to have been reviewed; users must check the current authoritative revision when processing changes, and historical chat cards do not become write authorization for acceptance or recovery.
 
 Per-file atomic replacement, preverification, or in-process compensation does not equal instantaneous atomic commits across files, nor is it proven to be recoverable after a crash. The implemented changes after failure/interruption cannot lose the verification and recovery entry due to the lack of success events; their actual candidates, batch final status and version semantics are still determined by the current Resources Owner and real verification, and the full round acceptance/revocation, empty version or crash exclusion range in the old plan will not be written as the current guarantee.
 
-<a id="文件变更候选不等于最终交付"></a>
 ### File change candidates are not equal to final delivery
 
 Observation, statement and publication are three types of facts. [State consumer](../../apps/serve/service/chat/runtime/live.py) to register `intermediate` as a working file reference before `final/supporting` enters [Release the byte capture and persistent record of Owner](../../apps/serve/service/chat/service/publication.py). Explicitly declare ID replay to return to the original captured version. Requests with different IDs conflict, and the old delivery cannot be regenerated due to subsequent changes in the source file. Publication projections are deduplicated by publication identity; pending projections can be restored and confirmed. This does not mean that automatic database import, atomic commit of all cross-database operations, or supplier tasks have ended. Declare failures using product artifact error events, without forging runtime tool failures.
@@ -367,7 +332,6 @@ Editing qualifications are determined jointly by the source and [Workbench forma
 
 [`test_published_document_draft_is_durable_and_snapshot_is_immutable` in session product contract](../../apps/serve/tests/contract_session_artifacts.py) covers rebuild readback of MD/TXT/PY/XLSX, old revision rejection, export copy and release bytes unchanged. This contract does not prove that the editing, reopening and database import of the current real Desktop have passed; when modifying, you need to operate the product according to the actual format, read back the saved results, and verify the snapshots and copies respectively. Old screenshots cannot be used as new acceptance.
 
-<a id="项目惰性激活与批量版本发现"></a>
 ## Project lazy activation and batch version discovery
 
 Supervisor's `start` only checks the preparation binding and starts the active project maintenance cycle, and does not restore all historical projects one by one here. `schedule_all` is for projects that have been prepared; it is cleaned when offline or forgotten to register. It corresponds to the active state, and re-online cannot be regarded as an authorization to automatically warm up all old projects. This only illustrates the Resources lifecycle and does not prove that there are no other data admission or recovery costs for the entire Serve startup.
@@ -378,7 +342,6 @@ The data-tree handler waits for `activate_project` before reading the tree. The 
 
 Use `versioned_paths` for the first scan to obtain the path set of at least one published Version of the current identity; identity-only, managed sets and existing Versions are not the same criteria. The collection is only used for this round of scanning and cannot be cached as cross-request authority; rename uses the current path, and the existence of historical Version does not require that it be the current file content. Candidates outside the set still recheck the initial state and call the storage owner through [version service](../../apps/serve/service/resources/service/history.py)'s `ensure_initial` and writer lock], and do not bypass concurrency due to batch snapshots, idempotence or incomplete delivery of the initial version qualification. This is an existing mechanism, not a new data migration or rollback permission.
 
-<a id="回合差分事实与-agent-归因"></a>
 ## Round Differential Facts and Agent Attribution
 
 [Delivery](../../apps/serve/service/resources/service/delivery.py) captures the eligible path baseline at the beginning of the round. The final state re-enumerates the eligible paths and includes the missing paths of the original baseline. After stable capture, compare revision, mode bits and movement changes; instead of just listening to Bash or using file events to determine all differential paths. Scanning for eligible resources is not monitoring the entire machine. UNKNOWN outcome is an unsettled final state. Existing receipts and staged snapshots have their own replay/recovery paths. The current disk should not be reinterpreted as the original round result in a repeated final state.
@@ -389,14 +352,12 @@ Attribution is separate from the observed diff: `_attribution` accepts the recor
 
 The relevant basis is [Delivery Contract](../../apps/serve/tests/contract_resource_delivery.py). Deterministic Documentation Differential and persistence testing does not prove that real tool attribution, Office previews, or actual model rounds are correct.
 
-<a id="回合期间产品导入与-agent-新增的区分"></a>
 ## The difference between product import and Agent addition during the round
 
 [Delivery settlement](../../apps/serve/service/resources/service/delivery.py) is qualified for the current version of the new candidate batch query. Only when `snapshot_state` is SAVED, the working revision is the same as this stable capture, the head is present and the mode bits are the same, the generation of Agent to be saved/to be reviewed will be skipped. This avoids adding imported files that have been saved by the product during the round as Agents again.
 
 The review cannot be skipped solely because of an import-source tag, path occurrence, or the old “Saved” (`已保存`) label. Nor can the rule be reduced to comparing text hashes: user edits and permission-semantic changes still need handling by the appropriate version/delivery mechanism. Matching moves of identical content and a missing initial baseline have separate paths that this candidate rule does not replace. Regression verification must confirm that an in-round product import remains saved and that later edits are settled correctly. This section describes the source mechanism; it does not inherit the old defect record's completion claim.
 
-<a id="为什么这样组织"></a>
 ## Why is it organized like this?
 
 Demonstration of capability requires only the qualifications of the current return document and the fact that it has been saved. Scanning the entire database for page nodes, repeatedly probing the Git root, and opening SQLite connections file by file will amplify the full database size and repeated initialization costs to each list request. Projection by path and batch queries reduce this type of duplication, but do not prove that the entire request complexity depends only on the page size: project activation, directory tree scanning, associated directories and Git observation still have their own costs.
@@ -405,17 +366,14 @@ Manual admission is a fact of persistent version eligibility, not content read a
 
 [Fixed-point enumeration](../../apps/serve/service/content/service/enumeration.py) checks the parsed allowed roots, file types and exclusion conditions. The associated root is also provided by Content; consumers are not allowed to spell the path by themselves to expand the scope of observation. The `resolve/stat` check here is not an atomic no-follow write guarantee and cannot be deduced to be race-safe for all platforms. Writing, recovery and deletion must comply with the corresponding platform storage boundaries and [persistence rules](../architecture/persistence.md).
 
-<a id="产品写入的观察范围"></a>
 ### Observation range for product writing
 
 The write notification of Content first retains the watcher echo suppression, and then takes the intersection of the registered resource root and the associated root; directories such as sessions owned by the product do not enter resource version observation. Determine the use of logical paths and registered exclusion ranges, and do not rely on the target still existing, ensuring that deletion can still update existing identities. Resources only enumerates changed files or subtrees. Directory moves supplement new candidates according to the target subtree. Existing identities are still mapped and retained by the version owner. Explicit project scans are not subject to this restriction; a single batch qualification determination only reads the settings snapshot once and queries manual admissions in batches to avoid file-by-file initialization of the database.
 
 Directory preparation for session creation (including platform permission preparation) is run through the Activities managed thread; the caller waits for actual completion before releasing the session serial lock, and does not end the resource life cycle early even if the request is canceled. This isolates the impact of synchronous disk work on the event loop and does not promise fixed completion times for disk or permission calls themselves.
 
-<a id="验证与更新"></a>
 ## Verify and update
 
-<a id="历史工作台要求的继承边界"></a>
 ### Inheritance boundaries required by the History Workbench
 
 The old Research Workbench design mixed research metadata with general file versions; ownership of general Version/Delivery has since moved to Resources. When changing versioning, diffs, or recovery, do not reintroduce a second research-specific content-version store. Entity names in a historical graph do not prove that the current product has those capabilities.
@@ -432,7 +390,6 @@ The relevant deterministic checks are [resource scanning contract](../../apps/se
 
 For performance comparisons, hold project size, page range, activation/cache state, and runtime version fixed, and report first and steady-state requests separately. A health probe or HTTP 200 does not prove a latency improvement. The phase elapsed-time fields in the old report were not found in the current Resources source code; the old timing table and test figures are not current benchmarks or available diagnostic capabilities. The Owners above must update this page and related contracts when list composition, observation scope, eligibility rules, or batch queries change.
 
-<a id="pdf-阅读资源与业务状态"></a>
 ## PDF reading resources and business status
 
 [Viewer contract](../../apps/desktop/src/renderer/src/contracts/features.ts)'s `active` expresses the current visibility and is not equivalent to the React mount or business state lifetime. [PdfDocument](../../apps/desktop/src/renderer/src/features/workbench/PdfDocument.tsx) and [PdfLifecycle](../../apps/desktop/src/renderer/src/features/workbench/pdf/lifecycle.ts) hold rendering and heavy resources respectively: clear the page/text cache when deactivated, release fonts and LoadingTask; press the reading state to load the current page when resuming. generation rejects old asynchronous results and destroys the same task to remain idempotent. Hidden tags cannot be permanently retained in order to preserve tag state, nor can they be hard-coded by PDF name in the Dock.
@@ -441,7 +398,6 @@ The total page count is separate from the loaded page proxy. Load the current pa
 
 The relevant deterministic checks are the [lifecycle test](../../apps/desktop/src/renderer/src/features/workbench/pdf/lifecycle.test.ts) and [rendering test](../../apps/desktop/src/renderer/src/features/workbench/pdf/Page.render.test.ts). Real verification records the first screen, switching among multiple PDF tabs, restored reading position, closing, and resource release, while retaining search, selection, annotation, and export regression checks. Screenshots prove visual state; timing, owner structure, and memory require separate runtime evidence. RSS may not fall immediately, so it alone cannot prove a leak or release. Keep the corpus, DPI, app version, and same-machine baseline fixed. Historical SLA values, test counts, or Windows status are not retroactively current passes.
 
-<a id="后端-pdf-技术边界"></a>
 ### Back-end PDF technology boundaries
 
 [Serve PDF platform](../../apps/serve/service/platform/pdf.py) uses narrow capabilities to unify structure, layout, coordinates and rendering, and does not move document identifiers, reference paragraphs, business access or AI actions into universal PDF services. The current dependencies are pypdf, pdfplumber, and pypdfium2; the product adopts this split to reduce coupling of license, geometry, and rendering responsibilities. Third-party licensing and distribution notices must still verify the actual locking dependencies and build products. Compliance acceptance cannot be inferred from the license name or source code import listed in the proposal.
@@ -452,7 +408,6 @@ PDFium render output is normalized to RGB. Verify the normalized viewer, CropBox
 
 Check the [PDF engine contract](../../apps/serve/tests/contract_pdf_engine.py), [PDF layout contract](../../apps/serve/tests/contract_pdf_layout.py), and [PDF records contract](../../apps/serve/tests/contract_pdf_records.py), then validate real selection, navigation, annotation export/reimport, and screenshots. Source migration does not replace wheel/Skill package closure or actual acceptance on each platform.
 
-<a id="pdf-自动区域与权威裁剪"></a>
 ### PDF automatic area and authoritative cropping
 
 [The region manifest](../../apps/serve/service/workbench/service/regions.py) is indexed by Workbench; Renderer must not add a separate detector. Revision, extractor version, page, kind, and normalized quad contribute to the region ID. The manifest also declares the coordinate space and unavailable pages. [The extractor](../../apps/serve/service/workbench/service/extraction.py) creates interactive Regions and Omissions for excluded text. A formula being interactive does not mean its text should be omitted. Detection uses auditable signals, not a probability or guarantee of 100% recall; manual selection remains a fallback for missed detections.
@@ -461,7 +416,6 @@ Project files and literature attachments keep their own read and admission paths
 
 Explanation and LaTeX transcription require an explicit action. Hovering does not authorize a model call, and transcription does not prove a claim in the paper. The system clipboard reuses Electron’s existing capability; a visible canvas or DPR is not an authoritative screenshot source. The region overlay must preserve text selection, scrolling, links, and annotations; verify buttons and keyboard focus separately, since source styles do not prove those interactions work. Source enrichment and compilation of untrusted TeX are outside the current local-detection implementation. Do not download sources, execute TeX, or change authorization to improve recall. Verify revision changes, missing regions, unavailable pages, rotation, double columns/CJK, copying, and real multimodal actions separately; an old implementation status is not retroactive acceptance evidence.
 
-<a id="图表解读的请求生命周期"></a>
 ### Request life cycle of chart interpretation
 
 [Literature Figure](../../apps/serve/service/literature/service/figure.py) retains the authoritative PDF source, revision, region, and crop for compilation. It uses the shared AssistantActionService for one-off model actions; PDF input is not forced into the text Resource domain. On success, the terminal path reads the source hash again and rejects a result if the source changed. The user prompt is a constrained request and cannot rewrite the source or security rules.

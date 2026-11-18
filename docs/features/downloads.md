@@ -1,4 +1,3 @@
-<a id="文献入库与授权全文读取"></a>
 # Literature Import and Authorized Full-Text Reading
 
 Research results offer adding to the literature library, adding metadata only, and BibTeX export. Only a precise-search card with a paper that has actually finished downloading offers an additional “metadata and full text” import option that reuses those downloaded bytes. Authorized full-text acquisition lets the Agent read evidence; it does not automatically import the paper or save another PDF. For resource copy and linking, see [Resource Import](imports.md).
@@ -7,10 +6,8 @@ Research results offer adding to the literature library, adding metadata only, a
 - [Full-text acquisition](../../apps/serve/service/literature/api/acquire.py) binds the current task and authorization; [managed reads](../../apps/serve/service/literature/service/fulltexts.py) resolve readable papers and historical citations without writing cache or historical receipts into new library records.
 - [Reuse of downloaded full text](../../apps/serve/service/literature/service/holdings.py) identifies PDFs whose downloads completed in the current session and mounts only those bytes without downloading again; the [result route](../../apps/serve/service/literature/api/result.py) rejects non-precise-search sources directly.
 
-<a id="准入身份与成果生命周期"></a>
 ## Admission, Identity, and Artifact Lifecycle
 
-<a id="搜索栏任务与对话结果是不同生命周期"></a>
 ### Search-Bar Tasks and Conversation Results Have Different Lifecycles
 
 The literature-library search bar is owned by the [search-task Owner](../../apps/serve/service/literature/persistence/search.py), which manages its directory, state, and background consumption and always calls `builtin:fast-search`. Search-bar keywords are already determined, so the flow does not use the multi-turn clarification of precise-search conversations. Sharing result presentation does not mean the two flows share task, confirmation, or deletion ledgers.
@@ -26,7 +23,6 @@ Current path preflight, marker creation, and `rmtree` behavior do not constitute
 When changing task storage, deletion, replay, or Invocation binding, separately verify failure while writing creation/success snapshots, restart projection, shutdown during execution, deferred reclamation and marker failure, plus actual Desktop disconnect and restart recovery.
 macOS directory-deletion results do not substitute for Windows handle-sharing and reparse behavior. Real product search, disconnect, and restart recovery require separate acceptance; an old device-test plan is not a current result.
 
-<a id="检索结果展示不等于下载或入库"></a>
 ### Showing Search Results Does Not Mean Downloading or Importing Them
 
 The [result-projection Owner](../../apps/serve/service/literature/service/result.py) reads only the run-relative path and file pointers explicitly supplied by the caller; it does not scan another run or rewrite Skill artifacts. It validates confirmation intent, run/turn, non-placeholder metadata, and consistency between status and the paper list. Missing source statistics remain unknown and are surfaced as a notice. If all recorded sources failed, a successful result containing papers is rejected. Partial source failure lowers the result to partial; counts must not be fabricated.
@@ -41,10 +37,8 @@ The [client loader](../../apps/desktop/src/renderer/src/features/literature/api.
 When changing these boundaries, check the non-rewrite, path/turn, missing-statistics, source-failure, snapshot-recovery, and project-matching cases in the [result contract](../../apps/serve/tests/contract_literature_result.py), then verify real conversation confirmation, result expansion, and error feedback.
 Search counts, test commands, or screenshots from an old proposal are not guarantees of current coverage, search recall, or real acceptance.
 
-<a id="全文同意与有效授权范围"></a>
 ## Full-Text Consent and Effective Authorization Scope
 
-<a id="任务策略候选检查点与字节读取边界"></a>
 ### Task Policies, Candidate Checkpoints, and Byte-Read Boundaries
 
 The [authorization-policy registry](../../apps/serve/service/assistant/service/authorization.py) currently covers research ideas, precise search, and literature review. New tasks must explicitly register a policy instead of inferring authorization from a Chinese question title. Result routes for precise-search selection and review retrieval each call a product gate and bind validated candidate refs; the [checkpoint Owner](../../apps/serve/service/literature/service/checkpoint.py) also discovers candidates from Skill artifacts. Known tasks observe only their corresponding policy; unknown tasks observe only policies that do not require a task type. File observation and active-task policy checks in the PDF API are different boundaries and should not be conflated as general sandbox protection.
@@ -81,7 +75,6 @@ Managed full text must not be written back to the workspace as a whole through m
 The product card currently returns a subset through structured `values`, and the Skill text says not to ask separately about download scope or reading confirmation. These are existing instruction and code mechanisms, not evidence that “the real flow asks only once.”
 The [Skill input contract](../../skills/community/precise-literature-search/references/integration-contracts.md) still has tension in the candidate/confirmation semantics for selection. The Skill also says not to acquire PDFs in the sandbox while allowing local PDFs left by paid-access routes to be read. Before changing related paths, clarify their scope and authorization consumers. Do not treat the document contradiction as an entry point that has been cancelled, or modify product Skill runtime instructions during a knowledge migration.
 
-<a id="题录入库是显式操作"></a>
 ## Bibliographic Import Is an Explicit Action
 
 The conversation's literature-view entry reuses the [compact search receipt](../../apps/desktop/src/renderer/src/features/literature/Summary.tsx) and [workspace results page](../../apps/desktop/src/renderer/src/features/literature/Results.tsx); it no longer embeds a separate large related-literature list.
@@ -95,7 +88,6 @@ Card `saved` feedback covers only the current addition during the component's li
 
 BibTeX mapping preserves supported fields such as real URLs. A card's `claim` is not a paper abstract, and `has_fulltext` does not prove that a local PDF exists. Record an addition as successful only when a real import ID is returned. If the ID is missing or the request fails, retain the error; a successfully displayed card does not prove that metadata or full text was saved. Changes to fields, transactions, and scope should cover the [import contract](../../apps/serve/tests/contract_literature_import.py) and [store contract](../../apps/serve/tests/contract_literature_store.py), plus real card import and error feedback. Duplicate merging, cross-restart added-state, and old device screenshots from historical investigations are not current acceptance evidence.
 
-<a id="验证与更新条件"></a>
 ## Verification and Update Conditions
 
 Cover the [acquisition and authorization receipt](../../apps/serve/tests/contract_literature_acquire.py), [full-text gate](../../apps/serve/tests/contract_fulltext_gate.py), [result contract](../../apps/serve/tests/contract_literature_result.py), and [downloaded full-text reuse contract](../../apps/serve/tests/contract_literature_holdings.py). Product acceptance requires a real Desktop flow for search, import, metadata-only import, and BibTeX export; “metadata and full text” import from a precise-search card when a paper has already finished downloading, including its count notice; and readable content after authorization and unreadable content after denial.
