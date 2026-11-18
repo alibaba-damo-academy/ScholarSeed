@@ -14,11 +14,11 @@ import {
   Minus,
   MoreVertical,
   PanelRight,
-  Search,
   Square,
   SquareArrowDownRight,
   SquareArrowUpLeft,
   SquarePlus,
+  TextSearch,
 } from 'lucide-react'
 
 import { featureRegistry } from '../app/composition'
@@ -743,7 +743,7 @@ export function Workspace({
                   openFind()
                 }}
               >
-                <Search />
+                <TextSearch strokeWidth={1.5} />
                 {t('searchConversation')}
               </DropdownMenuItem>
             )}
