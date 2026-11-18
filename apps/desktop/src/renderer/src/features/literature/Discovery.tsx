@@ -1,6 +1,6 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import {
-  Link2,
+  Link,
   ThumbsUp,
   ThumbsDown,
   BookmarkCheck,
@@ -289,7 +289,8 @@ export function Discovery(): React.JSX.Element {
         onJoined={() => setSaved((current) => [...current, metadata.paper_id])}
       />
     )
-  const admission = (item: CuratedPaper): React.JSX.Element => admissionMetadata(item.metadata)
+  const admission = (item: CuratedPaper, iconOnly = false): React.JSX.Element =>
+    admissionMetadata(item.metadata, iconOnly)
   const openOriginal = async (url: string): Promise<void> => {
     try {
       navigateWeb(url)
@@ -344,7 +345,7 @@ export function Discovery(): React.JSX.Element {
         size="md"
         label={t('discovery.prototype.copyLink')}
         title={undefined}
-        icon={<Link2 />}
+        icon={<Link />}
         onClick={() => {
           if (item.metadata.url)
             void writeClipboard(item.metadata.url)
@@ -393,6 +394,7 @@ export function Discovery(): React.JSX.Element {
           fulltextReady={fulltextReady.includes(paper.id)}
           fulltextError={fulltextError?.id === paper.id ? fulltextError.message : null}
           admission={admission}
+          copyAction={copyAction}
           admissionReference={admissionMetadata}
           scroll={discovery.scroll}
           onScroll={(scroll) => catalogue.discovery({ scroll })}

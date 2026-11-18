@@ -167,6 +167,7 @@ export function PaperSignal({
 export function Reader({
   paper,
   admission,
+  copyAction,
   onBack,
   onOriginal,
   onDiscuss,
@@ -191,7 +192,8 @@ export function Reader({
   fetchingFulltext?: boolean
   fulltextReady?: boolean
   fulltextError?: string | null
-  admission: (paper: CuratedPaper) => React.ReactNode
+  admission: (paper: CuratedPaper, iconOnly?: boolean) => React.ReactNode
+  copyAction: (paper: CuratedPaper) => React.ReactNode
   onBack: () => void
   onOriginal: (url: string) => void
   onDiscuss: () => void
@@ -216,12 +218,29 @@ export function Reader({
 
   return (
     <>
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)] border-b border-[var(--vds-border-default)] px-[var(--vds-space-8)] py-[var(--vds-discovery-tight-gap)]">
-        <Button variant="secondary" icon={<ArrowLeft />} onClick={onBack}>
+      <header
+        data-testid="discovery-reading-toolbar"
+        className="flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-4)] px-[var(--vds-space-8)] py-[var(--vds-discovery-tight-gap)]"
+      >
+        <Button
+          variant="ghost"
+          size="md"
+          className="!gap-[calc(var(--vds-space-3)/2)] !pl-0 !pr-[var(--vds-space-2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)]"
+          icon={<ArrowLeft className="size-[var(--vds-icon-8)]" />}
+          onClick={onBack}
+        >
           {t('discovery.curated.back')}
         </Button>
         <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
-          <Button variant="secondary" icon={<MessageCircle />} onClick={onDiscuss}>
+          {copyAction(paper)}
+          {admission(paper, true)}
+          <Button
+            variant="primary"
+            size="md"
+            className="!gap-[calc(var(--vds-space-3)/2)] !px-[var(--vds-space-4)] !font-[var(--vds-fw-regular)]"
+            icon={<MessageCircle className="size-[var(--vds-icon-7)]" />}
+            onClick={onDiscuss}
+          >
             {t('discovery.discussPaper')}
           </Button>
         </div>
@@ -365,7 +384,7 @@ export function Reader({
                   <CollapsibleTrigger asChild>
                     <Button
                       unstyled
-                      className="flex w-full items-center gap-[var(--vds-space-2)] !border-0 !bg-transparent !p-0 text-left"
+                      className="flex w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] !border-0 !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !p-0 text-left"
                     >
                       <Layers className="size-[var(--vds-icon-8)]" />
                       {t('discovery.prototype.references')}
@@ -437,7 +456,7 @@ export function Reader({
                   <CollapsibleTrigger asChild>
                     <Button
                       unstyled
-                      className="flex w-full items-center gap-[var(--vds-space-2)] !border-0 !bg-transparent !p-0 text-left"
+                      className="flex w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] !border-0 !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !p-0 text-left"
                     >
                       <Grid2X2 className="size-[var(--vds-icon-8)]" />
                       {t('discovery.prototype.related')}

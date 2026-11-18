@@ -50,7 +50,8 @@ test('discovery reader keeps citations in supporting lists and discussion in the
             <Reader paper={{...paper, metadata: {...paper.metadata, abstract: hasAbstract ? 'Original abstract fixture, unchanged across interface languages.' : ''}}}
               onLibrary={() => setLibrary(true)} onFulltext={() => setLibrary(true)}
               joined={joined} continueError={continueError}
-              admission={() => <button>Save metadata</button>} admissionReference={() => null}
+              admission={(_, iconOnly) => <button>{iconOnly ? 'Add paper' : 'Save metadata'}</button>} admissionReference={() => null}
+              copyAction={() => <button>Copy original link</button>}
               onBack={() => {}} onOriginal={() => {}}
               onDiscuss={() => setDiscussion(true)} scroll={0} onScroll={() => {}} />
           </>
@@ -105,6 +106,13 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     await expect(page.locator('header').getByRole('button', { name: 'Save metadata' })).toHaveCount(
       0
     )
+    const toolbar = page.getByTestId('discovery-reading-toolbar')
+    assert.deepEqual(await toolbar.getByRole('button').allTextContents(), [
+      '返回论文发现',
+      'Copy original link',
+      'Add paper',
+      '与书深对话',
+    ])
     await expect(page.getByRole('button', { name: '查看原文', exact: true })).toHaveCount(0)
     await expect(
       page.getByTestId('discovery-original-abstract').getByTestId('discovery-reading-guide')
@@ -175,11 +183,11 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     await expect(page.getByLabel('引用 18 次')).toBeVisible()
     await expect(page.getByRole('heading', { name: /^相关推荐\s*4$/ })).toBeVisible()
     await expect(
-      page.getByTestId('discovery-reading').getByRole('button', { name: '与书深 AI 对话' })
+      page.getByTestId('discovery-reading').getByRole('button', { name: '与书深对话' })
     ).toHaveCount(0)
     await page.getByRole('button', { name: /^相关推荐\s*4$/ }).click()
     await expect(page.getByLabel('引用 18 次')).not.toBeVisible()
-    await page.getByRole('button', { name: '与书深 AI 对话', exact: true }).click()
+    await page.getByRole('button', { name: '与书深对话', exact: true }).click()
     await expect(page.getByText('Discussion requested')).toBeVisible()
     await page.getByRole('button', { name: 'English', exact: true }).click()
     await expect(page.getByRole('link', { name: 'arXiv:2611.09061' })).toBeVisible()
