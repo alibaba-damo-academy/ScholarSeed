@@ -242,7 +242,7 @@ export const ComposerEditor = React.memo(function ComposerEditor({
         )}
         <div className="whitespace-pre-wrap break-words leading-[var(--vds-lh-body-lv2)]">
           {template.prefix}
-          <span className="my-[var(--vds-space-1)] inline-block w-full align-middle sm:w-2/3">
+          <span className="inline-block w-[var(--vds-composer-template-field-width)] max-w-full align-middle">
             <Input
               ref={templateInput}
               data-testid="composer-template-field"
@@ -250,7 +250,8 @@ export const ComposerEditor = React.memo(function ComposerEditor({
               value={template.value}
               placeholder={template.placeholder}
               disabled={props.disabled || props.readOnly}
-              className="bg-[var(--vds-brand-light-bg-default)]"
+              unstyled
+              className="h-[var(--vds-composer-template-field-height)] w-full min-w-0 rounded-[var(--vds-radius-3)] border-0 bg-[var(--vds-brand-light-bg-default)] px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-control-label-line-height)] text-[var(--vds-text-primary)] placeholder:text-[var(--vds-brand-text-placeholder)] focus-visible:outline-none disabled:bg-[var(--vds-bg-white-disable)] disabled:text-[var(--vds-text-disabled)] disabled:placeholder:text-[var(--vds-text-disabled)]"
               onChange={(event) => {
                 draft.fillTemplate(event.target.value)
                 onDismissPrediction?.()
