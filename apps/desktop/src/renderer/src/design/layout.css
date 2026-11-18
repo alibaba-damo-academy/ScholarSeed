@@ -536,6 +536,7 @@
   --vds-artifact-card-height: 64px;
   --vds-schedule-icon-stroke: 1.3;
   --vds-schedule-page-width: 1040px;
+  --vds-schedule-create-menu-width: 260px;
   --vds-schedule-filter-trigger-width: 160px;
   --vds-schedule-recommendation-icon-stroke: 1.2;
   --vds-artifact-card-min-width: calc((650px - var(--vds-space-2)) / 2);

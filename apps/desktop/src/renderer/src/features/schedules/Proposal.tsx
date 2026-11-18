@@ -17,7 +17,6 @@ import { cachedSchedules, loadSchedules, saveSchedule } from './api'
 import { useScheduleCreation, useScheduleExecution } from './Creation'
 import { Editor, defaultExecution } from './Editor'
 import { scheduleCadence } from './labels'
-import { runDate } from './history'
 import {
   scheduleValid,
   snapshotTask,
@@ -34,7 +33,7 @@ export function Proposal({
   cardId: string
   content: Record<string, unknown>
 }): React.JSX.Element {
-  const { t, i18n } = useTranslation('schedules')
+  const { t } = useTranslation('schedules')
   const { state } = useApp()
   const creation = useScheduleCreation()
   const execute = useScheduleExecution()
@@ -172,33 +171,6 @@ export function Proposal({
                 {t('runImmediately')}
               </Button>
             </>
-          }
-          expandLabel={t('expandDescription')}
-          collapseLabel={t('collapseDescription')}
-          preview={
-            <div className="grid gap-[var(--vds-space-2)]">
-              <p className="m-0 text-[var(--vds-text-secondary)]">
-                {t('created')} · {t(saved?.enabled ? 'enabled' : 'paused')}
-              </p>
-              <p className="m-0 text-[var(--vds-text-secondary)]">
-                {saved?.enabled && saved.next_at
-                  ? t('next', { time: runDate(saved.next_at, i18n.language, schedule.timezone) })
-                  : t('noNextRun')}
-              </p>
-              <p className="m-0 whitespace-pre-wrap break-words">{schedule.prompt}</p>
-              <p className="m-0 text-[var(--vds-text-secondary)]">{t('resultsHint')}</p>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="justify-self-start"
-                disabled={checking || busy || !saved}
-                onClick={() => {
-                  if (saved) creation.showHistory(project.id, saved)
-                }}
-              >
-                {t('viewHistory')}
-              </Button>
-            </div>
           }
         />
       </div>
