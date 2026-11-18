@@ -105,7 +105,7 @@ export function Timing({
             data-testid="schedule-time"
           >
             {value.time}
-            <Clock aria-hidden="true" />
+            <Clock aria-hidden="true" className="text-[var(--vds-icon-outline-default)]" />
           </Button>
         </PopoverTrigger>
         <PopoverContent aria-label={t('time')} className="!w-auto">

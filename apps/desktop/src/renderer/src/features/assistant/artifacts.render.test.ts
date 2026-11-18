@@ -297,12 +297,23 @@ test('artifact cards constrain imported titles and keep both open actions reacha
         }
       }
       const receipt = card.locator('[data-artifact-receipt]')
+      await expect(receipt.getByTestId('artifact-open')).toHaveCSS('padding-left', '16px')
+      const actions = receipt.getByTestId('artifact-import-resources').locator('..')
+      await expect(actions).toHaveCSS('column-gap', '4px')
+      await expect(actions).toHaveCSS('padding-right', '16px')
       const background = await receipt.evaluate(
         (element) => getComputedStyle(element).backgroundColor
       )
-      await literature.hover()
-      await expect(receipt).not.toHaveCSS('box-shadow', 'none')
+      const hoverShadow = await receipt.evaluate((element) =>
+        getComputedStyle(element).getPropertyValue('--vds-shadow-1-center').trim()
+      )
+      await receipt.getByTestId('artifact-open').hover()
+      await expect(receipt).toHaveCSS('--tw-shadow', hoverShadow)
       await expect(receipt).toHaveCSS('background-color', background)
+      await receipt.getByTestId('artifact-import-resources').hover()
+      await expect(receipt).toHaveCSS('--tw-shadow', hoverShadow)
+      await expect(receipt).toHaveCSS('background-color', background)
+      await literature.hover()
       await expect(page.getByRole('tooltip')).toHaveText(`打开 ${title}`)
       await literature.click()
       assert.deepEqual(
