@@ -36,6 +36,7 @@ import {
   SCHEDULE_CHANGED,
   type ScheduleConversation,
   type ScheduledRun,
+  type ScheduledTask,
 } from './model'
 
 const STATUS_TONES = {
@@ -62,17 +63,17 @@ function useConversation() {
     value: ScheduleConversation
   } | null>(null)
   const [failed, setFailed] = useState(false)
+  const sequence = useRef(0)
   useEffect(() => {
     let disposed = false
-    let sequence = 0
     const refresh = async (): Promise<void> => {
       if (!projectId || !sessionId) return
-      const current = ++sequence
+      const current = ++sequence.current
       try {
         const groups = await loadScheduleGroups(projectId)
         const group = groups.find((item) => item.sessionIds.includes(sessionId))
         const value = group ? await loadScheduleConversation(projectId, group.id) : null
-        if (disposed || current !== sequence) return
+        if (disposed || current !== sequence.current) return
         setResult(
           group && value
             ? {
@@ -84,7 +85,7 @@ function useConversation() {
         )
         setFailed(false)
       } catch {
-        if (!disposed && current === sequence) setFailed(true)
+        if (!disposed && current === sequence.current) setFailed(true)
       }
     }
     void refresh()
@@ -114,6 +115,19 @@ function useConversation() {
         ? result
         : null,
     refresh: () => setRevision((previous) => previous + 1),
+    acceptTask: (task: ScheduledTask): void => {
+      sequence.current++
+      setResult((current) => {
+        if (
+          !current ||
+          current.sessionId !== sessionId ||
+          current.id !== task.id ||
+          (current.value.task && current.value.task.revision > task.revision)
+        )
+          return current
+        return { ...current, value: { ...current.value, task } }
+      })
+    },
   }
 }
 
@@ -159,7 +173,7 @@ export function ScheduleConversationTitle({
 }: {
   children?: React.ReactNode
 }): React.JSX.Element {
-  const { result, project, refresh } = useConversation()
+  const { result, project, refresh, acceptTask } = useConversation()
   const { t } = useTranslation('schedules')
   const [editing, setEditing] = useState(false)
   const task = result?.value.task
@@ -181,7 +195,7 @@ export function ScheduleConversationTitle({
           project={project}
           onClose={() => setEditing(false)}
           onSave={async (value) => {
-            await saveSchedule(project.id, task.id, value, task.revision, task.enabled)
+            acceptTask(await saveSchedule(project.id, task.id, value, task.revision, task.enabled))
             refresh()
             window.dispatchEvent(new Event(SCHEDULE_CHANGED))
             window.dispatchEvent(new Event('scholarseed:refresh-session-list'))
@@ -265,7 +279,7 @@ export function ScheduleRunSelector(): React.JSX.Element | null {
 }
 
 export function ScheduleOverview(): React.JSX.Element | null {
-  const { result, sessionId, project, failed, refresh } = useConversation()
+  const { result, sessionId, project, failed, refresh, acceptTask } = useConversation()
   const { t, i18n } = useTranslation('schedules')
   const { showHistory } = useScheduleCreation()
   const runAndOpen = useScheduleExecution()
@@ -341,9 +355,11 @@ export function ScheduleOverview(): React.JSX.Element | null {
                   disabled={busy || (task.frequency === 'once' && !task.next_at)}
                   aria-label={t(task.enabled ? 'pauseTask' : 'enableTask', { name: task.name })}
                   onCheckedChange={(enabled) =>
-                    void mutate(() =>
-                      saveSchedule(project.id, task.id, task, task.revision, enabled)
-                    )
+                    void mutate(async () => {
+                      acceptTask(
+                        await saveSchedule(project.id, task.id, task, task.revision, enabled)
+                      )
+                    })
                   }
                 />
               </div>
@@ -403,11 +419,15 @@ export function ScheduleOverview(): React.JSX.Element | null {
             <p className={SECONDARY}>{t('taskDeleted')}</p>
           )}
           {(failed || error) && (
-            <Alert tone="error" description={t(error ? 'actionFailed' : 'loadFailed')}>
-              <Button variant="ghost" onClick={refresh}>
-                {t('retry')}
-              </Button>
-            </Alert>
+            <Alert
+              tone="error"
+              description={t(error ? 'actionFailed' : 'loadFailed')}
+              action={
+                <Button variant="ghost" onClick={refresh}>
+                  {t('retry')}
+                </Button>
+              }
+            />
           )}
           <Batches key={result.id} projectId={project.id} runs={runs} sessionId={sessionId} />
         </div>
@@ -419,7 +439,7 @@ export function ScheduleOverview(): React.JSX.Element | null {
           editing
           onClose={() => setEditing(false)}
           onSave={async (value) => {
-            await saveSchedule(project.id, task.id, value, task.revision, task.enabled)
+            acceptTask(await saveSchedule(project.id, task.id, value, task.revision, task.enabled))
             changed()
           }}
         />
