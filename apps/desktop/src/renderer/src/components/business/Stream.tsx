@@ -42,6 +42,7 @@ import { deliveryLabel } from '../../delivery'
 import {
   authenticationRecoveryAction,
   formatTurnFailure,
+  presentRuntimeFailures,
   isRecoverableTurnFailure,
 } from '../../failures'
 import { feedback, renderFeedback } from '../../contracts/feedback'
@@ -567,6 +568,11 @@ function canForkFromUserMessage(thread: Thread, launching: boolean): boolean {
   )
 }
 
+interface MessageEditing {
+  activeId: string | null
+  setActive: (itemId: string, editing: boolean) => void
+}
+
 export function Stream({
   home = false,
   onOpenDelivery,
@@ -629,10 +635,12 @@ export function Stream({
     state.turnLaunch !== null || hasQueuedMessageAwaitingRuntime(thread.queuedMessages ?? [])
   const cardArtifacts = useCardArtifacts(conv)
   const artifactCardTypes = useArtifactCardTypes()
-  const presented = transcriptPresentationItems(currentConv).filter(
-    (item) =>
-      (thread.readOnly || !isDockedInstallation(item)) &&
-      (item.kind !== 'artifact' || !cardArtifacts.has(item.artifact.artifact_id))
+  const presented = presentRuntimeFailures(
+    transcriptPresentationItems(currentConv).filter(
+      (item) =>
+        (thread.readOnly || !isDockedInstallation(item)) &&
+        (item.kind !== 'artifact' || !cardArtifacts.has(item.artifact.artifact_id))
+    )
   )
   const activeTurnId = Object.entries(thread.turnOutcomes ?? {})
     .filter(([, outcome]) => outcome === 'running')
@@ -644,6 +652,21 @@ export function Stream({
         : null,
     [thread, state.turnLaunch]
   )
+  const [editedMessage, setEditedMessage] = useState<{ threadId: string; itemId: string } | null>(
+    null
+  )
+  useEffect(() => {
+    setEditedMessage((current) => (current?.threadId === thread.id ? current : null))
+  }, [thread.id])
+  const messageEditing: MessageEditing = {
+    activeId: editedMessage?.threadId === thread.id ? editedMessage.itemId : null,
+    setActive: (itemId, editing) =>
+      setEditedMessage((current) => {
+        if (editing)
+          return current?.threadId === thread.id ? current : { threadId: thread.id, itemId }
+        return current?.threadId === thread.id && current.itemId === itemId ? null : current
+      }),
+  }
   const rows = activityRows(presented, thread.turnOutcomes, postDeliveryCardTypes)
   const navigationTurns = conversationTurns(
     presented.map((item) =>
@@ -1380,8 +1403,8 @@ export function Stream({
           resumeFollowOnScroll.current = false
         }}
         className={cx(
-          '[&::highlight(conversation-find-match)]:bg-[var(--vds-warning-light-bg-active)] [&::highlight(conversation-find-active)]:bg-[var(--vds-warning-bg-default)] [&::highlight(conversation-find-active)]:text-[var(--vds-text-primary)]',
-          'conversation-stream [--vds-card-radius:var(--vds-radius-6)] [container-name:conversation-stream] [container-type:inline-size] [scrollbar-gutter:stable_both-edges] [overflow-anchor:none] [&::-webkit-scrollbar]:w-[var(--vds-conversation-scrollbar-width)] [&_.vds-card]:!shadow-none',
+          '[&::highlight(conversation-find-match)]:text-[var(--vds-text-highlight)] [&::highlight(conversation-find-active)]:text-[var(--vds-text-highlight)] [&::highlight(conversation-find-active)]:underline',
+          'conversation-stream [--vds-card-radius:var(--vds-radius-6)] [container-name:conversation-stream] [container-type:inline-size] [scrollbar-gutter:stable_both-edges] [overflow-anchor:none] [&::-webkit-scrollbar]:w-[var(--vds-conversation-scrollbar-width)] [&_.vds-card:not([data-artifact-receipt])]:!shadow-none',
           home ? 'pt-0' : 'pt-[var(--vds-space-4)]',
           scrollOverlap &&
             '[mask-image:linear-gradient(to_bottom,black_calc(100%_-_2*var(--vds-space-8)),transparent)]',
@@ -1538,6 +1561,7 @@ export function Stream({
                     >
                       <Item
                         item={row.item}
+                        messageEditing={messageEditing}
                         messageForkAnchor={
                           row.item.kind === 'user' && row.item.itemId
                             ? messageForkAnchors?.get(row.item.itemId)
@@ -1546,6 +1570,7 @@ export function Stream({
                         skillNames={skillNames}
                         awaitingConfirmation={pendingTurnIds.has(row.item.turnId)}
                         latestAgent={index === latestAgentRow}
+                        finalAnswer={finalAgentRows.has(index)}
                         sourcesContent={
                           finalAgentRows.has(index) && row.item.turnId
                             ? renderTurnSources(row.item.turnId)
@@ -1972,10 +1997,12 @@ function Empty({ home = false }: { home?: boolean }): React.JSX.Element {
 
 function Item({
   item,
+  messageEditing,
   messageForkAnchor,
   skillNames,
   awaitingConfirmation,
   latestAgent,
+  finalAnswer,
   sourcesContent,
   trailingContent,
   running,
@@ -1986,10 +2013,12 @@ function Item({
   onOpenDelivery,
 }: {
   item: ConvItem
+  messageEditing: MessageEditing
   messageForkAnchor?: string
   skillNames: SkillNames
   awaitingConfirmation: boolean
   latestAgent: boolean
+  finalAnswer: boolean
   sourcesContent?: React.ReactNode
   trailingContent?: React.ReactNode
   running: boolean
@@ -2015,6 +2044,7 @@ function Item({
         <UserBubble
           key={activeThread(state).sessionId}
           item={item}
+          messageEditing={messageEditing}
           forkAnchor={messageForkAnchor}
           skillNames={skillNames}
           running={running}
@@ -2036,8 +2066,13 @@ function Item({
         <AgentMsg
           latest={latestAgent}
           citationEnabled={interactions.citationEnabled}
-          copyEnabled={!awaitingConfirmation && turnOutcome !== 'running'}
+          copyEnabled={
+            !awaitingConfirmation &&
+            turnOutcome !== 'running' &&
+            (turnOutcome !== 'completed' || finalAnswer)
+          }
           forkEnabled={
+            finalAnswer &&
             !awaitingConfirmation &&
             interactions.forkEnabled &&
             !readOnly &&
@@ -2975,9 +3010,7 @@ function WebSearchStep({
       : t(TOOL_STATUS_KEYS[item.status].messageKey)
   return (
     <WebSearchRecord
-      title={
-        isSearch ? <span className="text-[length:var(--vds-font-body-lv1)]">{title}</span> : title
-      }
+      title={title}
       {...data}
       showKeywordCount={isSearch}
       groupOpen={groupOpen}
@@ -6521,6 +6554,7 @@ function Reentry({ item }: { item: Extract<ConvItem, { kind: 'reentry' }> }): Re
 
 function UserBubble({
   item,
+  messageEditing,
   forkAnchor,
   skillNames,
   running,
@@ -6528,6 +6562,7 @@ function UserBubble({
   sentAt,
 }: {
   item: Extract<ConvItem, { kind: 'user' }>
+  messageEditing: MessageEditing
   forkAnchor?: string
   skillNames: SkillNames
   running: boolean
@@ -6538,7 +6573,10 @@ function UserBubble({
   const { t: assistantText } = useTranslation('assistant')
   const { t: conversationText } = useTranslation('conversation')
   const reviseMessage = useContext(MessageRevisionContext)
-  const [editing, setEditing] = useState(false)
+  const editing = messageEditing.activeId === item.itemId
+  const setEditing = (next: boolean): void => {
+    if (item.itemId) messageEditing.setActive(item.itemId, next)
+  }
   const displayText = item.displayMessage
     ? renderFeedback(localization, item.displayMessage)
     : item.text
@@ -7088,7 +7126,7 @@ function UserBubble({
                 statusStyle={false}
                 tooltip
               >
-                <Copy size={14} />
+                <Copy size={14} className="text-[var(--vds-icon-outline-default)]" />
               </CopyButton>
               {canEdit && (
                 <Tooltip content={editLabel} portalled>
@@ -7098,8 +7136,9 @@ function UserBubble({
                     size="xs"
                     variant={reviseMessage ? 'ghost' : 'ghostIcon'}
                     label={editLabel}
-                    icon={<Pencil size={14} />}
+                    icon={<Pencil size={14} className="text-[var(--vds-icon-outline-default)]" />}
                     data-testid={reviseMessage ? undefined : 'message-edit-fork'}
+                    disabled={messageEditing.activeId !== null}
                     onClick={() => setEditing(true)}
                   />
                 </Tooltip>

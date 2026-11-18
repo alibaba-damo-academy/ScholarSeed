@@ -338,6 +338,7 @@ export { Pagination, type PaginationProps } from './Pagination'
 export {
   Popover,
   PopoverAnchor,
+  PopoverArrow,
   PopoverContent,
   PopoverTrigger,
   type PopoverContentProps,

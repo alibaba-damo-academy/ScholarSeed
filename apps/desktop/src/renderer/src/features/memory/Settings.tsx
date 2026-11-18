@@ -262,6 +262,7 @@ export function MemorySettings(): React.JSX.Element | null {
       >
         <AlertDialogPortal>
           <AlertDialogContent
+            tone="danger"
             className="!z-[var(--vds-z-modal-nested)]"
             overlayClassName="!z-[var(--vds-z-modal-nested-overlay)]"
           >
@@ -272,8 +273,9 @@ export function MemorySettings(): React.JSX.Element | null {
               <AlertDialogDescription>{t('clearDescription')}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
+              <AlertDialogCancel variant="ghost">{t('cancel')}</AlertDialogCancel>
               <AlertDialogAction
+                variant="danger"
                 data-testid="memory-clear-confirm"
                 onClick={() => {
                   if (clearGroup) memory.clear(clearGroup.id)

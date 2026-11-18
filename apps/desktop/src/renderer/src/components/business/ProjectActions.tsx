@@ -311,7 +311,7 @@ export function ProjectManageDialogs(): React.JSX.Element {
           />
           {renameError ? <Alert tone="error" title={projectErrorText(renameError)} /> : null}
           <DialogFooter>
-            <Button variant="outline" onClick={() => set({ projectRename: null })}>
+            <Button variant="ghost" onClick={() => set({ projectRename: null })}>
               {t('home.rename.cancel')}
             </Button>
             <Button
@@ -341,7 +341,7 @@ export function ProjectManageDialogs(): React.JSX.Element {
               <AlertDialogDescription>{projectText('archive.description')}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={archiveBusy}>
+              <AlertDialogCancel variant="ghost" disabled={archiveBusy}>
                 {projectText('archive.cancel')}
               </AlertDialogCancel>
               <AlertDialogAction

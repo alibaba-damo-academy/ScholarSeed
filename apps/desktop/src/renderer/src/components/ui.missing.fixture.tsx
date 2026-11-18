@@ -53,7 +53,7 @@ import {
   NavigationMenuTrigger,
   Popover,
   PopoverContent,
-  PopoverTrigger
+  PopoverTrigger,
 } from './ui'
 
 function Fixture(): React.JSX.Element {
@@ -89,8 +89,10 @@ function Fixture(): React.JSX.Element {
             <AlertDialogDescription>This action needs confirmation.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel delete</AlertDialogCancel>
-            <AlertDialogAction onClick={() => setAlertDialogResult('deleted')}>Delete</AlertDialogAction>
+            <AlertDialogCancel variant="ghost">Cancel delete</AlertDialogCancel>
+            <AlertDialogAction onClick={() => setAlertDialogResult('deleted')}>
+              Delete
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -119,7 +121,9 @@ function Fixture(): React.JSX.Element {
       <output data-testid="render-dropdown-value">{dropdownValue}</output>
 
       <ContextMenu>
-        <ContextMenuTrigger data-testid="render-context-menu-trigger">Context target</ContextMenuTrigger>
+        <ContextMenuTrigger data-testid="render-context-menu-trigger">
+          Context target
+        </ContextMenuTrigger>
         <ContextMenuContent>
           <ContextMenuItem onSelect={() => setContextValue('Duplicate')}>Duplicate</ContextMenuItem>
         </ContextMenuContent>
@@ -140,7 +144,9 @@ function Fixture(): React.JSX.Element {
         <NavigationMenuList>
           <NavigationMenuItem>
             <NavigationMenuTrigger>Docs</NavigationMenuTrigger>
-            <NavigationMenuContent data-testid="render-navigation-menu-content">Guide</NavigationMenuContent>
+            <NavigationMenuContent data-testid="render-navigation-menu-content">
+              Guide
+            </NavigationMenuContent>
           </NavigationMenuItem>
         </NavigationMenuList>
       </NavigationMenu>
@@ -160,7 +166,7 @@ function Fixture(): React.JSX.Element {
       <Chart
         data={[
           { label: 'A', value: 10 },
-          { label: 'B', value: 20 }
+          { label: 'B', value: 20 },
         ]}
         data-testid="render-chart"
       />
@@ -169,4 +175,8 @@ function Fixture(): React.JSX.Element {
 }
 
 const localization = createLocalization('zh', resources, { escapeValue: false })
-createRoot(document.getElementById('root')!).render(<I18nextProvider i18n={localization}><Fixture /></I18nextProvider>)
+createRoot(document.getElementById('root')!).render(
+  <I18nextProvider i18n={localization}>
+    <Fixture />
+  </I18nextProvider>
+)

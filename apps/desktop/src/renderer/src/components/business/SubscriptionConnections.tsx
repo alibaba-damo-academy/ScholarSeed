@@ -400,7 +400,7 @@ function Connection({
           <AlertDialogContent>
             <AlertDialogTitle>{t('deleteTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{t('deleteDescription')}</AlertDialogDescription>
-            <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
+            <AlertDialogCancel variant="ghost">{t('cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 void remove()

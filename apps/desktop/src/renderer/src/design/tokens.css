@@ -2,7 +2,7 @@
  * Design System Tokens
  * Token naming: --vds-{category}-{name}
  * Source: MasterGo 设计文件 193719579368871（基础色彩 / 语言色彩 / 字体 / 边角 / 间距 / 图标大小 / 阴影 / 线条）
- * 暗色的文字、线条与图标、功能和链接语义色取自设计稿色板，其余暗色映射沿用现有配置。
+ * 暗色的文字、线条与图标、功能语义色取自设计稿色板；链接色按深色背景可读性调整。
  */
 
 @layer base {
@@ -212,6 +212,7 @@
     /* Semantic - Line & Border (线条&图标色) */
     --vds-divider-default: #e8e8e8;
     --vds-border-default: #dfdfdf;
+    --vds-pophover-default: rgba(255, 255, 255, 0);
     --vds-border-brand: #9dc4b2;
     --vds-icon-outline-muted: #a2a2a2;
     --vds-icon-fill-default: #929292;
@@ -511,9 +512,20 @@
   }
 
   :root[data-theme='dark'] {
+    /* Dark brand ramp: preserve the muted green hue with brighter accents. */
+    --vds-brand-1: #e9f3ec;
+    --vds-brand-2: #c6e2d2;
+    --vds-brand-3: #a3d0b9;
+    --vds-brand-4: #82bea3;
+    --vds-brand-5: #64aa8d;
+    --vds-brand-6: #52977a;
+    --vds-brand-7: #345a48;
+    --vds-brand-8: #294637;
+    --vds-brand-9: #1c3026;
+    --vds-brand-10: #0a1610;
     --vds-spreadsheet-selection-border: #61b5e0;
     --vds-spreadsheet-selection-fill: rgb(97 181 224 / 25%);
-    --vds-spreadsheet-header-background: #2c3035;
+    --vds-spreadsheet-header-background: var(--vds-bg-gray-hover);
     --vds-spreadsheet-header-border: #555b61;
     --vds-spreadsheet-header-selected: #26749b;
     --vds-spreadsheet-header-foreground: #ffffff;
@@ -548,11 +560,11 @@
     --vds-accent-text-primary: #f0c56a;
 
     /* Semantic - Fill / Background */
-    --vds-bg-white-default: #1f1f1f;
-    --vds-bg-white-hover: #2a2a2a;
-    --vds-bg-white-active: #222222;
+    --vds-bg-white-default: #303030;
+    --vds-bg-white-hover: #383838;
+    --vds-bg-white-active: #404040;
     --vds-bg-white-disable: #2a2a2a;
-    --vds-bg-gray-default: #282828;
+    --vds-bg-gray-default: #242424;
     --vds-bg-gray-light-default: #242424;
     --vds-bg-gray-hover: #333333;
     --vds-bg-gray-active: #3d3d3d;
@@ -563,26 +575,27 @@
     /* Semantic - Line & Border */
     --vds-divider-default: #292929;
     --vds-border-default: #2e2e2e;
-    --vds-border-brand: #2c5545;
+    --vds-pophover-default: rgba(255, 255, 255, 0.07);
+    --vds-border-brand: var(--vds-brand-5);
     --vds-icon-outline-muted: #6f6f6f;
     --vds-icon-fill-default: #818181;
     --vds-icon-outline-default: #aaaaaa;
 
     /* Semantic - Brand (绿色，暗色推导) */
-    /* Derived foreground pairs preserve the existing dark brand backgrounds. */
+    /* Keep dark brand foregrounds stable across interaction states. */
     --vds-text-on-brand: var(--vds-brand-10);
     --vds-text-on-brand-hover: var(--vds-brand-10);
-    --vds-text-on-brand-active: var(--vds-static-white);
-    --vds-brand-bg-default: #498e76;
-    --vds-brand-bg-hover: #74a994;
-    --vds-brand-bg-active: #2c5545;
-    --vds-brand-bg-disabled: #1a3328;
-    --vds-brand-light-bg-default: #12241c;
-    --vds-brand-light-bg-hover: #1a3328;
-    --vds-brand-light-bg-active: #234438;
-    --vds-brand-light-border: #a6beb3;
-    --vds-brand-text-primary: #9dc4b2;
-    --vds-brand-text-placeholder: #74a994;
+    --vds-text-on-brand-active: var(--vds-brand-10);
+    --vds-brand-bg-default: var(--vds-brand-5);
+    --vds-brand-bg-hover: var(--vds-brand-4);
+    --vds-brand-bg-active: var(--vds-brand-6);
+    --vds-brand-bg-disabled: var(--vds-brand-8);
+    --vds-brand-light-bg-default: var(--vds-brand-9);
+    --vds-brand-light-bg-hover: var(--vds-brand-8);
+    --vds-brand-light-bg-active: var(--vds-brand-7);
+    --vds-brand-light-border: var(--vds-brand-6);
+    --vds-brand-text-primary: var(--vds-brand-3);
+    --vds-brand-text-placeholder: var(--vds-brand-4);
 
     /* Semantic - Success */
     --vds-success-bg-default: #4e9266;
@@ -645,10 +658,10 @@
     --vds-help-text-placeholder: #2a7a7a;
 
     /* Semantic - Link */
-    --vds-link: #004e85;
-    --vds-link-hover: #2365a7;
-    --vds-link-active: #367abd;
-    --vds-link-disabled: #1f3f5b;
+    --vds-link: #68a9e5;
+    --vds-link-hover: #91c5f5;
+    --vds-link-active: #60a1de;
+    --vds-link-disabled: #45617a;
 
     /* Overlay */
     --vds-other-balloon: rgba(20, 20, 20, 0.95);
@@ -697,9 +710,19 @@
   /* Browser dark mode fallback: apply dark ds-tokens when JS hasn't hydrated yet */
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme]):not(.light) {
+      --vds-brand-1: #e9f3ec;
+      --vds-brand-2: #c6e2d2;
+      --vds-brand-3: #a3d0b9;
+      --vds-brand-4: #82bea3;
+      --vds-brand-5: #64aa8d;
+      --vds-brand-6: #52977a;
+      --vds-brand-7: #345a48;
+      --vds-brand-8: #294637;
+      --vds-brand-9: #1c3026;
+      --vds-brand-10: #0a1610;
       --vds-spreadsheet-selection-border: #61b5e0;
       --vds-spreadsheet-selection-fill: rgb(97 181 224 / 25%);
-      --vds-spreadsheet-header-background: #2c3035;
+      --vds-spreadsheet-header-background: var(--vds-bg-gray-hover);
       --vds-spreadsheet-header-border: #555b61;
       --vds-spreadsheet-header-selected: #26749b;
       --vds-spreadsheet-header-foreground: #ffffff;
@@ -731,11 +754,11 @@
       --vds-accent-light-border: rgba(224, 169, 74, 0.34);
       --vds-accent-text-primary: #f0c56a;
 
-      --vds-bg-white-default: #1f1f1f;
-      --vds-bg-white-hover: #2a2a2a;
-      --vds-bg-white-active: #222222;
+      --vds-bg-white-default: #303030;
+      --vds-bg-white-hover: #383838;
+      --vds-bg-white-active: #404040;
       --vds-bg-white-disable: #2a2a2a;
-      --vds-bg-gray-default: #282828;
+      --vds-bg-gray-default: #242424;
       --vds-bg-gray-light-default: #242424;
       --vds-bg-gray-hover: #333333;
       --vds-bg-gray-active: #3d3d3d;
@@ -745,25 +768,26 @@
 
       --vds-divider-default: #292929;
       --vds-border-default: #2e2e2e;
-      --vds-border-brand: #2c5545;
+      --vds-pophover-default: rgba(255, 255, 255, 0.07);
+      --vds-border-brand: var(--vds-brand-5);
       --vds-icon-outline-muted: #6f6f6f;
       --vds-icon-fill-default: #818181;
       --vds-icon-outline-default: #aaaaaa;
 
-      /* Derived foreground pairs preserve the existing dark brand backgrounds. */
+      /* Keep dark brand foregrounds stable across interaction states. */
       --vds-text-on-brand: var(--vds-brand-10);
       --vds-text-on-brand-hover: var(--vds-brand-10);
-      --vds-text-on-brand-active: var(--vds-static-white);
-      --vds-brand-bg-default: #498e76;
-      --vds-brand-bg-hover: #74a994;
-      --vds-brand-bg-active: #2c5545;
-      --vds-brand-bg-disabled: #1a3328;
-      --vds-brand-light-bg-default: #12241c;
-      --vds-brand-light-bg-hover: #1a3328;
-      --vds-brand-light-bg-active: #234438;
-      --vds-brand-light-border: #2c5545;
-      --vds-brand-text-primary: #9dc4b2;
-      --vds-brand-text-placeholder: #74a994;
+      --vds-text-on-brand-active: var(--vds-brand-10);
+      --vds-brand-bg-default: var(--vds-brand-5);
+      --vds-brand-bg-hover: var(--vds-brand-4);
+      --vds-brand-bg-active: var(--vds-brand-6);
+      --vds-brand-bg-disabled: var(--vds-brand-8);
+      --vds-brand-light-bg-default: var(--vds-brand-9);
+      --vds-brand-light-bg-hover: var(--vds-brand-8);
+      --vds-brand-light-bg-active: var(--vds-brand-7);
+      --vds-brand-light-border: var(--vds-brand-6);
+      --vds-brand-text-primary: var(--vds-brand-3);
+      --vds-brand-text-placeholder: var(--vds-brand-4);
 
       --vds-success-bg-default: #4e9266;
       --vds-success-bg-hover: #67a67c;
@@ -820,10 +844,10 @@
       --vds-help-text-primary: #4fd1d1;
       --vds-help-text-placeholder: #2a7a7a;
 
-      --vds-link: #004e85;
-      --vds-link-hover: #2365a7;
-      --vds-link-active: #367abd;
-      --vds-link-disabled: #1f3f5b;
+      --vds-link: #68a9e5;
+      --vds-link-hover: #91c5f5;
+      --vds-link-active: #60a1de;
+      --vds-link-disabled: #45617a;
 
       --vds-other-balloon: rgba(20, 20, 20, 0.95);
       --vds-other-mask: rgba(0, 0, 0, 0.7);

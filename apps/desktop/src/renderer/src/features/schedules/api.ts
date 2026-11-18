@@ -49,19 +49,14 @@ async function request<Value>(path: string, method = 'GET', body?: unknown): Pro
   }
   return response.json() as Promise<Value>
 }
-async function projectSnapshot<
-  Value extends Pick<ScheduleSnapshot, 'runs'> & { initial_session_id?: string | null },
->(value: Value): Promise<Value> {
+async function projectSnapshot<Value extends Pick<ScheduleSnapshot, 'runs'>>(
+  value: Value
+): Promise<Value> {
   const ids = value.runs.flatMap((run) => (run.session_id ? [run.session_id] : []))
-  if (value.initial_session_id) ids.push(value.initial_session_id)
   const sessions = ids.length ? await loadSessionStatus(ids, {}, new AbortController().signal) : []
   return {
     ...value,
     runs: projectRuns(value.runs, sessions),
-    initial_session_id:
-      sessions.find(
-        (session) => session.session_id === value.initial_session_id && !session.archived
-      )?.session_id ?? null,
   }
 }
 const snapshots = new Map<string, ScheduleSnapshot>()
@@ -73,8 +68,18 @@ export const loadSchedules = async (project: string): Promise<ScheduleSnapshot> 
   snapshots.set(project, snapshot)
   return snapshot
 }
-export const loadScheduleGroups = (project: string): Promise<SessionGroup[]> =>
-  request(`${route(project)}/groups`)
+export const loadScheduleGroups = async (project: string): Promise<SessionGroup[]> => {
+  const groups = await request<SessionGroup[]>(`${route(project)}/groups`)
+  const ids = groups.flatMap((group) => group.sessionIds)
+  const sessions = ids.length ? await loadSessionStatus(ids, {}, new AbortController().signal) : []
+  const available = new Set(
+    sessions.filter((session) => !session.archived).map((session) => session.session_id)
+  )
+  return groups.flatMap((group) => {
+    const sessionIds = group.sessionIds.filter((id) => available.has(id))
+    return sessionIds.length ? [{ ...group, sessionIds, entrySessionId: sessionIds[0] }] : []
+  })
+}
 export const loadScheduleConversation = async (
   project: string,
   id: string
@@ -85,7 +90,7 @@ export const loadScheduleConversation = async (
 export const openScheduleConversation = (
   project: string,
   id: string
-): Promise<{ session_id: string }> =>
+): Promise<{ session_id: string | null }> =>
   request(`${route(project)}/${encodeURIComponent(id)}/conversation`, 'POST')
 export const saveSchedule = (
   project: string,

@@ -136,7 +136,7 @@ export function JoinScopeDialog({
             ) : null}
           </div>
           <DialogFooter>
-            <Button variant="outline" disabled={busy} onClick={close}>
+            <Button variant="ghost" disabled={busy} onClick={close}>
               {t('joinScope.cancel')}
             </Button>
             <Button loading={busy} disabled={busy || loading || loadFailed} onClick={confirm}>

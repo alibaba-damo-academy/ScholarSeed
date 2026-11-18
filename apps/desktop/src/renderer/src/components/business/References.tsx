@@ -1034,7 +1034,11 @@ export function ReferencePicker({
           </span>
           <div className="flex items-center gap-[var(--vds-space-2)]">
             {onCancel && (
-              <Button variant="outline" disabled={submitting} onClick={onCancel}>
+              <Button
+                variant={modal ? 'ghost' : 'outline'}
+                disabled={submitting}
+                onClick={onCancel}
+              >
                 {assistantText('referencePicker.cancel')}
               </Button>
             )}

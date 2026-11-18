@@ -45,6 +45,21 @@ class RunState(StrEnum):
     MISSED = "missed"
 
 
+class RunFailure(StrEnum):
+    EXECUTION = "schedule_execution_failed"
+    INTERRUPTED = "schedule_interrupted"
+    SESSION = "schedule_session_unavailable"
+    MODEL = "schedule_model_unavailable"
+    TURN = "schedule_turn_unavailable"
+    REFERENCE = "schedule_reference_unavailable"
+
+
+class ScheduleExecutionError(RuntimeError):
+    def __init__(self, reason: RunFailure) -> None:
+        self.reason = reason
+        super().__init__(reason)
+
+
 class ExecutionReference(BaseModel):
     """任务保存的对话输入引用；执行时重新授权，不信任保存时的派生值。"""
 

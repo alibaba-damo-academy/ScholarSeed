@@ -31,7 +31,7 @@ import { Button, Carousel, CarouselContent, CarouselIndicators, CarouselItem, Sp
 // 切换完成后由宿主直达自带模型 key（BYOK）配置页。
 
 const LANDING_CLASS_NAME =
-  'fixed inset-0 z-[var(--vds-z-overlay)] overflow-hidden rounded-[var(--vds-radius-10)] [background:var(--auth-window-bg)]'
+  'fixed inset-0 z-[var(--vds-z-overlay)] overflow-hidden rounded-[var(--vds-radius-10)] [background:var(--vds-bg-gray-default)]'
 const WINDOW_BAR_CLASS_NAME =
   'absolute inset-x-0 top-0 z-[var(--vds-z-local-control)] flex h-[var(--vds-auth-toolbar-height)] items-center justify-end px-[var(--vds-space-5)]'
 const LANGUAGE_CLASS_NAME =
@@ -42,7 +42,7 @@ const HERO_CLASS_NAME = 'w-[var(--vds-auth-hero-width)] shrink-0'
 const PANEL_CLASS_NAME =
   'flex h-[var(--vds-auth-card-height)] w-[var(--vds-auth-form-width)] shrink-0 items-center justify-center text-[var(--auth-text)]'
 const PANEL_INNER_CLASS_NAME =
-  'flex h-full w-full flex-col items-stretch justify-center gap-[var(--vds-space-10)] rounded-[var(--vds-radius-10)] border border-solid border-[var(--auth-login-card-border)] bg-white/60 px-[var(--vds-space-10)]'
+  'flex h-full w-full flex-col items-stretch justify-center gap-[var(--vds-space-10)] rounded-[var(--vds-radius-10)] border border-solid border-[var(--vds-line-2)] bg-white/60 px-[var(--vds-space-10)]'
 const TITLE_GROUP_CLASS_NAME = 'flex flex-col items-center gap-[var(--vds-space-2)]'
 const BRAND_CLASS_NAME = 'flex shrink-0 items-center justify-center gap-[var(--vds-space-1)]'
 const BRAND_IMAGE_CLASS_NAME = 'h-[var(--vds-auth-brand-mark-height)] w-auto object-contain'

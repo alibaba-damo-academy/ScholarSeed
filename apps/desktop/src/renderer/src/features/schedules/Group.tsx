@@ -47,7 +47,6 @@ export function GroupActions({
           ...conversation.runs
             .filter((run) => operation === 'delete' || !run.archived)
             .flatMap((run) => (run.session_id ? [run.session_id] : [])),
-          ...(conversation.initial_session_id ? [conversation.initial_session_id] : []),
         ]),
       ]
       for (const sessionId of sessions) {
@@ -106,7 +105,9 @@ export function GroupActions({
           </AlertDialogHeader>
           {failed && <Alert tone="error" description={t('groupOperationFailed')} />}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>{t('cancel')}</AlertDialogCancel>
+            <AlertDialogCancel variant="ghost" disabled={busy}>
+              {t('cancel')}
+            </AlertDialogCancel>
             <Button loading={busy} disabled={busy} onClick={() => void apply()}>
               {t(failed ? 'retry' : 'confirmOperation')}
             </Button>
