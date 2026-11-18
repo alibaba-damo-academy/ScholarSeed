@@ -38,7 +38,7 @@ from service.literature.service.interpretation import (
 from service.literature.service.utils import DYNAMIC_SECTION, map_reading_prose, reading_fences
 from service.platform.inference import ModelAttachment, ReasoningPolicy
 
-VERSION = "reading/joint-v22"
+VERSION = "reading/joint-v23"
 MAX_READING_PREAMBLE_CHARS = 1024
 # Allow a short prose preamble, but never skip an earlier protocol tag.
 READING_TEXT = re.compile(
@@ -77,7 +77,7 @@ INSTRUCTIONS = """根据提供的论文原文及图像，用指定语言写一�
 ## s2 <本节标题>
 <主要发现、条件与比较对象>
 </reading>
-paper_type依原文选择method/benchmark/survey/theory。先写overview，再输出正文；正文每章使用“## sN 标题”，N为从1开始的章节序号，标题使用指定语言。不额外输出规划或目录，中文共800–1200字或英文约500词。先完成整个reading，再依次输出card、common_fields、source_map三个区块。
+paper_type依原文选择method/benchmark/survey/theory。先写overview，不输出引用，再输出正文；正文每章使用“## sN 标题”，N为从1开始的章节序号，标题使用指定语言。不额外输出规划或目录，中文共800–1200字或英文约500词。先完成整个reading，再依次输出card、common_fields、source_map三个区块。
 表格使用完整Markdown，在对应单元格内引用；示意图使用mermaid代码围栏，来源写在图外说明中，不写进代码。
 引用紧跟其直接支持的具体陈述，不把不同陈述的依据集中放在整段或列表末尾。引用[[SN]]使用原文SN标签；L1来源数组仍填写对应的整数N，通常选择1–3个直接来源，仅为补全必要条件或公式增加来源，不整节引用。公式优先引用解释其含义的原文；陈述具体公式或数值时，依据须覆盖符号定义或同一行条件、列标题，碎片不足则不写该具体断言。只用给出的编号，不自行编号表格单元格。保留原值、单位、条件、比较对象和LaTeX，不将相对增益写成绝对指标值。不输出引句、坐标或生成过程。
 每个引用独立写成[[S12]][[S13]]，只包含一个来源编号。图表名称属于正文，不属于引用标记。没有直接支持的来源时不补写具体断言。
@@ -133,6 +133,7 @@ def compile_joint(source: ReadingInput) -> ReadingPlan:
             **reference,
             "original": re.sub(r"^#([1-9][0-9]*) ", r"S\1 ", source.content, flags=re.M),
             "images": {str(i.number): i.label for i in source.images},
+            "source_numbering": "original 中 S<N> 和 images 的数字键 N 均为内部来源编号：解读仅用 [[SN]] 引用，正文图表编号取自原文图注；L1 来源数组仍使用整数 N。",
         },
         ensure_ascii=False,
     )

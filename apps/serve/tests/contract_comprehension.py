@@ -2867,6 +2867,33 @@ class ReadingBindingContracts(unittest.TestCase):
         self.source = source
         self.result = result
 
+    def test_reading_prompts_keep_overview_uncited_and_material_ids_out_of_prose(self):
+        for plan in (self.plan, self.joint_plan):
+            instructions = plan.compiled.instructions
+            self.assertIn("不输出引用", instructions)
+            self.assertIn("隐藏引用后，句子仍应完整自然", instructions)
+            self.assertIn("位于句末标点前", instructions)
+            self.assertIn("材料编号仅用于引用绑定，不写入正文", instructions)
+            self.assertIn("正文中的图表编号沿用原文图注", instructions)
+        payload = json.loads(self.joint_plan.compiled.input_text)
+        self.assertIn("images 的数字键 N 均为内部来源编号", payload["source_numbering"])
+        self.assertIn("L1 来源数组仍使用整数 N", payload["source_numbering"])
+        self.assertEqual(self.joint_plan.sources["S1"]["text"], "Original statement 1.")
+
+    def test_citation_prose_is_not_cleaned_by_special_word_or_number_rules(self):
+        text = "依据原文图 4 / #600 分析[[S1]]。依据 [[S2]]。"
+        value = {
+            "overview": "Summary",
+            "items": [{"section": "s1", "title": "Evidence", "text": text}],
+        }
+        summary, _ = validate_reading(json.dumps(value), self.plan)
+        body = summary["sections"][0]["items"][0]["text"]
+        self.assertIn("图 4 / #600", body)
+        self.assertIn("依据", body)
+        self.assertEqual(
+            [c["marker"] for c in summary["sections"][0]["items"][0]["citations"]], ["S1", "S2"]
+        )
+
     def test_final_adaptive_validation_checks_every_section_and_preserves_evidence(self):
         stream = JointStream(self.joint_plan)
         stream.feed(

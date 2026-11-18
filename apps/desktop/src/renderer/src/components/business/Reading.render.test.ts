@@ -208,6 +208,67 @@ test(
     }
 
     await context.test(
+      'overview never displays citations while body citations retain their numbering',
+      async () => {
+        const { page, errors } = await fixture()
+        try {
+          const evidence = { page: 3, quote: 'Body evidence.', fragment_id: 'body' }
+          for (const showSources of [true, false]) {
+            for (const field of ['overview', 'text', 'contribution']) {
+              for (const suffix of ['[[S9]][[S13]].', '[[S13', '[[']) {
+                const overview = {
+                  text: 'Core finding' + suffix,
+                  evidence: [evidence],
+                  citations: [{ marker: 'S9', evidence: [evidence] }],
+                  source_warning: true,
+                }
+                await page.evaluate(
+                  ({ value, showSources }) =>
+                    Reflect.get(window, 'renderSummary')(value, showSources),
+                  {
+                    showSources,
+                    value: {
+                      ...SAVED.modules.summary,
+                      text: field === 'text' ? overview.text : '',
+                      overview: field === 'overview' ? overview : undefined,
+                      contribution:
+                        field === 'contribution' ? overview : { text: '', evidence: [] },
+                      sections: [
+                        {
+                          key: 's1',
+                          title: 'Body',
+                          items: [
+                            {
+                              text: 'Body finding[[S1]].',
+                              evidence: [evidence],
+                              citations: [{ marker: 'S1', evidence: [evidence] }],
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  }
+                )
+                await expect(
+                  page.getByText(suffix.endsWith('.') ? 'Core finding.' : 'Core finding', {
+                    exact: true,
+                  })
+                ).toBeVisible()
+                await expect(
+                  page.getByRole('button', { name: '查看引用：[1]', exact: true })
+                ).toHaveCount(showSources ? 1 : 0)
+                await expect(page.getByText(/\[\[S/)).toHaveCount(0)
+              }
+            }
+          }
+          assert.deepEqual(errors, [])
+        } finally {
+          await page.close()
+        }
+      }
+    )
+
+    await context.test(
       'adaptive reading streams prose and mounts complete rich blocks with citations',
       async () => {
         const { page, errors } = await fixture()
