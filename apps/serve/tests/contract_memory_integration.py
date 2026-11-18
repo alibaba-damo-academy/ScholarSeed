@@ -1,4 +1,4 @@
-"""Contracts for session access, switch routing and native memory tools in Serve."""
+"""Contracts for session access, switch routing and memory through the shared Bridge."""
 
 import os
 import subprocess
@@ -12,25 +12,35 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, MockTransport, Response
+from jsonschema import Draft202012Validator
 
 from scholarseed_codex.environment import process_environment_snapshot
 from scholarseed_codex.provider import _resolve_launch_secrets
 from service.chat.runtime.secrets import _launch_secret_contract
-from service.chat.runtime.tools import execute_service_tool
-from service.chat.service.contracts import describe_contract
+from service.chat.runtime.tools import (
+    SERVICE_BRIDGE_TOOL,
+    SESSION_SERVICE_TOOLS,
+    execute_service_tool,
+)
+from service.chat.service.contracts import bundled_contracts, describe_contract, list_contracts
 from service.memory.api.bridge import register_memory_bridge
 from service.memory.api.routes import register_memory_routes
 from service.memory.persistence.bindings import MemoryBindings
 from service.memory.persistence.store import MemoryStore
 from service.memory.service.binding import SessionMemory
 from service.memory.service.reading import MemoryLibrary
-from service.platform.activity import Activities
+from service.platform.activity import Activities, ActivityDomain
+from service.platform.bridge import BRIDGE_CALLBACK_REQUEST_HEADER, BRIDGE_CALLBACK_TURN_HEADER
 from service.platform.memory import (
     MEMORY_CREDENTIAL_ENV,
-    MEMORY_NATIVE_OPERATIONS,
     MEMORY_ROUTE_PREFIX,
 )
-from service.platform.vocabulary import INTERNAL_BASE_URL_ENV
+from service.platform.queries import ContractList
+from service.platform.vocabulary import (
+    BRIDGE_SESSION_HEADER,
+    BRIDGE_TOKEN_HEADER,
+    INTERNAL_BASE_URL_ENV,
+)
 
 
 def history():
@@ -128,71 +138,125 @@ class MemoryToolExposureContract(unittest.IsolatedAsyncioTestCase):
                     check=True,
                 )
 
-    async def test_generic_bridge_excludes_memory_and_native_tools_keep_private_routes(self):
-        self.assertFalse(describe_contract("memory", "search")["ok"])
-        generic = await execute_service_tool(
-            {"capability": "memory", "operation": "search", "request": {"query": ""}},
-            session_id="s",
-            token="t",
-            local_socket=None,
-        )
-        self.assertEqual(generic["error"], "bridge_operation_unknown")
+    async def test_generic_bridge_discovers_and_dispatches_all_memory_operations(self):
         calls = []
 
         def transport(request):
             calls.append(request.url.path)
+            self.assertEqual(request.headers[BRIDGE_CALLBACK_REQUEST_HEADER], "callback")
+            self.assertEqual(request.headers[BRIDGE_CALLBACK_TURN_HEADER], "turn")
             return Response(200, json={"ok": True})
 
         def client(**options):
             return AsyncClient(**{**options, "transport": MockTransport(transport)})
 
         arguments = {
-            "remember_memory": {},
-            "search_memory": {"query": "currents"},
-            "read_memory": {"refs": ["m1"]},
-            "read_source": {"source_ids": ["src1"]},
+            "remember": {},
+            "search": {"query": "currents"},
+            "read": {"refs": ["m1"]},
+            "source": {"source_ids": ["src1"]},
         }
+        entries = list_contracts(ContractList(capability="memory"), project_id="")["entries"]
+        self.assertEqual({entry["operation"] for entry in entries}, set(arguments))
+        self.assertTrue(all(entry["availability"]["status"] != "unavailable" for entry in entries))
+        self.assertIn("memory.jsonl", bundled_contracts())
         with (
             patch.dict(os.environ, {INTERNAL_BASE_URL_ENV: "http://localhost"}),
             patch("service.chat.runtime.tools.httpx.AsyncClient", side_effect=client),
         ):
-            for name, request in arguments.items():
+            for operation, request in arguments.items():
+                contract = describe_contract("memory", operation)
+                self.assertTrue(contract["ok"])
+                Draft202012Validator(contract["request_schema"]).validate(request)
+                envelope = {"capability": "memory", "operation": operation, "request": request}
+                Draft202012Validator(SERVICE_BRIDGE_TOOL.input_schema).validate(envelope)
                 result = await execute_service_tool(
-                    request,
+                    envelope,
                     session_id="s",
                     token="t",
                     local_socket=None,
-                    tool_name=name,
+                    callback_request_id="callback",
+                    callback_turn_id="turn",
                 )
                 self.assertTrue(result["ok"])
-        self.assertEqual(
-            calls, [MEMORY_ROUTE_PREFIX + op for op in MEMORY_NATIVE_OPERATIONS.values()]
-        )
+        self.assertEqual(calls, [MEMORY_ROUTE_PREFIX + op for op in arguments])
+
+    async def test_old_memory_tool_names_are_not_exposed_or_executable(self):
+        names = {tool.name for tool in SESSION_SERVICE_TOOLS}
+        for name in ("remember_memory", "search_memory", "read_memory", "read_source"):
+            self.assertNotIn(name, names)
+            result = await execute_service_tool(
+                {}, session_id="s", token="t", local_socket=None, tool_name=name
+            )
+            self.assertEqual(result["error"], "bridge_access_denied")
+
+    async def test_invalid_memory_request_returns_shared_contract_guidance(self):
+        for operation, request in (("search", {"query": 3}), ("remember", {"text": "remember me"})):
+            result = await execute_service_tool(
+                {"capability": "memory", "operation": operation, "request": request},
+                session_id="s",
+                token="t",
+                local_socket=None,
+            )
+            self.assertEqual(result["error"], "bridge_invalid_parameters")
+            self.assertEqual(result["describe"]["request"]["target_capability"], "memory")
+            self.assertEqual(result["describe"]["request"]["target_operation"], operation)
+            self.assertEqual(
+                result["contract_version"],
+                describe_contract("memory", operation)["contract_version"],
+            )
+            self.assertEqual(result["validation_errors"][0]["path"][0], "request")
+            self.assertNotIn("tool_schema", result)
 
     async def test_disabled_session_rejects_direct_memory_endpoint_without_reading(self):
-        async def admission():
-            yield
-
+        activities = Activities()
+        lease = activities.enter(ActivityDomain.TURN, root=True)
+        self.addCleanup(lease.close)
         live = SimpleNamespace(
-            id="s", ledger=SimpleNamespace(active_turn_id="t"), publish=AsyncMock()
+            id="s",
+            bridge_token="private",
+            turn_activity=lease,
+            ledger=SimpleNamespace(active_turn_id="t"),
+            publish=AsyncMock(),
         )
-        sessions = SimpleNamespace(bridge_caller=lambda _session: live)
+        sessions = SimpleNamespace(
+            bridge_caller=lambda session: live if session == live.id else None
+        )
         memory = SimpleNamespace(
             enabled=Mock(return_value=False), query=Mock(return_value={"ok": True})
         )
         app = FastAPI()
-        with patch("service.memory.api.bridge.session_bridge_admission", return_value=admission):
-            register_memory_bridge(app, sessions, memory, activities=Activities())
+        register_memory_bridge(app, sessions, memory, activities=activities)
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            with patch("service.memory.api.bridge.bridge_caller", return_value=live):
-                denied = await client.post(MEMORY_ROUTE_PREFIX + "search", json={"query": ""})
+            headers = {BRIDGE_SESSION_HEADER: live.id, BRIDGE_TOKEN_HEADER: live.bridge_token}
+            for operation in ("remember", "search", "read", "source"):
+                denied = await client.post(
+                    MEMORY_ROUTE_PREFIX + operation, json={}, headers=headers
+                )
                 self.assertEqual(denied.status_code, 403)
                 self.assertEqual(denied.json()["error"], "memory_not_enabled")
                 memory.query.assert_not_called()
-                memory.enabled.return_value = True
-                allowed = await client.post(MEMORY_ROUTE_PREFIX + "search", json={"query": ""})
-                self.assertEqual(allowed.status_code, 200)
-                memory.query.assert_called_once()
+            memory.enabled.return_value = True
+            for invalid_headers in (
+                {},
+                {**headers, BRIDGE_TOKEN_HEADER: "wrong"},
+                {**headers, BRIDGE_SESSION_HEADER: "other"},
+            ):
+                denied = await client.post(
+                    MEMORY_ROUTE_PREFIX + "remember", json={}, headers=invalid_headers
+                )
+                self.assertEqual(denied.status_code, 403)
+                memory.query.assert_not_called()
+            live.ledger.active_turn_id = ""
+            denied = await client.post(MEMORY_ROUTE_PREFIX + "remember", json={}, headers=headers)
+            self.assertEqual(denied.status_code, 403)
+            memory.query.assert_not_called()
+            live.ledger.active_turn_id = "t"
+            allowed = await client.post(
+                MEMORY_ROUTE_PREFIX + "search", json={"query": ""}, headers=headers
+            )
+            self.assertEqual(allowed.status_code, 200)
+            memory.query.assert_called_once()
 
 
 class SessionIntegrationContract(unittest.IsolatedAsyncioTestCase):

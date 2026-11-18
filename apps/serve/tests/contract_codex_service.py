@@ -2838,6 +2838,19 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(current.profile, service_tool_profile(SESSION_SERVICE_TOOLS))
         self.assertEqual(self.live.runtime_binding, current)
 
+    async def test_memory_context_uses_shared_tools_when_replacing_a_runtime_profile(self) -> None:
+        await self._legacy_service_tool_binding()
+        runtime, provider = self.runtime_service()
+        overview = "Remembered research context for this conversation."
+        runtime.bind_memory(lambda _: overview, lambda _: ("global", 1), lambda _: ("global", 1))
+        await runtime.ensure_active(self.live)
+        request = provider.opened[0]
+        self.assertIn(overview, request.developer_instructions)
+        self.assertEqual(request.service_tools, SESSION_SERVICE_TOOLS)
+        names = {tool.name for tool in request.service_tools}
+        self.assertIn("scholarseed_bridge", names)
+        self.assertFalse(names & {"remember_memory", "search_memory", "read_memory", "read_source"})
+
     async def test_legacy_profile_replacement_cannot_reuse_previous_native_identity(self) -> None:
         legacy = await self._legacy_service_tool_binding()
 

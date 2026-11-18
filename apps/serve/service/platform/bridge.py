@@ -23,6 +23,12 @@ from service.capabilities.domain import (
 )
 from service.platform.activity import ActivityLease
 from service.platform.mcp import McpApplyRequest, McpPlanRequest, McpStatusRequest
+from service.platform.memory import (
+    MEMORY_CAPABILITY,
+    MEMORY_OPERATION_GUIDANCE,
+    MEMORY_REQUESTS,
+    MEMORY_ROUTE_PREFIX,
+)
 from service.platform.queries import (
     DESTRUCTIVE_EFFECT,
     DOMAIN_CHECKED,
@@ -919,6 +925,25 @@ BRIDGE_REQUESTS: dict[tuple[str, str], BridgeOperation] = {
     ("history", operation): BridgeOperation(request, HISTORY_ROUTE_PREFIX + operation)
     for operation, request in HISTORY_REQUESTS.items()
 }
+BRIDGE_REQUESTS.update(
+    {
+        (MEMORY_CAPABILITY, operation): BridgeOperation(
+            MEMORY_REQUESTS[operation],
+            MEMORY_ROUTE_PREFIX + operation,
+            summary,
+            effect=WRITE_EFFECT if operation == "remember" else READ_EFFECT,
+            approval=NO_APPROVAL,
+            requires_turn_context=True,
+            guidance=MEMORY_OPERATION_GUIDANCE[operation],
+        )
+        for operation, summary in {
+            "remember": "Schedule memory synchronization after the current turn completes.",
+            "search": "Search the enabled global and current-project memory libraries.",
+            "read": "Read memory references and their supporting evidence.",
+            "source": "Read original conversation messages linked to memory evidence.",
+        }.items()
+    }
+)
 BRIDGE_REQUESTS.update(
     {
         (MCP_BRIDGE_CAPABILITY, MCP_BRIDGE_STATUS_OPERATION): BridgeOperation(
