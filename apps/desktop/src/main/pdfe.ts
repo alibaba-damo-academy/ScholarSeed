@@ -16,6 +16,7 @@ import { readFileSync, mkdtempSync } from 'node:fs'
 import { join } from 'node:path'
 import { type as systemType, tmpdir } from 'node:os'
 import {
+  FEEDBACK_CAPTURE_ERROR,
   FEEDBACK_DEFAULT_BASE_URL,
   FEEDBACK_SCREENSHOT_MAX_BYTES,
   FEEDBACK_SCREENSHOT_MIME_TYPE,
@@ -303,6 +304,7 @@ ipcMain.handle(
           description: value.description,
           email: value.email,
           images: value.images,
+          recordingReport: value.recordingReport,
           includeLogs: false,
           includeTrace: false,
         },
@@ -425,6 +427,21 @@ function requireScreenshotProduct(event: IpcMainInvokeEvent): void {
   if (navigating || event.senderFrame?.url !== pdfeTargetUrl(manifest, target, 'product').href)
     throw new Error('PDFE screenshot target is unavailable')
 }
+
+ipcMain.handle(PDFE_CHANNEL.captureFeedbackScreenshot, async (event) => {
+  try {
+    requireScreenshotProduct(event)
+    const frame = event.senderFrame
+    const captured = await captureFeedbackScreenshot({
+      capturePage: () => event.sender.capturePage(),
+    })
+    requireScreenshotProduct(event)
+    if (event.senderFrame === frame) return captured
+  } catch {
+    return { ok: false, error: FEEDBACK_CAPTURE_ERROR.invalidSender }
+  }
+  return { ok: false, error: FEEDBACK_CAPTURE_ERROR.invalidSender }
+})
 
 ipcMain.handle(PDFE_CHANNEL.closeScreenshot, (event, id: unknown) => {
   requireScreenshotProduct(event)
