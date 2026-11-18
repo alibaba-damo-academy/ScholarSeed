@@ -3,6 +3,26 @@ import { DesktopSession } from './fixtures/electron'
 import { openAccountMenu } from './fixtures/menu'
 import { createRuntime } from './fixtures/runtime'
 
+function callPageTool(page: Page, name: string): Promise<string> {
+  return page.evaluate(async (toolName) => {
+    interface RegisteredTool {
+      name: string
+    }
+    const context = (document as Document & {
+      modelContext?: {
+        getTools(): Promise<RegisteredTool[]>
+        executeTool(tool: RegisteredTool, input: string): Promise<string>
+      }
+    }).modelContext
+    if (!context) throw new Error(`WebMCP unavailable: ${location.href}, secure=${isSecureContext}`)
+    const matches = (await context.getTools()).filter((tool) => tool.name === toolName)
+    if (matches.length !== 1) {
+      throw new Error(`Expected one WebMCP tool named ${toolName}, found ${matches.length}`)
+    }
+    return context.executeTool(matches[0], '{}')
+  }, name)
+}
+
 test('WebMCP opens the literature view', async ({}, testInfo) => {
   const runtime = createRuntime(testInfo)
   const desktop = new DesktopSession(runtime, testInfo, { webmcp: true, workbenchTimeoutMs: 180_000 })
@@ -17,16 +37,9 @@ test('WebMCP opens the literature view', async ({}, testInfo) => {
       features: app.commandLine.getSwitchValue('enable-features'),
       blink: app.commandLine.getSwitchValue('enable-blink-features'),
     }))
-    const result = await page.evaluate(async () => {
-      const context = (document as Document & { modelContext: {
-        getTools(): Promise<Array<{ name: string }>>
-        executeTool(tool: { name: string }, input: string): Promise<string>
-      } }).modelContext
-      if (!context) throw new Error(`WebMCP unavailable: ${location.href}, secure=${isSecureContext}`)
-      const tool = (await context.getTools()).find((item) => item.name === 'open_literature')
-      if (!tool) throw new Error('open_literature is not registered')
-      return context.executeTool(tool, '{}')
-    }).catch((error: Error) => { throw new Error(`${error.message}; switches=${JSON.stringify(diagnostics)}`) })
+    const result = await callPageTool(page, 'open_literature').catch((error: Error) => {
+      throw new Error(`${error.message}; switches=${JSON.stringify(diagnostics)}`)
+    })
     expect(result).toContain('literature')
     await expect(page.getByTestId('activity-literature')).toHaveAttribute('aria-current', 'true')
     await page.screenshot({ path: testInfo.outputPath('webmcp-literature.png') })
@@ -37,15 +50,7 @@ test('WebMCP opens the literature view', async ({}, testInfo) => {
       await expect(page.getByTestId('activity-home')).toHaveAttribute('aria-current', 'true')
       const start = performance.now()
       if (method === 'webmcp') {
-        const output = await page.evaluate(async () => {
-          const context = (document as Document & { modelContext: {
-            getTools(): Promise<Array<{ name: string }>>
-            executeTool(tool: { name: string }, input: string): Promise<string>
-          } }).modelContext
-          const tool = (await context.getTools()).find((item) => item.name === 'open_literature')
-          if (!tool) throw new Error('open_literature is not registered')
-          return context.executeTool(tool, '{}')
-        })
+        const output = await callPageTool(page, 'open_literature')
         expect(output).toContain('literature')
       } else {
         await page.getByTestId('activity-literature').click()
@@ -83,12 +88,20 @@ test('open AI prompts settings through Browser Use and WebMCP', async ({}, testI
   const desktop = new DesktopSession(runtime, testInfo, {
     webmcp: true,
     nativeWindowLifecycle: true,
-    workbenchTimeoutMs: 180_000,
+    preserveNavigation: true,
   })
   try {
     const page = await desktop.launch()
     const home = page.getByTestId('activity-home')
-    await home.click()
+    const landing = page.getByTestId('landing-dialog')
+    await page.addLocatorHandler(landing, () => landing.getByTestId('landing-skip').click(), {
+      times: 1,
+    })
+    try {
+      await home.click({ timeout: 30_000 })
+    } finally {
+      await page.removeLocatorHandler(landing)
+    }
     const samples: Array<{ method: string; milliseconds: number; clicks: number; toolCalls: number }> = []
     const order = ['browser-use', 'webmcp', 'webmcp', 'browser-use', 'browser-use', 'webmcp'] as const
     for (const method of order) {
@@ -102,16 +115,7 @@ test('open AI prompts settings through Browser Use and WebMCP', async ({}, testI
         surface = await waitForSettingsSurface(page)
         await surface.getByTestId('account-settings-nav-prompts').click()
       } else {
-        const result = await page.evaluate(async () => {
-          const context = (document as Document & { modelContext?: {
-            getTools(): Promise<Array<{ name: string }>>
-            executeTool(tool: { name: string }, input: string): Promise<string>
-          } }).modelContext
-          if (!context) throw new Error('WebMCP is unavailable')
-          const tool = (await context.getTools()).find(({ name }) => name === 'open_prompt_settings')
-          if (!tool) throw new Error('open_prompt_settings is not registered')
-          return context.executeTool(tool, '{}')
-        })
+        const result = await callPageTool(page, 'open_prompt_settings')
         expect(JSON.parse(result)).toMatchObject({
           content: [{ type: 'text', text: 'Requested the AI prompts settings page.' }],
         })
