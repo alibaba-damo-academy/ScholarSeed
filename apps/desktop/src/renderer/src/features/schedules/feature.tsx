@@ -95,16 +95,6 @@ export function schedulesFeature(): FeatureModule {
         render: () => <ScheduleRunSelector />,
       },
       {
-        key: 'schedule-overview-icon',
-        slot: 'conversation-overview-icon',
-        title: (i18n) => i18n.getFixedT(null, 'schedules')('title'),
-        render: (props) => (
-          <ScheduleConversationIcon overview requestOverviewOpen={props?.requestOverviewOpen}>
-            {props?.children}
-          </ScheduleConversationIcon>
-        ),
-      },
-      {
         key: 'schedule-overview',
         slot: 'conversation-overview',
         title: (i18n) => i18n.getFixedT(null, 'schedules')('title'),

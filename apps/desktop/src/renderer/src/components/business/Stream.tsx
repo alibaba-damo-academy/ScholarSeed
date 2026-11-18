@@ -569,6 +569,7 @@ function canForkFromUserMessage(thread: Thread, launching: boolean): boolean {
 export function Stream({
   home = false,
   onOpenDelivery,
+  findBoundaryRef,
   findOpen = false,
   findRequest = 0,
   onFindClose,
@@ -577,6 +578,7 @@ export function Stream({
   home?: boolean
   scrollControlTarget?: HTMLDivElement | null
   onOpenDelivery?: (member: DeliveryCardMember) => void
+  findBoundaryRef?: React.RefObject<HTMLElement | null>
   findOpen?: boolean
   findRequest?: number
   onFindClose?: () => void
@@ -1351,6 +1353,7 @@ export function Stream({
         <ConversationFinder
           key={threadKey}
           root={streamRef}
+          boundaryRef={findBoundaryRef}
           focusRequest={findRequest}
           onClose={onFindClose}
         />

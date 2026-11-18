@@ -1,4 +1,5 @@
 import type { OfficeFontCache, OfficeFontCatalog } from './fonts.ts'
+import type { FeedbackSubmissionRequest, FeedbackSubmissionResult } from './feedback.ts'
 import type {
   PdfeIterationEdit,
   PdfeIterationSaveResult,
@@ -11,6 +12,7 @@ export const PDFE_CHANNEL = {
   open: 'scholarseed:pdfe-open',
   copyScene: 'scholarseed:pdfe-copy-scene',
   captureScreenshot: 'scholarseed:pdfe-capture-screenshot',
+  submitFeedback: 'scholarseed:pdfe-submit-feedback',
   screenshotCaptured: 'scholarseed:pdfe-screenshot-captured',
   restart: 'scholarseed:pdfe-restart',
   copyScreenshot: 'scholarseed:pdfe-copy-screenshot',
@@ -28,6 +30,7 @@ export const PDFE_CHANNEL = {
   iterationDraft: 'scholarseed:pdfe-iteration-draft',
 } as const
 export const PDFE_SURFACE_PARAMETER = 'pdfe'
+export const PDFE_REAL_FEEDBACK_ENV = 'SCHOLARSEED_PDFE_REAL_FEEDBACK'
 export const PREVIEW_INSTANCE_PARAMETER = 'previewInstance'
 export const PREVIEW_SCENE_PARAMETER = 'scene'
 export const PREVIEW_PAGE_PARAMETER = 'page'
@@ -106,6 +109,7 @@ export interface PdfeNativeBridge {
   openScenario: (target: PdfeTarget) => Promise<void>
   copyScene?: (target: PdfeTarget, locale?: 'zh' | 'en') => Promise<void>
   captureScreenshot?: () => Promise<void>
+  submitFeedback?: (request: FeedbackSubmissionRequest) => Promise<FeedbackSubmissionResult>
   onScreenshotCaptured?: (callback: (capture: PdfeScreenshot) => void) => () => void
   restart?: () => Promise<void>
   copyScreenshot?: (id: number, bytes: Uint8Array) => Promise<void>
