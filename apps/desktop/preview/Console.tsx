@@ -246,7 +246,7 @@ function PreviewConsole(): React.JSX.Element {
                 await native.reload()
               })} /></PdfeHeader></div>
           </div>
-          <div data-testid="preview-navigation" hidden={dock === 'docked' && !workbench.navigationVisible} className="relative min-h-0 w-[var(--pdfe-navigation-width)] border-r border-[var(--vds-border-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-5)]">
+          <div data-testid="preview-navigation" hidden={dock === 'docked' && !workbench.navigationVisible} className="relative ml-auto min-h-0 w-[var(--pdfe-navigation-width)] border-l border-[var(--vds-border-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-5)]">
           {dock === 'docked' && <PdfeDivider width={workbench.navigationWidth} label={translate('resizeWorkbench')} onResize={native.resizeControls} onError={() => setError(true)} />}
           <Tabs value={section} disabled={pending} className={'!grid h-full min-h-0 min-w-0 gap-[var(--vds-space-4)] ' + (featuresOpen || pending || error || screenshotFailed ? 'grid-rows-[auto_auto_minmax(0,1fr)]' : 'grid-rows-[auto_minmax(0,1fr)]')} onValueChange={next => {
             if (iterationDraft && next !== section) return
