@@ -1,6 +1,12 @@
 /* Page composition defaults. Reading width is inferred; see docs/design/vibe-coding.md. */
 :root {
+  --vds-popover-arrow-size: 8px;
   --vds-discovery-width: 1240px;
+  --vds-discovery-search-height: 48px;
+  --vds-discovery-preferences-width: 260px;
+  --vds-discovery-card-height: 168px;
+  --vds-discovery-figure-width: 260px;
+  --vds-discovery-figure-ratio: 26%;
   --vds-discovery-ai-bg: #edf2ee;
   --vds-discovery-ai-ink: #3c6a51;
   --vds-discovery-robot-bg: #eef1f5;

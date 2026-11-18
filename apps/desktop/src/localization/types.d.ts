@@ -4899,8 +4899,15 @@ declare module 'i18next' {
                 "failed": "暂时无法打开这篇文献，请重试。"
             },
             "feed": {
+                "attach": "添加搜索附件（暂不可用）",
                 "interests": "感兴趣的研究主题",
-                "coldStart": "填写感兴趣的研究领域或关键词，用于完善推荐偏好",
+                "coldStart": "添加感兴趣的研究领域或关键词，用于完善推荐偏好，不会筛选论文。",
+                "preferencesTitle": "论文推荐偏好",
+                "addKeywordTitle": "添加关键词",
+                "keywordName": "名称",
+                "dismiss": "我知道了",
+                "addNow": "立即添加",
+                "cancel": "取消",
                 "customInterest": "自填研究领域",
                 "customPlaceholder": "填入研究领域或关键词，如：深度强化学习",
                 "addInterest": "添加",
@@ -4912,7 +4919,7 @@ declare module 'i18next' {
                 "empty": "暂时没有新的个性化推荐",
                 "emptyHint": "可以先看看热门论文。",
                 "label": "推荐方式",
-                "hot": "热门推荐",
+                "hot": "热门主题",
                 "personal": "为你推荐",
                 "description": "从你关注的研究方向出发，也发现值得探索的新领域。",
                 "preferenceSaved": "已记录你的偏好"
