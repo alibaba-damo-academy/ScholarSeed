@@ -60,6 +60,7 @@ import { revealLabelKey } from '../../fileOpen'
 import { selectedProject, useApp } from '../../store'
 import { fetchResourceTree, resolveRevealTarget } from '../resources/api'
 import { resourceFileIcon } from '../resources/icons'
+import { refreshesResourceTree } from '../resources/lifecycle'
 import { resourceNameError } from '../resources/state'
 import { setFileDragPreview } from '../../components/business/DragPreview'
 import { writeProjectEntryDrag } from '../../drag'
@@ -530,7 +531,11 @@ export function Explorer({
   useEffect(
     () =>
       projectId
-        ? subscribeFileEvents(projectId, () => setRevision((value) => value + 1))
+        ? subscribeFileEvents(projectId, (event) => {
+            // 与 ResourcePanel/Listing 同一边界：仅资料库根事件才重取树，
+            // 避免打开/恢复会话写 sessions/ 时项目文件面板无谓刷新。
+            if (refreshesResourceTree(event)) setRevision((value) => value + 1)
+          })
         : undefined,
     [projectId]
   )

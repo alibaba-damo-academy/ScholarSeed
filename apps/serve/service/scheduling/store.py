@@ -11,7 +11,6 @@ from service.scheduling.model import MISFIRE_SECONDS, NO_NEXT_RUN, RunState, Sch
 
 TASK_TABLE = "scheduled_tasks"
 RUN_TABLE = "scheduled_runs"
-CONVERSATION_TABLE = "scheduled_conversations"
 HISTORY_LIMIT = 200
 
 
@@ -36,9 +35,6 @@ class ScheduleStore:
                 name TEXT NOT NULL, started_at REAL NOT NULL, finished_at REAL,
                 status TEXT NOT NULL, session_id TEXT, error TEXT
             )""")
-            connection.execute(f"""CREATE TABLE IF NOT EXISTS {CONVERSATION_TABLE} (
-                task_id TEXT PRIMARY KEY, owner TEXT NOT NULL, session_id TEXT NOT NULL
-            )""")
             connection.execute(
                 f"CREATE UNIQUE INDEX IF NOT EXISTS scheduled_single_run ON {RUN_TABLE}(task_id) WHERE status = '{RunState.RUNNING}'"
             )
@@ -58,8 +54,11 @@ class ScheduleStore:
 
     @staticmethod
     def task(row) -> dict:
+        body = Schedule.model_validate_json(row["body"]).model_dump(mode="json")
+        if body.get("execution") is None:
+            body.pop("execution", None)
         return {
-            **Schedule.model_validate_json(row["body"]).model_dump(mode="json"),
+            **body,
             **{key: row[key] for key in ("id", "revision", "next_at", "created_at")},
             "enabled": bool(row["enabled"]),
         }
@@ -86,9 +85,6 @@ class ScheduleStore:
                 f"SELECT task_id, name, session_id FROM {RUN_TABLE} WHERE owner=? AND session_id IS NOT NULL ORDER BY started_at DESC, id DESC",
                 (owner,),
             ).fetchall()
-            anchors = connection.execute(
-                f"SELECT * FROM {CONVERSATION_TABLE} WHERE owner=?", (owner,)
-            ).fetchall()
         names = {row["id"]: self.task(row)["name"] for row in tasks}
         groups: dict[str, dict] = {}
         for row in runs:
@@ -98,21 +94,6 @@ class ScheduleStore:
                 {
                     "id": identity,
                     "title": names.get(identity, row["name"]),
-                    "entrySessionId": row["session_id"],
-                    "sessionIds": [],
-                },
-            )
-            if row["session_id"] not in group["sessionIds"]:
-                group["sessionIds"].append(row["session_id"])
-        for row in anchors:
-            identity = row["task_id"]
-            if identity not in names and identity not in groups:
-                continue
-            group = groups.setdefault(
-                identity,
-                {
-                    "id": identity,
-                    "title": names.get(identity, ""),
                     "entrySessionId": row["session_id"],
                     "sessionIds": [],
                 },
@@ -130,46 +111,14 @@ class ScheduleStore:
                 f"SELECT * FROM {RUN_TABLE} WHERE task_id=? AND owner=? ORDER BY started_at DESC, id DESC",
                 (identity, owner),
             ).fetchall()
-            anchor = connection.execute(
-                f"SELECT session_id FROM {CONVERSATION_TABLE} WHERE task_id=? AND owner=?",
-                (identity, owner),
-            ).fetchone()
         if task is None and not runs:
             raise ScheduleConflict("schedule_not_found")
         session_id = next((row["session_id"] for row in runs if row["session_id"]), None)
         return {
             "task": self.task(task) if task else None,
             "runs": [dict(row) for row in runs],
-            "session_id": session_id or (anchor["session_id"] if anchor else None),
-            "initial_session_id": anchor["session_id"] if anchor else None,
+            "session_id": session_id,
         }
-
-    def bind(
-        self,
-        project_id: str,
-        identity: str,
-        owner: str,
-        session_id: str,
-        previous_session_id: str | None = None,
-    ) -> str:
-        with transaction(self.database(project_id), immediate=True) as connection:
-            if not connection.execute(
-                f"SELECT 1 FROM {TASK_TABLE} WHERE id=? AND owner=?", (identity, owner)
-            ).fetchone():
-                raise ScheduleConflict("schedule_not_found")
-            connection.execute(
-                f"INSERT OR IGNORE INTO {CONVERSATION_TABLE} (task_id,owner,session_id) VALUES (?,?,?)",
-                (identity, owner, session_id),
-            )
-            if previous_session_id:
-                connection.execute(
-                    f"UPDATE {CONVERSATION_TABLE} SET session_id=? WHERE task_id=? AND owner=? AND session_id=?",
-                    (session_id, identity, owner, previous_session_id),
-                )
-            return connection.execute(
-                f"SELECT session_id FROM {CONVERSATION_TABLE} WHERE task_id=? AND owner=?",
-                (identity, owner),
-            ).fetchone()["session_id"]
 
     def save(
         self,

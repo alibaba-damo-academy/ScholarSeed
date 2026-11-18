@@ -1,7 +1,7 @@
 import React, { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Project } from '../../api'
-import { useApp } from '../../store'
+import { useApp, type AppState } from '../../store'
 import { effectiveSessionModelKey } from '../../catalog'
 import { modelDefaultEffort } from '../../reasoning'
 import { scheduleLabels } from './labels'
@@ -11,6 +11,7 @@ import {
   Alert,
   Button,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -33,15 +34,37 @@ import {
   AlertDialogAction,
 } from '../../components/ui'
 import {
-  EDITOR_FREQUENCIES,
+  CRON_LIMIT,
+  FREQUENCIES,
   NAME_LIMIT,
   PROMPT_LIMIT,
   WEEKDAYS,
   INTERVAL_LIMIT,
+  editorTimezone,
   newSchedule,
   scheduleValid,
+  validCron,
   type Schedule,
+  type ScheduleExecution,
 } from './model'
+
+/** 表单与对话卡片确认共用的默认执行配置：当前对话模型，无引用。 */
+export function defaultExecution(state: AppState): ScheduleExecution {
+  const modelKey = effectiveSessionModelKey(
+    state.catalog.models,
+    state.model,
+    state.activeSession,
+    state.threads,
+    state.draftModelId
+  )
+  const model = state.catalog.models.find((entry) => entry.key === modelKey)
+  return {
+    model_key: modelKey,
+    reasoning_effort: modelDefaultEffort(model),
+    references: [],
+    contexts: [],
+  }
+}
 
 export function Editor({
   initial,
@@ -60,26 +83,11 @@ export function Editor({
   const { state } = useApp()
   const labels = scheduleLabels(t)
   const [value, setValue] = useState(() => {
-    const modelKey = effectiveSessionModelKey(
-      state.catalog.models,
-      state.model,
-      state.activeSession,
-      state.threads,
-      state.draftModelId
-    )
-    const model = state.catalog.models.find((entry) => entry.key === modelKey)
     return {
       ...newSchedule(),
       ...initial,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      execution: structuredClone(
-        initial.execution ?? {
-          model_key: modelKey,
-          reasoning_effort: modelDefaultEffort(model),
-          references: [],
-          contexts: [],
-        }
-      ),
+      timezone: editorTimezone(initial.timezone),
+      execution: structuredClone(initial.execution ?? defaultExecution(state)),
     }
   })
   const [busy, setBusy] = useState(false)
@@ -90,7 +98,7 @@ export function Editor({
   const original = useRef(value)
   const dirty = JSON.stringify(value) !== JSON.stringify(original.current)
   const close = (): void => {
-    if (!pending.current) {
+    if (!pending.current && !discard) {
       if (dirty) setDiscard(true)
       else onClose()
     }
@@ -104,7 +112,7 @@ export function Editor({
     setError(null)
   }
   const submit = async (): Promise<void> => {
-    if (pending.current || value.frequency === 'custom' || !scheduleValid(value)) return
+    if (pending.current || !scheduleValid(value)) return
     pending.current = true
     setBusy(true)
     setError(null)
@@ -126,11 +134,12 @@ export function Editor({
           if (!open) close()
         }}
       >
-        <DialogContent aria-describedby={undefined} data-testid="schedule-editor">
+        <DialogContent aria-describedby={undefined} data-testid="schedule-editor" inert={discard}>
           <DialogHeader>
             <DialogTitle>{t(editing ? 'edit' : 'create')}</DialogTitle>
           </DialogHeader>
           <Form
+            key={discard ? 'confirming-discard' : 'editing'}
             className="grid gap-[var(--vds-space-5)]"
             onSubmit={(event) => {
               event.preventDefault()
@@ -138,10 +147,15 @@ export function Editor({
             }}
           >
             <div className="grid gap-[var(--vds-space-2)]">
-              <Label htmlFor={`${id}-name`}>{t('name')}</Label>
+              <Label htmlFor={`${id}-name`} required>
+                {t('name')}
+              </Label>
               <Input
                 autoFocus
+                className="[font-weight:var(--vds-fw-regular)]"
                 id={`${id}-name`}
+                aria-label={t('name')}
+                placeholder={t('namePlaceholder')}
                 value={value.name}
                 onChange={(event) => update({ name: event.target.value })}
                 required
@@ -150,8 +164,8 @@ export function Editor({
               />
             </div>
             <div className="grid gap-[var(--vds-space-2)]">
-              <Label>{t('plan')}</Label>
-              <div className="flex flex-wrap gap-[var(--vds-space-3)]">
+              <Label required>{t('plan')}</Label>
+              <div className="flex flex-wrap gap-[var(--vds-space-2)]">
                 <Select
                   value={value.frequency}
                   onValueChange={(frequency) =>
@@ -159,11 +173,14 @@ export function Editor({
                   }
                   disabled={busy}
                 >
-                  <SelectTrigger aria-label={t('frequency')}>
+                  <SelectTrigger
+                    className="!h-[var(--vds-control-height-md)]"
+                    aria-label={t('frequency')}
+                  >
                     <SelectValue>{labels.frequencies[value.frequency]}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {EDITOR_FREQUENCIES.map((frequency) => (
+                    {FREQUENCIES.map((frequency) => (
                       <SelectItem key={frequency} value={frequency}>
                         {labels.frequencies[frequency]}
                       </SelectItem>
@@ -203,7 +220,7 @@ export function Editor({
               </div>
               {value.frequency === 'weekly' && (
                 <div
-                  className="flex flex-wrap gap-[var(--vds-space-1)]"
+                  className="flex flex-wrap gap-[var(--vds-space-2)]"
                   role="group"
                   aria-label={t('weekdays')}
                 >
@@ -211,8 +228,8 @@ export function Editor({
                     <Button
                       type="button"
                       key={day}
-                      variant={value.weekdays.includes(day) ? 'primary' : 'secondary'}
-                      className="!rounded-full"
+                      variant={value.weekdays.includes(day) ? 'primary' : 'ghost'}
+                      className="!h-auto !rounded-[var(--vds-radius-4)] !px-[var(--vds-space-3)] !py-[var(--vds-space-1)] aria-[pressed=false]:enabled:!border-[var(--vds-border-default)]"
                       aria-pressed={value.weekdays.includes(day)}
                       disabled={busy}
                       onClick={() =>
@@ -228,20 +245,37 @@ export function Editor({
                   ))}
                 </div>
               )}
-              {value.frequency === 'weekly' && !value.weekdays.length && (
-                <p role="alert" className="text-[var(--vds-error-text-primary)]">
-                  {t('chooseDay')}
-                </p>
-              )}
               {value.frequency === 'monthly' && value.month_day > 28 && (
                 <p className="text-[var(--vds-text-secondary)]">{t('shortMonth')}</p>
               )}
               {value.frequency === 'custom' && (
-                <Alert tone="warning" description={t('chooseStandardFrequency')} />
+                <div className="grid w-full gap-[var(--vds-space-2)]">
+                  <Label htmlFor={`${id}-cron`}>{t('cron')}</Label>
+                  <Input
+                    id={`${id}-cron`}
+                    value={value.cron ?? ''}
+                    onChange={(event) => update({ cron: event.target.value })}
+                    placeholder={t('cronPlaceholder')}
+                    maxLength={CRON_LIMIT}
+                    required
+                    disabled={busy}
+                    aria-describedby={`${id}-cron-help`}
+                  />
+                  <p id={`${id}-cron-help`} className="text-[var(--vds-text-secondary)]">
+                    {t('cronHelp')}
+                  </p>
+                  {!validCron(value.cron) && (
+                    <p role="alert" className="text-[var(--vds-error-text-primary)]">
+                      {t('invalidCron')}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
             <div className="grid gap-[var(--vds-space-2)]">
-              <Label htmlFor={`${id}-prompt`}>{t('prompt')}</Label>
+              <Label htmlFor={`${id}-prompt`} required>
+                {t('prompt')}
+              </Label>
               <Configuration
                 promptId={`${id}-prompt`}
                 prompt={value.prompt}
@@ -262,13 +296,8 @@ export function Editor({
               />
             )}
             <DialogFooter>
-              <Button type="button" variant="secondary" onClick={close} disabled={busy}>
-                {t('cancel')}
-              </Button>
-              <Button
-                type="submit"
-                disabled={busy || value.frequency === 'custom' || !scheduleValid(value)}
-              >
+              <DialogClose disabled={busy}>{t('cancel')}</DialogClose>
+              <Button type="submit" disabled={busy || !scheduleValid(value)}>
                 {t(busy ? 'saving' : editing ? 'save' : 'createTask')}
               </Button>
             </DialogFooter>
@@ -276,7 +305,10 @@ export function Editor({
         </DialogContent>
       </Dialog>
       <AlertDialog open={discard} onOpenChange={setDiscard}>
-        <AlertDialogContent>
+        <AlertDialogContent
+          className="!z-[var(--vds-z-dialog-nested)]"
+          overlayClassName="!z-[var(--vds-z-dialog-nested-overlay)]"
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>{t('discardTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{t('discardDescription')}</AlertDialogDescription>

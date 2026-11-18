@@ -472,7 +472,7 @@ export function NavigationTabs({
       {tablist}
       <div
         className={cx(
-          'relative z-[var(--vds-z-local-raised)] flex shrink-0 items-end self-stretch pb-[calc(var(--vds-space-1)*1.5)]',
+          'relative z-[var(--vds-z-local-raised)] flex shrink-0 items-center self-stretch',
           hasTrailing &&
             '-ml-[calc(var(--vds-navigation-tab-foot-size)+var(--vds-navigation-tab-separator-gap)+var(--vds-navigation-tab-outline-width)/2-var(--vds-space-1)*1.5)]'
         )}

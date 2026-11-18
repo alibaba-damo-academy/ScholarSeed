@@ -117,8 +117,12 @@ test('explorer creates entries on blur or Enter and cancels only empty drafts or
       },
     },
     '../resources/icons': {},
+    '../resources/lifecycle': {
+      refreshesResourceTree: (event: { root: string }) => event.root === 'resources',
+    },
     '../resources/state': { resourceNameError: () => null },
     '../../drag': {},
+    '../../components/business/DragPreview': { setFileDragPreview: () => {} },
     '../workbench/feature': { DocumentView: 'DocumentView' },
     '../workbench/workspace': {
       useDocumentWorkspace: () => documents,

@@ -22,6 +22,7 @@ export type PreviewAvailability = 'pending' | 'hidden' | 'native-only'
 export type PreviewImplementation = 'surface' | 'alias' | 'placeholder'
 
 export interface PreviewScenario {
+  readonly developmentStage?: 'prototypeComplete' | 'designComplete' | 'developmentComplete' | 'reviewComplete'
   readonly feature?: string
   readonly expectedKeys?: readonly (keyof typeof zh)[]
   readonly limitationKeys?: readonly (keyof typeof zh)[]
@@ -2201,6 +2202,18 @@ const PAPER_SEARCH: PreviewScenario = {
   simulation: { schedules: 'empty', paperDiscovery: true, browser: { seed: 'empty', surface: { seed: 'empty', paperPdf: true } } },
 }
 
+const PAPER_FULLTEXT: PreviewScenario[] = [
+  ['paper-fulltext-success', 'paperFulltextSuccess', 'success'],
+  ['paper-fulltext-retry', 'paperFulltextRetry', 'fail-once'],
+].map(([id, titleKey, fulltext]) => ({
+  ...PAPER_DISCOVERY,
+  id,
+  title: zh[titleKey as 'paperFulltextSuccess' | 'paperFulltextRetry'],
+  titleKey: titleKey as 'paperFulltextSuccess' | 'paperFulltextRetry',
+  expectedKeys: ['paperFulltextExpected'],
+  simulation: { ...PAPER_DISCOVERY.simulation, literature: { seed: 'empty', read: 'normal', detail: 'normal', write: 'normal', fulltext: fulltext as 'success' | 'fail-once' } },
+}))
+
 const PRODUCT_PREVIEW_CATALOG: readonly PreviewPage[] = [
   ...PAGE_DEFINITIONS.map(([view, title, owner, source, availability]): PreviewPage => ({
     ...(view === 'projects' ? { navigation: 'hidden' as const } : {}),
@@ -2254,7 +2267,7 @@ const PRODUCT_PREVIEW_CATALOG: readonly PreviewPage[] = [
                     ]),
               ...(PRIMARY_BROWSE_SCENARIOS[view] ? [PRIMARY_BROWSE_SCENARIOS[view]!] : []),
               ...(view === 'literature' ? LITERATURE_SCENARIOS : []),
-              ...(view === 'discovery' ? [PAPER_DISCOVERY, { ...PAPER_DISCOVERY, id: 'paper-discovery-personalized', titleKey: 'paperPersonalized' as const, simulation: { ...PAPER_DISCOVERY.simulation, personalizedDiscovery: true as const } }, PAPER_SEARCH] : []),
+              ...(view === 'discovery' ? [PAPER_DISCOVERY, { ...PAPER_DISCOVERY, id: 'paper-discovery-personalized', titleKey: 'paperPersonalized' as const, simulation: { ...PAPER_DISCOVERY.simulation, personalizedDiscovery: true as const } }, ...PAPER_FULLTEXT, PAPER_SEARCH] : []),
               ...(view === 'resource'
                 ? [...PROJECT_ARCHIVE_SCENARIOS, ...PROJECT_LAYOUT_SCENARIOS, PROJECT_SEARCH_SCENARIO, SCHEDULE_ARCHIVED_RUNS]
                 : []),
@@ -2502,7 +2515,8 @@ const PRODUCT_PREVIEW_CATALOG: readonly PreviewPage[] = [
   })),
   {
     id: 'development-components',
-    title: 'UI 素材',
+    title: '设计系统',
+    titleKey: 'componentsEntry',
     owner: 'design',
     source: 'src/renderer/src/components/examples/ComponentsPage.tsx',
     entry: '?dev=components',
@@ -2516,13 +2530,14 @@ const PRODUCT_PREVIEW_CATALOG: readonly PreviewPage[] = [
     implementation: 'surface',
     requirementSource: REQUIREMENT_SOURCE,
     scenarios: [
-      scenario(
-        'components-states',
-        '组件交互与主题',
+      { ...scenario('components-principles', '设计原则', ['light', 'dark', 'zh', 'en', 'keyboard'], ['编辑并保存项目设计原则文档。'], ['仅修改设计原则文档。']), titleKey: 'materialsPrinciples' },
+      ...(['components-states', 'components-atomic', 'components-business'] as const).map((id, index) => ({ ...scenario(
+        id,
+        ['会话组件', '原子组件', '业务组件'][index],
         ['light', 'dark', 'zh', 'en', 'keyboard'],
         ['复用已有开发组件入口与同一设计系统。'],
         ['组件示例不等于全页面或 Electron 产品验收。']
-      ),
+      ), titleKey: ['materialsConversation', 'materialsAtomic', 'materialsBusiness'][index] as 'materialsConversation' | 'materialsAtomic' | 'materialsBusiness' })),
     ],
   },
 ]
