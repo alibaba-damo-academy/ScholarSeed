@@ -218,7 +218,7 @@ test('every occurrence of the keyword is marked without rewriting the hit text',
   assert.match(highlight, /text\.slice\(range\.start, range\.end\)/)
   assert.match(
     highlight,
-    /className="vds-search-mark bg-transparent text-\[var\(--vds-text-highlight\)\]"/
+    /className="vds-search-mark bg-transparent text-\[var\(--vds-brand-text-primary\)\]"/
   )
   assert.match(highlight, /if \(cursor < text\.length\) parts\.push\(text\.slice\(cursor\)\)/)
   assert.equal(searchSource.match(/<Highlight text=/g)?.length, 2)
