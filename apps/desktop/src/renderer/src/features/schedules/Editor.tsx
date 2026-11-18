@@ -152,6 +152,7 @@ export function Editor({
               </Label>
               <Input
                 autoFocus
+                className="[font-weight:var(--vds-fw-regular)]"
                 id={`${id}-name`}
                 aria-label={t('name')}
                 placeholder={t('namePlaceholder')}
