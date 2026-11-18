@@ -7,3 +7,4 @@
 @import './legacy.css';
 
 @custom-variant library-narrow (@media (max-width: 1050px));
+@custom-variant discovery-wide (@container discovery (width > 1600px));
