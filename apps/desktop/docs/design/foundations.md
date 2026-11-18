@@ -35,7 +35,7 @@ Effective values are defined in `src/renderer/src/design/*.css` and its entry po
 
 - **current**: The new design system uses `--vds-*`; `legacy.css` provides aliases for old variables.
 - **required**: New visual styles MUST use existing semantic tokens. If a token is missing, add its semantics in the design owner rather than writing hex/rgb/hsl or fixed Tailwind colors in a feature.
-- **required**: Lucide icons consume `--vds-icon-stroke-width` (1.5) through a shared Tailwind descendant utility on the application and component-example root containers. This does not affect non-Lucide SVGs; do not add local stroke widths for Lucide icons.
+- **required**: Lucide icons consume `--vds-icon-stroke-width` (1.5) through a shared Tailwind descendant utility on the application and component-example root containers. This does not affect non-Lucide SVGs; do not add local stroke widths for Lucide icons except for confirmed design requirements. The 16px composer send icon uses `--vds-composer-send-icon-stroke` (1.2), scoped through the shared stroke variable, and inherits the primary Button foreground tokens (user-confirmed, 2026-11-18).
 - **required**: z-index, duration, and size thresholds MUST come from named tokens/constants; “adjust until it covers the other element” is not a valid basis.
 - **gap**: Some legacy variables remain defined in both root `styles.css` and `design/legacy.css`. This document records the overlap; it does not claim to have unified them.
 - **advisory**: Dynamic geometry, document coordinates, progress, and user-provided colors MAY use inline styles, but SHOULD be passed through CSS custom properties with their source documented.

@@ -305,7 +305,7 @@ export function ResourceSaveDialog({
           </div>
           <DialogFooter className="border-t border-[var(--vds-border-default)] px-6 py-4">
             <DialogClose asChild>
-              <Button disabled={saving} variant="outline">
+              <Button disabled={saving} variant="ghost">
                 {assistantText('remaining.cancel')}
               </Button>
             </DialogClose>

@@ -28,6 +28,14 @@ test('template drafts support whole-editor selection and removal at the inline f
   }
 
   await openTemplate()
+  const blank = await suffix.evaluate((element) => {
+    const lastLine = Array.from(element.getClientRects()).at(-1)!
+    return { x: lastLine.right + 12, y: lastLine.top + lastLine.height / 2 }
+  })
+  await page.mouse.click(blank.x, blank.y)
+  await page.keyboard.insertText('!')
+  await expect(suffix).toHaveText(', with citations.!')
+  await page.keyboard.press('Backspace')
   await suffix.click()
   await page.keyboard.press('Meta+a')
   await expect

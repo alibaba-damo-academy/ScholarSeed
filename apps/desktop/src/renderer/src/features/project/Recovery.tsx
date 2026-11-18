@@ -152,7 +152,9 @@ export function CreationRecoveryPanel({
             <p className="break-all">{confirm?.project.dir_root}</p>
             {outcome && outcome !== 'preserved' && <p role="alert">{message}</p>}
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={busy !== null}>{t('recovery.cancel')}</AlertDialogCancel>
+              <AlertDialogCancel variant="ghost" disabled={busy !== null}>
+                {t('recovery.cancel')}
+              </AlertDialogCancel>
               <AlertDialogAction
                 disabled={busy !== null}
                 onClick={(event) => {
