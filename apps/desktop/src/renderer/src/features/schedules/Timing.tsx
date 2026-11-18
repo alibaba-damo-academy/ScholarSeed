@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Clock } from 'lucide-react'
+import { Check, Timer } from 'lucide-react'
 import {
   Button,
   Popover,
@@ -105,7 +105,11 @@ export function Timing({
             data-testid="schedule-time"
           >
             {value.time}
-            <Clock aria-hidden="true" className="text-[var(--vds-icon-outline-default)]" />
+            <Timer
+              strokeWidth={1.5}
+              aria-hidden="true"
+              className="text-[var(--vds-icon-outline-default)]"
+            />
           </Button>
         </PopoverTrigger>
         <PopoverContent aria-label={t('time')} className="!w-auto">
