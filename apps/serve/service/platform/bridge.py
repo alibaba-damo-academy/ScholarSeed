@@ -79,6 +79,21 @@ class BridgeOperation:
     guidance: str = ""
 
 
+WORKBENCH_TOOL_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "workbench/"
+
+
+class WorkbenchToolList(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    capability: Literal["literature", "pdf", "settings", "skills"] | None = None
+
+
+class WorkbenchToolInvocation(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    name: str = Field(min_length=1, max_length=128, pattern=r"^[a-z_]+$")
+    input: dict[str, JsonValue]
+
+
 BRIDGE_COMMAND = "scholarseed-bridge"
 BRIDGE_CALLBACK_REQUEST_HEADER = "X-ScholarSeed-Callback-Request"
 BRIDGE_CALLBACK_TURN_HEADER = "X-ScholarSeed-Callback-Turn"
@@ -1098,6 +1113,25 @@ BRIDGE_REQUESTS[(BROWSER_CAPABILITY, BROWSER_CLOSE_OPERATION)] = BridgeOperation
     requires_turn_context=True,
     summary="Close a built-in browser tab created by this conversation.",
     guidance="Use the actual tab_id returned by browser/open. Only this conversation's own tab can be closed; user-created tabs and other conversations' tabs are protected.",
+)
+
+BRIDGE_REQUESTS[("workbench", "list_tools")] = BridgeOperation(
+    WorkbenchToolList,
+    WORKBENCH_TOOL_ROUTE_PREFIX + "list_tools",
+    requires_turn_context=True,
+    summary="Discover the tools in the Desktop workbench that originated this turn.",
+    guidance="Use for an explicit workbench action. Specify the relevant capability to load only its current tools. Discovery is read-only.",
+)
+BRIDGE_REQUESTS[("workbench", "invoke_tool")] = BridgeOperation(
+    WorkbenchToolInvocation,
+    WORKBENCH_TOOL_ROUTE_PREFIX + "invoke_tool",
+    requires_turn_context=True,
+    summary="Run a discovered tool in the Desktop workbench that originated this turn.",
+    guidance=(
+        "Use the discovered name and input schema. Never supply a project, session, window, path, "
+        "or script as routing input. Confirm success only after status=completed. Report "
+        "confirmation_required, preference_save_failed, or outcome_unconfirmed without repeating the action."
+    ),
 )
 
 BRIDGE_REQUESTS.update(

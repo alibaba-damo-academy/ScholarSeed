@@ -1,3 +1,4 @@
+import { captureWorkbenchTurn } from '../../workbench-turn'
 import { PluginInteraction } from './Frame'
 import {
   conversationTurns,
@@ -942,6 +943,7 @@ export function Stream({
       return
     }
     const clientUserMessageId = crypto.randomUUID()
+    const workbenchBinding = captureWorkbenchTurn()
     const optimistic = optimisticQueuedMessage(
       thread.queuedMessages ?? [],
       clientUserMessageId,
@@ -961,6 +963,7 @@ export function Stream({
     }))
     const delivered = await postTurn(sessionId, input, state.collaborationMode, {
       clientUserMessageId,
+      workbenchBinding,
       assistantContextRevision: state.aiPanel.revision,
       continueTurnId: failure.turnId,
       serviceInstanceId: getSnapshot().serviceInstanceId ?? undefined,

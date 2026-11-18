@@ -22,6 +22,11 @@ export default defineConfig({
       timeout: SMOKE_TIMEOUT_MS,
     },
     {
+      name: 'webmcp',
+      testMatch: /webmcp\.spec\.ts/,
+      timeout: LIVE_TIMEOUT_MS,
+    },
+    {
       name: 'live',
       testMatch: /(live|assistant|lifecycle|browser-agent)\.spec\.ts/,
       timeout: LIVE_TIMEOUT_MS,
