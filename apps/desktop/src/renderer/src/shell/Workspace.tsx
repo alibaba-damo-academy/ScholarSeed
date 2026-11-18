@@ -61,6 +61,7 @@ import { findSessionNode } from '../tree'
 import { changeProjectLayout, projectConversationMode } from '../../../layout'
 import { TabBar } from './TabBar'
 import { Motion } from './Motion'
+import { HomeHeader } from './Header'
 import { FloatingOverlay, FloatingPortal, useFloatingPortal } from './Floating'
 import { Divider as NativeDivider } from './Divider'
 import { RESIZE_PORTAL_CAPACITY } from '../../../portal'
@@ -94,7 +95,7 @@ export function Workspace({
   onNavigationWidthChange,
 }: WorkspaceProps): React.JSX.Element {
   const { state, set, act } = useApp()
-  const { t } = useTranslation('layout')
+  const { t, i18n } = useTranslation('layout')
   const { t: shellText } = useTranslation('shell')
   const [tabOverflowTarget, setTabOverflowTarget] = useState<HTMLSpanElement | null>(null)
   const activeViewer = featureRegistry.viewers.get(
@@ -897,7 +898,17 @@ export function Workspace({
         }
         rightPanel={
           projectPage ? (
-            projectPage.render()
+            <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col" data-testid="project-page">
+              <HomeHeader
+                title={projectPage.title(i18n)}
+                avoidWindowControls={
+                  !state.modulePanelOpen && window.scholarseed?.platform === 'darwin'
+                }
+                withActivityRail={false}
+                leading={sidebarToggle}
+              />
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">{projectPage.render()}</div>
+            </div>
           ) : (
             <div
               className="relative flex h-full min-h-0 min-w-0 flex-1"
