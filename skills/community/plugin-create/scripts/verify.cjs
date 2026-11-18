@@ -40,7 +40,7 @@ function verify() {
   mkdirSync(directory, { mode: 0o700 })
   writeFileSync(join(directory, 'input.json'), JSON.stringify({
     snapshot: candidate.snapshot, component: request.component,
-    data: request.data, checks: request.checks || [],
+    data: request.data, readySelector: request.readySelector, checks: request.checks || [],
   }), { flag: 'wx', mode: 0o600 })
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE

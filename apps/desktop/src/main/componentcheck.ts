@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { app, BrowserWindow, type NativeImage, type WebContents } from 'electron'
 import { PLUGIN_FRAME_PHASES, PLUGIN_MESSAGE_CHANNEL, type PluginSnapshot } from '../plugins'
 import { createPluginHost } from './plugins'
@@ -24,6 +25,7 @@ interface Job {
   component: string
   snapshot: PluginSnapshot
   data: unknown
+  readySelector: string
   checks: Alignment[]
 }
 
@@ -57,7 +59,7 @@ function mountFrame(
   lease: string,
   channel: string,
   phases: typeof PLUGIN_FRAME_PHASES,
-  data: unknown,
+  state: unknown,
   timeout: number
 ): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -93,7 +95,7 @@ function mountFrame(
           {
             channel,
             lease,
-            state: { data, language: 'zh-CN', theme: 'light', mode: 'display' },
+            state,
           },
           '*'
         )
@@ -159,10 +161,13 @@ export async function runComponentCheck(directory: string): Promise<boolean> {
   app.setPath('sessionData', join(directory, 'session'))
   if (process.platform === 'darwin') app.setActivationPolicy('accessory')
   await app.whenReady()
-  const { snapshot, component, data, checks } = JSON.parse(
+  const { snapshot, component, data, readySelector, checks } = JSON.parse(
     await readFile(join(directory, 'input.json'), 'utf8')
   ) as Job
   if (
+    typeof readySelector !== 'string' ||
+    !readySelector ||
+    readySelector.length > 512 ||
     !Array.isArray(checks) ||
     checks.length > MAX_CHECKS ||
     checks.some(
@@ -205,18 +210,45 @@ export async function runComponentCheck(directory: string): Promise<boolean> {
     await window.loadURL(HOST_PAGE)
     const mount = await host.open(owner, snapshot, false)
     const target = mount.frames[component]
-    if (!target) throw new Error('executable component unavailable')
+    const descriptor = mount.descriptor.components.find((item) => item.id === component)
+    if (!target || !descriptor) throw new Error('executable component unavailable')
+    const renderErrors: string[] = []
+    owner.on('console-message', (event) => {
+      if (event.frame.url === target.url && event.level === 'error' && renderErrors.length < 8) {
+        renderErrors.push(event.message.slice(0, 512))
+      }
+    })
     const args = JSON.stringify([
       target.url,
       target.lease,
       PLUGIN_MESSAGE_CHANNEL,
       PLUGIN_FRAME_PHASES,
-      data,
+      {
+        data,
+        revision: 0,
+        draft: {},
+        status: 'resolved',
+        slot: descriptor.slot,
+        language: 'zh-CN',
+        theme: 'light',
+      },
       TIMEOUT_MS,
     ])
     await owner.executeJavaScript(`(${mountFrame.toString()})(...${args})`, false)
     const frame = owner.mainFrame.frames.find((child) => child.url === target.url)
     if (!frame) throw new Error('component frame missing')
+    const readiness = `(() => {
+      const root = document.getElementById('root');
+      return Array.from(root.querySelectorAll(${JSON.stringify(readySelector)}))
+        .some(element => element.getClientRects().length && element.checkVisibility());
+    })()`
+    const deadline = Date.now() + TIMEOUT_MS
+    while (!(await frame.executeJavaScript(readiness, false))) {
+      if (renderErrors.length || Date.now() >= deadline) {
+        throw new Error(renderErrors[0] ?? 'component result selector did not become visible')
+      }
+      await delay(50)
+    }
     const assertions = (await frame.executeJavaScript(
       `(${checkAlignment.toString()})(${JSON.stringify(checks)})`,
       false
@@ -224,7 +256,8 @@ export async function runComponentCheck(directory: string): Promise<boolean> {
     const image = await captureComponent(owner)
     const visible = window.isVisible()
     const focused = window.isFocused()
-    const ok = !visible && !focused && assertions.every((assertion) => assertion.ok)
+    const ok =
+      !visible && !focused && !renderErrors.length && assertions.every((assertion) => assertion.ok)
     await writeFile(join(directory, 'component.png'), image.toPNG(), { flag: 'wx' })
     await writeFile(
       join(directory, 'result.json'),
@@ -233,6 +266,7 @@ export async function runComponentCheck(directory: string): Promise<boolean> {
         visible,
         focused,
         assertions,
+        renderErrors,
         viewport: { width: WIDTH, height: HEIGHT },
       }),
       { flag: 'wx' }
