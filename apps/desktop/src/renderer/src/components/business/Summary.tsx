@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Markdown } from '../primitive/Markdown'
 import { CitationMarker } from '../primitive/Citation'
-import { readingCitations } from './provenance'
+import { readingCitations, readingOverview } from './provenance'
 import { readingBlocks } from './prose'
 import { Generation, GenerationDetails } from './Generation'
 import {
@@ -216,7 +216,10 @@ export function Summary({
       : value.contribution
   const overview: PdfAiContent = {
     ...overviewSource,
-    evidence: [...(overviewSource.evidence ?? [])],
+    text: readingOverview(overviewSource.text),
+    evidence: [],
+    citations: [],
+    source_warning: false,
   }
   const candidates: ReadingSection[] =
     value.organized || value.sections?.length

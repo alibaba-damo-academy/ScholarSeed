@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readingCitations } from './provenance.ts'
+import { readingCitations, readingOverview } from './provenance.ts'
 
 const first = { page: 1, quote: 'Full evidence with its experimental condition.', fragment_id: 'a' }
 const second = { page: 2, quote: 'Continuation of the same evidence.', fragment_id: 'b' }
@@ -177,4 +177,13 @@ test('saved post-punctuation groups and live canonical groups have identical lin
     readingCitations({ text: '结果。\n[[S1]] [[S2]]', citations }, new Map()),
     readingCitations({ text: '结果[[S1]][[S2]]。', citations }, new Map())
   )
+})
+
+test('overview hides complete and streaming source markers without changing prose or source data', () => {
+  for (const suffix of ['[[S9]][[S13]]', '[[F2]]', '[[', '[[S', '[[S13', '[[S13]']) {
+    assert.equal(readingOverview('Core finding' + suffix), 'Core finding')
+  }
+  assert.equal(readingOverview('A[[S1]]. B[[S2]].'), 'A. B.')
+  const text = 'Based on Figure 4 / #600; [2017], $x[0]$ and ordinary prose.'
+  assert.equal(readingOverview(text), text)
 })

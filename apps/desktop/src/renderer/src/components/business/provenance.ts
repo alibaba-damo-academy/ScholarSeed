@@ -3,6 +3,13 @@ import { mapReadingProse } from './prose.ts'
 
 const markerGroup = /\[\[[FS]\d+\]\](?:\s*\[\[[FS]\d+\]\])*/g
 
+/** Overview is plain prose; also hide a source marker while it is still streaming. */
+export function readingOverview(text: string): string {
+  return mapReadingProse(text, (prose) =>
+    prose.replace(/\[\[[FS]\d+\]\]/g, '').replace(/\[\[(?:[FS]\d*\]?)?$/, '')
+  )
+}
+
 export function readingCitations(
   item: PdfAiContent,
   numbers: Map<string, number>,
