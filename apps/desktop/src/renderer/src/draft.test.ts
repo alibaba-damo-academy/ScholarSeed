@@ -166,6 +166,37 @@ test('volatile File bytes are not persisted as an apparently usable attachment',
   })
 })
 
+test('restoring a saved draft retains its editable template field', () => {
+  const draft = createComposerDraftStore()
+  const template = {
+    prefix: 'Topic: ',
+    suffix: '. Cite sources.',
+    label: 'Topic',
+    placeholder: 'Example',
+  }
+  draft.setTemplate(template)
+  draft.fillTemplate('Ecology')
+  const generation = draft.getTemplate()!.generation
+  const drafts = new Map([
+    [
+      'project',
+      { text: draft.getSnapshot(), refs: [], template: { ...template, value: 'Ecology' } },
+    ],
+  ])
+  draft.reset('Another conversation')
+
+  const saved = readComposerDrafts(serializeComposerDrafts(drafts)).get('project')!
+  draft.reset(saved.text, saved.template)
+  assert.deepEqual(draft.getTemplate(), {
+    ...template,
+    value: 'Ecology',
+    generation: draft.getRevision(),
+  })
+  assert.notEqual(draft.getTemplate()?.generation, generation)
+  draft.fillTemplate('Forests')
+  assert.equal(draft.getSnapshot(), 'Topic: Forests. Cite sources.')
+})
+
 test('malformed persisted references are not restored as executable draft state', () => {
   for (const value of [
     'invalid-json',
