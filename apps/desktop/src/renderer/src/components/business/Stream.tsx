@@ -7117,7 +7117,7 @@ function UserBubble({
                 statusStyle={false}
                 tooltip
               >
-                <Copy size={14} />
+                <Copy size={14} className="text-[var(--vds-icon-outline-default)]" />
               </CopyButton>
               {canEdit && (
                 <Tooltip content={editLabel} portalled>
