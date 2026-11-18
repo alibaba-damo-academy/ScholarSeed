@@ -233,6 +233,8 @@
   "viewResult": "View result",
   "viewProgress": "View progress",
   "stopRun": "Stop task",
+  "stopRunTitle": "Stop this run?",
+  "stopRunDescription": "This will interrupt the selected run. Future scheduled runs will continue as planned.",
   "retryRun": "Run again",
   "viewDetails": "View details",
   "missedDescription": "The app was not running at the scheduled time. This run was not retried.",

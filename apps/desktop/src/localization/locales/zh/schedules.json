@@ -233,6 +233,8 @@
   "viewResult": "查看结果",
   "viewProgress": "查看进度",
   "stopRun": "终止任务",
+  "stopRunTitle": "确认终止本次执行？",
+  "stopRunDescription": "终止后，本次执行将中断，后续仍会按原计划自动执行。",
   "retryRun": "重新运行",
   "viewDetails": "查看详情",
   "missedDescription": "应用未在计划时间运行，本次未补跑。",
