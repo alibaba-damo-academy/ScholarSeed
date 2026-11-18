@@ -214,7 +214,7 @@ export function WebImportDestination({
 
         <DialogFooter>
           <DialogClose asChild>
-            <Button disabled={busy || creatingFolder} variant="outline">
+            <Button disabled={busy || creatingFolder} variant="ghost">
               {uiText('cancel')}
             </Button>
           </DialogClose>

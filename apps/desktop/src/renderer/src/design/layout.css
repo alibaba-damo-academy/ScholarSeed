@@ -96,6 +96,8 @@
   --vds-access-footer-gap: 10px;
   --vds-authorization-list-max-height: 204px;
   --vds-preview-width: min(var(--vds-layout-reading-width), 90vw);
+  /* Component overview cards share one preview stage across all categories. */
+  --vds-component-preview-height: 192px;
   --vds-preview-content-max-height: 60dvh;
   --vds-selection-reveal-duration: 1600ms;
   --vds-selection-reveal-opacity: 0.32;
@@ -147,9 +149,10 @@
   --vds-skills-card-max-width: 380px;
   --vds-skills-installed-card-max-width: 520px;
   --vds-skills-detail-width: 512px;
+  --vds-skills-document-width: 1000px;
   --vds-skills-upload-height: 178px;
   --vds-skills-upload-icon-size: 42px;
-  --vds-skills-detail-height: 560px;
+  --vds-skills-detail-height: 672px;
   --vds-skills-card-height: 132px;
   --vds-skills-empty-height: 224px;
   --vds-skills-search-width: 200px;
@@ -445,6 +448,7 @@
   --vds-composer-template-field-height: 26px;
   --vds-schedule-composer-min-height: 160px;
   --vds-composer-hint-padding-bottom: 10px;
+  --vds-composer-send-icon-stroke: 1.2;
   --vds-reference-picker-max-height: calc(min(420px, 70vh) - var(--vds-space-2));
   --vds-sidebar-project-list-max-height: 60vh;
   --vds-skills-detail-viewport-width: min(
@@ -452,6 +456,10 @@
     calc(100vw - var(--vds-space-8))
   );
   --vds-skills-detail-viewport-height: min(var(--vds-skills-detail-height), 90vh);
+  --vds-skills-document-viewport-width: min(
+    var(--vds-skills-document-width),
+    calc(100vw - var(--vds-space-8))
+  );
   --vds-skills-add-dialog-max-height: 90vh;
   --vds-skills-connector-detail-max-height: 90vh;
   --vds-auth-layout-width: 774px;

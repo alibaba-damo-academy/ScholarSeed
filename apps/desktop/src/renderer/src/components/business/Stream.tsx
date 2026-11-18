@@ -2999,9 +2999,7 @@ function WebSearchStep({
       : t(TOOL_STATUS_KEYS[item.status].messageKey)
   return (
     <WebSearchRecord
-      title={
-        isSearch ? <span className="text-[length:var(--vds-font-body-lv1)]">{title}</span> : title
-      }
+      title={title}
       {...data}
       showKeywordCount={isSearch}
       groupOpen={groupOpen}

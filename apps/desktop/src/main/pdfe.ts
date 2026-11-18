@@ -26,6 +26,7 @@ import { FeedbackSubmissionService, feedbackSubmissionRequest } from './submissi
 import {
   PDFE_CHANNEL,
   PDFE_CONTROL_SIZE,
+  PDFE_COMPONENT_COPY_LIMIT,
   PDFE_DIAGNOSTIC_BUDGET,
   PDFE_DIAGNOSTIC_ENV,
   PDFE_DIAGNOSTIC_HEADER,
@@ -45,6 +46,7 @@ import {
   isPdfeEnvironmentDiagnostic,
   pdfeDockWidth,
   pdfeWindowWidth,
+  pdfeWorkbenchLayout,
   type PdfeDock,
   type PdfeDiagnosticStatus,
   type PdfeEnvironmentDiagnostic,
@@ -112,6 +114,7 @@ const views = new Map<PdfeSurface, WebContentsView>()
 const diagnosticEnvironment = new Map<string, Set<PdfeEnvironmentDiagnostic>>()
 let dock: PdfeDock = 'docked'
 let controlsVisible = true
+let workbenchOverlay = false
 let screenshotRequest = 0
 let screenshot: { id: number; width: number; height: number } | undefined
 let dockWidth: number = PDFE_CONTROL_SIZE.width
@@ -186,22 +189,25 @@ function layout(): void {
   const controls = windows.get('controls')
   if (!product || !controls || product.isDestroyed() || controls.isDestroyed()) return
   const [width, height] = product.getContentSize()
-  const panel = dock === 'docked' && controlsVisible ? pdfeDockWidth(width, dockWidth) : 0
-  views.get('product')?.setBounds({ x: 0, y: 0, width: width - panel, height })
-  if (dock === 'docked')
-    views
-      .get('controls')
-      ?.setBounds({ x: width - panel, y: 0, width: panel || PDFE_CONTROL_SIZE.width, height })
-  else {
+  const bounds = pdfeWorkbenchLayout(width, height, dock, controlsVisible, dockWidth)
+  views.get('product')?.setBounds(bounds.product)
+  if (dock === 'docked') {
+    views.get('controls')?.setBounds(bounds.controls)
+    const foreground = views.get(workbenchOverlay ? 'controls' : 'product')
+    if (foreground) product.contentView.addChildView(foreground)
+  } else {
     const [width, height] = controls.getContentSize()
     views.get('controls')?.setBounds({ x: 0, y: 0, width, height })
   }
+  views.get('controls')?.webContents.send(PDFE_CHANNEL.layoutChanged, {
+    navigationVisible: controlsVisible,
+    navigationWidth: pdfeDockWidth(width, dockWidth),
+  })
 }
 
 function hideControls(): void {
   controlsVisible = false
-  if (dock === 'docked') views.get('controls')?.setVisible(false)
-  else windows.get('controls')?.hide()
+  if (dock === 'detached') windows.get('controls')?.hide()
   layout()
   views.get('product')?.webContents.focus()
 }
@@ -230,6 +236,7 @@ function clearScreenshot(): void {
 
 async function loadTarget(next: PdfeTarget): Promise<void> {
   clearScreenshot()
+  workbenchOverlay = false
   target = next
   await Promise.all(
     [...views].map(([role, view]) =>
@@ -249,6 +256,10 @@ ipcMain.on(PDFE_CHANNEL.boot, (event) => {
       version: app.getVersion(),
       fullscreen: window.isFullScreen(),
       dock,
+      workbench: {
+        navigationVisible: controlsVisible,
+        navigationWidth: pdfeDockWidth(windows.get('product')!.getContentSize()[0], dockWidth),
+      },
       restartAvailable: role === 'controls' && restartAvailable,
       realFeedbackEnabled: role === 'product' && realFeedbackEnabled,
       iterationWritable:
@@ -353,6 +364,19 @@ ipcMain.handle(PDFE_CHANNEL.reload, async (event) => {
   if (!confirmIterationDiscard()) return
   await loadTarget(target)
 })
+ipcMain.handle(PDFE_CHANNEL.copyComponent, (event, text: unknown) => {
+  sender(event, 'product')
+  if (
+    navigating ||
+    !manifest.pages.find((page) => page.id === target.pageId)?.components ||
+    event.senderFrame?.url !== pdfeTargetUrl(manifest, target, 'product').href ||
+    typeof text !== 'string' ||
+    !text.trim() ||
+    text.length > PDFE_COMPONENT_COPY_LIMIT
+  )
+    throw new Error('Invalid PDFE component clipboard request')
+  clipboard.writeText(text)
+})
 ipcMain.handle(PDFE_CHANNEL.restart, (event) => {
   requireScreenshotControls(event)
   if (!restartAvailable || quitting || restartRequested) return
@@ -362,11 +386,7 @@ ipcMain.handle(PDFE_CHANNEL.restart, (event) => {
 })
 function requireScreenshotControls(event: IpcMainInvokeEvent): void {
   sender(event, 'controls')
-  if (
-    !controlsVisible ||
-    navigating ||
-    event.senderFrame?.url !== pdfeTargetUrl(manifest, target, 'controls').href
-  )
+  if (navigating || event.senderFrame?.url !== pdfeTargetUrl(manifest, target, 'controls').href)
     throw new Error('PDFE screenshot controls are unavailable')
 }
 
@@ -578,6 +598,16 @@ ipcMain.handle(PDFE_CHANNEL.hide, (event) => {
   sender(event, 'controls')
   hideControls()
 })
+ipcMain.handle(PDFE_CHANNEL.show, (event) => {
+  sender(event, 'controls')
+  showControls()
+})
+ipcMain.handle(PDFE_CHANNEL.overlay, (event, open: unknown) => {
+  sender(event, 'controls')
+  if (typeof open !== 'boolean') throw new Error('Invalid PDFE overlay state')
+  workbenchOverlay = open
+  layout()
+})
 ipcMain.handle(PDFE_CHANNEL.dock, (event, mode: unknown) => {
   sender(event, 'controls')
   if (mode !== 'docked' && mode !== 'detached') throw new Error('Invalid PDFE dock mode')
@@ -590,7 +620,7 @@ ipcMain.handle(PDFE_CHANNEL.dock, (event, mode: unknown) => {
   previous.contentView.removeChildView(view)
   next.contentView.addChildView(view)
   dock = mode
-  view.setVisible(controlsVisible)
+  view.setVisible(true)
   if (dock === 'docked') controls.hide()
   else if (controlsVisible) controls.show()
   layout()
@@ -664,6 +694,7 @@ async function start(): Promise<void> {
       },
     })
     views.set(role, view)
+    if (role === 'controls') view.setBackgroundColor('#00000000')
     if (role === 'controls')
       view.webContents.on('page-title-updated', (_event, title) => {
         if (!window.isDestroyed()) window.setTitle(title)

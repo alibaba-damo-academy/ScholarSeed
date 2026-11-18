@@ -2,10 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Separator } from '../src/renderer/src/components/ui'
 import { PDFE_DOCK_STEP } from '../src/pdfe.ts'
 
-export function PdfeDivider({ label, onResize, onError }: {
+export function PdfeDivider({ label, onResize, onError, width = window.innerWidth }: {
   label: string
   onResize: (width: number) => Promise<void>
   onError: () => void
+  width?: number
 }): React.JSX.Element {
   const [dragging, setDragging] = useState(false)
   const drag = useRef<{ pointerId: number; x: number; width: number } | null>(null)
@@ -54,7 +55,7 @@ export function PdfeDivider({ label, onResize, onError }: {
     if (event.button !== 0 || drag.current) return
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
-    drag.current = { pointerId: event.pointerId, x: event.screenX, width: window.innerWidth }
+    drag.current = { pointerId: event.pointerId, x: event.screenX, width }
     setDragging(true)
   }} onPointerMove={event => {
     const current = drag.current
@@ -67,7 +68,7 @@ export function PdfeDivider({ label, onResize, onError }: {
   }} onPointerCancel={event => { if (drag.current?.pointerId === event.pointerId) finish() }} onLostPointerCapture={event => { if (drag.current?.pointerId === event.pointerId) finish() }} onKeyDown={event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
-    queued.current = window.innerWidth + (event.key === 'ArrowLeft' ? PDFE_DOCK_STEP : -PDFE_DOCK_STEP)
+    queued.current = width + (event.key === 'ArrowLeft' ? PDFE_DOCK_STEP : -PDFE_DOCK_STEP)
     flush()
   }} />
 }

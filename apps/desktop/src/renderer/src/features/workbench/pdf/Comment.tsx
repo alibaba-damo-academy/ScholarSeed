@@ -90,7 +90,7 @@ export function PdfCommentEditor({
         />
       ))}
       <div className="flex justify-end gap-[var(--vds-space-2)]">
-        <Button size="sm" variant="outline" disabled={saving} onClick={onCancel}>
+        <Button size="sm" variant="ghost" disabled={saving} onClick={onCancel}>
           {t('pdfAnnotation.cancel')}
         </Button>
         <Button

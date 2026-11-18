@@ -910,7 +910,7 @@ export function DocumentDock({ hidden = false }: { hidden?: boolean }): React.JS
           </AlertDialogHeader>
           <AlertDialogFooter>
             <Button
-              variant="outline"
+              variant="ghost"
               data-testid="document-close-cancel"
               onClick={() => void workspace.resolveClose('cancel')}
             >
