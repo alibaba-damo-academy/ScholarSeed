@@ -1397,7 +1397,7 @@ export function Stream({
           resumeFollowOnScroll.current = false
         }}
         className={cx(
-          '[&::highlight(conversation-find-match)]:bg-[var(--vds-warning-light-bg-active)] [&::highlight(conversation-find-active)]:bg-[var(--vds-warning-bg-default)] [&::highlight(conversation-find-active)]:text-[var(--vds-text-primary)]',
+          '[&::highlight(conversation-find-match)]:bg-[var(--vds-other-overlay-3)] [&::highlight(conversation-find-active)]:bg-[var(--vds-other-overlay-3)] [&::highlight(conversation-find-active)]:underline',
           'conversation-stream [--vds-card-radius:var(--vds-radius-6)] [container-name:conversation-stream] [container-type:inline-size] [scrollbar-gutter:stable_both-edges] [overflow-anchor:none] [&::-webkit-scrollbar]:w-[var(--vds-conversation-scrollbar-width)] [&_.vds-card]:!shadow-none',
           home ? 'pt-0' : 'pt-[var(--vds-space-4)]',
           scrollOverlap &&
