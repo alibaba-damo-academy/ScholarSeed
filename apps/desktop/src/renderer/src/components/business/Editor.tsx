@@ -49,29 +49,54 @@ function TemplateText({
   part,
   text,
   editable,
+  field,
   onChange,
   onKeyDown,
 }: {
-  part: 'prefix' | 'suffix'
+  part: 'prefix' | 'field' | 'suffix'
   text: string
   editable: boolean
-  onChange: (part: 'prefix' | 'suffix', text: string) => void
+  field?: { ref: React.RefObject<HTMLSpanElement | null>; label: string; placeholder: string }
+  onChange: (text: string) => void
   onKeyDown: React.KeyboardEventHandler<HTMLSpanElement>
 }): React.JSX.Element {
-  const element = React.useRef<HTMLSpanElement>(null)
+  const localRef = React.useRef<HTMLSpanElement>(null)
+  const element = field?.ref ?? localRef
   React.useLayoutEffect(() => {
     const span = element.current
     if (span && span.innerText !== text) span.textContent = text
-  }, [text])
+  }, [element, text])
+  const placeEmptyCaret = (event: React.SyntheticEvent<HTMLSpanElement>): void => {
+    if (!field || !editable || text) return
+    const span = event.currentTarget
+    span.ownerDocument.getSelection()?.collapse(span, 0)
+  }
 
   return (
     <span
       ref={element}
       data-testid={`composer-template-${part}`}
       contentEditable={editable ? 'plaintext-only' : false}
+      role={field ? 'textbox' : undefined}
+      aria-label={field?.label}
+      aria-placeholder={field?.placeholder}
+      aria-multiline={field ? true : undefined}
+      aria-disabled={field && !editable ? true : undefined}
+      tabIndex={field && editable ? 0 : undefined}
+      data-placeholder={field && !text ? field.placeholder : undefined}
       spellCheck={false}
-      className="focus:outline-none"
-      onInput={(event) => onChange(part, event.currentTarget.innerText)}
+      className={
+        field
+          ? 'box-decoration-clone break-all rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-light-bg-default)] px-[var(--vds-space-2)] py-[var(--vds-space-half)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)] focus:outline-none aria-disabled:bg-[var(--vds-bg-white-disable)] aria-disabled:text-[var(--vds-text-disabled)] data-[placeholder]:break-normal data-[placeholder]:after:pointer-events-none data-[placeholder]:after:text-[var(--vds-brand-text-placeholder)] data-[placeholder]:after:content-[attr(data-placeholder)] data-[placeholder]:focus:caret-transparent data-[placeholder]:focus:before:pointer-events-none data-[placeholder]:focus:before:inline-block data-[placeholder]:focus:before:h-[var(--vds-space-4)] data-[placeholder]:focus:before:w-0 data-[placeholder]:focus:before:align-text-bottom data-[placeholder]:focus:before:outline data-[placeholder]:focus:before:outline-[var(--vds-text-primary)]'
+          : 'focus:outline-none'
+      }
+      onInput={(event) => {
+        const span = event.currentTarget
+        const empty = span.childNodes.length === 1 && span.firstChild?.nodeName === 'BR'
+        onChange(empty ? '' : span.innerText)
+      }}
+      onFocus={placeEmptyCaret}
+      onClick={placeEmptyCaret}
       onKeyDown={onKeyDown}
     />
   )
@@ -97,14 +122,18 @@ export const ComposerEditor = React.memo(function ComposerEditor({
 }: ComposerEditorProps): React.JSX.Element {
   const text = React.useSyncExternalStore(draft.subscribe, draft.getSnapshot, draft.getSnapshot)
   const template = React.useSyncExternalStore(draft.subscribe, draft.getTemplate, draft.getTemplate)
-  const templateInput = React.useRef<HTMLInputElement>(null)
+  const templateInput = React.useRef<HTMLSpanElement>(null)
   const templateActive = template !== null
   React.useLayoutEffect(() => {
-    if (templateActive) {
-      templateInput.current?.focus()
-      onLayoutChange?.({ multiline: true, above: false, below: false })
-    }
-  }, [templateActive, template?.generation, onLayoutChange])
+    if (!templateActive) return
+    onLayoutChange?.({ multiline: true, above: false, below: false })
+  }, [templateActive, onLayoutChange])
+  React.useEffect(() => {
+    const field = templateInput.current
+    if (!field?.isContentEditable) return
+    const frame = window.requestAnimationFrame(() => field.focus())
+    return () => window.cancelAnimationFrame(frame)
+  }, [template?.generation])
   const composing = React.useRef(false)
   const referencesRef = React.useRef<HTMLDivElement>(null)
   const [referenceLayout, setReferenceLayout] = React.useState({ indent: 0, top: 0 })
@@ -275,51 +304,49 @@ export const ComposerEditor = React.memo(function ComposerEditor({
     return (
       <div
         data-testid="composer-template"
-        className={`w-full min-w-0 py-[var(--vds-space-2)] ${typographyClassName}`}
+        className={`w-full min-w-0 ${typographyClassName}`}
         onClick={(event) => {
           if (event.target === event.currentTarget) templateInput.current?.focus()
         }}
       >
-        {hasReferences && (
-          <div className="mb-[var(--vds-space-2)] flex flex-wrap gap-[var(--vds-space-2)]">
-            {references?.map((reference) => (
-              <React.Fragment key={reference.key}>{reference.content}</React.Fragment>
-            ))}
-          </div>
-        )}
-        <div className="whitespace-pre-wrap break-words leading-[var(--vds-lh-body-lv2)]">
+        <div className="whitespace-pre-wrap pr-[var(--vds-space-2)] [overflow-wrap:anywhere] leading-[var(--vds-composer-template-field-height)]">
+          {references?.map((reference) => (
+            <div
+              key={reference.key}
+              className="mr-[var(--vds-space-2)] inline-flex max-w-full align-baseline"
+            >
+              {reference.content}
+            </div>
+          ))}
           <TemplateText
             key={`prefix-${template.generation}`}
             part="prefix"
             text={template.prefix}
             editable={editable}
-            onChange={editText}
+            onChange={(next) => editText('prefix', next)}
             onKeyDown={submitTemplate}
           />
-          <span className="inline-block w-[var(--vds-composer-template-field-width)] max-w-full align-middle">
-            <Input
-              ref={templateInput}
-              data-testid="composer-template-field"
-              aria-label={template.label}
-              value={template.value}
-              placeholder={template.placeholder}
-              disabled={!editable}
-              unstyled
-              className="h-[var(--vds-composer-template-field-height)] w-full min-w-0 rounded-[var(--vds-radius-3)] border-0 bg-[var(--vds-brand-light-bg-default)] px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-control-label-line-height)] text-[var(--vds-text-primary)] placeholder:text-[var(--vds-brand-text-placeholder)] focus-visible:outline-none disabled:bg-[var(--vds-bg-white-disable)] disabled:text-[var(--vds-text-disabled)] disabled:placeholder:text-[var(--vds-text-disabled)]"
-              onChange={(event) => {
-                draft.fillTemplate(event.target.value)
-                onDismissPrediction?.()
-                onChange()
-              }}
-              onKeyDown={submitTemplate}
-            />
-          </span>
+          <TemplateText
+            key={`field-${template.generation}`}
+            part="field"
+            field={{ ref: templateInput, label: template.label, placeholder: template.placeholder }}
+            text={template.value}
+            editable={editable}
+            onChange={(next) => {
+              draft.fillTemplate(next)
+              onDismissPrediction?.()
+              onChange()
+            }}
+            onKeyDown={(event) => {
+              if (!event.shiftKey) submitTemplate(event)
+            }}
+          />
           <TemplateText
             key={`suffix-${template.generation}`}
             part="suffix"
             text={template.suffix}
             editable={editable}
-            onChange={editText}
+            onChange={(next) => editText('suffix', next)}
             onKeyDown={submitTemplate}
           />
         </div>
