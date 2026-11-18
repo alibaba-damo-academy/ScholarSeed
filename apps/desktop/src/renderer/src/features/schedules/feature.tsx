@@ -15,7 +15,6 @@ import {
   ScheduleArchiveNotice,
   ScheduleConversationTitle,
   ScheduleOverview,
-  ScheduleRunSelector,
 } from './Conversation'
 
 function Entry(): React.JSX.Element {
@@ -85,12 +84,6 @@ export function schedulesFeature(): FeatureModule {
         slot: 'conversation-title',
         title: (i18n) => i18n.getFixedT(null, 'schedules')('title'),
         render: (props) => <ScheduleConversationTitle>{props?.children}</ScheduleConversationTitle>,
-      },
-      {
-        key: 'schedule-run-selector',
-        slot: 'conversation-header',
-        title: (i18n) => i18n.getFixedT(null, 'schedules')('title'),
-        render: () => <ScheduleRunSelector />,
       },
       {
         key: 'schedule-overview-icon',

@@ -23,7 +23,7 @@ import {
   RotateCcwClock,
   Trash,
   X,
-  Search,
+  TextSearch,
 } from 'lucide-react'
 
 import { getSkills, renameSession, terminateSession, type ServeSession } from '../../api'
@@ -1073,7 +1073,8 @@ export function AiPanel({
                     shortcut: currentShortcutPlatform() === 'mac' ? '⌘F' : 'Ctrl+F',
                   })}
                   data-testid="conversation-find-open"
-                  icon={<Search />}
+                  icon={<TextSearch />}
+                  aria-pressed={findOpen}
                   onClick={openFind}
                 />
               )}
