@@ -44,6 +44,8 @@
       "customPlaceholder": "填入研究领域或关键词，如：深度强化学习",
       "addInterest": "添加",
       "removeInterest": "移除{{topic}}",
+      "moreKeywords": "更多",
+      "collapseKeywords": "收起",
       "interestEmptyHint": "当前样本中没有匹配的论文，可以调整兴趣或看看热门推荐。",
       "selectedReason": "根据你选择的{{topics}}",
       "refresh": "换一换",

@@ -5,7 +5,17 @@ import {
   visibleFeedMode,
   recommendationBatch,
   createInterest,
+  visibleInterestCount,
 } from './feed.ts'
+
+test('interest overflow reserves add and more controls, and returns all at an exact fit', () => {
+  assert.equal(visibleInterestCount([80, 80, 80], 292, 8, 28, 64), 3)
+  assert.equal(visibleInterestCount([80, 80, 80], 291, 8, 28, 64), 2)
+  assert.equal(visibleInterestCount([80, 80, 80], 187, 8, 28, 64), 0)
+  assert.equal(visibleInterestCount([80, 80, 80], 188, 8, 28, 64), 1)
+  assert.equal(visibleInterestCount([400], 200, 8, 28, 64), 0)
+  assert.equal(visibleInterestCount([], 28, 8, 28, 64), 0)
+})
 
 test('refresh switches batches, cycles safely and excludes dismissed papers', () => {
   const feed = {

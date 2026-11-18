@@ -27,7 +27,6 @@ import {
   useToast,
   Input,
   IconButton,
-  Tag,
   Popover,
   PopoverTrigger,
   PopoverContent,
@@ -51,6 +50,7 @@ import {
 import { writeClipboard } from '../../components/primitive/clipboard'
 import { Reader } from './Reader'
 import { Subjects } from './Subjects'
+import { Interests } from './Interests'
 import { DISCIPLINES, DISCIPLINE_GROUPS, filterHotPapers } from './disciplines'
 import { ScheduleCreationContext, WebNavigationContext } from '../../contracts/navigation'
 import { catalogue, useCatalogue } from './catalog'
@@ -543,43 +543,14 @@ export function Discovery(): React.JSX.Element {
               </div>
             </div>
             {mode === 'personal' && customInterests.length > 0 && (
-              <section
-                className="flex flex-wrap items-center gap-[var(--vds-space-2)]"
-                aria-label={t('discovery.feed.interests')}
-              >
-                {customInterests.length > 0 && (
-                  <div
-                    className="flex min-w-0 max-w-full flex-wrap gap-[var(--vds-space-2)]"
-                    role="group"
-                    aria-label={t('discovery.feed.interests')}
-                  >
-                    {customInterests.map((interest) => (
-                      <Tag
-                        key={interest.id}
-                        className="relative !inline-grid max-w-full grid-cols-[minmax(0,1fr)] !border-0 !rounded-[var(--vds-radius-4)] !bg-[var(--vds-bg-gray-default-transparent)] [--vds-tag-color:var(--vds-text-secondary)] [&>span]:w-full [&:hover>span]:!w-[calc(100%-var(--vds-space-4))] [&:focus-within>span]:!w-[calc(100%-var(--vds-space-4))] [&_button]:!absolute [&_button]:right-[var(--vds-space-2)] [&_button]:top-1/2 [&_button]:-translate-y-1/2 [&_button]:!m-0 [&_button]:!text-[var(--vds-tag-color)] [&_button]:!opacity-0 [&:hover_button]:!opacity-[var(--vds-opacity-full)] [&_button:focus-visible]:!opacity-[var(--vds-opacity-full)]"
-                        closeLabel={t('discovery.feed.removeInterest', {
-                          topic: interest.label[language],
-                        })}
-                        onClose={() => {
-                          setCustomInterests((current) =>
-                            current.filter((item) => item.id !== interest.id)
-                          )
-                        }}
-                      >
-                        {interest.label[language]}
-                      </Tag>
-                    ))}
-                  </div>
-                )}
-                <IconButton
-                  variant="ghost"
-                  size="sm"
-                  label={t('discovery.feed.customInterest')}
-                  icon={<Plus className={ICON} />}
-                  className="!bg-[var(--vds-bg-gray-default-transparent)]"
-                  onClick={openInterestDialog}
-                />
-              </section>
+              <Interests
+                items={customInterests}
+                language={language}
+                onRemove={(id) =>
+                  setCustomInterests((current) => current.filter((item) => item.id !== id))
+                }
+                onAdd={openInterestDialog}
+              />
             )}
             {!visible.length && (
               <div className="flex min-h-0 flex-1 items-center justify-center">
@@ -622,7 +593,10 @@ export function Discovery(): React.JSX.Element {
                 />
               </div>
             )}
-            <div className="flex flex-col gap-[var(--vds-space-4)]">
+            <div
+              data-testid="discovery-paper-grid"
+              className="grid grid-cols-1 gap-[var(--vds-space-4)] [@media(width>1600px)]:grid-cols-2"
+            >
               {visible.map((item) => {
                 const copy = item.reading[language]
                 return (
