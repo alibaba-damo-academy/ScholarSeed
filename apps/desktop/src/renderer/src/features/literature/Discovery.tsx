@@ -469,7 +469,7 @@ export function Discovery(): React.JSX.Element {
               <Tabs value={mode} onValueChange={setMode}>
                 <TabsList
                   aria-label={t('discovery.feed.label')}
-                  className="!gap-[var(--vds-space-2)] !bg-transparent !p-0"
+                  className="!gap-[var(--vds-space-2)] !bg-transparent !p-0 [&>.vds-tabs\_\_indicator]:hidden"
                 >
                   <TabsTrigger value="personal" className={FEED_TAB}>
                     <HandHelping className={ICON} />
