@@ -15,9 +15,18 @@ const modules: Record<string, string> = {
   '../../store': `
     const state = {projects: [{id: 'project', path: '/project'}]}
     export const activeThread = () => ({sessionId: window.probe.session, projectPath: '/project'})
+    export const selectedProject = () => state.projects[0]
     export const useApp = () => ({state, act: {}})
   `,
   './api': `
+    export const loadSchedules = async () => {
+      window.probe.listReads++
+      const value = {tasks: [{...window.probe.tasks.a}], runs: []}
+      if (!window.probe.holdReads) return value
+      return new Promise(resolve => window.probe.reads.push(() => resolve(value)))
+    }
+    export const openScheduleConversation = async () => ({session_id: 'a'})
+    export const runSchedule = async () => ({run_id: 'run'})
     export const loadScheduleGroups = async () => ['a', 'b'].map(id => ({id, sessionIds: [id]}))
     export const loadScheduleConversation = async (_project, id) => {
       const value = {task: {...window.probe.tasks[id]}, runs: [], session_id: id}
@@ -42,6 +51,9 @@ const modules: Record<string, string> = {
   './Editor': `export const Editor = () => null`,
   './Menu': `export const ScheduleMenu = () => null`,
   './Batches': `export const Batches = () => null`,
+  './Records': `export const Records = () => null`,
+  './Suggestions': `export const Suggestions = () => null`,
+  '../../api': `export const interruptSession = async () => ({ok: true})`,
   '../../components/business/SessionArtifacts': `export const OVERVIEW_CARD_CLASS = ''; export const OverviewSection = ({children}) => <section>{children}</section>`,
 }
 const names = Object.keys(modules)
@@ -52,7 +64,9 @@ const plugin: Plugin = {
     if (source === ENTRY) return ENTRY
     if (
       source in modules &&
-      (source === 'react-i18next' || importer?.endsWith('/schedules/Conversation.tsx'))
+      (source === 'react-i18next' ||
+        importer?.endsWith('/schedules/Conversation.tsx') ||
+        importer?.endsWith('/schedules/Page.tsx'))
     )
       return PREFIX + names.indexOf(source) + '.tsx'
     return null
@@ -65,14 +79,16 @@ const plugin: Plugin = {
       import {createRoot} from 'react-dom/client'
       import {flushSync} from 'react-dom'
       import {ScheduleOverview} from '/features/schedules/Conversation.tsx'
+      import {SchedulesPage} from '/features/schedules/Page.tsx'
+      import {ToastProvider} from '/components/ui'
       import {SCHEDULE_CHANGED} from '/features/schedules/model.ts'
       const task = {name: 'Task A', prompt: 'Weather', frequency: 'daily', time: '11:20',
         timezone: 'Asia/Shanghai', weekdays: [], month_day: 1, enabled: false, revision: 1,
         next_at: 1800000000, created_at: 1700000000}
       const root = createRoot(document.getElementById('root'))
-      const render = () => root.render(<ScheduleOverview/>)
+      const render = () => root.render(location.search.includes('page') ? <ToastProvider><SchedulesPage/></ToastProvider> : <ScheduleOverview/>)
       window.probe = {session: 'a', tasks: {a: {...task, id: 'a'}, b: {...task, id: 'b', name: 'Task B'}},
-        reads: [], attempts: [], holdReads: false, save: null,
+        reads: [], attempts: [], listReads: 0, holdReads: false, save: null,
         control(action) {
           if (action === 'hold') this.holdReads = true
           if (action === 'refresh') window.dispatchEvent(new Event(SCHEDULE_CHANGED))
@@ -122,7 +138,10 @@ const command = (page: Page, action: string) =>
 const attempts = (page: Page) =>
   page.evaluate(() => (window as unknown as { probe: Probe }).probe.attempts)
 
-async function withOverview(check: (page: Page) => Promise<void>): Promise<void> {
+async function withOverview(
+  check: (page: Page) => Promise<void>,
+  view = 'overview'
+): Promise<void> {
   const server = await servers.create({
     configFile: false,
     root: ROOT,
@@ -135,7 +154,7 @@ async function withOverview(check: (page: Page) => Promise<void>): Promise<void>
   const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL })
   try {
     const page = await browser.newPage()
-    await page.goto(`${server.resolvedUrls!.local[0]}__schedule`)
+    await page.goto(`${server.resolvedUrls!.local[0]}__schedule?view=${view}`)
     await expect(page.getByRole('switch')).toBeVisible()
     await check(page)
   } finally {
@@ -143,6 +162,43 @@ async function withOverview(check: (page: Page) => Promise<void>): Promise<void>
     await server.close()
   }
 }
+
+test('list switches use the save response without waiting for another full list read', async () => {
+  await withOverview(async (page) => {
+    const toggle = page.getByRole('switch')
+    await command(page, 'hold')
+    await toggle.click()
+    await command(page, 'saved')
+    await expect(toggle).toBeChecked()
+    await expect(toggle).toBeEnabled()
+    await toggle.click()
+    await command(page, 'saved')
+    await expect(toggle).not.toBeChecked()
+    assert.equal(
+      await page.evaluate(
+        () => (window as unknown as { probe: { listReads: number } }).probe.listReads
+      ),
+      1
+    )
+    assert.deepEqual(await attempts(page), [
+      { id: 'a', revision: 1, enabled: true },
+      { id: 'a', revision: 2, enabled: false },
+    ])
+  }, 'page')
+})
+
+test('list switches retain the confirmed state after a failed save and allow retry', async () => {
+  await withOverview(async (page) => {
+    const toggle = page.getByRole('switch')
+    await toggle.click()
+    await command(page, 'failed')
+    await expect(toggle).not.toBeChecked()
+    await expect(toggle).toBeEnabled()
+    await toggle.click()
+    await command(page, 'saved')
+    await expect(toggle).toBeChecked()
+  }, 'page')
+})
 
 test('schedule switch adopts the saved revision before enabling another click, without waiting for history', async () => {
   await withOverview(async (page) => {
