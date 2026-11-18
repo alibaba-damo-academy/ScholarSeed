@@ -26,16 +26,31 @@ test('discovery reader keeps citations in supporting lists and discussion in the
         import React, { useState } from 'react'
         import { createRoot } from 'react-dom/client'
         import { Reader } from './src/renderer/src/features/literature/Reader'
+        import { Subjects } from './src/renderer/src/features/literature/Subjects'
         import { CURATED_PAPERS } from './src/renderer/src/features/literature/recommendations'
         window.language = 'zh'
         function App() {
           const [language, setLanguage] = useState('zh')
           const [discussion, setDiscussion] = useState(false)
+          const [library, setLibrary] = useState(false)
+          const [subject, setSubject] = useState('all')
+          const [hasAbstract, setHasAbstract] = useState(true)
+          const [joined, setJoined] = useState(false)
+          const [continueError, setContinueError] = useState(false)
+          const paper = CURATED_PAPERS.find(paper => paper.id === 'psydepth')
           return <>
             <button onClick={() => { window.language = 'en'; setLanguage('en') }}>English</button>
+            <button onClick={() => setHasAbstract(false)}>Missing abstract</button>
+            <button onClick={() => setJoined(true)}>Already saved</button>
+            <button onClick={() => setContinueError(true)}>Failed continuation</button>
             {discussion && <output>Discussion requested</output>}
-            <Reader paper={CURATED_PAPERS.find(paper => paper.id === 'psydepth')}
-              admission={() => null} admissionReference={() => null}
+            {library && <output>Library requested</output>}
+            <Subjects value={subject} onChange={setSubject} />
+            <output data-testid="selected-subject">{subject}</output>
+            <Reader paper={{...paper, metadata: {...paper.metadata, abstract: hasAbstract ? 'Original abstract fixture, unchanged across interface languages.' : ''}}}
+              onLibrary={() => setLibrary(true)} onFulltext={() => setLibrary(true)}
+              joined={joined} continueError={continueError}
+              admission={() => <button>Save metadata</button>} admissionReference={() => null}
               onBack={() => {}} onOriginal={() => {}}
               onDiscuss={() => setDiscussion(true)} scroll={0} onScroll={() => {}} />
           </>
@@ -81,9 +96,60 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     await page.setContent('<div id="root"></div>')
     await page.addScriptTag({ content: bundle.outputFiles[0].text })
     await expect(page.getByRole('link', { name: 'arXiv：2611.09061' })).toBeVisible()
-    await expect(page.getByRole('tab', { name: '概述', exact: true })).toHaveAttribute(
-      'aria-selected',
-      'true'
+    await expect(page.getByRole('button', { name: '书深解读', exact: true })).toHaveCount(0)
+    const guide = page.getByTestId('discovery-reading-guide')
+    await expect(guide.getByRole('list')).toHaveCount(0)
+    await expect(guide.getByRole('button')).toHaveCount(3)
+    await expect(guide.getByRole('button', { name: '获取全文', exact: true })).toBeEnabled()
+    await expect(guide.getByRole('button', { name: 'Save metadata' })).toBeVisible()
+    await expect(page.locator('header').getByRole('button', { name: 'Save metadata' })).toHaveCount(
+      0
+    )
+    await expect(page.getByRole('button', { name: '查看原文', exact: true })).toHaveCount(0)
+    await expect(
+      page.getByTestId('discovery-original-abstract').getByTestId('discovery-reading-guide')
+    ).toBeVisible()
+    await expect(guide.getByRole('button', { name: '加入文献库并继续' })).toBeEnabled()
+    await guide.getByRole('button', { name: '加入文献库并继续' }).click()
+    await expect(page.getByText('Library requested')).toBeVisible()
+    await page.getByRole('button', { name: 'Already saved' }).click()
+    await expect(guide.getByRole('button', { name: '在文献库中继续阅读' })).toBeVisible()
+    await page.getByRole('button', { name: 'Failed continuation' }).click()
+    await expect(guide.getByRole('alert')).toBeVisible()
+    await expect(guide.getByRole('button', { name: '重试并继续阅读' })).toBeEnabled()
+    await page.getByRole('button', { name: '筛选', exact: true }).click()
+    await expect(page.getByRole('combobox')).toHaveCount(0)
+    await expect(page.getByRole('option')).toHaveCount(10)
+    await page.getByRole('searchbox', { name: '搜索学科…' }).fill('人工智能')
+    await page.getByRole('option', { name: '人工智能与计算机', exact: true }).click()
+    await expect(page.getByRole('searchbox', { name: '搜索学科…' })).toHaveValue('')
+    await expect(page.getByTestId('selected-subject')).toHaveText('all')
+    await page.getByRole('option', { name: '人工智能', exact: true }).press('Enter')
+    await expect(page.getByTestId('selected-subject')).toHaveText('52020')
+    await expect(page.getByRole('region', { name: '筛选', exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: '筛选', exact: true }).click()
+    await page.getByRole('button', { name: '返回全部学科' }).click()
+    await page.getByRole('searchbox', { name: '搜索学科…' }).fill('不存在的学科')
+    await expect(page.getByText('未找到匹配的学科')).toBeVisible()
+    await page.getByRole('searchbox', { name: '搜索学科…' }).fill('数学')
+    await page.getByRole('option', { name: '数学与统计', exact: true }).click()
+    await expect(page.getByRole('option', { name: '人工智能', exact: true })).toHaveCount(0)
+    await page.getByRole('option', { name: '全部数学与统计', exact: true }).press('Enter')
+    await expect(page.getByTestId('selected-subject')).toHaveText('math')
+    await expect(page.getByRole('tab')).toHaveCount(0)
+    const summary = page.getByTestId('discovery-paper-summary')
+    const abstract = page.getByTestId('discovery-original-abstract')
+    await expect(summary.getByRole('heading', { name: '论文总结' })).toBeVisible()
+    await expect(summary).toContainText('发现推理能力并不会普遍带来更好的创作')
+    await expect(abstract).toContainText(
+      'Original abstract fixture, unchanged across interface languages.'
+    )
+    await expect(abstract.locator(':scope > p')).toHaveAttribute('lang', 'en')
+    assert.ok(
+      await summary.evaluate(
+        (node) =>
+          node.nextElementSibling?.getAttribute('data-testid') === 'discovery-original-abstract'
+      )
     )
     await expect(page.locator('aside')).toHaveCount(0)
     await expect(page.locator('article > header [aria-label^="引用"]')).toHaveCount(0)
@@ -93,22 +159,19 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     await expect(
       page.getByTestId('discovery-reading').getByRole('button', { name: '与书深 AI 对话' })
     ).toHaveCount(0)
-    await page.getByRole('tab', { name: '原文', exact: true }).click()
-    await expect(page.getByRole('tab', { name: '原文', exact: true })).toHaveAttribute(
-      'aria-selected',
-      'true'
-    )
     await page.getByRole('button', { name: /^相关推荐\s*4$/ }).click()
     await expect(page.getByLabel('引用 18 次')).not.toBeVisible()
     await page.getByRole('button', { name: '与书深 AI 对话', exact: true }).click()
     await expect(page.getByText('Discussion requested')).toBeVisible()
     await page.getByRole('button', { name: 'English', exact: true }).click()
     await expect(page.getByRole('link', { name: 'arXiv:2611.09061' })).toBeVisible()
-    await expect(page.getByRole('tab', { name: 'Overview', exact: true })).toHaveAttribute(
-      'aria-selected',
-      'true'
+    await expect(page.getByRole('tab')).toHaveCount(0)
+    await expect(summary.getByRole('heading', { name: 'Paper summary' })).toBeVisible()
+    await expect(abstract).toContainText(
+      'Original abstract fixture, unchanged across interface languages.'
     )
-    await expect(page.getByRole('tab', { name: 'Original', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Missing abstract' }).click()
+    await expect(abstract).toContainText(TRANSLATIONS.en.discovery.prototype.abstractUnavailable)
     await expect(page.getByRole('heading', { name: /^Related recommendations\s*4$/ })).toBeVisible()
     assert.deepEqual(errors, [])
   } finally {

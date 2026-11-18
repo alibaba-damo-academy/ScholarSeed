@@ -64,8 +64,15 @@ async function projectSnapshot<
       )?.session_id ?? null,
   }
 }
-export const loadSchedules = async (project: string): Promise<ScheduleSnapshot> =>
-  projectSnapshot(await request<ScheduleSnapshot>(route(project)))
+const snapshots = new Map<string, ScheduleSnapshot>()
+/** 侧栏/打开会话已加载的快照，供卡片首帧同步读取创建状态。 */
+export const cachedSchedules = (project: string): ScheduleSnapshot | undefined =>
+  snapshots.get(project)
+export const loadSchedules = async (project: string): Promise<ScheduleSnapshot> => {
+  const snapshot = await projectSnapshot(await request<ScheduleSnapshot>(route(project)))
+  snapshots.set(project, snapshot)
+  return snapshot
+}
 export const loadScheduleGroups = (project: string): Promise<SessionGroup[]> =>
   request(`${route(project)}/groups`)
 export const loadScheduleConversation = async (

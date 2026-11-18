@@ -12,11 +12,18 @@ import {
   useToast,
 } from '../../components/ui'
 import { activeThread, useApp } from '../../store'
-import { loadSchedules, saveSchedule } from './api'
+import { cachedSchedules, loadSchedules, saveSchedule } from './api'
 import { useScheduleCreation, useScheduleExecution } from './Creation'
-import { Editor } from './Editor'
+import { Editor, defaultExecution } from './Editor'
 import { scheduleCadence } from './labels'
-import { scheduleValid, type Schedule, type ScheduledTask } from './model'
+import {
+  scheduleValid,
+  snapshotTask,
+  SCHEDULE_CHANGED,
+  type Schedule,
+  type ScheduleSnapshot,
+  type ScheduledTask,
+} from './model'
 
 export function Proposal({
   cardId,
@@ -32,14 +39,16 @@ export function Proposal({
   const { toast } = useToast()
   const thread = activeThread(state)
   const project = state.projects.find((candidate) => candidate.path === thread.projectPath)
-  const [created, setCreated] = useState(false)
-  const [saved, setSaved] = useState<ScheduledTask | null>(null)
-  const [checking, setChecking] = useState(true)
+  const identity = `card:${thread.sessionId}:${cardId}`
+  const warm = project ? cachedSchedules(project.id) : undefined
+  const initial = snapshotTask(warm, identity)
+  const [created, setCreated] = useState(Boolean(initial))
+  const [saved, setSaved] = useState<ScheduledTask | null>(initial ?? null)
+  const [checking, setChecking] = useState(!warm)
   const [failed, setFailed] = useState(false)
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
-  const identity = `card:${thread.sessionId}:${cardId}`
   const schedule = saved ?? (content as unknown as Schedule)
   const valid =
     typeof schedule.name === 'string' &&
@@ -52,24 +61,34 @@ export function Proposal({
       setChecking(false)
       return
     }
-    setChecking(true)
-    void loadSchedules(project.id)
-      .then((result) => {
-        if (active) {
-          const existing = result.tasks.find((task) => task.id === identity)
-          setCreated(Boolean(existing))
-          setSaved(existing ?? null)
-          setFailed(false)
-        }
-      })
-      .catch(() => {
-        if (active) setFailed(true)
-      })
-      .finally(() => {
-        if (active) setChecking(false)
-      })
+    const apply = (snapshot: ScheduleSnapshot): void => {
+      const existing = snapshotTask(snapshot, identity)
+      setCreated(Boolean(existing))
+      setSaved(existing ?? null)
+      setFailed(false)
+      setChecking(false)
+    }
+    const refresh = (): void => {
+      void loadSchedules(project.id)
+        .then((result) => {
+          if (active) apply(result)
+        })
+        .catch(() => {
+          if (active) {
+            setFailed(true)
+            setChecking(false)
+          }
+        })
+    }
+    // 打开会话前侧栏已加载快照：首帧直接采信，不发打开后请求；
+    // 仅冷缓存或计划变更（SCHEDULE_CHANGED）时回源刷新。
+    const snapshot = cachedSchedules(project.id)
+    if (snapshot) apply(snapshot)
+    else refresh()
+    window.addEventListener(SCHEDULE_CHANGED, refresh)
     return () => {
       active = false
+      window.removeEventListener(SCHEDULE_CHANGED, refresh)
     }
   }, [project?.id, identity])
   const save = async (value: Schedule): Promise<void> => {
@@ -78,9 +97,13 @@ export function Proposal({
     setBusy(true)
     setFailed(false)
     try {
-      const result = await saveSchedule(project.id, identity, value)
+      const result = await saveSchedule(project.id, identity, {
+        ...value,
+        execution: value.execution ?? defaultExecution(state),
+      })
       setSaved(result)
       setCreated(true)
+      window.dispatchEvent(new Event(SCHEDULE_CHANGED))
     } catch (error) {
       setFailed(true)
       throw error

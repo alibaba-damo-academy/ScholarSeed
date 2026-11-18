@@ -1,10 +1,40 @@
 {
   "discovery": {
+    "subjects": {
+      "choose": "Filter",
+      "title": "Disciplines",
+      "groups": {
+        "computing": "AI & Computing",
+        "math": "Mathematics & Statistics",
+        "physics": "Physics",
+        "chemistry": "Chemistry & Materials",
+        "life": "Life Sciences & Medicine",
+        "engineering": "Engineering & Energy",
+        "earth": "Earth & Environment",
+        "agriculture": "Agriculture",
+        "humanities": "Humanities & Social Sciences",
+        "economics": "Economics & Management"
+      },
+      "search": "Search disciplines…",
+      "back": "Back to all disciplines",
+      "allIn": "All {{topic}}",
+      "noMatches": "No matching disciplines",
+      "empty": "No recommended papers in {{topic}}",
+      "emptyHint": "Choose another discipline or view all papers."
+    },
+    "guide": {
+      "hint": "Add to your library for ScholarSeed AI insights",
+      "fulltextReady": "Full text ready",
+      "joinContinue": "Add to library and continue",
+      "continue": "Continue reading in library",
+      "retry": "Retry and continue reading",
+      "failed": "Unable to open this paper right now. Please try again."
+    },
     "feed": {
       "interests": "Research interests",
-      "coldStart": "Add research fields or keywords to refine your recommendation preferences, without filtering the current papers.",
+      "coldStart": "Add research fields or keywords to refine your recommendation preferences",
       "customInterest": "Your research field",
-      "customPlaceholder": "Enter a research field or keyword, e.g. soil microbiology",
+      "customPlaceholder": "Enter a research field or keyword, e.g. deep reinforcement learning",
       "addInterest": "Add",
       "removeInterest": "Remove {{topic}}",
       "interestEmptyHint": "No papers in the current sample match these interests. Adjust your interests or explore popular papers.",
@@ -164,6 +194,8 @@
       "pdfHint": "Full text opens in the embedded browser. Sign in on the publisher's website if access is required.",
       "overview": "ScholarSeed analysis",
       "abstract": "Abstract",
+      "paperSummary": "Paper summary",
+      "abstractOriginal": "Abstract",
       "abstractLanguage": "Abstract language",
       "references": "References",
       "related": "Related recommendations",
@@ -204,7 +236,7 @@
       "copied": "Original link copied",
       "hide": "Not interested",
       "restore": "Restore hidden papers",
-      "subtitle": "Explore your research interests and discover papers worth reading.",
+      "subtitle": "Explore your research interests and discover papers worth reading. Data updated {{date}}.",
       "edition": "Updated {{date}}",
       "configureHint": "Configure",
       "new": "New",
