@@ -200,7 +200,7 @@ export function Batches({
                     icon={<EllipsisVertical />}
                     size="xs"
                     variant="ghostIcon"
-                    className="absolute right-[var(--vds-space-1)] opacity-0 group-hover/batch:opacity-100 group-focus-within/batch:opacity-100 data-[state=open]:opacity-100 [&_svg]:!size-[var(--vds-icon-7)]"
+                    className="absolute right-[var(--vds-space-1)] opacity-0 group-hover/batch:opacity-[var(--vds-opacity-full)] group-focus-within/batch:opacity-[var(--vds-opacity-full)] data-[state=open]:opacity-[var(--vds-opacity-full)] [&_svg]:!size-[var(--vds-icon-7)]"
                     label={t('batchActions', { name: label(run) })}
                   />
                 </DropdownMenuTrigger>

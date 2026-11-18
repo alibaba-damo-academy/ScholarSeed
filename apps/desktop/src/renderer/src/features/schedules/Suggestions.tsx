@@ -245,7 +245,9 @@ export function Suggestions({
                 size="xs"
                 variant="ghost"
                 label={t('recommendations.previous')}
-                icon={<ChevronLeft />}
+                icon={
+                  <ChevronLeft className="size-[var(--vds-icon-8)]! [stroke-width:var(--vds-schedule-recommendation-icon-stroke)]!" />
+                }
                 disabled={visible.index === 0}
                 onClick={() => setPage(visible.index - 1)}
               />
@@ -253,7 +255,9 @@ export function Suggestions({
                 size="xs"
                 variant="ghost"
                 label={t('recommendations.next')}
-                icon={<ChevronRight />}
+                icon={
+                  <ChevronRight className="size-[var(--vds-icon-8)]! [stroke-width:var(--vds-schedule-recommendation-icon-stroke)]!" />
+                }
                 disabled={visible.index === visible.total - 1}
                 onClick={() => setPage(visible.index + 1)}
               />
@@ -282,12 +286,17 @@ export function Suggestions({
                   <div className="flex h-[var(--vds-space-6)] items-center justify-between">
                     <card.Icon
                       aria-hidden="true"
-                      className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-text-secondary)]"
+                      className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-icon-outline-default)] [stroke-width:var(--vds-schedule-recommendation-icon-stroke)]!"
                     />
                     <Button
                       variant="outline"
                       size="sm"
-                      icon={<Plus aria-hidden="true" />}
+                      icon={
+                        <Plus
+                          aria-hidden="true"
+                          className="text-[var(--vds-icon-outline-default)]"
+                        />
+                      }
                       aria-label={`${tUi('create')} · ${card.name}`}
                       className="!gap-[calc(var(--vds-space-1)+var(--vds-space-half))] !px-[var(--vds-space-3)] !text-[length:var(--vds-font-body-lv1)] group-[:not(:hover):not(:focus-within)]:opacity-0"
                       onClick={() => onChoose(card.draft)}
@@ -302,7 +311,7 @@ export function Suggestions({
                     multiline
                     tooltipPortalled
                     wrapperClassName="!w-full"
-                    className="line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] break-words text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]"
+                    className="line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] break-words text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]"
                   >
                     {card.description}
                   </EllipsisText>
@@ -311,7 +320,7 @@ export function Suggestions({
                   <Tag
                     tone="neutral"
                     size="small"
-                    className="!border-transparent !bg-[var(--vds-bg-gray-default-transparent)]"
+                    className="!border-transparent !bg-[var(--vds-bg-gray-default-transparent)] !font-[var(--vds-fw-regular)]"
                   >
                     <span className="flex items-center gap-[var(--vds-space-1)]">
                       <Timer

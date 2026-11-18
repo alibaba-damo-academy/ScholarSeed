@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Clock } from 'lucide-react'
+import { Timer } from 'lucide-react'
 import {
   Alert,
   Button,
@@ -12,11 +12,11 @@ import {
   useToast,
 } from '../../components/ui'
 import { activeThread, useApp } from '../../store'
+import { Receipt } from '../../components/primitive/Receipt'
 import { cachedSchedules, loadSchedules, saveSchedule } from './api'
 import { useScheduleCreation, useScheduleExecution } from './Creation'
 import { Editor, defaultExecution } from './Editor'
 import { scheduleCadence } from './labels'
-import { runDate } from './history'
 import {
   scheduleValid,
   snapshotTask,
@@ -33,7 +33,7 @@ export function Proposal({
   cardId: string
   content: Record<string, unknown>
 }): React.JSX.Element {
-  const { t, i18n } = useTranslation('schedules')
+  const { t } = useTranslation('schedules')
   const { state } = useApp()
   const creation = useScheduleCreation()
   const execute = useScheduleExecution()
@@ -138,73 +138,52 @@ export function Proposal({
   if (!project || !valid) return <Alert tone="warning" description={t('invalidCard')} />
   if (created)
     return (
-      <Card data-testid="schedule-proposal" aria-label={t('created')} padding="none">
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-[var(--vds-space-3)] p-[var(--vds-space-3)]">
-          <Button
-            variant="ghost"
-            data-testid="schedule-proposal-edit"
-            aria-label={t('editTaskTitle', { name: schedule.name })}
-            className="h-auto! min-w-0 flex-auto justify-start! gap-[var(--vds-space-3)]! whitespace-normal! text-left"
-            disabled={checking || busy || thread.readOnly}
-            onClick={() => void operate(false)}
-          >
-            <span className="shrink-0 rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] p-[var(--vds-space-3)]">
-              <Clock aria-hidden="true" className="size-[var(--vds-icon-6)]" />
-            </span>
-            <span className="grid min-w-0 gap-[var(--vds-space-1)]">
-              <span className="truncate font-[var(--vds-fw-semibold)]">{schedule.name}</span>
-              <span className="text-[var(--vds-text-secondary)] font-[var(--vds-fw-regular)]">
-                {scheduleCadence(schedule, t)}
-              </span>
-            </span>
-          </Button>
-          <Button
-            variant="ghost"
-            disabled={checking || busy || thread.readOnly}
-            onClick={() => void operate(false)}
-          >
-            {t('openTask')}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={checking || busy || thread.readOnly}
-            loading={busy}
-            onClick={() => void operate(true)}
-          >
-            {t('runImmediately')}
-          </Button>
-        </div>
-        <div className="grid gap-[var(--vds-space-2)] px-[var(--vds-space-4)] pb-[var(--vds-space-4)]">
-          <p className="m-0 text-[var(--vds-text-secondary)]">
-            {t('created')} · {t(saved?.enabled ? 'enabled' : 'paused')}
-          </p>
-          <p className="m-0 text-[var(--vds-text-secondary)]">
-            {saved?.enabled && saved.next_at
-              ? t('next', { time: runDate(saved.next_at, i18n.language, schedule.timezone) })
-              : t('noNextRun')}
-          </p>
-          <p className="m-0 whitespace-pre-wrap break-words">{schedule.prompt}</p>
-          <p className="m-0 text-[var(--vds-text-secondary)]">{t('resultsHint')}</p>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="justify-self-start"
-            disabled={checking || busy || !saved}
-            onClick={() => {
-              if (saved) creation.showHistory(project.id, saved)
-            }}
-          >
-            {t('viewHistory')}
-          </Button>
-        </div>
-      </Card>
+      <div data-testid="schedule-proposal" aria-label={t('created')}>
+        <Receipt
+          title={schedule.name}
+          description={scheduleCadence(schedule, t)}
+          icon={
+            <Timer aria-hidden="true" className="[stroke-width:var(--vds-schedule-icon-stroke)]!" />
+          }
+          iconAppearance="bordered"
+          compact
+          onOpen={() => void operate(false)}
+          openLabel={t('editTaskTitle', { name: schedule.name })}
+          busy={checking || busy || thread.readOnly}
+          showOpenButton={false}
+          action={
+            <>
+              <Button
+                variant="ghost"
+                size="md"
+                disabled={checking || busy || thread.readOnly}
+                onClick={() => void operate(false)}
+              >
+                {t('openTask')}
+              </Button>
+              <Button
+                variant="outline"
+                size="md"
+                disabled={checking || busy || thread.readOnly}
+                loading={busy}
+                onClick={() => void operate(true)}
+              >
+                {t('runImmediately')}
+              </Button>
+            </>
+          }
+        />
+      </div>
     )
   return (
     <>
       <Card data-testid="schedule-proposal">
         <CardHeader>
           <CardTitle>
-            <Clock aria-hidden="true" className="inline-block" />{' '}
+            <Timer
+              aria-hidden="true"
+              className="inline-block size-[var(--vds-icon-10)] [stroke-width:var(--vds-schedule-icon-stroke)]!"
+            />{' '}
             {t(created ? 'created' : 'proposal')}
           </CardTitle>
         </CardHeader>

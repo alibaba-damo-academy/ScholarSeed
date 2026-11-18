@@ -6040,7 +6040,7 @@ export function ComponentsPage({
                       <SelectTrigger id="framework1">
                         <SelectValue placeholder={t('elements.frameworkPlaceholder')} />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent sizing="content">
                         <SelectItem value="react">React</SelectItem>
                         <SelectItem value="vue">Vue.js</SelectItem>
                         <SelectItem value="angular">Angular</SelectItem>
