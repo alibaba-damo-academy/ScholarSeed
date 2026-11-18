@@ -11,6 +11,7 @@ import React, {
   useRef,
   useState,
 } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Copy,
   EllipsisVertical,
@@ -192,6 +193,7 @@ export function AiPanel({
   inlineComposer = false,
   externalConfirmation = false,
   hideHeader = false,
+  findActionTarget,
   headerCollapsed = false,
   workspaceLeading,
   workspaceActions,
@@ -208,6 +210,7 @@ export function AiPanel({
   inlineComposer?: boolean
   externalConfirmation?: boolean
   hideHeader?: boolean
+  findActionTarget?: HTMLElement | null
   headerCollapsed?: boolean
   workspaceLeading?: React.ReactNode
   workspaceActions?: (openFind: () => void) => React.ReactNode
@@ -267,6 +270,17 @@ export function AiPanel({
     setFindOpen(true)
     setFindRequest((request) => request + 1)
   }, [])
+  const findAction = !inlineComposer && !compact && state.activeSession && (
+    <HeadAction
+      label={t('find.shortcut', {
+        shortcut: currentShortcutPlatform() === 'mac' ? '⌘F' : 'Ctrl+F',
+      })}
+      data-testid="conversation-find-open"
+      icon={<TextSearch />}
+      aria-pressed={findOpen}
+      onClick={openFind}
+    />
+  )
   useEffect(() => {
     setFindOpen(false)
   }, [thread.id, thread.sessionId])
@@ -1067,17 +1081,9 @@ export function AiPanel({
           </div>
           <div className="vds-ai-head-actions flex flex-none items-center gap-[var(--vds-ai-header-actions-gap)]">
             <div className="contents">
-              {!inlineComposer && !compact && state.activeSession && (
-                <HeadAction
-                  label={t('find.shortcut', {
-                    shortcut: currentShortcutPlatform() === 'mac' ? '⌘F' : 'Ctrl+F',
-                  })}
-                  data-testid="conversation-find-open"
-                  icon={<TextSearch />}
-                  aria-pressed={findOpen}
-                  onClick={openFind}
-                />
-              )}
+              {hideHeader
+                ? findActionTarget && createPortal(findAction, findActionTarget)
+                : findAction}
               {!inlineComposer && (!embedded || state.activeSession) && (
                 <HeadAction
                   label={t('panel.new')}
