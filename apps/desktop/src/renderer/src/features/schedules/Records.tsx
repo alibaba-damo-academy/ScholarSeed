@@ -49,6 +49,7 @@ export function Records({
       {runs.map((run) => {
         const task = tasks.find((item) => item.id === run.task_id)
         const status = runStatus(run)
+        const actions = runActions(run, Boolean(task))
         const seconds = runSeconds(run, now)
         const duration =
           seconds === null
@@ -69,7 +70,7 @@ export function Records({
             key={run.id}
             data-testid="schedule-run-row"
             tabIndex={run.session_id ? 0 : undefined}
-            className={`flex min-h-[calc(var(--vds-space-6)+var(--vds-space-7))] items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] ${run.session_id ? 'cursor-pointer hover:bg-[var(--vds-other-overlay-1)] focus-visible:bg-[var(--vds-other-overlay-1)]' : ''}`}
+            className={`group/run flex min-h-[calc(var(--vds-space-6)+var(--vds-space-7))] items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-color)] last:border-b-0 px-[var(--vds-space-3)] py-[var(--vds-space-2)] ${run.session_id ? 'cursor-pointer hover:bg-[var(--vds-other-overlay-1)] focus-visible:bg-[var(--vds-other-overlay-1)]' : ''}`}
             onClick={() => {
               if (run.session_id) onOpen(run.session_id)
             }}
@@ -103,39 +104,45 @@ export function Records({
               <span className="sr-only">{labels.statuses[status]}</span>
               <EllipsisText
                 tooltipPortalled
-                className="block text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]"
+                className="block text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
               >
                 {time} {run.name}
               </EllipsisText>
             </div>
-            {status === 'completed' && (
-              <span className="min-w-0 shrink-0 text-right text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)] tabular-nums">
+            <div className="grid shrink-0 items-center justify-items-end">
+              <span
+                className={`col-start-1 row-start-1 min-w-0 text-right text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] tabular-nums ${actions.length ? 'group-hover/run:invisible group-focus-within/run:invisible' : ''}`}
+              >
                 {runDate(run.finished_at ?? run.started_at, i18n.language)}{' '}
                 {t('completedRunDuration', { duration })}
               </span>
-            )}
-            {runActions(run, Boolean(task)).map((action) => (
-              <Button
-                key={action}
-                variant={action === 'stopRun' ? 'danger' : 'tertiary'}
-                size="sm"
-                icon={
-                  action === 'stopRun' ? (
-                    <CirclePause aria-hidden="true" />
-                  ) : (
-                    <IconFont type="line-operation-refresh" aria-hidden="true" />
-                  )
-                }
-                disabled={busy || (action === 'retryRun' && Boolean(task && isTaskRunning(task)))}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  if (action === 'stopRun') onStop(run)
-                  else if (task) onRetry(task)
-                }}
-              >
-                {t(action)}
-              </Button>
-            ))}
+              <div className="pointer-events-none col-start-1 row-start-1 flex items-center gap-[var(--vds-space-2)] opacity-0 group-hover/run:pointer-events-auto group-hover/run:opacity-[var(--vds-opacity-full)] group-focus-within/run:pointer-events-auto group-focus-within/run:opacity-[var(--vds-opacity-full)]">
+                {actions.map((action) => (
+                  <Button
+                    key={action}
+                    variant={action === 'stopRun' ? 'danger' : 'tertiary'}
+                    size="sm"
+                    icon={
+                      action === 'stopRun' ? (
+                        <CirclePause aria-hidden="true" />
+                      ) : (
+                        <IconFont type="line-operation-refresh" aria-hidden="true" />
+                      )
+                    }
+                    disabled={
+                      busy || (action === 'retryRun' && Boolean(task && isTaskRunning(task)))
+                    }
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      if (action === 'stopRun') onStop(run)
+                      else if (task) onRetry(task)
+                    }}
+                  >
+                    {t(action)}
+                  </Button>
+                ))}
+              </div>
+            </div>
           </li>
         )
       })}
