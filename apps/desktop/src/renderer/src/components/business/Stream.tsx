@@ -7117,7 +7117,7 @@ function UserBubble({
                 statusStyle={false}
                 tooltip
               >
-                <Copy size={14} />
+                <Copy size={14} className="text-[var(--vds-icon-outline-default)]" />
               </CopyButton>
               {canEdit && (
                 <Tooltip content={editLabel} portalled>
@@ -7127,7 +7127,7 @@ function UserBubble({
                     size="xs"
                     variant={reviseMessage ? 'ghost' : 'ghostIcon'}
                     label={editLabel}
-                    icon={<Pencil size={14} />}
+                    icon={<Pencil size={14} className="text-[var(--vds-icon-outline-default)]" />}
                     data-testid={reviseMessage ? undefined : 'message-edit-fork'}
                     disabled={messageEditing.activeId !== null}
                     onClick={() => setEditing(true)}

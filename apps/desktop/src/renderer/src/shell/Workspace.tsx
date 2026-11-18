@@ -14,11 +14,11 @@ import {
   Minus,
   MoreVertical,
   PanelRight,
-  Search,
   Square,
   SquareArrowDownRight,
   SquareArrowUpLeft,
   SquarePlus,
+  TextSearch,
 } from 'lucide-react'
 
 import { featureRegistry } from '../app/composition'
@@ -97,6 +97,7 @@ export function Workspace({
   const { t } = useTranslation('layout')
   const { t: shellText } = useTranslation('shell')
   const [tabOverflowTarget, setTabOverflowTarget] = useState<HTMLSpanElement | null>(null)
+  const [findActionTarget, setFindActionTarget] = useState<HTMLSpanElement | null>(null)
   const activeViewer = featureRegistry.viewers.get(
     state.tabs.find((tab) => tab.id === state.activeTab)?.kind ?? ''
   )
@@ -742,7 +743,7 @@ export function Workspace({
                   openFind()
                 }}
               >
-                <Search />
+                <TextSearch strokeWidth={1.5} />
                 {t('searchConversation')}
               </DropdownMenuItem>
             )}
@@ -1037,6 +1038,7 @@ export function Workspace({
                           <AssistantPanel
                             embedded
                             hideHeader={layout.full && layout.taskTab && !conversationFull}
+                            findActionTarget={findActionTarget}
                             headerCollapsed={floating && compact && !floatingActive}
                             compact={compact}
                             inlineComposer={floating}
@@ -1093,7 +1095,12 @@ export function Workspace({
                         data-testid="workbench-actions"
                         data-ob={PROJECT_GUIDE_ANCHORS.workspace}
                       >
-                        {layout.full && layout.taskTab && !conversationFull && workspaceControls()}
+                        {layout.full && layout.taskTab && !conversationFull && (
+                          <>
+                            <span ref={setFindActionTarget} className="contents" />
+                            {workspaceControls()}
+                          </>
+                        )}
                         {conversationMode === 'hidden' && (
                           <Tooltip content={t('expandConversation')} side="bottom">
                             <IconButton

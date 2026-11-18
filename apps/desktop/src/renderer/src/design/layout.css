@@ -104,6 +104,7 @@
   --vds-attachment-card-height: 44px;
   --vds-attachment-card-padding: 6px;
   --vds-composer-attachment-gap: 10px;
+  --vds-message-revision-spacing: 10px;
   --vds-selection-preview-width: 300px;
   --vds-answer-annotation-editor-width: 388px;
   --vds-answer-annotation-editor-max-width: calc(100vw - var(--vds-space-8));
