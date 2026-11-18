@@ -9,6 +9,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from service.memory.domain.model import DIMENSIONS, require
+from service.platform.memory import MEMORY_DIMENSION_HEADINGS
 
 
 def render_memory_display(value: Mapping[str, Any]) -> str:
@@ -24,13 +25,7 @@ OVERVIEW_FILENAME = "MEMORY.md"
 OVERVIEW_FORMAT = "markdown"
 
 
-OVERVIEW_HEADINGS = {
-    "personal_context": "Personal Background",
-    "collaboration_process": "Collaboration process",
-    "research_question": "Research Focus",
-    "research_implementation": "Research Arrangements and Progress",
-    "output_requirements": "Output requirements",
-}
+OVERVIEW_HEADINGS = MEMORY_DIMENSION_HEADINGS
 
 
 def _markdown_text(text: str) -> str:

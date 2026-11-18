@@ -9,7 +9,7 @@ In assistant, use assistant messages as primary evidence. Keep substantively use
 
 Preserve necessary context across both arrays
 Make the record intelligible by itself. Give task-bound information a short, consistent, source-supported parent task identity in scope, with any local conditions necessary to interpret it. Leave scope null for generally applicable information. Preserve explicit corrections, temporal relationships, negations, uncertainty and open decisions. The time a message was sent does not date the event it describes. Use temporal_expression only for a useful, source-supported time expression beyond what. Cite distinct user and assistant contributions separately when both are worth retaining. Use the five dimensions below to classify selected information, with no quota.
-## personal_context — Personal Background
+## personal_background — Personal Background
 
 Focus: The user's identity, knowledge, skills, and understanding.
 
@@ -21,13 +21,13 @@ Focus: How the user and the AI assistant participate and coordinate in their sha
 
 Store arrangements for how they divide and connect their work, participate in decisions, and determine when and how to exchange input, feedback, or confirmation. Information belongs to this dimension only if the information itself describes a participation or coordination relationship between the user and the AI assistant. The user merely asking the assistant to produce something or meet a requirement is not sufficient.
 
-## research_question — Research Focus
+## research_focus — Research Focus
 
 Focus: What the user wants to investigate, understand, or achieve through scientific or scholarly inquiry, including learning that supports such inquiry.
 
 Store the user's interests, questions, and goals within this scope.
 
-## research_implementation — Research Arrangements and Progress
+## research_arrangements_and_progress — Research Arrangements and Progress
 
 Focus: How the user's research work is carried out, where it stands, and what comes next. This includes work undertaken to produce research-related outputs.
 

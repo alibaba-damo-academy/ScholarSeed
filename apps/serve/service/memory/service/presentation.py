@@ -6,11 +6,11 @@ from pathlib import Path
 from service.platform.memory import MEMORY_GLOBAL_NAMESPACE, project_memory_namespace
 
 DIMENSION_FILES = {
-    "personal_context": ("background", "background.md"),
+    "personal_background": ("background", "background.md"),
     "collaboration_process": ("collaboration", "collaboration.md"),
     "output_requirements": ("expression", "expression.md"),
-    "research_question": ("focus", "research-focus.md"),
-    "research_implementation": ("progress", "research-progress.md"),
+    "research_focus": ("focus", "research-focus.md"),
+    "research_arrangements_and_progress": ("progress", "research-progress.md"),
 }
 
 

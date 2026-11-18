@@ -6,6 +6,7 @@ import jsonschema
 
 from service.memory.domain import responses
 from service.memory.domain.model import (
+    DIMENSIONS,
     EXTRACTION_FORMAT,
     require,
     string,
@@ -57,19 +58,13 @@ USER_FIELDS = {
     },
     "dimension": {
         "type": "string",
-        "enum": [
-            "personal_context",
-            "collaboration_process",
-            "research_question",
-            "research_implementation",
-            "output_requirements",
-        ],
+        "enum": list(DIMENSIONS),
     },
 }
 
 ASSISTANT_FIELDS = {
     "id": {"type": "string", "minLength": 1},
-    "dimension": {"type": "string", "enum": ["research_implementation"]},
+    "dimension": {"type": "string", "enum": ["research_arrangements_and_progress"]},
     "primary_evidence": {
         "type": "array",
         "minItems": 1,

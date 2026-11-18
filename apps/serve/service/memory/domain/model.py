@@ -7,13 +7,9 @@ from dataclasses import dataclass
 from hashlib import sha256
 from typing import Any, Protocol
 
-DIMENSIONS = (
-    "personal_context",
-    "collaboration_process",
-    "research_question",
-    "research_implementation",
-    "output_requirements",
-)
+from service.platform.memory import MEMORY_DIMENSIONS
+
+DIMENSIONS = MEMORY_DIMENSIONS
 RUNNING = "running"
 COMMITTED = "committed"
 FAILED = "failed"
