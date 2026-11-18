@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { AlarmClock, Timer } from 'lucide-react'
+import { AlarmClock, Pencil, Timer } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   Alert,
@@ -168,11 +168,16 @@ export function ScheduleConversationTitle({
     <>
       <Button
         variant="ghost"
-        className="!min-w-0 !px-0 !font-[var(--vds-fw-medium)] [-webkit-app-region:no-drag]"
+        className="group/schedule-title !min-w-0 !px-[var(--vds-space-2)] !font-[var(--vds-fw-medium)] [-webkit-app-region:no-drag]"
         aria-label={t('editTaskTitle', { name: task.name })}
         onClick={() => setEditing(true)}
       >
         <span className="truncate">{task.name}</span>
+        <Pencil
+          aria-hidden="true"
+          data-testid="schedule-title-edit-icon"
+          className="size-[var(--vds-icon-7)] shrink-0 text-[var(--vds-icon-outline-default)] opacity-0 group-hover/schedule-title:opacity-[var(--vds-opacity-full)] group-focus-visible/schedule-title:opacity-[var(--vds-opacity-full)]"
+        />
       </Button>
       {editing && (
         <Editor
