@@ -190,6 +190,8 @@ Once an existing family is identified, read its implementation and types directl
 <a id="表单尺寸兼容"></a>
 ## Form Size Compatibility
 
+`SelectTrigger variant="toolbar"` reuses the outline Button background and border states for selectors placed beside toolbar buttons. The project-file category selector uses this variant beside the literature group filter. The default form variant remains unchanged; the language selector in ComponentsPage demonstrates the toolbar variant.
+
 **current**: Composed `SelectContent` is left-aligned by default; `align="end"` aligns it with the trigger's right edge. The overlay's width and horizontal position are constrained to the viewport. The Markdown view-mode selector uses right alignment without changing the mode value or keyboard selection behavior.
 
 Cancel actions default to `outline`: `DialogClose` and `AlertDialogCancel` retain a neutral surface instead of using the brand-light `secondary`. When Input has `required` and a label, it also displays the required-field asterisk.

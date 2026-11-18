@@ -39,7 +39,7 @@ function SkillCenter(): React.JSX.Element {
   return (
     <Page
       padding="none"
-      className={`h-full overflow-hidden py-[var(--vds-space-4)] ${section === 'skills' ? '[--vds-skills-page-inset:var(--vds-space-6)]' : 'px-[var(--vds-space-6)]'}`}
+      className={`h-full overflow-hidden [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] py-[var(--vds-space-4)] ${section === 'skills' ? '[--vds-skills-page-inset:var(--vds-space-6)]' : 'px-[var(--vds-space-6)]'}`}
       data-testid="skill-center"
     >
       {returnProject && (
@@ -58,7 +58,10 @@ function SkillCenter(): React.JSX.Element {
       )}
       <PageBody className="min-h-0 flex-1 grid-rows-[minmax(0,1fr)]">
         {section === 'skills' ? (
-          <Skills navigation={navigation} />
+          <Skills
+            navigation={navigation}
+            detailContentClassName="!left-[calc(50%+var(--vds-layout-rail-width)/2)] [--vds-skills-document-viewport-width:min(var(--vds-skills-document-width),calc(100vw-var(--vds-layout-rail-width)-var(--vds-space-8)))]"
+          />
         ) : (
           <Connectors navigation={navigation} />
         )}

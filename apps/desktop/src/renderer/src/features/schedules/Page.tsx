@@ -599,7 +599,9 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
           </AlertDialogHeader>
           {error && <Alert tone="error" description={t('actionFailed')} />}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy !== null}>{t('cancel')}</AlertDialogCancel>
+            <AlertDialogCancel variant="ghost" disabled={busy !== null}>
+              {t('cancel')}
+            </AlertDialogCancel>
             <AlertDialogAction
               variant="danger"
               disabled={busy !== null}

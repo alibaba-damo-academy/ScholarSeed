@@ -14,6 +14,13 @@ export async function preparePortalDocument(popup: Window): Promise<() => void> 
     target.documentElement.lang = document.documentElement.lang
     target.documentElement.dataset.theme = document.documentElement.dataset.theme
     target.documentElement.style.cssText = document.documentElement.style.cssText
+    // Chromium paints an opaque canvas when an iframe and its host use different schemes.
+    const frame = popup.frameElement
+    if (frame) {
+      frame.ownerDocument.documentElement.style.colorScheme = getComputedStyle(
+        document.documentElement
+      ).colorScheme
+    }
   }
   synchronizeTheme()
   const loads: Promise<void>[] = []

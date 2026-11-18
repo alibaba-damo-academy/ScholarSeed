@@ -7,6 +7,8 @@ import {
   isPdfeTargetUrl,
   pdfeDockWidth,
   pdfeWindowWidth,
+  pdfeWorkbenchLayout,
+  PDFE_HEADER_HEIGHT,
 } from './pdfe.ts'
 
 const manifest = {
@@ -25,6 +27,27 @@ const manifest = {
     { id: 'page-placeholder', scenes: ['placeholder'], available: false, components: false },
   ],
 }
+
+test('PDFE reserves a persistent header and a collapsible left navigation without resizing content on overlays', () => {
+  const expanded = pdfeWorkbenchLayout(1280, 840, 'docked', true, 420)
+  assert.deepEqual(expanded.product, {
+    x: 420,
+    y: PDFE_HEADER_HEIGHT,
+    width: 860,
+    height: 840 - PDFE_HEADER_HEIGHT,
+  })
+  assert.deepEqual(expanded.controls, { x: 0, y: 0, width: 1280, height: 840 })
+  const collapsed = pdfeWorkbenchLayout(1280, 840, 'docked', false, 420)
+  assert.equal(collapsed.product.x, 0)
+  assert.equal(collapsed.product.width, 1280)
+  assert.equal(collapsed.product.y, expanded.product.y)
+  assert.deepEqual(pdfeWorkbenchLayout(1280, 840, 'detached', true, 420).product, {
+    x: 0,
+    y: 0,
+    width: 1280,
+    height: 840,
+  })
+})
 
 test('PDFE initial width reserves the workbench while preserving the product minimum and display limit', () => {
   assert.equal(pdfeWindowWidth(1920), 1700)

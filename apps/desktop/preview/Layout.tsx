@@ -1,0 +1,30 @@
+import { useEffect, useState } from 'react'
+import type { PdfeNativeBridge } from '../src/pdfe'
+
+/** Keep the two native documents isolated while allowing workbench portals above the viewport. */
+export function useWorkbenchLayout(native: PdfeNativeBridge, onError: () => void) {
+  const [layout, setLayout] = useState(native.workbench)
+  useEffect(() => native.onWorkbenchChange(setLayout), [native])
+  useEffect(() => {
+    document.documentElement.classList.add('!bg-transparent')
+    document.body.classList.add('!bg-transparent')
+    let open = false
+    const synchronize = () => {
+      const next = [...document.querySelectorAll('[role="dialog"]:not([data-pdfe-console]), [role="alertdialog"], [role="listbox"], [role="menu"], [role="tooltip"], [data-radix-popper-content-wrapper], [data-pdfe-overlay]')]
+        .some(element => element.getAttribute('data-state') !== 'closed' && element.getClientRects().length > 0)
+      if (next === open) return
+      open = next
+      void native.setWorkbenchOverlay(next).catch(onError)
+    }
+    const observer = new MutationObserver(synchronize)
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state', 'style', 'hidden'] })
+    synchronize()
+    return () => {
+      observer.disconnect()
+      void native.setWorkbenchOverlay(false).catch(onError)
+      document.documentElement.classList.remove('!bg-transparent')
+      document.body.classList.remove('!bg-transparent')
+    }
+  }, [native, onError])
+  return layout
+}

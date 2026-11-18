@@ -11,7 +11,7 @@ import { CARD_HEADER, CARD_ACTIONS } from './utils'
 
 const COLLAPSED_LINES = 12
 const CODE_BODY =
-  'm-0 max-w-full overflow-x-auto bg-[var(--vds-fill-2)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] font-[family-name:var(--vds-code-font-family)] text-[length:var(--vds-code-font-size)] leading-[var(--vds-code-line-height)] text-[var(--vds-code-text)]'
+  'm-0 max-w-full overflow-x-auto bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] font-[family-name:var(--vds-code-font-family)] text-[length:var(--vds-code-font-size)] leading-[var(--vds-code-line-height)] text-[var(--vds-code-text)]'
 
 const CODE_LABELS = {
   code: 'markdown.code',
