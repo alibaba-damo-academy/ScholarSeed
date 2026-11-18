@@ -5,6 +5,7 @@ import { useApp } from '../../store'
 import { catalogue, useCatalogue } from './catalog'
 import { literatureJoinTasks } from './admission'
 
+import { literatureWorkbenchTools } from './tools'
 import type { FeatureModule } from '../../contracts/features'
 import { LiteratureList } from './LiteratureList'
 import { Discovery } from './Discovery'
@@ -48,6 +49,7 @@ function LiteratureScope({ children }: { children: React.ReactNode }): React.JSX
 export function literatureFeature(): FeatureModule {
   return {
     id: 'literature',
+    workbenchTools: literatureWorkbenchTools,
     taskSources: [literatureJoinTasks],
     publicComponents: literaturePublicComponents,
     activityItems: [
