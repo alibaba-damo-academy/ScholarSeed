@@ -311,19 +311,26 @@ function OverlayBar({
   insetSelector?: string
 }): React.JSX.Element | null {
   const vertical = orientation === 'vertical'
-  const [metrics, setMetrics] = useState({ size: 0, total: 0, position: 0, minimum: 0, inset: 0 })
+  const [metrics, setMetrics] = useState({
+    size: 0,
+    total: 0,
+    position: 0,
+    minimum: 0,
+    inset: 0,
+    trackInset: 0,
+  })
   const drag = useRef<{ pointer: number; position: number } | null>(null)
   useLayoutEffect(() => {
     let insetElement: Element | null = null
     const measure = (): void => {
+      const style = getComputedStyle(viewport)
       setMetrics({
         size: vertical ? viewport.clientHeight : viewport.clientWidth,
         total: vertical ? viewport.scrollHeight : viewport.scrollWidth,
         position: vertical ? viewport.scrollTop : viewport.scrollLeft,
         inset: insetElement?.getBoundingClientRect().height ?? 0,
-        minimum: parseFloat(
-          getComputedStyle(viewport).getPropertyValue('--vds-scrollbar-thumb-min-size')
-        ),
+        minimum: parseFloat(style.getPropertyValue('--vds-scrollbar-thumb-min-size')),
+        trackInset: parseFloat(style.getPropertyValue('--vds-scroll-area-track-inset')) || 0,
       })
     }
     const observer = new ResizeObserver(measure)
@@ -349,11 +356,12 @@ function OverlayBar({
     }
   }, [viewport, vertical, insetSelector])
   const maximum = metrics.total - metrics.size
-  const trackSize = metrics.size - metrics.inset
+  const visibleSize = metrics.size - metrics.inset
+  const trackSize = visibleSize - 2 * metrics.trackInset
   if (maximum <= 0 || trackSize <= 0) return null
   const thumbSize = Math.min(
     trackSize,
-    Math.max(metrics.minimum, (trackSize * trackSize) / (metrics.total - metrics.inset))
+    Math.max(metrics.minimum, (trackSize * visibleSize) / (metrics.total - metrics.inset))
   )
   const travel = trackSize - thumbSize
   const offset = (metrics.position / maximum) * travel
@@ -371,7 +379,11 @@ function OverlayBar({
       aria-valuemax={maximum}
       aria-valuenow={Math.round(metrics.position)}
       tabIndex={0}
-      style={vertical ? { top: metrics.inset } : undefined}
+      style={
+        vertical
+          ? { top: metrics.inset + metrics.trackInset, bottom: metrics.trackInset }
+          : { left: metrics.trackInset, right: metrics.trackInset }
+      }
       className={cx(
         'absolute z-[var(--vds-z-local-control)] touch-none select-none rounded-[var(--vds-scrollbar-radius)]',
         insetSelector

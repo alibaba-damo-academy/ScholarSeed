@@ -1567,6 +1567,7 @@ export function Stream({
                         skillNames={skillNames}
                         awaitingConfirmation={pendingTurnIds.has(row.item.turnId)}
                         latestAgent={index === latestAgentRow}
+                        finalAnswer={finalAgentRows.has(index)}
                         sourcesContent={
                           finalAgentRows.has(index) && row.item.turnId
                             ? renderTurnSources(row.item.turnId)
@@ -1998,6 +1999,7 @@ function Item({
   skillNames,
   awaitingConfirmation,
   latestAgent,
+  finalAnswer,
   sourcesContent,
   trailingContent,
   running,
@@ -2013,6 +2015,7 @@ function Item({
   skillNames: SkillNames
   awaitingConfirmation: boolean
   latestAgent: boolean
+  finalAnswer: boolean
   sourcesContent?: React.ReactNode
   trailingContent?: React.ReactNode
   running: boolean
@@ -2060,8 +2063,13 @@ function Item({
         <AgentMsg
           latest={latestAgent}
           citationEnabled={interactions.citationEnabled}
-          copyEnabled={!awaitingConfirmation && turnOutcome !== 'running'}
+          copyEnabled={
+            !awaitingConfirmation &&
+            turnOutcome !== 'running' &&
+            (turnOutcome !== 'completed' || finalAnswer)
+          }
           forkEnabled={
+            finalAnswer &&
             !awaitingConfirmation &&
             interactions.forkEnabled &&
             !readOnly &&
@@ -2999,9 +3007,7 @@ function WebSearchStep({
       : t(TOOL_STATUS_KEYS[item.status].messageKey)
   return (
     <WebSearchRecord
-      title={
-        isSearch ? <span className="text-[length:var(--vds-font-body-lv1)]">{title}</span> : title
-      }
+      title={title}
       {...data}
       showKeywordCount={isSearch}
       groupOpen={groupOpen}
