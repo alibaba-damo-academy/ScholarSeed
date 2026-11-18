@@ -1344,6 +1344,7 @@ export interface Actions extends AssistantIngress {
   setShortcutOverride: (id: ShortcutCommandId, binding: PreferenceShortcutBinding | null) => void
   resetShortcutOverride: (id: ShortcutCommandId) => void
   markOnboardingSeen: (group: OnboardingGroup) => void
+  markDiscoveryPreferencesSeen: () => void
   resetOnboardingGroup: (group: OnboardingGroup) => void
   resetOnboardingSeen: () => void
   rememberOnboardingProject: (projectId: string) => void
@@ -3030,6 +3031,19 @@ export function StoreProvider({
           delete shortcutOverrides[id]
           setActiveShortcutOverrides(shortcutOverrides)
           return { ...current, shortcutOverrides }
+        }),
+      markDiscoveryPreferencesSeen: () =>
+        setState((current) => {
+          if (current.onboarding.discoveryPreferencesSeen) return current
+          const onboarding = sanitizeOnboarding({
+            ...current.onboarding,
+            discoveryPreferencesSeen: true,
+          })
+          void preferenceWriter.current!.submit(
+            { onboarding },
+            PREFERENCE_SUBMISSION_SOURCE.onboarding
+          )
+          return { ...current, onboarding }
         }),
       markOnboardingSeen: (group) =>
         setState((current) => {

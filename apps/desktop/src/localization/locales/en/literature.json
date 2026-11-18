@@ -31,8 +31,15 @@
       "failed": "Unable to open this paper right now. Please try again."
     },
     "feed": {
+      "attach": "Add search attachment (not available yet)",
       "interests": "Research interests",
-      "coldStart": "Add research fields or keywords to refine your recommendation preferences",
+      "coldStart": "Add research fields or keywords to refine recommendation preferences. This does not filter papers.",
+      "preferencesTitle": "Paper recommendation preferences",
+      "addKeywordTitle": "Add keyword",
+      "keywordName": "Name",
+      "dismiss": "Got it",
+      "addNow": "Add now",
+      "cancel": "Cancel",
       "customInterest": "Your research field",
       "customPlaceholder": "Enter a research field or keyword, e.g. deep reinforcement learning",
       "addInterest": "Add",
@@ -44,7 +51,7 @@
       "empty": "No new personalized recommendations",
       "emptyHint": "Explore popular papers instead.",
       "label": "Recommendation feed",
-      "hot": "Popular",
+      "hot": "Popular topics",
       "personal": "For you",
       "description": "Explore papers connected to your interests and discover new directions.",
       "preferenceSaved": "Preference noted"

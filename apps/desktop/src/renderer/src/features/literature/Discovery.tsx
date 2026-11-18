@@ -7,6 +7,10 @@ import {
   BookmarkCheck,
   Search,
   RefreshCw,
+  HandHelping,
+  Newspaper,
+  SlidersHorizontal,
+  Plus,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { IconFont } from '../../components/primitive'
@@ -26,6 +30,15 @@ import {
   Input,
   IconButton,
   Tag,
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
 } from '../../components/ui'
 import { useApp } from '../../store'
 import { PaperThumbnail } from './Thumbnail'
@@ -69,11 +82,11 @@ const ICON = 'size-[var(--vds-icon-8)] shrink-0'
 const SECONDARY = 'text-[var(--vds-text-secondary)]'
 const META =
   'text-[length:var(--vds-discovery-meta)] leading-[var(--vds-discovery-small-line)] text-[var(--vds-text-tertiary)]'
-const HEADING =
-  'm-0 text-[length:var(--vds-font-title)] leading-[var(--vds-lh-title)] font-[var(--vds-fw-semibold)]'
+const FEED_TAB =
+  '!h-[var(--vds-space-8)] !gap-[calc(var(--vds-space-3)/2)] !py-[calc(var(--vds-space-3)/2)] !ps-[var(--vds-space-2)] !pe-[var(--vds-space-3)] !rounded-[var(--vds-radius-4)] !shadow-none [font-family:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !font-[var(--vds-fw-semibold)] !leading-[var(--vds-space-5)] !text-[var(--vds-text-tertiary)] data-[state=active]:!bg-[var(--vds-brand-light-bg-default)] data-[state=active]:!text-[var(--vds-brand-text-primary)]'
 
 export function Discovery(): React.JSX.Element {
-  const { act } = useApp()
+  const { state, act } = useApp()
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const searchPending = useRef(false)
@@ -82,6 +95,13 @@ export function Discovery(): React.JSX.Element {
   const [requestedMode, setMode] = useState('hot')
   const [batch, setBatch] = useState(0)
   const [interestDraft, setInterestDraft] = useState('')
+  const [preferencesOpen, setPreferencesOpen] = useState(false)
+  const [addingInterest, setAddingInterest] = useState(false)
+  useEffect(() => {
+    if (state.onboarding.discoveryPreferencesSeen) return
+    setPreferencesOpen(true)
+    act.markDiscoveryPreferencesSeen()
+  }, [state.onboarding.discoveryPreferencesSeen, act])
   const [customInterests, setCustomInterests] = useState<DiscoveryInterest[]>([])
   const interestInput = useRef<HTMLInputElement>(null)
   const addInterest = (): void => {
@@ -91,7 +111,12 @@ export function Discovery(): React.JSX.Element {
       setCustomInterests((current) => [...current, interest])
     }
     setInterestDraft('')
-    interestInput.current?.focus()
+    setAddingInterest(false)
+  }
+  const openInterestDialog = (): void => {
+    setPreferencesOpen(false)
+    setInterestDraft('')
+    setAddingInterest(true)
   }
   const mode = visibleFeedMode(requestedMode, feed)
   const { toast } = useToast()
@@ -244,7 +269,7 @@ export function Discovery(): React.JSX.Element {
             icon={<BookmarkCheck />}
             className="!text-[var(--vds-brand-text-primary)] !bg-[var(--vds-brand-light-bg-default)]"
             variant="ghost"
-            size="sm"
+            size="xs"
             aria-disabled="true"
           />
         </Tooltip>
@@ -258,7 +283,11 @@ export function Discovery(): React.JSX.Element {
         icon={iconOnly ? <Bookmark className={ICON} /> : undefined}
         iconOnly={iconOnly}
         showChevron={false}
-        className="!bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-default)]"
+        className={
+          iconOnly
+            ? '!size-[var(--vds-control-height-xs)] !min-w-[var(--vds-control-height-xs)] !p-0 [&_svg]:!size-[var(--vds-icon-6)] !bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-default)]'
+            : '!bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-default)]'
+        }
         onJoined={() => setSaved((current) => [...current, metadata.paper_id])}
       />
     )
@@ -295,7 +324,7 @@ export function Discovery(): React.JSX.Element {
       <Tooltip content={t('discovery.prototype.similar')} portalled side="top">
         <IconButton
           variant={votes[item.id] === 'like' ? 'secondary' : 'ghost'}
-          size="sm"
+          size="xs"
           label={t('discovery.prototype.similar')}
           aria-pressed={votes[item.id] === 'like'}
           title={undefined}
@@ -311,7 +340,7 @@ export function Discovery(): React.JSX.Element {
       <Tooltip content={t('discovery.prototype.copyLink')} portalled side="top">
         <IconButton
           variant="ghost"
-          size="sm"
+          size="xs"
           label={t('discovery.prototype.copyLink')}
           title={undefined}
           icon={<Link2 />}
@@ -326,7 +355,7 @@ export function Discovery(): React.JSX.Element {
       <Tooltip content={t('discovery.prototype.hide')} portalled side="top">
         <IconButton
           variant="ghost"
-          size="sm"
+          size="xs"
           label={t('discovery.prototype.hide')}
           title={undefined}
           icon={<ThumbsDown />}
@@ -388,7 +417,7 @@ export function Discovery(): React.JSX.Element {
           viewportClassName="min-h-0 flex-1"
           viewportRef={attachListViewport}
         >
-          <div className="mx-auto flex w-full max-w-[var(--vds-discovery-width)] flex-col gap-[var(--vds-space-5)] px-[var(--vds-discovery-grid-gap)] pt-[var(--vds-space-8)] pb-[var(--vds-discovery-page-bottom)] @[900px]:px-[var(--vds-discovery-page-x)]">
+          <div className="mx-auto flex min-h-full w-full min-w-0 max-w-[var(--vds-discovery-width)] flex-col gap-[var(--vds-space-8)] px-[var(--vds-space-5)] pt-[var(--vds-space-8)] pb-[var(--vds-space-8)] @[900px]:px-[var(--vds-discovery-page-x)]">
             <header className="flex flex-wrap items-start gap-[var(--vds-space-3)]">
               <div className="grid min-w-0 grow gap-[var(--vds-space-2)]">
                 <h1 className="m-0 [font-family:var(--vds-font-serif)] text-[length:var(--vds-font-display-lv1)] leading-[var(--vds-control-height-md)] font-[var(--vds-fw-semibold)]">
@@ -401,13 +430,19 @@ export function Discovery(): React.JSX.Element {
               {scheduleEntry()}
             </header>
             <section
-              className="flex items-center gap-[var(--vds-space-2)] rounded-full border border-[var(--vds-divider-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-1)] pl-[var(--vds-space-4)] shadow-[var(--vds-shadow-1-down)] focus-within:shadow-[var(--vds-focus-brand)]"
+              className="flex h-[var(--vds-discovery-search-height)] items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-2)]"
               aria-label={t('discovery.searchLabel')}
             >
+              <IconButton
+                label={t('discovery.feed.attach')}
+                variant="ghost"
+                disabled
+                icon={<Plus className={ICON} />}
+              />
               <div className="min-w-0 flex-1">
                 <Input
                   unstyled
-                  className="w-full min-w-0 border-0 bg-transparent py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)] outline-none placeholder:text-[var(--vds-text-tertiary)]"
+                  className="h-auto w-full min-w-0 border-0 bg-transparent p-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-space-5)] text-[var(--vds-text-primary)] outline-none placeholder:text-[var(--vds-text-placeholder)]"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   aria-label={t('discovery.searchLabel')}
@@ -423,51 +458,103 @@ export function Discovery(): React.JSX.Element {
               <IconButton
                 label={t('discovery.searchLabel')}
                 icon={<Search aria-hidden />}
-                className="!rounded-full"
+                variant="ghost"
+                className="!text-[var(--vds-icon-outline-default)]"
                 disabled={!query.trim() || searching}
                 loading={searching}
                 onClick={() => void search()}
               />
             </section>
-            <div className="flex flex-wrap items-center gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] pb-[var(--vds-space-3)]">
+            <div className="-mb-[var(--vds-space-4)] flex flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
               <Tabs value={mode} onValueChange={setMode}>
-                <TabsList aria-label={t('discovery.feed.label')}>
-                  <TabsTrigger value="personal">{t('discovery.feed.personal')}</TabsTrigger>
-                  <TabsTrigger value="hot">{t('discovery.feed.hot')}</TabsTrigger>
+                <TabsList
+                  aria-label={t('discovery.feed.label')}
+                  className="!gap-[var(--vds-space-2)] !bg-transparent !p-0"
+                >
+                  <TabsTrigger value="personal" className={FEED_TAB}>
+                    <HandHelping className={ICON} />
+                    {t('discovery.feed.personal')}
+                  </TabsTrigger>
+                  <TabsTrigger value="hot" className={FEED_TAB}>
+                    <Newspaper className={ICON} />
+                    {t('discovery.feed.hot')}
+                  </TabsTrigger>
                 </TabsList>
               </Tabs>
-              {mode === 'personal' && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={!personalBatch.canRefresh}
-                  onClick={() => {
-                    setBatch((current) => current + 1)
-                    toast({ title: t('discovery.feed.refreshed') })
+              <div className="flex items-center gap-[var(--vds-space-2)]">
+                {mode === 'personal' && (
+                  <IconButton
+                    variant="ghost"
+                    label={t('discovery.feed.refresh')}
+                    icon={<RefreshCw className={ICON} />}
+                    disabled={!personalBatch.canRefresh}
+                    onClick={() => {
+                      setBatch((current) => current + 1)
+                      toast({ title: t('discovery.feed.refreshed') })
+                    }}
+                  />
+                )}
+                <Popover
+                  open={preferencesOpen}
+                  onOpenChange={(open) => {
+                    if (open) openInterestDialog()
+                    else setPreferencesOpen(false)
                   }}
                 >
-                  <RefreshCw className={ICON} />
-                  {t('discovery.feed.refresh')}
-                </Button>
-              )}
+                  <PopoverTrigger asChild>
+                    <IconButton
+                      variant="ghost"
+                      label={t('discovery.feed.interests')}
+                      icon={<SlidersHorizontal className={ICON} />}
+                    />
+                  </PopoverTrigger>
+                  <PopoverContent
+                    arrow
+                    align="end"
+                    side="bottom"
+                    className="!w-[var(--vds-discovery-preferences-width)] !gap-[var(--vds-space-4)] !rounded-[var(--vds-radius-4)] !p-[var(--vds-space-4)]"
+                  >
+                    <div className="grid gap-[var(--vds-space-1)]">
+                      <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)]">
+                        {t('discovery.feed.preferencesTitle')}
+                      </h2>
+                      <p className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-space-5)] text-[var(--vds-text-placeholder)]">
+                        {t('discovery.feed.coldStart')}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between gap-[var(--vds-space-3)]">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="!px-0 !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]"
+                        onClick={() => setPreferencesOpen(false)}
+                      >
+                        {t('discovery.feed.dismiss')}
+                      </Button>
+                      <Button size="sm" onClick={openInterestDialog}>
+                        {t('discovery.feed.addNow')}
+                      </Button>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+                {mode === 'hot' && <Subjects value={topic} onChange={setTopic} />}
+              </div>
             </div>
-            {mode === 'personal' && (
+            {mode === 'personal' && customInterests.length > 0 && (
               <section
-                className="flex flex-col gap-[var(--vds-space-2)]"
+                className="flex flex-wrap items-center gap-[var(--vds-space-2)]"
                 aria-label={t('discovery.feed.interests')}
               >
-                <p className={`m-0 ${META}`}>{t('discovery.feed.coldStart')}</p>
                 {customInterests.length > 0 && (
                   <div
-                    className="flex flex-wrap gap-[var(--vds-space-2)]"
+                    className="flex min-w-0 max-w-full flex-wrap gap-[var(--vds-space-2)]"
                     role="group"
                     aria-label={t('discovery.feed.interests')}
                   >
                     {customInterests.map((interest) => (
                       <Tag
                         key={interest.id}
-                        selected
-                        className="max-w-full"
+                        className="max-w-full !border-0 !rounded-[var(--vds-radius-4)] !bg-[var(--vds-bg-gray-default-transparent)] [--vds-tag-color:var(--vds-text-secondary)] [&_button]:!opacity-0 [&:hover_button]:!opacity-[var(--vds-opacity-full)] [&_button:focus-visible]:!opacity-[var(--vds-opacity-full)]"
                         closeLabel={t('discovery.feed.removeInterest', {
                           topic: interest.label[language],
                         })}
@@ -475,7 +562,6 @@ export function Discovery(): React.JSX.Element {
                           setCustomInterests((current) =>
                             current.filter((item) => item.id !== interest.id)
                           )
-                          interestInput.current?.focus()
                         }}
                       >
                         {interest.label[language]}
@@ -483,32 +569,14 @@ export function Discovery(): React.JSX.Element {
                     ))}
                   </div>
                 )}
-                <div className="flex items-center gap-[var(--vds-space-2)]">
-                  <div className="min-w-0 flex-1">
-                    <Input
-                      ref={interestInput}
-                      aria-label={t('discovery.feed.customInterest')}
-                      placeholder={t('discovery.feed.customPlaceholder')}
-                      value={interestDraft}
-                      maxLength={INTEREST_TEXT_LIMIT}
-                      onChange={(event) => setInterestDraft(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                          event.preventDefault()
-                          addInterest()
-                        }
-                      }}
-                    />
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={!interestDraft.trim()}
-                    onClick={addInterest}
-                  >
-                    {t('discovery.feed.addInterest')}
-                  </Button>
-                </div>
+                <IconButton
+                  variant="ghost"
+                  size="sm"
+                  label={t('discovery.feed.customInterest')}
+                  icon={<Plus className={ICON} />}
+                  className="!bg-[var(--vds-bg-gray-default-transparent)]"
+                  onClick={openInterestDialog}
+                />
               </section>
             )}
             {mode === 'hot' && (
@@ -529,11 +597,10 @@ export function Discovery(): React.JSX.Element {
                   {t('discovery.prototype.allTopics')}
                   <span>{CURATED_PAPERS.filter((item) => !hidden.includes(item.id)).length}</span>
                 </Toggle>
-                <Subjects value={topic} onChange={setTopic} />
               </div>
             )}
             {!visible.length && (
-              <Card className="!rounded-[var(--vds-radius-6)] !shadow-none">
+              <div className="flex min-h-0 flex-1 items-center justify-center">
                 <EmptyState
                   title={
                     mode === 'personal'
@@ -548,14 +615,18 @@ export function Discovery(): React.JSX.Element {
                         })
                   }
                   description={
-                    mode === 'personal'
-                      ? t('discovery.feed.emptyHint')
-                      : t('discovery.subjects.emptyHint')
+                    mode === 'personal' ? (
+                      <span className="font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
+                        {t('discovery.feed.emptyHint')}
+                      </span>
+                    ) : (
+                      t('discovery.subjects.emptyHint')
+                    )
                   }
                   action={
                     <div className="flex flex-wrap justify-center gap-[var(--vds-space-3)]">
                       {mode === 'personal' && (
-                        <Button variant="secondary" onClick={() => setMode('hot')}>
+                        <Button variant="primary" onClick={() => setMode('hot')}>
                           {t('discovery.feed.hot')}
                         </Button>
                       )}
@@ -567,16 +638,16 @@ export function Discovery(): React.JSX.Element {
                     </div>
                   }
                 />
-              </Card>
+              </div>
             )}
-            <div className="flex flex-col gap-[var(--vds-discovery-grid-gap)]">
+            <div className="flex flex-col gap-[var(--vds-space-4)]">
               {visible.map((item) => {
                 const copy = item.reading[language]
                 return (
                   <Card
                     key={item.id}
                     data-testid={`discovery-paper-${item.id}`}
-                    className="group relative flex min-w-0 flex-row overflow-hidden !rounded-[var(--vds-radius-6)] !p-0 !shadow-none transition-colors hover:!border-[var(--vds-brand-light-border)]"
+                    className="group relative flex min-w-0 min-h-[var(--vds-discovery-card-height)] flex-row overflow-hidden !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !p-0 !shadow-none transition-colors hover:!border-[var(--vds-brand-light-border)]"
                   >
                     <Button
                       unstyled
@@ -587,8 +658,8 @@ export function Discovery(): React.JSX.Element {
                       className="absolute inset-0 rounded-[var(--vds-radius-6)] focus-visible:shadow-[var(--vds-discovery-focus-shadow)]"
                       onClick={(event) => openPaper(item, event.currentTarget)}
                     />
-                    <PaperThumbnail paper={item.metadata} />
-                    <div className="pointer-events-none flex min-w-0 flex-1 flex-col gap-[var(--vds-space-2)] p-[var(--vds-space-5)]">
+                    <PaperThumbnail paper={item.metadata} compact />
+                    <div className="pointer-events-none flex min-w-0 flex-1 flex-col gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]">
                       {mode === 'personal' && (
                         <p className={`m-0 ${META} !text-[var(--vds-brand-text-primary)]`}>
                           {
@@ -598,37 +669,36 @@ export function Discovery(): React.JSX.Element {
                           }
                         </p>
                       )}
-                      <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
-                        <Badge>{t(TOPIC_LABELS[item.topic])}</Badge>
-                        <span className={META}>
-                          {item.metadata.venue} ·{' '}
-                          {item.published === DISCOVERY_EDITION
-                            ? t('discovery.prototype.periods.today')
-                            : item.published.slice(5).replace('-', '/')}
-                          {item.published === DISCOVERY_EDITION && (
-                            <Badge tone="warning">{t('discovery.prototype.new')}</Badge>
-                          )}
-                        </span>
-                      </div>
-                      <h2 className="m-0 text-[length:var(--vds-discovery-card-title)] leading-[var(--vds-discovery-card-line)] font-[var(--vds-fw-semibold)]">
-                        {copy.headline}
-                      </h2>
-                      <p
-                        className={`m-0 line-clamp-2 text-[length:var(--vds-discovery-small)] leading-[var(--vds-discovery-card-line)] ${SECONDARY}`}
-                      >
-                        {item.metadata.title}
-                      </p>
-                      {item.metadata.authors.length > 0 && (
-                        <p className={`m-0 line-clamp-1 ${META}`}>
-                          {item.metadata.authors.join(', ')}
+                      <div className="flex flex-col gap-[var(--vds-space-half)] text-[var(--vds-brand-text-primary)]">
+                        <h2 className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)]">
+                          {copy.headline}
+                        </h2>
+                        <p className="m-0 line-clamp-1 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]">
+                          {item.metadata.title}
                         </p>
-                      )}
+                      </div>
                       <p
-                        className={`m-0 line-clamp-2 text-[length:var(--vds-discovery-small)] leading-[var(--vds-discovery-small-line)] ${SECONDARY}`}
+                        className={`m-0 line-clamp-2 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] ${SECONDARY}`}
                       >
                         {copy.summary}
                       </p>
-                      <div className="pointer-events-auto relative mt-auto flex flex-wrap items-center justify-between gap-[var(--vds-space-2)] pt-[var(--vds-space-2)]">
+                      <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                        <span>{item.metadata.venue}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{item.published.slice(0, 4)}</span>
+                        {item.metadata.authors.length > 0 && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="min-w-0 truncate">
+                              {item.metadata.authors.join(', ')}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <div className="pointer-events-auto relative mt-auto flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
+                        <Badge className="!rounded-[var(--vds-radius-2)] !bg-[var(--vds-bg-gray-default-transparent)] !text-[var(--vds-text-secondary)]">
+                          {t(TOPIC_LABELS[item.topic])}
+                        </Badge>
                         <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
                           {admissionMetadata(item.metadata, true)}
                           {paperActions(item)}
@@ -642,6 +712,40 @@ export function Discovery(): React.JSX.Element {
           </div>
         </ScrollArea>
       )}
+      <Dialog open={addingInterest} onOpenChange={setAddingInterest}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('discovery.feed.addKeywordTitle')}</DialogTitle>
+            <DialogDescription className="!text-[var(--vds-text-6)]">
+              {t('discovery.feed.coldStart')}
+            </DialogDescription>
+          </DialogHeader>
+          <Input
+            ref={interestInput}
+            autoFocus
+            label={t('discovery.feed.keywordName')}
+            aria-label={t('discovery.feed.keywordName')}
+            placeholder={t('discovery.feed.customPlaceholder')}
+            value={interestDraft}
+            maxLength={INTEREST_TEXT_LIMIT}
+            onChange={(event) => setInterestDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing && interestDraft.trim()) {
+                event.preventDefault()
+                addInterest()
+              }
+            }}
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddingInterest(false)}>
+              {t('discovery.feed.cancel')}
+            </Button>
+            <Button disabled={!interestDraft.trim()} onClick={addInterest}>
+              {t('discovery.feed.addInterest')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Page>
   )
 }
