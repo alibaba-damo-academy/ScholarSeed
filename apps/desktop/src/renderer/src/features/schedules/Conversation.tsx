@@ -31,6 +31,7 @@ import { Editor } from './Editor'
 import { scheduleCadence, scheduleLabels } from './labels'
 import { runDate, runStatus } from './history'
 import { Batches } from './Batches'
+import { ScheduleToggleTiming } from './toggleTiming'
 import {
   REFRESH_INTERVAL,
   SCHEDULE_CHANGED,
@@ -173,7 +174,7 @@ export function ScheduleConversationTitle({
 }: {
   children?: React.ReactNode
 }): React.JSX.Element {
-  const { result, project, refresh, acceptTask } = useConversation()
+  const { result, project, acceptTask } = useConversation()
   const { t } = useTranslation('schedules')
   const [editing, setEditing] = useState(false)
   const task = result?.value.task
@@ -196,7 +197,6 @@ export function ScheduleConversationTitle({
           onClose={() => setEditing(false)}
           onSave={async (value) => {
             acceptTask(await saveSchedule(project.id, task.id, value, task.revision, task.enabled))
-            refresh()
             window.dispatchEvent(new Event(SCHEDULE_CHANGED))
             window.dispatchEvent(new Event('scholarseed:refresh-session-list'))
           }}
@@ -291,6 +291,30 @@ export function ScheduleOverview(): React.JSX.Element | null {
   const [error, setError] = useState(false)
   const pending = useRef(false)
   const previousTask = useRef<string | null>(null)
+  const clickTime = useRef<number | undefined>(undefined)
+  const toggleTiming = useRef<{
+    probe: ScheduleToggleTiming
+    session: string | null
+    id: string
+    enabled: boolean
+    revision?: number
+  } | null>(null)
+  useEffect(() => {
+    const timing = toggleTiming.current
+    if (!timing) return
+    if (timing.session !== sessionId || (result && result.id !== timing.id)) {
+      timing.probe.mark('view_changed')
+      toggleTiming.current = null
+    } else if (
+      !busy &&
+      timing.revision !== undefined &&
+      result?.value.task?.revision === timing.revision &&
+      result.value.task.enabled === timing.enabled
+    ) {
+      timing.probe.mark('ui_committed', { revision: timing.revision, enabled: timing.enabled })
+      toggleTiming.current = null
+    }
+  }, [busy, result, sessionId])
   useEffect(() => {
     if (!result?.id || previousTask.current === result.id) return
     previousTask.current = result.id
@@ -303,7 +327,6 @@ export function ScheduleOverview(): React.JSX.Element | null {
   const { task, runs } = result.value
   const running = runs.some((run) => run.status === 'running')
   const changed = (): void => {
-    refresh()
     window.dispatchEvent(new Event(SCHEDULE_CHANGED))
     window.dispatchEvent(new Event('scholarseed:refresh-session-list'))
   }
@@ -354,13 +377,42 @@ export function ScheduleOverview(): React.JSX.Element | null {
                   checked={task.enabled}
                   disabled={busy || (task.frequency === 'once' && !task.next_at)}
                   aria-label={t(task.enabled ? 'pauseTask' : 'enableTask', { name: task.name })}
-                  onCheckedChange={(enabled) =>
+                  onClickCapture={(event) => {
+                    clickTime.current = event.timeStamp
+                  }}
+                  onCheckedChange={(enabled) => {
+                    if (pending.current) return
+                    const probe = new ScheduleToggleTiming(
+                      enabled,
+                      task.revision,
+                      clickTime.current
+                    )
+                    clickTime.current = undefined
+                    const timing = {
+                      probe,
+                      session: sessionId,
+                      id: task.id,
+                      enabled,
+                      revision: undefined as number | undefined,
+                    }
+                    toggleTiming.current = timing
                     void mutate(async () => {
-                      acceptTask(
-                        await saveSchedule(project.id, task.id, task, task.revision, enabled)
+                      const saved = await saveSchedule(
+                        project.id,
+                        task.id,
+                        task,
+                        task.revision,
+                        enabled,
+                        probe
                       )
+                      timing.revision = saved.revision
+                      probe.mark('state_enqueued', { revision: saved.revision })
+                      acceptTask(saved)
+                    }).then((success) => {
+                      probe.mark('mutation_finished', { success })
+                      if (!success && toggleTiming.current === timing) toggleTiming.current = null
                     })
-                  }
+                  }}
                 />
               </div>
               <div className="grid min-w-0 gap-[var(--vds-space-2)]">
