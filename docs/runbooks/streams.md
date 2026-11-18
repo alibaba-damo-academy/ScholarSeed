@@ -1,12 +1,9 @@
-<a id="会话事件与模型桥接流判据"></a>
 # Session Events and Model-Bridge Stream Criteria
 
 Use this page when troubleshooting abnormal model-stream endings, long waits, tool-input conversion, or event aggregation. The implementations belong to [completions](../../apps/serve/service/chat/service/completions.py) and [streams](../../apps/serve/service/chat/service/streams.py), respectively. Data collection and attribution procedures are maintained only in the [Engineering guide](../../packages/damoatrace/README.md); CLI workflows are not duplicated here. This page describes mechanisms and criteria. It does not authorize reading user content, changing retry policy, or starting product acceptance.
 
-<a id="产品会话事件续流与取消"></a>
 ## Product Session Events, Stream Continuation, and Cancellation
 
-<a id="授权等待与跨轮次续跑"></a>
 ### Authorization Waits and Continuation Across Turns
 
 [SessionInteractions](../../apps/serve/service/chat/runtime/interaction.py) explicitly publishes the session lifetime. A reply restores the running state only when the native turn still matches and the product is running or waiting; it cannot revive a completed turn. [Desktop HIL](../../apps/desktop/src/renderer/src/hil.ts) and the [live projection](../../apps/desktop/src/renderer/src/live.ts) retain session authorization on normal completion, while interruption still cleans it up. A card being answerable, authorization being resolved, and the model executing are three different facts.
@@ -17,14 +14,12 @@ Waits at the same checkpoint are held by a shared background task, so cancelling
 
 Targeted evidence is the repeated-wait, request-cancel/stop, and post-normal-completion continuation coverage in the [full-text gate contract](../../apps/serve/tests/contract_fulltext_gate.py). Controlled RecordingTurns do not prove that a new real-model turn succeeds. Acceptance must observe the card, real turn, rejection path, and final state together; showing “正在思考” (the UI text “Thinking”) again is not sufficient.
 
-<a id="权限选择意图与原生生效确认"></a>
 ### Permission-Selection Intent and Confirmation of Native Application
 
 [Serve SessionService](../../apps/serve/service/chat/service/sessions.py) separates the persisted selection from the value currently applied live, and updates active state only after an APPLIED acknowledgment. ACCEPTED, a warning, or a query response does not mean the current turn has applied the setting. [Codex process](../../packages/adapters/codex/scholarseed_codex/process.py) distinguishes confirmation of thread settings from reviewer updates for the current turn and checks connection/attachment generations. If the thread setting is confirmed but the turn setting is not applied, the scope for the next turn is retained. Determine whether a warning exists from the actual acknowledgment; do not conflate targetUnavailable with an unknown error. Unknown outcomes must not be retried automatically or falsely reported as a hot switch. [Adapter session](../../packages/adapters/codex/scholarseed_codex/session.py) uses the startup projection to decide what can be applied; do not describe every sandbox, profile, or platform change as a reviewer hot switch.
 
 Changing modes does not automatically answer existing HIL requests or expand existing authorization. If the setting cannot take effect in the current turn, the user must explicitly choose the next turn, cancellation, or continuation after interruption. The last option still requires checks for a real terminal state, original thread identity, and stale sources; HTTP admission does not prove continuation completed. The mocked RPC in the existing [permission contract](../../tests/contract_permission.py) is not acceptance of the current Codex experimental API or of both platforms. Tests use native confirmation and identity evidence; do not infer permissions from button labels, cached selections, or historical success counts. Real verification must preserve the renderer's authentication context. An isolated test must not change model credentials by opening a session as another owner and then attribute the result to recovery.
 
-<a id="子代理进度的可信性与未解决内容边界"></a>
 ### Trustworthiness of Subagent Progress and Boundaries on Unresolved Content
 
 [Codex process](../../packages/adapters/codex/scholarseed_codex/process.py) projects item boundaries and stream activity only for an attributed child thread. The [router](../../packages/adapters/codex/scholarseed_codex/router.py) throttles non-boundary activity, rejects progress after a terminal state, and keeps a bounded snapshot for summaries. A wait timer and parent-session activity do not prove that a particular subagent is still healthy. If no public summary is available, wait truthfully; do not poll the full transcript or manufacture heartbeats. The degraded description `SUBAGENT_CONTENT` does not mean full child-thread transcript support.
@@ -33,7 +28,6 @@ Distinguish the intended restriction from current source: `subagent_item_summary
 
 Real acceptance must separately cover attribution, stages/terminal states, snapshots after throttling, reconnect deduplication, HIL ordering, and waiting when no summary is available. Screenshot claims for historical models/platforms do not carry over as current acceptance; UI clocks or the existence of source projections cannot replace event/Trace evidence and real-product evidence.
 
-<a id="可见审计历史与模型恢复历史"></a>
 ### Visible Audit History and Model Recovery History
 
 `rejected_turns` in the [persistent-event Owner](../../apps/serve/service/chat/persistence/events.py) identifies a whole turn only from persistent `turn_failed` and an explicit content-rejection code; ordinary service failures or unavailable review are not content violations. `portable_history` keeps product-visible records by default. Only explicit `exclude_rejected=True` excludes the user and assistant messages from those turns. Do not delete UI audit records to isolate context, and do not rely on a model's promise to “forget.”
@@ -52,17 +46,15 @@ Session SSE enters through the [HTTP route](../../apps/serve/service/chat/api/se
 
 These boundaries preserve the reasons for historical failures: incorrect terminal states once masked missing lifecycle projections; competing consumption and reconnects without cursors could miss completion/HIL; a stop button changing appearance did not prove that backend cancellation worked. Historical WorkSession, agent_started/agent_done, and old interface names are not evidence of current implementation.
 
-<a id="中断后的原生终端回收"></a>
 ### Native Terminal Cleanup After Interruption
 
 The active-turn stop branch in the current SessionService explicitly passes `cleanup_background_processes=True`, while the [Runtime request](../../packages/runtime/scholarseed_runtime/contract/command.py) defaults this intent to off. This differs from the old scope of “cleanup only behind the full-text authorization gate; ordinary stop unchanged.” Do not infer from the old proposal that ordinary stops will not clean up processes, and do not use the implementation to relax confirmed requirements unilaterally; the product Owner must confirm any scope change. Before interruption, [Codex turn](../../packages/adapters/codex/scholarseed_codex/turn.py) captures active command-item identities, matches them against the native background-terminal list, and terminates by native processId. This is not an OS PID or whole-thread cleanup. It waits for bounded confirmation that the turn has completed and the matched terminal has disappeared; an empty item set returns immediately. Therefore, one acknowledgment cannot establish that arbitrary unknown background processes have exited. Protocol errors and timeouts remain failures; do not fake safe recovery by deleting permission cards, skipping gates, or clearing state.
 
 Targeted verification entry points are the [product-event contract](../../apps/serve/tests/contract_product_events.py), [interrupt-barrier contract](../../apps/serve/tests/contract_interrupt_barrier.py), and [Desktop stream-resume test](../../apps/desktop/src/renderer/src/stream.test.ts); use the applicable suites selected by their owning runners. After changes, also run real product flows for disconnect/recovery, interruption, and HIL. Source inspection, knowledge migration, and contract tests do not prove that the fault passed final product acceptance.
 
-<a id="agent-对话的公开推理摘要"></a>
 ## Public Reasoning Summaries in Agent Conversations
 
-For answer sources, also see [Answer metadata and citation evidence](#回答元数据与引用证据). Model identity, public summaries, search facts, and citation locations cannot substitute for one another.
+For answer sources, also see [Answer metadata and citation evidence](#answer-metadata-and-citation-evidence). Model identity, public summaries, search facts, and citation locations cannot substitute for one another.
 
 This path differs from single-shot reasoning such as literature translation. [Adapter session](../../packages/adapters/codex/scholarseed_codex/session.py) requests summary auto under the `PROVIDER_NATIVE` tool protocol and handles that separately from the user's effort setting. Do not equate a subscription model with NATIVE transport or promise that every model will provide a summary. [turn](../../packages/adapters/codex/scholarseed_codex/turn.py) marks `summaryTextDelta` as a public summary and preserves part indices while ignoring raw `textDelta`; an empty part-added event marks a segment, not the first non-empty summary or a model token.
 
@@ -72,7 +64,6 @@ The [Runtime projection](../../packages/adapters/codex/scholarseed_codex/events.
 
 When troubleshooting, distinguish an upstream absence of public summaries, transport latency, and UI presentation. Status animation must not pose as a reasoning stream; do not manufacture success by increasing effort or simulating typing. Latency metrics distinguish acceptance, first non-empty summary, first body content, and completion time. Do not attribute an overall reasoning-speed improvement to a small number of historical samples or earlier UI feedback. Targeted contracts are [transcript](../../apps/desktop/src/renderer/src/transcript.test.ts) and [activity](../../apps/desktop/src/renderer/src/activity.test.ts); they are not evidence of current real-model acceptance.
 
-<a id="回答元数据与引用证据"></a>
 ## Answer Metadata and Citation Evidence
 
 [ModelRun](../../apps/serve/service/chat/provenance.py) stores the provider, selected model, and upstream-reported actual_model_id for that run; it does not read current settings to add labels to an old answer. [LiveSession](../../apps/serve/service/chat/runtime/live.py) updates the snapshot only for a response matching the active product turn and projects it into the message by native turn. [EventService](../../apps/serve/service/chat/service/events.py) decorates history from original message events by turn/item; when reliable records are missing, the value remains unknown. If the upstream does not report an ID, explicitly fall back only to the ID selected for that run. A model's self-report, version probe, or provider name does not prove which model actually ran. Do not add connection addresses, credentials, or request bodies to metadata. Real acceptance checks live labels, old answers after switching models, and reopened history; the existence of a static snapshot does not prove that the UI passed.
@@ -81,10 +72,8 @@ When troubleshooting, distinguish an upstream absence of public summaries, trans
 
 The old proposal's statements “do not upgrade to searched without search facts” and “bare URLs always remain ordinary links” are not universal guarantees in the current implementation. Source projection also accepts explicit numeric/reference entries or matching native annotations, and may return an empty search_id with pending coverage; `kind: searched` by itself does not prove that a search ran. The `isCitationLink` function in [Markdown citations](../../apps/desktop/src/renderer/src/components/markdown/citations.ts) also recognizes matching URL text, not only numeric labels; [decorate](../../apps/desktop/src/renderer/src/components/markdown/decorate.ts) uses it to mark display nodes. The Owner must check the applicable product requirements against current behavior. Do not use migration approval to expand trust or remove the requirement to preserve ordinary links. Verify original text, copied text, selection positions, and display AST separately; do not rewrite old history to fabricate missing aliases or evidence. The [source contract](../../apps/serve/tests/contract_answer_sources.py) proves only parsing/projection branches. Streaming, emoji/CRLF, ordinary links, source popovers, receipts, and reopened sessions still require real-product verification.
 
-<a id="观察面与终态"></a>
 ## Observation Surface and Terminal State
 
-<a id="来源候选交付与事实核验"></a>
 ### Source Candidates, Delivery, and Fact Verification
 
 Search candidates, citations proactively declared by an answer, and associated evidence are different states. A tool's `tool_declared` acknowledgment does not prove provider execution; its description cannot be treated as verification evidence. [coverage](../../apps/serve/service/chat/service/coverage.py) rereads pages for these candidates. Other actual search excerpts may be reused with an explicit origin; fetch failure does not fall back to a tool-declared summary. A low-trust declaration for the same URL cannot replace an existing real source; a missing candidate and an explicitly empty set are not interchangeable.
@@ -95,14 +84,12 @@ Source verification binds fixed original-text snippet IDs to UTF-16 ranges, reje
 
 After verification, [LiveSession](../../apps/serve/service/chat/runtime/live.py) rechecks pending settlement, interrupt generation, and closed state before merging the current source projection. A late result must not be written to a new turn or overwrite an already confirmed position. Real verification is still required for timeouts, cancellation, recovery, late sources, ordinary links/code/tables, original and copied text, source popovers, and reopened history. Passing with an old session or unit tests does not prove current cross-platform product acceptance.
 
-<a id="流内瞬时失败的重试窗口"></a>
 ### Retry Window for Transient In-Stream Failures
 
 Native stream pre-reading in [completions](../../apps/serve/service/chat/service/completions.py) uses a shared attempt budget only when no semantic output has yet been observed for the request, pre-reading confirms an error, and the normalized error code is in the [rejections allowlist](../../apps/serve/service/chat/service/rejections.py). The old response is closed first; prefixes from failed attempts are not replayed downstream. Cancellation or revocation must not trigger another resend. [StreamObservation](../../apps/serve/service/chat/service/streams.py) treats unknown events, invalid JSON/non-object values, and events outside the safe set as semantic boundaries; it also stops pre-reading when the buffer limit is reached. Do not infer retryability from HTTP 200, a small event count, or free-form error prose, and never have the renderer replay tools automatically.
 
 Verify failures before HTTP headers, failures inside a native Responses stream, and product-level whole-turn retries separately. This branch does not guarantee replay for arbitrary provider streams or requests that may already have side effects. `stream_retries` in diagnostics is the evidence for in-stream attempts; do not infer it from UI copy. A deterministic entry point is `test_native_stream_overload_retries_only_before_semantic_output` in the [completion-bridge contract](../../apps/serve/tests/contract_completion_bridge.py). A controlled upstream does not prove that the real model service recovered, that the product succeeded, or that users perceived a speed improvement.
 
-<a id="原生观察接收投影与临时暂存"></a>
 ### Native Observation Receipt, Projection, and Temporary Staging
 
 [Adapter mailbox](../../packages/adapters/codex/scholarseed_codex/mailbox.py) stores normalized observations under a byte budget and spills overflow to a same-process private temporary FIFO. Do not use pickle staging as untrusted input or as a restart-recovery format. While a disk backlog exists, new records do not overtake it; events are neither merged nor dropped. Serialization/disk failures are latched and wake the consumer; do not publish a successful terminal state after observations were missed. [Session receipt](../../packages/adapters/codex/scholarseed_codex/session.py) advances the watermark only after admission completes, finishes admitted I/O during cancellation, and prevents safe suspension while records remain unconsumed. Explicit close abandons the temporary backlog; it does not mean normal completion projected everything.
@@ -116,7 +103,6 @@ The [mailbox contract](../../tests/contract_codex_mailbox.py) covers FIFO orderi
 - HTTP 200, EOF, `[DONE]`, cancellation, and a real Responses terminal event are not the same signal. A consumer may close the connection after receiving a terminal event. Check terminal, error, and end_reason together; do not infer failure from cancellation alone or success from an HTTP status without an error.
 - If a native stream emits `error` without a Responses terminal event, the bridge preserves the error and emits a controlled `response.failed`; it does not wrap an existing failure again. EOF without a frame does not fabricate completed, approval success, or tool success. Provider errors, transport errors, and internet unavailability must not be substituted for one another.
 
-<a id="聚合不是协议降级"></a>
 ## Aggregation Is Not Protocol Downgrade
 
 Text deltas may be aggregated when they are consecutive, have the same target, and their fields can be handled safely. Body and reasoning target indices are distinguished by `content_index` and `summary_index`, respectively; do not merge across targets, types, or unsafe frames. Named constants in streams own size, time, and buffer limits; do not duplicate their numeric values in this document. Verify ordering, SSE metadata, and sequence mapping against the actual batcher; do not discard semantics to reduce event count. Fewer events may result from aggregation, but do not prove end-to-end speedup. Aggregation does not change the publication policy for raw reasoning.
@@ -125,10 +111,8 @@ CompletionStream registers cancellation ownership on the actual `stream_response
 
 Remove the one `additional_tools` input item in Responses Lite at its actual position; do not rename it into an ordinary message. If there is no explicit top-level `tools`, project the item's tool definitions. If top-level `tools` is present, use the current request's tool set, including an explicitly empty list; do not merge tools from before a model switch. When these differ, record `superseded_tool_declarations` in conversion diagnostics. Reject before sending if there are multiple declaration items, invalid roles or definitions, conflicting definitions with the same identity in one declaration set, or another input refers to that declaration identity. Preserve the order of other messages and request settings. Names for `function`, `custom`, and `namespace` must be non-empty and not whitespace-only. Do not construct identities for anonymous native tools using an empty name; preserve their original declarations and let the relevant upstream protocol validate configuration constraints. A tool definition being convertible does not mean the upstream supports every type or grammar. Do not delete schemas/tools to fake compatibility. Model-alias routing also does not automatically change native model-capability metadata.
 
-<a id="隐私证据缺口与验证"></a>
 ## Privacy, Evidence Gaps, and Verification
 
-<a id="provider-失败语义与可重试性"></a>
 ### Provider Failure Semantics and Retryability
 
 [Codex failure Owner](../../packages/adapters/codex/scholarseed_codex/failure.py) unwraps error frames at the vendor boundary, normalizes controlled codes/HTTP statuses, and generates stable safe messages. It does not forward request IDs, links, or transport envelopes. Unknown semantics receive an explicit generic error; do not guess quota state from natural-language text to trigger permission escalation. Native `willRetry` belongs to the vendor retry lifecycle; it is not permission for the user to resubmit.
@@ -139,6 +123,6 @@ Remove the one `additional_tools` input item in Responses Lite at its actual pos
 
 When changing this behavior, check the [Adapter contract](../../tests/contract_codex_adapter.py), [Trace projection contract](../../apps/serve/tests/contract_trace_evidence.py), and current Desktop error-classification consumer. Then verify consistency using a real product error card, native failure event, and Trace query. Test source, old incidents, or a single failure list cannot replace real-model and post-restart recovery acceptance.
 
-Routine observations store only restricted metadata, shapes, and fingerprints; they do not store normal model body text, input text, tool parameters, or original request headers. Fingerprints and shapes are not risk-free, so do not copy complete identity/fingerprint lists into public reports. Error summaries are bounded and redacted; known outbound credentials are filtered by Redactor and URLs are cleared. The Owner defines these limits. Invalid, oversized, and unterminated events are evidence gaps; do not invent missing data. Observation buffers must not block or alter forwarding of the original stream. Detailed authorized body content and exports follow the separate product diagnostic boundary; see [Trace-consumption constraints](../architecture/ownership.md#trace-消费与诊断正文).
+Routine observations store only restricted metadata, shapes, and fingerprints; they do not store normal model body text, input text, tool parameters, or original request headers. Fingerprints and shapes are not risk-free, so do not copy complete identity/fingerprint lists into public reports. Error summaries are bounded and redacted; known outbound credentials are filtered by Redactor and URLs are cleared. The Owner defines these limits. Invalid, oversized, and unterminated events are evidence gaps; do not invent missing data. Observation buffers must not block or alter forwarding of the original stream. Detailed authorized body content and exports follow the separate product diagnostic boundary; see [Trace-consumption constraints](../architecture/ownership.md#trace-consumption-and-diagnostic-content).
 
 After protocol changes, cover safe aggregation/pass-through, prefix conflicts, errors/EOF/cancellation, and privacy rejection. Contract checks do not replace real product streams. Record the actual platform and final code; acceptance on one platform does not prove acceptance on the other.

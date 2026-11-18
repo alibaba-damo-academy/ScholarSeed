@@ -1,10 +1,8 @@
-<a id="文献综述工作区与产物边界"></a>
 # Literature Review Workspace and Artifact Boundaries
 
 Read this page when changing review activation, checkpoints, artifact reads, or compatibility with historical workspaces. The [product Skill](../../skills/community/literature-review/SKILL.md) is the sole source for the specific execution procedure.
 This page records security constraints and compatibility rationale; it does not mean full-text authorization or cross-platform acceptance has passed.
 
-<a id="激活与身份"></a>
 ## Activation and Identity
 
 Use the exact relative `workspace` returned by successful task activation; do not substitute a phase directory or an absolute path.
@@ -15,7 +13,6 @@ The [review API](../../apps/serve/service/literature/api/review.py) validates th
 When changing checkpoints, check each current branch individually; do not infer that validation is identical across every phase from the retrieval branch.
 Requests that declare a launcher manifest must also keep runtime identity, manifest, and content hashes consistent. Normal model-tool call fields follow the Skill; do not add parameters just because a lower-level compatibility field exists.
 
-<a id="根目录兼容和文件读取"></a>
 ## Root Compatibility and File Reads
 
 New reviews use an isolated relative directory. Reviews in historically bound session roots use `workspace="."`, retaining their original files; user assets are not moved automatically for the new directory structure. `scoped_workspace` / `scoped_workspace_path` in the [literature persistence boundary](../../apps/serve/service/literature/persistence/files.py) interpret the root only for this compatibility case. They do not authorize other storage interfaces to accept empty paths, absolute paths, or `..`.
@@ -30,7 +27,6 @@ Artifact reads go through `read_scoped_file` and the [platform storage Owner](..
 
 This matrix states security and acceptance requirements; it does not claim that behavior has passed on either platform. macOS results do not replace Windows acceptance or reduce existing Windows product constraints.
 
-<a id="大纲确认与超时边界"></a>
 ## Outline Confirmation and Timeout Boundaries
 
 `outline_review=timeout_auto` uses a 300-second confirmation deadline; `required` has no timeout. `auto`, approved, and packets with an applied timeout decision do not create another confirmation question. A timeout is not user approval: an actual response, pause, edit, or cancellation must not be rewritten as consent. Full-text authorization remains governed by its separate boundary.
@@ -48,7 +44,6 @@ The product Skill remains the sole source for response, notification, and contin
 When changing these mechanisms, check the [confirmation projection](../../apps/serve/service/literature/service/confirmation.py), [product interaction](../../apps/serve/service/chat/runtime/interaction.py), and [Skill decision state](../../skills/community/literature-review/lib/review_timeout.py).
 Policy-projection unit tests do not prove that a real five-minute wait, card visibility, cancellation, restart recovery, or model continuation passes.
 
-<a id="更新与停止条件"></a>
 ## Updates and Stop Conditions
 
 When activation, binding, checkpoints, or secure-open mechanisms change, the corresponding Skill/Serve/platform Owner updates the contract and verification. Do not copy the business procedure into a general Skill architecture page. Stop expanding the reading scope once the actually affected branch is found.
