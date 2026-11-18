@@ -14,6 +14,8 @@ import {
 } from '../../components/ui'
 import { DAY_HOURS, HOUR_MINUTES, MONTH_DAYS, type Schedule } from './model'
 
+const MINUTE_MENU_MIN_WIDTH = 144
+
 export function Timing({
   value,
   disabled,
@@ -50,7 +52,7 @@ export function Timing({
           <SelectTrigger className="!h-[var(--vds-control-height-md)]" aria-label={t('hourMinute')}>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent minWidth={MINUTE_MENU_MIN_WIDTH} className="[scrollbar-gutter:stable]">
             {HOUR_MINUTES.map((entry) => (
               <SelectItem key={entry} value={String(entry).padStart(2, '0')}>
                 {String(entry).padStart(2, '0')}
