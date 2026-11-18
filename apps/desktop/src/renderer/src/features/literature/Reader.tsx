@@ -3,13 +3,12 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  FileText,
   Grid2X2,
   Layers,
-  UserRound,
   ChevronDown,
   Quote,
   MessageCircle,
+  ChevronRight,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -22,6 +21,10 @@ import {
   Link,
   PageBody,
   Tooltip,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
 } from '../../components/ui'
 import {
   paperIdentifier,
@@ -36,12 +39,12 @@ import {
 import type { LiteratureSearchPaper } from '../../contracts/literature'
 
 const META =
-  'text-[length:var(--vds-discovery-meta)] leading-[var(--vds-discovery-small-line)] text-[var(--vds-text-tertiary)]'
+  'text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
 const SECONDARY = 'text-[var(--vds-text-secondary)]'
 const MODULE =
-  'flex flex-col gap-[var(--vds-space-4)] !rounded-[var(--vds-radius-6)] !px-[var(--vds-discovery-section-x)] !py-[var(--vds-discovery-section-y)] !shadow-none scroll-mt-[var(--vds-space-4)]'
+  'flex flex-col gap-[var(--vds-space-3)] !border-0 !bg-transparent !p-0 !shadow-none scroll-mt-[var(--vds-space-4)]'
 const HEADING =
-  'm-0 flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-discovery-section-title)] font-[var(--vds-fw-semibold)]'
+  'm-0 flex min-h-[var(--vds-space-8)] items-center gap-[var(--vds-space-2)] !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !leading-[var(--vds-lh-subhead)] !font-[var(--vds-fw-semibold)] !text-[var(--vds-text-primary)]'
 
 export function CitationCount({
   statistics,
@@ -168,6 +171,7 @@ export function Reader({
   paper,
   admission,
   copyAction,
+  feedback,
   onBack,
   onOriginal,
   onDiscuss,
@@ -194,6 +198,7 @@ export function Reader({
   fulltextError?: string | null
   admission: (paper: CuratedPaper, iconOnly?: boolean) => React.ReactNode
   copyAction: (paper: CuratedPaper) => React.ReactNode
+  feedback?: React.ReactNode
   onBack: () => void
   onOriginal: (url: string) => void
   onDiscuss: () => void
@@ -205,6 +210,7 @@ export function Reader({
   const language = i18n.resolvedLanguage?.startsWith('zh') ? 'zh' : 'en'
   const systemText = paperText(paper, language)
   const abstractText = paperText(paper, language, true)
+  const [overviewTab, setOverviewTab] = useState('overview')
   const [referencesOpen, setReferencesOpen] = useState(true)
   const [relatedOpen, setRelatedOpen] = useState(true)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -217,314 +223,410 @@ export function Reader({
   const identifier = paperIdentifier(paper.metadata)
 
   return (
-    <>
-      <header
-        data-testid="discovery-reading-toolbar"
-        className="flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-4)] px-[var(--vds-space-8)] py-[var(--vds-discovery-tight-gap)]"
-      >
-        <Button
-          variant="ghost"
-          size="md"
-          className="!gap-[calc(var(--vds-space-3)/2)] !pl-0 !pr-[var(--vds-space-2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)]"
-          icon={<ArrowLeft className="size-[var(--vds-icon-8)]" />}
-          onClick={onBack}
+    <PageBody
+      scroll="content"
+      data-testid="discovery-reading"
+      className="!block"
+      ref={scrollRef}
+      onScroll={(event) => onScroll(event.currentTarget.scrollTop)}
+    >
+      <div className="mx-auto flex w-full max-w-[calc(var(--vds-discovery-reader-width)+var(--vds-space-8)*2)] flex-col gap-[var(--vds-space-4)] px-[var(--vds-space-5)] py-[var(--vds-space-8)] @[900px]:px-[var(--vds-space-8)] font-[var(--vds-fw-regular)]">
+        <header
+          data-testid="discovery-reading-toolbar"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-4)]"
         >
-          {t('discovery.curated.back')}
-        </Button>
-        <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
-          {copyAction(paper)}
-          {admission(paper, true)}
           <Button
-            variant="primary"
+            variant="ghost"
             size="md"
-            className="!gap-[calc(var(--vds-space-3)/2)] !px-[var(--vds-space-4)] !font-[var(--vds-fw-regular)]"
-            icon={<MessageCircle className="size-[var(--vds-icon-7)]" />}
-            onClick={onDiscuss}
+            className="!gap-[calc(var(--vds-space-3)/2)] !pl-0 !pr-[var(--vds-space-2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)]"
+            icon={<ArrowLeft className="size-[var(--vds-icon-8)]" />}
+            onClick={onBack}
           >
-            {t('discovery.discussPaper')}
+            {t('discovery.curated.back')}
           </Button>
-        </div>
-      </header>
-      <PageBody
-        scroll="content"
-        data-testid="discovery-reading"
-        className="!block"
-        ref={scrollRef}
-        onScroll={(event) => onScroll(event.currentTarget.scrollTop)}
-      >
-        <div className="flex w-full max-w-[var(--vds-discovery-reader-width)] flex-wrap items-start gap-[var(--vds-discovery-page-y)] px-[var(--vds-space-5)] pt-[var(--vds-space-6)] pb-[var(--vds-discovery-page-bottom)] @[900px]:px-[var(--vds-discovery-page-x)] @[900px]:pt-[var(--vds-discovery-reader-top)]">
-          <article className="flex min-w-0 w-full flex-col gap-[var(--vds-discovery-grid-gap)]">
-            <header className="flex flex-col gap-[var(--vds-discovery-tight-gap)] px-[var(--vds-space-half)] pt-[var(--vds-space-1)] pb-[var(--vds-discovery-tight-gap)]">
-              <h1 className="m-0 break-words font-[family-name:var(--vds-font-serif)] text-[length:var(--vds-font-display-lv2)] leading-[var(--vds-discovery-reader-title-line)] font-[var(--vds-fw-semibold)] @[900px]:text-[length:var(--vds-discovery-reader-title)]">
-                {systemText.title || paper.metadata.title}
-              </h1>
-              <p
-                className={`m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-semibold)] ${SECONDARY}`}
-              >
-                {systemText.title !== paper.metadata.title
-                  ? paper.metadata.title
-                  : reading.headline}
-              </p>
-              <p
-                className={`m-0 flex items-start gap-[var(--vds-space-2)] text-[length:var(--vds-discovery-body)] ${SECONDARY}`}
-              >
-                <UserRound className="mt-[var(--vds-space-half)] size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-text-tertiary)]" />
-                <span>
-                  {paper.metadata.authors.join(', ')}
-                  {paper.affiliations.length > 0 && ` · ${paper.affiliations.join(' · ')}`}
-                </span>
-              </p>
-              <div className={`flex flex-wrap items-center gap-[var(--vds-space-2)] ${META}`}>
-                <span>
-                  {paper.metadata.venue} · {paper.published}
-                </span>
-                {identifier && (
-                  <Link
-                    href={identifier.url}
-                    className="max-w-full !text-[var(--vds-brand-text-primary)] font-[var(--vds-fw-medium)] !no-underline hover:!underline"
-                    onClick={(event) => {
-                      event.preventDefault()
-                      onOriginal(identifier.url)
-                    }}
-                  >
-                    {identifier.kind === 'doi'
-                      ? t('discovery.curated.doi', { value: identifier.value })
-                      : t('discovery.curated.arxiv', { value: identifier.value })}
-                  </Link>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
-                {paper.topics.map((topic) => (
-                  <Badge key={topic}>{t(TOPIC_LABELS[topic])}</Badge>
-                ))}
-                {paper.openAccess && (
-                  <Badge tone="success">{t('discovery.prototype.openAccess')}</Badge>
-                )}
-              </div>
-            </header>
-            <Card className={MODULE} data-testid="discovery-paper-summary">
-              <h2 className={HEADING}>{t('discovery.prototype.paperSummary')}</h2>
-              <p
-                className={`m-0 text-[length:var(--vds-discovery-abstract-size)] leading-[var(--vds-discovery-abstract-line)] ${SECONDARY}`}
-              >
-                {language === 'zh' ? reading.summary : reading.headline}
-              </p>
-            </Card>
-            <Card className={MODULE} data-testid="discovery-original-abstract">
-              <h2 className={HEADING}>
-                <FileText className="size-[var(--vds-icon-8)]" />
-                {t('discovery.prototype.abstractOriginal')}
-              </h2>
-              <p
-                lang={abstractText.language}
-                className={`m-0 text-[length:var(--vds-discovery-abstract-size)] leading-[var(--vds-discovery-abstract-line)] ${SECONDARY}`}
-              >
-                {abstractText.abstract || t('discovery.prototype.abstractUnavailable')}
-              </p>
-              <div
-                data-testid="discovery-reading-guide"
-                className="flex flex-wrap items-center justify-between gap-[var(--vds-space-3)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-4)]"
-              >
-                <div className="flex flex-wrap items-center gap-[var(--vds-space-3)]">
-                  <span className="flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-discovery-abstract-size)] font-[var(--vds-fw-semibold)] text-[var(--vds-brand-text-primary)]">
-                    <BookOpen className="size-[var(--vds-icon-8)] shrink-0" aria-hidden="true" />
-                    {t('discovery.guide.hint')}
-                  </span>
-                  {admission(paper)}
-                  {fulltextReady ? (
-                    <Badge variant="success">{t('discovery.guide.fulltextReady')}</Badge>
-                  ) : (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={onFulltext}
-                      loading={fetchingFulltext}
-                      disabled={continuing}
-                    >
-                      {t(
-                        fetchingFulltext
-                          ? 'detail.fetching'
-                          : fulltextError
-                            ? 'detail.retry'
-                            : 'detail.fetchFulltext'
-                      )}
-                    </Button>
-                  )}
-                </div>
-                <Button
-                  variant="link"
-                  loading={continuing}
-                  disabled={fetchingFulltext}
-                  onClick={onLibrary}
+          <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
+            {copyAction(paper)}
+            {admission(paper, true)}
+            <Button
+              variant="primary"
+              size="md"
+              className="!gap-[calc(var(--vds-space-3)/2)] !px-[var(--vds-space-4)] !font-[var(--vds-fw-regular)]"
+              icon={<MessageCircle className="size-[var(--vds-icon-7)]" />}
+              onClick={onDiscuss}
+            >
+              {t('discovery.discussPaper')}
+            </Button>
+          </div>
+        </header>
+        <article className="flex min-w-0 w-full flex-col gap-[var(--vds-space-4)]">
+          <header className="flex flex-col gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] pb-[var(--vds-space-4)]">
+            <h1 className="m-0 break-words !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-display-lv1)] !leading-[var(--vds-lh-display-lv1)] !font-[var(--vds-fw-semibold)] !text-[var(--vds-brand-text-primary)]">
+              {systemText.title || paper.metadata.title}
+            </h1>
+            <p className="m-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-brand-text-primary)]">
+              {systemText.title !== paper.metadata.title ? paper.metadata.title : reading.headline}
+            </p>
+            <div className={`flex flex-wrap items-center gap-[var(--vds-space-2)] ${META}`}>
+              <span>{paper.metadata.venue}</span>
+              <span aria-hidden="true">|</span>
+              <span>{paper.published.slice(0, 4)}</span>
+              <span aria-hidden="true">|</span>
+              <span className="min-w-0">{paper.metadata.authors.join(', ')}</span>
+              {identifier && (
+                <Link
+                  href={identifier.url}
+                  className="max-w-full !text-[var(--vds-link)] !no-underline hover:!underline"
+                  onClick={(event) => {
+                    event.preventDefault()
+                    onOriginal(identifier.url)
+                  }}
                 >
-                  {t(
-                    continueError
-                      ? 'discovery.guide.retry'
-                      : joined
-                        ? 'discovery.guide.continue'
-                        : 'discovery.guide.joinContinue'
-                  )}
-                  <ArrowRight className="size-[var(--vds-icon-8)]" aria-hidden="true" />
-                </Button>
-                {continueError && (
-                  <p role="alert" className={`m-0 w-full ${SECONDARY}`}>
-                    {t('discovery.guide.failed')}
-                  </p>
-                )}
-                {fulltextError && (
-                  <p role="alert" className={`m-0 w-full ${SECONDARY}`}>
-                    {fulltextError}
-                  </p>
-                )}
+                  {identifier.kind === 'doi'
+                    ? t('discovery.curated.doi', { value: identifier.value })
+                    : t('discovery.curated.arxiv', { value: identifier.value })}
+                </Link>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
+              <div className="flex flex-wrap gap-[var(--vds-space-2)]">
+                {paper.topics.map((topic) => (
+                  <Badge
+                    key={topic}
+                    className="!rounded-[var(--vds-radius-2)] !bg-[var(--vds-bg-gray-default-transparent)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-secondary)]"
+                  >
+                    {t(TOPIC_LABELS[topic])}
+                  </Badge>
+                ))}
               </div>
-            </Card>
-            <Card className={MODULE}>
-              <Collapsible open={referencesOpen} onOpenChange={setReferencesOpen}>
-                <h2 className={HEADING}>
-                  <CollapsibleTrigger asChild>
-                    <Button
-                      unstyled
-                      className="flex w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] !border-0 !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !p-0 text-left"
-                    >
-                      <Layers className="size-[var(--vds-icon-8)]" />
-                      {t('discovery.prototype.references')}
-                      <span
-                        className={`ml-[var(--vds-space-1)] font-[var(--vds-fw-regular)] ${META}`}
+              {feedback && (
+                <div className={`flex items-center gap-[var(--vds-space-2)] ${META}`}>
+                  <span>{t('discovery.reader.feedback')}</span>
+                  {feedback}
+                </div>
+              )}
+            </div>
+          </header>
+          <Tabs
+            value={overviewTab}
+            onValueChange={setOverviewTab}
+            className="!gap-[var(--vds-space-3)]"
+          >
+            <TabsList
+              aria-label={t('discovery.reader.summaryTabs')}
+              className="!w-fit !rounded-[var(--vds-radius-4)] !bg-[var(--vds-bg-component)] !p-[var(--vds-space-half)]"
+            >
+              <TabsTrigger
+                value="overview"
+                className="!h-[var(--vds-space-6)] !px-[var(--vds-space-3)] !text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-regular)]"
+              >
+                {t('discovery.reader.coreOverview')}
+              </TabsTrigger>
+              <TabsTrigger
+                value="abstract"
+                className="!h-[var(--vds-space-6)] !px-[var(--vds-space-3)] !text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-regular)]"
+              >
+                {t('discovery.reader.originalAbstract')}
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="overview" className="!mt-0 !border-0 !p-0">
+              <Card
+                data-testid="discovery-paper-summary"
+                className="!rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-[var(--vds-bg-component)] !px-[var(--vds-space-5)] !py-[var(--vds-space-4)] !shadow-none"
+              >
+                <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]">
+                  {reading.summary}
+                </p>
+              </Card>
+            </TabsContent>
+            <TabsContent value="abstract" className="!mt-0 !border-0 !p-0">
+              <Card
+                data-testid="discovery-original-abstract"
+                className="flex flex-col gap-[var(--vds-space-4)] !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-[var(--vds-bg-component)] !px-[var(--vds-space-5)] !py-[var(--vds-space-4)] !shadow-none"
+              >
+                <p
+                  lang={abstractText.language}
+                  className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
+                >
+                  {abstractText.abstract || t('discovery.prototype.abstractUnavailable')}
+                </p>
+                <div
+                  data-testid="discovery-reading-guide"
+                  className="flex flex-wrap items-center justify-between gap-[var(--vds-space-3)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-4)]"
+                >
+                  <div className="flex flex-wrap items-center gap-[var(--vds-space-3)]">
+                    <span className="flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-discovery-abstract-size)] font-[var(--vds-fw-semibold)] text-[var(--vds-brand-text-primary)]">
+                      <BookOpen className="size-[var(--vds-icon-8)] shrink-0" aria-hidden="true" />
+                      {t('discovery.guide.hint')}
+                    </span>
+                    {admission(paper)}
+                    {fulltextReady ? (
+                      <Badge variant="success">{t('discovery.guide.fulltextReady')}</Badge>
+                    ) : (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={onFulltext}
+                        loading={fetchingFulltext}
+                        disabled={continuing}
                       >
-                        {paper.references.length}
-                      </span>
-                      <ChevronDown
-                        className={`ml-auto size-[var(--vds-icon-8)] ${referencesOpen ? '' : '-rotate-90'}`}
-                      />
-                    </Button>
-                  </CollapsibleTrigger>
-                </h2>
-                <CollapsibleContent className="!border-0 !bg-transparent !p-0">
-                  {paper.references.length > 0 ? (
-                    <ol className="m-0 list-none overflow-hidden rounded-[var(--vds-radius-5)] border border-[var(--vds-border-default)] divide-y divide-[var(--vds-border-default)] p-0">
-                      {paper.references.map((reference, index) => {
-                        const metadata = referencePaper(paper, index)
-                        return (
-                          <li
-                            key={index}
-                            className="group/citation flex flex-wrap items-center gap-[var(--vds-space-3)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-default)]"
-                          >
-                            <span className={`self-start ${META}`}>{index + 1}.</span>
-                            <div className="min-w-0 flex-1">
-                              <Link
-                                href={metadata.url ?? ''}
-                                className="font-[family-name:var(--vds-font-serif)] text-[length:var(--vds-discovery-abstract-size)] leading-[var(--vds-discovery-small-line)] !no-underline hover:!underline hover:!text-[var(--vds-brand-text-primary)]"
-                                onClick={(event) => {
-                                  event.preventDefault()
-                                  if (metadata.url) onOriginal(metadata.url)
-                                }}
-                              >
-                                {reference.title}
-                              </Link>
-                              {(reference.authors || reference.year || reference.venue) && (
-                                <p className={`mt-[var(--vds-space-1)] mb-0 ${META}`}>
-                                  {[reference.authors, reference.year, reference.venue]
-                                    .filter(Boolean)
-                                    .join(' · ')}
-                                </p>
-                              )}
-                              <CitationCount statistics={reference.citations} />
-                            </div>
-                            <div className="shrink-0 opacity-0 group-hover/citation:opacity-[var(--vds-opacity-full)] group-focus-within/citation:opacity-[var(--vds-opacity-full)] has-[[data-state=open]]:opacity-[var(--vds-opacity-full)] [@media(hover:none)]:opacity-[var(--vds-opacity-full)]">
-                              {admissionReference(metadata)}
-                            </div>
-                          </li>
-                        )
-                      })}
-                    </ol>
-                  ) : (
-                    <p className={`m-0 ${META}`}>{t('discovery.prototype.noReferences')}</p>
-                  )}
-                  {paper.references.length > 0 && !paper.referenceComplete && (
-                    <p className={`m-0 ${META}`}>
-                      {t('discovery.prototype.partialReferences', {
-                        count: paper.references.length,
-                      })}
+                        {t(
+                          fetchingFulltext
+                            ? 'detail.fetching'
+                            : fulltextError
+                              ? 'detail.retry'
+                              : 'detail.fetchFulltext'
+                        )}
+                      </Button>
+                    )}
+                  </div>
+                  <Button
+                    variant="link"
+                    loading={continuing}
+                    disabled={fetchingFulltext}
+                    onClick={onLibrary}
+                  >
+                    {t(
+                      continueError
+                        ? 'discovery.guide.retry'
+                        : joined
+                          ? 'discovery.guide.continue'
+                          : 'discovery.guide.joinContinue'
+                    )}
+                    <ArrowRight className="size-[var(--vds-icon-8)]" aria-hidden="true" />
+                  </Button>
+                  {continueError && (
+                    <p role="alert" className={`m-0 w-full ${SECONDARY}`}>
+                      {t('discovery.guide.failed')}
                     </p>
                   )}
-                </CollapsibleContent>
-              </Collapsible>
-            </Card>
-            <Card className={MODULE}>
-              <Collapsible open={relatedOpen} onOpenChange={setRelatedOpen}>
-                <h2 className={HEADING}>
+                  {fulltextError && (
+                    <p role="alert" className={`m-0 w-full ${SECONDARY}`}>
+                      {fulltextError}
+                    </p>
+                  )}
+                </div>
+              </Card>
+            </TabsContent>
+          </Tabs>
+          <section
+            className="flex flex-col gap-[var(--vds-space-3)]"
+            data-testid="discovery-interpretation"
+          >
+            <h2 className={HEADING}>
+              <BookOpen className="size-[var(--vds-icon-8)]" />
+              {t('discovery.prototype.overview')}
+            </h2>
+            <Card className="flex flex-col gap-[var(--vds-space-3)] !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-[var(--vds-bg-component)] !px-[var(--vds-space-5)] !py-[var(--vds-space-4)] !shadow-none">
+              {[
+                {
+                  id: 'background',
+                  title: t('discovery.reader.background'),
+                  text: reading.question,
+                  items: [],
+                },
+                {
+                  id: 'method',
+                  title: t('discovery.reader.method'),
+                  text: reading.approach,
+                  items: reading.steps,
+                },
+                {
+                  id: 'findings',
+                  title: t('discovery.reader.findings'),
+                  text: reading.finding,
+                  items: [],
+                },
+                {
+                  id: 'limitations',
+                  title: t('discovery.reader.limitations'),
+                  text: reading.caution,
+                  items: reading.limitations.filter((item) => !reading.caution.includes(item)),
+                },
+              ].map((section) => (
+                <Collapsible
+                  key={section.id}
+                  defaultOpen
+                  className="!gap-[var(--vds-space-1)]"
+                  data-testid={`discovery-interpretation-${section.id}`}
+                >
                   <CollapsibleTrigger asChild>
                     <Button
-                      unstyled
-                      className="flex w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] !border-0 !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !p-0 text-left"
+                      variant="ghost"
+                      className="group !h-auto w-full justify-start !gap-[var(--vds-space-1)] !rounded-[var(--vds-radius-2)] !p-0 !text-left !text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)]"
                     >
-                      <Grid2X2 className="size-[var(--vds-icon-8)]" />
-                      {t('discovery.prototype.related')}
-                      <span
-                        className={`ml-[var(--vds-space-1)] font-[var(--vds-fw-regular)] ${META}`}
-                      >
-                        {related.length}
-                      </span>
-                      <ChevronDown
-                        className={`ml-auto size-[var(--vds-icon-8)] ${relatedOpen ? '' : '-rotate-90'}`}
-                      />
+                      <ChevronRight className="size-[var(--vds-icon-6)] shrink-0 text-[var(--vds-text-tertiary)] group-data-[state=open]:rotate-90" />
+                      {section.title}
                     </Button>
                   </CollapsibleTrigger>
-                </h2>
-                <CollapsibleContent className="!border-0 !bg-transparent !p-0">
-                  {related.length === 0 && (
-                    <p className={`m-0 ${META}`}>{t('discovery.prototype.noRelated')}</p>
-                  )}
-                  <div className="overflow-hidden rounded-[var(--vds-radius-5)] border border-[var(--vds-border-default)] divide-y divide-[var(--vds-border-default)]">
-                    {related.map((item) => (
-                      <div
-                        key={item.metadata.paper_id}
-                        className="group/citation flex flex-wrap items-center justify-between gap-[var(--vds-space-3)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-default)]"
-                      >
-                        <div className="grid min-w-0 flex-1 gap-[var(--vds-space-1)] text-left">
-                          <Link
-                            href={paperOriginalUrl(item.metadata) ?? ''}
-                            className="font-[family-name:var(--vds-font-serif)] text-[length:var(--vds-discovery-abstract-size)] !no-underline hover:!underline hover:!text-[var(--vds-brand-text-primary)]"
-                            onClick={(event) => {
-                              event.preventDefault()
-                              const url = paperOriginalUrl(item.metadata)
-                              if (url) onOriginal(url)
-                            }}
-                          >
-                            {item.metadata.title}
-                          </Link>
-                          <span className={`text-[length:var(--vds-discovery-small)] ${SECONDARY}`}>
-                            {item.curated
-                              ? item.curated.reading[language].headline
-                              : t('discovery.prototype.fromReferences')}
-                          </span>
-                          <span className={META}>
-                            {[item.metadata.venue, item.curated?.published ?? item.metadata.year]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </span>
-                          <span className={META}>{item.metadata.authors.join(', ')}</span>
-                          <CitationCount
-                            statistics={
-                              paper.relatedCitations?.[item.metadata.paper_id] ??
-                              item.curated?.citations
-                            }
-                          />
-                        </div>
-                        <div className="shrink-0 opacity-0 group-hover/citation:opacity-[var(--vds-opacity-full)] group-focus-within/citation:opacity-[var(--vds-opacity-full)] has-[[data-state=open]]:opacity-[var(--vds-opacity-full)] [@media(hover:none)]:opacity-[var(--vds-opacity-full)]">
-                          {item.curated
-                            ? admission(item.curated)
-                            : admissionReference(item.metadata)}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CollapsibleContent>
-              </Collapsible>
+                  <CollapsibleContent className="!border-0 !bg-transparent !p-0 !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-subhead)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-primary)]">
+                    <p className="m-0">{section.text}</p>
+                    {section.items.length > 0 && (
+                      <ul className="m-0 list-disc pl-[var(--vds-space-5)]">
+                        {section.items.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </CollapsibleContent>
+                </Collapsible>
+              ))}
             </Card>
-          </article>
-        </div>
-      </PageBody>
-    </>
+          </section>
+          <Card className={MODULE}>
+            <Collapsible
+              className="flex flex-col gap-[var(--vds-space-3)]"
+              open={referencesOpen}
+              onOpenChange={setReferencesOpen}
+            >
+              <h2 className={HEADING}>
+                <CollapsibleTrigger asChild>
+                  <Button
+                    unstyled
+                    className="flex min-h-[var(--vds-space-8)] w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] !border-0 !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !p-0 !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !font-[var(--vds-fw-semibold)] text-left"
+                  >
+                    <Layers className="size-[var(--vds-icon-8)]" />
+                    {t('discovery.prototype.references')}
+                    <span
+                      className={`ml-[var(--vds-space-1)] font-[var(--vds-fw-regular)] ${META}`}
+                    >
+                      {paper.references.length}
+                    </span>
+                    <ChevronDown
+                      className={`ml-auto size-[var(--vds-icon-8)] ${referencesOpen ? '' : '-rotate-90'}`}
+                    />
+                  </Button>
+                </CollapsibleTrigger>
+              </h2>
+              <CollapsibleContent className="!border-0 !bg-transparent !p-0">
+                {paper.references.length > 0 ? (
+                  <ol className="m-0 list-none overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] divide-y divide-[var(--vds-border-default)] p-0">
+                    {paper.references.map((reference, index) => {
+                      const metadata = referencePaper(paper, index)
+                      return (
+                        <li
+                          key={index}
+                          className="group/citation flex flex-wrap items-center gap-[var(--vds-space-3)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-default-transparent)]"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <Link
+                              href={metadata.url ?? ''}
+                              className="!font-[family-name:var(--vds-font-main)] !text-[length:var(--vds-font-body-lv2)] !text-[var(--vds-link)] leading-[var(--vds-lh-body-lv2)] !no-underline hover:!underline hover:!text-[var(--vds-brand-text-primary)]"
+                              onClick={(event) => {
+                                event.preventDefault()
+                                if (metadata.url) onOriginal(metadata.url)
+                              }}
+                            >
+                              {reference.title}
+                            </Link>
+                            {(reference.authors || reference.year || reference.venue) && (
+                              <p className={`mt-[var(--vds-space-1)] mb-0 ${META}`}>
+                                {[reference.authors, reference.year, reference.venue]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </p>
+                            )}
+                            <CitationCount statistics={reference.citations} />
+                          </div>
+                          <div className="shrink-0 opacity-0 group-hover/citation:opacity-[var(--vds-opacity-full)] group-focus-within/citation:opacity-[var(--vds-opacity-full)] has-[[data-state=open]]:opacity-[var(--vds-opacity-full)] [@media(hover:none)]:opacity-[var(--vds-opacity-full)]">
+                            {admissionReference(metadata)}
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                ) : (
+                  <p className={`m-0 ${META}`}>{t('discovery.prototype.noReferences')}</p>
+                )}
+                {paper.references.length > 0 && !paper.referenceComplete && (
+                  <p className={`m-0 ${META}`}>
+                    {t('discovery.prototype.partialReferences', {
+                      count: paper.references.length,
+                    })}
+                  </p>
+                )}
+              </CollapsibleContent>
+            </Collapsible>
+          </Card>
+          <Card className={MODULE}>
+            <Collapsible
+              className="flex flex-col gap-[var(--vds-space-3)]"
+              open={relatedOpen}
+              onOpenChange={setRelatedOpen}
+            >
+              <h2 className={HEADING}>
+                <CollapsibleTrigger asChild>
+                  <Button
+                    unstyled
+                    className="flex min-h-[var(--vds-space-8)] w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] !border-0 !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !p-0 !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !font-[var(--vds-fw-semibold)] text-left"
+                  >
+                    <Grid2X2 className="size-[var(--vds-icon-8)]" />
+                    {t('discovery.reader.similar')}
+                    <span
+                      className={`ml-[var(--vds-space-1)] font-[var(--vds-fw-regular)] ${META}`}
+                    >
+                      {related.length}
+                    </span>
+                    <ChevronDown
+                      className={`ml-auto size-[var(--vds-icon-8)] ${relatedOpen ? '' : '-rotate-90'}`}
+                    />
+                  </Button>
+                </CollapsibleTrigger>
+              </h2>
+              <CollapsibleContent className="!border-0 !bg-transparent !p-0">
+                {related.length === 0 && (
+                  <p className={`m-0 ${META}`}>{t('discovery.prototype.noRelated')}</p>
+                )}
+                <div className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] divide-y divide-[var(--vds-border-default)]">
+                  {related.map((item) => (
+                    <div
+                      key={item.metadata.paper_id}
+                      className="group/citation flex flex-wrap items-center justify-between gap-[var(--vds-space-3)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-default-transparent)]"
+                    >
+                      <div className="grid min-w-0 flex-1 gap-[var(--vds-space-1)] text-left">
+                        <Link
+                          href={paperOriginalUrl(item.metadata) ?? ''}
+                          className="!font-[family-name:var(--vds-font-main)] !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !text-[var(--vds-link)] !no-underline hover:!underline hover:!text-[var(--vds-brand-text-primary)]"
+                          onClick={(event) => {
+                            event.preventDefault()
+                            const url = paperOriginalUrl(item.metadata)
+                            if (url) onOriginal(url)
+                          }}
+                        >
+                          {item.metadata.title}
+                        </Link>
+                        <span className={`text-[length:var(--vds-font-body-lv1)] ${SECONDARY}`}>
+                          {item.curated
+                            ? item.curated.reading[language].headline
+                            : t('discovery.prototype.fromReferences')}
+                        </span>
+                        <span className={META}>
+                          {[
+                            item.metadata.venue,
+                            item.curated?.published.slice(0, 4) ?? item.metadata.year,
+                            item.metadata.authors.join(', '),
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+
+                        <CitationCount
+                          statistics={
+                            paper.relatedCitations?.[item.metadata.paper_id] ??
+                            item.curated?.citations
+                          }
+                        />
+                      </div>
+                      <div className="shrink-0 opacity-0 group-hover/citation:opacity-[var(--vds-opacity-full)] group-focus-within/citation:opacity-[var(--vds-opacity-full)] has-[[data-state=open]]:opacity-[var(--vds-opacity-full)] [@media(hover:none)]:opacity-[var(--vds-opacity-full)]">
+                        {item.curated ? admission(item.curated) : admissionReference(item.metadata)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
+          </Card>
+        </article>
+      </div>
+    </PageBody>
   )
 }

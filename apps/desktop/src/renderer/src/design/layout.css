@@ -1,4 +1,4 @@
-/* Page composition defaults. Reading width is inferred; see docs/design/vibe-coding.md. */
+/* Page composition defaults; reader width follows the paper discovery design. */
 :root {
   --vds-popover-arrow-size: 8px;
   --vds-discovery-width: 1240px;
@@ -34,7 +34,7 @@
   --vds-discovery-focus-shadow: inset var(--vds-focus-brand);
   --vds-discovery-tight-gap: 10px;
   --vds-discovery-soft-inset: 14px;
-  --vds-discovery-reader-width: 1300px;
+  --vds-discovery-reader-width: 1000px;
   --vds-discovery-page-x: 40px;
   --vds-discovery-page-y: 34px;
   --vds-discovery-page-bottom: 90px;

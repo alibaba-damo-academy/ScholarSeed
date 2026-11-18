@@ -1,5 +1,16 @@
 {
   "discovery": {
+    "reader": {
+      "feedback": "Are you satisfied with this recommendation?",
+      "summaryTabs": "Paper overview",
+      "coreOverview": "Core overview",
+      "originalAbstract": "Original abstract",
+      "background": "Background and motivation",
+      "method": "Methods and innovations",
+      "findings": "Key findings",
+      "limitations": "Limitations and outlook",
+      "similar": "Similar papers"
+    },
     "subjects": {
       "choose": "Filter",
       "title": "Disciplines",
