@@ -244,11 +244,6 @@ export function Editor({
                   ))}
                 </div>
               )}
-              {value.frequency === 'weekly' && !value.weekdays.length && (
-                <p role="alert" className="text-[var(--vds-error-text-primary)]">
-                  {t('chooseDay')}
-                </p>
-              )}
               {value.frequency === 'monthly' && value.month_day > 28 && (
                 <p className="text-[var(--vds-text-secondary)]">{t('shortMonth')}</p>
               )}

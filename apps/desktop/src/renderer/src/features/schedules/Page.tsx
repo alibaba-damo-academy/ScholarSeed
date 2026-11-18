@@ -67,6 +67,7 @@ import {
   filterRuns,
   historyTasks,
   newestTasks,
+  taskFilterLabel,
   type StatusFilter,
 } from './history'
 import { scheduleCadence, scheduleLabels } from './labels'
@@ -81,8 +82,8 @@ import {
 const GRID = 'grid grid-cols-1 gap-[var(--vds-space-4)] @[480px]:grid-cols-2 @[640px]:grid-cols-3'
 const HISTORY_FILTER_TRIGGER =
   '!h-[var(--vds-control-height-md)] !px-[var(--vds-space-2)] !leading-[var(--vds-control-label-line-height)]'
-const TASK_FILTER_MENU_WIDTH = 180
-const TASK_FILTER_TRIGGER_MAX_WIDTH = 160
+// Reserve twenty full-width glyphs, an ellipsis, selection marker and menu padding.
+const TASK_FILTER_MENU_WIDTH = 360
 const CARD_TITLE =
   'text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]'
 const CARD_DESCRIPTION =
@@ -242,7 +243,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
       data-testid="schedules-page"
     >
       <Page
-        className={`max-w-[1040px] !gap-[var(--vds-space-8)] !p-[var(--vds-space-5)] ${tab === 'runs' ? 'h-full' : '!min-h-full'}`}
+        className={`max-w-[var(--vds-schedule-page-width)] !gap-[var(--vds-space-8)] !p-[var(--vds-space-5)] ${tab === 'runs' ? 'h-full' : '!min-h-full'}`}
       >
         <PageHeader
           title={t('title')}
@@ -334,8 +335,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     aria-label={t('filterTask')}
                     hideIndicator
                     variant="ghost"
-                    className={HISTORY_FILTER_TRIGGER}
-                    style={{ maxWidth: TASK_FILTER_TRIGGER_MAX_WIDTH }}
+                    className={`${HISTORY_FILTER_TRIGGER} max-w-[var(--vds-schedule-filter-trigger-width)]`}
                   >
                     <span className="flex min-w-0 items-center text-[var(--vds-text-tertiary)] gap-[calc(var(--vds-space-1)+var(--vds-space-half))]">
                       <Filter aria-hidden="true" className="size-[var(--vds-icon-7)] shrink-0" />
@@ -354,12 +354,14 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                         value={task.id}
                         className="min-w-0 whitespace-nowrap"
                       >
-                        <EllipsisText
-                          tooltipPortalled
-                          tooltipContentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+                        <Tooltip
+                          content={task.name}
+                          portalled
+                          className="min-w-0"
+                          contentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
                         >
-                          {task.name}
-                        </EllipsisText>
+                          <span className="block truncate">{taskFilterLabel(task.name)}</span>
+                        </Tooltip>
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -580,7 +582,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
           if (!open && !pending.current) setDeleting(null)
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent tone="danger">
           <AlertDialogHeader>
             <AlertDialogTitle>{t('deleteTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{t('deleteDescription')}</AlertDialogDescription>
@@ -589,6 +591,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy !== null}>{t('cancel')}</AlertDialogCancel>
             <AlertDialogAction
+              variant="danger"
               disabled={busy !== null}
               onClick={async (event) => {
                 event.preventDefault()
