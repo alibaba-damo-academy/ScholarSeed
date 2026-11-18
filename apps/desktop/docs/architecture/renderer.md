@@ -265,7 +265,7 @@ and `clearSessionSelection` explicitly advance the generation. Ordinary text inp
 Before preparing a comment or saving/summarizing a selection, the entry point synchronously captures a temporary `AssistantContextTarget`; the same queue validates it after the async chain.
 Legacy consumers that omit a target still capture it at call time. This identity is not included in the backend protocol or persisted.
 **gap**: Acceptance still requires final Desktop screenshots covering themes/narrow windows/keyboard on both platforms; deterministic regressions do not replace it.
-See the [persistence contract](../../../../docs/architecture/persistence.md#pdf-记录的独立身份与旧格式边界) for point-comment protocol and legacy-client limits.
+See the [persistence contract](../../../../docs/architecture/persistence.md#independent-identity-of-pdf-records-and-legacy-format-boundaries) for point-comment protocol and legacy-client limits.
 Current source and deterministic tests do not represent real Desktop acceptance for themes, narrow windows, keyboard, persistence across reopen, or export;
 final-revision screenshots and actual macOS/Windows flows still require integration acceptance.
 
