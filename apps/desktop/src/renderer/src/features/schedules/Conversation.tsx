@@ -430,7 +430,7 @@ export function ScheduleOverview(): React.JSX.Element | null {
           if (!pending.current) setDeleting(open)
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent tone="danger">
           <AlertDialogHeader>
             <AlertDialogTitle>{t('deleteTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{t('deleteDescription')}</AlertDialogDescription>
@@ -439,6 +439,7 @@ export function ScheduleOverview(): React.JSX.Element | null {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>{t('cancel')}</AlertDialogCancel>
             <AlertDialogAction
+              variant="danger"
               disabled={busy || running}
               onClick={async (event) => {
                 event.preventDefault()
