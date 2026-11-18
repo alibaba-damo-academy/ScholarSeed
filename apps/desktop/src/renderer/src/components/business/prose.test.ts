@@ -86,3 +86,23 @@ test('citation transforms preserve diagram source while still visiting cell and 
   assert.ok(mapped.includes(code))
   assert.ok(mapReadingProse(code.slice(0, -3), () => 'changed').includes('A[[S1]]'))
 })
+
+test('saved tables remove only repeated trailing sources from the same table', () => {
+  for (const pending of [true, false]) {
+    assert.deepEqual(
+      readingBlocks(table + '\n\n[[S1]]', pending).map((b) => b.text),
+      [table]
+    )
+    assert.equal(readingBlocks(table + '\n\n[[S1]][[S2]]', pending)[1].text.trim(), '[[S2]]')
+    assert.ok(
+      readingBlocks(table + '\n\nAnother claim[[S1]].', pending)[1].text.includes(
+        'Another claim[[S1]].'
+      )
+    )
+    assert.ok(
+      readingBlocks(table + '\n\n[[S1]] supports another claim.', pending)[1].text.includes(
+        '[[S1]] supports another claim.'
+      )
+    )
+  }
+})

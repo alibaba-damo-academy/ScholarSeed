@@ -3423,6 +3423,29 @@ class ReadingBindingContracts(unittest.TestCase):
                 self.assertNotIn("[[S999]]", cleaned_item["text"])
                 self.assertTrue(diagnostics)
 
+    def test_table_segment_does_not_append_sources_already_in_cells(self):
+        table = "| Setting | Score |\n| --- | --- |\n| A | 12[[S12]] |"
+        for sources in (["S12"], ["S12", "S3"]):
+            raw = json.dumps(
+                {
+                    "overview": "Overview",
+                    "items": [
+                        {
+                            "section": "s1",
+                            "title": "Comparison",
+                            "segments": [{"text": table, "source_ids": sources}],
+                        }
+                    ],
+                }
+            )
+            result, _ = validate_reading(raw, self.plan)
+            text = result["sections"][0]["items"][0]["text"]
+            self.assertEqual(text.count("[[S12]]"), 1)
+            self.assertEqual(text, table + ("\n\n[[S3]]" if "S3" in sources else ""))
+            stream = ReadingStream(self.plan)
+            previews = [p for char in raw if (p := stream.feed(char)) is not None]
+            self.assertEqual(previews[-1]["sections"], result["sections"])
+
     def test_segment_table_streams_prose_before_completion_and_preserves_table_boundary(self):
         table = "| Setting | Score |\n| --- | --- |\n| A | 12[[S12]] |"
         prefix = (

@@ -30,8 +30,21 @@ export function readingBlocks(text: string, pending = false): ReadingBlock[] {
   const nodes = parser.parse(text).children
   const blocks: ReadingBlock[] = []
   let offset = 0
+  let tableSources = new Set<string>()
   const append = (start: number, end: number, prose = true): void => {
-    const value = text.slice(start, end)
+    let value = text.slice(start, end)
+    if (prose && tableSources.size) {
+      // Older readings may repeat cell sources in a citation-only paragraph after the table.
+      value = value.replace(
+        /^(\s*)((?:\[\[[FS]\d+\]\][ \t]*)+)(?=\s*(?:\n|$))/,
+        (_match, space: string, sources: string) =>
+          space +
+          sources.replace(/\[\[([FS]\d+)\]\]/g, (marker: string, id: string) =>
+            tableSources.has(id) ? '' : marker
+          )
+      )
+    }
+    tableSources = new Set()
     if (value.trim()) blocks.push({ start, text: prose ? formulaLayout(value) : value })
   }
   for (const [index, node] of nodes.entries()) {
@@ -49,7 +62,11 @@ export function readingBlocks(text: string, pending = false): ReadingBlock[] {
           source.slice(fence[0].length)
         )
       : !pending || index < nodes.length - 1 || TABLE_END.test(text.slice(end))
-    if (closed) append(start, end, false)
+    if (closed) {
+      append(start, end, false)
+      if (node.type === 'table')
+        tableSources = new Set([...source.matchAll(/\[\[([FS]\d+)\]\]/g)].map((match) => match[1]))
+    }
   }
   let end = text.length
   if (pending) {
