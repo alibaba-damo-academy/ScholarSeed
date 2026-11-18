@@ -1,3 +1,4 @@
+import { perception } from '../../contracts/perception'
 import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
 import { createPortal } from 'react-dom'
@@ -451,6 +452,20 @@ function MarkdownHeader({
   const { t } = useTranslation('workbench')
   const switchView = (target: DocumentViewKind): void => {
     if (target === 'edit' && visualDisabled) return
+    if (target === viewKind) return
+    const file =
+      session &&
+      perception.current?.object({ ...session.source, project_id: workspace.projectId ?? '' })
+    perception.current?.action({
+      project_id: workspace.projectId ?? '',
+      context_project_id: workspace.projectId ?? '',
+      subject_type: 'document_view',
+      subject_id: 'markdown.mode',
+      action: 'change',
+      before: { mode: viewKind },
+      after: { mode: target },
+      ...(file ? { file } : {}),
+    })
     workspace.setTabView(tabId, target)
   }
   return (
@@ -551,6 +566,7 @@ function MarkdownVisualEditor({
   const workspace = useWorkspaceController()
   const openWebSource = React.useContext(WebNavigationContext)
   const session = state.sessions[sessionId]
+  const readingSource = session?.source
   const [uploadError, setUploadError] = useState<{ cause: unknown } | null>(null)
   const { toast } = useToast()
   const imageFailureText = useImageFailureText()
@@ -970,7 +986,7 @@ function MarkdownVisualEditor({
       cancelAnimationFrame(frame)
       cancelFlash?.()
     }
-  }, [selectionReveal, selectionRevealReady, session?.text, state.focusedTabId, tabId])
+  }, [selectionReveal, selectionRevealReady, session?.text, state.focusedTabId, tabId, t, toast])
   const clearFindMatch = useCallback((): void => {
     if (!crepeReadyRef.current) return
     crepeRef.current?.editor.action((ctx) => {
@@ -1149,6 +1165,7 @@ function MarkdownVisualEditor({
   useSelectionActionContribution(tabId, selectionActions)
 
   useEffect(() => {
+    const session = workspace.getSnapshot().sessions[sessionId]
     if (!hostRef.current || !session || session.text === null || session.loadState !== 'ready')
       return
 
@@ -1468,7 +1485,16 @@ function MarkdownVisualEditor({
       crepe.editor.action((ctx) => {
         const scroller = hostRef.current?.querySelector<HTMLElement>(':scope > .milkdown')
         if (scroller)
-          disposeReadingPosition = preserveMarkdownReadingPosition(scroller, ctx.get(editorViewCtx))
+          disposeReadingPosition = preserveMarkdownReadingPosition(
+            scroller,
+            ctx.get(editorViewCtx),
+            readingSource
+              ? perception.current?.reader({
+                  ...readingSource,
+                  project_id: workspace.projectId ?? '',
+                })
+              : undefined
+          )
       })
     })
 
@@ -1495,6 +1521,7 @@ function MarkdownVisualEditor({
     i18n,
     markUserEdit,
     readOnly,
+    readingSource,
     replaceExternalText,
     sessionId,
     session?.loadState,

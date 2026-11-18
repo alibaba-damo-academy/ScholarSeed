@@ -53,6 +53,8 @@ from service.chat.service.publication import (
 )
 from service.content.persistence.catalog import ContentCatalog
 from service.content.service.port import ContentService, ProjectRegistry
+from service.perception.service import MemoryService
+from service.perception.store import MemoryStore
 from service.platform.activity import Activities
 from service.platform.content import ArtifactScopeKind
 from service.platform.files import export_file_name
@@ -67,6 +69,34 @@ OWNER = SessionPrincipal("artifact-owner")
 
 
 class SessionArtifactContract(unittest.TestCase):
+    def test_registered_file_lookup_requires_exact_path_and_session_principal(self):
+        record = self.index()
+        source = Path(record.canonical_path)
+        source.write_bytes(b"before")
+        reader = ArtifactService(self.catalog, self.artifacts, self.events, WorkbenchFormatPolicy())
+        self.assertEqual(
+            reader.registered_file_changes(OWNER.user_id, str(source)),
+            [(SESSION_ID, artifact_identity(record))],
+        )
+        self.assertEqual(reader.registered_file_changes("another-owner", str(source)), [])
+        self.assertEqual(
+            reader.registered_file_changes(OWNER.user_id, str(source.parent / "other.md")), []
+        )
+
+    def test_artifact_metadata_does_not_require_reading_document_bytes(self) -> None:
+        record = self.index()
+        reader = ArtifactService(self.catalog, self.artifacts, self.events, WorkbenchFormatPolicy())
+        self.assertFalse(Path(record.canonical_path).exists())
+        metadata = reader.describe_document(SESSION_ID, artifact_identity(record))
+        self.assertEqual(metadata["path"], "outputs/report.md")
+        source = reader.describe_source(SESSION_ID, artifact_identity(record))
+        self.assertFalse(source["available"])
+        self.assertEqual(source["path"], "outputs/report.md")
+        with self.assertRaisesRegex(ArtifactReadError, ARTIFACT_NOT_FOUND):
+            reader.describe_source(SESSION_ID, "withdrawn-index")
+        with self.assertRaises(ArtifactReadError):
+            reader.read_document(SESSION_ID, artifact_identity(record))
+
     def test_analysis_reads_require_session_owner_and_published_artifact(self) -> None:
         reader = ArtifactService(self.catalog, self.artifacts, self.events, WorkbenchFormatPolicy())
         path = "outputs/report.pdf"
@@ -1257,6 +1287,51 @@ class SessionArtifactContract(unittest.TestCase):
                 )
                 self.assertEqual(content.read_artifact(publication.content), original)
                 reader.write_raw(SESSION_ID, artifact_id, original, receipt.revision)
+
+    def test_saved_artifact_route_captures_only_successful_user_changes(self):
+        source = self.root / SESSION_ID / "outputs" / "report.md"
+        source.write_text("before", encoding="utf-8")
+        artifact = self.index(content_sha256=sha256(source.read_bytes()).hexdigest())
+        identifier = artifact_identity(artifact)
+        reader = ArtifactService(self.catalog, self.artifacts, self.events, WorkbenchFormatPolicy())
+        application = FastAPI()
+        memory = MemoryStore(self.database)
+        memory.configure(OWNER.user_id, True)
+        application.state.perception = MemoryService(memory, Mock())
+        sessions = Mock()
+        sessions.require_access.side_effect = self.catalog.require
+        sessions.is_readonly.return_value = False
+        mount_session_routes(
+            application,
+            sessions=sessions,
+            turns=Mock(),
+            events=Mock(),
+            artifacts=reader,
+            credentials=Mock(),
+        )
+        route = f"/api/serve/sessions/{SESSION_ID}/artifacts/{identifier}/raw"
+        with (
+            patch("service.chat.api.sessions.request_owner_id", return_value=OWNER.user_id),
+            TestClient(application) as client,
+        ):
+            opened = client.get(route)
+            self.assertEqual(opened.status_code, 200, opened.text)
+            saved = client.put(
+                route,
+                content=b"Compare 4-bit against 8-bit.",
+                headers={"if-match": opened.headers["etag"]},
+            )
+            self.assertEqual(saved.status_code, 204, saved.text)
+            batch = memory.pending(OWNER.user_id)[0]
+            self.assertEqual(batch["object_id"], f"{SESSION_ID}:{identifier}")
+            self.assertEqual(
+                batch["events"][0]["payload"]["after"]["text"], "Compare 4-bit against 8-bit."
+            )
+            rejected = client.put(
+                route, content=b"stale", headers={"if-match": opened.headers["etag"]}
+            )
+            self.assertNotEqual(rejected.status_code, 204)
+            self.assertEqual(len(memory.pending(OWNER.user_id)[0]["events"]), 1)
 
     def test_working_changes_never_replace_or_delete_publications(self) -> None:
         published = replace(self.index(source_kind=ArtifactSource.ARTIFACT_PUBLISH), role="final")

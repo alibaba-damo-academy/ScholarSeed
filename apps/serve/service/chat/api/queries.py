@@ -32,10 +32,12 @@ def register_project_queries(
     handlers: Mapping[tuple[str, str], Callable[[str, Any], BaseModel]],
     *,
     activities: Activities,
+    owner_handlers: Mapping[tuple[str, str], Callable[[str, str, Any], BaseModel]] | None = None,
+    owner_for_session: Callable[[str], str] | None = None,
 ) -> APIRouter:
     router = APIRouter(dependencies=[Depends(session_bridge_admission(sessions, activities))])
 
-    def endpoint(key: tuple[str, str], handler: Callable[[str, Any], BaseModel]):
+    def endpoint(key: tuple[str, str], handler: Callable[..., BaseModel], *, owned: bool = False):
         async def query(request: Request) -> JSONResponse:
             live = bridge_caller(request, sessions)
             if live is None or not live.ledger.active_turn_id:
@@ -43,6 +45,9 @@ def register_project_queries(
             project_id = live.project_id
             if not project_id:
                 return JSONResponse({"ok": False, "error": PROJECT_REQUIRED}, HTTP_400_BAD_REQUEST)
+            owner = owner_for_session(live.id) if owned and owner_for_session else ""
+            if owned and not owner:
+                return JSONResponse({"ok": False, "error": QUERY_DENIED}, HTTP_403_FORBIDDEN)
             turn_id = live.ledger.active_turn_id
             generation = live.attachment_generation
             activity = live.turn_activity
@@ -51,6 +56,10 @@ def register_project_queries(
                 return (
                     sessions.bridge_caller(live.id) is live
                     and live.project_id == project_id
+                    and (
+                        not owned
+                        or (owner_for_session is not None and owner_for_session(live.id) == owner)
+                    )
                     and live.ledger.active_turn_id == turn_id
                     and live.attachment_generation == generation
                     and live.turn_activity is activity
@@ -65,7 +74,9 @@ def register_project_queries(
                 return JSONResponse({"ok": False, "error": QUERY_DENIED}, HTTP_403_FORBIDDEN)
             try:
                 result = await activities.to_thread(
-                    ActivityDomain.BRIDGE, handler, project_id, command
+                    ActivityDomain.BRIDGE,
+                    handler,
+                    *((owner, project_id, command) if owned else (project_id, command)),
                 )
             except ProjectQueryError as error:
                 return JSONResponse({"ok": False, "error": str(error)}, HTTP_400_BAD_REQUEST)
@@ -82,5 +93,9 @@ def register_project_queries(
 
     for key, handler in handlers.items():
         router.add_api_route(BRIDGE_REQUESTS[key].route, endpoint(key, handler), methods=["POST"])
+    for key, handler in (owner_handlers or {}).items():
+        router.add_api_route(
+            BRIDGE_REQUESTS[key].route, endpoint(key, handler, owned=True), methods=["POST"]
+        )
     app.include_router(router)
     return router

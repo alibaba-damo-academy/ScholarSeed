@@ -11,8 +11,8 @@ export type MemoryDimension = (typeof MEMORY_DIMENSIONS)[number]
 export type MemoryScope = 'global' | 'project'
 export const MEMORY_DIMENSION_SCOPE: Record<MemoryDimension, MemoryScope> = {
   background: 'global',
-  collaboration: 'global',
-  expression: 'global',
+  collaboration: 'project',
+  expression: 'project',
   focus: 'project',
   progress: 'project',
 }
@@ -34,6 +34,13 @@ export interface MemoryGroup {
   path: string
   entries: readonly MemoryEntry[]
   files?: readonly MemoryDocument[]
+  documents?: readonly {
+    name: string
+    path: string
+    content: string
+    dimension: MemoryDimension
+    updatedAt?: string
+  }[]
 }
 export interface MemoryDocument {
   name: string
@@ -48,6 +55,8 @@ export interface MemoryState {
   groups: readonly MemoryGroup[]
   setEnabled(scope: MemoryScope, enabled: boolean): void | Promise<void>
   clear(id: string): void | Promise<void>
+  captureEnabled?: boolean
+  setCaptureEnabled?(enabled: boolean): void | Promise<void>
   busy?: boolean
   error?: boolean
   refresh?(): void

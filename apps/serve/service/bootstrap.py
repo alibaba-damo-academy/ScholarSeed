@@ -12,6 +12,7 @@ import os
 import sqlite3
 import sys
 import time
+import uuid
 from collections.abc import Awaitable, Callable, Iterable
 from contextlib import AbstractContextManager, ExitStack, asynccontextmanager, contextmanager
 from dataclasses import asdict, dataclass, field, replace
@@ -65,7 +66,7 @@ from service.chat.api.tasks import register_task_routes
 from service.chat.constants import SESSION_PROJECT_NOT_REGISTERED_ERROR
 from service.chat.persistence import journal
 from service.chat.persistence.artifacts import ArtifactSchema, SessionArtifactStore
-from service.chat.persistence.catalog import SessionCatalogStore, SessionSchema
+from service.chat.persistence.catalog import SessionCatalogStore, SessionPrincipal, SessionSchema
 from service.chat.persistence.events import EventSchema, ProductEventStore
 from service.chat.persistence.projects import PROJECTS_KEY
 from service.chat.persistence.projects import ProjectRegistry as ChatProjectRegistry
@@ -81,6 +82,7 @@ from service.chat.persistence.trace import (
 from service.chat.runtime.selection import RuntimeDiscovery
 from service.chat.service.adapters import ProductFeatures, product_features
 from service.chat.service.answers import ProductAnswerSource
+from service.chat.service.artifacts import ARTIFACT_NOT_FOUND, ArtifactReadError
 from service.chat.service.attachments import AttachmentService
 from service.chat.service.browserhost import BrowserHostClient
 from service.chat.service.cards import CardRegistry
@@ -174,7 +176,13 @@ from service.identity.service.policy import (
     enabled_for_mode,
     install_policy,
 )
-from service.identity.utils import LOCAL_USER_ID, OWNERSHIP_AXIS_MACHINE, owner_id_for
+from service.identity.utils import (
+    LOCAL_USER_ID,
+    OWNERSHIP_AXIS_DEFAULT,
+    OWNERSHIP_AXIS_MACHINE,
+    OWNERSHIP_AXIS_STATE,
+    owner_id_for,
+)
 from service.inference.transport import InferenceProvider
 from service.invocation.api.routes import register_invocation_routes
 from service.invocation.service.runtime import InvocationService
@@ -194,6 +202,7 @@ from service.literature.api.review import register_literature_review_routes
 from service.literature.api.search import register_literature_search_routes
 from service.literature.api.taxonomy import register_taxonomy_bridge
 from service.literature.persistence.analysis import AnalysisStore
+from service.literature.persistence.files import is_available_attachment
 from service.literature.persistence.search import LiteratureSearchService
 from service.literature.persistence.store import LiteratureRepository
 from service.literature.persistence.store import classify_schema as inspect_literature_connection
@@ -250,6 +259,13 @@ from service.paths import (
     coordination_root,
     texlive_cache_directory,
 )
+from service.perception.api import register_memory_routes as register_perception_routes
+from service.perception.files import DIRECTORY_NAME as MEMORY_DIRECTORY_NAME
+from service.perception.policy import MAX_CONTEXT_CHARS, SOURCE_FILE_MISSING, TURN_EXTRACTION_BUDGET
+from service.perception.queries import MemoryQueries
+from service.perception.store import MemorySchema as PerceptionSchema
+from service.perception.store import MemoryStore as PerceptionStore
+from service.perception.workspace import WorkspaceMemory
 from service.persistence.documents import DocumentSource
 from service.persistence.preview import (
     MAX_LAYOUT_BYTES,
@@ -796,6 +812,7 @@ class StartupSources:
     provider_sources: tuple[StorageSource, ...] = ()
     unavailable_projects: tuple[UnavailableProject, ...] = ()
     session_journal: journal.JournalSchema | None = None
+    perception: PerceptionSchema | None = None
     project_directories: tuple[str, ...] = ()
     isolated_projects: bool = False
     projects_deferred: bool = False
@@ -980,6 +997,7 @@ def _inspect_startup_sources(
             citations = CitationStore.inspect_schema(SESSION_CATALOG_DB)
             invocations = AssistantInvocationStore.inspect_schema(SESSION_CATALOG_DB)
             assistant = AssistantStore.inspect_schema(SESSION_CATALOG_DB)
+            perception = PerceptionStore.inspect_schema(SESSION_CATALOG_DB)
             fulltext_authorizations = FulltextAuthorizer.inspect_schema(SESSION_CATALOG_DB)
             imports = ImportJobStore.inspect_schema(RESOURCE_IMPORTS_DB)
             handoff = HandoffClaimStore.inspect_schema(DESKTOP_HANDOFF_DB)
@@ -1191,6 +1209,7 @@ def _inspect_startup_sources(
         provider_sources=provider_inventory.sources,
         unavailable_projects=unavailable_projects,
         session_journal=session_journal,
+        perception=perception,
         project_directories=tuple(
             sorted(
                 (
@@ -1441,6 +1460,7 @@ def _startup_sqlite_owners(
         ("citations", CitationStore, CitationStore.inspect_rows),
         ("invocations", AssistantInvocationStore, AssistantInvocationStore.inspect_rows),
         ("assistant", AssistantStore, AssistantStore.inspect_rows),
+        ("perception", PerceptionStore, PerceptionStore.inspect_rows),
         ("fulltext-authorizations", FulltextAuthorizer, FulltextAuthorizer.inspect_rows),
     )
     return (
@@ -2269,6 +2289,7 @@ def startup_storage_needs_write(snapshot: StartupSources) -> bool:
             snapshot.citations,
             snapshot.invocations,
             snapshot.assistant,
+            *((snapshot.perception,) if snapshot.perception is not None else ()),
             snapshot.fulltext_authorizations,
             snapshot.imports,
             snapshot.handoff,
@@ -2438,8 +2459,9 @@ def initialize_startup_storage(
         (snapshot.citations, CitationStore),
         (snapshot.invocations, AssistantInvocationStore),
         (snapshot.assistant, AssistantStore),
+        (snapshot.perception, PerceptionStore),
     ):
-        if schema.needs_write:
+        if schema is not None and schema.needs_write:
             owner(SESSION_CATALOG_DB)
     if snapshot.imports.needs_write:
         ImportJobStore(RESOURCE_IMPORTS_DB)
@@ -4221,6 +4243,209 @@ def _compose_app(
     register_cross_origin_isolation(app)
     app.state.assistant_store = assistant_store
     app.state.assistant_annotations = annotation_service
+    perception_store = PerceptionStore(app.state.session_catalog.database)
+
+    def resolve_memory_object(owner: str, kind: str, object_id: str) -> str:
+        if kind == "behavior":
+            if object_id.partition(":")[0] not in {"setting", "panel", "document_view", "task"}:
+                raise ValueError("memory_subject_unavailable")
+            return ""
+        if kind == "task":
+            app.state.session_catalog.require(object_id, SessionPrincipal(owner))
+            project = project_for_session(object_id)
+            return project.id if project else ""
+        if kind == "literature":
+            if literature_repository.get(object_id) is None:
+                raise ValueError("literature_not_found")
+            return ""
+        session_id, separator, artifact_id = object_id.partition(":")
+        if not separator:
+            raise ValueError("artifact_identity_required")
+        app.state.session_catalog.require(session_id, SessionPrincipal(owner))
+        try:
+            app.state.artifact_service.describe_document(session_id, artifact_id)
+        except ArtifactReadError as error:
+            raise ValueError("memory_artifact_unavailable") from error
+        project = project_for_session(session_id)
+        return project.id if project else ""
+
+    def memory_context(owner: str, kind: str, object_id: str) -> dict:
+        resolve_memory_object(owner, kind, object_id)
+        if kind == "literature":
+            item = literature_repository.get(object_id)
+            if item is None:
+                raise ValueError("literature_not_found")
+            attachment = literature_repository.primary_attachment(object_id)
+            return {
+                "title": item.title,
+                "path": attachment.path if attachment else None,
+                "revision": attachment.revision if attachment else None,
+                "abstract": item.abstract[:MAX_CONTEXT_CHARS],
+                "context_unavailable": attachment is None
+                or not is_available_attachment(attachment.path),
+                "context_role": "source_document_not_user_belief",
+            }
+        session_id, _, artifact_id = object_id.partition(":")
+        metadata = app.state.artifact_service.describe_document(session_id, artifact_id)
+        try:
+            raw, _media, _editable, revision = app.state.artifact_service.read_document(
+                session_id, artifact_id
+            )
+        except ArtifactReadError as error:
+            if error.code != ARTIFACT_NOT_FOUND:
+                raise PermissionError("memory_source_read_denied") from error
+            # The principal and indexed artifact were checked above. A lost physical
+            # path is recoverable; a missing/withdrawn index never reaches this branch.
+            return {
+                "title": str(metadata["path"]).replace("\\", "/").rsplit("/", 1)[-1],
+                "path": str(metadata["path"]),
+                "context_unavailable": True,
+                "reason": SOURCE_FILE_MISSING,
+            }
+        try:
+            text = raw.decode("utf-8")
+            if "\0" in text:
+                text = ""
+        except UnicodeDecodeError:
+            text = ""
+        return {
+            "revision": revision,
+            "path": str(metadata["path"]),
+            "title": str(metadata["path"]).replace("\\", "/").rsplit("/", 1)[-1],
+            "current_content": text[:MAX_CONTEXT_CHARS],
+            "truncated": len(text) > MAX_CONTEXT_CHARS,
+            "context_role": "agent_output_not_user_belief",
+        }
+
+    def memory_metadata(owner: str, kind: str, object_id: str) -> dict:
+        if kind == "literature":
+            return memory_context(owner, kind, object_id)
+        resolve_memory_object(owner, kind, object_id)
+        session_id, _, artifact_id = object_id.partition(":")
+        try:
+            metadata = app.state.artifact_service.describe_source(session_id, artifact_id)
+        except ArtifactReadError as error:
+            raise PermissionError("memory_source_read_denied") from error
+        return {
+            "title": str(metadata["path"]).replace("\\", "/").rsplit("/", 1)[-1],
+            "path": str(metadata["path"]),
+            "context_unavailable": not metadata["available"],
+            "reason": None if metadata["available"] else SOURCE_FILE_MISSING,
+        }
+
+    def perception_memory_directory(project_id: str) -> Path:
+        project = content.project(project_id)
+        if project.archived_at is not None or not project.available:
+            raise ValueError("memory_project_unavailable")
+        return Path(content.resolve(project_id, MEMORY_DIRECTORY_NAME))
+
+    perception_service = WorkspaceMemory(
+        perception_store,
+        InferenceProvider(app.state.model_service),
+        context=memory_context,
+        resolve=resolve_memory_object,
+        metadata=memory_metadata,
+        global_directory=USER_MEMORY_DIR,
+        project_directory=perception_memory_directory,
+        projects=lambda: [
+            {"id": p.id, "name": p.name}
+            for p in content.projects()
+            if p.available and p.archived_at is None
+        ],
+        document_access=lambda owner: (
+            app.state.ownership_axis == OWNERSHIP_AXIS_MACHINE and owner == LOCAL_USER_ID
+        ),
+        usage_allowed=lambda _owner, scope: app.state.settings_service.memory()[scope],
+    )
+    app.state.perception = perception_service
+
+    def perception_owner(principal_id: str) -> str:
+        axis = str(getattr(app.state, OWNERSHIP_AXIS_STATE, "") or OWNERSHIP_AXIS_DEFAULT)
+        return owner_id_for(principal_id, axis)
+
+    def memory_objects(session_id: str, literature_ids) -> list[tuple[str, str]]:
+        # Artifact identity is session-owned. Library identity is explicit or active.
+        record = app.state.session_catalog.get(session_id)
+        if record is None:
+            return []
+        objects = [("literature", identifier) for identifier in literature_ids]
+        objects.extend(
+            ("artifact", obj["object_id"])
+            for obj in (
+                perception_service.for_project(project_for_session(session_id).id).store.objects(
+                    perception_owner(record.principal_id)
+                )
+                if project_for_session(session_id)
+                else []
+            )
+            if obj["kind"] == "artifact" and obj["object_id"].startswith(session_id + ":")
+        )
+        return objects
+
+    def memory_summary(session_id, project_id, question, literature_ids):
+        try:
+            record = app.state.session_catalog.get(session_id)
+            if record is None:
+                return ""
+            return perception_service.summary(
+                perception_owner(record.principal_id),
+                project_id or "",
+                question,
+                [],
+            )
+        except Exception:
+            _log.exception("memory_summary_unavailable")
+            return ""
+
+    async def prepare_memory(session_id, body, user_id, model_key):
+        record = app.state.session_catalog.get(session_id)
+        if record is None:
+            return
+        selected = list(body.get("selected_literature_ids") or [])
+        active = body.get("active_document") or {}
+        if isinstance(active, dict) and active.get("kind") == "literature":
+            selected.append(str(active.get("source_id") or active.get("literature_id") or ""))
+        selected.extend(
+            ref.source_id
+            for ref in app.state.assistant.selection(session_id).refs
+            if ref.kind is ContextRefKind.LITERATURE
+        )
+        project = project_for_session(session_id)
+        with activities.enter(ActivityDomain.MODEL):
+            try:
+                await perception_service.generate_summary(
+                    perception_owner(record.principal_id),
+                    user_id=user_id,
+                    model_key=model_key,
+                    project_id=project.id if project else "",
+                    objects=None,
+                    force=False,
+                    session_id=session_id,
+                    budget_seconds=TURN_EXTRACTION_BUDGET,
+                )
+            except Exception as error:
+                _log.warning("memory_summary_preparation_unavailable type=%s", type(error).__name__)
+
+    app.state.turn_service.bind_memory_prepare(prepare_memory)
+    app.state.session_service.bind_preparation_cancellation(
+        app.state.turn_service.cancel_memory_preparation
+    )
+
+    def validate_memory_project(owner: str, project_id: str) -> None:
+        try:
+            ref = content.project(project_id)
+        except ContentError as error:
+            raise ValueError("memory_project_unavailable") from error
+        if ref.archived_at is not None:
+            raise ValueError("memory_project_unavailable")
+
+    register_perception_routes(
+        app,
+        perception_service,
+        resolve=resolve_memory_object,
+        activities=activities,
+        validate_project=validate_memory_project,
+    )
     app.state.assistant = AssistantService(
         assistant_store,
         project_for_session=lambda session_id: (
@@ -4229,6 +4454,7 @@ def _compose_app(
             else None
         ),
         providers=context_providers,
+        memory_summary=memory_summary,
         active_document_resolvers={
             ContextRefKind.FILE: content_context,
             ContextRefKind.LITERATURE: literature_context,
@@ -4432,6 +4658,12 @@ def _compose_app(
     resource_import_router = register_resource_import_bridge(
         app, app.state.session_service, app.state.assistant_resources, activities=activities
     )
+    memory_queries = MemoryQueries(perception_service)
+
+    def memory_query_owner(session_id: str) -> str:
+        record = app.state.session_catalog.get(session_id)
+        return perception_owner(record.principal_id) if record is not None else ""
+
     resource_queries = ResourceQueries(content, resource_versions)
     literature_queries = LiteratureQueries(literature_repository)
     taxonomy_router = register_taxonomy_bridge(
@@ -4452,6 +4684,12 @@ def _compose_app(
             ("literature", "detail"): literature_queries.detail,
         },
         activities=activities,
+        owner_handlers={
+            ("perception", "search"): memory_queries.search,
+            ("perception", "detail"): memory_queries.detail,
+            ("perception", "evidence"): memory_queries.evidence,
+        },
+        owner_for_session=memory_query_owner,
     )
     browser_router = register_browser_routes(
         app, app.state.session_service, app.state.browser_host_client, activities=activities
@@ -4628,7 +4866,68 @@ def _compose_app(
         ),
         read_artifact=app.state.artifact_service.read_analysis_document,
     )
-    register_workbench_routes(app)
+
+    def prepare_workbench_artifact_edit(owner: str, project_id: str, path: str):
+        try:
+            absolute = content.resolve(project_id, path)
+            project = content.project(project_id)
+            prepared = []
+            for session_id, artifact_id in app.state.artifact_service.registered_file_changes(
+                owner, absolute
+            ):
+                session_project = project_for_session(session_id)
+                if session_project is None or session_project.id != project.id:
+                    continue
+                app.state.session_catalog.require(session_id, SessionPrincipal(owner))
+                previous, media, _editable, revision = app.state.artifact_service.read_document(
+                    session_id, artifact_id
+                )
+                locator = app.state.artifact_service.describe_document(session_id, artifact_id)
+                prepared.append((session_id, artifact_id, previous, media, revision, locator))
+        except (ContentError, ArtifactReadError, ValueError, PermissionError, LookupError):
+            return None
+        except Exception as error:
+            perception_service.capture_failures += 1
+            _log.warning(
+                "workbench_artifact_perception_prepare_failed type=%s", type(error).__name__
+            )
+            return None
+        if not prepared:
+            return None
+
+        def capture(payload: bytes) -> None:
+            for session_id, artifact_id, previous, media, revision, locator in prepared:
+                try:
+                    current, _media, _editable, current_revision = (
+                        app.state.artifact_service.read_document(session_id, artifact_id)
+                    )
+                    if current != payload:
+                        continue
+                    perception_service.capture_artifact(
+                        owner=owner,
+                        kind="artifact",
+                        object_id=f"{session_id}:{artifact_id}",
+                        project_id=project.id,
+                        action="edit",
+                        event_id=uuid.uuid4().hex,
+                        source=artifact_id,
+                        before=previous,
+                        after=payload,
+                        before_revision=revision,
+                        after_revision=current_revision,
+                        media_type=media,
+                        locator=locator,
+                        actor="user",
+                    )
+                except Exception as error:
+                    perception_service.capture_failures += 1
+                    _log.warning(
+                        "workbench_artifact_perception_unavailable type=%s", type(error).__name__
+                    )
+
+        return capture
+
+    register_workbench_routes(app, prepare_artifact_edit=prepare_workbench_artifact_edit)
     register_selection_action_routes(app)
     register_assistant_routes(app)
     register_invocation_routes(app)

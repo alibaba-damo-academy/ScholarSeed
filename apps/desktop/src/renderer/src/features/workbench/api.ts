@@ -798,7 +798,8 @@ export async function commitPdfRecords(
   source: DocumentSource,
   records: PdfRecords,
   recordRevision: string,
-  sourceRevision: string
+  sourceRevision: string,
+  projectId?: string | null
 ): Promise<PdfRecordSnapshot | 'conflict' | null> {
   const target = recordTargetFor(source)
   if (!target) return null
@@ -807,7 +808,11 @@ export async function commitPdfRecords(
       method: 'PUT',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', 'If-Match': `"${recordRevision}"` },
-      body: JSON.stringify({ records, expected_source_revision: sourceRevision }),
+      body: JSON.stringify({
+        records,
+        expected_source_revision: sourceRevision,
+        ...(projectId === undefined ? {} : { project_id: projectId ?? '' }),
+      }),
     })
     if (response.status === 412) return 'conflict'
     if (!response.ok) return null

@@ -21,7 +21,11 @@ from service.memory.domain.model import (
     string,
 )
 from service.memory.domain.utils import render_overview
-from service.memory.persistence.artifacts import DocumentDirectory, publish_document
+from service.memory.persistence.artifacts import (
+    DocumentDirectory,
+    publish_document,
+    read_published_document,
+)
 from service.memory.persistence.bindings import MEMORY_JOBS_TABLE
 from service.memory.persistence.consolidation import (
     CONSOLIDATION_DDL,
@@ -94,6 +98,10 @@ class MemoryStore(ConsolidationStore, SchemaOwner):
                 filename=filename,
                 directory=self.document_root(owner, namespace),
             )
+
+    def document_text(self, path: str) -> str:
+        """Return the published artifact, including other producers' retained text."""
+        return read_published_document(Path(path))
 
     def scoped_extraction(self, owner, namespace, checkpoint):
         with reader(self.path) as db:

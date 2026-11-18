@@ -77,7 +77,7 @@ def library_group(service, owner, project=None):
                 {
                     "name": filename,
                     "path": path,
-                    "text": text,
+                    "text": service.store.document_text(path),
                     "dimension": dimension,
                     "updatedAt": max(e["updatedAt"] for e in selected),
                     "entries": selected,

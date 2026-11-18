@@ -334,3 +334,25 @@ test('catalogue retains one session per literature across scope changes and rele
   await second.flush()
   catalogue.scope(null)
 })
+
+test('same literature keeps distinct editing sessions for project and global captures', async () => {
+  const create = (unused: () => void) => editor({}, unused)
+  const global = catalogue.noteEditor('scoped-editor-paper', create, '')
+  const project = catalogue.noteEditor('scoped-editor-paper', create, 'project-a')
+  const releaseGlobal = global.subscribe(() => {})
+  const releaseProject = project.subscribe(() => {})
+  await global.requestOpen(note())
+  await project.requestOpen(note())
+  global.setText('Global draft')
+  project.setText('Project draft')
+  assert.notEqual(global, project)
+  assert.equal(catalogue.noteEditor('scoped-editor-paper', create, ''), global)
+  assert.equal(
+    catalogue.noteEditorSnapshot('scoped-editor-paper', 'project-a')?.draft?.text,
+    'Project draft'
+  )
+  assert.equal(catalogue.noteEditorSnapshot('scoped-editor-paper', '')?.draft?.text, 'Global draft')
+  releaseGlobal()
+  releaseProject()
+  await Promise.all([global.flush(), project.flush()])
+})

@@ -13,6 +13,8 @@ ETag 缓存都是 Viewer 的性能需求, 资料库不关心)。
 
 from __future__ import annotations
 
+import uuid
+from collections.abc import Callable
 from dataclasses import asdict, replace
 from hashlib import sha256
 from pathlib import PurePosixPath
@@ -28,8 +30,10 @@ from service.content.domain.model import (
 )
 from service.content.service.port import MAX_BYTES, ContentService
 from service.content.service.spreadsheet import processor_for
+from service.identity.utils import request_owner_id
 from service.platform.citations import PDF_INDEX_STATE, CitationDocument, PdfIndexPort
 from service.platform.ranges import parse_byte_range
+from service.platform.records import RecordOwner
 from service.platform.resources import ResourceAdmissionPolicy, ResourceManagedCopyPort
 from service.platform.workbench import (
     REFERENCE_DOCUMENT_MAX_BYTES,
@@ -170,7 +174,11 @@ def _fail(error: ContentError | ResourceVersionError) -> HTTPException:
     return HTTPException(status_code=ERROR_STATUS.get(error.code, 400), detail=error.code)
 
 
-def register_workbench_routes(app: FastAPI) -> None:
+def register_workbench_routes(
+    app: FastAPI,
+    *,
+    prepare_artifact_edit: Callable[[str, str, str], Callable[[bytes], None] | None] | None = None,
+) -> None:
     """把 Workbench 路由挂到应用上。"""
     register_comment_routes(app)
 
@@ -401,6 +409,11 @@ def register_workbench_routes(app: FastAPI) -> None:
                 UTF8_ENCODING
             )
             idempotency_key = "sha256:" + sha256(basis).hexdigest()
+        capture_edit = (
+            prepare_artifact_edit(request_owner_id(request), project_id, path)
+            if prepare_artifact_edit
+            else None
+        )
         try:
             receipt = _versions(request).commit_working(
                 project_id,
@@ -412,6 +425,8 @@ def register_workbench_routes(app: FastAPI) -> None:
             )
         except (ContentError, ResourceVersionError) as exc:
             raise _fail(exc) from exc
+        if capture_edit is not None:
+            capture_edit(payload)
         return Response(
             status_code=NO_CONTENT_STATUS,
             headers={"ETag": _etag(receipt.revision)},
@@ -557,7 +572,20 @@ def register_workbench_routes(app: FastAPI) -> None:
             or not isinstance(body.get("expected_source_revision"), str)
         ):
             raise HTTPException(status_code=422, detail="invalid_annotations")
+        perception_project = body.get("project_id", project or "")
+        if not isinstance(perception_project, str):
+            raise HTTPException(422, "invalid_perception_project")
+        if perception_project:
+            try:
+                ref = _content(request).project(perception_project)
+            except ContentError as exc:
+                raise _fail(exc) from exc
+            if ref.archived_at is not None:
+                raise HTTPException(404, "unknown_project")
+        if project and perception_project != project:
+            raise HTTPException(409, "perception_project_mismatch")
         try:
+            previous = _records(request).snapshot_asset(project or "", asset_id)
             snapshot = _records(request).commit_asset(
                 project or "",
                 asset_id,
@@ -567,6 +595,17 @@ def register_workbench_routes(app: FastAPI) -> None:
             )
         except ContentError as exc:
             raise _fail(exc) from exc
+        if snapshot.record_target.owner is RecordOwner.LITERATURE_ATTACHMENT:
+            if sink := getattr(request.app.state, "perception", None):
+                sink.capture_records(
+                    owner=request_owner_id(request),
+                    object_id=snapshot.record_target.scope_id,
+                    project_id=perception_project,
+                    source=snapshot.record_target.subject_id,
+                    before=previous.records,
+                    after=snapshot.records,
+                    event_id=uuid.uuid4().hex,
+                )
         return snapshot.response()
 
 
