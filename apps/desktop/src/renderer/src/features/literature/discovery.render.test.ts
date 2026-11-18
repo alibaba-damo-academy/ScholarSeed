@@ -62,7 +62,8 @@ test('discovery reader keeps citations in supporting lists and discussion in the
             <Reader paper={{...paper, metadata: {...paper.metadata, abstract: hasAbstract ? 'Original abstract fixture, unchanged across interface languages.' : ''}}}
               onLibrary={() => setLibrary(true)} onFulltext={() => setLibrary(true)}
               joined={joined} continueError={continueError}
-              admission={(_, iconOnly) => <button>{iconOnly ? 'Add paper' : 'Save metadata'}</button>} admissionReference={() => null}
+              admission={(_, iconOnly) => <button>{iconOnly ? 'Add paper' : 'Save metadata'}</button>}
+              admissionReference={(_, iconOnly) => <button>{iconOnly ? 'Add reference' : 'Reference metadata'}</button>}
               copyAction={() => <button>Copy original link</button>}
               onBack={() => {}} onOriginal={() => {}}
               onDiscuss={() => setDiscussion(true)} scroll={0} onScroll={() => {}} />
@@ -221,6 +222,18 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     await expect(page.locator('aside')).toHaveCount(0)
     await expect(page.locator('article > header [aria-label^="引用"]')).toHaveCount(0)
     await expect(page.getByLabel('引用 3250 次').first()).toBeVisible()
+    await expect(
+      page
+        .getByTestId('discovery-reading')
+        .locator('ol')
+        .first()
+        .locator('li')
+        .first()
+        .getByRole('button', { name: 'Add reference', exact: true })
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Reference metadata', exact: true })).toHaveCount(
+      0
+    )
     await expect(page.getByLabel('引用 18 次')).toBeVisible()
     await expect(page.getByRole('heading', { name: /^相似论文\s*4$/ })).toBeVisible()
     await expect(page.getByRole('article').getByRole('button', { name: '与书深对话' })).toHaveCount(
