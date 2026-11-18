@@ -578,7 +578,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
       'SelectValue',
     ],
     intents: ['下拉选择', '选择器', '枚举取值', 'select', 'dropdown select', '选项'],
-    use: '表单内的单值选择；option/optgroup 子项使用原生 select，SelectTrigger/SelectContent/SelectItem 组合使用自有列表浮层；size=standard 对应设计表单36px，两种组合均支持',
+    use: '表单内的单值选择；option/optgroup 子项使用原生 select，SelectTrigger/SelectContent/SelectItem 组合使用自有列表浮层；SelectContent sizing=content 按内容定宽并保持视口边界；size=standard 对应设计表单36px，两种组合均支持',
     replaces: ['select'],
     avoid:
       '需要搜索/大量候选用 Command; 操作菜单用 DropdownMenu; 不要在 feature 里直接写 `<select>`；两种组合的事件契约须分别读取 SelectProps 与实现',
