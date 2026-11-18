@@ -442,6 +442,7 @@
   --vds-composer-reference-picker-max-height: calc(min(420px, 70vh) - var(--vds-space-2));
   --vds-composer-selection-max-height: min(420px, 70vh);
   --vds-composer-selection-width: 268px;
+  --vds-composer-template-field-height: 26px;
   --vds-schedule-composer-min-height: 160px;
   --vds-composer-hint-padding-bottom: 10px;
   --vds-reference-picker-max-height: calc(min(420px, 70vh) - var(--vds-space-2));
