@@ -67,7 +67,7 @@ function Highlight({ text, keyword }: { text: string; keyword: string }): React.
     parts.push(
       <mark
         key={range.start}
-        className="vds-search-mark bg-transparent text-[var(--vds-brand-text-primary)]"
+        className="vds-search-mark bg-transparent text-[var(--vds-text-highlight)]"
       >
         {text.slice(range.start, range.end)}
       </mark>
