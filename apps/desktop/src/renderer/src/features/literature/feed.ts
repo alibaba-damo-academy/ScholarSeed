@@ -23,7 +23,7 @@ export const DiscoveryFeedContext = createContext<DiscoveryFeed>({
 
 export const HOT_DISCOVERY_PERIODS = ['week', 'month'] as const
 export const PERSONAL_FEED_BATCH_SIZE = 3
-export const INTEREST_TEXT_LIMIT = 80
+export const INTEREST_TEXT_LIMIT = 10
 
 export function createInterest(
   value: string,

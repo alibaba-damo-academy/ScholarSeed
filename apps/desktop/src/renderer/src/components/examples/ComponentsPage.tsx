@@ -5098,7 +5098,7 @@ export function ComponentsPage({
                       <PopoverTrigger asChild>
                         <Button variant="outline">{t('interaction.open')}</Button>
                       </PopoverTrigger>
-                      <PopoverContent className="w-80 text-left">
+                      <PopoverContent arrow className="w-80 text-left">
                         <div className="grid gap-[var(--vds-space-4)]">
                           <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-none [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[var(--vds-text-secondary)]">
                             <h4>{t('interaction.dimensions')}</h4>
