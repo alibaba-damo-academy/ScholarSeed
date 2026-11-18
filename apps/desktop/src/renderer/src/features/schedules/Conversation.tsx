@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { AlarmClock, Timer } from 'lucide-react'
+import { Pencil, Timer } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   Alert,
@@ -99,31 +99,19 @@ function useConversation() {
   }
 }
 
-export function ScheduleConversationIcon({
+export function ScheduleOverviewAnchor({
   children,
-  overview = false,
   requestOverviewOpen,
 }: {
   children?: React.ReactNode
-  overview?: boolean
   requestOverviewOpen?: (sessionId: string) => void
 }): React.JSX.Element {
   const { result, sessionId } = useConversation()
-  const { t } = useTranslation('schedules')
   const resolved = Boolean(result)
   useEffect(() => {
     if (resolved && sessionId) requestOverviewOpen?.(sessionId)
   }, [resolved, sessionId, requestOverviewOpen])
-  return result && !overview ? (
-    <AlarmClock
-      role="img"
-      aria-label={t('title')}
-      data-testid="schedule-conversation-icon"
-      className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-text-secondary)]"
-    />
-  ) : (
-    <>{children}</>
-  )
+  return <>{children}</>
 }
 
 export function ScheduleArchiveNotice({
@@ -150,11 +138,16 @@ export function ScheduleConversationTitle({
     <>
       <Button
         variant="ghost"
-        className="!min-w-0 !px-0 !font-[var(--vds-fw-medium)] [-webkit-app-region:no-drag]"
+        className="group/schedule-title !min-w-0 !px-[var(--vds-space-2)] !font-[var(--vds-fw-medium)] [-webkit-app-region:no-drag]"
         aria-label={t('editTaskTitle', { name: task.name })}
         onClick={() => setEditing(true)}
       >
         <span className="truncate">{task.name}</span>
+        <Pencil
+          aria-hidden="true"
+          data-testid="schedule-title-edit-icon"
+          className="size-[var(--vds-icon-7)] shrink-0 text-[var(--vds-icon-outline-default)] opacity-0 group-hover/schedule-title:opacity-[var(--vds-opacity-full)] group-focus-visible/schedule-title:opacity-[var(--vds-opacity-full)]"
+        />
       </Button>
       {editing && (
         <Editor
@@ -262,7 +255,7 @@ export function ScheduleOverview(): React.JSX.Element | null {
               </div>
               <div
                 data-testid="schedule-overview-details"
-                className="grid min-w-0 grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] group-hover/schedule-card:grid-rows-[1fr] group-hover/schedule-card:opacity-100 group-focus-within/schedule-card:grid-rows-[1fr] group-focus-within/schedule-card:opacity-100 group-data-[menu-open=true]/schedule-card:grid-rows-[1fr] group-data-[menu-open=true]/schedule-card:opacity-100 motion-reduce:transition-none"
+                className="grid min-w-0 grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] group-hover/schedule-card:grid-rows-[1fr] group-hover/schedule-card:opacity-[var(--vds-opacity-full)] group-focus-within/schedule-card:grid-rows-[1fr] group-focus-within/schedule-card:opacity-[var(--vds-opacity-full)] group-data-[menu-open=true]/schedule-card:grid-rows-[1fr] group-data-[menu-open=true]/schedule-card:opacity-[var(--vds-opacity-full)] motion-reduce:transition-none"
               >
                 <div className="min-h-0 overflow-hidden">
                   <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-[var(--vds-space-2)] pt-[var(--vds-space-2)]">
@@ -351,7 +344,7 @@ export function ScheduleOverview(): React.JSX.Element | null {
           if (!pending.current) setDeleting(open)
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent tone="danger">
           <AlertDialogHeader>
             <AlertDialogTitle>{t('deleteTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{t('deleteDescription')}</AlertDialogDescription>
@@ -360,6 +353,7 @@ export function ScheduleOverview(): React.JSX.Element | null {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>{t('cancel')}</AlertDialogCancel>
             <AlertDialogAction
+              variant="danger"
               disabled={busy || running}
               onClick={async (event) => {
                 event.preventDefault()

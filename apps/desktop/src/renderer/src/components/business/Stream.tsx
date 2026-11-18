@@ -41,6 +41,7 @@ import { deliveryLabel } from '../../delivery'
 import {
   authenticationRecoveryAction,
   formatTurnFailure,
+  presentRuntimeFailures,
   isRecoverableTurnFailure,
 } from '../../failures'
 import { feedback, renderFeedback } from '../../contracts/feedback'
@@ -633,10 +634,12 @@ export function Stream({
     state.turnLaunch !== null || hasQueuedMessageAwaitingRuntime(thread.queuedMessages ?? [])
   const cardArtifacts = useCardArtifacts(conv)
   const artifactCardTypes = useArtifactCardTypes()
-  const presented = transcriptPresentationItems(currentConv).filter(
-    (item) =>
-      (thread.readOnly || !isDockedInstallation(item)) &&
-      (item.kind !== 'artifact' || !cardArtifacts.has(item.artifact.artifact_id))
+  const presented = presentRuntimeFailures(
+    transcriptPresentationItems(currentConv).filter(
+      (item) =>
+        (thread.readOnly || !isDockedInstallation(item)) &&
+        (item.kind !== 'artifact' || !cardArtifacts.has(item.artifact.artifact_id))
+    )
   )
   const activeTurnId = Object.entries(thread.turnOutcomes ?? {})
     .filter(([, outcome]) => outcome === 'running')
@@ -1398,7 +1401,7 @@ export function Stream({
         }}
         className={cx(
           '[&::highlight(conversation-find-match)]:text-[var(--vds-text-highlight)] [&::highlight(conversation-find-active)]:text-[var(--vds-text-highlight)] [&::highlight(conversation-find-active)]:underline',
-          'conversation-stream [--vds-card-radius:var(--vds-radius-6)] [container-name:conversation-stream] [container-type:inline-size] [scrollbar-gutter:stable_both-edges] [overflow-anchor:none] [&::-webkit-scrollbar]:w-[var(--vds-conversation-scrollbar-width)] [&_.vds-card]:!shadow-none',
+          'conversation-stream [--vds-card-radius:var(--vds-radius-6)] [container-name:conversation-stream] [container-type:inline-size] [scrollbar-gutter:stable_both-edges] [overflow-anchor:none] [&::-webkit-scrollbar]:w-[var(--vds-conversation-scrollbar-width)] [&_.vds-card:not([data-artifact-receipt])]:!shadow-none',
           home ? 'pt-0' : 'pt-[var(--vds-space-4)]',
           scrollOverlap &&
             '[mask-image:linear-gradient(to_bottom,black_calc(100%_-_2*var(--vds-space-8)),transparent)]',
