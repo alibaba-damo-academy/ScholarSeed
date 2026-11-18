@@ -36,6 +36,7 @@ interface FrameMessage {
 }
 interface CheckElement {
   getBoundingClientRect(): { x: number; width: number; height: number }
+  checkVisibility(options: { opacityProperty: boolean; visibilityProperty: boolean }): boolean
 }
 interface CheckFrame {
   sandbox: { add(value: string): void }
@@ -116,7 +117,13 @@ function checkAlignment(checks: Alignment[]) {
     const centers = selectors.flatMap((selector) =>
       [...document.querySelectorAll(selector)].map((element) => {
         const box = element.getBoundingClientRect()
-        return { x: box.x + box.width / 2, visible: box.width > 0 && box.height > 0 }
+        return {
+          x: box.x + box.width / 2,
+          visible:
+            box.width > 0 &&
+            box.height > 0 &&
+            element.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+        }
       })
     )
     const complete =
@@ -240,7 +247,8 @@ export async function runComponentCheck(directory: string): Promise<boolean> {
     const readiness = `(() => {
       const root = document.getElementById('root');
       return Array.from(root.querySelectorAll(${JSON.stringify(readySelector)}))
-        .some(element => element.getClientRects().length && element.checkVisibility());
+        .some(element => element.getClientRects().length &&
+          element.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
     })()`
     const deadline = Date.now() + TIMEOUT_MS
     while (!(await frame.executeJavaScript(readiness, false))) {

@@ -20,7 +20,7 @@ Pack and inspect one candidate. Retain its digest and use the same ZIP for previ
 
 ### Background rendering
 
-[简体中文](background_zh.md)
+[Simplified Chinese](background_zh.md)
 
 For a private executable display component, save a verification request under the task work directory. Use the exact candidate archive, the descriptor's component ID, and representative business data. Set `readySelector` to a visible element that appears once the sample result is ready. Pass CSS selectors for any critical horizontal alignment that can be measured in the rendered DOM. Each selector must match a visible element. The check compares the horizontal centers of all matches in CSS pixels.
 
