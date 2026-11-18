@@ -35,6 +35,7 @@ interface FrameMessage {
   data: { channel?: string; lease?: string; requestId?: string; phase?: string } | null
 }
 interface CheckElement {
+  readonly localName: string
   getBoundingClientRect(): { x: number; width: number; height: number }
   checkVisibility(options: { opacityProperty: boolean; visibilityProperty: boolean }): boolean
 }
@@ -46,6 +47,11 @@ interface CheckFrame {
 declare const window: {
   addEventListener(type: 'message', listener: (event: FrameMessage) => void): void
   removeEventListener(type: 'message', listener: (event: FrameMessage) => void): void
+  getComputedStyle(element: CheckElement): {
+    stroke: string
+    strokeWidth: string
+    strokeOpacity: string
+  }
 }
 declare const document: {
   createElement(tag: 'iframe'): CheckFrame
@@ -117,12 +123,19 @@ function checkAlignment(checks: Alignment[]) {
     const centers = selectors.flatMap((selector) =>
       [...document.querySelectorAll(selector)].map((element) => {
         const box = element.getBoundingClientRect()
+        // SVG line bounds contain the path geometry, excluding the painted stroke.
+        let hasArea = box.width > 0 && box.height > 0
+        if (!hasArea && element.localName === 'line' && (box.width > 0 || box.height > 0)) {
+          const { stroke, strokeWidth, strokeOpacity } = window.getComputedStyle(element)
+          hasArea =
+            stroke !== 'none' &&
+            Number.parseFloat(strokeWidth) > 0 &&
+            Number.parseFloat(strokeOpacity) > 0
+        }
         return {
           x: box.x + box.width / 2,
           visible:
-            box.width > 0 &&
-            box.height > 0 &&
-            element.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+            hasArea && element.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
         }
       })
     )
