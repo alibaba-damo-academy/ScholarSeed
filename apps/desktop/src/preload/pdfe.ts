@@ -44,6 +44,8 @@ if (process.isMainFrame) {
           readIterations: () => ipcRenderer.invoke(PDFE_CHANNEL.iterations),
         }
       : {
+          captureFeedbackScreenshot: () =>
+            ipcRenderer.invoke(PDFE_CHANNEL.captureFeedbackScreenshot),
           copyComponent: (text) => ipcRenderer.invoke(PDFE_CHANNEL.copyComponent, text),
           copyScreenshot: (id, bytes) => ipcRenderer.invoke(PDFE_CHANNEL.copyScreenshot, id, bytes),
           closeScreenshot: (id) => ipcRenderer.invoke(PDFE_CHANNEL.closeScreenshot, id),

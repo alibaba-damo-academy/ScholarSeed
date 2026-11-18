@@ -339,7 +339,7 @@ Production modules/search logic, compatibility state, and domain validation rema
 The error demo uses a preview fault child component to trigger the real ErrorBoundary, with a controlled remount outside it as the recovery entry; it does not copy the error page or modify the product Store. The presence of these surfaces does not prove real login or native window lifecycle behavior.
 
 Feedback-failure regression found that dynamically disabling a control in the shared modal lost focus. The fix is in the UI focus scope, which observes DOM changes in the topmost visible modal and restores valid focus; it adds no preview-specific exception and does not patch focus in tests.
-Retry after real feedback errors and rate limits, input preservation, and Esc closing have all been consumer-verified. Real external feedback submission is not authorized, so a simulated success receipt cannot count as product-submission acceptance.
+Retry after simulated feedback errors and rate limits, input preservation, and Esc closing have been consumer-verified. The shared feedback form and operation recorder capture the active PDFE product view through a product-only native bridge. In direct submission mode, PDFE can send the user's description, images, and recording report after confirmation. Desktop diagnostic logs and conversation traces are unavailable in this mode. A simulated receipt is not evidence of external submission.
 
 <a id="示例工程与文件存储"></a>
 ### Example Project and File Storage
