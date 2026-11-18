@@ -334,6 +334,11 @@ test(
               }
             }
           }
+          await render(table + '\n\n[[S1]]', false, true, true)
+          await expect(section.locator('td').getByRole('button')).toHaveCount(1)
+          await expect(
+            section.getByRole('button', { name: '查看引用：[1]', exact: true })
+          ).toHaveCount(1)
           for (const tail of ['| Setup', table, table + '\n']) {
             await render(lead + '\n\n' + tail)
             await expect(section.locator('table')).toHaveCount(0)

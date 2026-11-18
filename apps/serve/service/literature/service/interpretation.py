@@ -586,6 +586,12 @@ def project_items(
                     # Segment-wide sources must not become extra table cells or rows.
                     if streaming:
                         text = map_reading_prose(text, lambda part: INCOMPLETE_MARKER.sub("", part))
+                    cell_sources = set(MARKER.findall(text))
+                    markers = "".join(
+                        f"[[{identity}]]"
+                        for identity in dict.fromkeys(accepted)
+                        if identity not in cell_sources
+                    )
                     text += "\n\n" + markers if markers else ""
                     if streaming and not markers:
                         text += segment["text"][len(segment["text"].rstrip()) :]
