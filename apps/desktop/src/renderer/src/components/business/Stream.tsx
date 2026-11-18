@@ -566,6 +566,11 @@ function canForkFromUserMessage(thread: Thread, launching: boolean): boolean {
   )
 }
 
+interface MessageEditing {
+  activeId: string | null
+  setActive: (itemId: string, editing: boolean) => void
+}
+
 export function Stream({
   home = false,
   onOpenDelivery,
@@ -643,6 +648,21 @@ export function Stream({
         : null,
     [thread, state.turnLaunch]
   )
+  const [editedMessage, setEditedMessage] = useState<{ threadId: string; itemId: string } | null>(
+    null
+  )
+  useEffect(() => {
+    setEditedMessage((current) => (current?.threadId === thread.id ? current : null))
+  }, [thread.id])
+  const messageEditing: MessageEditing = {
+    activeId: editedMessage?.threadId === thread.id ? editedMessage.itemId : null,
+    setActive: (itemId, editing) =>
+      setEditedMessage((current) => {
+        if (editing)
+          return current?.threadId === thread.id ? current : { threadId: thread.id, itemId }
+        return current?.threadId === thread.id && current.itemId === itemId ? null : current
+      }),
+  }
   const rows = activityRows(presented, thread.turnOutcomes, postDeliveryCardTypes)
   const navigationTurns = conversationTurns(
     presented.map((item) =>
@@ -1535,6 +1555,7 @@ export function Stream({
                     >
                       <Item
                         item={row.item}
+                        messageEditing={messageEditing}
                         messageForkAnchor={
                           row.item.kind === 'user' && row.item.itemId
                             ? messageForkAnchors?.get(row.item.itemId)
@@ -1969,6 +1990,7 @@ function Empty({ home = false }: { home?: boolean }): React.JSX.Element {
 
 function Item({
   item,
+  messageEditing,
   messageForkAnchor,
   skillNames,
   awaitingConfirmation,
@@ -1983,6 +2005,7 @@ function Item({
   onOpenDelivery,
 }: {
   item: ConvItem
+  messageEditing: MessageEditing
   messageForkAnchor?: string
   skillNames: SkillNames
   awaitingConfirmation: boolean
@@ -2012,6 +2035,7 @@ function Item({
         <UserBubble
           key={activeThread(state).sessionId}
           item={item}
+          messageEditing={messageEditing}
           forkAnchor={messageForkAnchor}
           skillNames={skillNames}
           running={running}
@@ -6518,6 +6542,7 @@ function Reentry({ item }: { item: Extract<ConvItem, { kind: 'reentry' }> }): Re
 
 function UserBubble({
   item,
+  messageEditing,
   forkAnchor,
   skillNames,
   running,
@@ -6525,6 +6550,7 @@ function UserBubble({
   sentAt,
 }: {
   item: Extract<ConvItem, { kind: 'user' }>
+  messageEditing: MessageEditing
   forkAnchor?: string
   skillNames: SkillNames
   running: boolean
@@ -6535,7 +6561,10 @@ function UserBubble({
   const { t: assistantText } = useTranslation('assistant')
   const { t: conversationText } = useTranslation('conversation')
   const reviseMessage = useContext(MessageRevisionContext)
-  const [editing, setEditing] = useState(false)
+  const editing = messageEditing.activeId === item.itemId
+  const setEditing = (next: boolean): void => {
+    if (item.itemId) messageEditing.setActive(item.itemId, next)
+  }
   const displayText = item.displayMessage
     ? renderFeedback(localization, item.displayMessage)
     : item.text
@@ -7097,6 +7126,7 @@ function UserBubble({
                     label={editLabel}
                     icon={<Pencil size={14} />}
                     data-testid={reviseMessage ? undefined : 'message-edit-fork'}
+                    disabled={messageEditing.activeId !== null}
                     onClick={() => setEditing(true)}
                   />
                 </Tooltip>
