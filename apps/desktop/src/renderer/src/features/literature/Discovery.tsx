@@ -395,6 +395,12 @@ export function Discovery(): React.JSX.Element {
           fulltextError={fulltextError?.id === paper.id ? fulltextError.message : null}
           admission={admission}
           copyAction={copyAction}
+          feedback={
+            <>
+              {paperActions(paper)}
+              {hideAction(paper)}
+            </>
+          }
           admissionReference={admissionMetadata}
           scroll={discovery.scroll}
           onScroll={(scroll) => catalogue.discovery({ scroll })}
@@ -620,11 +626,11 @@ export function Discovery(): React.JSX.Element {
                     <div
                       aria-hidden="true"
                       data-testid="discovery-card-hover-mask"
-                      className="pointer-events-none absolute inset-0 z-[var(--vds-z-local-raised)] bg-[var(--vds-bg-white-hover-transparent)] opacity-0 group-hover/discovery-card:opacity-100"
+                      className="pointer-events-none absolute inset-0 z-[var(--vds-z-local-raised)] bg-[var(--vds-bg-white-hover-transparent)] opacity-0 group-hover/discovery-card:opacity-[var(--vds-opacity-full)]"
                     />
                     <div
                       data-testid="discovery-card-actions"
-                      className="pointer-events-none absolute right-[var(--vds-space-4)] top-[var(--vds-space-3)] z-[var(--vds-z-local-control)] flex gap-[var(--vds-space-1)] opacity-0 group-hover/discovery-card:pointer-events-auto group-hover/discovery-card:opacity-100 group-has-[:focus-visible]/discovery-card:pointer-events-auto group-has-[:focus-visible]/discovery-card:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-100"
+                      className="pointer-events-none absolute right-[var(--vds-space-4)] top-[var(--vds-space-3)] z-[var(--vds-z-local-control)] flex gap-[var(--vds-space-1)] opacity-0 group-hover/discovery-card:pointer-events-auto group-hover/discovery-card:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/discovery-card:pointer-events-auto group-has-[:focus-visible]/discovery-card:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)]"
                     >
                       {copyAction(item)}
                       {admissionMetadata(item.metadata, true)}

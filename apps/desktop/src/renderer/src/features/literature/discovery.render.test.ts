@@ -98,6 +98,13 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     await page.addScriptTag({ content: bundle.outputFiles[0].text })
     await expect(page.getByRole('link', { name: 'arXiv：2611.09061' })).toBeVisible()
     await expect(page.getByRole('button', { name: '书深解读', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('tab', { name: '核心概览', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    await expect(page.getByTestId('discovery-paper-summary')).toBeVisible()
+    await expect(page.getByTestId('discovery-original-abstract')).not.toBeVisible()
+    await page.getByRole('tab', { name: '摘要原文', exact: true }).click()
     const guide = page.getByTestId('discovery-reading-guide')
     await expect(guide.getByRole('list')).toHaveCount(0)
     await expect(guide.getByRole('button')).toHaveCount(3)
@@ -162,43 +169,50 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     await page.getByRole('menuitem', { name: '全部', exact: true }).click()
     await expect(page.getByTestId('selected-subject')).toHaveText('all')
     await expect(subjectsTrigger).toHaveText('全部')
-    await expect(page.getByRole('tab')).toHaveCount(0)
+    await expect(page.getByRole('tab')).toHaveCount(2)
     const summary = page.getByTestId('discovery-paper-summary')
     const abstract = page.getByTestId('discovery-original-abstract')
-    await expect(summary.getByRole('heading', { name: '论文总结' })).toBeVisible()
+    await page.getByRole('tab', { name: '核心概览', exact: true }).click()
+    await expect(summary).toBeVisible()
     await expect(summary).toContainText('发现推理能力并不会普遍带来更好的创作')
+    await expect(abstract).not.toBeVisible()
+    await page.getByRole('tab', { name: '摘要原文', exact: true }).click()
     await expect(abstract).toContainText(
       'Original abstract fixture, unchanged across interface languages.'
     )
     await expect(abstract.locator(':scope > p')).toHaveAttribute('lang', 'en')
-    assert.ok(
-      await summary.evaluate(
-        (node) =>
-          node.nextElementSibling?.getAttribute('data-testid') === 'discovery-original-abstract'
-      )
-    )
+    const interpretation = page.getByTestId('discovery-interpretation')
+    await expect(interpretation.getByRole('heading', { name: '书深解读' })).toBeVisible()
+    const background = page.getByTestId('discovery-interpretation-background')
+    await background.getByRole('button', { name: '背景与动机', exact: true }).click()
+    await expect(background.locator('p')).not.toBeVisible()
+    await background.getByRole('button', { name: '背景与动机', exact: true }).click()
+    await expect(background.locator('p')).toBeVisible()
     await expect(page.locator('aside')).toHaveCount(0)
     await expect(page.locator('article > header [aria-label^="引用"]')).toHaveCount(0)
     await expect(page.getByLabel('引用 3250 次').first()).toBeVisible()
     await expect(page.getByLabel('引用 18 次')).toBeVisible()
-    await expect(page.getByRole('heading', { name: /^相关推荐\s*4$/ })).toBeVisible()
-    await expect(
-      page.getByTestId('discovery-reading').getByRole('button', { name: '与书深对话' })
-    ).toHaveCount(0)
-    await page.getByRole('button', { name: /^相关推荐\s*4$/ }).click()
+    await expect(page.getByRole('heading', { name: /^相似论文\s*4$/ })).toBeVisible()
+    await expect(page.getByRole('article').getByRole('button', { name: '与书深对话' })).toHaveCount(
+      0
+    )
+    await page.getByRole('button', { name: /^相似论文\s*4$/ }).click()
     await expect(page.getByLabel('引用 18 次')).not.toBeVisible()
     await page.getByRole('button', { name: '与书深对话', exact: true }).click()
     await expect(page.getByText('Discussion requested')).toBeVisible()
     await page.getByRole('button', { name: 'English', exact: true }).click()
     await expect(page.getByRole('link', { name: 'arXiv:2611.09061' })).toBeVisible()
-    await expect(page.getByRole('tab')).toHaveCount(0)
-    await expect(summary.getByRole('heading', { name: 'Paper summary' })).toBeVisible()
+    await expect(page.getByRole('tab')).toHaveCount(2)
+    await expect(page.getByRole('tab', { name: 'Original abstract', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
     await expect(abstract).toContainText(
       'Original abstract fixture, unchanged across interface languages.'
     )
     await page.getByRole('button', { name: 'Missing abstract' }).click()
     await expect(abstract).toContainText(TRANSLATIONS.en.discovery.prototype.abstractUnavailable)
-    await expect(page.getByRole('heading', { name: /^Related recommendations\s*4$/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^Similar papers\s*4$/ })).toBeVisible()
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

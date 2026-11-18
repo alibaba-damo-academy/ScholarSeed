@@ -1,5 +1,16 @@
 {
   "discovery": {
+    "reader": {
+      "feedback": "本论文的推荐是否满意？",
+      "summaryTabs": "论文概览",
+      "coreOverview": "核心概览",
+      "originalAbstract": "摘要原文",
+      "background": "背景与动机",
+      "method": "方法与创新机制",
+      "findings": "核心发现",
+      "limitations": "局限与展望",
+      "similar": "相似论文"
+    },
     "subjects": {
       "choose": "筛选",
       "title": "学科",
