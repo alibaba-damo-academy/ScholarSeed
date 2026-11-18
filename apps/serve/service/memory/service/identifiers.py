@@ -55,6 +55,11 @@ class RequestIdentifiers:
                 work["title_support_ids"] = [
                     self._alias(ref, "O") for ref in work["title_support_ids"]
                 ]
+            if "record_update_times" in self.payload:
+                self.payload["record_update_times"] = {
+                    self._alias(ref, "O"): timestamp
+                    for ref, timestamp in self.payload["record_update_times"].items()
+                }
         self._schema(self.schema)
 
     def _alias(self, identifier: str, prefix: str) -> str:

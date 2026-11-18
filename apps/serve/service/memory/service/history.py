@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections import Counter
+from datetime import UTC, datetime
+from math import isfinite
 from typing import Any
 
 from service.memory.domain.model import fingerprint
@@ -16,6 +18,18 @@ def conversation_snapshot(session_id: str, history: dict[str, Any], activity: li
     if history.get("recovery_pending") or history.get("recovery_blocked"):
         raise ValueError("memory_session_busy")
     outcomes = {str(row["turn_id"]): row.get("outcome") for row in activity}
+    events = history.get("activity_events")
+    events = events if isinstance(events, list) else []
+    assistant_times = {}
+    for event in events:
+        if event.get("type") != "message_delta" or not (event.get("data") or {}).get("delta"):
+            continue
+        if event.get("session_id", session_id) != session_id:
+            continue
+        turn, item, timestamp = event.get("turn_id"), event.get("item_id"), event.get("ts")
+        if turn and item and type(timestamp) in (int, float) and isfinite(timestamp):
+            key = (str(turn), str(item))
+            assistant_times[key] = max(timestamp, assistant_times.get(key, timestamp))
     messages = []
     visible_rows = []
     occurrences: Counter = Counter()
@@ -47,22 +61,25 @@ def conversation_snapshot(session_id: str, history: dict[str, Any], activity: li
             continue
         seen.add(message_id)
         visible_rows.append(row)
+        source_time = row.get("time") or None
+        if role == "assistant" and source_time is None:
+            timestamp = assistant_times.get((turn, item))
+            if timestamp is not None:
+                # Date the actual message's last text chunk, not the turn or memory job.
+                source_time = datetime.fromtimestamp(timestamp, UTC).isoformat()
         messages.append(
             {
                 "id": message_id,
                 "origin_id": message_id,
                 "role": role,
                 "text": text,
-                "time": row.get("time") or None,
+                "time": source_time,
             }
         )
     if not messages:
         raise ValueError("memory_history_empty")
-    events = history.get("activity_events")
     insertions: dict[int, list[dict]] = {}
-    for position, message in clarification_messages(
-        session_id, events if isinstance(events, list) else [], visible_rows
-    ):
+    for position, message in clarification_messages(session_id, events, visible_rows):
         insertions.setdefault(position, []).append(message)
     combined = []
     for position, message in enumerate(messages):

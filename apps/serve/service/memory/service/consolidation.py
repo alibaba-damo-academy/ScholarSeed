@@ -630,10 +630,12 @@ class ConsolidatedMemoryService(MemoryService):
             if existing_overview is None:
                 self.store.save_overview(owner, namespace, revision, [])
             return self.snapshot(owner, namespace, revision)
+        update_times = self.store.consolidated_update_times(owner, namespace, revision)
         generation_key = fingerprint(
             {
                 "policy": self.overview_policy_hash,
                 "entries": sorted(entries, key=lambda item: item["id"]),
+                "record_update_times": update_times,
             }
         )
         if existing_overview is not None and self.store.overview_generated(
@@ -680,6 +682,7 @@ class ConsolidatedMemoryService(MemoryService):
             schema = overview.schema(revision, refs)
             payload = {
                 "store_revision": str(revision),
+                "record_update_times": {rid: update_times[rid] for rid in refs},
                 "display_target_characters": min(
                     self.config.overview_target, self.config.overview_budget
                 ),
