@@ -152,6 +152,7 @@ export function Editor({
               </Label>
               <Input
                 autoFocus
+                className="[font-weight:var(--vds-fw-regular)]"
                 id={`${id}-name`}
                 aria-label={t('name')}
                 placeholder={t('namePlaceholder')}
@@ -164,7 +165,7 @@ export function Editor({
             </div>
             <div className="grid gap-[var(--vds-space-2)]">
               <Label required>{t('plan')}</Label>
-              <div className="flex flex-wrap gap-[var(--vds-space-3)]">
+              <div className="flex flex-wrap gap-[var(--vds-space-2)]">
                 <Select
                   value={value.frequency}
                   onValueChange={(frequency) =>
@@ -219,7 +220,7 @@ export function Editor({
               </div>
               {value.frequency === 'weekly' && (
                 <div
-                  className="flex flex-wrap gap-[var(--vds-space-1)]"
+                  className="flex flex-wrap gap-[var(--vds-space-2)]"
                   role="group"
                   aria-label={t('weekdays')}
                 >

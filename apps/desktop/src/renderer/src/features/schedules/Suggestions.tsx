@@ -200,7 +200,7 @@ export function Suggestions({
     <PageSection
       ref={section}
       aria-label={t('examplesTitle')}
-      className="shrink-0 !gap-[var(--vds-space-4)]"
+      className="shrink-0 !gap-[var(--vds-space-3)]"
     >
       {failed ? (
         <Alert
@@ -223,6 +223,46 @@ export function Suggestions({
         </div>
       ) : (
         <>
+          <div className="flex items-center justify-between gap-[var(--vds-space-2)]">
+            <Tooltip content={t('recommendations.refresh')} side="top">
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<RefreshCw />}
+                className="!gap-[calc(var(--vds-space-3)/2)] !px-0 !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !text-[var(--vds-text-secondary)]"
+                loading={refreshing}
+                disabled={refreshing}
+                onClick={refresh}
+              >
+                {t('recommendations.refresh')}
+              </Button>
+            </Tooltip>
+            <div className="flex shrink-0 items-center">
+              <span aria-live="polite" className="sr-only">
+                {t('recommendations.page', { current: visible.index + 1, total: visible.total })}
+              </span>
+              <IconButton
+                size="xs"
+                variant="ghost"
+                label={t('recommendations.previous')}
+                icon={
+                  <ChevronLeft className="size-[var(--vds-icon-8)]! [stroke-width:var(--vds-schedule-recommendation-icon-stroke)]!" />
+                }
+                disabled={visible.index === 0}
+                onClick={() => setPage(visible.index - 1)}
+              />
+              <IconButton
+                size="xs"
+                variant="ghost"
+                label={t('recommendations.next')}
+                icon={
+                  <ChevronRight className="size-[var(--vds-icon-8)]! [stroke-width:var(--vds-schedule-recommendation-icon-stroke)]!" />
+                }
+                disabled={visible.index === visible.total - 1}
+                onClick={() => setPage(visible.index + 1)}
+              />
+            </div>
+          </div>
           <div
             className={
               pageSize === 1
@@ -293,46 +333,6 @@ export function Suggestions({
                 </div>
               </Card>
             ))}
-          </div>
-          <div className="-mt-[var(--vds-space-2)] flex items-center justify-between gap-[var(--vds-space-2)]">
-            <Tooltip content={t('recommendations.refresh')} side="top">
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<RefreshCw />}
-                className="!px-0 !text-[length:var(--vds-font-body-lv1)] !text-[var(--vds-text-secondary)]"
-                loading={refreshing}
-                disabled={refreshing}
-                onClick={refresh}
-              >
-                {t('recommendations.refresh')}
-              </Button>
-            </Tooltip>
-            <div className="flex shrink-0 items-center">
-              <span aria-live="polite" className="sr-only">
-                {t('recommendations.page', { current: visible.index + 1, total: visible.total })}
-              </span>
-              <IconButton
-                size="xs"
-                variant="ghost"
-                label={t('recommendations.previous')}
-                icon={
-                  <ChevronLeft className="size-[var(--vds-icon-8)]! [stroke-width:var(--vds-schedule-recommendation-icon-stroke)]!" />
-                }
-                disabled={visible.index === 0}
-                onClick={() => setPage(visible.index - 1)}
-              />
-              <IconButton
-                size="xs"
-                variant="ghost"
-                label={t('recommendations.next')}
-                icon={
-                  <ChevronRight className="size-[var(--vds-icon-8)]! [stroke-width:var(--vds-schedule-recommendation-icon-stroke)]!" />
-                }
-                disabled={visible.index === visible.total - 1}
-                onClick={() => setPage(visible.index + 1)}
-              />
-            </div>
           </div>
         </>
       )}
