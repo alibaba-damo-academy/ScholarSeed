@@ -2351,21 +2351,22 @@ test('NavigationTabs joins active curved feet to the bottom seam without clippin
   })
 })
 
-test('NavigationTabs trailing action leaves clearance beyond the curved tab foot', async () => {
+test('NavigationTabs trailing action clears the curved foot and aligns with the tab label', async () => {
   await withFixture(async (page) => {
     const navigation = page.getByTestId('render-navigation-tabs-trailing')
     const distances = await navigation.evaluate((element) => {
       const action = element.parentElement!.querySelector('button[aria-label="New tab"]')!
       const tabs = element.lastElementChild!.querySelectorAll('[role="tab"]')
-      const tab = tabs[tabs.length - 1].getBoundingClientRect()
+      const tab = tabs[tabs.length - 1]
+      const label = tab.querySelector('[data-slot="ellipsis-text"]')!.getBoundingClientRect()
       const button = action.getBoundingClientRect()
       return {
-        left: button.left - tab.right,
-        bottom: element.getBoundingClientRect().bottom - button.bottom,
+        left: button.left - tab.getBoundingClientRect().right,
+        centerOffset: button.top + button.height / 2 - (label.top + label.height / 2),
       }
     })
     assert.equal(distances.left, 12)
-    assert.equal(distances.bottom, 6)
+    assert.equal(distances.centerOffset, 0)
   })
 })
 
