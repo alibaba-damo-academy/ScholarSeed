@@ -1951,7 +1951,7 @@ test('native PDFE schedules use the shared task editor and isolated run history'
   await card.hover()
   await card.getByRole('button', { name: '立即执行', exact: true }).click()
   await expect(product.getByText('模拟执行已完成，未运行真实模型、工具或后台调度。', { exact: true })).toBeVisible()
-  await expect(product.getByTestId('schedule-run-selector')).toBeVisible()
+  await expect(product.getByTestId('schedule-run-selector')).toHaveCount(0)
   await product.screenshot({ path: testInfo.outputPath('pdfe-schedule-run.png'), animations: 'disabled' })
 })
 
@@ -2235,19 +2235,15 @@ for (const entry of ['receipt', 'management']) {
         card.getByRole('button', { name: entry === 'receipt' ? '立即运行' : '立即执行', exact: true }).click(),
       ])
       expect(response.ok()).toBe(true)
-      const submitted = await response.json()
       await expect(product.getByText('模拟执行已完成，未运行真实模型、工具或后台调度。', { exact: true })).toBeVisible()
       await expect(navigation.getByRole('button', { name: taskName, exact: true })).toHaveCount(1)
       await expect(navigation.getByRole('button', { name: PREVIEW_CREATED_SCHEDULE.title, exact: true })).toHaveCount(1)
-      const selector = product.getByTestId('schedule-run-selector').getByRole('combobox')
-      await selector.click()
-      const options = product.getByRole('option')
-      await expect(options).toHaveCount(batch)
-      await expect(options.first()).toHaveAttribute('aria-selected', 'true')
-      await expect(options.first()).toHaveAttribute('data-value', submitted.run_id)
-      await expect(options.first()).toContainText('最新')
+      await expect(product.getByTestId('schedule-run-selector')).toHaveCount(0)
+      const history = product.getByTestId('schedule-overview-history')
+      await expect(history.locator('[aria-current="true"]')).toHaveCount(1)
+      await expect(history.locator('[aria-current="true"]')).toBeVisible()
+      await expect(history.getByRole('button', { name: /^批次操作/ })).toHaveCount(batch)
       await product.screenshot({ path: testInfo.outputPath(`run-${entry}-${batch}.png`), animations: 'disabled' })
-      await product.keyboard.press('Escape')
     }
   })
 }
