@@ -1826,7 +1826,15 @@ test('native task starter templates allow empty topics and preserve the framewor
       await product.getByTestId(`ai-task-starter-${taskType}`).click()
       await expect(field).toBeVisible()
       await expect(field).toBeFocused()
-      await expect(field).toHaveValue('')
+      await expect(field).toHaveText('')
+      await product.keyboard.insertText('测')
+      await expect(field).toHaveText('测')
+      await product.keyboard.press('Backspace')
+      await product.keyboard.press('Tab')
+      await expect(field).not.toBeFocused()
+      await field.click()
+      await product.keyboard.insertText('试')
+      await expect(field).toHaveText('试')
       await expect(send).toBeEnabled()
       await field.fill('   ')
       await expect(send).toBeEnabled()
@@ -1835,6 +1843,17 @@ test('native task starter templates allow empty topics and preserve the framewor
       await expect(send).toBeEnabled()
       if (taskType === 'literature_review') {
         await product.screenshot({ path: testInfo.outputPath('review-template-filled.png') })
+        await field.fill('土壤碳循环与长期干旱'.repeat(16))
+        const { lineStart, prefixEnd, fragments } = await field.evaluate((element) => ({
+          lineStart: element.parentElement.getBoundingClientRect().left,
+          prefixEnd: element.previousElementSibling.getBoundingClientRect().right,
+          fragments: Array.from(element.getClientRects(), (rect) => rect.left),
+        }))
+        expect(fragments.length).toBeGreaterThan(1)
+        expect(Math.abs(fragments[0] - prefixEnd)).toBeLessThan(1)
+        for (const start of fragments.slice(1)) {
+          expect(Math.abs(start - lineStart)).toBeLessThan(1)
+        }
       }
       await expect(product.getByRole('button', { name: '编辑全文', exact: true })).toHaveCount(0)
       await expect(product.getByRole('button', { name: '清除模板', exact: true })).toHaveCount(0)
@@ -1842,7 +1861,7 @@ test('native task starter templates allow empty topics and preserve the framewor
       await expect(product.getByTestId('composer-template')).toContainText(/引用|文献|实验/)
     }
     await product.getByTestId('ai-task-starter-literature_review').click()
-    await expect(field).toHaveValue('')
+    await expect(field).toHaveText('')
     await product.screenshot({ path: testInfo.outputPath('review-template-empty.png') })
     const native = await app.browserWindow(product)
     await native.evaluate((window, minimum) => window.setSize(minimum.width, minimum.height), WORKSPACE_WINDOW_MINIMUM)
