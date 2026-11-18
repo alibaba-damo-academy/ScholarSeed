@@ -554,7 +554,7 @@ export function Discovery(): React.JSX.Element {
                     {customInterests.map((interest) => (
                       <Tag
                         key={interest.id}
-                        className="max-w-full !border-0 !rounded-[var(--vds-radius-4)] !bg-[var(--vds-bg-gray-default-transparent)] [--vds-tag-color:var(--vds-text-secondary)] [&_button]:!opacity-0 [&:hover_button]:!opacity-[var(--vds-opacity-full)] [&_button:focus-visible]:!opacity-[var(--vds-opacity-full)]"
+                        className="relative !inline-grid max-w-full grid-cols-[minmax(0,1fr)] !border-0 !rounded-[var(--vds-radius-4)] !bg-[var(--vds-bg-gray-default-transparent)] [--vds-tag-color:var(--vds-text-secondary)] [&>span]:w-full [&:hover>span]:!w-[calc(100%-var(--vds-space-4))] [&:focus-within>span]:!w-[calc(100%-var(--vds-space-4))] [&_button]:!absolute [&_button]:right-[var(--vds-space-2)] [&_button]:top-1/2 [&_button]:-translate-y-1/2 [&_button]:!m-0 [&_button]:!opacity-0 [&:hover_button]:!opacity-[var(--vds-opacity-full)] [&_button:focus-visible]:!opacity-[var(--vds-opacity-full)]"
                         closeLabel={t('discovery.feed.removeInterest', {
                           topic: interest.label[language],
                         })}

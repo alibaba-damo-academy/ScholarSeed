@@ -58,13 +58,15 @@ test('custom interests trim input, reuse existing labels and only match declared
   const interests = [
     {
       id: 'reasoning',
-      label: { zh: '推理模型', en: 'Reasoning models' },
+      label: { zh: '推理模型', en: 'AI models' },
       paperIds: ['a'],
       matchTerms: ['强化学习', 'reinforcement learning'],
     },
   ]
   assert.equal(createInterest('   ', interests), null)
-  assert.equal(createInterest(' REASONING   models ', interests), interests[0])
+  assert.equal(createInterest(' AI   models ', interests), interests[0])
+  assert.equal(createInterest('一二三四五六七八九十', interests)?.label.zh, '一二三四五六七八九十')
+  assert.equal(createInterest('一二三四五六七八九十一', interests), null)
   const custom = createInterest('  强化学习  ', interests)!
   assert.equal(custom.label.zh, '强化学习')
   assert.deepEqual(custom.paperIds, ['a'])
