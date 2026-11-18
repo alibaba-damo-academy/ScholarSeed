@@ -3,8 +3,13 @@
 from collections import defaultdict
 from datetime import datetime, timezone
 
+from service.assistant.service.authorization import FULLTEXT_AUTHORIZATION_POLICIES
 from service.memory.domain.model import fingerprint
 from service.memory.domain.responses import ORIGIN, origin
+
+FULLTEXT_QUESTION_PREFIXES = tuple(
+    policy.question_prefix for policy in FULLTEXT_AUTHORIZATION_POLICIES
+)
 
 
 def _position(indexes, rows, anchors, turn, seq):
@@ -62,6 +67,7 @@ def clarification_messages(session_id, events, rows):
                 and isinstance(q.get("question"), str)
                 and q["question"].strip()
                 and isinstance(q.get("id"), str)
+                and not q["id"].startswith(FULLTEXT_QUESTION_PREFIXES)
                 and not q.get("isSecret")
                 and not q.get("is_secret")
             ]

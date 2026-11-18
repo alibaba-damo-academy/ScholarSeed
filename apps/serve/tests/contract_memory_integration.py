@@ -25,9 +25,11 @@ from service.chat.runtime.tools import (
 from service.chat.service.contracts import bundled_contracts, describe_contract, list_contracts
 from service.memory.api.bridge import register_memory_bridge
 from service.memory.api.routes import register_memory_routes
+from service.memory.domain.attribution import payload_for
 from service.memory.persistence.bindings import MemoryBindings
 from service.memory.persistence.store import MemoryStore
 from service.memory.service.binding import SessionMemory
+from service.memory.service.history import conversation_snapshot
 from service.memory.service.reading import MemoryLibrary
 from service.platform.activity import Activities, ActivityDomain
 from service.platform.bridge import BRIDGE_CALLBACK_REQUEST_HEADER, BRIDGE_CALLBACK_TURN_HEADER
@@ -70,6 +72,61 @@ def history():
             },
         ]
     }
+
+
+class MemoryClarificationContract(unittest.TestCase):
+    def test_fulltext_authorization_is_excluded_per_question(self):
+        for prefix in (
+            "library-fulltext:",
+            "research-idea-fulltext:",
+            "precise-search-fulltext:",
+            "literature-review-fulltext:",
+        ):
+            for decision in ("一键授权", "拒绝"):
+                with self.subTest(prefix=prefix, decision=decision):
+                    auth_id = prefix + "example"
+                    turns = history()
+                    card = {"request_id": "mixed", "kind": "user_input"}
+                    turns["activity_events"] = [
+                        {
+                            "type": "hil_requested",
+                            "seq": 1,
+                            "turn_id": "t1",
+                            "data": {
+                                **card,
+                                "questions": [
+                                    {"id": auth_id, "question": "Read the full text?"},
+                                    {"id": "scope", "question": "Which studies?"},
+                                ],
+                            },
+                        },
+                        {
+                            "type": "hil_resolved",
+                            "seq": 2,
+                            "turn_id": "t1",
+                            "data": {
+                                **card,
+                                "state": "resolved",
+                                "answers": {auth_id: decision, "scope": "Empirical studies."},
+                            },
+                        },
+                    ]
+                    snapshot = conversation_snapshot(
+                        "s1", turns, [{"turn_id": "t1", "outcome": "completed"}]
+                    )
+                    payload = payload_for(snapshot["messages"])
+                    by_text = {m["text"]: m["id"] for m in payload["messages"]}
+                    self.assertNotIn("Read the full text?", by_text)
+                    self.assertNotIn(decision, by_text)
+                    self.assertEqual(
+                        payload["response_targets"],
+                        [
+                            {
+                                "question_source_id": by_text["Which studies?"],
+                                "answer_source_id": by_text["Empirical studies."],
+                            }
+                        ],
+                    )
 
 
 class Sessions:
