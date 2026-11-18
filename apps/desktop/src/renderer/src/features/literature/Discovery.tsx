@@ -3,7 +3,6 @@ import {
   Link,
   ThumbsUp,
   ThumbsDown,
-  BookmarkCheck,
   Search,
   RefreshCw,
   HandHelping,
@@ -57,6 +56,7 @@ import { catalogue, useCatalogue } from './catalog'
 import type { LiteratureSearchPaper } from '../../contracts/literature'
 import { isAttachmentAvailable } from '../../contracts/literature'
 import { JoinLibraryMenu } from './JoinMenu'
+import { JoinedIcon } from './Joining'
 import {
   createLiteratureSearch,
   loadSearchLibraryStatus,
@@ -260,17 +260,7 @@ export function Discovery(): React.JSX.Element {
   ): React.JSX.Element =>
     saved.includes(metadata.paper_id) ? (
       iconOnly ? (
-        <Tooltip content={t('join.added')} portalled side="top">
-          <IconButton
-            label={t('join.added')}
-            title={undefined}
-            icon={<BookmarkCheck />}
-            className="!text-[var(--vds-brand-text-primary)] !bg-[var(--vds-brand-light-bg-default)]"
-            variant="ghost"
-            size="xs"
-            aria-disabled="true"
-          />
-        </Tooltip>
+        <JoinedIcon />
       ) : (
         <Badge tone="success">{t('join.added')}</Badge>
       )
@@ -646,7 +636,7 @@ export function Discovery(): React.JSX.Element {
                         </p>
                       )}
                       <div className="flex flex-col gap-[var(--vds-space-half)] pr-[calc(var(--vds-space-8)*2+var(--vds-space-1))] text-[var(--vds-brand-text-primary)]">
-                        <h2 className="m-0 !text-[var(--vds-brand-text-primary)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)]">
+                        <h2 className="m-0 truncate !text-[var(--vds-brand-text-primary)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)]">
                           {copy.headline}
                         </h2>
                         <p className="m-0 line-clamp-1 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]">
