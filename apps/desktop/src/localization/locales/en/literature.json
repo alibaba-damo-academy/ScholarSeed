@@ -44,6 +44,8 @@
       "customPlaceholder": "Enter a research field or keyword, e.g. deep reinforcement learning",
       "addInterest": "Add",
       "removeInterest": "Remove {{topic}}",
+      "moreKeywords": "More",
+      "collapseKeywords": "Collapse",
       "interestEmptyHint": "No papers in the current sample match these interests. Adjust your interests or explore popular papers.",
       "selectedReason": "Based on your selection: {{topics}}",
       "refresh": "Show more",
