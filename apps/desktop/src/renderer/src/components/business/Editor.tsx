@@ -45,6 +45,38 @@ interface ComposerEditorProps extends Omit<
   onTemplateSubmit?: () => void
 }
 
+function TemplateText({
+  part,
+  text,
+  editable,
+  onChange,
+  onKeyDown,
+}: {
+  part: 'prefix' | 'suffix'
+  text: string
+  editable: boolean
+  onChange: (part: 'prefix' | 'suffix', text: string) => void
+  onKeyDown: React.KeyboardEventHandler<HTMLSpanElement>
+}): React.JSX.Element {
+  const element = React.useRef<HTMLSpanElement>(null)
+  React.useLayoutEffect(() => {
+    const span = element.current
+    if (span && span.innerText !== text) span.textContent = text
+  }, [text])
+
+  return (
+    <span
+      ref={element}
+      data-testid={`composer-template-${part}`}
+      contentEditable={editable ? 'plaintext-only' : false}
+      spellCheck={false}
+      className="focus:outline-none"
+      onInput={(event) => onChange(part, event.currentTarget.innerText)}
+      onKeyDown={onKeyDown}
+    />
+  )
+}
+
 export const ComposerEditor = React.memo(function ComposerEditor({
   draft,
   references,
@@ -228,10 +260,25 @@ export const ComposerEditor = React.memo(function ComposerEditor({
     templateActive,
   ])
   if (template) {
+    const editable = !props.disabled && !props.readOnly
+    const editText = (part: 'prefix' | 'suffix', next: string): void => {
+      draft.editTemplateText(part, next)
+      onDismissPrediction?.()
+      onChange()
+    }
+    const submitTemplate = (event: React.KeyboardEvent<HTMLElement>): void => {
+      if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+        event.preventDefault()
+        onTemplateSubmit?.()
+      }
+    }
     return (
       <div
         data-testid="composer-template"
         className={`w-full min-w-0 py-[var(--vds-space-2)] ${typographyClassName}`}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) templateInput.current?.focus()
+        }}
       >
         {hasReferences && (
           <div className="mb-[var(--vds-space-2)] flex flex-wrap gap-[var(--vds-space-2)]">
@@ -241,7 +288,14 @@ export const ComposerEditor = React.memo(function ComposerEditor({
           </div>
         )}
         <div className="whitespace-pre-wrap break-words leading-[var(--vds-lh-body-lv2)]">
-          {template.prefix}
+          <TemplateText
+            key={`prefix-${template.generation}`}
+            part="prefix"
+            text={template.prefix}
+            editable={editable}
+            onChange={editText}
+            onKeyDown={submitTemplate}
+          />
           <span className="inline-block w-[var(--vds-composer-template-field-width)] max-w-full align-middle">
             <Input
               ref={templateInput}
@@ -249,7 +303,7 @@ export const ComposerEditor = React.memo(function ComposerEditor({
               aria-label={template.label}
               value={template.value}
               placeholder={template.placeholder}
-              disabled={props.disabled || props.readOnly}
+              disabled={!editable}
               unstyled
               className="h-[var(--vds-composer-template-field-height)] w-full min-w-0 rounded-[var(--vds-radius-3)] border-0 bg-[var(--vds-brand-light-bg-default)] px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-control-label-line-height)] text-[var(--vds-text-primary)] placeholder:text-[var(--vds-brand-text-placeholder)] focus-visible:outline-none disabled:bg-[var(--vds-bg-white-disable)] disabled:text-[var(--vds-text-disabled)] disabled:placeholder:text-[var(--vds-text-disabled)]"
               onChange={(event) => {
@@ -257,15 +311,17 @@ export const ComposerEditor = React.memo(function ComposerEditor({
                 onDismissPrediction?.()
                 onChange()
               }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                  event.preventDefault()
-                  onTemplateSubmit?.()
-                }
-              }}
+              onKeyDown={submitTemplate}
             />
           </span>
-          {template.suffix}
+          <TemplateText
+            key={`suffix-${template.generation}`}
+            part="suffix"
+            text={template.suffix}
+            editable={editable}
+            onChange={editText}
+            onKeyDown={submitTemplate}
+          />
         </div>
       </div>
     )
