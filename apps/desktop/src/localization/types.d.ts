@@ -4661,6 +4661,7 @@ declare module 'i18next' {
     "layout": {
         "justNow": "刚刚",
         "conversationActions": "任务操作",
+        "searchConversation": "搜索会话",
         "moreActions": "更多操作",
         "enterFloating": "进入悬浮模式",
         "exitFloating": "退出悬浮模式",
@@ -4864,11 +4865,41 @@ declare module 'i18next' {
     },
     "literature": {
         "discovery": {
+            "subjects": {
+                "choose": "筛选",
+                "title": "学科",
+                "groups": {
+                    "computing": "人工智能与计算机",
+                    "math": "数学与统计",
+                    "physics": "物理",
+                    "chemistry": "化学与材料",
+                    "life": "生命科学与医学",
+                    "engineering": "工程与能源",
+                    "earth": "地球与环境",
+                    "agriculture": "农业",
+                    "humanities": "人文社科",
+                    "economics": "经济管理"
+                },
+                "search": "搜索学科…",
+                "back": "返回全部学科",
+                "allIn": "全部{{topic}}",
+                "noMatches": "未找到匹配的学科",
+                "empty": "「{{topic}}」暂无推荐论文",
+                "emptyHint": "可以选择其他学科，或查看全部论文。"
+            },
+            "guide": {
+                "hint": "加入文献库，开启书深 AI 解读",
+                "fulltextReady": "全文已就绪",
+                "joinContinue": "加入文献库并继续",
+                "continue": "在文献库中继续阅读",
+                "retry": "重试并继续阅读",
+                "failed": "暂时无法打开这篇文献，请重试。"
+            },
             "feed": {
                 "interests": "感兴趣的研究主题",
-                "coldStart": "填写感兴趣的研究领域或关键词，用于完善推荐偏好，不会筛选当前论文。",
+                "coldStart": "填写感兴趣的研究领域或关键词，用于完善推荐偏好",
                 "customInterest": "自填研究领域",
-                "customPlaceholder": "输入研究领域或关键词，如：土壤微生物",
+                "customPlaceholder": "填入研究领域或关键词，如：深度强化学习",
                 "addInterest": "添加",
                 "removeInterest": "移除{{topic}}",
                 "interestEmptyHint": "当前样本中没有匹配的论文，可以调整兴趣或看看热门推荐。",
@@ -5027,6 +5058,8 @@ declare module 'i18next' {
                 "pdfHint": "全文在内嵌浏览器打开；如需访问权限，请在出版方网站自行登录。",
                 "overview": "书深解读",
                 "abstract": "摘要",
+                "paperSummary": "论文总结",
+                "abstractOriginal": "摘要",
                 "abstractLanguage": "摘要语言",
                 "references": "参考文献",
                 "related": "相关推荐",
@@ -5067,7 +5100,7 @@ declare module 'i18next' {
                 "copied": "原文链接已复制",
                 "hide": "不感兴趣",
                 "restore": "恢复隐藏的论文",
-                "subtitle": "探索感兴趣的研究方向，发现值得阅读的论文。",
+                "subtitle": "探索感兴趣的研究方向，发现值得阅读的论文，数据更新于 {{date}}。",
                 "edition": "更新于 {{date}}",
                 "configureHint": "去配置",
                 "new": "新",

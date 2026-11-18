@@ -1,6 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlarmClock, ChevronDown, Filter, MessageCircle, Plus, Search, Timer } from 'lucide-react'
+import {
+  AlarmClock,
+  ChevronDown,
+  Filter,
+  History,
+  MessageCircle,
+  Plus,
+  Search,
+  Timer,
+} from 'lucide-react'
 import {
   Alert,
   AlertDialog,
@@ -210,6 +219,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
   const taskOptions = historyTasks(snapshot?.tasks ?? [], snapshot?.runs ?? [])
   const runs = filterRuns(snapshot?.runs ?? [], taskFilter, statusFilter)
   const filteringRuns = taskFilter !== ALL_FILTER || statusFilter !== ALL_FILTER
+  const showTaskEmptyState = tab === 'tasks' && filtered.length === 0 && Boolean(snapshot || failed)
   const openRun = (sessionId: string): void => {
     act.openWorkbenchView('resource', { preserveProject: true })
     act.openSession(sessionId, undefined, 'task')
@@ -232,7 +242,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
       data-testid="schedules-page"
     >
       <Page
-        className={`max-w-[1040px] !gap-[var(--vds-space-8)] !p-[var(--vds-space-5)] ${tab === 'runs' ? 'h-full' : ''}`}
+        className={`max-w-[1040px] !gap-[var(--vds-space-8)] !p-[var(--vds-space-5)] ${tab === 'runs' ? 'h-full' : '!min-h-full'}`}
       >
         <PageHeader
           title={t('title')}
@@ -278,7 +288,15 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
             </DropdownMenu>
           }
         />
-        <PageBody className={tab === 'runs' ? '!flex flex-1 flex-col overflow-hidden' : undefined}>
+        <PageBody
+          className={
+            tab === 'runs'
+              ? '!flex flex-1 flex-col overflow-hidden'
+              : showTaskEmptyState
+                ? '!flex flex-1 flex-col'
+                : undefined
+          }
+        >
           <Suggestions
             project={project}
             excludedSessions={
@@ -374,11 +392,16 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
             )}
           </div>
           {failed && (
-            <Alert tone="error" description={t('loadFailed')}>
-              <Button variant="secondary" onClick={() => void refresh()}>
-                {t('retry')}
-              </Button>
-            </Alert>
+            <Alert
+              tone="error"
+              layout="stacked"
+              description={t('loadFailed')}
+              action={
+                <Button size="sm" variant="outline" onClick={() => void refresh()}>
+                  {t('retry')}
+                </Button>
+              }
+            />
           )}
           {error && <Alert tone="error" description={t('actionFailed')} />}
           {!snapshot && !failed ? (
@@ -411,7 +434,9 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                             disabled={busy !== null}
                             onClick={() => openTask(task)}
                           >
-                            <strong className={`truncate ${CARD_TITLE}`}>{task.name}</strong>
+                            <strong className={`min-w-0 ${CARD_TITLE}`}>
+                              <EllipsisText tooltipPortalled>{task.name}</EllipsisText>
+                            </strong>
                           </Button>
                           <div className="flex shrink-0 items-center gap-[var(--vds-space-2)]">
                             <ScheduleMenu
@@ -443,34 +468,29 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                             </Tooltip>
                           </div>
                         </div>
-                        <p
-                          className={`line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] break-words px-[var(--vds-space-4)] ${CARD_DESCRIPTION}`}
+                        <EllipsisText
+                          multiline
+                          tooltipPortalled
+                          wrapperClassName="!w-full px-[var(--vds-space-4)]"
+                          className={`line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] break-words ${CARD_DESCRIPTION}`}
                         >
                           {task.prompt}
-                        </p>
+                        </EllipsisText>
                         <div className="mx-[var(--vds-space-4)] mt-auto flex items-center justify-between gap-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-2)]">
                           <Tag
                             size="small"
                             tone="neutral"
                             className="min-w-0 !max-w-1/2 shrink-0 !border-transparent !bg-[var(--vds-bg-gray-default-transparent)]"
-                            title={cadence(task)}
                           >
                             <span className="flex min-w-0 items-center gap-[var(--vds-space-1)]">
                               <Timer
                                 aria-hidden="true"
                                 className="size-[length:var(--vds-font-caption)] shrink-0"
                               />
-                              <span className="truncate">{cadence(task)}</span>
+                              <EllipsisText tooltipPortalled>{cadence(task)}</EllipsisText>
                             </span>
                           </Tag>
-                          <p
-                            className={`min-w-0 truncate text-right ${CARD_METADATA}`}
-                            title={
-                              task.enabled
-                                ? t('next', { time: date(task.next_at, task.timezone) })
-                                : undefined
-                            }
-                          >
+                          <EllipsisText tooltipPortalled className={`text-right ${CARD_METADATA}`}>
                             {task.enabled
                               ? t('next', { time: date(task.next_at, task.timezone) })
                               : t(
@@ -478,7 +498,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                                     ? 'ended'
                                     : 'paused'
                                 )}
-                          </p>
+                          </EllipsisText>
                         </div>
                       </div>
                     </Card>
@@ -486,9 +506,14 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                 </div>
               ) : (
                 <EmptyState
+                  className="flex-1 !content-center"
                   icon={<AlarmClock />}
                   title={t(query ? 'noMatches' : 'empty')}
-                  description={t(query ? 'changeSearch' : 'emptyDescription')}
+                  description={
+                    <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
+                      {t(query ? 'changeSearch' : 'emptyDescription')}
+                    </span>
+                  }
                 />
               )}
             </>
@@ -520,6 +545,8 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                   />
                 ) : (
                   <EmptyState
+                    className="min-h-full !content-center"
+                    icon={<History />}
                     title={t(filteringRuns ? 'noMatchingRuns' : 'noRuns')}
                     description={filteringRuns ? t('changeFilters') : undefined}
                   />

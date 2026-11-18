@@ -1,7 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { IconButton, SearchBox } from '../../components/ui'
+import { FindPanel } from '../../components/primitive/FindPanel'
 import { conversationMatches, nextOccurrence } from './find'
 
 const MATCH_HIGHLIGHT = 'conversation-find-match'
@@ -9,17 +8,21 @@ const ACTIVE_HIGHLIGHT = 'conversation-find-active'
 
 export function ConversationFinder({
   root,
+  boundaryRef,
   focusRequest,
   onClose,
 }: {
   root: React.RefObject<HTMLDivElement | null>
+  boundaryRef?: React.RefObject<HTMLElement | null>
   focusRequest: number
   onClose: () => void
 }): React.JSX.Element {
-  const { t } = useTranslation('assistant')
+  const { t } = useTranslation(['assistant', 'ui'])
   const inputRef = useRef<HTMLInputElement>(null)
   const previousFocus = useRef<HTMLElement | null>(null)
+  const [text, setText] = useState('')
   const [query, setQuery] = useState('')
+  const [anchor, setAnchor] = useState({ x: 0, y: 0, height: 0, width: 0 })
   const [ranges, setRanges] = useState<Range[]>([])
   const [active, setActive] = useState(0)
 
@@ -30,9 +33,34 @@ export function ConversationFinder({
     }
   }, [])
 
+  useLayoutEffect(() => {
+    const content = root.current
+    if (!content) return
+    const boundary = boundaryRef?.current ?? content
+    const updateAnchor = () => {
+      const { y } = content.getBoundingClientRect()
+      const { x, width } = boundary.getBoundingClientRect()
+      const inset = Number.parseFloat(getComputedStyle(content).paddingRight) || 0
+      setAnchor({ x, y, width: Math.max(0, width - inset), height: 0 })
+    }
+    updateAnchor()
+    const observer = new ResizeObserver(updateAnchor)
+    observer.observe(content)
+    if (boundary !== content) observer.observe(boundary)
+    window.addEventListener('resize', updateAnchor)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', updateAnchor)
+    }
+  }, [boundaryRef, root])
+
   useEffect(() => {
-    inputRef.current?.focus()
-    inputRef.current?.select()
+    // The positioned popover is hidden until its first layout has been measured.
+    const frame = requestAnimationFrame(() => {
+      inputRef.current?.focus({ preventScroll: true })
+      inputRef.current?.select()
+    })
+    return () => cancelAnimationFrame(frame)
   }, [focusRequest])
 
   useLayoutEffect(() => {
@@ -73,70 +101,39 @@ export function ConversationFinder({
     }
   }, [ranges, active, root])
 
-  const navigate = (direction: number) =>
-    setActive((current) => nextOccurrence(current, direction, ranges.length))
   return (
-    <div
-      role="search"
-      aria-label={t('find.label')}
-      data-testid="conversation-find"
-      className="flex shrink-0 items-center gap-[var(--vds-space-1)] border-b border-[var(--vds-border-primary)] px-[var(--vds-space-3)] py-[var(--vds-space-2)]"
-      onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing) return
-        if (event.key === 'Escape') {
-          event.preventDefault()
-          event.stopPropagation()
-          onClose()
-        } else if (event.key === 'Enter' && event.target === inputRef.current) {
-          event.preventDefault()
-          navigate(event.shiftKey ? -1 : 1)
-        }
+    <FindPanel
+      anchor={anchor}
+      input={inputRef}
+      testId="conversation-find"
+      text={text}
+      trapFocus={false}
+      dismissOnOutsidePointerDown={false}
+      canNavigate={text === query && ranges.length > 0}
+      labels={{
+        title: t('find.label'),
+        move: t('ui:floatingWindow.move', { title: t('find.label') }),
+        previous: t('find.previous'),
+        next: t('find.next'),
+        close: t('find.close'),
+        status:
+          query && text === query
+            ? t('find.count', { current: ranges.length ? active + 1 : 0, total: ranges.length })
+            : '',
       }}
-    >
-      <SearchBox
-        ref={inputRef}
-        value={query}
-        aria-label={t('find.label')}
-        placeholder={t('find.placeholder')}
-        containerClassName="min-w-0 flex-1"
-        size="sm"
-        onChange={(event) => {
-          setQuery(event.target.value)
-          setActive(0)
-        }}
-      />
-      <span
-        role="status"
-        aria-live="polite"
-        className="shrink-0 whitespace-nowrap px-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
-      >
-        {query && !ranges.length
-          ? t('find.empty')
-          : t('find.count', { current: ranges.length ? active + 1 : 0, total: ranges.length })}
-      </span>
-      <IconButton
-        size="sm"
-        variant="ghostIcon"
-        label={t('find.previous')}
-        icon={<ArrowUp />}
-        disabled={!ranges.length}
-        onClick={() => navigate(-1)}
-      />
-      <IconButton
-        size="sm"
-        variant="ghostIcon"
-        label={t('find.next')}
-        icon={<ArrowDown />}
-        disabled={!ranges.length}
-        onClick={() => navigate(1)}
-      />
-      <IconButton
-        size="sm"
-        variant="ghostIcon"
-        label={t('find.close')}
-        icon={<X />}
-        onClick={onClose}
-      />
-    </div>
+      onText={(value, composing) => {
+        setText(value)
+        if (composing || value === query) return
+        setQuery(value)
+        setActive(0)
+      }}
+      onSubmit={(direction) => {
+        if (text !== query) return
+        setActive((current) =>
+          nextOccurrence(current, direction === 'forward' ? 1 : -1, ranges.length)
+        )
+      }}
+      onClose={onClose}
+    />
   )
 }

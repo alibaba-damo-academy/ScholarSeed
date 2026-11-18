@@ -1,6 +1,7 @@
 [
   {
     "id": "magic",
+    "disciplines": ["14050"],
     "originalLanguage": "en",
     "titles": {
       "zh": "超导量子处理器上的魔术态培育",
@@ -501,6 +502,7 @@
   },
   {
     "id": "flip",
+    "disciplines": ["16020"],
     "originalLanguage": "en",
     "titles": {
       "zh": "突破望远镜稳定性极限的系外行星成像",
@@ -865,6 +867,7 @@
   },
   {
     "id": "autodna",
+    "disciplines": ["18037", "52020"],
     "originalLanguage": "en",
     "titles": {
       "zh": "面向自主生物分子操作的 AI 原生实验室",
@@ -1207,6 +1210,7 @@
   },
   {
     "id": "subseasonal",
+    "disciplines": ["17015", "52020"],
     "originalLanguage": "en",
     "titles": {
       "zh": "利用机器学习推进次季节预报",
@@ -1632,6 +1636,7 @@
   },
   {
     "id": "psydepth",
+    "disciplines": ["52020"],
     "originalLanguage": "en",
     "titles": {
       "zh": "推理能否提升大语言模型的心理深度？",
@@ -2280,6 +2285,7 @@
   },
   {
     "id": "tmi",
+    "disciplines": ["52020"],
     "originalLanguage": "en",
     "titles": {
       "zh": "大语言模型能否将智能体能力拓展至开放式多轮互动中的目标追求？",
@@ -2515,6 +2521,7 @@
   },
   {
     "id": "biosenter",
+    "disciplines": ["32024", "52060"],
     "originalLanguage": "en",
     "titles": {
       "zh": "用于肠道运动、转向与干预的仿生软体肠镜机器人",
@@ -2829,6 +2836,7 @@
   },
   {
     "id": "phenom",
+    "disciplines": ["32011", "52020"],
     "originalLanguage": "en",
     "titles": {
       "zh": "基础模型在多种使用场景中生成数千种预测结局的性能",
@@ -3091,6 +3099,7 @@
   },
   {
     "id": "spinqubit",
+    "disciplines": ["14050"],
     "originalLanguage": "en",
     "titles": {
       "zh": "自旋量子比特阵列中的同时高保真单比特门",
@@ -3452,6 +3461,7 @@
   },
   {
     "id": "ecofm",
+    "disciplines": ["18044", "52020"],
     "originalLanguage": "en",
     "titles": {
       "zh": "迈向具有生态学意义的基础模型",
@@ -4182,6 +4192,7 @@
   },
   {
     "id": "leandojo2",
+    "disciplines": ["11014", "52020"],
     "originalLanguage": "en",
     "titles": {
       "zh": "LeanDojo-v2：面向 Lean 中 AI 辅助定理证明的综合库",
@@ -4403,6 +4414,7 @@
   },
   {
     "id": "rpeg",
+    "disciplines": ["52020"],
     "originalLanguage": "en",
     "titles": {
       "zh": "RPEG：可扩展且经济高效的推理语言模型训练",
@@ -4791,6 +4803,7 @@
   },
   {
     "id": "lfd",
+    "disciplines": ["52020"],
     "originalLanguage": "en",
     "titles": {
       "zh": "通过特征级感知与提示驱动物体检测实现人形机器人高效示范学习",
@@ -5062,6 +5075,7 @@
   },
   {
     "id": "sodium",
+    "disciplines": ["48040"],
     "originalLanguage": "en",
     "titles": {
       "zh": "通过受控低聚反应实现稳定的无负极钠电池",
@@ -5401,6 +5415,7 @@
   },
   {
     "id": "cigs",
+    "disciplines": ["48060"],
     "originalLanguage": "en",
     "titles": {
       "zh": "通过化学键合调控单相结晶与均匀镓合金化，实现高效溶液加工黄铜矿太阳能电池",
@@ -5747,6 +5762,7 @@
   },
   {
     "id": "electrocat",
+    "disciplines": ["15030", "52020"],
     "originalLanguage": "en",
     "titles": {
       "zh": "融合化学知识的老虎机框架用于可解释的自主电催化实验",
@@ -6214,6 +6230,7 @@
   },
   {
     "id": "numbers",
+    "disciplines": ["18047"],
     "originalLanguage": "en",
     "titles": {
       "zh": "人类顶叶数字编码中的分布式范围适应",
@@ -6774,6 +6791,7 @@
   },
   {
     "id": "embodied",
+    "disciplines": ["52020"],
     "originalLanguage": "en",
     "titles": {
       "zh": "通过模型到策略表述统一具身基础模型",

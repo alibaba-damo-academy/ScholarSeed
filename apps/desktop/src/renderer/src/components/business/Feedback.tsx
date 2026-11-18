@@ -125,6 +125,7 @@ export function Feedback({
   phone,
   sessionId,
   autoScreenshot,
+  diagnosticsAvailable = true,
   onClose,
   onRecord,
 }: {
@@ -133,12 +134,13 @@ export function Feedback({
   sessionId: string | null
   /** 打开弹窗前抓取的当前窗口截图字节; null/缺省 = 没有自动截图 (抓取失败已静默降级)。 */
   autoScreenshot?: Uint8Array | null
+  diagnosticsAvailable?: boolean
   onClose: () => void
   onRecord?: () => void
 }): React.JSX.Element {
   const { t } = useTranslation('components')
   const [description, setDescription] = React.useState('')
-  const [includeLogs, setIncludeLogs] = React.useState(true)
+  const [includeLogs, setIncludeLogs] = React.useState(diagnosticsAvailable)
   const [includeTrace, setIncludeTrace] = React.useState(true)
   const [images, setImages] = React.useState<File[]>([])
   // 自动截图作为独立、显著、可删的预附件; 不混进手动 images chip, 提交时再合并到首位。
@@ -412,7 +414,7 @@ export function Feedback({
               )}
             </div>
 
-            <div className={consentClassName}>
+            <div className={consentClassName} hidden={!diagnosticsAvailable}>
               <Checkbox
                 align="first-line"
                 checked={includeLogs}
