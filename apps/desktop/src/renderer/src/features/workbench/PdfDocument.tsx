@@ -151,6 +151,7 @@ import {
   type PdfDestinationResolver,
   type PdfOutlineItem,
 } from './pdf/navigation'
+import { registerPdfWorkbenchControl } from './pdf/operationtools'
 import { PdfOutline } from './pdf/Outline'
 import { PdfPanel } from './pdf/Panel'
 import {
@@ -810,6 +811,28 @@ export function PdfDocument({
     },
     [pageCount, update]
   )
+
+  useLayoutEffect(() => {
+    if (!active || !pageCount) return
+    return registerPdfWorkbenchControl(tabId, {
+      pageCount,
+      page: currentPage,
+      navigate,
+      isPageVisible(page) {
+        const viewport = viewportRef.current
+        const element = viewport?.querySelector<HTMLElement>(`[data-testid="pdf-page-${page}"]`)
+        if (!viewport || !element) return false
+        const area = viewport.getBoundingClientRect()
+        const bounds = element.getBoundingClientRect()
+        return (
+          area.height > 0 &&
+          bounds.height > 0 &&
+          bounds.top < area.bottom &&
+          bounds.bottom > area.top
+        )
+      },
+    })
+  }, [active, tabId, pageCount, currentPage, navigate])
 
   const navigateInternalLink = useCallback(
     async (destination: PdfDestination): Promise<void> => {

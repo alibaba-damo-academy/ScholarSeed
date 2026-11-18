@@ -4,6 +4,7 @@ import {
   AlarmClock,
   ChevronDown,
   Filter,
+  History,
   LoaderCircle,
   CirclePause,
   MessageCircle,

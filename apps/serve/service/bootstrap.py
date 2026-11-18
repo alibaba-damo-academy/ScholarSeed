@@ -49,6 +49,7 @@ from service.capabilities.api.management import register_skill_management
 from service.capabilities.service.components import ComponentRegistry
 from service.chat.api.artifacts import register_artifact_routes
 from service.chat.api.browser import register_browser_routes
+from service.chat.api.workbench_tools import workbench_tool_router
 from service.chat.api.browserhistory import register_browser_history_routes
 from service.chat.api.browsersearch import register_browser_search_routes
 from service.chat.api.cards import register_card_routes
@@ -4319,6 +4320,8 @@ def _compose_app(
     browser_history_router = register_browser_history_routes(
         app, app.state.session_service, app.state.browser_host_client, activities=activities
     )
+    workbench_tools_router = workbench_tool_router(app.state.session_service, activities)
+    app.include_router(workbench_tools_router)
     if local_bridge_root is not None:
         bridge_router = APIRouter()
         bridge_router.include_router(history_router)
@@ -4347,6 +4350,7 @@ def _compose_app(
         bridge_router.include_router(taxonomy_router)
         bridge_router.include_router(browser_router)
         bridge_router.include_router(browser_history_router)
+        bridge_router.include_router(workbench_tools_router)
         original_lifespan = app.router.lifespan_context
 
         @asynccontextmanager

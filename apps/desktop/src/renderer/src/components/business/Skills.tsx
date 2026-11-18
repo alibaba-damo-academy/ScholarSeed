@@ -298,7 +298,13 @@ function SkillLoading(): React.JSX.Element {
   )
 }
 
-export function Skills({ navigation }: { navigation?: React.ReactNode } = {}): React.JSX.Element {
+export function Skills({
+  navigation,
+  target,
+}: {
+  navigation?: React.ReactNode
+  target?: { name?: string } | null
+} = {}): React.JSX.Element {
   const { state, act } = useApp()
   const { authenticated, revision } = useAccountAccess(state.backendReady)
   const { t, i18n } = useTranslation('skills')
@@ -535,6 +541,17 @@ export function Skills({ navigation }: { navigation?: React.ReactNode } = {}): R
                 .toLocaleLowerCase()
                 .includes(keyword))
         )
+  const appliedTarget = React.useRef<typeof target>(null)
+  React.useLayoutEffect(() => {
+    if (!target?.name || appliedTarget.current === target) return
+    const skill = skills.find((entry) => entry.name === target.name)
+    if (!skill) return
+    appliedTarget.current = target
+    const targetTab = skill.group === TAB_SYSTEM ? TAB_SYSTEM : skill.hub ? TAB_HUB : TAB_USER
+    setDetail(null)
+    setQueries((current) => ({ ...current, [targetTab]: skill.name }))
+    setTab(targetTab)
+  }, [target, skills])
   const detailSkill = market.selected
     ? (market.installed(market.selected) ?? null)
     : detail
@@ -933,6 +950,7 @@ export function Skills({ navigation }: { navigation?: React.ReactNode } = {}): R
                             className={CARD_CLASS}
                             data-testid={`skill-card-${skill.name}`}
                             data-skill-group={skill.group}
+                            data-skill-enabled={skill.enabled}
                             data-toggleable={skill.toggleable}
                           >
                             <Tooltip content={description} className="!absolute inset-0 !w-full">

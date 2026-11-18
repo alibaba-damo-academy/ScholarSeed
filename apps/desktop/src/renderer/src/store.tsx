@@ -558,6 +558,7 @@ export interface AppState {
   languageMode: PreferenceLanguageMode
   editorRuntimeRevision: number
   languageSwitch: LanguageSwitchState | null
+  skillCenterTarget: { name?: string } | null
   sidebarOpen: boolean
   /** Whether the first durable session snapshot has seeded the local read ledger. */
   sessionActivityInitialized: boolean
@@ -880,6 +881,7 @@ const INITIAL: AppState = {
   languageMode: INITIAL_PREFERENCES.languageMode ?? INITIAL_PREFERENCES.language,
   editorRuntimeRevision: 0,
   languageSwitch: null,
+  skillCenterTarget: null,
   sidebarOpen: INITIAL_PREFERENCES.sidebarOpen,
   sessionActivityInitialized: INITIAL_PREFERENCES.sessionActivityInitialized,
   sessionActivitySeen: INITIAL_PREFERENCES.sessionActivitySeen,
@@ -1007,6 +1009,7 @@ const MENU_KEYS: (keyof AppState)[] = [
 ]
 
 const SURFACE_RESET: Partial<AppState> = {
+  skillCenterTarget: null,
   workbenchReturnProjectId: null,
   // A failed foreground action belongs to the surface the user is leaving.
   foregroundError: null,
@@ -1329,6 +1332,9 @@ function restoreScopeConversation(
   return { ...restored, aiPanel: { ...restored.aiPanel, cover: false } }
 }
 
+type LanguageSwitchRequestResult =
+  'completed' | 'confirmation_required' | 'language_switch_in_progress' | 'preference_save_failed'
+
 export interface Actions extends AssistantIngress {
   /** 外观与界面语言（PRD「偏好设置」）。两者都落盘，重启后保持。 */
   saveSelectionPrompts: (prompts: SelectionPrompts) => Promise<void>
@@ -1336,11 +1342,14 @@ export interface Actions extends AssistantIngress {
   setLiteratureAiModel: (action: LiteratureAiModelAction, modelKey: string) => void
   setTheme: (theme: Theme) => void
   setPdfSelectionToolbarEnabled: (enabled: boolean) => void
-  setLang: (mode: PreferenceLanguageMode, beforeConfirmation?: () => Promise<void>) => Promise<void>
+  setLang: (
+    mode: PreferenceLanguageMode,
+    beforeConfirmation?: () => Promise<void>
+  ) => Promise<LanguageSwitchRequestResult>
   confirmLanguageSwitch: () => Promise<void>
   cancelLanguageSwitch: () => void
   setAutoDownloadUpdates: (enabled: boolean) => void
-  setAutoSave: (enabled: boolean) => void
+  setAutoSave: (enabled: boolean) => Promise<boolean>
   setFormatOnSave: (enabled: boolean) => void
   setEditorWordWrap: (enabled: boolean) => void
   setShortcutOverride: (id: ShortcutCommandId, binding: PreferenceShortcutBinding | null) => void
@@ -1652,6 +1661,8 @@ export interface Actions extends AssistantIngress {
     page?: number,
     options?: {
       projectId?: string | null
+      authorizedProject?: string
+      stillCurrent?: (openedTabId?: string) => boolean
       citation?: Omit<CitationFocus, 'sequence'>
       annotation?: Omit<AnnotationFocus, 'sequence'>
       selection?: SelectionReveal
@@ -2250,6 +2261,7 @@ export function StoreProvider({
     return () => selectExternalRootProject(null)
   }, [state.homeSelectedProjectId])
 
+  const languageRequestInProgress = useRef(false)
   const switchEditorLanguage = useCallback(
     async (mode: PreferenceLanguageMode): Promise<boolean> => {
       const changed = await preferenceWriter.current!.submitConfirmed(
@@ -2438,7 +2450,6 @@ export function StoreProvider({
         composerPredictionsEnabled: state.composerPredictionsEnabled,
         pdfSelectionToolbarEnabled: state.pdfSelectionToolbarEnabled,
         autoDownloadUpdates: state.autoDownloadUpdates,
-        autoSave: state.autoSave,
         formatOnSave: state.formatOnSave,
         editorWordWrap: state.editorWordWrap,
         shortcutOverrides: state.shortcutOverrides,
@@ -2453,7 +2464,6 @@ export function StoreProvider({
     )
   }, [
     state.autoDownloadUpdates,
-    state.autoSave,
     state.editorWordWrap,
     state.formatOnSave,
     state.shortcutOverrides,
@@ -2935,23 +2945,39 @@ export function StoreProvider({
             : { ...current, pdfSelectionToolbarEnabled: enabled }
         ),
       setLang: async (mode, beforeConfirmation) => {
-        if (mode === stateRef.current.languageMode) return
-        const dirtyCount = documentWorkspaces.dirtyEditorCount()
-        if (dirtyCount > 0 && mode !== stateRef.current.lang) {
-          await beforeConfirmation?.()
-          setState((current) => ({
-            ...current,
-            accountMenuOpen: false,
-            languageSwitch: {
-              target: mode,
-              dirtyCount,
-              saving: false,
-              failure: null,
-            },
-          }))
-          return
+        if (languageRequestInProgress.current) return 'language_switch_in_progress'
+        const pending = stateRef.current.languageSwitch
+        if (pending) {
+          return pending.target === mode && !pending.saving
+            ? 'confirmation_required'
+            : 'language_switch_in_progress'
         }
-        await switchEditorLanguage(mode)
+        if (mode === stateRef.current.languageMode) return 'completed'
+        languageRequestInProgress.current = true
+        try {
+          if (documentWorkspaces.dirtyEditorCount() > 0 && mode !== stateRef.current.lang) {
+            await beforeConfirmation?.()
+            const dirtyCount = documentWorkspaces.dirtyEditorCount()
+            if (dirtyCount > 0) {
+              flushSync(() =>
+                setState((current) => ({
+                  ...current,
+                  accountMenuOpen: false,
+                  languageSwitch: {
+                    target: mode,
+                    dirtyCount,
+                    saving: false,
+                    failure: null,
+                  },
+                }))
+              )
+              return 'confirmation_required'
+            }
+          }
+          return (await switchEditorLanguage(mode)) ? 'completed' : 'preference_save_failed'
+        } finally {
+          languageRequestInProgress.current = false
+        }
       },
       confirmLanguageSwitch: async () => {
         const pending = stateRef.current.languageSwitch
@@ -3002,8 +3028,12 @@ export function StoreProvider({
             ? current
             : { ...current, autoDownloadUpdates }
         ),
-      setAutoSave: (autoSave) =>
-        setState((current) => (current.autoSave === autoSave ? current : { ...current, autoSave })),
+      setAutoSave: (autoSave) => {
+        const writer = preferenceWriter.current!
+        if (writer.isFrozen()) return Promise.resolve(false)
+        setState((current) => (current.autoSave === autoSave ? current : { ...current, autoSave }))
+        return writer.submitConfirmed({ autoSave })
+      },
       setFormatOnSave: (formatOnSave) =>
         setState((current) =>
           current.formatOnSave === formatOnSave ? current : { ...current, formatOnSave }
@@ -6573,11 +6603,12 @@ export function StoreProvider({
         actRef.current.patchLiterature({ rowMenu: null })
         let detail: LiteratureDetail
         try {
-          detail = await getLiterature(id)
+          detail = await getLiterature(id, options?.authorizedProject ?? undefined)
         } catch {
           actRef.current.noticeLiterature('error', '全文 PDF 当前不可用：metadata_unavailable')
           return false
         }
+        if (options?.stillCurrent && !options.stillCurrent()) return false
         const attachment = attachmentId
           ? detail.attachments.find((candidate) => candidate.id === attachmentId)
           : detail.primary_attachment
@@ -6593,6 +6624,7 @@ export function StoreProvider({
           actRef.current.noticeLiterature('error', '附件当前不可用：attachment_unavailable')
           return false
         }
+        if (options?.authorizedProject && attachment.media_type !== 'application/pdf') return false
         const attachmentTitle = resourceNameParts(attachment.name, 'file').basename
         // 附件统一由 Workbench 打开；文献域只附带稳定的条目/附件身份。
         // PDF 选区组件会使用该身份，图片和不支持格式则由各自 viewer 处理。
@@ -6608,7 +6640,11 @@ export function StoreProvider({
               mediaType: attachment.media_type,
             },
             'edit',
-            attachmentTitle
+            attachmentTitle,
+            undefined,
+            undefined,
+            {},
+            options?.stillCurrent
           )
           const latest = stateRef.current
           if (
@@ -6618,11 +6654,23 @@ export function StoreProvider({
             ) !== project
           )
             return false
+          if (options?.stillCurrent && !options.stillCurrent(tabId)) return false
           workspace.setTabNavigationView(
             tabId,
-            latest.mainView === 'literature' ? 'literature' : 'resource'
+            latest.mainView === 'literature' && !options?.authorizedProject
+              ? 'literature'
+              : 'resource'
           )
-          setState((current) => ({ ...current, activeTab: tabId }))
+          setState((current) => ({
+            ...current,
+            activeTab: tabId,
+            ...(options?.authorizedProject
+              ? {
+                  mainView: 'resource',
+                  workbenchLayout: { ...current.workbenchLayout, open: true, taskTab: false },
+                }
+              : {}),
+          }))
           if (!options?.selection) workspace.clearSelectionReveal(tabId)
           const snapshot = workspace.getSnapshot()
           const tab = snapshot.tabs[tabId]
@@ -6668,6 +6716,7 @@ export function StoreProvider({
           if (options?.selection) workspace.revealSelection(tabId, options.selection)
           return true
         } catch (error) {
+          if (options?.stillCurrent && !options.stillCurrent()) return false
           actRef.current.noticeLiterature('error', literatureText('attachment.openFailed'))
           console.error('[literature] attachment open failed', {
             attachmentId: attachment.id,

@@ -13,21 +13,47 @@ interface ModelContext {
   registerTool(tool: PageTool, options: { signal: AbortSignal }): void
 }
 
-export function registerPageTools(
-  page: Document,
-  tools: readonly PageTool[]
-): (() => void) | undefined {
+export function pageToolRegistry(page: Document) {
   const context = (page as Document & { modelContext?: ModelContext }).modelContext
-  if (!context) return
+  const registered = new Map<string, { tool: PageTool; registration: AbortController }>()
 
-  const registration = new AbortController()
-  try {
-    for (const tool of tools) {
-      context.registerTool(tool, { signal: registration.signal })
-    }
-  } catch (error) {
-    registration.abort()
-    throw error
+  return {
+    update(tools: readonly PageTool[]): void {
+      if (!context) return
+      const additions: string[] = []
+      try {
+        for (const tool of tools) {
+          const existing = registered.get(tool.name)
+          if (existing) {
+            existing.tool = tool
+            continue
+          }
+          const entry = { tool, registration: new AbortController() }
+          context.registerTool(
+            { ...tool, execute: (input) => entry.tool.execute(input) },
+            { signal: entry.registration.signal }
+          )
+          registered.set(tool.name, entry)
+          additions.push(tool.name)
+        }
+      } catch (error) {
+        for (const name of additions) {
+          registered.get(name)?.registration.abort()
+          registered.delete(name)
+        }
+        throw error
+      }
+
+      const available = new Set(tools.map((tool) => tool.name))
+      for (const [name, entry] of registered) {
+        if (available.has(name)) continue
+        entry.registration.abort()
+        registered.delete(name)
+      }
+    },
+    dispose(): void {
+      for (const { registration } of registered.values()) registration.abort()
+      registered.clear()
+    },
   }
-  return () => registration.abort()
 }
