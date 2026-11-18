@@ -391,6 +391,7 @@ SelectTrigger.displayName = 'SelectTrigger'
 
 export interface SelectContentProps extends HTMLAttributes<HTMLDivElement> {
   align?: 'start' | 'end'
+  sizing?: 'trigger' | 'content'
   minWidth?: number
   maxWidth?: number
 }
@@ -399,6 +400,7 @@ export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
   (
     {
       align = 'start',
+      sizing = 'trigger',
       className,
       minWidth = SELECT_CONTENT_MIN_WIDTH,
       maxWidth = Infinity,
@@ -414,7 +416,18 @@ export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
     const fallbackRef = useRef<HTMLDivElement>(null)
     const contentRef = context?.contentRef ?? fallbackRef
     const [contentHeight, setContentHeight] = useState(0)
+    const [contentWidth, setContentWidth] = useState(0)
     useImperativeHandle(ref, () => contentRef?.current as HTMLDivElement)
+
+    useLayoutEffect(() => {
+      const content = contentRef.current
+      if (!context?.open || sizing !== 'content' || !content) return
+      const measure = () => setContentWidth(content.getBoundingClientRect().width)
+      measure()
+      const observer = new window.ResizeObserver(measure)
+      observer.observe(content)
+      return () => observer.disconnect()
+    }, [contentRef, context?.open, sizing, window])
 
     useEffect(() => {
       if (!context?.open || !contentRef?.current) return
@@ -439,7 +452,11 @@ export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
     const fitsAbove = aboveTop >= SELECT_VIEWPORT_PADDING
     const top = fitsBelow || !fitsAbove ? belowTop : aboveTop
     const availableWidth = Math.max(0, window.innerWidth - SELECT_VIEWPORT_PADDING * 2)
-    const width = Math.min(Math.max(context.triggerRect.width, minWidth), maxWidth, availableWidth)
+    const width = Math.min(
+      Math.max(sizing === 'content' ? contentWidth : context.triggerRect.width, minWidth),
+      maxWidth,
+      availableWidth
+    )
     const left =
       context.triggerRect.left + (align === 'end' ? context.triggerRect.width - width : 0)
     const positionedStyle: CSSProperties = {
@@ -447,13 +464,14 @@ export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
         SELECT_VIEWPORT_PADDING,
         Math.min(left, window.innerWidth - SELECT_VIEWPORT_PADDING - width)
       ),
-      minWidth: width,
+      minWidth: sizing === 'content' ? Math.min(minWidth, availableWidth) : width,
+      maxWidth: Math.min(maxWidth, availableWidth),
       position: 'fixed',
       top: Math.max(
         SELECT_VIEWPORT_PADDING,
         Math.min(top, viewportHeight - SELECT_VIEWPORT_PADDING)
       ),
-      width,
+      width: sizing === 'content' ? 'max-content' : width,
       ...style,
     }
 

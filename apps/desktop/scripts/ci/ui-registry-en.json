@@ -512,9 +512,9 @@
       "enum value",
       "select"
     ],
-    "use": "Single-value selection in a form. Native select uses option/optgroup children; the SelectTrigger/SelectContent/SelectItem composition uses the owned list overlay. size=standard matches the 36px form control in the design; both compositions support it.",
+    "use": "Single-value selection in a form. Native select uses option/optgroup children; the SelectTrigger/SelectContent/SelectItem composition uses the owned list overlay. SelectContent sizing=content fits the content while respecting viewport bounds. size=standard matches the 36px form control in the design; both compositions support it.",
     "avoid": "Use Command for searchable or large candidate sets; DropdownMenu for action menus. Do not write `<select>` directly in a feature. Read SelectProps and the implementation separately for each composition's event contract.",
-    "sourceHash": "c5e7363b5bb11a2db45f025c59a77b23e668b77f3c464076dc6d70251f8be44d"
+    "sourceHash": "6ca7716218c1480ef28b839bb75953306a6a845d4456b9b5fd8e4572e09f2001"
   },
   "Sheet": {
     "intents": [
