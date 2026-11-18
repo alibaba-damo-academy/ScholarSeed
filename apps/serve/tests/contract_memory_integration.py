@@ -147,6 +147,7 @@ class MemoryToolExposureContract(unittest.IsolatedAsyncioTestCase):
             return AsyncClient(**{**options, "transport": MockTransport(transport)})
 
         arguments = {
+            "remember_memory": {},
             "search_memory": {"query": "currents"},
             "read_memory": {"refs": ["m1"]},
             "read_source": {"source_ids": ["src1"]},

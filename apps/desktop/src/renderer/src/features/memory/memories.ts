@@ -1,6 +1,6 @@
 import { apiFetch } from '../../app/api/client.ts'
 
-import type { MemoryScope } from './context'
+import type { MemoryGroup, MemoryScope } from './context'
 
 export interface SessionMemoryJob {
   job_id: string
@@ -32,6 +32,19 @@ export interface SessionMemoryState {
 
 const MEMORY_REQUEST_TIMEOUT_MS = 15000
 export const MEMORY_POLL_INTERVAL_MS = 3000
+
+export function getMemoryLibraries(
+  signal?: AbortSignal
+): Promise<{ enabled: Record<MemoryScope, boolean>; groups: MemoryGroup[] }> {
+  return memoryRequest('/api/serve/memory/libraries', 'GET', undefined, signal)
+}
+
+export function setMemoryPreferences(
+  scope: MemoryScope,
+  enabled: boolean
+): Promise<{ enabled: Record<MemoryScope, boolean> }> {
+  return memoryRequest('/api/serve/memory/settings', 'PUT', { [`${scope}_enabled`]: enabled })
+}
 
 export class SessionMemoryError extends Error {
   constructor(readonly code: string) {

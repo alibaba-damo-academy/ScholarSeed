@@ -6,10 +6,8 @@ import asyncio
 
 from service.memory.domain import attribution
 from service.memory.domain.model import fingerprint, require, validate_extraction
-from service.memory.persistence.scopes import (
-    GLOBAL_NAMESPACE,
-    PERSONAL_DIMENSION,
-)
+from service.memory.persistence.scopes import GLOBAL_NAMESPACE
+from service.platform.memory import MEMORY_GLOBAL_DIMENSIONS
 
 
 def partition_snapshot(snapshot, records):
@@ -19,7 +17,7 @@ def partition_snapshot(snapshot, records):
         sources = {}
         selected = []
         for record in records:
-            if (record["dimension"] == PERSONAL_DIMENSION) != personal:
+            if (record["dimension"] in MEMORY_GLOBAL_DIMENSIONS) != personal:
                 continue
             for sid in record["source_ids"]:
                 sources[sid] = messages[sid]

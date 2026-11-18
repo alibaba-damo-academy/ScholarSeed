@@ -9,6 +9,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from service.platform.vocabulary import BRIDGE_ROUTE_PREFIX
 
 MEMORY_CAPABILITY = "memory"
+MEMORY_SYNC_TURNS = 5
+MEMORY_SETTINGS_KEY = "memory"
+MEMORY_GLOBAL_DIMENSIONS = frozenset(
+    ("personal_context", "collaboration_process", "output_requirements")
+)
 MEMORY_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "memory/"
 MEMORY_API_PREFIX = "/api/serve/memory"
 MEMORY_GLOBAL_NAMESPACE = "global"
@@ -25,9 +30,7 @@ MEMORY_OVERVIEW_CHARACTERS = 3200
 MEMORY_NAMESPACE_CHARS = 128
 MEMORY_INPUT_BYTES = 2_000_000
 MEMORY_RESPONSE_OVERHEAD_CHARACTERS = 480
-MEMORY_ENDPOINT_ENV = "MODEL_STUDIO_BASE_URL"
 MEMORY_CREDENTIAL_ENV = "MODEL_STUDIO_API_KEY"
-MEMORY_MODEL_ENV = "SCHOLARSEED_MEMORY_MODEL"
 MEMORY_DIMENSIONS = (
     "personal_context",
     "collaboration_process",
@@ -143,12 +146,18 @@ class MemoryBindingRequest(BaseModel):
         return self.project_enabled if self.project_enabled is not None else self.enabled
 
 
+class MemoryRemember(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
 MEMORY_REQUESTS = {
+    "remember": MemoryRemember,
     "search": MemorySearch,
     "read": MemoryRead,
     "source": MemorySourceRead,
 }
 MEMORY_NATIVE_OPERATIONS = {
+    "remember_memory": "remember",
     "search_memory": "search",
     "read_memory": "read",
     "read_source": "source",

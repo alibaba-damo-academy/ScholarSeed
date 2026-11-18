@@ -33,6 +33,10 @@ MEMORY_CONTEXT_NOTICE = (
     "apply."
 )
 MEMORY_READ_POLICY = (
+    "When the user explicitly asks you to remember, correct a memory, or apply a preference in "
+    "future conversations, call remember_memory during this turn. It schedules synchronization "
+    "after your response completes; do not claim it is already saved. Ordinary conversations "
+    "are synchronized automatically after five completed turns.\n\n"
     "First judge whether each memory applies to the current request. If a memory concerns a specific "
     "task or entity, check whether the current conversation establishes that the user is referring to "
     "that same task or entity. If the reference is ambiguous, do not fill in the missing identity "
@@ -61,34 +65,69 @@ class SessionMemory:
         service: MemoryService,
         bindings: MemoryBindings,
         project_for_session: Callable[[str, str], str | None] | None = None,
+        settings: Callable[[], dict[str, bool]] | None = None,
+        owner_for_session: Callable[[str], str] | None = None,
     ) -> None:
         self.service = service
         self.bindings = bindings
         self.project_for_session = project_for_session or (lambda _session, _owner: None)
+        self.settings = settings
+        self.owner_for_session = owner_for_session
+        self._owners: dict[str, str] = {}
+        self._sync_requests: set[tuple[str, str]] = set()
 
-    def scope(self, session_id: str, owner: str) -> tuple[str, str]:
+    def scope(self, session_id: str, owner: str) -> tuple[str | None, str]:
         project_id = self.project_for_session(session_id, owner)
-        return project_id, project_memory_namespace(project_id)
+        return project_id, (
+            project_memory_namespace(project_id) if project_id else MEMORY_GLOBAL_NAMESPACE
+        )
 
     def _scopes(self, session_id: str) -> dict:
         scopes = self.bindings.get_scopes(session_id)
         if "project" in scopes:
             project = scopes["project"]
             try:
-                _, expected = self.scope(session_id, project["owner"])
+                project_id, expected = self.scope(session_id, project["owner"])
+                if project_id is None:
+                    expected = None
             except (ValueError, PermissionError):
                 expected = None
             if project["namespace"] != expected:
                 del scopes["project"]
         if "global" in scopes and scopes["global"]["namespace"] != MEMORY_GLOBAL_NAMESPACE:
             del scopes["global"]
+        if self.settings:
+            enabled = self.settings()
+            scopes = {label: row for label, row in scopes.items() if enabled[label]}
         return scopes
 
     def switches(self, session_id):
+        if self.owner_for_session:
+            self._owners[session_id] = self.owner_for_session(session_id)
+        if self.settings and session_id in self._owners:
+            enabled = self.settings()
+            project = self.project_for_session(session_id, self._owners[session_id])
+            return {
+                "global_enabled": enabled["global"],
+                "project_enabled": enabled["project"] and bool(project),
+            }
         scopes = self._scopes(session_id)
         return {"global_enabled": "global" in scopes, "project_enabled": "project" in scopes}
 
     def bind(self, session_id: str, owner: str, request: object, source_session: str = "") -> None:
+        self._owners[session_id] = owner
+        if self.settings:
+            enabled = self.settings()
+            self.set_switches(
+                session_id,
+                owner,
+                MemoryBindingRequest(
+                    global_enabled=enabled["global"],
+                    project_enabled=enabled["project"]
+                    and bool(self.project_for_session(session_id, owner)),
+                ),
+            )
+            return
         if request is not None:
             self.set_switches(session_id, owner, MemoryBindingRequest.model_validate(request))
             return
@@ -101,7 +140,7 @@ class SessionMemory:
             session_id,
             owner,
             MemoryBindingRequest(
-                global_enabled="global" in inherited,
+                global_enabled="global" in inherited if source_session else True,
                 project_enabled=bool(
                     project_id and project["namespace"] == project_memory_namespace(project_id)
                 ),
@@ -123,7 +162,10 @@ class SessionMemory:
         if global_on:
             namespaces["global"] = MEMORY_GLOBAL_NAMESPACE
         if project_on:
-            namespaces["project"] = self.scope(session_id, owner)[1]
+            project_id, namespace = self.scope(session_id, owner)
+            if project_id is None:
+                raise ValueError("memory_project_required")
+            namespaces["project"] = namespace
         pinned = {}
         for label, namespace in namespaces.items():
             revision = self.service.store.published_revision(owner, namespace)
@@ -147,6 +189,14 @@ class SessionMemory:
 
     def refresh(self, session_id: str) -> tuple:
         """Pin each enabled library at the start of a turn."""
+        if self.owner_for_session:
+            self._owners[session_id] = self.owner_for_session(session_id)
+        if self.settings and session_id in self._owners:
+            switches = self.switches(session_id)
+            self.set_switches(
+                session_id, self._owners[session_id], MemoryBindingRequest(**switches)
+            )
+            return self.revision(session_id)
         current = self._scopes(session_id)
         if current:
             owner = next(iter(current.values()))["owner"]
@@ -162,6 +212,13 @@ class SessionMemory:
 
     def enabled(self, session_id: str) -> bool:
         return bool(self._scopes(session_id))
+
+    def consume_sync_request(self, session_id: str, completed: set[str]) -> bool:
+        matches = {
+            (sid, tid) for sid, tid in self._sync_requests if sid == session_id and tid in completed
+        }
+        self._sync_requests.difference_update(matches)
+        return bool(matches)
 
     @staticmethod
     def _overview(snapshot: Mapping[str, Any]) -> str:
@@ -206,6 +263,9 @@ class SessionMemory:
         scopes = self._scopes(session_id)
         if not scopes:
             return {"ok": True, "status": "empty", "records": [], "reason": "no_memory_binding"}
+        if operation == "remember":
+            self._sync_requests.add((session_id, turn_id))
+            return {"ok": True, "status": "scheduled_after_turn"}
         if any(row["counting"] != COUNTING for row in scopes.values()):
             raise ValueError("memory_budget_counting_changed_rebind_required")
         initial = sum(row["overview_units"] for row in scopes.values())

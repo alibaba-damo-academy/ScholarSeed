@@ -13,7 +13,9 @@ from service.memory.persistence.library import LibraryAdministration
 from service.memory.persistence.store import GENERATION_USAGE_TRACKING, MemoryStore
 from service.memory.service.binding import SessionMemory
 from service.memory.service.generation import partition_snapshot
+from service.memory.service.presentation import library_group
 from service.memory.service.reading import MemoryLibrary
+from service.platform.activity import Activities
 from service.platform.memory import MemoryBindingRequest
 
 
@@ -164,6 +166,31 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(1, self.model.extractions)
         self.assertEqual(result["scope_revisions"], {"global": 1, "project": 1})
 
+    async def test_no_project_publishes_global_documents_with_session_provenance(self):
+        snapshot = self.snapshot("unscoped")
+        snapshot["id"] = "session_unscoped"
+        await self.service.ingest(self.owner, "global", snapshot, maintenance_scopes=("global",))
+        group = library_group(self.service, self.owner)
+        self.assertEqual([file["name"] for file in group["files"]], ["MEMORY.md", "background.md"])
+        self.assertEqual(group["entries"][0]["sessionIds"], ["unscoped"])
+        for document in group["files"]:
+            self.assertEqual(Path(document["path"]).read_text(), document["text"])
+            self.assertNotIn("private baseline", document["text"])
+        LibraryAdministration(self.path).clear(self.owner, "global")
+        self.assertTrue(all(not Path(document["path"]).exists() for document in group["files"]))
+
+    def test_scope_partition_has_three_global_and_two_project_dimensions(self):
+        records = [{"dimension": dimension, "source_ids": ["u1"]} for dimension in model.DIMENSIONS]
+        partitions = partition_snapshot(self.snapshot("A"), records)
+        self.assertEqual(
+            {r["dimension"] for r in partitions["global"]["records"]},
+            {"personal_context", "collaboration_process", "output_requirements"},
+        )
+        self.assertEqual(
+            {r["dimension"] for r in partitions["project"]["records"]},
+            {"research_question", "research_implementation"},
+        )
+
     def test_project_reads_original_message_independently_of_extraction_quotes(self):
         snap = self.snapshot("A")
         records = [
@@ -219,6 +246,21 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         )
         self.assertGreaterEqual(metrics["elapsed_seconds"], 0)
         self.assertTrue(metrics["usage_complete"])
+
+    async def test_disabling_scope_cancels_queued_writer_without_leaving_library_busy(self):
+        jobs = SessionMemoryJobs(self.service, self.bindings, Activities())
+        submitted = jobs.submit(self.owner, self.a, "session", self.snapshot("A"), ("global",))
+        await jobs.cancel_scopes({"project"})
+        self.assertEqual(
+            self.bindings.job(self.owner, self.a, submitted["job_id"])["state"], "queued"
+        )
+        await jobs.cancel_scopes({"global"})
+        self.assertEqual(
+            self.bindings.job(self.owner, self.a, submitted["job_id"])["state"], "interrupted"
+        )
+        self.assertFalse(LibraryAdministration(self.path).state(self.owner, self.a)["busy"])
+        self.assertEqual(self.model.extractions, 0)
+        await jobs.aclose()
 
     async def test_switches_filter_maintenance_after_shared_extraction(self):
         await self.service.ingest(

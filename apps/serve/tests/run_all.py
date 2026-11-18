@@ -165,6 +165,7 @@ SUITES = [
     "contract_auth_generation",
     "contract_cors",
     "contract_memory_integration",
+    "contract_memory_automation",
     "contract_session_principal",
     "contract_prediction",
     "contract_ownership_axis",

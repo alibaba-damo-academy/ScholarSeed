@@ -21,13 +21,15 @@ export function MemoryPreview({
   nested?: boolean
 }): React.JSX.Element {
   const { t } = useTranslation('memory')
-  const text = file
-    ? MEMORY_DIMENSIONS.flatMap((dimension) => {
-        const entries = file.entries.filter((entry) => entry.dimension === dimension)
-        if (!entries.length) return []
-        return [`## ${t(dimension)}`, ...entries.map((entry) => `- ${entry.content}`)]
-      }).join('\n\n')
-    : ''
+  const text =
+    file?.text ??
+    (file
+      ? MEMORY_DIMENSIONS.flatMap((dimension) => {
+          const entries = file.entries.filter((entry) => entry.dimension === dimension)
+          if (!entries.length) return []
+          return [`## ${t(dimension)}`, ...entries.map((entry) => `- ${entry.content}`)]
+        }).join('\n\n')
+      : '')
   return (
     <Dialog
       open={Boolean(file)}

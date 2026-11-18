@@ -4,16 +4,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-
 import { chromium, expect } from '@playwright/test'
 import { build } from 'esbuild'
-import type { SessionMemoryState } from './memories.ts'
 
 const desktop = fileURLToPath(new URL('../../../../../', import.meta.url))
 const origin = 'http://127.0.0.1:18789'
 
-test('the memory toolbar binds to the session, previews by scope and confirms scoped deletion', async (context) => {
-  const directory = mkdtempSync(join(tmpdir(), 'memory-controls-'))
+test('memory settings use saved switches, real documents and scoped confirmation; updates follow the session', async (context) => {
+  const directory = mkdtempSync(join(tmpdir(), 'memory-settings-'))
   context.after(() => rmSync(directory, { recursive: true, force: true }))
   const bundle = join(directory, 'probe.js')
   await build({
@@ -24,19 +22,17 @@ test('the memory toolbar binds to the session, previews by scope and confirms sc
         import { I18nextProvider } from 'react-i18next'
         import { createLocalization } from './src/localization/engine'
         import { resources } from './src/localization/resources'
-        import { MemoryControls, DraftMemoryControls } from './src/renderer/src/features/memory/Controls'
+        import { MemoryProvider } from './src/renderer/src/features/memory/Provider'
+        import { MemorySettings } from './src/renderer/src/features/memory/Settings'
+        import { MemoryUpdates } from './src/renderer/src/features/memory/Updates'
         window.scholarseed = { getApiBase: () => '${origin}' }
         const i18n = createLocalization('en', resources)
         function Probe() {
           const [session, select] = useState('one')
-          const [project, setProject] = useState(false)
-          const [global, setGlobal] = useState(false)
           window.selectSession = select
-          return <I18nextProvider i18n={i18n}>{session === 'draft'
-            ? <DraftMemoryControls projectId={null} enabled={project} onChange={setProject}
-                globalEnabled={global} onGlobalChange={setGlobal}/>
-            : <MemoryControls key={session} sessionId={session} busy={false}/>}
-          </I18nextProvider>
+          return <I18nextProvider i18n={i18n}><MemoryProvider ready>
+            <MemorySettings/><MemoryUpdates sessionId={session}/>
+          </MemoryProvider></I18nextProvider>
         }
         createRoot(document.getElementById('root')).render(<Probe/>)
       `,
@@ -53,148 +49,102 @@ test('the memory toolbar binds to the session, previews by scope and confirms sc
   const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
   context.after(() => browser.close())
   const page = await browser.newPage()
-  const first: SessionMemoryState = {
-    ok: true,
-    project_id: 'project-one',
-    global_enabled: false,
-    project_enabled: false,
-    model_configured: true,
-    published_revision: 1,
-    has_data: true,
-    can_clear: true,
-    busy: false,
-    job: null,
-    can_generate: false,
+  const enabled = { global: true, project: true }
+  const entry = {
+    id: 'entry',
+    dimension: 'background',
+    content: 'A researcher',
+    change: 'added',
+    sessionId: 'one',
+    sessionIds: ['one'],
+    source: 'source',
+    updatedAt: '2026-11-17T00:00:00Z',
   }
-  const second = { ...first, project_id: 'project-two' }
+  const files = [
+    {
+      name: 'MEMORY.md',
+      path: '/memory/MEMORY.md',
+      text: '# Overview\nA researcher',
+      entries: [entry],
+      updatedAt: entry.updatedAt,
+    },
+    {
+      name: 'background.md',
+      path: '/memory/background.md',
+      text: '# Full detail\nA researcher studies oceans',
+      entries: [entry],
+      updatedAt: entry.updatedAt,
+      dimension: 'background',
+    },
+  ]
+  let cleared = false
   const writes: string[] = []
-  let projectCleared = false
-  let globalCleared = false
   await page.route(origin + '/**', async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
-    if (path === '/') {
+    if (path === '/')
       return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' })
+    if (request.method() !== 'GET') writes.push(request.method() + ' ' + path)
+    if (path.endsWith('/settings')) {
+      const body = request.postDataJSON()
+      if ('global_enabled' in body) enabled.global = body.global_enabled
+      if ('project_enabled' in body) enabled.project = body.project_enabled
+      return route.fulfill({ json: { ok: true, enabled } })
     }
-    const method = request.method()
-    if (method !== 'GET') writes.push(method + ' ' + path)
-    if (path.endsWith('/overview')) {
-      const global = path.includes('/global/')
-      const cleared = global ? globalCleared : projectCleared
-      return route.fulfill({
-        json: {
-          ok: true,
-          empty: cleared,
-          has_data: !cleared,
-          busy: false,
-          can_clear: !cleared,
-          overview_groups: cleared
-            ? []
-            : global
-              ? [{ dimension: 'personal_context', title: null, texts: ['Researcher background'] }]
-              : [
-                  {
-                    dimension: 'research_question',
-                    title: 'Ocean circulation',
-                    texts: ['Research scope', 'Study question'],
-                  },
-                ],
-        },
-      })
-    }
-    if (method === 'DELETE') {
-      if (path.includes('/global/')) globalCleared = true
-      else projectCleared = true
+    if (request.method() === 'DELETE') {
+      cleared = true
       return route.fulfill({ json: { ok: true } })
     }
-    const state = path.includes('/one') ? first : second
-    if (method === 'PUT') {
-      Object.assign(state, request.postDataJSON())
-      state.can_generate = state.project_enabled || state.global_enabled
-    }
-    if (path.endsWith('/generate')) {
-      assert.equal(state.can_generate, true)
-      state.job = { job_id: 'job', state: 'running', stage: 'extraction' }
-      return route.fulfill({ status: 202, json: { ok: true, job_id: 'job', state: 'running' } })
-    }
-    return route.fulfill({ json: state })
+    return route.fulfill({
+      json: {
+        ok: true,
+        enabled,
+        groups: [
+          {
+            id: 'global',
+            scope: 'global',
+            name: '',
+            path: '/memory/',
+            entries: cleared ? [] : [entry],
+            files: cleared ? [] : files,
+          },
+        ],
+      },
+    })
   })
-
   await page.goto(origin)
   await page.addScriptTag({ path: bundle })
-  const global = page.getByRole('switch', { name: 'Use global memory' })
-  const project = page.getByRole('switch', { name: 'Use project memory' })
-  const generate = page.getByRole('button', { name: 'Generate memory', exact: true })
-  const status = page.getByTestId('conversation-memory-status')
-  const metrics = page.getByTestId('conversation-memory-metrics')
-  await expect(status).toContainText('Enable global or project memory')
-  await expect(generate).toBeDisabled()
-  await global.click()
+  const global = page.getByTestId('memory-global-switch')
   await expect(global).toBeChecked()
-  await expect(project).not.toBeChecked()
-  await project.click()
-  await expect(project).toBeChecked()
-  await generate.click()
-  await expect(status).toHaveText('Extracting memory…')
-  await expect(generate).toBeDisabled()
-  first.job = {
-    job_id: 'job',
-    state: 'completed',
-    stage: 'completed',
-    metrics: {
-      input_tokens: 12345,
-      output_tokens: 678,
-      elapsed_seconds: 84.26,
-      usage_complete: true,
-      model_calls: 3,
-    },
-  }
-  await expect(status).toHaveText('Last memory generation completed', { timeout: 6000 })
-  await expect(metrics).toContainText('Input tokens: 12,345')
-  await expect(metrics).toContainText('Output tokens: 678')
-  await expect(metrics).toContainText('Elapsed: 84.3 s')
-
-  await page.getByTestId('memory-view-overview').click()
-  const overview = page.getByTestId('memory-overview-content')
-  await expect(overview.getByRole('heading')).toHaveText(['Research Focus', 'Ocean circulation'])
-  await expect(overview.getByRole('listitem')).toHaveText(['Research scope', 'Study question'])
-  await page.getByRole('button', { name: 'Global background', exact: true }).click()
-  await expect(overview.getByRole('listitem')).toHaveText(['Researcher background'])
-  await page.getByRole('button', { name: 'Close', exact: true }).click()
-
-  const confirmation = page.getByTestId('memory-clear-confirm')
-  await page.getByTestId('memory-clear-library').click()
-  await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click()
-  assert.equal(projectCleared, false)
-  await page.getByTestId('memory-clear-global-library').click()
-  await confirmation.getByRole('button', { name: 'Clear memory', exact: true }).click()
-  await expect(confirmation).toHaveCount(0)
-  assert.equal(globalCleared, true)
-  assert.equal(projectCleared, false)
-  await page.getByTestId('memory-clear-library').click()
-  await confirmation.getByRole('button', { name: 'Clear memory', exact: true }).click()
-  await expect(confirmation).toHaveCount(0)
-  assert.equal(projectCleared, true)
-
-  const select = (session: string) =>
-    page.evaluate((value) => {
-      ;(window as unknown as { selectSession: (id: string) => void }).selectSession(value)
-    }, session)
-  await select('two')
-  await expect(status).toContainText('Enable global or project memory')
-  await expect(project).not.toBeChecked()
-  await expect(metrics).toHaveCount(0)
-  await select('draft')
-  await expect(project).toBeDisabled()
-  await expect(generate).toBeDisabled()
   await expect(global).toBeEnabled()
   await global.click()
-  await expect(global).toBeChecked()
+  await expect(global).not.toBeChecked()
+  await expect(page.getByTestId('memory-project-switch')).toBeChecked()
+  await expect(page.getByTestId('session-memory')).toBeVisible()
+  await page.evaluate(() =>
+    (window as unknown as { selectSession: (id: string) => void }).selectSession('two')
+  )
+  await expect(page.getByTestId('session-memory')).toHaveCount(0)
+  await page.evaluate(() =>
+    (window as unknown as { selectSession: (id: string) => void }).selectSession('one')
+  )
+  await expect(page.getByTestId('session-memory')).toBeVisible()
+  await page.getByTestId('memory-directory-global').click()
+  await page.getByTestId('memory-file-background.md').click()
+  await expect(page.getByTestId('memory-document-content')).toContainText(
+    'A researcher studies oceans'
+  )
+  await page.keyboard.press('Escape')
+  await page.getByTestId('memory-files-back').click()
+  await page.getByTestId('memory-clear-global').click()
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  assert.equal(cleared, false)
+  await page.getByTestId('memory-clear-global').click()
+  await page.getByTestId('memory-clear-confirm').click()
+  await expect(page.getByTestId('session-memory')).toHaveCount(0)
+  assert.equal(cleared, true)
   assert.deepEqual(writes, [
-    'PUT /api/serve/memory/sessions/one',
-    'PUT /api/serve/memory/sessions/one',
-    'POST /api/serve/memory/sessions/one/generate',
+    'PUT /api/serve/memory/settings',
     'DELETE /api/serve/memory/global/library',
-    'DELETE /api/serve/memory/sessions/one/library',
   ])
 })

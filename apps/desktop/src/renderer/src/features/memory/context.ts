@@ -11,8 +11,8 @@ export type MemoryDimension = (typeof MEMORY_DIMENSIONS)[number]
 export type MemoryScope = 'global' | 'project'
 export const MEMORY_DIMENSION_SCOPE: Record<MemoryDimension, MemoryScope> = {
   background: 'global',
-  collaboration: 'project',
-  expression: 'project',
+  collaboration: 'global',
+  expression: 'global',
   focus: 'project',
   progress: 'project',
 }
@@ -23,6 +23,7 @@ export interface MemoryEntry {
   previous?: string
   change: 'added' | 'updated'
   sessionId: string
+  sessionIds?: readonly string[]
   source: string
   updatedAt: string
 }
@@ -32,12 +33,24 @@ export interface MemoryGroup {
   name: string
   path: string
   entries: readonly MemoryEntry[]
+  files?: readonly MemoryDocument[]
+}
+export interface MemoryDocument {
+  name: string
+  path: string
+  dimension?: MemoryDimension
+  entries: readonly MemoryEntry[]
+  updatedAt: string
+  text?: string
 }
 export interface MemoryState {
   enabled: Record<MemoryScope, boolean>
   groups: readonly MemoryGroup[]
-  setEnabled(scope: MemoryScope, enabled: boolean): void
-  clear(id: string): void
+  setEnabled(scope: MemoryScope, enabled: boolean): void | Promise<void>
+  clear(id: string): void | Promise<void>
+  busy?: boolean
+  error?: boolean
+  refresh?(): void
 }
 // A missing provider keeps unconnected production surfaces hidden.
 export const MemoryContext = createContext<MemoryState | null>(null)

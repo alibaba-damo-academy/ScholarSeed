@@ -612,8 +612,6 @@ export interface AppState {
   workspaceFilesSessionId: string | null
   composerText: string
   composerSubmitRequested: boolean | { sessionId: string; draftRevision: number; expiresAt: number }
-  draftGlobalMemoryEnabled: boolean
-  draftProjectMemoryEnabled: boolean
   composerTaskType: '' | ProductTaskType
   composerRefs: ComposerReference[]
   composerReferenceOrder?: string[]
@@ -931,8 +929,6 @@ const INITIAL: AppState = {
   workspaceFilesSessionId: null,
   composerText: '',
   composerSubmitRequested: false,
-  draftGlobalMemoryEnabled: false,
-  draftProjectMemoryEnabled: false,
   composerTaskType: '',
   composerRefs: [],
   judgment: 'pending',
@@ -1027,8 +1023,6 @@ const COMPOSER_RESET: Partial<AppState> = {
   draftModelId: null,
   composerSubmitRequested: false,
   archivedSession: null,
-  draftGlobalMemoryEnabled: false,
-  draftProjectMemoryEnabled: false,
   composerTaskType: '',
   composerRefs: [],
 }

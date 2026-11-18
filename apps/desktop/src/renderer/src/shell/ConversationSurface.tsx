@@ -1,4 +1,3 @@
-import { MemoryControls } from '../features/memory/Controls'
 import { sessionDisplayTitle } from '../session'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
@@ -183,13 +182,6 @@ export function Conversation(): React.JSX.Element {
                   />
                 )}
               </header>
-              {thread.sessionId && !resuming && (
-                <MemoryControls
-                  key={thread.sessionId}
-                  sessionId={thread.sessionId}
-                  busy={Boolean(thread.running || thread.interrupting || thread.recoveryPending)}
-                />
-              )}
               <div className={CONVERSATION_MAIN_BODY_CLASS_NAME} aria-busy={resuming}>
                 {resuming ? (
                   <Progress

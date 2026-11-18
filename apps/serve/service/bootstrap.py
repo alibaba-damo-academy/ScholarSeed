@@ -174,6 +174,7 @@ from service.identity.service.policy import (
     enabled_for_mode,
     install_policy,
 )
+from service.identity.utils import owner_id_for
 from service.inference.transport import InferenceProvider
 from service.invocation.api.routes import register_invocation_routes
 from service.invocation.service.runtime import InvocationService
@@ -222,7 +223,7 @@ from service.memory.persistence.bindings import MemoryBindings, MemoryBindingSch
 from service.memory.persistence.schema import MemorySchema
 from service.memory.persistence.store import MemoryStore
 from service.memory.service.binding import SessionMemory
-from service.memory.service.client import REQUEST_LIMIT_ENV, JSONModelClient, request_limit
+from service.memory.service.client import JSONModelClient
 from service.memory.service.reading import MemoryLibrary
 from service.paths import (
     AUTH_FILE,
@@ -292,11 +293,6 @@ from service.platform.domains import (
 from service.platform.excerpts import ExcerptSourceKind
 from service.platform.guardian import from_environment as native_guardian
 from service.platform.local import local_listener
-from service.platform.memory import (
-    MEMORY_CREDENTIAL_ENV,
-    MEMORY_ENDPOINT_ENV,
-    MEMORY_MODEL_ENV,
-)
 from service.platform.notifications import ChangeHub
 from service.platform.reclamation import reclaim_coordination
 from service.platform.records import RecordOwner
@@ -3881,20 +3877,8 @@ def _compose_app(
     )
     memory_store = MemoryStore(SERVICE_MEMORY_DATABASE, initialize=False)
     memory_bindings = MemoryBindings(SERVICE_MEMORY_DATABASE)
-    memory_limiter = asyncio.Semaphore(request_limit(os.environ.get(REQUEST_LIMIT_ENV)))
-    memory_endpoint = os.environ.get(MEMORY_ENDPOINT_ENV, "").strip()
-    memory_model = os.environ.get(MEMORY_MODEL_ENV, "").strip()
-    memory_client = (
-        JSONModelClient(
-            memory_endpoint,
-            lambda: os.environ.get(MEMORY_CREDENTIAL_ENV, ""),
-            limiter=memory_limiter,
-            extraction_model=memory_model,
-            maintenance_model=memory_model,
-        )
-        if memory_endpoint and memory_model and os.environ.get(MEMORY_CREDENTIAL_ENV)
-        else None
-    )
+    direct_model = InferenceProvider(app.state.model_service)
+    memory_client = JSONModelClient(direct_model)
     memory_service = MemoryLibrary(memory_store, memory_client, MemoryConfig())
 
     def memory_project_for_session(session_id: str, owner: str) -> str | None:
@@ -3919,7 +3903,25 @@ def _compose_app(
         app.state.session_service.require_memory_project(Path(project.root).resolve(), owner)
         return project.id
 
-    session_memory = SessionMemory(memory_service, memory_bindings, memory_project_for_session)
+    def memory_owner(session_id: str) -> str:
+        record = app.state.session_catalog.get(session_id)
+        if record is None:
+            raise ValueError("session_not_found")
+        return owner_id_for(record.principal_id, app.state.ownership_axis)
+
+    def memory_model_scope(session_id: str, owner: str):
+        model = app.state.session_service.model(session_id)
+        live = app.state.session_service.interaction_session(session_id)
+        actor = live.user_id if live else app.state.session_catalog.get(session_id).principal_id
+        return memory_client.session(owner, model["model_id"], user_id=actor)
+
+    session_memory = SessionMemory(
+        memory_service,
+        memory_bindings,
+        memory_project_for_session,
+        settings=app.state.settings_service.memory,
+        owner_for_session=memory_owner,
+    )
     app.state.memory_service = memory_service
     app.state.session_memory = session_memory
     app.state.session_service.bind_memory(session_memory.bind)
@@ -3935,6 +3937,12 @@ def _compose_app(
         events=app.state.event_service,
         memory=session_memory,
         authorize_project=authorize_memory_project,
+        model_scope=memory_model_scope,
+        settings=app.state.settings_service,
+        projects=content.projects,
+        bind_sync=lambda callback: app.state.turn_service.bind_memory_sync(
+            lambda session_id, _actor: callback(session_id, memory_owner(session_id))
+        ),
     )
     memory_router = register_memory_bridge(
         app, app.state.session_service, session_memory, activities=activities
@@ -4251,7 +4259,6 @@ def _compose_app(
     receipt_router = register_receipt_routes(
         app, app.state.session_service, app.state.fulltext_authorizer, activities=activities
     )
-    direct_model = InferenceProvider(app.state.model_service)
     generation_router = register_generation_routes(
         app,
         app.state.session_service,

@@ -18,8 +18,21 @@ export interface MemoryFile {
   dimension?: MemoryDimension
   entries: readonly MemoryEntry[]
   updatedAt: string
+  text?: string
 }
 export function memoryFiles(group: MemoryGroup, sessionId?: string): MemoryFile[] {
+  if (group.files) {
+    return group.files.filter(
+      (file) =>
+        sessionId === undefined ||
+        Boolean(
+          file.dimension &&
+          file.entries.some(
+            (entry) => entry.sessionIds?.includes(sessionId) || entry.sessionId === sessionId
+          )
+        )
+    )
+  }
   const entries = group.entries.filter(
     (entry) => sessionId === undefined || entry.sessionId === sessionId
   )
