@@ -24,7 +24,7 @@
   "runNavigationFailed": "The run was submitted, but its conversation could not be opened yet. Check execution history; do not submit again.",
   "openTask": "Open",
   "runRequested": "Run requested. View progress in execution history.",
-  "runImmediately": "Run now",
+  "runImmediately": "Run",
   "taskUnavailable": "This scheduled task no longer exists. Check the scheduled tasks page.",
   "creation": {
     "title": "Configure paper recommendations",
