@@ -1,15 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  AlarmClock,
-  ChevronDown,
-  Filter,
-  History,
-  PencilLine,
-  Plus,
-  Search,
-  Timer,
-} from 'lucide-react'
+import { ChevronDown, Filter, History, PencilLine, Plus, Search, Timer } from 'lucide-react'
 import { IconFont } from '../../components/primitive/Iconfont'
 import {
   Alert,
@@ -503,6 +494,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                           >
                             <span className="flex min-w-0 items-center gap-[var(--vds-space-1)]">
                               <Timer
+                                strokeWidth={1.5}
                                 aria-hidden="true"
                                 className="size-[length:var(--vds-font-caption)] shrink-0"
                               />
@@ -528,7 +520,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                   className="flex-1"
                   variant="compact"
                   iconTone="subtle"
-                  icon={<AlarmClock />}
+                  icon={<Timer strokeWidth={1.5} />}
                   title={t(query ? 'noMatches' : 'empty')}
                   description={
                     <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">

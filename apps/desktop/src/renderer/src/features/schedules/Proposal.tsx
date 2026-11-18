@@ -142,9 +142,7 @@ export function Proposal({
         <Receipt
           title={schedule.name}
           description={scheduleCadence(schedule, t)}
-          icon={
-            <Timer aria-hidden="true" className="[stroke-width:var(--vds-schedule-icon-stroke)]!" />
-          }
+          icon={<Timer strokeWidth={1.5} aria-hidden="true" />}
           iconAppearance="bordered"
           compact
           onOpen={() => void operate(false)}
@@ -181,8 +179,9 @@ export function Proposal({
         <CardHeader>
           <CardTitle>
             <Timer
+              strokeWidth={1.5}
               aria-hidden="true"
-              className="inline-block size-[var(--vds-icon-10)] [stroke-width:var(--vds-schedule-icon-stroke)]!"
+              className="inline-block size-[var(--vds-icon-10)]"
             />{' '}
             {t(created ? 'created' : 'proposal')}
           </CardTitle>
