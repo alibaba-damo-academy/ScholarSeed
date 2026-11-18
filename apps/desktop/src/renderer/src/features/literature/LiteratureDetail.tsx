@@ -872,7 +872,6 @@ export function LiteratureDetail({
   }, [onIntentConsumed])
   useEffect(() => {
     if (item?.id !== id || detailTab !== DETAIL_TAB.reading) return
-    if (!readingAttachment) setDetailTab(DETAIL_TAB.info)
     if (pendingIntent?.action === 'reading') consumeIntent()
   }, [id, pendingIntent, item, detailTab, readingAttachment, consumeIntent])
   // 附件意图要等 tab 真正挂上: 隐藏的 file input 只活在附件页里, 早一步 click 打在空 ref 上。
@@ -1579,7 +1578,7 @@ export function LiteratureDetail({
           <TabsTrigger
             className={DETAIL_TAB_TRIGGER_CLASS}
             value={DETAIL_TAB.reading}
-            disabled={!readingAttachment}
+            disabled={!item}
           >
             {literature('reading.title')}
           </TabsTrigger>
@@ -1618,10 +1617,10 @@ export function LiteratureDetail({
               }}
             />
           ) : (
-            <EmptyState
-              title={literature('reading.needsPdf')}
-              description={literature('reading.needsPdfDescription')}
-            />
+            <div className={DETAIL_BODY_CLASS}>
+              <EmptyState title={literature('reading.needsPdf')} />
+              {fulltextCard(item, false)}
+            </div>
           )}
         </TabsContent>
         <TabsContent className="min-h-0 overflow-hidden" value={DETAIL_TAB.notes}>
@@ -1846,24 +1845,24 @@ export function LiteratureDetail({
                 {!fulltextAvailable ? fulltextCard(item, showSync) : null}
                 {fulltextRow(item)}
               </div>
-              <Input
-                ref={primaryInput}
-                className="hidden"
-                type="file"
-                accept="application/pdf,.pdf"
-                aria-label={literature('detail.uploadPdf')}
-                disabled={uploading !== null}
-                onChange={(event) => {
-                  const file = event.target.files?.[0]
-                  if (file) void upload([file], true)
-                  event.target.value = ''
-                }}
-              />
               {information}
             </div>
           )}
         </TabsContent>
       </Tabs>
+      <Input
+        ref={primaryInput}
+        className="hidden"
+        type="file"
+        accept="application/pdf,.pdf"
+        aria-label={literature('detail.uploadPdf')}
+        disabled={uploading !== null}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          if (file) void upload([file], true)
+          event.target.value = ''
+        }}
+      />
       {relationDialog}
       {metadataDialog}
     </SheetContent>

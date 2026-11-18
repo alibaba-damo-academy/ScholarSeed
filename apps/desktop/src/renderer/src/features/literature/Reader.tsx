@@ -2,11 +2,10 @@ import React, { useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
-  TriangleAlert,
+  BookOpen,
   FileText,
   Grid2X2,
   Layers,
-  Sparkles,
   UserRound,
   ChevronDown,
   Quote,
@@ -22,15 +21,11 @@ import {
   CollapsibleTrigger,
   Link,
   PageBody,
-  Tabs,
-  TabsList,
-  TabsTrigger,
   Tooltip,
 } from '../../components/ui'
 import {
   paperIdentifier,
   paperText,
-  paperLanguageName,
   paperOriginalUrl,
   referencePaper,
   relatedEntries,
@@ -39,7 +34,6 @@ import {
   type CitationStatistics,
 } from './recommendations'
 import type { LiteratureSearchPaper } from '../../contracts/literature'
-import { PaperThumbnail } from './Thumbnail'
 
 const META =
   'text-[length:var(--vds-discovery-meta)] leading-[var(--vds-discovery-small-line)] text-[var(--vds-text-tertiary)]'
@@ -179,8 +173,24 @@ export function Reader({
   admissionReference,
   scroll,
   onScroll,
+  onLibrary,
+  joined = false,
+  continuing = false,
+  continueError = false,
+  onFulltext,
+  fetchingFulltext = false,
+  fulltextReady = false,
+  fulltextError = null,
 }: {
   paper: CuratedPaper
+  onLibrary: () => void
+  joined?: boolean
+  continuing?: boolean
+  continueError?: boolean
+  onFulltext: () => void
+  fetchingFulltext?: boolean
+  fulltextReady?: boolean
+  fulltextError?: string | null
   admission: (paper: CuratedPaper) => React.ReactNode
   onBack: () => void
   onOriginal: (url: string) => void
@@ -191,14 +201,9 @@ export function Reader({
 }): React.JSX.Element {
   const { t, i18n } = useTranslation('literature')
   const language = i18n.resolvedLanguage?.startsWith('zh') ? 'zh' : 'en'
-  const [abstractMode, setAbstractMode] = useState('system')
   const systemText = paperText(paper, language)
-  const abstractText = paperText(paper, language, abstractMode === 'original')
-  useLayoutEffect(() => {
-    setAbstractMode('system')
-  }, [paper.id, language])
+  const abstractText = paperText(paper, language, true)
   const [referencesOpen, setReferencesOpen] = useState(true)
-  const [overviewOpen, setOverviewOpen] = useState(true)
   const [relatedOpen, setRelatedOpen] = useState(true)
   const scrollRef = useRef<HTMLDivElement>(null)
   const initialScroll = useRef(scroll)
@@ -208,15 +213,7 @@ export function Reader({
   const reading = paper.reading[language]
   const related = relatedEntries(paper)
   const identifier = paperIdentifier(paper.metadata)
-  const brief = [
-    { section: 'question', label: t('discovery.curated.problem'), value: reading.question },
-    {
-      section: 'approach',
-      label: t('discovery.curated.approach'),
-      value: reading.approach,
-    },
-    { section: 'finding', label: t('discovery.curated.takeaway'), value: reading.finding },
-  ]
+
   return (
     <>
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)] border-b border-[var(--vds-border-default)] px-[var(--vds-space-8)] py-[var(--vds-discovery-tight-gap)]">
@@ -227,10 +224,6 @@ export function Reader({
           <Button variant="secondary" icon={<MessageCircle />} onClick={onDiscuss}>
             {t('discovery.discussPaper')}
           </Button>
-          <Button variant="secondary" icon={<FileText />} onClick={() => onOriginal(paper.pdf)}>
-            {t('discovery.prototype.pdf')}
-          </Button>
-          {admission(paper)}
         </div>
       </header>
       <PageBody
@@ -290,207 +283,81 @@ export function Reader({
                 )}
               </div>
             </header>
-            <Card className={MODULE}>
-              <div className="flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
-                <h2 className={HEADING}>
-                  <FileText className="size-[var(--vds-icon-8)]" />
-                  {t('discovery.prototype.abstract')}
-                </h2>
-                <Tabs value={abstractMode} onValueChange={setAbstractMode}>
-                  <TabsList aria-label={t('discovery.prototype.abstractLanguage')}>
-                    <TabsTrigger value="system">
-                      {t('discovery.prototype.localizedSummary', {
-                        language: paperLanguageName(language, language),
-                      })}
-                    </TabsTrigger>
-                    <TabsTrigger value="original">
-                      {t('discovery.prototype.originalAbstract', {
-                        language: paperLanguageName(paper.originalLanguage, language),
-                      })}
-                    </TabsTrigger>
-                  </TabsList>
-                </Tabs>
-              </div>
+            <Card className={MODULE} data-testid="discovery-paper-summary">
+              <h2 className={HEADING}>{t('discovery.prototype.paperSummary')}</h2>
+              <p
+                className={`m-0 text-[length:var(--vds-discovery-abstract-size)] leading-[var(--vds-discovery-abstract-line)] ${SECONDARY}`}
+              >
+                {language === 'zh' ? reading.summary : reading.headline}
+              </p>
+            </Card>
+            <Card className={MODULE} data-testid="discovery-original-abstract">
+              <h2 className={HEADING}>
+                <FileText className="size-[var(--vds-icon-8)]" />
+                {t('discovery.prototype.abstractOriginal')}
+              </h2>
               <p
                 lang={abstractText.language}
                 className={`m-0 text-[length:var(--vds-discovery-abstract-size)] leading-[var(--vds-discovery-abstract-line)] ${SECONDARY}`}
               >
-                {abstractText.abstract ||
-                  t(
-                    abstractMode === 'original'
-                      ? 'discovery.prototype.abstractUnavailable'
-                      : 'discovery.prototype.translationUnavailable'
-                  )}
+                {abstractText.abstract || t('discovery.prototype.abstractUnavailable')}
               </p>
-            </Card>
-            <Card className={MODULE}>
-              <Collapsible open={overviewOpen} onOpenChange={setOverviewOpen}>
-                <h2 className={HEADING}>
-                  <CollapsibleTrigger asChild>
+              <div
+                data-testid="discovery-reading-guide"
+                className="flex flex-wrap items-center justify-between gap-[var(--vds-space-3)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-4)]"
+              >
+                <div className="flex flex-wrap items-center gap-[var(--vds-space-3)]">
+                  <span className="flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-discovery-abstract-size)] font-[var(--vds-fw-semibold)] text-[var(--vds-brand-text-primary)]">
+                    <BookOpen className="size-[var(--vds-icon-8)] shrink-0" aria-hidden="true" />
+                    {t('discovery.guide.hint')}
+                  </span>
+                  {admission(paper)}
+                  {fulltextReady ? (
+                    <Badge variant="success">{t('discovery.guide.fulltextReady')}</Badge>
+                  ) : (
                     <Button
-                      unstyled
-                      className="flex w-full items-center gap-[var(--vds-space-2)] !border-0 !bg-transparent !p-0 text-left"
+                      variant="secondary"
+                      size="sm"
+                      onClick={onFulltext}
+                      loading={fetchingFulltext}
+                      disabled={continuing}
                     >
-                      <Sparkles className="size-[var(--vds-icon-8)] text-[var(--vds-brand-text-primary)]" />
-                      {t('discovery.prototype.overview')}
-                      <ChevronDown
-                        className={`ml-auto size-[var(--vds-icon-8)] ${overviewOpen ? '' : '-rotate-90'}`}
-                      />
+                      {t(
+                        fetchingFulltext
+                          ? 'detail.fetching'
+                          : fulltextError
+                            ? 'detail.retry'
+                            : 'detail.fetchFulltext'
+                      )}
                     </Button>
-                  </CollapsibleTrigger>
-                </h2>
-                <CollapsibleContent className="flex flex-col gap-[var(--vds-space-4)] !border-0 !bg-transparent !p-0">
-                  <p className="m-0 rounded-r-[var(--vds-radius-5)] border-l-[length:var(--vds-discovery-quote-border)] border-[var(--vds-brand-text-primary)] bg-[var(--vds-brand-light-bg-default)] px-[var(--vds-discovery-grid-gap)] py-[var(--vds-discovery-soft-inset)] text-[length:var(--vds-font-subhead)] leading-[var(--vds-discovery-body-line)]">
-                    {reading.summary}
+                  )}
+                </div>
+                <Button
+                  variant="link"
+                  loading={continuing}
+                  disabled={fetchingFulltext}
+                  onClick={onLibrary}
+                >
+                  {t(
+                    continueError
+                      ? 'discovery.guide.retry'
+                      : joined
+                        ? 'discovery.guide.continue'
+                        : 'discovery.guide.joinContinue'
+                  )}
+                  <ArrowRight className="size-[var(--vds-icon-8)]" aria-hidden="true" />
+                </Button>
+                {continueError && (
+                  <p role="alert" className={`m-0 w-full ${SECONDARY}`}>
+                    {t('discovery.guide.failed')}
                   </p>
-                  <dl className="m-0 flex flex-col gap-[var(--vds-space-4)]">
-                    {brief.map((item, index) => (
-                      <div
-                        key={item.label}
-                        className="min-w-0 rounded-[var(--vds-radius-5)] border border-[var(--vds-divider-default)] p-[var(--vds-space-4)]"
-                      >
-                        <dt className="mb-[var(--vds-space-2)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-semibold)] text-[var(--vds-text-primary)]">
-                          <span className="mr-[var(--vds-space-2)] text-[var(--vds-brand-text-primary)]">
-                            {String(index + 1).padStart(2, '0')}
-                          </span>
-                          {item.label}
-                        </dt>
-                        <dd
-                          className={`m-0 text-[length:var(--vds-discovery-body)] leading-[var(--vds-discovery-body-line)] ${SECONDARY}`}
-                        >
-                          {item.value}
-                          {paper.evidence?.map(
-                            (evidence, index) =>
-                              evidence.section === item.section && (
-                                <Tooltip
-                                  key={index}
-                                  portalled
-                                  side="top"
-                                  content={
-                                    <span className="flex flex-col gap-[var(--vds-space-1)]">
-                                      <span>
-                                        {t('discovery.prototype.evidencePage', {
-                                          index: index + 1,
-                                          page: evidence.page,
-                                        })}
-                                      </span>
-                                      {evidence.location && <span>{evidence.location}</span>}
-                                    </span>
-                                  }
-                                >
-                                  <Button
-                                    unstyled
-                                    aria-label={t('discovery.prototype.evidencePage', {
-                                      index: index + 1,
-                                      page: evidence.page,
-                                    })}
-                                    className="ml-[var(--vds-space-1)] !text-[var(--vds-brand-text-primary)]"
-                                    onClick={(event) => {
-                                      event.preventDefault()
-                                      onOriginal(`${paper.pdf}#page=${evidence.page}`)
-                                    }}
-                                  >
-                                    [{index + 1}]
-                                  </Button>
-                                </Tooltip>
-                              )
-                          )}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <PaperThumbnail paper={paper.metadata} expanded />
-                  {paper.metrics.length > 0 && (
-                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--vds-discovery-stat-min)),1fr))] gap-[var(--vds-space-3)]">
-                      {paper.metrics.map((metric) => (
-                        <div
-                          key={metric.value}
-                          className="flex flex-col gap-[var(--vds-space-1)] rounded-[var(--vds-radius-5)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-5)] py-[var(--vds-discovery-grid-gap)]"
-                        >
-                          <strong className="text-[length:var(--vds-discovery-stat-value)] font-[var(--vds-fw-semibold)] text-[var(--vds-brand-text-primary)]">
-                            {language === 'en' ? metric.valueEn || metric.value : metric.value}
-                          </strong>
-                          <span className={`text-[length:var(--vds-discovery-small)] ${SECONDARY}`}>
-                            {metric[language]}
-                          </span>
-                          <span className={META}>
-                            {language === 'en' ? metric.sourceEn : metric.source}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <div>
-                    <h3
-                      className={`mt-0 mb-[var(--vds-space-2)] font-[var(--vds-fw-semibold)] ${META}`}
-                    >
-                      {t('discovery.prototype.flow')}
-                    </h3>
-                    <ol className="m-0 flex list-none flex-wrap gap-[var(--vds-space-2)] p-0">
-                      {reading.flow.map((step, index) => (
-                        <li
-                          key={step.stage}
-                          className={`flex min-w-0 flex-[1_1_var(--vds-discovery-flow-min)] flex-col items-start gap-[var(--vds-space-2)] rounded-[var(--vds-radius-5)] border p-[var(--vds-discovery-soft-inset)] ${index === 1 || index === 2 ? 'border-[var(--vds-brand-light-border)] bg-[var(--vds-brand-light-bg-default)]' : 'border-[var(--vds-border-default)]'}`}
-                        >
-                          <span className={META}>
-                            {index + 1} · {step.stage}
-                          </span>
-                          <span className="text-[length:var(--vds-discovery-small)] leading-[var(--vds-discovery-small-line)]">
-                            <strong className="mb-[var(--vds-space-1)] block font-[var(--vds-fw-semibold)]">
-                              {step.title}
-                            </strong>
-                            <span className={SECONDARY}>{step.description}</span>
-                          </span>
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
-                  {reading.terms && reading.terms.length > 0 && (
-                    <div>
-                      <h3
-                        className={`mt-0 mb-[var(--vds-space-2)] font-[var(--vds-fw-semibold)] ${META}`}
-                      >
-                        {t('discovery.prototype.terms')}
-                      </h3>
-                      <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--vds-discovery-term-min)),1fr))] gap-[var(--vds-space-3)]">
-                        {reading.terms.map((term) => (
-                          <div
-                            key={term.name}
-                            className="rounded-[var(--vds-radius-5)] border border-[var(--vds-border-default)] p-[var(--vds-space-4)]"
-                          >
-                            <dt className="mb-[var(--vds-space-1)] text-[length:var(--vds-discovery-body)] font-[var(--vds-fw-semibold)]">
-                              {term.name}
-                            </dt>
-                            <dd
-                              className={`m-0 text-[length:var(--vds-discovery-small)] leading-[var(--vds-discovery-small-line)] ${SECONDARY}`}
-                            >
-                              {term.description}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </div>
-                  )}
-                  {reading.limitations.length > 0 && (
-                    <div className="text-[length:var(--vds-discovery-small)] leading-[var(--vds-discovery-small-line)]">
-                      <strong className="font-[var(--vds-fw-semibold)]">
-                        {t('discovery.curated.caution')}
-                      </strong>
-                      <ul className="m-0 list-none space-y-[var(--vds-space-2)] p-0 pt-[var(--vds-space-2)]">
-                        {reading.limitations.map((limitation) => (
-                          <li
-                            key={limitation}
-                            className="flex gap-[var(--vds-space-2)] rounded-[var(--vds-radius-5)] bg-[var(--vds-bg-gray-default)] p-[var(--vds-space-3)]"
-                          >
-                            <TriangleAlert className="size-[var(--vds-icon-8)] shrink-0" />
-                            <span className={SECONDARY}>{limitation}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </CollapsibleContent>
-              </Collapsible>
+                )}
+                {fulltextError && (
+                  <p role="alert" className={`m-0 w-full ${SECONDARY}`}>
+                    {fulltextError}
+                  </p>
+                )}
+              </div>
             </Card>
             <Card className={MODULE}>
               <Collapsible open={referencesOpen} onOpenChange={setReferencesOpen}>
