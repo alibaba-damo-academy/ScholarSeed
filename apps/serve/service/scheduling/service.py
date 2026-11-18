@@ -3,7 +3,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 
-from service.scheduling.model import POLL_SECONDS, RunState
+from service.scheduling.model import POLL_SECONDS, RunState, ScheduleExecutionError
 from service.scheduling.store import ScheduleStore
 
 logger = logging.getLogger(__name__)
@@ -54,6 +54,9 @@ class Scheduler:
                 run["project_id"], run["run_id"], RunState.INTERRUPTED, "schedule_interrupted"
             )
             raise
+        except ScheduleExecutionError as error:
+            logger.exception("Scheduled task execution failed run=%s", run["run_id"])
+            self.store.finish(run["project_id"], run["run_id"], RunState.FAILED, error.reason)
         except Exception:
             logger.exception("Scheduled task execution failed run=%s", run["run_id"])
             self.store.finish(
