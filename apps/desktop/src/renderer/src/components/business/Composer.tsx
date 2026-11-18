@@ -3180,7 +3180,7 @@ export function Composer({
               className={cx(
                 composerDropZoneClass(home, draggingFiles, surface),
                 inline &&
-                  '!min-h-[var(--vds-floating-composer-height)] !flex-row flex-wrap items-center gap-[var(--vds-space-1)] !rounded-[var(--vds-radius-6)] !px-[var(--vds-space-3)] !pt-[var(--vds-space-2)] !pb-[var(--vds-space-3)]'
+                  '!min-h-[var(--vds-floating-composer-height)] !flex-row flex-wrap items-center gap-[var(--vds-space-1)] !rounded-[var(--vds-radius-6)] !px-[var(--vds-space-3)] !py-[var(--vds-space-2)]'
               )}
             >
               {draggingFiles && (

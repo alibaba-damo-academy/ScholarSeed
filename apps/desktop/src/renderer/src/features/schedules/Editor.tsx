@@ -1,5 +1,6 @@
 import React, { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Check } from 'lucide-react'
 import type { Project } from '../../api'
 import { useApp, type AppState } from '../../store'
 import { effectiveSessionModelKey } from '../../catalog'
@@ -179,9 +180,15 @@ export function Editor({
                   >
                     <SelectValue>{labels.frequencies[value.frequency]}</SelectValue>
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent overlayScroll aria-label={t('frequency')}>
                     {FREQUENCIES.map((frequency) => (
-                      <SelectItem key={frequency} value={frequency}>
+                      <SelectItem
+                        key={frequency}
+                        value={frequency}
+                        indicator={
+                          <Check className="block size-[var(--vds-icon-8)]" strokeWidth={1.8} />
+                        }
+                      >
                         {labels.frequencies[frequency]}
                       </SelectItem>
                     ))}
@@ -195,7 +202,7 @@ export function Editor({
                     onChange={(event) => update({ once_date: event.target.value })}
                     required
                     disabled={busy}
-                    className="!w-auto"
+                    className="!w-auto [&::-webkit-datetime-edit]:[font-weight:var(--vds-fw-regular)] [&::-webkit-datetime-edit]:tabular-nums [&::-webkit-calendar-picker-indicator]:opacity-60"
                   />
                 )}
                 {value.frequency === 'interval' && (
