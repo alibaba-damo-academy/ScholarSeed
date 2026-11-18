@@ -26,6 +26,9 @@ test('discovery reader keeps citations in supporting lists and discussion in the
         import React, { useState } from 'react'
         import { createRoot } from 'react-dom/client'
         import { Reader } from './src/renderer/src/features/literature/Reader'
+        import { Joining } from './src/renderer/src/features/literature/Joining'
+        import { paperJoinKey } from './src/renderer/src/features/literature/hierarchy'
+        import { ToastProvider } from './src/renderer/src/components/ui'
         import { Subjects } from './src/renderer/src/features/literature/Subjects'
         import { CURATED_PAPERS } from './src/renderer/src/features/literature/recommendations'
         window.language = 'zh'
@@ -37,6 +40,7 @@ test('discovery reader keeps citations in supporting lists and discussion in the
           const [hasAbstract, setHasAbstract] = useState(true)
           const [joined, setJoined] = useState(false)
           const [continueError, setContinueError] = useState(false)
+          const [receipts, setReceipts] = useState(new Map())
           const paper = CURATED_PAPERS.find(paper => paper.id === 'psydepth')
           return <>
             <button onClick={() => { window.language = 'en'; setLanguage('en') }}>English</button>
@@ -47,6 +51,14 @@ test('discovery reader keeps citations in supporting lists and discussion in the
             {library && <output>Library requested</output>}
             <Subjects value={subject} onChange={setSubject} />
             <output data-testid="selected-subject">{subject}</output>
+            <ToastProvider><div data-testid="fixture-joining">
+              <Joining iconOnly label="Fixture join" icon={<span>+</span>} papers={[paper.metadata]}
+                ports={{receipts, destinations: async () => ({collections: [], projects: []}),
+                  admit: async (_, destination) => {
+                    await new Promise((resolve, reject) => { window.finishAdmission = resolve; window.failAdmission = reject })
+                    setReceipts(new Map([[paperJoinKey(paper.metadata), destination]]))
+                  }, createCollection: async () => ({id: 'fixture', name: 'Fixture'}), created: () => {}}} />
+            </div></ToastProvider>
             <Reader paper={{...paper, metadata: {...paper.metadata, abstract: hasAbstract ? 'Original abstract fixture, unchanged across interface languages.' : ''}}}
               onLibrary={() => setLibrary(true)} onFulltext={() => setLibrary(true)}
               joined={joined} continueError={continueError}
@@ -96,6 +108,24 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     page.on('pageerror', (error) => errors.push(error.message))
     await page.setContent('<div id="root"></div>')
     await page.addScriptTag({ content: bundle.outputFiles[0].text })
+    const joining = page.getByTestId('fixture-joining')
+    await joining.getByRole('button', { name: 'Fixture join' }).click()
+    await page.getByRole('menuitem', { name: '直接加入', exact: true }).click()
+    await expect(joining.getByRole('button')).toHaveAttribute('data-loading', 'true')
+    await expect(joining.getByRole('status')).toHaveCount(1)
+    await page.evaluate(() => (window as unknown as { failAdmission: () => void }).failAdmission())
+    await expect(joining.getByRole('button')).toBeEnabled()
+    await joining.getByRole('button', { name: 'Fixture join' }).click()
+    await page.getByRole('menuitem', { name: '直接加入', exact: true }).click()
+    await expect(joining.getByRole('button')).toHaveAttribute('data-loading', 'true')
+    await page.evaluate(() =>
+      (window as unknown as { finishAdmission: () => void }).finishAdmission()
+    )
+    await expect(joining.getByRole('img', { name: '已加入', exact: true })).toHaveCount(1)
+    await expect(joining.getByRole('button')).toHaveCount(0)
+    await expect(
+      joining.getByTestId('literature-joined-icon').locator('.iconfont')
+    ).toHaveAttribute('class', /line-operation-select/)
     await expect(page.getByRole('link', { name: 'arXiv：2611.09061' })).toBeVisible()
     await expect(page.getByRole('button', { name: '书深解读', exact: true })).toHaveCount(0)
     await expect(page.getByRole('tab', { name: '核心概览', exact: true })).toHaveAttribute(
