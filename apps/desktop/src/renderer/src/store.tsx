@@ -2304,18 +2304,21 @@ export function StoreProvider({
       if (draftChangingScope.current) return
       const current = stateRef.current
       const key = draftKey(current)
+      const text = composerDraft.current!.getSnapshot()
+      const template = composerDraft.current!.getTemplate()
       if (
         key &&
         (sessionDrafts.current!.has(key) ||
-          composerDraft.current!.getSnapshot() ||
+          text ||
+          template ||
           current.composerRefs.length ||
           (!current.activeSession &&
             (current.aiPanel.refs.length ||
               current.aiPanel.projectPolicy !== INITIAL_AI_PANEL_STATE.projectPolicy ||
               current.aiPanel.searchScope !== INITIAL_AI_PANEL_STATE.searchScope)))
       ) {
-        sessionDrafts.current!.set(key, {
-          text: composerDraft.current!.getSnapshot(),
+        const draft: ConversationDraft = {
+          text,
           refs: [...current.composerRefs],
           ...(!current.activeSession
             ? {
@@ -2326,7 +2329,12 @@ export function StoreProvider({
                 },
               }
             : {}),
-        })
+        }
+        if (template) {
+          const { generation: _generation, ...content } = template
+          draft.template = content
+        }
+        sessionDrafts.current!.set(key, draft)
         void preferenceWriter.current!.submit({
           composerDrafts: serializeComposerDrafts(sessionDrafts.current!),
         })
@@ -2345,7 +2353,7 @@ export function StoreProvider({
       const draft = key ? sessionDrafts.current!.get(key) : undefined
       if (draft) {
         draftChangingScope.current = true
-        composerDraft.current!.set(draft.text)
+        composerDraft.current!.reset(draft.text, draft.template)
         setState((current) =>
           draftKey(current) === key
             ? {
