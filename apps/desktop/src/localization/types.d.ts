@@ -8460,7 +8460,7 @@ declare module 'i18next' {
                 "title": "最近打开",
                 "openedAt": "打开于 {{time}}",
                 "path": "{{project}}/资料库/{{path}}",
-                "empty": "暂无最近打开的文件。"
+                "empty": "暂无最近打开的文件"
             },
             "noHits": "暂无搜索结果",
             "more": "查看更多",
