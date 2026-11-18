@@ -582,7 +582,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
           if (!open && !pending.current) setDeleting(null)
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent tone="danger">
           <AlertDialogHeader>
             <AlertDialogTitle>{t('deleteTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{t('deleteDescription')}</AlertDialogDescription>
@@ -591,6 +591,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy !== null}>{t('cancel')}</AlertDialogCancel>
             <AlertDialogAction
+              variant="danger"
               disabled={busy !== null}
               onClick={async (event) => {
                 event.preventDefault()
