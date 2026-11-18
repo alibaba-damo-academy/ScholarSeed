@@ -279,7 +279,7 @@ function GenerateNote({
             <p role="alert">{t('generation.limit', { count: NOTE_SOURCE_LIMIT })}</p>
           ) : null}
           <DialogFooter className="pb-[var(--vds-space-2)]">
-            <Button variant="outline" onClick={() => setOpen(false)}>
+            <Button variant="ghost" onClick={() => setOpen(false)}>
               {t('notes.cancel')}
             </Button>
             <Button

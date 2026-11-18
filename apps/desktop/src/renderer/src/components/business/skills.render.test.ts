@@ -2820,8 +2820,8 @@ test(
       await expect(page.getByTestId('skill-detail')).toBeVisible()
       const detailBounds = await page.getByTestId('skill-detail').boundingBox()
       assert.ok(detailBounds)
-      assert.equal(Math.round(detailBounds.width), 512)
-      assert.equal(Math.round(detailBounds.height), 560)
+      assert.equal(Math.round(detailBounds.width), 1000)
+      assert.equal(Math.round(detailBounds.height), 672)
       assert.equal(Math.round(detailBounds.x + detailBounds.width / 2), VIEWPORT.width / 2)
       assert.equal(Math.round(detailBounds.y + detailBounds.height / 2), VIEWPORT.height / 2)
       await expect(

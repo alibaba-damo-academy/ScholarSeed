@@ -28,7 +28,7 @@ function Entry(): React.JSX.Element {
       className="w-full !h-[var(--vds-project-navigation-action-height)] !justify-start !gap-[var(--vds-navigation-button-gap)] !px-[var(--vds-space-2)] !font-[var(--vds-fw-regular)] aria-pressed:!bg-[var(--vds-surface-hover)]"
       onClick={() => act.openWorkbenchView(SCHEDULE_ROUTE, { preserveProject: true })}
     >
-      <Timer strokeWidth={1.5} className="text-[var(--vds-text-7)]" />
+      <Timer strokeWidth={1.5} className="text-[var(--vds-icon-outline-default)]" />
       {t('title')}
     </Button>
   )

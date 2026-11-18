@@ -105,7 +105,9 @@ export function GroupActions({
           </AlertDialogHeader>
           {failed && <Alert tone="error" description={t('groupOperationFailed')} />}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>{t('cancel')}</AlertDialogCancel>
+            <AlertDialogCancel variant="ghost" disabled={busy}>
+              {t('cancel')}
+            </AlertDialogCancel>
             <Button loading={busy} disabled={busy} onClick={() => void apply()}>
               {t(failed ? 'retry' : 'confirmOperation')}
             </Button>

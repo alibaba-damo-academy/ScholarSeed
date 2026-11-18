@@ -125,7 +125,7 @@ function pruneStaleTags(visible: LiteratureTagFacet[]): void {
 }
 const PANEL_COLLAPSIBLE_CLASS_NAME = 'grid gap-2 border-0 bg-transparent p-0 shadow-none'
 const PANEL_COLLAPSIBLE_TRIGGER_CLASS_NAME =
-  "!h-[var(--vds-library-panel-collapsible-title-line-height)] !min-h-0 !rounded-none !border-0 !bg-transparent !px-[var(--vds-space-1)] !py-0 flex flex-1 items-center justify-start gap-[var(--vds-space-2)] text-left [font-family:'PingFang_SC'] text-[length:var(--vds-library-panel-collapsible-title-font-size)] !font-[var(--vds-fw-regular)] leading-[var(--vds-library-panel-collapsible-title-line-height)] tracking-[var(--vds-letter-spacing-normal)] !text-[var(--vds-text-10)] shadow-none transition-colors hover:!bg-transparent hover:!text-[var(--vds-text-10)] focus-visible:outline-none focus-visible:shadow-[var(--vds-focus-ring)]"
+  "!h-[var(--vds-library-panel-collapsible-title-line-height)] !min-h-0 !rounded-none !border-0 !bg-transparent !px-[var(--vds-space-1)] !py-0 flex flex-1 items-center justify-start gap-[var(--vds-space-2)] text-left [font-family:'PingFang_SC'] text-[length:var(--vds-library-panel-collapsible-title-font-size)] !font-[var(--vds-fw-regular)] leading-[var(--vds-library-panel-collapsible-title-line-height)] tracking-[var(--vds-letter-spacing-normal)] !text-[var(--vds-text-primary)] shadow-none transition-colors hover:!bg-transparent hover:!text-[var(--vds-text-primary)] focus-visible:outline-none focus-visible:shadow-[var(--vds-focus-ring)]"
 const PANEL_COLLAPSIBLE_ICON_CLASS_NAME =
   'inline-grid size-4 shrink-0 place-items-center text-[var(--vds-text-tertiary)] transition-transform duration-150 data-[state=closed]:-rotate-90'
 const LITERATURE_NAV_ROW_CLASS_NAME =
@@ -1259,10 +1259,9 @@ export function LiteraturePanel(): React.JSX.Element {
                   <div className="flex items-center gap-[var(--vds-space-2)]">
                     {tagCreateOpen ? null : (
                       <IconButton
-                        className="!border-1 !border-solid !border-[var(--vds-line-2)]"
                         label={t('panel.newTag')}
                         size="xs"
-                        variant="ghostIcon"
+                        variant="outline"
                         icon={
                           <IconFont
                             type="icon-line-operation-add"
@@ -1284,10 +1283,9 @@ export function LiteraturePanel(): React.JSX.Element {
                   <>
                     {tagCreateOpen ? null : (
                       <IconButton
-                        className="!border-1 !border-solid !border-[var(--vds-line-2)]"
                         label={t('panel.newTag')}
                         size="xs"
-                        variant="ghostIcon"
+                        variant="outline"
                         icon={
                           <IconFont
                             type="icon-line-operation-add"
@@ -1378,7 +1376,7 @@ export function LiteraturePanel(): React.JSX.Element {
               }}
             />
             <DialogFooter className="mt-[var(--vds-library-create-dialog-footer-margin-top)]">
-              <Button variant="outline" disabled={creating} onClick={() => setCreateTarget(null)}>
+              <Button variant="ghost" disabled={creating} onClick={() => setCreateTarget(null)}>
                 {ui('cancel')}
               </Button>
               <Button loading={creating} onClick={() => void submitCreate()}>

@@ -1931,7 +1931,9 @@ function Fixture(): React.JSX.Element {
             </Button>
           </DialogClose>
           <p>验证 asChild 合并属性。</p>
-          <DialogClose data-testid="render-dialog-cancel">取消</DialogClose>
+          <DialogClose variant="ghost" data-testid="render-dialog-cancel">
+            取消
+          </DialogClose>
           <Button
             data-testid="dialog-disable-focused-action"
             disabled={dialogActionDisabled}

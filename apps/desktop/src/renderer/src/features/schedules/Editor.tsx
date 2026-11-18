@@ -296,7 +296,9 @@ export function Editor({
               />
             )}
             <DialogFooter>
-              <DialogClose disabled={busy}>{t('cancel')}</DialogClose>
+              <DialogClose variant="ghost" disabled={busy}>
+                {t('cancel')}
+              </DialogClose>
               <Button type="submit" disabled={busy || !scheduleValid(value)}>
                 {t(busy ? 'saving' : editing ? 'save' : 'createTask')}
               </Button>
@@ -314,7 +316,7 @@ export function Editor({
             <AlertDialogDescription>{t('discardDescription')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t('keepEditing')}</AlertDialogCancel>
+            <AlertDialogCancel variant="ghost">{t('keepEditing')}</AlertDialogCancel>
             <AlertDialogAction onClick={onClose}>{t('discard')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

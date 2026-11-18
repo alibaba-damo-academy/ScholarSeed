@@ -463,7 +463,7 @@ export function Review({
               writeText={(text) => writeClipboardContent(text, clipboardHtmlRef.current)}
             />
             <div className="flex gap-[var(--vds-space-2)]">
-              <Button disabled={submitting} variant="outline" onClick={onCancel}>
+              <Button disabled={submitting} variant="ghost" onClick={onCancel}>
                 {t('feedbackRecorder.cancel')}
               </Button>
               <Button

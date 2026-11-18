@@ -956,7 +956,7 @@ export function WebCitationLink({
       <HoverCardContent
         hosted
         aria-label={citationText('citations.webPreview')}
-        className="!w-[var(--vds-assistant-source-list-width)] !max-w-[var(--vds-popover-available-width)] rounded-[var(--vds-radius-6)] border-0 bg-[var(--vds-surface-raised)] p-[var(--vds-space-3)] !shadow-[var(--vds-shadow-2-center)] [font-weight:var(--vds-fw-regular)]"
+        className="!w-[var(--vds-assistant-source-list-width)] !max-w-[var(--vds-popover-available-width)] rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-pophover-default)] bg-[var(--vds-surface-raised)] p-[var(--vds-space-3)] !shadow-[var(--vds-shadow-2-center)] [font-weight:var(--vds-fw-regular)]"
       >
         <ScrollArea viewportClassName="max-h-[var(--vds-assistant-citation-expanded-max-height)]">
           {[source, ...additionalSources].map((item) => (
@@ -1223,7 +1223,7 @@ export function CitationSources({
             onScrollCapture={scrollbar.scroll}
             onPointerLeave={scrollbar.hide}
             className={[
-              'flex! max-h-[var(--vds-assistant-source-list-height)] !w-[var(--vds-assistant-source-list-width)] max-w-[var(--vds-popover-available-width)] flex-col overflow-hidden rounded-[var(--vds-radius-6)] border-0 bg-[var(--vds-surface-raised)] p-[var(--vds-space-2)] shadow-[var(--vds-shadow-2-center)]',
+              'flex! max-h-[var(--vds-assistant-source-list-height)] !w-[var(--vds-assistant-source-list-width)] max-w-[var(--vds-popover-available-width)] flex-col overflow-hidden rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-pophover-default)] bg-[var(--vds-surface-raised)] p-[var(--vds-space-2)] shadow-[var(--vds-shadow-2-center)]',
               !scrollbarVisible && '[&_[data-scroll-thumb]]:opacity-0',
             ].join(' ')}
           >

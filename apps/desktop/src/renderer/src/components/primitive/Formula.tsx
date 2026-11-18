@@ -139,7 +139,7 @@ export function Formula({
       onValueChange={(value) => setSourceView(value === 'source')}
       data-testid="conversation-formula"
       className={cx(
-        'group/conversation-card !block relative my-[var(--vds-space-3)] min-w-0 max-w-full overflow-hidden rounded-[var(--vds-radius-6)] border border-solid bg-[var(--vds-fill-2)]',
+        'group/conversation-card !block relative my-[var(--vds-space-3)] min-w-0 max-w-full overflow-hidden rounded-[var(--vds-radius-6)] border border-solid bg-[var(--vds-bg-white-default)]',
         rendered.failed
           ? 'border-[var(--vds-warning-light-border)]'
           : 'border-[var(--vds-divider-default)]'

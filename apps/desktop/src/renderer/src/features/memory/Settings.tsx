@@ -273,7 +273,7 @@ export function MemorySettings(): React.JSX.Element | null {
               <AlertDialogDescription>{t('clearDescription')}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
+              <AlertDialogCancel variant="ghost">{t('cancel')}</AlertDialogCancel>
               <AlertDialogAction
                 variant="danger"
                 data-testid="memory-clear-confirm"
