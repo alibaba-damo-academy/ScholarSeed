@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   GripVertical,
+  ListTodo,
   Maximize2,
   MessageCircle,
   Minimize2,
@@ -614,6 +615,13 @@ export function Workspace({
     featureRegistry.panels
       .filter((panel) => panel.slot === 'conversation-readonly-notice')
       .reduce((content, panel) => panel.render({ children: content }), children)
+  const [overviewSessionId, requestOverviewOpen] = useState<string | null>(null)
+  const conversationOverviewIcon = featureRegistry.panels
+    .filter((panel) => panel.slot === 'conversation-overview-icon')
+    .reduce<React.ReactNode>(
+      (content, panel) => panel.render({ children: content, requestOverviewOpen }),
+      <ListTodo />
+    )
   const openNewTab = (): void => {
     const tab = newProjectTab(state.homeSelectedProjectId)
     workspace.openPageTab(tab.id)
@@ -684,7 +692,11 @@ export function Workspace({
   )
   const workspaceControls = (openFind?: () => void) => (
     <span className="contents">
-      {!floating && <TaskOverview>{conversationOverview}</TaskOverview>}
+      {!floating && (
+        <TaskOverview icon={conversationOverviewIcon} openForSessionId={overviewSessionId}>
+          {conversationOverview}
+        </TaskOverview>
+      )}
       {conversationFull && (
         <>
           {minimizeControl}

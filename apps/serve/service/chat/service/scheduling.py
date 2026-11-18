@@ -9,11 +9,12 @@ from service.chat.service.sessions import SessionService
 from service.chat.service.turns import HTTP_ACCEPTED, HTTP_OK, TurnService
 from service.platform.context import ContextRef
 from service.scheduling.model import (
-    POLL_SECONDS,
     ExecutionContext,
+    RunFailure,
     RunState,
     Schedule,
     ScheduleExecution,
+    ScheduleExecutionError,
 )
 from service.scheduling.store import ScheduleConflict, ScheduleStore
 
@@ -27,14 +28,11 @@ class ScheduledConversations:
         self.sessions = sessions
         self.lock = asyncio.Lock()
 
-    async def open(self, project_id: str, identity: str, owner: str, actor: str) -> str:
+    async def open(self, project_id: str, identity: str, owner: str, actor: str) -> str | None:
         async with self.lock:
             conversation = self.store.conversation(project_id, identity, owner)
             principal = SessionPrincipal(owner)
             candidates = [run["session_id"] for run in conversation["runs"] if run["session_id"]]
-            anchor = conversation.get("initial_session_id")
-            if anchor:
-                candidates.append(anchor)
             rows = self.sessions.status(candidates, principal, {})["sessions"]
             available = {row["session_id"] for row in rows if not row.get("archived")}
             for session_id in candidates:
@@ -42,15 +40,7 @@ class ScheduledConversations:
                     return session_id
             if conversation["task"] is None:
                 raise ScheduleConflict("schedule_not_found")
-            project = self.store.content.project(project_id)
-            opened, status = await self.sessions.open(
-                {"project_path": project.root}, principal, actor_id=actor
-            )
-            if status != HTTP_OK:
-                raise RuntimeError("schedule_session_unavailable")
-            session_id = opened["session_id"]
-            await self.sessions.rename(session_id, conversation["task"]["name"], principal)
-            return self.store.bind(project_id, identity, owner, session_id, anchor)
+            return None
 
 
 class ScheduledExecution:
@@ -78,13 +68,13 @@ class ScheduledExecution:
                 open_body["reasoning_effort"] = execution.reasoning_effort
         opened, status = await self.sessions.open(open_body, principal, actor_id=run["actor"])
         if status != HTTP_OK:
-            raise RuntimeError("schedule_session_unavailable")
+            raise ScheduleExecutionError(RunFailure.SESSION)
         session_id = opened["session_id"]
         self.store.attach(project.id, run["run_id"], session_id)
         await self.sessions.rename(session_id, schedule.name, principal)
         model_id = self.sessions.model(session_id)["model_id"]
         if execution is not None and model_id != execution.model_key:
-            raise RuntimeError("schedule_model_unavailable")
+            raise ScheduleExecutionError(RunFailure.MODEL)
         async with self.sessions.turn_admission(
             session_id,
             principal,
@@ -95,7 +85,7 @@ class ScheduledExecution:
             body: dict = {
                 "input": self._input(session_id, schedule),
                 "client_user_message_id": run["run_id"],
-                "wait": False,
+                "wait": True,
             }
             context_revision = self._apply_context(session_id, execution)
             if context_revision is not None:
@@ -107,40 +97,35 @@ class ScheduledExecution:
                 expected_model_id=model_id,
                 prepared_activity=True,
             )
-        if status not in {HTTP_OK, HTTP_ACCEPTED} or not result.get("ok", True):
-            raise RuntimeError("schedule_turn_unavailable")
-        while True:
-            await asyncio.sleep(POLL_SECONDS)
-            rows = self.sessions.status([session_id], principal, {})["sessions"]
-            if not rows:
-                raise RuntimeError("schedule_session_unavailable")
-            snapshot = rows[0]
-            if (
-                snapshot.get("running")
-                or snapshot.get("queued_messages")
-                or snapshot.get("interrupting")
-            ):
-                continue
-            outcome = snapshot.get("last_turn_status")
-            cancelled_before_turn = (
-                outcome is None and snapshot.get("last_interrupt_succeeded") is True
+        if status not in {HTTP_OK, HTTP_ACCEPTED}:
+            raise ScheduleExecutionError(RunFailure.TURN)
+        outcome = result.get("status")
+        state = (
+            RunState.COMPLETED
+            if outcome == PRODUCT_TURN_OUTCOME_COMPLETED
+            else (
+                RunState.INTERRUPTED
+                if outcome == PRODUCT_TURN_OUTCOME_INTERRUPTED
+                else RunState.FAILED
             )
-            state = (
-                RunState.COMPLETED
-                if outcome == PRODUCT_TURN_OUTCOME_COMPLETED
+        )
+        self.store.finish(
+            project.id,
+            run["run_id"],
+            state,
+            (
+                None
+                if state == RunState.COMPLETED
                 else (
-                    RunState.INTERRUPTED
-                    if outcome == PRODUCT_TURN_OUTCOME_INTERRUPTED or cancelled_before_turn
-                    else RunState.FAILED
+                    result.get("error")
+                    or (
+                        RunFailure.INTERRUPTED
+                        if state == RunState.INTERRUPTED
+                        else RunFailure.EXECUTION
+                    )
                 )
-            )
-            self.store.finish(
-                project.id,
-                run["run_id"],
-                state,
-                None if state == RunState.COMPLETED else "schedule_execution_failed",
-            )
-            return
+            ),
+        )
 
     def _input(self, session_id: str, schedule: Schedule) -> list[dict]:
         items: list[dict] = [{"type": "text", "text": schedule.prompt}]
@@ -163,7 +148,7 @@ class ScheduledExecution:
                 continue
             entry = registered.get(str(Path(ref.path).expanduser().resolve()))
             if entry is None:
-                raise RuntimeError("schedule_reference_unavailable")
+                raise ScheduleExecutionError(RunFailure.REFERENCE)
             if ref.type == "directory":
                 items.append(
                     {"type": "directory", "reference_id": entry["reference_id"], "name": ref.title}

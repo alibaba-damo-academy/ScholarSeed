@@ -54,7 +54,11 @@ export function schedulesFeature(): FeatureModule {
               </GroupActions>
             ),
             open: snapshot.tasks.some((task) => task.id === group.id)
-              ? async () => (await openScheduleConversation(projectId, group.id)).session_id
+              ? async () => {
+                  const result = await openScheduleConversation(projectId, group.id)
+                  if (!result.session_id) throw new Error('schedule_run_session_unavailable')
+                  return result.session_id
+                }
               : undefined,
             renderDeleteDescription: (session) => (
               <ExecutionDeleteDescription name={session.title} />
@@ -93,6 +97,16 @@ export function schedulesFeature(): FeatureModule {
         slot: 'conversation-header',
         title: (i18n) => i18n.getFixedT(null, 'schedules')('title'),
         render: () => <ScheduleRunSelector />,
+      },
+      {
+        key: 'schedule-overview-icon',
+        slot: 'conversation-overview-icon',
+        title: (i18n) => i18n.getFixedT(null, 'schedules')('title'),
+        render: (props) => (
+          <ScheduleConversationIcon overview requestOverviewOpen={props?.requestOverviewOpen}>
+            {props?.children}
+          </ScheduleConversationIcon>
+        ),
       },
       {
         key: 'schedule-overview',

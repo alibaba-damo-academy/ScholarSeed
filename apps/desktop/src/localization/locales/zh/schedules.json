@@ -1,4 +1,19 @@
 {
+  "enabled": "已启用",
+  "noNextRun": "暂无下一次执行",
+  "notExecuted": "尚无可查看的执行批次，可编辑计划或立即执行。",
+  "resultsHint": "首次执行后，可在“定时任务 → 执行记录”查看进度和结果，也可从项目对话列表进入执行批次。",
+  "expandDescription": "展开任务描述",
+  "collapseDescription": "收起任务描述",
+  "failureReasons": {
+    "missed": "已错过计划执行时间，本次未补跑。",
+    "interrupted": "本次执行已停止，已有内容保留。",
+    "session": "无法创建执行会话，请检查服务状态后重试。",
+    "model": "保存的模型当前不可用，请编辑任务选择可用模型。",
+    "turn": "任务未能提交执行，请检查模型和服务状态后重试。",
+    "reference": "引用的文件或目录不可用，请检查任务引用后重试。",
+    "execution": "本次执行未完成；有执行会话时可打开查看详细原因，否则请检查模型和服务状态后重试。"
+  },
   "confirmOperation": "确认",
   "groupActions": "{{name}} 的会话操作",
   "archiveConversation": "归档会话",
