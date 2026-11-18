@@ -407,14 +407,22 @@ export const ComposerEditor = React.memo(function ComposerEditor({
       notifyChange()
     }
     return (
-      <div
-        data-testid="composer-template"
-        className={`w-full min-w-0 ${typographyClassName}`}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) templateInput.current?.focus()
-        }}
-      >
-        <div className="whitespace-pre-wrap pr-[var(--vds-space-2)] [overflow-wrap:anywhere] leading-[var(--vds-composer-template-field-height)]">
+      <div data-testid="composer-template" className={`w-full min-w-0 ${typographyClassName}`}>
+        <div
+          className="whitespace-pre-wrap pr-[var(--vds-space-2)] [overflow-wrap:anywhere] leading-[var(--vds-composer-template-field-height)]"
+          onClick={(event) => {
+            if (!editable || event.target !== event.currentTarget) return
+            const host = templateInput.current?.parentElement
+            const selection = event.currentTarget.ownerDocument.getSelection()
+            if (!host || !selection?.isCollapsed) return
+            host.focus()
+            const end = host.ownerDocument.createRange()
+            end.selectNodeContents(host.lastElementChild ?? host)
+            end.collapse(false)
+            selection.removeAllRanges()
+            selection.addRange(end)
+          }}
+        >
           {references?.map((reference) => (
             <div
               key={reference.key}
