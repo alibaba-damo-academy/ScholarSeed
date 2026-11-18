@@ -67,7 +67,7 @@ export function Interests({
         <IconButton
           data-add
           variant="ghost"
-          size="sm"
+          size="xs"
           label={t('discovery.feed.customInterest')}
           icon={<Plus />}
           className="shrink-0"
@@ -96,7 +96,7 @@ export function Interests({
           ))}
           <IconButton
             variant="ghost"
-            size="sm"
+            size="xs"
             label={t('discovery.feed.customInterest')}
             icon={<Plus />}
             className="!bg-[var(--vds-bg-gray-default-transparent)]"
