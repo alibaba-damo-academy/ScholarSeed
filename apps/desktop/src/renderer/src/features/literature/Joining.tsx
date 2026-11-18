@@ -18,7 +18,7 @@ import {
   type ButtonVariant,
 } from '../../components/ui'
 import { CreateCollectionDialog } from './CreateCollectionDialog'
-import { IconFont } from '../../components/primitive'
+import { IconFont } from '../../components/primitive/Iconfont'
 import { DestinationRows, MENU_BOUNDS } from './DestinationTree'
 import { flattenDestinations, paperJoinKey, type JoinDestination, type JoinNode } from './hierarchy'
 

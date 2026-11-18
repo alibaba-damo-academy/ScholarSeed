@@ -128,7 +128,11 @@ test('discovery reader keeps citations in supporting lists and discussion in the
       joining.getByTestId('literature-joined-icon').locator('.iconfont')
     ).toHaveAttribute('class', /line-operation-select/)
     await expect(page.getByRole('link', { name: 'arXiv：2611.09061' })).toBeVisible()
-    await expect(page.getByRole('button', { name: '书深解读', exact: true })).toHaveCount(0)
+    await expect(
+      page
+        .getByRole('navigation', { name: '论文内容导航', exact: true })
+        .getByRole('button', { name: '书深解读', exact: true })
+    ).toHaveCount(0)
     await expect(page.getByRole('tab', { name: '核心概览', exact: true })).toHaveAttribute(
       'aria-selected',
       'true'
@@ -212,13 +216,7 @@ test('discovery reader keeps citations in supporting lists and discussion in the
       'Original abstract fixture, unchanged across interface languages.'
     )
     await expect(abstract.locator(':scope > p')).toHaveAttribute('lang', 'en')
-    const interpretation = page.getByTestId('discovery-interpretation')
-    await expect(interpretation.getByRole('heading', { name: '书深解读' })).toBeVisible()
-    const background = page.getByTestId('discovery-interpretation-background')
-    await background.getByRole('button', { name: '背景与动机', exact: true }).click()
-    await expect(background.locator('p')).not.toBeVisible()
-    await background.getByRole('button', { name: '背景与动机', exact: true }).click()
-    await expect(background.locator('p')).toBeVisible()
+    await expect(page.getByTestId('discovery-interpretation')).toHaveCount(0)
     await expect(page.locator('aside')).toHaveCount(0)
     await expect(page.locator('article > header [aria-label^="引用"]')).toHaveCount(0)
     await expect(page.getByLabel('引用 3250 次').first()).toBeVisible()
@@ -241,9 +239,14 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     )
     await page.getByRole('button', { name: /^相似论文\s*4$/ }).click()
     await expect(page.getByLabel('引用 18 次')).not.toBeVisible()
+    const contents = page.getByRole('navigation', { name: '论文内容导航', exact: true })
+    await expect(contents).toHaveCount(0)
     await page.getByRole('button', { name: '与书深对话', exact: true }).click()
     await expect(page.getByText('Discussion requested')).toBeVisible()
     await page.getByRole('button', { name: 'English', exact: true }).click()
+    await expect(page.getByRole('navigation', { name: 'Paper contents', exact: true })).toHaveCount(
+      0
+    )
     await expect(page.getByRole('link', { name: 'arXiv:2611.09061' })).toBeVisible()
     await expect(page.getByRole('tab')).toHaveCount(2)
     await expect(page.getByRole('tab', { name: 'Original abstract', exact: true })).toHaveAttribute(

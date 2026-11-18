@@ -324,7 +324,9 @@ export function Batches({
           </AlertDialogHeader>
           {failed && <Alert tone="error" description={t('archivePartialFailure')} />}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>{t('cancel')}</AlertDialogCancel>
+            <AlertDialogCancel variant="ghost" disabled={busy}>
+              {t('cancel')}
+            </AlertDialogCancel>
             <Button loading={busy} disabled={!chosen.length} onClick={() => void archive()}>
               {t('archiveBatch')}
             </Button>
@@ -346,7 +348,9 @@ export function Batches({
           </AlertDialogHeader>
           {failed && <Alert tone="error" description={t('groupOperationFailed')} />}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>{t('cancel')}</AlertDialogCancel>
+            <AlertDialogCancel variant="ghost" disabled={busy}>
+              {t('cancel')}
+            </AlertDialogCancel>
             <Button loading={busy} disabled={busy} onClick={() => void remove()}>
               {t('confirmOperation')}
             </Button>

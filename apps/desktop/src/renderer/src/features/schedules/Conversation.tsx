@@ -351,7 +351,9 @@ export function ScheduleOverview(): React.JSX.Element | null {
           </AlertDialogHeader>
           {error && <Alert tone="error" description={t('actionFailed')} />}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>{t('cancel')}</AlertDialogCancel>
+            <AlertDialogCancel variant="ghost" disabled={busy}>
+              {t('cancel')}
+            </AlertDialogCancel>
             <AlertDialogAction
               variant="danger"
               disabled={busy || running}

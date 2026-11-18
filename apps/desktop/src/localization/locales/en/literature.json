@@ -1,6 +1,8 @@
 {
   "discovery": {
     "reader": {
+      "navigation": "Paper contents",
+      "overviewSummary": "Overview and abstract",
       "feedback": "Are you satisfied with this recommendation?",
       "summaryTabs": "Paper overview",
       "coreOverview": "Core overview",
