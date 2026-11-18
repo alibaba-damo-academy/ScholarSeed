@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { AlarmClock, Pencil, Timer } from 'lucide-react'
+import { Pencil, Timer } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   Alert,
@@ -117,31 +117,19 @@ function useConversation() {
   }
 }
 
-export function ScheduleConversationIcon({
+export function ScheduleOverviewAnchor({
   children,
-  overview = false,
   requestOverviewOpen,
 }: {
   children?: React.ReactNode
-  overview?: boolean
   requestOverviewOpen?: (sessionId: string) => void
 }): React.JSX.Element {
   const { result, sessionId } = useConversation()
-  const { t } = useTranslation('schedules')
   const resolved = Boolean(result)
   useEffect(() => {
     if (resolved && sessionId) requestOverviewOpen?.(sessionId)
   }, [resolved, sessionId, requestOverviewOpen])
-  return result && !overview ? (
-    <AlarmClock
-      role="img"
-      aria-label={t('title')}
-      data-testid="schedule-conversation-icon"
-      className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-text-secondary)]"
-    />
-  ) : (
-    <>{children}</>
-  )
+  return <>{children}</>
 }
 
 export function ScheduleArchiveNotice({
