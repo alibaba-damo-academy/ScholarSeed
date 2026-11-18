@@ -28,10 +28,10 @@ const manifest = {
   ],
 }
 
-test('PDFE reserves a persistent header and a collapsible left navigation without resizing content on overlays', () => {
+test('PDFE reserves a persistent header and a collapsible right navigation without resizing content on overlays', () => {
   const expanded = pdfeWorkbenchLayout(1280, 840, 'docked', true, 420)
   assert.deepEqual(expanded.product, {
-    x: 420,
+    x: 0,
     y: PDFE_HEADER_HEIGHT,
     width: 860,
     height: 840 - PDFE_HEADER_HEIGHT,

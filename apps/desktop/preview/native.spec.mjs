@@ -249,7 +249,7 @@ test.afterEach(async ({}, testInfo) => {
 
 test.afterAll(async () => { await server?.close() })
 
-test('native workbench left navigation, component modes and reference clipboard', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+test('native workbench right navigation, component modes and reference clipboard', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
   test.setTimeout(120_000)
   const capture = async (page, filename) => {
     const host = await app.browserWindow(page)
@@ -274,7 +274,7 @@ test('native workbench left navigation, component modes and reference clipboard'
     zh.materialsBusiness + zh.materialsBusinessDescription,
   ])
   let surfaces = await nativeEvidenceSurfaces()
-  expect(surfaces.find(surface => surface.role === 'product').bounds.x).toBeGreaterThan(0)
+  expect(surfaces.find(surface => surface.role === 'product').bounds.x).toBe(0)
   expect(surfaces.find(surface => surface.role === 'product').bounds.y).toBeGreaterThan(0)
   const open = product.getByTestId('component-open-conversation-confirmation')
   await open.hover()
@@ -3803,7 +3803,11 @@ test('native docked resizing preserves project form and workbench search without
   const width = await product.evaluate(() => innerWidth)
   const total = await workspace.evaluate(window => window.getContentSize()[0])
   const divider = controls.getByRole('separator', { name: zh.resizeWorkbench, exact: true })
-  await divider.press('ArrowRight')
+  const panel = await controls.getByTestId('preview-navigation').boundingBox()
+  expect(panel.x + panel.width).toBe(total)
+  expect(panel.x).toBe(width)
+  expect((await divider.boundingBox()).x).toBeCloseTo(panel.x + 1, 0)
+  await divider.press('ArrowLeft')
   await expect.poll(() => product.evaluate(() => innerWidth)).toBe(width - PDFE_DOCK_STEP)
   expect(await product.evaluate(() => innerWidth) + await navigationWidth()).toBe(total)
   await expect(name).toHaveValue('停靠调宽保留输入')
@@ -3820,11 +3824,11 @@ test('native docked resizing preserves project form and workbench search without
     views: window.contentView.children.map(view => ({ bounds: view.getBounds(), url: view.webContents.getURL() }))
   }))
   expect(layout.views.find(view => new URL(view.url).searchParams.get('pdfe') === 'product').bounds).toEqual(
-    { x: total - width + PDFE_DOCK_STEP, y: 48, width: width - PDFE_DOCK_STEP, height: layout.size[1] - 48 }
+    { x: 0, y: 48, width: width - PDFE_DOCK_STEP, height: layout.size[1] - 48 }
   )
   expect(layout.views.find(view => new URL(view.url).searchParams.get('pdfe') === 'controls').bounds).toEqual({ x: 0, y: 0, width: total, height: layout.size[1] })
   writeFileSync(testInfo.outputPath('native-resize-layout.json'), JSON.stringify(layout, null, 2))
-  await divider.press('ArrowLeft')
+  await divider.press('ArrowRight')
   await expect.poll(() => product.evaluate(() => innerWidth)).toBe(width)
   await expect(name).toHaveValue('停靠调宽保留输入')
   await expect(search).toHaveValue('home')
@@ -3838,11 +3842,11 @@ test('native docked resizing preserves project form and workbench search without
   const handle = await divider.boundingBox()
   await controls.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
   await controls.mouse.down()
-  await controls.mouse.move(handle.x + PDFE_DOCK_STEP, handle.y + handle.height / 2)
+  await controls.mouse.move(handle.x - PDFE_DOCK_STEP, handle.y + handle.height / 2)
   await controls.mouse.up()
   await expect(divider).toHaveAttribute('data-dragging', 'false')
   await expect.poll(() => pointerEvents.map(event => event.type)).toEqual(['pointerdown', 'pointerup'])
-  const resizedWidth = pdfeDockWidth(total, pointerEvents[0].width + pointerEvents[1].screenX - pointerEvents[0].screenX)
+  const resizedWidth = pdfeDockWidth(total, pointerEvents[0].width + pointerEvents[0].screenX - pointerEvents[1].screenX)
   expect(resizedWidth).toBeGreaterThan(total - width)
   await expect.poll(() => product.evaluate(() => innerWidth)).toBe(total - resizedWidth)
   await expect.poll(() => navigationWidth()).toBe(resizedWidth)
@@ -3861,11 +3865,11 @@ test('native docked resizing preserves project form and workbench search without
     { target: total - width, clamped: false }
   ]) {
     const current = await navigationWidth()
-    const direction = target > current ? 'ArrowRight' : 'ArrowLeft'
+    const direction = target > current ? 'ArrowLeft' : 'ArrowRight'
     const steps = Math.ceil(Math.abs(target - current) / PDFE_DOCK_STEP) + Number(clamped)
     for (let index = 0; index < steps; index += 1) {
       const previous = await navigationWidth()
-      const expected = pdfeDockWidth(total, previous + (direction === 'ArrowRight' ? PDFE_DOCK_STEP : -PDFE_DOCK_STEP))
+      const expected = pdfeDockWidth(total, previous + (direction === 'ArrowLeft' ? PDFE_DOCK_STEP : -PDFE_DOCK_STEP))
       await divider.press(direction)
       try {
         await expect.poll(() => navigationWidth()).toBe(expected)

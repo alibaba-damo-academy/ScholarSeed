@@ -57,7 +57,7 @@ export function pdfeWorkbenchLayout(
   const panel = dock === 'docked' && visible ? pdfeDockWidth(width, requestedWidth) : 0
   const top = dock === 'docked' ? PDFE_HEADER_HEIGHT : 0
   return {
-    product: { x: panel, y: top, width: width - panel, height: Math.max(0, height - top) },
+    product: { x: 0, y: top, width: width - panel, height: Math.max(0, height - top) },
     controls: { x: 0, y: 0, width, height },
   }
 }

@@ -1,5 +1,5 @@
 import React from 'react'
-import { CircleHelp, PanelLeftClose, PanelLeftOpen, PanelLeft, PanelsTopLeft, RefreshCw, RotateCw, Scan } from 'lucide-react'
+import { CircleHelp, PanelRightClose, PanelRightOpen, PanelRight, PanelsTopLeft, RefreshCw, RotateCw, Scan } from 'lucide-react'
 import { DialogDescription, DialogHeader, DialogTitle, IconButton } from '../src/renderer/src/components/ui'
 import type { PdfeDock } from '../src/pdfe.ts'
 import type zh from './locales/zh.json'
@@ -25,14 +25,14 @@ export function PdfeHeader({ dock, pending, translate, onHelp, onDock, onReload,
         <DialogTitle className="truncate">{translate('title')}</DialogTitle>
         <DialogDescription className="sr-only">{translate('description')}</DialogDescription>
       </DialogHeader>
-      {onNavigation && <IconButton data-testid="preview-navigation-toggle" variant="ghost" size="sm" label={translate(navigationVisible ? 'navigationCollapse' : 'navigationExpand')} aria-expanded={navigationVisible} icon={navigationVisible ? <PanelLeftClose className={ICON_CLASS} /> : <PanelLeftOpen className={ICON_CLASS} />} onClick={onNavigation} />}
       <div role="group" aria-label={translate('workbenchActions')} className="ml-auto flex shrink-0 items-center gap-[var(--vds-space-1)] [-webkit-app-region:no-drag] [&_*]:[-webkit-app-region:no-drag]">
         {children}
         <IconButton variant="ghost" size="sm" label={translate('guide')} icon={<CircleHelp className={ICON_CLASS} />} onClick={onHelp} />
         {onScreenshot && <IconButton variant="ghost" size="sm" label={translate('screenshotMark')} icon={<Scan className={ICON_CLASS} />} disabled={pending} onClick={onScreenshot} />}
-        <IconButton variant="ghost" size="sm" data-testid="preview-dock" label={translate(dock === 'docked' ? 'detachWorkbench' : 'dockWorkbench')} icon={dock === 'docked' ? <PanelsTopLeft className={ICON_CLASS} /> : <PanelLeft className={ICON_CLASS} />} disabled={pending} onClick={onDock} />
+        <IconButton variant="ghost" size="sm" data-testid="preview-dock" label={translate(dock === 'docked' ? 'detachWorkbench' : 'dockWorkbench')} icon={dock === 'docked' ? <PanelsTopLeft className={ICON_CLASS} /> : <PanelRight className={ICON_CLASS} />} disabled={pending} onClick={onDock} />
         <IconButton variant="ghost" size="sm" label={translate('reload')} icon={<RefreshCw className={ICON_CLASS} />} disabled={pending} onClick={onReload} />
         {onRestart && <IconButton variant="ghost" size="sm" label={translate('restart')} icon={<RotateCw className={ICON_CLASS} />} disabled={pending} onClick={onRestart} />}
+        {onNavigation && <IconButton data-testid="preview-navigation-toggle" variant="ghost" size="sm" label={translate(navigationVisible ? 'navigationCollapse' : 'navigationExpand')} aria-expanded={navigationVisible} icon={navigationVisible ? <PanelRightClose className={ICON_CLASS} /> : <PanelRightOpen className={ICON_CLASS} />} onClick={onNavigation} />}
       </div>
     </div>
   </div>
