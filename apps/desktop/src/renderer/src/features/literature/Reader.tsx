@@ -8,7 +8,7 @@ import {
   ChevronDown,
   Quote,
   MessageCircle,
-  ChevronRight,
+  Play,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -448,22 +448,27 @@ export function Reader({
                 <Collapsible
                   key={section.id}
                   defaultOpen
-                  className="!gap-[var(--vds-space-1)]"
+                  className="!gap-[var(--vds-space-2)]"
                   data-testid={`discovery-interpretation-${section.id}`}
                 >
                   <CollapsibleTrigger asChild>
                     <Button
                       variant="ghost"
-                      className="group !h-auto w-full justify-start !gap-[var(--vds-space-1)] !rounded-[var(--vds-radius-2)] !p-0 !text-left !text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)]"
+                      className="group !h-auto w-full justify-start !gap-[var(--vds-space-2)] !rounded-[var(--vds-radius-2)] !p-0 !text-left !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-space-5)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)]"
                     >
-                      <ChevronRight className="size-[var(--vds-icon-6)] shrink-0 text-[var(--vds-text-tertiary)] group-data-[state=open]:rotate-90" />
+                      <Play
+                        aria-hidden="true"
+                        fill="currentColor"
+                        strokeWidth={0}
+                        className="!size-[var(--vds-icon-6)] shrink-0 text-[var(--vds-icon-fill-default)] group-data-[state=open]:rotate-90"
+                      />
                       {section.title}
                     </Button>
                   </CollapsibleTrigger>
-                  <CollapsibleContent className="!border-0 !bg-transparent !p-0 !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-subhead)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-primary)]">
+                  <CollapsibleContent className="!flex !flex-col !gap-[var(--vds-space-2)] !border-0 !bg-transparent !p-0 !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-subhead)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-primary)]">
                     <p className="m-0">{section.text}</p>
                     {section.items.length > 0 && (
-                      <ul className="m-0 list-disc pl-[var(--vds-space-5)]">
+                      <ul className="m-0 flex list-disc flex-col gap-[var(--vds-space-2)] pl-[var(--vds-space-7)] marker:text-[var(--vds-static-black)]">
                         {section.items.map((item) => (
                           <li key={item}>{item}</li>
                         ))}
