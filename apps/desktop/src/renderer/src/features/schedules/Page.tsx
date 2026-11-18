@@ -122,6 +122,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
     task?: ScheduledTask
   } | null>(null)
   const [deleting, setDeleting] = useState<ScheduledTask | null>(null)
+  const [stopping, setStopping] = useState<{ id: string; sessionId: string } | null>(null)
   const creation = useScheduleCreation()
   const runAndOpen = useScheduleExecution()
   useEffect(() => {
@@ -536,12 +537,11 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     isTaskRunning={running}
                     onOpen={openRun}
                     onRetry={(task) => void execute(task)}
-                    onStop={(run) =>
-                      void mutate(run.id, async () => {
-                        const result = await interruptSession(run.session_id!)
-                        if (!result.ok) throw new Error(result.error)
-                      })
-                    }
+                    onStop={(run) => {
+                      if (!run.session_id) return
+                      setError(false)
+                      setStopping({ id: run.id, sessionId: run.session_id })
+                    }}
                   />
                 ) : (
                   <EmptyState
@@ -600,6 +600,38 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
               }}
             >
               {t('delete')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog
+        open={Boolean(stopping)}
+        onOpenChange={(open) => {
+          if (!open && !pending.current) setStopping(null)
+        }}
+      >
+        <AlertDialogContent tone="danger">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('stopRunTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('stopRunDescription')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          {error && <Alert tone="error" description={t('actionFailed')} />}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy !== null}>{t('cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="danger"
+              disabled={busy !== null}
+              onClick={async (event) => {
+                event.preventDefault()
+                if (!stopping) return
+                const stopped = await mutate(stopping.id, async () => {
+                  const result = await interruptSession(stopping.sessionId)
+                  if (!result.ok) throw new Error(result.error)
+                })
+                if (stopped) setStopping(null)
+              }}
+            >
+              {t('stopRun')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
