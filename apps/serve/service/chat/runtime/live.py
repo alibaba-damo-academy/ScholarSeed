@@ -8,6 +8,7 @@ import json
 import mimetypes
 import secrets
 import uuid
+from collections.abc import Iterable
 from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -266,12 +267,15 @@ from service.platform.bridge import (
     COMPONENT_HOST_PLUGIN,
     COMPONENT_REQUEST_MARKER,
     COMPONENT_SCHEMA_DEFAULT,
+    PLAN_CAPABILITY,
+    PLAN_NOT_ENABLED,
     PLAN_SOURCE,
     PLUGIN_INSTALL_CAPABILITY,
     SERVICE_PLAN_TOOL_NAME,
     ComponentInvocation,
     DisplayCardContent,
     PlanCommand,
+    PlanEnable,
     PluginInstallation,
 )
 from service.platform.citations import CitationAnswerFilter
@@ -518,7 +522,7 @@ class LiveSession:
         self._rpc_evidence: list[RuntimeRpcEvidence] = []
         self._local_input_paths: dict[str, tuple[Path, InputKind]] = {}
         self._local_input_path_ids: dict[Path, str] = {}
-        self.restore_local_input_paths()
+        self.restore_local_input_paths(self._events.replay(self.id))
         self.ledger = SessionLedger(
             self.id,
             catalog,
@@ -969,6 +973,10 @@ class LiveSession:
         if frozen_request is not None:
             if frozen_request.command_id != turn_input.client_user_message_id:
                 raise RuntimeError("frozen runtime command does not match the current input")
+            if self.project_path == self.runtime_workdir:
+                await self._persistence.run(
+                    self._catalog.prepare_output, self.id, self.runtime_workdir
+                )
             return await driver.submit(
                 replace(
                     frozen_request,
@@ -989,6 +997,9 @@ class LiveSession:
             for item in turn_input.items
         )
         if self.project_path == self.runtime_workdir:
+            output_dir = await self._persistence.run(
+                self._catalog.prepare_output, self.id, self.runtime_workdir
+            )
             record = self._catalog.get(self.id)
             if record is None:
                 raise RuntimeError("session context is unavailable")
@@ -998,6 +1009,7 @@ class LiveSession:
                     "text": session_context(
                         title=record.title if record.title_fallback is None else "",
                         cwd=self.runtime_workdir,
+                        output_dir=Path(output_dir) if output_dir is not None else None,
                     ),
                     "path": "",
                     "name": "",
@@ -1269,8 +1281,9 @@ class LiveSession:
             result: dict[str, Any] = {"ok": False, "error": "bridge_access_denied"}
         else:
             try:
+                arguments = prompt.get("arguments")
                 result = await execute_service_tool(
-                    prompt.get("arguments"),
+                    arguments,
                     session_id=self.id,
                     token=self.bridge_token,
                     local_socket=self.local_socket,
@@ -1278,6 +1291,14 @@ class LiveSession:
                     callback_turn_id=callback.native_turn_id,
                     tool_name=str(prompt.get("tool")),
                     workdir=self.runtime_workdir,
+                    product_plan=(
+                        (
+                            prompt.get("tool") == SERVICE_PLAN_TOOL_NAME
+                            or isinstance(arguments, Mapping)
+                            and arguments.get("capability") == PLAN_CAPABILITY
+                        )
+                        and await self._persistence.run(self.plans.enabled)
+                    ),
                 )
             except Exception:
                 self._logger.exception("service_tool_execution_failed session_id=%s", self.id)
@@ -3043,10 +3064,10 @@ class LiveSession:
         registered = self._local_input_paths.get(reference_id or "")
         return canonical if registered is not None and registered[1] == InputKind.FILE else None
 
-    def restore_local_input_paths(self) -> None:
+    def restore_local_input_paths(self, events: Iterable[ProductEventRecord]) -> None:
         """Rehydrate sent local path references from the durable product event log."""
 
-        for event in self._events.replay(self.id):
+        for event in events:
             if event.kind != PRODUCT_EVENT_USER_MESSAGE:
                 continue
             references = event.payload.get("refs")
@@ -3074,6 +3095,31 @@ class LiveSession:
                 self._local_input_paths[reference_id] = (canonical, kind)
                 self._local_input_path_ids[canonical] = reference_id
 
+    async def enable_plan(self, command: PlanEnable, turn_id: str) -> None:
+        async with self._projection_lock:
+
+            def require_turn() -> None:
+                if (
+                    not self.running
+                    or self.interrupting
+                    or self.terminating
+                    or self.terminated
+                    or not turn_id
+                    or turn_id != self.publication_turn_id
+                ):
+                    raise PermissionError("plan_turn_inactive")
+
+            record = await self._persistence.run(
+                self.plans.enable,
+                command,
+                turn_id=turn_id,
+                runtime_id=self.runtime_id,
+                vendor_thread_id=self.vendor_thread_id,
+                require_turn=require_turn,
+            )
+            if record is not None:
+                self._trace_and_broadcast(record)
+
     async def write_plan(self, command: PlanCommand) -> ProductEventRecord:
         async with self._projection_lock:
 
@@ -3087,6 +3133,8 @@ class LiveSession:
                     or command.turn_id != self.publication_turn_id
                 ):
                     raise PermissionError("plan_turn_inactive")
+                if not self.plans.enabled():
+                    raise PermissionError(PLAN_NOT_ENABLED)
 
             record = await self._persistence.run(
                 self.plans.write,
