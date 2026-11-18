@@ -2031,7 +2031,7 @@ function Fixture(): React.JSX.Element {
         <PopoverTrigger asChild>
           <Button data-testid="focus-popover-trigger">焦点弹出层</Button>
         </PopoverTrigger>
-        <PopoverContent data-testid="focus-popover-content">
+        <PopoverContent arrow data-testid="focus-popover-content">
           <Checkbox data-testid="focus-popover-checkbox" label="启用选项" />
           <HoverCard>
             <HoverCardTrigger asChild>
