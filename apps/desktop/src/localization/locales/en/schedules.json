@@ -3,8 +3,6 @@
   "noNextRun": "No upcoming run",
   "notExecuted": "No execution is available yet. Edit the schedule or run it now.",
   "resultsHint": "After the first run, view progress and results in Scheduled tasks → Execution history, or open a run from the project's conversation list.",
-  "expandDescription": "Expand task description",
-  "collapseDescription": "Collapse task description",
   "failureReasons": {
     "missed": "The scheduled time was missed. This run was not replayed.",
     "interrupted": "This run was stopped. Existing content is retained.",
