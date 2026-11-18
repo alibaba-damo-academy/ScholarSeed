@@ -3,7 +3,7 @@ name: plugin-create
 display_name_zh: 创建插件
 description: Create or revise a local ScholarSeed workflow plugin with editable source and an inspected installation ZIP. Use to build plugins, author fixed OpenUI layouts or custom OpenUI components, and revise existing workflows.
 description_zh: 创建或迭代书深本地工作流插件，交付可编辑源码和经检查的安装包。适用于新建插件、编写固定 OpenUI 布局或自定义 OpenUI 组件，以及修改已有工作流。
-version: "0.7.6"
+version: "0.7.7"
 ---
 
 # Create a ScholarSeed workflow plugin
@@ -22,7 +22,7 @@ Identify the real inputs, decisions, constraints, outputs and any required inter
 
 For a component or layout revision, record what stays the same in the conversation: the entry point, source authorization, prompts, result-card actions, receipts, and follow-up or export, where applicable. Moving OpenUI files or restyling the workbench is not a request to change those behaviors.
 
-Define the expected output and failure cases before implementation using the [testing guide](references/testing.md).
+Define the expected output and failure cases before implementation using the [testing guide](references/testing.md). For a UI result, decide what belongs in the conversation, where the full result opens, and what the user needs to see or do there.
 
 ### 2. Choose Skill patterns and check the host
 
@@ -30,9 +30,10 @@ Choose the simplest combination of [authoring patterns](#common-patterns). Read-
 
 Run `scholarseed-skill-python -m service.cli.plugins prepare "<skill-directory>/references/contract.json"` once. If matched, use the [snapshot](references/contract.json); otherwise use the returned contract. Use `describe` only if `prepare` is unavailable. Discover unknown domain operations with the contract's `native_contract_discovery`; discovery is not permission. Use the [interaction guide](references/interaction.md) to map each step to a supported surface:
 
-- For a display-only result that fits the host catalog, use a fixed OpenUI Lang layout. When it needs a new visual component, define an OpenUI component and bundle its registry and renderer in an isolated plugin entry. Both routes take business JSON at a private slot. Do not replace a required edit, confirm, or submit action with a display-only card or a chat instruction.
+- Honor the requested placement. Otherwise, weigh content length, its relationship to the surrounding Markdown, and delivery complexity. Embed content that directly explains or supports nearby prose. Use the side workbench for a standalone deliverable the user can explore independently, especially when it needs more space. Even display-only results can benefit from the workbench when users need to switch between or cross-reference several views. When both apply, keep the relevant summary with the prose and put the full result behind the conversation card's **Open** action.
+- For a conversation result that fits the host catalog, use a fixed OpenUI Lang layout. When it needs a new visual component, define an OpenUI component and bundle its registry and renderer in an isolated plugin entry. Both routes take business JSON at a private slot.
 - For decisions, authorization and execution, use the applicable native question or domain operation and consume its actual result. Do not put confirmation in a display-only card.
-- For workbench use, check the native Canvas contract or a supported independent workbench integration against the actual requirements. A fixed conversation layout cannot move to the workbench or provide custom actions. For an existing workflow, keep its supported route and state transitions unless the user asks to change them.
+- For a workbench result, check the native `canvas.ui` contract first. When it cannot provide the required behavior, evaluate the supported independent integration with `workbench: true`. Use the host's **Open** action for the right-side Canvas. For an existing workflow, keep its supported route and state transitions unless the user asks to change them.
 
 If an essential behavior has no compatible surface, explain the missing capability, affected steps and supported alternatives. Agree on a changed flow before substituting another surface or omitting a requirement; otherwise leave the affected delivery blocked.
 
@@ -78,9 +79,9 @@ Keep one root `SKILL.md`. Read the [OpenUI authoring guide](references/openui.md
 
 For custom OpenUI, follow the [custom component guide](references/custom.md) or its [Chinese edition](references/custom_zh.md). For a component that edits or submits values, start from the [interaction scaffold](references/interaction.md#start-from-the-interaction-scaffold) and adapt its data and actions. Use the executable component contract. Keep editable definitions, layout when applicable, preview, request examples and the built entry together under `components/<id>/`.
 
-The generated Skill prepares real data against the component schema and sends it to the private slot. The component owns its layout; sample values belong in preview, and decisions and business actions stay in the workflow.
+For a private component, the generated Skill prepares data against the component schema and sends it to the registered slot. For native Canvas, publish the document to `canvas.ui` with the discovered contract. Keep sample values in package examples and business decisions in the workflow.
 
-For a component with an edit, apply, confirm or export action, write the actual `component/request` call into the generated Skill, followed by the steps that consume its submitted action and values. A `component/display` call has no pending answer: declaring actions in the descriptor, adding buttons to the view, or moving the card to the workbench does not make that call interactive. Use `component/display` only for results that do not require a submission. If an interactive route is unavailable, report the missing capability rather than telling the user to submit a display card.
+Choose how to publish independently of placement. Use `component/display` for results that need no answer, including local view switching and filtering. When the workflow needs a submitted answer to continue, write the actual `component/request` call into the generated Skill and show how it consumes the returned action and values. If the host cannot support a required submission, report the missing capability.
 
 ### 8. Validate and prepare delivery
 
@@ -94,11 +95,11 @@ Before delivery, use realistic data to run as much of the generated artifact as 
 
 After packing a private executable display component, run [background rendering](references/testing.md#background-rendering) on the candidate ZIP before publishing its installation card. Inspect the component screenshot and check any layout relationship that is critical to reading the result.
 
-Before packing, trace each required user action through the generated Skill's actual bridge operation, component declaration and subsequent result handling. In particular, reject a workflow that calls `component/display` and then expects a user submission; use the supported request route and verify the edited values reach the next step.
+Before packing, trace the expected placement and any required actions through the generated Skill's actual bridge operation, slot, component declaration where applicable, and result handling. For a workbench result, verify the [installed **Open** path](references/testing.md#installed-workflow) in an authorized Desktop environment when available. If the host path cannot run, report which steps remain unverified.
 
 Use `component/preflight` to check whether a new slot is free before installation. For an installed plugin, use `component/catalog` to discover its registered slot; `occupied` from preflight means a slot is registered and does not by itself mean the installed component is unusable. Do not instruct the generated Skill to treat its own installed slot as a conflict.
 
-[Pack and inspect a new ZIP](#examples) and retain its SHA-256. Deliver editable source and the ZIP, then publish the installation card through `scholarseed_bridge` → `plugin/install` with `{request_id, path, sha256}`. Use the workspace-relative path and checked digest. For an executable component, include the [preview checks](references/testing.md#preview-and-real-use) in the handoff and report which were actually run on that ZIP. If the host exposes Preview for the candidate, direct the user there before confirming installation. Otherwise mark the Desktop preview as unavailable. If delivery is unknown, retry with identical values. Never install directly, wait, or poll for the user's decision.
+[Pack and inspect a new ZIP](#examples) and retain its SHA-256. Deliver editable source and the ZIP, then publish the installation card through `scholarseed_bridge` → `plugin/install` with `{request_id, path, sha256}`. Use the workspace-relative path and checked digest. Report the checks actually run on this ZIP and any outstanding checks. If delivery is unknown, retry with identical values. Finish the handoff after publishing the card and leave installation to the host confirmation flow.
 
 For a revision, bump both source versions and use a fresh archive and request ID. Never replace a ZIP referenced by an earlier card. If keeping iteration notes, record package identity, source, ZIP, digest and request ID.
 
@@ -161,4 +162,4 @@ Use to deliver a locally installable workflow. A document comparison can use a f
 
 ## Advanced usage
 
-See the [interaction guide](references/interaction.md) for slot discovery, Canvas, independent workbench integration, drafts and receipts. Use the [testing guide](references/testing.md) for negative inputs, preview and installed-workflow evidence.
+See the [interaction guide](references/interaction.md) for slot discovery, Canvas, independent workbench integration, drafts and receipts. Use the [testing guide](references/testing.md) for negative inputs, background rendering and installed-workflow evidence.
