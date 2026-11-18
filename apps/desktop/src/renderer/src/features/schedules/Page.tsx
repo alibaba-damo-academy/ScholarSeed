@@ -507,7 +507,9 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                 </div>
               ) : (
                 <EmptyState
-                  className="flex-1 !content-center"
+                  className="flex-1"
+                  variant="compact"
+                  iconTone="subtle"
                   icon={<AlarmClock />}
                   title={t(query ? 'noMatches' : 'empty')}
                   description={
