@@ -70,7 +70,7 @@ export function ConfirmationCard({
       role="group"
       aria-label={title}
       className={cx(
-        '@container/confirmation flex w-full min-w-0 max-w-[var(--vds-conversation-content-width)] flex-col rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-white-default)] px-[calc(var(--vds-space-4)-var(--vds-border-width-1))] py-[calc(var(--vds-space-3)-var(--vds-border-width-1))] text-[var(--vds-text-primary)]',
+        '@container/confirmation flex w-full min-w-0 max-w-[var(--vds-conversation-content-width)] flex-col rounded-[var(--vds-radius-6)] border border-[var(--vds-card-border)] bg-[var(--vds-bg-white-default)] px-[calc(var(--vds-space-4)-var(--vds-border-width-1))] py-[calc(var(--vds-space-3)-var(--vds-border-width-1))] text-[var(--vds-text-primary)]',
         className
       )}
     >
@@ -82,7 +82,7 @@ export function ConfirmationCard({
               wrapDescription ? 'items-start basis-auto' : 'items-center'
             )}
           >
-            <span className="inline-flex size-[var(--vds-control-height-standard)] shrink-0 items-center justify-center rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-white-default)]">
+            <span className="inline-flex size-[var(--vds-control-height-standard)] shrink-0 items-center justify-center rounded-[var(--vds-radius-4)] border border-[var(--vds-card-border)] bg-[var(--vds-bg-white-default)]">
               {icon ??
                 (risk === 'high' ? (
                   <TriangleAlert

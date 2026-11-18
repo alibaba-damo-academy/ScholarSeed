@@ -577,7 +577,7 @@ function SearchContents({
                   <div style={{ minWidth: columns.minWidth }}>
                     <div
                       data-testid="search-table-header"
-                      className={`sticky top-0 z-[var(--vds-z-elevated)] grid ${columns.grid} items-center gap-[var(--vds-space-3)] border-b border-[var(--vds-border-default)] bg-[var(--vds-fill-4)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]`}
+                      className={`sticky top-0 z-[var(--vds-z-elevated)] grid ${columns.grid} items-center gap-[var(--vds-space-3)] border-b border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-hover)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]`}
                     >
                       <Checkbox
                         aria-label={t('search.selectAll')}
@@ -611,7 +611,7 @@ function SearchContents({
                           key={paper.paper_id}
                           data-testid={`search-paper-${paper.paper_id}`}
                           data-active={detailOpen && focusedId === paper.paper_id}
-                          className={`grid cursor-pointer ${columns.grid} items-start gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-fill-4)] active:bg-[var(--vds-fill-4)] data-[active=true]:bg-[var(--vds-fill-4)]`}
+                          className={`grid cursor-pointer ${columns.grid} items-start gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-hover)] active:bg-[var(--vds-bg-gray-hover)] data-[active=true]:bg-[var(--vds-bg-gray-hover)]`}
                           onClick={() => {
                             setFocusedId(paper.paper_id)
                             setDetailOpen(true)

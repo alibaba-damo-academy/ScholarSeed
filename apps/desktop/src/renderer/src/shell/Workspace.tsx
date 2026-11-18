@@ -1087,7 +1087,7 @@ export function Workspace({
                 }
                 rightPanel={
                   <section
-                    className="vds-workbench-pane flex h-full min-h-0 min-w-0 flex-col"
+                    className="vds-workbench-pane flex h-full min-h-0 min-w-0 flex-col [[data-theme=dark]_&]:bg-[var(--vds-bg-page)]"
                     aria-label={t('workspace')}
                     data-testid="workspace-content"
                     data-workbench-motion="workspace"

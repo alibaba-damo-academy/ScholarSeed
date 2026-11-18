@@ -70,7 +70,7 @@ function parseAiPanelWidth(width: string): number {
 function renderMainWorkbench(): React.JSX.Element {
   return (
     <main className="vds-workbench-main h-full min-h-0" id="main-content">
-      <div className="vds-workbench-pane flex-1 min-h-0 overflow-hidden bg-[var(--vds-bg-gray-default)]">
+      <div className="vds-workbench-pane flex-1 min-h-0 overflow-hidden bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)]">
         <ErrorBoundary embedded>
           <Workbench />
         </ErrorBoundary>

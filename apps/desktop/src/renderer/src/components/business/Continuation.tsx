@@ -319,7 +319,7 @@ export function Continuation({ item }: { item: FailureItem }): React.JSX.Element
               </>
             ) : null}
             <DialogFooter>
-              <Button data-testid="continuation-cancel" onClick={closePreview} variant="outline">
+              <Button data-testid="continuation-cancel" onClick={closePreview} variant="ghost">
                 {t('continuation.cancel')}
               </Button>
               {failureCode === 'previewFailed' && !draftConflict ? (

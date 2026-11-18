@@ -171,7 +171,7 @@ export function Vault({ bridge }: { bridge: VaultViewBridge }): React.JSX.Elemen
               </p>
             )}
             <div className="flex flex-wrap gap-[var(--vds-space-2)]">
-              <Button type="button" variant="outline" onClick={cancel}>
+              <Button type="button" variant="ghost" onClick={cancel}>
                 {t('vault.cancel')}
               </Button>
               <Button type="submit" disabled={busy}>

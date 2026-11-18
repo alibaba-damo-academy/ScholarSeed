@@ -15,7 +15,7 @@ import {
 } from 'react'
 import { Portal, PortalScope } from './portal'
 
-import { Button } from './Button'
+import { Button, type ButtonVariant } from './Button'
 import { IconFont } from '../primitive/Iconfont'
 import {
   dialogCloseClassName,
@@ -65,11 +65,15 @@ export function DialogTrigger(
 
 export function DialogClose({
   asChild = false,
+  variant = 'outline',
   children,
   className,
   onClick,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { asChild?: boolean }): React.JSX.Element {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  asChild?: boolean
+  variant?: ButtonVariant
+}): React.JSX.Element {
   const { setOpen } = dialogContext.useOpenContext()
   const closeProps = {
     ...props,
@@ -91,7 +95,7 @@ export function DialogClose({
     })
   }
   return (
-    <Button {...closeProps} type="button" variant="outline">
+    <Button {...closeProps} type="button" variant={variant}>
       {children}
     </Button>
   )

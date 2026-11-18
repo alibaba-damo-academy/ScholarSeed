@@ -4463,7 +4463,11 @@ test('modal dialog contains keyboard focus, dismisses only the nested layer and 
     const trigger = page.getByTestId('render-dialog-open')
     const outer = page.getByTestId('render-dialog-content')
     await trigger.click()
-    await expect(outer.getByTestId('render-dialog-cancel')).toHaveClass(/vds-button--outline/)
+    await expect(outer.getByTestId('render-dialog-cancel')).toHaveClass(/vds-button--ghost/)
+    await expect(outer.getByTestId('render-dialog-cancel')).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)'
+    )
     await outer.getByTestId('render-dialog-cancel').click()
     await trigger.click()
     assert.equal(await outer.evaluate((el) => el.contains(document.activeElement)), true)

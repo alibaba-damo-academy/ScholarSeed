@@ -136,7 +136,7 @@ const CARD_CLASS =
 const DIALOG_CLASS =
   '!w-[var(--vds-skills-detail-viewport-width)] !max-w-none font-[var(--vds-fw-regular)] [&_*]:!font-[var(--vds-fw-regular)]'
 const DETAIL_DIALOG_CLASS =
-  '!w-[var(--vds-skills-detail-viewport-width)] !max-w-none h-[var(--vds-skills-detail-viewport-height)] !flex flex-col !gap-[var(--vds-space-3)] !px-[var(--vds-space-5)] !pt-[var(--vds-space-3)] !pb-[var(--vds-space-5)] !z-[var(--vds-z-modal-nested)]'
+  '!w-[var(--vds-skills-document-viewport-width)] !max-w-none h-[var(--vds-skills-detail-viewport-height)] !flex flex-col !gap-[var(--vds-space-3)] !px-[var(--vds-space-5)] !pt-[var(--vds-space-3)] !pb-[var(--vds-space-5)] !z-[var(--vds-z-modal-nested)]'
 const DETAIL_META_CLASS =
   'flex flex-wrap items-center gap-[var(--vds-space-2)] !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]'
 const DETAIL_DESCRIPTION_CLASS =
@@ -299,7 +299,13 @@ function SkillLoading(): React.JSX.Element {
   )
 }
 
-export function Skills({ navigation }: { navigation?: React.ReactNode } = {}): React.JSX.Element {
+export function Skills({
+  navigation,
+  detailContentClassName = '',
+}: {
+  navigation?: React.ReactNode
+  detailContentClassName?: string
+} = {}): React.JSX.Element {
   const { state, act } = useApp()
   const { authenticated, revision } = useAccountAccess(state.backendReady)
   const { t, i18n } = useTranslation('skills')
@@ -1111,7 +1117,7 @@ export function Skills({ navigation }: { navigation?: React.ReactNode } = {}): R
       >
         <DialogPortal>
           <DialogContent
-            className={DETAIL_DIALOG_CLASS}
+            className={`${DETAIL_DIALOG_CLASS} ${detailContentClassName}`}
             closeButtonClassName="!top-[var(--vds-space-3)] !right-[var(--vds-space-2)] !p-0"
             overlayClassName="!z-[var(--vds-z-modal-nested-overlay)]"
             overlayProps={{
@@ -1230,7 +1236,7 @@ export function Skills({ navigation }: { navigation?: React.ReactNode } = {}): R
                 </div>
                 <DialogFooter>
                   <Button
-                    variant="outline"
+                    variant="ghost"
                     disabled={Boolean(market.installing) || Boolean(updates.updating)}
                     onClick={closeDetail}
                   >
@@ -1322,7 +1328,7 @@ export function Skills({ navigation }: { navigation?: React.ReactNode } = {}): R
               )}
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setUsing(null)}>
+              <Button variant="ghost" onClick={() => setUsing(null)}>
                 {ui('cancel')}
               </Button>
               <Button
@@ -1372,7 +1378,7 @@ export function Skills({ navigation }: { navigation?: React.ReactNode } = {}): R
               })}
             </AlertDialogDescription>
             <AlertDialogFooter>
-              <Button variant="outline" disabled={busy} onClick={() => setEnablingUse(null)}>
+              <Button variant="ghost" disabled={busy} onClick={() => setEnablingUse(null)}>
                 {ui('cancel')}
               </Button>
               <Button
@@ -2048,7 +2054,7 @@ export function SkillAdd({
           )}
           {error && <Alert tone="error" title={error} data-testid="skill-upload-error" />}
           <DialogFooter className="shrink-0">
-            <Button variant="outline" disabled={busy} onClick={onClose}>
+            <Button variant="ghost" disabled={busy} onClick={onClose}>
               {ui('cancel')}
             </Button>
             {report?.valid ? (

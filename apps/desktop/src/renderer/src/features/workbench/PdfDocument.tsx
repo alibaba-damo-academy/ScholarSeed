@@ -3064,7 +3064,7 @@ export function PdfDocument({
             }}
           />
           <DialogFooter>
-            <Button variant="outline" onClick={() => setGoToPageOpen(false)}>
+            <Button variant="ghost" onClick={() => setGoToPageOpen(false)}>
               {t('goToPageDialog.cancel')}
             </Button>
             <Button disabled={!canGoToPage} onClick={goToPage}>
