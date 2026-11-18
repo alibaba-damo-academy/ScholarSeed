@@ -2456,7 +2456,9 @@ test('native PDFE personalized discovery hides discipline filters and keeps popu
     animations: 'disabled',
   })
   await discovery.getByRole('tab', { name: '热门推荐', exact: true }).click()
-  await expect(discovery.getByRole('tab', { name: /^本周/ })).toBeVisible()
+  await expect(discovery.getByRole('tab', { name: /^本周/ })).toHaveCount(0)
+  await expect(discovery.getByRole('tab', { name: /^本月/ })).toHaveCount(0)
+  await expect(discovery.getByRole('button', { name: '筛选', exact: true })).toBeVisible()
   expect((await discovery.getByRole('tab').allTextContents()).slice(0, 2)).toEqual(['为你推荐', '热门推荐'])
   await product.screenshot({ path: testInfo.outputPath('pdfe-feed-tab-order.png'), animations: 'disabled' })
   await expect(discovery.getByRole('tab', { name: /^今天/ })).toHaveCount(0)
@@ -2476,10 +2478,32 @@ test('native PDFE personalized discovery hides discipline filters and keeps popu
   await product.screenshot({ path: testInfo.outputPath('pdfe-personalized-narrow-en.png'), animations: 'disabled' })
 })
 
+for (const sceneId of ['paper-fulltext-success', 'paper-fulltext-retry']) {
+  test(`native PDFE ${sceneId} reaches AI reading through fulltext acquisition`, async ({}, testInfo) => {
+    await scenario('page-discovery', sceneId)
+    await product.getByRole('button', { name: '速读 Magic-state cultivation on a superconducting quantum processor', exact: true }).click()
+    const guide = product.getByTestId('discovery-reading-guide')
+    await guide.getByRole('button', { name: '获取全文', exact: true }).click()
+    await expect(guide.getByRole('button', { name: /获取中/ })).toBeDisabled()
+    await product.screenshot({ path: testInfo.outputPath('fulltext-loading.png'), animations: 'disabled' })
+    if (sceneId === 'paper-fulltext-retry') {
+      await expect(guide.getByText('下载超时，请稍后重试', { exact: true })).toBeVisible()
+      await product.screenshot({ path: testInfo.outputPath('fulltext-failed.png'), animations: 'disabled' })
+      await guide.getByRole('button', { name: '重试', exact: true }).click()
+    }
+    await expect(guide.getByText('全文已就绪', { exact: true })).toBeVisible()
+    await product.screenshot({ path: testInfo.outputPath('fulltext-ready.png'), animations: 'disabled' })
+    await guide.getByRole('button', { name: '在文献库中继续阅读', exact: true }).click()
+    await expect(product.getByRole('tab', { name: 'AI 解读', exact: true })).toHaveAttribute('aria-selected', 'true')
+    await expect(product.getByTestId('paper-reading')).toBeVisible()
+    await product.screenshot({ path: testInfo.outputPath('fulltext-reading.png'), animations: 'disabled' })
+  })
+}
+
 test('native PDFE paper discovery uses the shared recommendation and reading views', async ({}, testInfo) => {
   await scenario('page-discovery', 'paper-discovery-curated')
   const discovery = product.getByTestId('literature-discovery-page')
-  await expect(discovery.getByRole('tab', { name: '为你推荐', exact: true })).toHaveCount(0)
+  await expect(discovery.getByRole('tab', { name: '为你推荐', exact: true })).toBeVisible()
   await expect(discovery.getByRole('tab', { name: /^今天/ })).toHaveCount(0)
   const paper = discovery.getByTestId('discovery-paper-psydepth')
   await expect(paper).toBeVisible()

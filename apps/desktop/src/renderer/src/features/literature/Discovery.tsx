@@ -1,6 +1,5 @@
-import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import {
-  AlarmClock,
   Link2,
   ThumbsUp,
   ThumbsDown,
@@ -10,13 +9,14 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { IconFont } from '../../components/primitive'
 import {
   Badge,
   Button,
   Card,
   EmptyState,
   Page,
-  PageBody,
+  ScrollArea,
   Tooltip,
   Tabs,
   TabsList,
@@ -31,7 +31,6 @@ import { useApp } from '../../store'
 import { PaperThumbnail } from './Thumbnail'
 import {
   DiscoveryFeedContext,
-  HOT_DISCOVERY_PERIODS,
   visibleFeedMode,
   recommendationBatch,
   createInterest,
@@ -40,26 +39,32 @@ import {
 } from './feed'
 import { writeClipboard } from '../../components/primitive/clipboard'
 import { Reader } from './Reader'
+import { Subjects } from './Subjects'
+import { DISCIPLINES, DISCIPLINE_GROUPS, filterHotPapers } from './disciplines'
 import { ScheduleCreationContext, WebNavigationContext } from '../../contracts/navigation'
 import { catalogue, useCatalogue } from './catalog'
 import type { LiteratureSearchPaper } from '../../contracts/literature'
+import { isAttachmentAvailable } from '../../contracts/literature'
 import { JoinLibraryMenu } from './JoinMenu'
-import { createLiteratureSearch, loadSearchLibraryStatus } from './api'
+import {
+  createLiteratureSearch,
+  loadSearchLibraryStatus,
+  listAllLiteratures,
+  getLiterature,
+  fetchArxivFulltext,
+  LiteratureApiError,
+} from './api'
+import { literatureTasks } from './tasks'
+import { fulltextFailureMessageKey } from './error'
+import { pushLibItem } from './join'
+import { resolveReadingRecord } from './continuation'
 import {
   CURATED_PAPERS,
-  CURATED_TOPICS,
   TOPIC_LABELS,
   DISCOVERY_EDITION,
-  filterPapers,
-  type DiscoveryPeriod,
   type CuratedPaper,
 } from './recommendations'
 
-const PERIOD_LABELS = {
-  today: 'discovery.prototype.periods.today',
-  week: 'discovery.prototype.periods.week',
-  month: 'discovery.prototype.periods.month',
-} as const
 const ICON = 'size-[var(--vds-icon-8)] shrink-0'
 const SECONDARY = 'text-[var(--vds-text-secondary)]'
 const META =
@@ -109,9 +114,8 @@ export function Discovery(): React.JSX.Element {
   const navigateWeb = useContext(WebNavigationContext)
   const { reload, discovery } = useCatalogue()
   const { topic } = discovery
-  const period = discovery.period === 'today' ? 'week' : discovery.period
+  const topicGroup = DISCIPLINE_GROUPS.find((item) => item.id === topic)
   const setTopic = (topic: string): void => catalogue.discovery({ topic })
-  const setPeriod = (period: DiscoveryPeriod): void => catalogue.discovery({ period })
   const paper = CURATED_PAPERS.find((item) => item.id === discovery.paperId) ?? null
   const setPaper = (paper: CuratedPaper | null): void =>
     catalogue.discovery({ paperId: paper?.id ?? null, scroll: 0 })
@@ -120,6 +124,72 @@ export function Discovery(): React.JSX.Element {
   const lastCard = useRef<HTMLButtonElement | null>(null)
   const lastCardId = useRef('')
   const [saved, setSaved] = useState<string[]>([])
+  const [continuing, setContinuing] = useState(false)
+  const [continueError, setContinueError] = useState<string | null>(null)
+  const continuePending = useRef(false)
+  const readingRecords = useRef(new Map<string, string>())
+  const [fetchingPaper, setFetchingPaper] = useState<string | null>(null)
+  const [fulltextReady, setFulltextReady] = useState<string[]>([])
+  const [fulltextError, setFulltextError] = useState<{ id: string; message: string } | null>(null)
+  const ensureReadingRecord = async (item: CuratedPaper): Promise<string> => {
+    const id =
+      readingRecords.current.get(item.id) ??
+      (await resolveReadingRecord(item.metadata, saved.includes(item.metadata.paper_id), {
+        find: (q) => listAllLiteratures({ q }),
+        join: () => pushLibItem([item.metadata], { path: [] }),
+      }))
+    readingRecords.current.set(item.id, id)
+    setSaved((current) =>
+      current.includes(item.metadata.paper_id) ? current : [...current, item.metadata.paper_id]
+    )
+    catalogue.reload()
+    return id
+  }
+  const acquireFulltext = async (item: CuratedPaper): Promise<void> => {
+    if (continuePending.current) return
+    continuePending.current = true
+    setFetchingPaper(item.id)
+    setFulltextError(null)
+    try {
+      const id = await ensureReadingRecord(item)
+      const existing = await getLiterature(id)
+      const detail = isAttachmentAvailable(existing.primary_attachment)
+        ? existing
+        : await literatureTasks.run(id, 'fulltext', () => fetchArxivFulltext(id))
+      if (!isAttachmentAvailable(detail.primary_attachment)) throw new Error('fulltext_unavailable')
+      setFulltextReady((current) => [...new Set([...current, item.id])])
+      catalogue.reload()
+    } catch (error) {
+      setFulltextError({
+        id: item.id,
+        message: t(
+          fulltextFailureMessageKey(
+            error instanceof LiteratureApiError ? error.failure.code : undefined
+          )
+        ),
+      })
+    } finally {
+      continuePending.current = false
+      setFetchingPaper(null)
+    }
+  }
+  const continueReading = async (item: CuratedPaper): Promise<void> => {
+    if (continuePending.current) return
+    continuePending.current = true
+    setContinuing(true)
+    setContinueError(null)
+    try {
+      const id = await ensureReadingRecord(item)
+      if (catalogue.getSnapshot().discovery.paperId !== item.id) return
+      if (!(await act.openLiteratureItem(id, '', { assistantOpen: false, detailView: 'reading' })))
+        throw new Error('reading_open_failed')
+    } catch {
+      setContinueError(item.id)
+    } finally {
+      continuePending.current = false
+      setContinuing(false)
+    }
+  }
   const language = i18n.resolvedLanguage?.startsWith('zh') ? 'zh' : 'en'
   const personalBatch = recommendationBatch(feed, batch, hidden)
   const visible =
@@ -130,14 +200,11 @@ export function Discovery(): React.JSX.Element {
           )
           return match ? [match] : []
         })
-      : filterPapers(
+      : filterHotPapers(
           CURATED_PAPERS.filter((item) => !hidden.includes(item.id)),
-          {
-            topic,
-            period,
-            now: new Date(DISCOVERY_EDITION + 'T12:00:00'),
-          }
+          topic
         )
+
   const openPaper = (item: CuratedPaper, trigger?: HTMLButtonElement): void => {
     scrollPosition.current = listRef.current?.scrollTop ?? scrollPosition.current
     lastCard.current = trigger ?? null
@@ -157,12 +224,13 @@ export function Discovery(): React.JSX.Element {
       active = false
     }
   }, [reload, t, toast])
-  useLayoutEffect(() => {
-    if (!paper && listRef.current) {
-      listRef.current.scrollTop = scrollPosition.current
+  const attachListViewport = useCallback((viewport: HTMLDivElement | null) => {
+    listRef.current = viewport
+    if (viewport) {
+      viewport.scrollTop = scrollPosition.current
       lastCard.current?.focus({ preventScroll: true })
     }
-  }, [paper])
+  }, [])
   const admissionMetadata = (
     metadata: LiteratureSearchPaper,
     iconOnly = false
@@ -205,9 +273,12 @@ export function Discovery(): React.JSX.Element {
 
   const scheduleEntry = (): React.JSX.Element => (
     <Button
-      variant="secondary"
-      size="sm"
-      icon={<AlarmClock />}
+      variant="primary"
+      size="md"
+      icon={
+        <IconFont type="icon-line-operation-add" className="!text-[length:var(--vds-icon-7)]" />
+      }
+      className="min-w-[var(--vds-discovery-schedule-min-width)] shrink-0"
       disabled={!createSchedule}
       onClick={() =>
         createSchedule?.({
@@ -282,6 +353,14 @@ export function Discovery(): React.JSX.Element {
         <Reader
           key={paper.id}
           paper={paper}
+          joined={saved.includes(paper.metadata.paper_id)}
+          continuing={continuing}
+          continueError={continueError === paper.id}
+          onLibrary={() => void continueReading(paper)}
+          onFulltext={() => void acquireFulltext(paper)}
+          fetchingFulltext={fetchingPaper !== null}
+          fulltextReady={fulltextReady.includes(paper.id)}
+          fulltextError={fulltextError?.id === paper.id ? fulltextError.message : null}
           admission={admission}
           admissionReference={admissionMetadata}
           scroll={discovery.scroll}
@@ -302,15 +381,21 @@ export function Discovery(): React.JSX.Element {
           }
         />
       ) : (
-        <PageBody ref={listRef} scroll="content" className="!block">
-          <div className="mx-auto flex w-full max-w-[var(--vds-discovery-width)] flex-col gap-[var(--vds-space-5)] px-[var(--vds-discovery-grid-gap)] pt-[var(--vds-discovery-section-y)] pb-[var(--vds-discovery-page-bottom)] @[900px]:px-[var(--vds-discovery-page-x)] @[900px]:pt-[var(--vds-discovery-page-y)]">
-            <header className="flex flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
-              <div className="grid gap-[var(--vds-space-2)]">
-                <h1 className="m-0 text-[length:var(--vds-discovery-title)] font-[var(--vds-fw-semibold)]">
+        <ScrollArea
+          overlay
+          overlayScrollOnly
+          className="flex min-h-0 min-w-0 flex-1 flex-col"
+          viewportClassName="min-h-0 flex-1"
+          viewportRef={attachListViewport}
+        >
+          <div className="mx-auto flex w-full max-w-[var(--vds-discovery-width)] flex-col gap-[var(--vds-space-5)] px-[var(--vds-discovery-grid-gap)] pt-[var(--vds-space-8)] pb-[var(--vds-discovery-page-bottom)] @[900px]:px-[var(--vds-discovery-page-x)]">
+            <header className="flex flex-wrap items-start gap-[var(--vds-space-3)]">
+              <div className="grid min-w-0 grow gap-[var(--vds-space-2)]">
+                <h1 className="m-0 [font-family:var(--vds-font-serif)] text-[length:var(--vds-font-display-lv1)] leading-[var(--vds-control-height-md)] font-[var(--vds-fw-semibold)]">
                   {t('discovery.title')}
                 </h1>
-                <p className={`m-0 text-[length:var(--vds-discovery-body)] ${SECONDARY}`}>
-                  {t('discovery.prototype.subtitle')}
+                <p className="m-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                  {t('discovery.prototype.subtitle', { date: DISCOVERY_EDITION })}
                 </p>
               </div>
               {scheduleEntry()}
@@ -365,44 +450,6 @@ export function Discovery(): React.JSX.Element {
                   {t('discovery.feed.refresh')}
                 </Button>
               )}
-              {mode === 'hot' && (
-                <div className="flex items-center gap-[var(--vds-space-3)]">
-                  <Tabs
-                    value={period}
-                    onValueChange={(value) => setPeriod(value as DiscoveryPeriod)}
-                  >
-                    <TabsList
-                      aria-label={t('discovery.prototype.period')}
-                      className="!rounded-[var(--vds-radius-pill)]"
-                    >
-                      {HOT_DISCOVERY_PERIODS.map((value) => (
-                        <TabsTrigger
-                          key={value}
-                          value={value}
-                          className="!rounded-[var(--vds-radius-pill)] !text-[length:var(--vds-discovery-small)]"
-                        >
-                          {t(PERIOD_LABELS[value])}
-                          <span className="ml-[var(--vds-space-1)] text-[var(--vds-text-tertiary)]">
-                            {
-                              filterPapers(
-                                CURATED_PAPERS.filter((item) => !hidden.includes(item.id)),
-                                {
-                                  topic,
-                                  period: value,
-                                  now: new Date(DISCOVERY_EDITION + 'T12:00:00'),
-                                }
-                              ).length
-                            }
-                          </span>
-                        </TabsTrigger>
-                      ))}
-                    </TabsList>
-                  </Tabs>
-                </div>
-              )}
-              <span className={`ml-auto ${META}`}>
-                {t('discovery.prototype.edition', { date: DISCOVERY_EDITION })}
-              </span>
             </div>
             {mode === 'personal' && (
               <section
@@ -480,37 +527,9 @@ export function Discovery(): React.JSX.Element {
                   }}
                 >
                   {t('discovery.prototype.allTopics')}
-                  <span>
-                    {
-                      filterPapers(
-                        CURATED_PAPERS.filter((item) => !hidden.includes(item.id)),
-                        { topic: 'all', period, now: new Date(DISCOVERY_EDITION + 'T12:00:00') }
-                      ).length
-                    }
-                  </span>
+                  <span>{CURATED_PAPERS.filter((item) => !hidden.includes(item.id)).length}</span>
                 </Toggle>
-                {CURATED_TOPICS.map((value) => (
-                  <Toggle
-                    key={value}
-                    size="sm"
-                    variant={topic === value ? 'primary' : 'ghost'}
-                    pressed={topic === value}
-                    className="!h-[var(--vds-discovery-chip-height)] !rounded-[var(--vds-radius-pill)]"
-                    onPressedChange={() => {
-                      setTopic(value)
-                    }}
-                  >
-                    {t(TOPIC_LABELS[value])}
-                    <span className={topic === value ? 'text-inherit' : META}>
-                      {
-                        filterPapers(
-                          CURATED_PAPERS.filter((item) => !hidden.includes(item.id)),
-                          { topic: value, period, now: new Date(DISCOVERY_EDITION + 'T12:00:00') }
-                        ).length
-                      }
-                    </span>
-                  </Toggle>
-                ))}
+                <Subjects value={topic} onChange={setTopic} />
               </div>
             )}
             {!visible.length && (
@@ -519,29 +538,25 @@ export function Discovery(): React.JSX.Element {
                   title={
                     mode === 'personal'
                       ? t('discovery.feed.empty')
-                      : t('discovery.curated.emptySelection', {
+                      : t('discovery.subjects.empty', {
                           topic:
                             topic === 'all'
                               ? t('discovery.prototype.allTopics')
-                              : t(TOPIC_LABELS[topic as keyof typeof TOPIC_LABELS]),
-                          period: t(PERIOD_LABELS[period]),
+                              : topicGroup
+                                ? t(topicGroup.labelKey)
+                                : (DISCIPLINES.find((item) => item.code === topic)?.name ?? topic),
                         })
                   }
                   description={
                     mode === 'personal'
                       ? t('discovery.feed.emptyHint')
-                      : t('discovery.curated.emptyHint')
+                      : t('discovery.subjects.emptyHint')
                   }
                   action={
                     <div className="flex flex-wrap justify-center gap-[var(--vds-space-3)]">
                       {mode === 'personal' && (
                         <Button variant="secondary" onClick={() => setMode('hot')}>
                           {t('discovery.feed.hot')}
-                        </Button>
-                      )}
-                      {mode === 'hot' && period !== 'month' && (
-                        <Button variant="secondary" onClick={() => setPeriod('month')}>
-                          {t('discovery.curated.viewMonth')}
                         </Button>
                       )}
                       {mode === 'hot' && topic !== 'all' && (
@@ -625,7 +640,7 @@ export function Discovery(): React.JSX.Element {
               })}
             </div>
           </div>
-        </PageBody>
+        </ScrollArea>
       )}
     </Page>
   )

@@ -12,10 +12,10 @@ if (process.isMainFrame) {
   const boot = ipcRenderer.sendSync(PDFE_CHANNEL.boot) as Pick<
     PdfeNativeBridge,
     'kind' | 'platform' | 'systemVersion' | 'version' | 'fullscreen' | 'dock'
-  > & { iterationWritable?: boolean; restartAvailable?: boolean }
+  > & { iterationWritable?: boolean; restartAvailable?: boolean; realFeedbackEnabled?: boolean }
   if (!boot || (boot.kind !== 'product' && boot.kind !== 'controls'))
     throw new Error('PDFE native bootstrap denied')
-  const { iterationWritable, restartAvailable, ...surface } = boot
+  const { iterationWritable, restartAvailable, realFeedbackEnabled, ...surface } = boot
   const bridge: PdfeNativeBridge = {
     ...surface,
     openScenario: (target) => ipcRenderer.invoke(PDFE_CHANNEL.open, target),
@@ -38,6 +38,13 @@ if (process.isMainFrame) {
       : {
           copyScreenshot: (id, bytes) => ipcRenderer.invoke(PDFE_CHANNEL.copyScreenshot, id, bytes),
           closeScreenshot: (id) => ipcRenderer.invoke(PDFE_CHANNEL.closeScreenshot, id),
+          ...(realFeedbackEnabled
+            ? {
+                submitFeedback: (
+                  request: Parameters<NonNullable<PdfeNativeBridge['submitFeedback']>>[0]
+                ) => ipcRenderer.invoke(PDFE_CHANNEL.submitFeedback, request),
+              }
+            : {}),
           onScreenshotCaptured: (callback) => {
             const receive = (_event: unknown, capture: PdfeScreenshot): void => callback(capture)
             ipcRenderer.on(PDFE_CHANNEL.screenshotCaptured, receive)

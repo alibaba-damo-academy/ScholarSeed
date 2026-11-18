@@ -20,6 +20,7 @@ import { searchIsBlocked, searchShortcut } from '../features/search/keyboard'
 import { HomeOverview } from '../features/home/HomeOverview'
 import { Workbench } from '../features/workbench/Workbench'
 import { DocumentDragProvider } from '../features/workbench/Dragging'
+import { FIXED_TAB_BY_VIEW } from '../features/workbench/tabs'
 import { hasProjectScope, useApp } from '../store'
 import { ActivityRail } from './ActivityRail'
 import { HomeHeader } from './Header'
@@ -170,7 +171,11 @@ export function WorkbenchShell(): React.JSX.Element {
     !modulePanelForView(state.mainView) ||
     (viewRequiresProject(state.mainView) && !hasProjectScope(state))
   const modulePanelVisible = state.modulePanelOpen && !panelBlocked
-  const assistantExpanded = state.aiPanel.open && state.aiPanel.cover
+  const discoveryOverview =
+    state.mainView === 'discovery' && state.activeTab === FIXED_TAB_BY_VIEW.discovery.id
+  const assistantAvailable = !discoveryOverview || state.aiPanel.open
+  const assistantOpen = assistantAvailable && state.aiPanel.open
+  const assistantExpanded = assistantOpen && state.aiPanel.cover
   const modulePanelWidthValue = modulePanelVisible
     ? `calc(var(${MODULE_PANEL_WIDTH_PROPERTY}) + var(--vds-layout-rail-width) + var(--vds-resizable-handle-size) / 2 + var(--vds-border-width-1))`
     : topBarLeftWidth(modulePanelWidth, false)
@@ -263,7 +268,14 @@ export function WorkbenchShell(): React.JSX.Element {
         ) : (
           renderMainSurface(
             t('panels.resizeAssistant'),
-            assistantExpanded ? null : <TopBar leftWidth={modulePanelWidthValue} />,
+            assistantExpanded ? null : discoveryOverview ? (
+              <HomeHeader
+                title={i18n.getFixedT(null, 'literature')('discovery.title')}
+                avoidWindowControls={window.scholarseed?.platform === 'darwin' && !macFullscreen}
+              />
+            ) : (
+              <TopBar leftWidth={modulePanelWidthValue} assistantAvailable={assistantAvailable} />
+            ),
             <div className="vds-workbench-body [.vds-ai-panel-resizable>.vds-resizable-split__panel--left_&]:overflow-x-auto [.vds-ai-panel-resizable>.vds-resizable-split__panel--left_&]:overflow-y-hidden">
               {assistantExpanded && modulePanelVisible ? (
                 <div
@@ -310,8 +322,8 @@ export function WorkbenchShell(): React.JSX.Element {
                 }
               />
             </div>,
-            state.aiPanel.open,
-            state.aiPanel.docked,
+            assistantOpen,
+            assistantAvailable && state.aiPanel.docked,
             state.aiPanel.cover,
             aiPanelWidthRef.current,
             persistAiPanelWidth,
