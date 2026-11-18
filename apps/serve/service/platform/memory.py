@@ -11,9 +11,7 @@ from service.platform.vocabulary import BRIDGE_ROUTE_PREFIX
 MEMORY_CAPABILITY = "memory"
 MEMORY_SYNC_TURNS = 5
 MEMORY_SETTINGS_KEY = "memory"
-MEMORY_GLOBAL_DIMENSIONS = frozenset(
-    ("personal_context", "collaboration_process", "output_requirements")
-)
+MEMORY_GLOBAL_DIMENSIONS = frozenset(("personal_context",))
 MEMORY_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "memory/"
 MEMORY_API_PREFIX = "/api/serve/memory"
 MEMORY_GLOBAL_NAMESPACE = "global"

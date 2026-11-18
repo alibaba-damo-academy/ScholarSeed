@@ -78,6 +78,8 @@ async def generate_scopes(service, owner, namespace, snapshot, publish, maintena
             service.store.save_scoped_extraction(owner, namespace, key, checkpoint)
     results = {}
     for label, target in (("global", GLOBAL_NAMESPACE), ("project", namespace)):
+        if label == "project" and namespace == GLOBAL_NAMESPACE:
+            continue
         if label not in maintenance_scopes or label not in checkpoint:
             continue
         lock = service.scope_writers.setdefault((owner, target), asyncio.Lock())

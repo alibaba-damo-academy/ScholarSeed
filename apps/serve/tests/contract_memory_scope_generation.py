@@ -24,6 +24,8 @@ class ScopedModel:
     def __init__(self):
         self.extractions = 0
         self.fail_project_once = False
+        self.all_dimensions = False
+        self.include_background = True
 
     async def complete(self, system, payload, schema, purpose):
         if purpose != "extraction":
@@ -76,9 +78,21 @@ class ScopedModel:
                 "temporal_expression": None,
             }
 
+        facts = [fact("research_question", research)]
+        if self.include_background:
+            facts.append(fact("personal_context", background))
+        if self.all_dimensions:
+            facts.extend(
+                fact(dimension, research)
+                for dimension in (
+                    "collaboration_process",
+                    "output_requirements",
+                    "research_implementation",
+                )
+            )
         return {
             "output": {
-                "user": [fact("personal_context", background), fact("research_question", research)],
+                "user": facts,
                 "assistant": [],
             }
         }
@@ -233,17 +247,93 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result["overview_error"])
         self.assertEqual(list(target.iterdir()), [])
 
-    def test_scope_partition_has_three_global_and_two_project_dimensions(self):
+    def test_scope_partition_has_one_global_and_four_project_dimensions(self):
         records = [{"dimension": dimension, "source_ids": ["u1"]} for dimension in model.DIMENSIONS]
         partitions = partition_snapshot(self.snapshot("A"), records)
         self.assertEqual(
             {r["dimension"] for r in partitions["global"]["records"]},
-            {"personal_context", "collaboration_process", "output_requirements"},
+            {"personal_context"},
         )
         self.assertEqual(
             {r["dimension"] for r in partitions["project"]["records"]},
-            {"research_question", "research_implementation"},
+            {
+                "collaboration_process",
+                "output_requirements",
+                "research_question",
+                "research_implementation",
+            },
         )
+
+    async def test_all_project_dimensions_publish_and_read_only_in_their_project(self):
+        self.model.all_dimensions = True
+        for name, namespace in (("A", self.a), ("B", self.b)):
+            await self.service.ingest(self.owner, namespace, self.snapshot(name))
+        global_group = library_group(self.service, self.owner)
+        self.assertEqual(
+            {file["name"] for file in global_group["files"]}, {"MEMORY.md", "background.md"}
+        )
+        for name, namespace in (("A", self.a), ("B", self.b)):
+            group = library_group(self.service, self.owner, SimpleNamespace(id=name, name=name))
+            self.assertEqual(
+                {file["name"] for file in group["files"]},
+                {
+                    "MEMORY.md",
+                    "collaboration.md",
+                    "expression.md",
+                    "research-focus.md",
+                    "research-progress.md",
+                },
+            )
+            self.assertEqual(len(self.store.consolidated(self.owner, namespace)), 4)
+            agent = SessionMemory(
+                self.service, self.bindings, project_for_session=lambda *_, project=name: project
+            )
+            agent.set_switches(
+                name, self.owner, MemoryBindingRequest(global_enabled=True, project_enabled=True)
+            )
+            results = agent.query(name, "turn", "search", {"query": ""})["results"]
+            self.assertEqual(len(results), 5)
+            other = "B" if name == "A" else "A"
+            self.assertNotIn(other + "-private", agent.instructions(name))
+            self.assertTrue(all(other + "-private" not in row["preview"] for row in results))
+            for file in group["files"]:
+                self.assertIn(name + "-private", Path(file["path"]).read_text())
+                self.assertNotIn(other + "-private", Path(file["path"]).read_text())
+
+    async def test_no_project_never_writes_project_dimensions_even_with_default_scopes(self):
+        self.model.all_dimensions = True
+        await self.service.ingest(self.owner, "global", self.snapshot("unscoped"))
+        self.assertEqual(
+            [row["dimension"] for row in self.store.consolidated(self.owner, "global")],
+            ["personal_context"],
+        )
+        group = library_group(self.service, self.owner)
+        self.assertEqual({file["name"] for file in group["files"]}, {"MEMORY.md", "background.md"})
+
+    async def test_existing_global_entries_are_preserved_when_new_entries_go_to_project(self):
+        self.model.all_dimensions = True
+        with patch(
+            "service.memory.service.generation.MEMORY_GLOBAL_DIMENSIONS",
+            {"personal_context", "collaboration_process", "output_requirements"},
+        ):
+            await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+        original = self.store.consolidated(self.owner, "global")
+        await self.service.ingest(self.owner, self.b, self.snapshot("B"))
+        current = self.store.consolidated(self.owner, "global")
+        for dimension in ("collaboration_process", "output_requirements"):
+            self.assertEqual(
+                [row for row in original if row["dimension"] == dimension],
+                [row for row in current if row["dimension"] == dimension],
+            )
+        self.assertEqual(len(self.store.consolidated(self.owner, self.b)), 4)
+
+    async def test_no_project_does_not_publish_project_only_snapshot(self):
+        self.model.all_dimensions = True
+        self.model.include_background = False
+        await self.service.ingest(self.owner, "global", self.snapshot("unscoped"))
+        self.assertEqual(self.store.revision(self.owner, "global"), 0)
+        self.assertEqual(self.store.consolidated(self.owner, "global"), [])
+        self.assertFalse((self.home / "memory").exists())
 
     def test_project_reads_original_message_independently_of_extraction_quotes(self):
         snap = self.snapshot("A")
