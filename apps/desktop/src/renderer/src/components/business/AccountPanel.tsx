@@ -5214,6 +5214,7 @@ export function SettingsContent({
   const activePage = page === 'model-settings' ? 'models' : page
   return (
     <main
+      data-account-settings-page={activePage}
       className={cx(
         SETTINGS_MAIN_CLASS_NAME,
         '[&>[data-slot=page]]:!overflow-visible [&>[data-slot=page]>[data-slot=page-body]]:mr-[calc(-1*var(--settings-scroll-inset))] [&>[data-slot=page]>[data-slot=page-body]]:pr-[var(--settings-scroll-inset)]',

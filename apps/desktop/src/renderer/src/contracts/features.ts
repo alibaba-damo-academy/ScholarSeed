@@ -1,3 +1,4 @@
+import type { WorkbenchToolContribution } from './operationtools'
 import type { ForegroundMessage } from './feedback'
 import type { PublicComponentContribution } from './components'
 import type { PluginCopyContent, PluginReference } from '../../../plugins'
@@ -431,6 +432,7 @@ export interface FeatureModule {
   interactionPolicies?: InteractionPolicyContribution[]
   taskSources?: TaskSourceContribution[]
   globalSurfaces?: GlobalSurfaceContribution[]
+  workbenchTools?: WorkbenchToolContribution
 }
 
 /** 组合后的贡献索引。由 `app/composition.tsx` 生成，Shell 只读它。 */
@@ -448,6 +450,7 @@ export interface FeatureRegistry {
   interactionPolicies: InteractionPolicyContribution[]
   taskSources: TaskSourceContribution[]
   globalSurfaces: GlobalSurfaceContribution[]
+  workbenchTools: WorkbenchToolContribution[]
 }
 
 /**
@@ -477,8 +480,10 @@ export function composeFeatures(modules: readonly FeatureModule[]): FeatureRegis
   const globalSurfaces: GlobalSurfaceContribution[] = []
   const taskSourceIds = new Set<string>()
   const globalSurfaceIds = new Set<string>()
+  const workbenchTools: WorkbenchToolContribution[] = []
 
   for (const module of modules) {
+    if (module.workbenchTools) workbenchTools.push(module.workbenchTools)
     for (const source of module.sessionGroups ?? []) {
       if (!sessionGroups.has(source.id)) sessionGroups.set(source.id, source)
     }
@@ -575,6 +580,7 @@ export function composeFeatures(modules: readonly FeatureModule[]): FeatureRegis
     interactionPolicies,
     taskSources,
     globalSurfaces,
+    workbenchTools,
   }
 }
 

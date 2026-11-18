@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import emptyImage from '../../assets/empty_img.webp'
 import { EmptyState } from '../../components/ui'
+import { pdfWorkbenchTools } from './pdf/operationtools'
 import type { FeatureModule } from '../../contracts/features'
 import { Pending } from '../../shell/Pending'
 import { useApp } from '../../store'
@@ -62,6 +63,7 @@ export { DocumentView } from './Dock'
 export function workbenchFeature(): FeatureModule {
   return {
     id: 'workbench',
+    workbenchTools: pdfWorkbenchTools,
     viewerPlugins: [
       {
         kind: 'version_diff',

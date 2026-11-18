@@ -1,5 +1,6 @@
 import type { SubscriptionRequest, SubscriptionReply } from '../../subscriptions'
 import type { BrowserBridge } from '../../browser'
+import type { WorkbenchToolBridge } from '../../workbenchtools'
 import type { PortalBridge, FloatingPortalBridge, ResizePortalBridge } from '../../portal'
 import type { VaultBridge, VaultViewBridge } from '../../vault'
 import type { MenuBridge, MenuViewBridge } from '../../menu'
@@ -80,6 +81,7 @@ declare global {
     browserOverlay?: BrowserOverlayBridge
     browserTooltip?: BrowserOverlayBridge
     browser: BrowserBridge
+    workbenchTools?: WorkbenchToolBridge
     respondBrowserApproval?: (
       request: BrowserApprovalResponseRequest
     ) => Promise<BrowserApprovalResponseReply>

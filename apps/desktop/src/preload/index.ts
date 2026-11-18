@@ -134,6 +134,11 @@ import {
   type ImportPreview,
 } from '../picker'
 import { TRANSLATION_CHANNEL, type TranslationRequest, type TranslationReply } from '../translation'
+import {
+  WORKBENCH_TOOL_CHANNEL,
+  type WorkbenchToolBridge,
+  type WorkbenchToolRequest,
+} from '../workbenchtools'
 import { SKILLS_CHANNEL, type DeviceSkillRequest, type DeviceSkillResponse } from '../skills'
 import {
   MCP_SETTINGS_CHANNEL,
@@ -410,6 +415,25 @@ const bridge = {
   getWindowCloseRequest(): Promise<WindowCloseRequest> {
     return ipcRenderer.invoke(WINDOW_CLOSE_REQUEST_CHANNEL)
   },
+  workbenchTools: {
+    bindTurn: (turn) => ipcRenderer.invoke(WORKBENCH_TOOL_CHANNEL.bind, turn),
+    onRequest: (run) => {
+      const handler = (_event: unknown, request: WorkbenchToolRequest): void => {
+        void Promise.resolve()
+          .then(() => run(request))
+          .then(
+            (result) => ipcRenderer.send(WORKBENCH_TOOL_CHANNEL.reply, request.id, result),
+            () =>
+              ipcRenderer.send(WORKBENCH_TOOL_CHANNEL.reply, request.id, {
+                status: 'failed',
+                error: 'tool_unavailable',
+              })
+          )
+      }
+      ipcRenderer.on(WORKBENCH_TOOL_CHANNEL.request, handler)
+      return () => ipcRenderer.removeListener(WORKBENCH_TOOL_CHANNEL.request, handler)
+    },
+  } satisfies WorkbenchToolBridge,
   onTrayRequest(callback: (requestId: number) => void): () => void {
     const handler = (_event: unknown, requestId: number): void => callback(requestId)
     ipcRenderer.on(TRAY_CHANNEL.request, handler)
