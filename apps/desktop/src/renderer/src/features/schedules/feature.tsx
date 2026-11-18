@@ -11,7 +11,7 @@ import { loadScheduleGroups, loadSchedules, openScheduleConversation } from './a
 import { ExecutionDeleteDescription } from './Archive'
 import { GroupActions } from './Group'
 import {
-  ScheduleConversationIcon,
+  ScheduleOverviewAnchor,
   ScheduleArchiveNotice,
   ScheduleConversationTitle,
   ScheduleOverview,
@@ -87,12 +87,6 @@ export function schedulesFeature(): FeatureModule {
         render: (props) => <ScheduleConversationTitle>{props?.children}</ScheduleConversationTitle>,
       },
       {
-        key: 'schedule-conversation-icon',
-        slot: 'conversation-title-prefix',
-        title: (i18n) => i18n.getFixedT(null, 'schedules')('title'),
-        render: () => <ScheduleConversationIcon />,
-      },
-      {
         key: 'schedule-run-selector',
         slot: 'conversation-header',
         title: (i18n) => i18n.getFixedT(null, 'schedules')('title'),
@@ -103,9 +97,9 @@ export function schedulesFeature(): FeatureModule {
         slot: 'conversation-overview-icon',
         title: (i18n) => i18n.getFixedT(null, 'schedules')('title'),
         render: (props) => (
-          <ScheduleConversationIcon overview requestOverviewOpen={props?.requestOverviewOpen}>
+          <ScheduleOverviewAnchor requestOverviewOpen={props?.requestOverviewOpen}>
             {props?.children}
-          </ScheduleConversationIcon>
+          </ScheduleOverviewAnchor>
         ),
       },
       {
