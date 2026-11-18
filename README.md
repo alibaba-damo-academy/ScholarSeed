@@ -184,7 +184,11 @@ Switch models per conversation. Keys stay on your machine.
 
 ### Research memory
 
-Set the three memory variables listed in [.env.example](.env.example) in the local Serve environment to enable generation. In a conversation, enable global memory for your personal background, project memory for the current project, or both. Choose **Generate memory** to process that conversation. Each switch also controls which overview and sources the assistant can consult. Use the overview to inspect each library or clear it separately.
+Memory uses the existing model connections in Settings, including the official model service when signed in. Global and project memory are enabled by default. A completed conversation synchronizes its new messages every five turns; an explicit request to remember something schedules synchronization after that turn. Conversations without a project can maintain global memory. Pause-based synchronization is deferred.
+
+Settings → Memory controls reading and updating for each scope. Global memory covers personal background, collaboration style, and output requirements; project memory covers research focus and progress. Browse the real Markdown files, preview their contents, or clear one scope with confirmation. The conversation overview shows only files updated by that conversation.
+
+This iteration retains the existing `service/personalization.sqlite3` database and its adjacent `personalization.overviews/<scope-hash>/` Markdown projections under the configured data directory. Database consolidation and the final global/project file locations are deferred. **TODO:** define and implement reconciliation of local file edits and deletions; these generated projections are not yet an editable source of truth, and automatic regeneration does not preserve external edits.
 
 ## Integrations
 

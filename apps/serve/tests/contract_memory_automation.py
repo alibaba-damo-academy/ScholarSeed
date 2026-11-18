@@ -1,0 +1,169 @@
+"""Memory synchronization uses completed product turns and the shared model port."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+from service.chat.service.settings import SettingsService
+from service.memory.persistence.bindings import MemoryBindings
+from service.memory.persistence.store import MemoryStore
+from service.memory.service.binding import SessionMemory
+from service.memory.service.client import JSONModelClient
+from service.memory.service.reading import MemoryLibrary
+from service.memory.service.synchronization import MemorySynchronization
+from service.platform.inference import ModelInvocationResult, ModelInvocationStatus
+
+
+class SynchronizationContract(unittest.TestCase):
+    def setUp(self):
+        self.turns = []
+        self.rows = []
+        self.jobs = []
+        self.switches = {"global_enabled": True, "project_enabled": False}
+        self.explicit = False
+        sessions = SimpleNamespace(
+            history=lambda _: {"turns": self.rows},
+            is_readonly=lambda _: False,
+        )
+        events = SimpleNamespace(
+            turn_activity_snapshot=lambda _: self.turns,
+            decorate_history=lambda _, rows: rows,
+            activity_snapshot=lambda _: [],
+        )
+        memory = SimpleNamespace(
+            switches=lambda _: self.switches,
+            scope=lambda *_: (None, "global"),
+            consume_sync_request=lambda *_: self.explicit,
+        )
+        bindings = SimpleNamespace(session_jobs=lambda *_: self.jobs)
+        self.submitted = []
+
+        def submit(owner, namespace, session_id, snapshot, scopes):
+            self.submitted.append(snapshot)
+            self.jobs.append(
+                {
+                    "state": "completed",
+                    "input": {
+                        "snapshot": snapshot,
+                        "maintenance_scopes": scopes,
+                    },
+                }
+            )
+            return {"ok": True}
+
+        self.sync = MemorySynchronization(sessions, events, memory, bindings, submit)
+
+    def add_turn(self, index, outcome="completed"):
+        tid = str(index)
+        self.turns.append({"turn_id": tid, "outcome": outcome})
+        self.rows.extend(
+            [
+                {"turn_id": tid, "item_id": "u" + tid, "role": "user", "text": "Question " + tid},
+                {
+                    "turn_id": tid,
+                    "item_id": "a" + tid,
+                    "role": "assistant",
+                    "text": "Answer " + tid,
+                },
+            ]
+        )
+
+    def test_fifth_completed_turn_generates_only_new_messages(self):
+        self.add_turn("failed", "failed")
+        for index in range(1, 5):
+            self.add_turn(index)
+            self.sync.completed("s", "local")
+        self.assertFalse(self.submitted)
+        self.add_turn(5)
+        self.sync.completed("s", "local")
+        self.assertEqual(len(self.submitted), 1)
+        self.assertEqual(len(self.submitted[0]["messages"]), 10)
+        self.sync.completed("s", "local")
+        self.assertEqual(len(self.submitted), 1)
+        for index in range(6, 11):
+            self.add_turn(index)
+            self.sync.completed("s", "local")
+        self.assertEqual(len(self.submitted), 2)
+        self.assertEqual(len(self.submitted[1]["messages"]), 10)
+        self.assertNotIn("Question 1", [row["text"] for row in self.submitted[1]["messages"]])
+
+    def test_explicit_request_runs_after_one_turn_and_disabled_scopes_do_not_write(self):
+        self.add_turn(1)
+        self.explicit = True
+        self.sync.completed("s", "local")
+        self.assertEqual(len(self.submitted), 1)
+        self.switches["global_enabled"] = False
+        self.add_turn(2)
+        self.sync.completed("s", "local")
+        self.assertEqual(len(self.submitted), 1)
+
+
+class PreferencesContract(unittest.TestCase):
+    def test_defaults_persisted_choices_and_restored_session_binding(self):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch(
+                "service.chat.service.settings.SERVE_SETTINGS_FILE",
+                Path(directory) / "settings.json",
+            ),
+        ):
+            settings = SettingsService()
+            self.assertEqual(settings.memory(), {"global": True, "project": True})
+            store = MemoryStore(Path(directory) / "memory.sqlite3")
+            bindings = MemoryBindings(store.path)
+            bindings.initialize()
+            memory = SessionMemory(
+                MemoryLibrary(store, None),
+                bindings,
+                project_for_session=lambda sid, _: "A" if sid == "project" else None,
+                settings=settings.memory,
+                owner_for_session=lambda _: "local",
+            )
+            memory.refresh("unscoped")
+            self.assertEqual(
+                memory.switches("unscoped"), {"global_enabled": True, "project_enabled": False}
+            )
+            self.assertIn("remember_memory", memory.instructions("unscoped"))
+            memory.query("unscoped", "turn", "remember", {})
+            self.assertTrue(memory.consume_sync_request("unscoped", {"turn"}))
+            self.assertFalse(memory.consume_sync_request("unscoped", {"turn"}))
+            settings.set_memory({"global": False})
+            self.assertEqual(SettingsService().memory(), {"global": False, "project": True})
+            self.assertFalse(memory.enabled("unscoped"))
+            self.assertEqual(memory.instructions("unscoped"), "")
+            memory.refresh("project")
+            self.assertEqual(
+                memory.switches("project"), {"global_enabled": False, "project_enabled": True}
+            )
+
+
+class SharedModelContract(unittest.IsolatedAsyncioTestCase):
+    async def test_identity_schema_and_model_use_existing_provider(self):
+        provider = SimpleNamespace(
+            invoke=AsyncMock(
+                return_value=ModelInvocationResult(
+                    "call",
+                    ModelInvocationStatus.COMPLETED,
+                    "configured",
+                    output_text='{"items": []}',
+                )
+            )
+        )
+        client = JSONModelClient(provider)
+        schema = {"type": "object"}
+        with client.session("owner", "configured", user_id="logged-in-user"):
+            result = await client.complete("instructions", {"messages": []}, schema, "extraction")
+        request = provider.invoke.call_args.args[0]
+        self.assertEqual(request.user_id, "logged-in-user")
+        self.assertEqual(request.model_key, "configured")
+        self.assertEqual(request.output_schema, schema)
+        self.assertEqual(json.loads(request.input_text), {"messages": []})
+        self.assertTrue(request.require_tool_free)
+        self.assertEqual(result["output"], {"items": []})
+
+
+if __name__ == "__main__":
+    unittest.main()

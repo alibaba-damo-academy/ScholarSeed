@@ -3,7 +3,6 @@ import { FileText, FolderOpen, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -111,7 +110,7 @@ export function MemorySettings(): React.JSX.Element | null {
             size="sm"
             variant="ghost"
             label={t('openDirectory', { name: title(group) })}
-            disabled={opening}
+            disabled={opening || !group.path}
             data-testid={`memory-local-directory-${group.id}`}
             onClick={() => void openLocal(group.path)}
           />
@@ -120,7 +119,7 @@ export function MemorySettings(): React.JSX.Element | null {
             size="sm"
             variant="ghost"
             label={t('clear', { name: title(group) })}
-            disabled={!group.entries.length}
+            disabled={!group.entries.length || memory.busy}
             data-testid={`memory-clear-${group.id}`}
             onClick={() => setClearId(group.id)}
           />
@@ -220,13 +219,29 @@ export function MemorySettings(): React.JSX.Element | null {
   return (
     <SettingsPage title={t('title')} description={t('description')} data-testid="memory-settings">
       {errorNotice}
+      {memory.error && (
+        <p role="alert">
+          {t('requestFailed')}{' '}
+          <Button variant="ghost" size="sm" onClick={memory.refresh}>
+            {t('refresh')}
+          </Button>
+        </p>
+      )}
+      <p className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+        {t('automatic')}
+      </p>
       <PageSection title={t('behavior')}>
         <SettingsGroup>
           <SettingsField title={t('global')} description={t('globalDescription')}>
             <Switch
               label={t('global')}
               checked={memory.enabled.global}
-              onCheckedChange={(value) => memory.setEnabled('global', value)}
+              disabled={memory.busy || memory.error}
+              onCheckedChange={(value) => {
+                void Promise.resolve(memory.setEnabled('global', value)).catch(() =>
+                  setOpenError(t('requestFailed'))
+                )
+              }}
               data-testid="memory-global-switch"
             />
           </SettingsField>
@@ -234,7 +249,12 @@ export function MemorySettings(): React.JSX.Element | null {
             <Switch
               label={t('project')}
               checked={memory.enabled.project}
-              onCheckedChange={(value) => memory.setEnabled('project', value)}
+              disabled={memory.busy || memory.error}
+              onCheckedChange={(value) => {
+                void Promise.resolve(memory.setEnabled('project', value)).catch(() =>
+                  setOpenError(t('requestFailed'))
+                )
+              }}
               data-testid="memory-project-switch"
             />
           </SettingsField>
@@ -271,17 +291,22 @@ export function MemorySettings(): React.JSX.Element | null {
               </AlertDialogTitle>
               <AlertDialogDescription>{t('clearDescription')}</AlertDialogDescription>
             </AlertDialogHeader>
+            {errorNotice}
             <AlertDialogFooter>
               <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
-              <AlertDialogAction
+              <Button
+                variant="danger"
+                disabled={memory.busy}
                 data-testid="memory-clear-confirm"
                 onClick={() => {
-                  if (clearGroup) memory.clear(clearGroup.id)
-                  setClearId(null)
+                  if (clearGroup)
+                    void Promise.resolve(memory.clear(clearGroup.id))
+                      .then(() => setClearId(null))
+                      .catch(() => setOpenError(t('requestFailed')))
                 }}
               >
                 {t('clearConfirm')}
-              </AlertDialogAction>
+              </Button>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialogPortal>

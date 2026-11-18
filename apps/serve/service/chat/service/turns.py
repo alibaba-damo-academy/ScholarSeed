@@ -304,6 +304,17 @@ class TurnService:
         if self.recovery is not None:
             self.recovery.bind_completion(self._complete_recovered_context)
         self._titles: SessionTitles | None = None
+        self._memory_sync: Callable[[str, str], None] | None = None
+
+    def bind_memory_sync(self, callback: Callable[[str, str], None]) -> None:
+        self._memory_sync = callback
+
+    def _synchronize_memory(self, live: LiveSession) -> None:
+        if self._memory_sync is not None:
+            try:
+                self._memory_sync(live.id, live.user_id)
+            except Exception:
+                self._logger.exception("memory_sync_failed session_id=%s", live.id)
 
     def bind_titles(self, titles: SessionTitles) -> None:
         self._titles = titles
@@ -2733,6 +2744,7 @@ class TurnService:
                 self.resume_pending_settlement(live)
             await live.release_product_turn(turn_input.client_user_message_id)
             if should_drain:
+                self._synchronize_memory(live)
                 asyncio.create_task(self._drain_next(live))
 
     async def _settle_pending_turn(
@@ -2962,6 +2974,7 @@ class TurnService:
             live.current_task = None
             await live.release_product_turn(pending.client_turn_id)
             if should_drain:
+                self._synchronize_memory(live)
                 asyncio.create_task(self._drain_next(live))
 
     @staticmethod

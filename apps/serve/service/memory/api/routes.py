@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from contextlib import asynccontextmanager, nullcontext
 from typing import Any, Callable
 
 from fastapi import APIRouter, Depends, FastAPI, Request
@@ -20,7 +19,8 @@ from service.memory.persistence.bindings import MemoryBindings
 from service.memory.persistence.library import LibraryAdministration
 from service.memory.persistence.store import GENERATION_USAGE_TRACKING
 from service.memory.service.binding import SessionMemory
-from service.memory.service.history import conversation_snapshot
+from service.memory.service.presentation import library_group
+from service.memory.service.synchronization import MemorySynchronization
 from service.platform.activity import Activities, ActivityDomain
 from service.platform.http_activity import execution_admission
 from service.platform.memory import (
@@ -33,11 +33,14 @@ from service.platform.memory import (
 
 
 class SessionMemoryJobs:
-    def __init__(self, service, bindings: MemoryBindings, activities: Activities) -> None:
+    def __init__(
+        self, service, bindings: MemoryBindings, activities: Activities, model_scope=None
+    ) -> None:
         self.service, self.bindings, self.activities = service, bindings, activities
-        self.tasks: set[asyncio.Task] = set()
+        self.tasks: dict[asyncio.Task, tuple[str, tuple[str, ...]]] = {}
         self.locks: dict[tuple[str, str], asyncio.Lock] = {}
         self.closed = False
+        self.model_scope = model_scope or (lambda _session, _owner: nullcontext())
 
     def submit(
         self, owner: str, namespace: str, session_id: str, snapshot: dict, scopes: tuple[str, ...]
@@ -46,6 +49,9 @@ class SessionMemoryJobs:
             raise ValueError("memory_jobs_closed")
         if self.service.model is None:
             raise ValueError("memory_model_unconfigured")
+        if len(json.dumps(snapshot, ensure_ascii=False).encode()) > MEMORY_INPUT_BYTES:
+            raise ValueError("memory_input_too_large")
+        model_scope = self.model_scope(session_id, owner)
         key = fingerprint(
             [
                 session_id,
@@ -73,7 +79,7 @@ class SessionMemoryJobs:
 
         async def run() -> None:
             try:
-                with self.service.tracking_generation(job_id):
+                with self.service.tracking_generation(job_id), model_scope:
                     await execute()
             except asyncio.CancelledError:
                 self.bindings.update_job(job_id, "interrupted", error="operation_cancelled")
@@ -105,9 +111,23 @@ class SessionMemoryJobs:
         except Exception as error:
             self.bindings.update_job(job_id, "failed", error=type(error).__name__)
             raise
-        self.tasks.add(task)
-        task.add_done_callback(self.tasks.discard)
+        self.tasks[task] = (job_id, scopes)
+        task.add_done_callback(lambda done: self.tasks.pop(done, None))
         return {"ok": True, "job_id": job_id, "state": "queued", "replayed": False}
+
+    async def cancel_scopes(self, scopes: set[str]) -> None:
+        pending = [
+            (task, job_id)
+            for task, (job_id, enabled) in self.tasks.items()
+            if scopes.intersection(enabled)
+        ]
+        for task, _ in pending:
+            task.cancel()
+        if pending:
+            await asyncio.gather(*(task for task, _ in pending), return_exceptions=True)
+        # A task cancelled before its first step never enters run's cleanup.
+        for _, job_id in pending:
+            self.bindings.update_job(job_id, "interrupted", error="operation_cancelled")
 
     def latest(self, owner: str, namespace: str, session_id: str) -> dict | None:
         rows = self.bindings.session_jobs(owner, namespace, session_id)
@@ -147,10 +167,17 @@ def register_memory_routes(
     events,
     memory: SessionMemory,
     authorize_project: Callable[[str, str], str] | None = None,
+    model_scope=None,
+    settings=None,
+    projects=None,
+    bind_sync=None,
 ) -> SessionMemoryJobs:
     service.store.recover_interrupted()
     bindings.recover()
-    jobs = SessionMemoryJobs(service, bindings, activities)
+    jobs = SessionMemoryJobs(service, bindings, activities, model_scope)
+    synchronization = MemorySynchronization(sessions, events, memory, bindings, jobs.submit)
+    if bind_sync is not None:
+        bind_sync(synchronization.completed)
     libraries = LibraryAdministration(service.store.path)
     router = APIRouter(prefix=MEMORY_API_PREFIX)
     admission = Depends(execution_admission(activities, ActivityDomain.IMPORT))
@@ -213,7 +240,7 @@ def register_memory_routes(
             if str(error) != "memory_project_required":
                 raise
             project_id, namespace = None, None
-        library = library_state(owner, project_id) if project_id else {}
+        library = library_state(owner, project_id)
         job = jobs.latest(owner, namespace, session_id) if namespace else None
         switches = memory.switches(session_id)
         return {
@@ -227,8 +254,7 @@ def register_memory_routes(
             "can_clear": library.get("can_clear", False),
             "job": job,
             "busy": busy,
-            "can_generate": bool(project_id)
-            and any(switches.values())
+            "can_generate": any(switches.values())
             and not busy
             and not sessions.is_readonly(session_id)
             and service.model is not None
@@ -274,6 +300,42 @@ def register_memory_routes(
         if resolved != project_id:
             raise ValueError("memory_project_required")
         return owner, resolved
+
+    @router.get("/libraries")
+    async def memory_libraries(request: Request) -> Any:
+        owner = request_owner_id(request)
+        groups = [library_group(service, owner)]
+        for project in projects() if projects else ():
+            if not project.available:
+                continue
+            try:
+                project_scope(project.id, request)
+            except (ValueError, PermissionError):
+                continue
+            groups.append(library_group(service, owner, project))
+        return {
+            "ok": True,
+            "enabled": settings.memory() if settings else {"global": True, "project": True},
+            "groups": groups,
+        }
+
+    @router.put("/settings", dependencies=[admission])
+    async def update_memory_settings(payload: MemoryBindingRequest, request: Request) -> Any:
+        request_owner_id(request)
+        if settings is None:
+            return JSONResponse({"ok": False, "error": "memory_settings_unavailable"}, 503)
+        enabled = settings.set_memory(
+            {
+                label: value
+                for label, value in (
+                    ("global", payload.global_enabled),
+                    ("project", payload.project_switch),
+                )
+                if value is not None
+            }
+        )
+        await jobs.cancel_scopes({scope for scope, value in enabled.items() if not value})
+        return {"ok": True, "enabled": enabled}
 
     @router.get("/global/overview")
     async def global_overview(request: Request) -> Any:
@@ -341,31 +403,8 @@ def register_memory_routes(
         if state(session_id, request)["busy"] or sessions.is_readonly(session_id):
             return JSONResponse({"ok": False, "error": "memory_session_busy"}, 409)
         try:
-            _project, namespace = memory.scope(session_id, owner)
-            switches = memory.switches(session_id)
-            scopes = tuple(label for label in ("global", "project") if switches[f"{label}_enabled"])
-            if not scopes:
-                raise ValueError("memory_generation_disabled")
-            history = sessions.history(session_id)
-            history["turns"] = events.decorate_history(session_id, history["turns"])
-            history["activity_events"] = events.activity_snapshot(session_id)
-            for message in history["turns"]:
-                sent_at = message.get("sent_at")
-                if message.get("role") == "user" and isinstance(sent_at, (int, float)):
-                    message["time"] = datetime.fromtimestamp(sent_at, UTC).isoformat()
-            snapshot = conversation_snapshot(
-                session_id, history, events.turn_activity_snapshot(session_id)
-            )
-            # This limit protects the extraction request, not the full source archive.
-            extraction_input = {
-                "messages": [
-                    {key: message[key] for key in ("id", "role", "text", "time") if key in message}
-                    for message in snapshot["messages"]
-                ]
-            }
-            if len(json.dumps(extraction_input, ensure_ascii=False).encode()) > MEMORY_INPUT_BYTES:
-                raise ValueError("memory_input_too_large")
-            return JSONResponse(jobs.submit(owner, namespace, session_id, snapshot, scopes), 202)
+            result = synchronization.generate(session_id, owner)
+            return JSONResponse(result or {"ok": True, "state": "unchanged"}, 202)
         except (ValueError, ValidationError) as error:
             return JSONResponse({"ok": False, "error": str(error)}, 400)
 

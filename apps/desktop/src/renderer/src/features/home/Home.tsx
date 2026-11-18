@@ -1,4 +1,3 @@
-import { DraftMemoryControls } from '../memory/Controls'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -161,13 +160,6 @@ export function Home(): React.JSX.Element {
           </div>
         </header>
 
-        <DraftMemoryControls
-          projectId={state.homeSelectedProjectId}
-          globalEnabled={state.draftGlobalMemoryEnabled}
-          onGlobalChange={(enabled) => set({ draftGlobalMemoryEnabled: enabled })}
-          enabled={state.draftProjectMemoryEnabled}
-          onChange={(enabled) => set({ draftProjectMemoryEnabled: enabled })}
-        />
         <Composer home homeExtras={<ProjectPicker />} />
 
         <div

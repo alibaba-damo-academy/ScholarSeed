@@ -33,6 +33,7 @@ from service.memory.service.engine import PROMPTS, MemoryService
 from service.memory.service.generation import generate_scopes
 from service.memory.service.identifiers import RequestIdentifiers
 from service.memory.service.ranking import bm25_rank, bm25_rank_queries
+from service.platform.memory import MEMORY_GLOBAL_DIMENSIONS
 
 OVERVIEW_GENERATION_POLICY = "model-generated-overview-qualitative-directory-v1"
 
@@ -62,6 +63,7 @@ class ConsolidatedMemoryService(MemoryService):
                 attribution.PROJECTION,
                 attribution.SCHEMA,
                 attribution.CONTEXT_POLICY,
+                sorted(MEMORY_GLOBAL_DIMENSIONS),
                 {attribution.BRANCH: self.extraction_prompt},
                 self.maintenance_prompt,
                 self.definitions,

@@ -10,10 +10,25 @@ from service.paths import memory_overview_directory
 from service.platform.storage import canonical_root, open_private_child
 
 OVERVIEW_PENDING_SUFFIX = ".pending"
+MEMORY_DOCUMENT_NAMES = (
+    "MEMORY.md",
+    "background.md",
+    "collaboration.md",
+    "expression.md",
+    "research-focus.md",
+    "research-progress.md",
+)
 
 
 def publish_document(
-    database: Path, owner: str, namespace: str, revision: int, text: str, *, latest: bool = True
+    database: Path,
+    owner: str,
+    namespace: str,
+    revision: int,
+    text: str,
+    *,
+    latest: bool = True,
+    filename: str = "MEMORY.md",
 ) -> str:
     """Caller holds the database write lock through validation and publication.
 
@@ -21,6 +36,8 @@ def publish_document(
     It is also removed by library clear, including after an interrupted write.
     Native private-directory operations pin paths and reject links on both platforms.
     """
+    if filename not in MEMORY_DOCUMENT_NAMES:
+        raise ValueError("memory_document_invalid")
     root = memory_overview_directory(database)
     parent = open_private_child(canonical_root(root.parent), root.name, create=True)
     try:
@@ -29,7 +46,7 @@ def publish_document(
         directory = open_private_child(parent.path, location, create=True)
     finally:
         parent.close()
-    name = "MEMORY.md"
+    name = filename
     root = root / location
     pending = name + OVERVIEW_PENDING_SUFFIX
     payload = text.encode("utf-8")
@@ -79,7 +96,11 @@ def remove_documents(database: Path, owner: str, namespace: str, revisions: list
             except FileNotFoundError:
                 continue
             try:
-                for filename in ("MEMORY.md", "MEMORY.md" + OVERVIEW_PENDING_SUFFIX):
+                for filename in (
+                    name + suffix
+                    for name in MEMORY_DOCUMENT_NAMES
+                    for suffix in ("", OVERVIEW_PENDING_SUFFIX)
+                ):
                     try:
                         child.remove_private(filename)
                     except FileNotFoundError:
