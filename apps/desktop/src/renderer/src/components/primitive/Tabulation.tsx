@@ -42,7 +42,7 @@ export function Tabulation({
             overlay
             overlayVerticalInsetSelector="thead"
             className={cx(
-              'max-w-full',
+              'max-w-full [--vds-scroll-area-track-inset:var(--vds-space-3)]',
               framed
                 ? 'max-h-[calc(var(--vds-conversation-block-max-height)-2*var(--vds-border-width-1))]'
                 : 'max-h-[var(--vds-conversation-block-max-height)]'
