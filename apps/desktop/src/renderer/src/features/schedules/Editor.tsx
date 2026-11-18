@@ -220,7 +220,7 @@ export function Editor({
               </div>
               {value.frequency === 'weekly' && (
                 <div
-                  className="flex flex-wrap gap-[var(--vds-space-1)]"
+                  className="flex flex-wrap gap-[var(--vds-space-2)]"
                   role="group"
                   aria-label={t('weekdays')}
                 >
