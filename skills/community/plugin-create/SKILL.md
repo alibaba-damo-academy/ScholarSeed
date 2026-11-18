@@ -3,7 +3,7 @@ name: plugin-create
 display_name_zh: 创建插件
 description: Create or revise a local ScholarSeed workflow plugin with editable source and an inspected installation ZIP. Use to build plugins, author fixed OpenUI layouts or custom OpenUI components, and revise existing workflows.
 description_zh: 创建或迭代书深本地工作流插件，交付可编辑源码和经检查的安装包。适用于新建插件、编写固定 OpenUI 布局或自定义 OpenUI 组件，以及修改已有工作流。
-version: "0.7.5"
+version: "0.7.6"
 ---
 
 # Create a ScholarSeed workflow plugin
@@ -91,6 +91,8 @@ Check the source structure, YAML, canonical ID and version, localized copy, refe
 Run included helpers against representative valid and invalid inputs; compare the outputs and errors with step 1. For components, validate actual-shaped requests according to the [testing guide](references/testing.md) and check custom slots with `component/preflight`; success does not reserve a slot.
 
 Before delivery, use realistic data to run as much of the generated artifact as the available environment and permissions allow. Check the result of the user's core task against the expected outcome from step 1. Fix any defects the checks reveal, rerun the affected checks, and report what ran and any remaining verification gaps. Follow the [testing guide](references/testing.md#before-packing) for preparing data and checking the rendered result.
+
+After packing a private executable display component, run [background rendering](references/testing.md#background-rendering) on the candidate ZIP before publishing its installation card. Inspect the component screenshot and check any layout relationship that is critical to reading the result.
 
 Before packing, trace each required user action through the generated Skill's actual bridge operation, component declaration and subsequent result handling. In particular, reject a workflow that calls `component/display` and then expects a user submission; use the supported request route and verify the edited values reach the next step.
 
