@@ -20,6 +20,7 @@ export const PREVIEW_LITERATURE = {
   notFound: 'LITERATURE_NOT_FOUND',
   projectNotFound: 'unknown_project',
   attachmentNotFound: 'literature_attachment_not_found',
+  fulltextFailure: 'FULLTEXT_TIMEOUT',
   noteNotFound: 'literature_note_not_found',
   noteBodyRequired: 'literature_note_body_required',
   noteTitleRequired: 'literature_note_title_required',
@@ -33,6 +34,7 @@ export interface PreviewLiteraturePolicy {
   read: 'normal' | 'delayed' | 'failed'
   detail: 'normal' | 'delayed' | 'failed'
   write: 'normal' | 'delayed' | 'fail-once'
+  fulltext?: 'success' | 'fail-once' | 'failed'
 }
 export interface PreviewLiteratureOptions {
   currentProjectId: string
@@ -122,6 +124,8 @@ export class PreviewLiterature {
   private disposed = false
   private writing = false
   private failedWrite = false
+  private readonly failedFulltext = new Set<string>()
+  private readonly fetchingFulltext = new Set<string>()
 
   constructor(options: PreviewLiteratureOptions) {
     this.policy = { ...(options.policy ?? DEFAULT_POLICY) }
@@ -296,6 +300,33 @@ export class PreviewLiterature {
     const attachment = this.items.get(itemId)?.summary.attachments.find(attachment => attachment.id === attachmentId)
     if (!attachment) fail(404, PREVIEW_LITERATURE.attachmentNotFound)
     return structuredClone({ path: this.pdf!.path, availability: attachment.availability, revision: this.pdf!.revision, identity: this.pdf!.identity, summary: attachment })
+  }
+
+  async fetchFulltext(id: string, signal?: AbortSignal): Promise<LiteratureDetail> {
+    this.active(signal)
+    const entry = this.entry(id)
+    if (entry.summary.attachments.some(item => item.role === 'primary' && item.availability === 'available'))
+      return structuredClone(this.detailProjection(entry))
+    if (this.fetchingFulltext.has(id)) fail(409, PREVIEW_LITERATURE.busy)
+    if (!this.pdf) fail(404, PREVIEW_LITERATURE.attachmentNotFound)
+    this.fetchingFulltext.add(id)
+    try {
+      await this.wait(true, signal)
+      if (this.policy.fulltext === 'failed' || (this.policy.fulltext === 'fail-once' && !this.failedFulltext.has(id))) {
+        this.failedFulltext.add(id)
+        fail(504, PREVIEW_LITERATURE.fulltextFailure)
+      }
+      const pdf = this.pdf
+      const now = new Date().toISOString()
+      const attachmentId = randomUUID()
+      for (const attachment of entry.summary.attachments) if (attachment.role === 'primary') attachment.role = 'supplementary'
+      entry.summary.attachments.push({ id: attachmentId, name: pdf.name, kind: 'pdf', availability: 'available', role: 'primary', media_type: 'application/pdf', size: pdf.size, annotation_count: 0, created_at: now, record_target: { owner: 'literature_attachment', scope_id: id, subject_id: attachmentId } })
+      entry.summary.updated_at = now
+      entry.summary.version += 1
+      return structuredClone(this.detailProjection(entry))
+    } finally {
+      this.fetchingFulltext.delete(id)
+    }
   }
 
   private updateValue(value: unknown): Update {

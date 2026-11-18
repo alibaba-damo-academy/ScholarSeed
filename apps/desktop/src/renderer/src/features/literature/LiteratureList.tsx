@@ -684,6 +684,7 @@ export function LiteratureList({
     selected,
     focusedId,
     focusedAttachmentId,
+    readingRequest,
     itemsReady,
     reload,
     importRequest,
@@ -2477,12 +2478,15 @@ export function LiteratureList({
           <LiteratureDetail
             id={focusedId ?? retainedFocus.current.id}
             attachmentId={focusedId ? focusedAttachmentId : retainedFocus.current.attachmentId}
-            intent={detailIntent}
+            intent={readingRequest?.id === focusedId ? readingRequest : detailIntent}
             onClose={() => {
               catalogue.focus(null)
               setDetailIntent(null)
             }}
-            onIntentConsumed={clearDetailIntent}
+            onIntentConsumed={() => {
+              clearDetailIntent()
+              catalogue.consumeReadingRequest()
+            }}
             onItemUpdated={updateVisibleItem}
           />
         </Sheet>
