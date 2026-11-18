@@ -5,7 +5,7 @@ export const CITATION_MARKER_CLASS =
   'inline-flex h-[var(--vds-assistant-web-citation-height)] max-w-[min(100%,var(--vds-assistant-citation-marker-max-width))] cursor-pointer items-center rounded-[var(--vds-radius-4)] border-0 bg-[var(--vds-other-overlay-1)] px-[var(--vds-space-2)] align-baseline text-left text-[length:var(--vds-font-body-lv1)] [font-weight:var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]! hover:bg-[var(--vds-other-overlay-2)] focus-visible:ring-2 focus-visible:ring-[var(--vds-brand-text-primary)] [&_[data-citation-icon]]:!size-[var(--vds-icon-6)] [&_[data-citation-icon]>*]:!size-[var(--vds-icon-6)]'
 
 export const CITATION_PREVIEW_SURFACE_CLASS =
-  'max-h-[var(--vds-assistant-citation-panel-height)] overflow-y-auto border-[var(--vds-border-default)] bg-[var(--vds-surface-raised)] p-[var(--vds-space-3)] !shadow-[var(--vds-shadow-2-center)] [font-weight:var(--vds-fw-regular)]'
+  'max-h-[var(--vds-assistant-citation-panel-height)] overflow-y-auto border border-solid border-[var(--vds-pophover-default)] bg-[var(--vds-surface-raised)] p-[var(--vds-space-3)] !shadow-[var(--vds-shadow-2-center)] [font-weight:var(--vds-fw-regular)]'
 
 export const CITATION_PREVIEW_CLASS = `${CITATION_PREVIEW_SURFACE_CLASS} !w-[var(--vds-assistant-citation-panel-width)] !max-w-[var(--vds-assistant-floating-panel-width)] rounded-[var(--vds-radius-4)]`
 

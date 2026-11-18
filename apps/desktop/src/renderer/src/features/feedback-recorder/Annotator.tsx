@@ -882,7 +882,7 @@ export function Annotator({
           )}
           {!copyOnly && (
             <DialogFooter>
-              <Button variant="outline" disabled={saving} onClick={onCancel}>
+              <Button variant="ghost" disabled={saving} onClick={onCancel}>
                 {t('feedbackRecorder.cancel')}
               </Button>
               <Button loading={saving} onClick={() => void save()}>

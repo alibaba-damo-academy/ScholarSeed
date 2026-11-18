@@ -368,7 +368,7 @@ export function Discovery(): React.JSX.Element {
   return (
     <Page
       padding="none"
-      className="h-full @container !gap-0"
+      className="h-full @container !gap-0 [[data-theme=dark]_&]:bg-[var(--vds-bg-page)]"
       data-testid="literature-discovery-page"
     >
       {paper ? (
