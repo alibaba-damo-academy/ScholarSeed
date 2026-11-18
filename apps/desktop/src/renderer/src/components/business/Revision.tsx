@@ -8,6 +8,7 @@ import { ReferenceAttachment } from '../primitive'
 import { Alert, Button, IconButton, Input } from '../ui'
 
 const REVISION_EDITOR_MAX_HEIGHT = 320
+const REVISION_EDITOR_MAX_ROWS = 5
 const COMPOSITION_KEY_CODE = 229
 
 export function MessageRevisionEditor({
@@ -59,7 +60,7 @@ export function MessageRevisionEditor({
 
   return (
     <div
-      className="mb-[var(--vds-space-6)] rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]"
+      className="mb-[var(--vds-space-6)] rounded-[var(--vds-radius-4)] bg-[var(--vds-other-overlay-1)] p-[var(--vds-message-revision-spacing)]"
       data-testid="message-revision-editor"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.nativeEvent.isComposing && !submitting.current) {
@@ -73,6 +74,9 @@ export function MessageRevisionEditor({
         draft={draft}
         inputRef={inputRef}
         maxHeight={REVISION_EDITOR_MAX_HEIGHT}
+        maxRows={REVISION_EDITOR_MAX_ROWS}
+        unstyled
+        className="block w-full resize-none border-0 bg-transparent p-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)] outline-none"
         disabled={pending}
         aria-label={allowAttachments ? t('revision.input') : componentText('stream.editMessage')}
         references={attachments.map((reference, index) => ({
@@ -110,11 +114,6 @@ export function MessageRevisionEditor({
           }
         }}
       />
-      {!allowAttachments && (
-        <p className="mt-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
-          {componentText('stream.editBranchHint')}
-        </p>
-      )}
       {failed && (
         <Alert className="mt-[var(--vds-space-3)]">
           {allowAttachments ? t('revision.failed') : componentText('stream.forkFailed')}
@@ -155,7 +154,7 @@ export function MessageRevisionEditor({
           }}
         />
       )}
-      <div className="mt-[var(--vds-space-4)] flex flex-wrap items-center gap-[var(--vds-space-2)]">
+      <div className="mt-[var(--vds-message-revision-spacing)] flex flex-wrap items-center gap-[var(--vds-space-2)]">
         {allowAttachments && (
           <IconButton
             label={t('revision.attach')}
@@ -166,11 +165,12 @@ export function MessageRevisionEditor({
           />
         )}
         <div className="ml-auto flex flex-wrap gap-[var(--vds-space-2)]">
-          <Button variant="secondary" disabled={pending} onClick={onCancel}>
+          <Button variant="outline" size="sm" disabled={pending} onClick={onCancel}>
             {t('revision.cancel')}
           </Button>
           <Button
             variant="primary"
+            size="sm"
             disabled={pending || !value.trim()}
             onClick={() => void submit()}
           >
