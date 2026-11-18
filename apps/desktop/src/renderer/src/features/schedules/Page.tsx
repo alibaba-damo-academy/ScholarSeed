@@ -5,7 +5,7 @@ import {
   ChevronDown,
   Filter,
   History,
-  MessageCircle,
+  PencilLine,
   Plus,
   Search,
   Timer,
@@ -47,6 +47,7 @@ import {
   TabsTrigger,
   useToast,
 } from '../../components/ui'
+import { IconFont } from '../../components/primitive/Iconfont'
 import { ScheduleMenu } from './Menu'
 import { Records } from './Records'
 import { selectedProject, useApp } from '../../store'
@@ -251,23 +252,34 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
           actions={
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button icon={<Plus aria-hidden="true" />}>
+                <Button className="group" icon={<Plus aria-hidden="true" />}>
                   {t('create')}
-                  <ChevronDown aria-hidden="true" />
+                  <ChevronDown aria-hidden="true" className="group-aria-expanded:rotate-180" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem className="h-auto" onSelect={() => create()}>
-                  <Plus aria-hidden="true" />
-                  <span className="flex flex-col">
+              <DropdownMenuContent
+                align="end"
+                className="!w-[var(--vds-schedule-create-menu-width)]"
+              >
+                <DropdownMenuItem
+                  className="h-auto gap-[var(--vds-space-2)] px-[var(--vds-space-2)] py-[calc(var(--vds-space-3)/2)]"
+                  onSelect={() => create()}
+                >
+                  <span className="flex size-[var(--vds-space-8)] shrink-0 items-center justify-center rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-white-default)] text-[var(--vds-icon-outline-default)]">
+                    <PencilLine
+                      aria-hidden="true"
+                      className="size-[var(--vds-icon-8)] !text-[var(--vds-icon-outline-default)]"
+                    />
+                  </span>
+                  <span className="flex flex-col text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-space-5)]">
                     <span>{t('manualCreate')}</span>
-                    <span className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
+                    <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
                       {t('manualCreateDescription')}
                     </span>
                   </span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  className="h-auto"
+                  className="h-auto gap-[var(--vds-space-2)] px-[var(--vds-space-2)] py-[calc(var(--vds-space-3)/2)]"
                   onSelect={() =>
                     act.startDraft({
                       projectId,
@@ -276,10 +288,15 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     })
                   }
                 >
-                  <MessageCircle aria-hidden="true" />
-                  <span className="flex flex-col">
+                  <span className="flex size-[var(--vds-space-8)] shrink-0 items-center justify-center rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-white-default)] text-[var(--vds-icon-outline-default)]">
+                    <IconFont
+                      type="icon-shushen"
+                      className="text-[length:var(--vds-icon-8)] !text-[var(--vds-icon-outline-default)]"
+                    />
+                  </span>
+                  <span className="flex flex-col text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-space-5)]">
                     <span>{t('throughChat')}</span>
-                    <span className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
+                    <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
                       {t('throughChatDescription')}
                     </span>
                   </span>
