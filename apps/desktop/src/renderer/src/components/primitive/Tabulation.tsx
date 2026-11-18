@@ -41,7 +41,12 @@ export function Tabulation({
             orientation="both"
             overlay
             overlayVerticalInsetSelector="thead"
-            className="max-h-[var(--vds-conversation-table-max-height)] max-w-full"
+            className={cx(
+              'max-w-full',
+              framed
+                ? 'max-h-[calc(var(--vds-conversation-block-max-height)-2*var(--vds-border-width-1))]'
+                : 'max-h-[var(--vds-conversation-block-max-height)]'
+            )}
             viewportProps={{
               'data-testid': 'table-scroll',
               tabIndex: 0,

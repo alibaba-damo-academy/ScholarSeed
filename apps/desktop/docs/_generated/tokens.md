@@ -507,6 +507,8 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 :root[data-theme='light']` | single |
 | `--vds-conversation-block-gap` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--vds-conversation-block-max-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
 | `--vds-conversation-content-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-conversation-details-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
@@ -540,8 +542,6 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-conversation-table-cell-min-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-conversation-table-divider-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-table-max-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-diagram-viewer-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
