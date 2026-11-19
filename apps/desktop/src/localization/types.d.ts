@@ -4886,6 +4886,7 @@ declare module 'i18next' {
                 "similar": "推荐论文"
             },
             "subjects": {
+                "allDisciplines": "全部学科",
                 "choose": "筛选",
                 "title": "学科",
                 "groups": {
