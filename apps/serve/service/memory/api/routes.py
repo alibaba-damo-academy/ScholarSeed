@@ -19,7 +19,7 @@ from service.memory.persistence.bindings import MemoryBindings
 from service.memory.persistence.library import LibraryAdministration
 from service.memory.persistence.store import GENERATION_USAGE_TRACKING
 from service.memory.service.binding import SessionMemory
-from service.memory.service.presentation import library_group
+from service.memory.service.presentation import library_group, session_group
 from service.memory.service.reflection import MemoryReflection
 from service.memory.service.synchronization import MemorySynchronization
 from service.platform.activity import Activities, ActivityDomain
@@ -302,6 +302,23 @@ def register_memory_routes(
     @router.get("/sessions/{session_id}")
     async def get_state(session_id: str, request: Request) -> Any:
         return state(session_id, request)
+
+    @router.get("/sessions/{session_id}/changes")
+    async def session_changes(session_id: str, request: Request) -> Any:
+        try:
+            owner, _ = owned(session_id, request)
+            project_id, _ = memory.scope(session_id, owner)
+            if project_id:
+                project_scope(project_id, request)
+        except (ValueError, PermissionError) as error:
+            return JSONResponse(
+                {"ok": False, "error": str(error)},
+                403 if isinstance(error, PermissionError) else 400,
+            )
+        groups = [session_group(service, owner, session_id)]
+        if project_id:
+            groups.append(session_group(service, owner, session_id, project_id))
+        return {"ok": True, "groups": groups}
 
     @router.put("/sessions/{session_id}", dependencies=[admission])
     async def toggle(session_id: str, payload: MemoryBindingRequest, request: Request) -> Any:

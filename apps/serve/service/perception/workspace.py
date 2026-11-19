@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import time
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
@@ -28,7 +29,8 @@ from service.perception.policy import (
 from service.perception.service import MemoryService
 from service.perception.store import MemoryStore, evict_observation, priority_key
 from service.persistence.project import reader, transaction
-from service.platform.storage import open_directory
+from service.platform.documents import projection_lock
+from service.platform.storage import open_directory, restrict_private_directory
 
 MODES_TABLE = "perception_memory_modes"
 UPDATES_TABLE = "perception_memory_updates"
@@ -90,11 +92,15 @@ class WorkspaceMemory(MemoryService):
         if not project_id:
             raise ValueError("memory_project_required")
         directory = Path(self._project_directory(project_id))
-        with self._services_lock:
+        with self._services_lock, projection_lock(directory):
             if (
                 project_id not in self._services
                 or self._services[project_id].store.database != directory / MEMORY_DATABASE_NAME
             ):
+                # Both producers publish private documents in this product-owned root.
+                # Tighten only the qualified root; preserve all existing descendants.
+                with closing(open_directory(directory.parent, (directory.name,), create=True)):
+                    restrict_private_directory(directory)
                 self._services[project_id] = MemoryService(
                     MemoryStore(directory / MEMORY_DATABASE_NAME),
                     self.provider,
