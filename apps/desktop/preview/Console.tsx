@@ -47,6 +47,7 @@ type PreviewKey = keyof typeof zh
 const RECOVERY_CONTROLS: readonly { id: string; path: string; label: PreviewKey; scope: PreviewKey; available: (simulation: PreviewScenario['simulation'], scenario?: PreviewScenario) => boolean }[] = [
   { id: 'preview-schedules-recover', path: PREVIEW_SCHEDULE_RECOVERY, label: 'scheduleRecovery', scope: 'scheduleRecoveryScope', available: simulation => simulation?.schedules === 'read-failure' },
   { id: 'preview-home-projects-recover', path: PREVIEW_HOME.recoveryPath, label: 'homeProjectRecovery', scope: 'homeProjectRecoveryScope', available: (_simulation, scenario) => scenario?.home?.projectRead === 'failed' },
+  { id: 'preview-home-tasks-recover', path: PREVIEW_HOME.taskRecoveryPath, label: 'homeTaskRecovery', scope: 'homeTaskRecoveryScope', available: (_simulation, scenario) => scenario?.home?.read === 'failed' },
   { id: 'preview-content-recover', path: PREVIEW_CONTENT.recoveryPath, label: 'contentRecovery', scope: 'contentRecoveryScope', available: simulation => simulation?.contentRead?.mode === 'failed' },
   { id: 'preview-browsing-recover', path: PREVIEW_BROWSING.recoveryPath, label: 'browsingRecovery', scope: 'browsingRecoveryScope', available: simulation => [simulation?.browsing?.listingRead, simulation?.browsing?.explorerRead].includes('failed') },
   { id: 'preview-storage-recover', path: PREVIEW_STORAGE_READ.recoveryPath, label: 'storageRecovery', scope: 'storageRecoveryScope', available: simulation => [simulation?.storage?.homeRead, simulation?.storage?.workspaceRead].includes('failed') },

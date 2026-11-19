@@ -73,6 +73,8 @@ export interface MenuRootProps {
 }
 
 export interface MenuItemProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onSelect'> {
+  icon?: ReactNode
+  description?: ReactNode
   inset?: boolean
   onSelect?: () => void
 }
@@ -544,7 +546,10 @@ export function MenuSubTrigger({
 }
 
 export function MenuItem({
+  children,
   className,
+  icon,
+  description,
   destructive = false,
   disabled,
   inset = false,
@@ -558,6 +563,7 @@ export function MenuItem({
       className={cx(
         destructive ? menuItemDestructiveClassName : menuItemClassName,
         inset && menuItemInsetClassName,
+        description != null && 'h-auto',
         'disabled:!cursor-not-allowed',
         className
       )}
@@ -571,7 +577,30 @@ export function MenuItem({
       role="menuitem"
       type="button"
       {...props}
-    />
+    >
+      {icon != null && (
+        <span
+          data-slot="menu-item-icon"
+          aria-hidden="true"
+          className="grid size-[var(--vds-space-8)] shrink-0 place-items-center rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-icon-tile-background)] text-[var(--vds-icon-outline-default)] [&>svg]:size-[var(--vds-icon-8)] [&>.iconfont]:text-[length:var(--vds-icon-8)] [&>.iconfont]:leading-none"
+        >
+          {icon}
+        </span>
+      )}
+      {description != null ? (
+        <span
+          data-slot="menu-item-copy"
+          className="flex min-w-0 flex-col text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-space-5)]"
+        >
+          <span>{children}</span>
+          <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
+            {description}
+          </span>
+        </span>
+      ) : (
+        children
+      )}
+    </button>
   )
 }
 

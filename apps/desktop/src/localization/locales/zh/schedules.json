@@ -107,6 +107,7 @@
   "manualCreate": "手动新建",
   "manualCreateDescription": "填写任务内容并设置执行时间",
   "create": "创建定时任务",
+  "createTooltip": "创建定时任务",
   "createTask": "创建任务",
   "edit": "编辑任务",
   "save": "保存",

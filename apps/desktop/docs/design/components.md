@@ -37,6 +37,7 @@ Prefer `FormField` / `FormLabel` or built-in control labels to reuse default sty
 
 For persistent in-session notices, choose `layout="stacked"`. Use `warning` for recoverable or non-blocking issues and `error` for blocking errors.
 Business logic determines whether dismissal is allowed, the recovery action, and submission state; the shared component handles presentation.
+Use `actionLayout="responsive"` to place actions below the notice text at the same container breakpoint as `ConfirmationCard`. In narrow cards, each action occupies its own row. Pass multiple actions as sibling elements or as a fragment.
 
 <a id="link-语义链接"></a>
 ## Link Semantics

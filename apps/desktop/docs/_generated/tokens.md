@@ -7,17 +7,17 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | Token | Definition contexts | Definitions |
 | --- | --- | --- |
 | `--accent` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--accent-ink` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--accent-soft` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--active-bg` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--active-border` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--active-text` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--auth-accent` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
 | `--auth-accent-hover` | `src/renderer/src/design/legacy.css` · `:root,
@@ -47,11 +47,11 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--auth-track-bg` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
 | `--bg` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--bg-2` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--bg-3` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--border` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (3) |
 | `--border-soft` | `src/renderer/src/design/legacy.css` · `:root,
@@ -65,19 +65,19 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--bubble-assistant` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
 | `--bubble-user` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
-| `--c-experience` | `src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (3) |
-| `--c-fact` | `src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (3) |
-| `--c-inference` | `src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (3) |
-| `--c-opinion` | `src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (3) |
-| `--c-tension` | `src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (3) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+| `--c-experience` | `src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (3) |
+| `--c-fact` | `src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (3) |
+| `--c-inference` | `src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (3) |
+| `--c-opinion` | `src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (3) |
+| `--c-tension` | `src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (3) |
 | `--card-radius` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
 | `--conversation-inline-gutter` | `src/renderer/src/design/legacy.css` · `:root` | single |
 | `--conversation-split-min-width` | `src/renderer/src/design/legacy.css` · `:root` | single |
 | `--conversation-user-message-max` | `src/renderer/src/design/legacy.css` · `:root` | single |
 | `--desktop` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--font` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
 | `--font-mono` | `src/renderer/src/design/legacy.css` · `:root,
@@ -87,15 +87,15 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--font-serif` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
 | `--hover-bg` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--icon` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--on-accent` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--paper` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--paper-2` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--radius` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
 | `--radius-lg` | `src/renderer/src/design/legacy.css` · `:root,
@@ -103,28 +103,28 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--serif-display` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
 | `--shadow` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--shadow-card` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
-| `--sidebar-divider` | `src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (3) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+| `--sidebar-divider` | `src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (3) |
 | `--sidebar-row-icon` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (3) |
 | `--sidebar-selected` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (3) |
 | `--sidebar-surface` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--sidebar-waiting` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (3) |
 | `--text` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--text-1` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--text-2` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--text-3` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--text-4` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--vds-accent-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-accent-light-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-accent-light-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
@@ -517,6 +517,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-conversation-content-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-conversation-details-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--vds-conversation-find-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-conversation-inline-gutter` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-conversation-interaction-reply-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-conversation-message-collapsed-height` | `src/renderer/src/design/theme.css` · `:root,
@@ -840,6 +841,8 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-icon-outline-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-icon-outline-muted` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-icon-stroke-width` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--vds-icon-tile-background` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-image-preview-blur` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-image-preview-control-bg` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-image-preview-control-fill` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -906,6 +909,9 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-layout-rail-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-button-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-layout-rail-labeled-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-layout-rail-labeled-button-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-layout-rail-labeled-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-reading-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-search-row-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -1148,6 +1154,8 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-onboarding-card-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-onboarding-project-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-onboarding-welcome-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-opacity-calendar-picker` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
 | `--vds-opacity-deemphasized` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-opacity-disabled` | `src/renderer/src/design/theme.css` · `:root,
@@ -1199,6 +1207,9 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-pdf-translation-heading-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-pdf-translation-heading-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-pdf-translation-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-pdfe-copy-action-opacity` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-pdfe-principles-editor-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-pdfe-principles-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-plan-list-max-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-pophover-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
@@ -1598,6 +1609,10 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 :root[data-theme='light']` | single |
 | `--vds-table-cell-padding-y` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--vds-tabs-active-bg` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-tabs-active-shadow` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-tabs-content-padding` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-tabs-gap` | `src/renderer/src/design/theme.css` · `:root,

@@ -193,7 +193,7 @@ test('hidden settings reuse real content and providers while production navigati
     for (const name of [...HIDDEN_PAGES, 'skills']) {
       await page.goto(`${origin}?previewInstance=production-${name}&page=settings-notifications&scene=settings-notifications-states&production=1&settingsPage=${name}`)
       try {
-        await expect(page.getByTestId('account-settings-notifications')).toBeVisible({ timeout: 10_000 })
+        await expect(page.getByTestId('account-settings-general')).toBeVisible({ timeout: 10_000 })
       } catch (error) {
         throw Object.assign(new Error(JSON.stringify({ page: name, errors, body: await page.locator('body').innerText() })), { cause: error })
       }

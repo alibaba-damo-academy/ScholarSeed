@@ -22,6 +22,7 @@ import {
   mainViewForWorkbenchTab,
   newProjectTab,
   openFixedTab,
+  openWorkbenchTab,
   OVERVIEW_TAB,
   type WorkbenchTab,
   literatureNavigation,
@@ -652,6 +653,64 @@ test('activating an existing literature tab preserves the current surface, draft
       documentNavigationView(snapshot.tabs[id], snapshot.sessions[snapshot.tabs[id].sessionId]),
       mainView
     )
+  }
+})
+
+test('switching a legacy browser and project explorer retains the project view', () => {
+  const workspace = new DocumentWorkspace(documentLoader)
+  const browser: WorkbenchTab = {
+    id: 'legacy-browser',
+    kind: 'browser',
+    title: 'Browser',
+    closable: true,
+  }
+  const explorer: WorkbenchTab = {
+    id: 'explorer',
+    kind: 'explorer',
+    title: 'Files',
+    closable: true,
+  }
+  const stateRef = {
+    current: {
+      mainView: 'resource',
+      homeSelectedProjectId: 'project',
+      activeTab: explorer.id,
+      tabs: [
+        browser,
+        explorer,
+        { id: 'literature', kind: 'literature', title: 'Library', closable: false } as WorkbenchTab,
+      ],
+      aiPanel: { cover: false },
+    },
+  }
+  const result = { actions: null as unknown as { activateTab: (id: string) => void } }
+  runInNewContext(
+    transformSync(
+      `result.actions = {${block(storeSource, 'activateTab: (id, options) => {', 'openVersionDiff:')}}`,
+      { loader: 'ts' }
+    ).code,
+    {
+      result,
+      stateRef,
+      availabilityPolicy: { tabIdAvailable: () => true, tabAvailable: () => true },
+      assistantProject: () => ({ projectId: 'project' }),
+      documentWorkspaces: { forProject: () => workspace },
+      mainViewForWorkbenchTab,
+      openWorkbenchTab,
+      OVERVIEW_TAB,
+      FIXED_TAB_BY_VIEW: {},
+      setState: (update: (current: typeof stateRef.current) => typeof stateRef.current) => {
+        stateRef.current = update(stateRef.current)
+      },
+    }
+  )
+  for (let pass = 0; pass < 3; pass += 1) {
+    for (const tab of [browser, explorer]) {
+      result.actions.activateTab(tab.id)
+      assert.equal(stateRef.current.mainView, 'resource')
+      assert.equal(stateRef.current.activeTab, tab.id)
+      assert.equal(stateRef.current.tabs.length, 3)
+    }
   }
 })
 
