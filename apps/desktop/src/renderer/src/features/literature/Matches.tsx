@@ -472,9 +472,9 @@ function SearchContents({
   const failureKey = searchFailureMessageKey(error)
   const failureMessage = failureKey ? t(failureKey) : undefined
   const processText = [output, failureMessage].filter(Boolean).join('\n')
-  const [processOpen, setProcessOpen] = useState(false)
+  const [processOpen, setProcessOpen] = useState(running)
   useEffect(() => {
-    if (!running) setProcessOpen(false)
+    setProcessOpen(running)
   }, [running])
   const reviewResults = papers.some((paper) => paper.decision && paper.decision !== 'candidate')
   const shown = useMemo(
@@ -605,7 +605,7 @@ function SearchContents({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="!h-[var(--vds-control-height-xs)] !w-fit max-w-full !justify-start gap-[var(--vds-space-2)] !px-0 !py-0 !text-[length:var(--vds-font-body-lv2)] !font-[number:var(--vds-fw-regular)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-text-secondary)]"
+                  className="!h-[var(--vds-control-height-xs)] !w-fit max-w-full !justify-start gap-[var(--vds-space-2)] !px-0 !py-0 !text-[length:var(--vds-font-body-lv2)] !font-[number:var(--vds-fw-regular)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-text-secondary)] hover:!bg-transparent active:!bg-transparent"
                 >
                   {running ? (
                     <Spinner imageSrc={aiThinking} size="sm" aria-hidden="true" />
