@@ -147,13 +147,12 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     await expect(guide.getByRole('button', { name: 'Save metadata' })).toBeVisible()
     await expect(
       page.getByTestId('discovery-reading-toolbar').getByRole('button', { name: 'Save metadata' })
-    ).toHaveCount(0)
+    ).toHaveCount(1)
     const toolbar = page.getByTestId('discovery-reading-toolbar')
     assert.deepEqual(await toolbar.getByRole('button').allTextContents(), [
       '返回论文发现',
-      'Copy original link',
-      'Add paper',
-      '与书深对话',
+      '',
+      'Save metadata',
     ])
     await expect(page.getByRole('button', { name: '查看原文', exact: true })).toHaveCount(0)
     await expect(
@@ -228,11 +227,11 @@ test('discovery reader keeps citations in supporting lists and discussion in the
         .getByRole('button', { name: 'Reference metadata', exact: true })
     ).toBeVisible()
     await expect(page.getByLabel('引用 18 次')).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: /^相似论文\s*4$/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^推荐论文\s*4$/ })).toBeVisible()
     await expect(page.getByRole('article').getByRole('button', { name: '与书深对话' })).toHaveCount(
       0
     )
-    await page.getByRole('button', { name: /^相似论文\s*4$/ }).click()
+    await page.getByRole('button', { name: /^推荐论文\s*4$/ }).click()
     await expect(page.getByLabel('引用 18 次')).not.toBeVisible()
     const contents = page.getByRole('navigation', { name: '论文内容导航', exact: true })
     await expect(contents).toHaveCount(0)
@@ -264,7 +263,7 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     await expect(
       abstract.getByRole('button', { name: 'Continue reading in library' })
     ).toBeEnabled()
-    await expect(page.getByRole('heading', { name: /^Similar papers\s*4$/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^Recommended papers\s*4$/ })).toBeVisible()
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

@@ -269,7 +269,7 @@ export function Discovery(): React.JSX.Element {
       <JoinLibraryMenu
         papers={[metadata]}
         label={t('discovery.prototype.joinLibrary')}
-        icon={iconOnly || inline ? <Plus className={ICON} /> : undefined}
+        icon={<Plus className={ICON} />}
         variant={inline ? 'ghost' : 'secondary'}
         iconOnly={iconOnly}
         showChevron={false}
