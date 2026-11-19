@@ -641,7 +641,6 @@
     "autoPermission": "Approve for me",
     "autoHint": "Only ask for approval on detected risky operations",
     "fullPermission": "Full access",
-    "modeMenuTitle": "How should AI ask for approval?",
     "modeDeferred": "{{active}} · Next turn: {{selected}}",
     "modeNextTurnShort": "Next turn",
     "modeLiveBoundary": "Switching does not change pending approvals, started steps, or child sessions.",

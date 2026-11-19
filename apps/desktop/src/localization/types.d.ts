@@ -1782,7 +1782,6 @@ declare module 'i18next' {
             "autoPermission": "帮我批准",
             "autoHint": "仅对检测到的风险操作请求批准",
             "fullPermission": "完全访问",
-            "modeMenuTitle": "应如何批准 AI 执行",
             "modeDeferred": "{{active}} · 下一轮：{{selected}}",
             "modeNextTurnShort": "下一轮生效",
             "modeLiveBoundary": "切换不改变已挂起的审批、已开始的步骤或子会话。",
