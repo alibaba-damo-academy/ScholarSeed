@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Check, ChevronDown, ChevronLeft, Filter, X } from 'lucide-react'
+import { Check, ChevronLeft, Tags, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   Button,
@@ -57,14 +57,18 @@ export function Subjects({
     >
       <DropdownMenuTrigger asChild>
         <Button
-          variant={selected || selectedGroup ? 'secondary' : 'ghost'}
-          size="sm"
+          variant="ghost"
+          size="md"
+          className={
+            selected || selectedGroup
+              ? '!gap-[calc(var(--vds-space-3)/2)] !px-[var(--vds-space-2)] !font-[var(--vds-fw-regular)] !text-[length:var(--vds-font-body-lv2)] !text-[var(--vds-brand-text-primary)]'
+              : '!gap-[calc(var(--vds-space-3)/2)] !px-[var(--vds-space-2)] !font-[var(--vds-fw-regular)] !text-[length:var(--vds-font-body-lv2)] !text-[var(--vds-text-tertiary)]'
+          }
           aria-label={t('discovery.subjects.choose')}
         >
-          <Filter className="size-[var(--vds-icon-6)]" />
+          <Tags className="!size-[var(--vds-icon-7)] shrink-0" aria-hidden />
           {selected?.name ??
-            (selectedGroup ? t(selectedGroup.labelKey) : t('discovery.prototype.allTopics'))}
-          <ChevronDown className="size-[var(--vds-icon-6)]" />
+            (selectedGroup ? t(selectedGroup.labelKey) : t('discovery.subjects.allDisciplines'))}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

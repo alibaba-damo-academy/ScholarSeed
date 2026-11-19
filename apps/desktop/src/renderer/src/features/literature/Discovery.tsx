@@ -642,8 +642,8 @@ export function Discovery(): React.JSX.Element {
                         </Button>
                       )}
                       {mode === 'hot' && topic !== 'all' && (
-                        <Button variant="secondary" onClick={() => setTopic('all')}>
-                          {t('discovery.curated.viewAllTopics')}
+                        <Button variant="primary" onClick={() => setTopic('all')}>
+                          {t('discovery.subjects.allDisciplines')}
                         </Button>
                       )}
                     </div>
