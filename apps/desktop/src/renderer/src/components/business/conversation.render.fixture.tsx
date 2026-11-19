@@ -785,6 +785,44 @@ export function Fixture(): React.JSX.Element {
         <Button onClick={openInstallation}>技能安装</Button>
         <Button onClick={openSkillReferences}>技能引用</Button>
         <Button onClick={() => set({ activeSession: null, threads: {} })}>切换新任务</Button>
+        {new URLSearchParams(location.search).has('emptyExecution') &&
+          (['resuming', 'running', 'waiting', 'queued', 'completed', 'failed'] as const).map(
+            (mode) => (
+              <Button
+                key={mode}
+                onClick={() =>
+                  set({
+                    activeSession: SESSION_ID,
+                    threads: {
+                      [SESSION_ID]: {
+                        id: SESSION_ID,
+                        sessionId: SESSION_ID,
+                        title: 'Empty execution',
+                        lastSeq: 0,
+                        resumeState: mode === 'resuming' ? 'pending' : 'ready',
+                        status: mode === 'running' || mode === 'waiting' ? mode : 'dormant',
+                        conversation: [],
+                        queuedMessages:
+                          mode === 'queued'
+                            ? [
+                                {
+                                  queuedMessageId: 'accepted',
+                                  enqueueSeq: 1,
+                                  state: 'queued',
+                                  submissionMode: 'direct',
+                                  text: 'Accepted task',
+                                  input: [],
+                                  assistantReferences: [],
+                                },
+                              ]
+                            : [],
+                      },
+                    },
+                  })
+                }
+              >{`Empty execution ${mode}`}</Button>
+            )
+          )}
         <Button onClick={() => setStreamRevision((revision) => revision + 1)}>重建消息流</Button>
         <Button onClick={() => window.dispatchEvent(new Event(SKILL_CATALOG_CHANGED_EVENT))}>
           更新技能目录

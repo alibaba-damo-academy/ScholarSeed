@@ -1482,7 +1482,11 @@ export function Stream({
                 />
               )}
               {conv.length === 0 &&
-                (thread.resumeState === 'pending' ? <Loading /> : <Empty home={home} />)}
+                (thread.resumeState === 'pending' || busy || admitting ? (
+                  <Loading />
+                ) : (
+                  <Empty home={home} />
+                ))}
               {sections.map((section, sectionIndex) => {
                 const sectionTurn = section.kind === 'row' ? rowTurnId(section.row) : section.turnId
                 const nextSection = sections[sectionIndex + 1]

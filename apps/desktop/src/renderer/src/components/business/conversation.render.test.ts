@@ -9,6 +9,21 @@ import { SKILLS_PATH } from '../../../../skills.ts'
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const FIXTURE = '/components/business/conversation.render.fixture.html'
 
+test('accepted empty executions retain skeletons until content or terminal state', async (context) => {
+  const fixture = await renderFixture(ROOT)
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL(`${FIXTURE}?emptyExecution`, fixture.url).href)
+  for (const mode of ['resuming', 'running', 'waiting', 'queued', 'completed', 'failed']) {
+    await page.getByRole('button', { name: `Empty execution ${mode}`, exact: true }).click()
+    await expect(page.getByTestId('conversation-loading')).toHaveCount(
+      ['completed', 'failed'].includes(mode) ? 0 : 1
+    )
+  }
+  await page.getByRole('button', { name: '切换新任务', exact: true }).click()
+  await expect(page.getByTestId('conversation-loading')).toHaveCount(0)
+})
+
 test('runtime notice is hidden only after its own failure card enters the rendered stream', async (context) => {
   const fixture = await renderFixture(ROOT, {
     launch: () => chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL }),
