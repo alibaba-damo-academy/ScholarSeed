@@ -2295,6 +2295,23 @@ test('alert descriptions can show full instructions without changing default cla
   })
 })
 
+test('NavigationTabs keeps content tabs stable while search tabs resize', async () => {
+  await withFixture(async (page) => {
+    const navigation = page.getByTestId('render-navigation-tabs-content')
+    const measure = () =>
+      navigation
+        .getByRole('tab')
+        .evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().width))
+    await page.setViewportSize({ width: 1024, height: 768 })
+    const narrow = await measure()
+    await page.setViewportSize({ width: 1400, height: 900 })
+    const wide = await measure()
+    assert.ok(Math.abs(narrow[0] - wide[0]) < 1)
+    assert.ok(wide[1] > narrow[1])
+    await expect(navigation.getByRole('tab', { name: 'Discover', exact: true })).toBeVisible()
+  })
+})
+
 test('NavigationTabs preserves allocated widths while active labels use four pixels tighter padding', async () => {
   await withFixture(async (page) => {
     for (const fixture of ['render-navigation-tabs', 'render-navigation-tabs-scroll']) {

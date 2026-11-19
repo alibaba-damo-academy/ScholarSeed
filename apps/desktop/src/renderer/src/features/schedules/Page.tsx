@@ -552,7 +552,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                 />
               )}
             </>
-          ) : (
+          ) : runs.length ? (
             <Card
               padding="none"
               className="min-h-0 flex-1 overflow-hidden !rounded-[var(--vds-radius-6)] !bg-transparent !shadow-none"
@@ -563,30 +563,34 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                 viewportClassName="h-full overscroll-contain"
                 viewportProps={{ role: 'region', 'aria-label': t('history'), tabIndex: 0 }}
               >
-                {runs.length ? (
-                  <Records
-                    runs={runs}
-                    tasks={snapshot?.tasks ?? []}
-                    busy={busy !== null}
-                    isTaskRunning={running}
-                    onOpen={openRun}
-                    onRetry={(task) => void execute(task)}
-                    onStop={(run) => {
-                      if (!run.session_id) return
-                      setError(false)
-                      setStopping({ id: run.id, sessionId: run.session_id })
-                    }}
-                  />
-                ) : (
-                  <EmptyState
-                    className="min-h-full !content-center"
-                    icon={<History />}
-                    title={t(filteringRuns ? 'noMatchingRuns' : 'noRuns')}
-                    description={filteringRuns ? t('changeFilters') : undefined}
-                  />
-                )}
+                <Records
+                  runs={runs}
+                  tasks={snapshot?.tasks ?? []}
+                  busy={busy !== null}
+                  isTaskRunning={running}
+                  onOpen={openRun}
+                  onRetry={(task) => void execute(task)}
+                  onStop={(run) => {
+                    if (!run.session_id) return
+                    setError(false)
+                    setStopping({ id: run.id, sessionId: run.session_id })
+                  }}
+                />
               </ScrollArea>
             </Card>
+          ) : (
+            <EmptyState
+              className="flex-1"
+              variant="compact"
+              iconTone="subtle"
+              icon={<History />}
+              title={t(filteringRuns ? 'noMatchingRuns' : 'noRuns')}
+              description={
+                <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
+                  {t(filteringRuns ? 'changeFilters' : 'noRunsDescription')}
+                </span>
+              }
+            />
           )}
         </PageBody>
       </Page>
