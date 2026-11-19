@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from service.memory.api.routes import SessionMemoryJobs
-from service.memory.domain import attribution, model
+from service.memory.domain import attribution, model, overview
 from service.memory.persistence.bindings import MemoryBindings
 from service.memory.persistence.library import LibraryAdministration
 from service.memory.persistence.store import GENERATION_USAGE_TRACKING, MemoryStore
@@ -135,6 +135,52 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
 
     def administration(self):
         return LibraryAdministration(self.path, document_directory=self.document_directory)
+
+    async def test_empty_overview_groups_do_not_block_publication(self):
+        complete = self.model.complete
+
+        async def with_empty_groups(system, payload, schema, purpose):
+            result = await complete(system, payload, schema, purpose)
+            if purpose == "overview":
+                empty = {dim: [] for dim in model.DIMENSIONS}
+                empty.update(title=None, title_support_ids=[])
+                result["output"]["works"].insert(0, empty)
+                result["output"]["works"].append(deepcopy(empty))
+            return result
+
+        with patch.object(self.model, "complete", side_effect=with_empty_groups):
+            result = await self.service.ingest(
+                self.owner, self.a, self.snapshot("A"), maintenance_scopes=("project",)
+            )
+        self.assertTrue(result["overview_published"])
+        entries = self.store.overview(self.owner, self.a, 1)
+        self.assertTrue(entries)
+        self.assertTrue(all(item["text"].strip() for item in entries))
+
+    def test_empty_groups_are_absent_from_candidates_and_references(self):
+        empty = {dim: [] for dim in model.DIMENSIONS}
+        empty.update(title="Unused task", title_support_ids=["unused"])
+        document = {"store_revision": "1", "works": [empty]}
+        self.assertFalse(overview.has_content(document))
+        self.assertEqual(overview.reference_order(document), [])
+        self.assertEqual(overview.candidate_payload(document), {"candidate_works": []})
+        dimensions = {"unused": "research_focus"}
+        texts = {"unused": "An unselected topic."}
+        self.assertEqual(overview.combine([document], 1, dimensions, texts)["works"], [])
+
+    def test_nonempty_group_still_requires_task_evidence(self):
+        work = {dim: [] for dim in model.DIMENSIONS}
+        work.update(title="A task", title_support_ids=[])
+        work["research_focus"] = [
+            {"primary_record_id": "r1", "support_record_ids": [], "summary": "A topic."}
+        ]
+        with self.assertRaisesRegex(ValueError, "named_title_sources_required"):
+            overview.validate(
+                {"store_revision": "1", "works": [work]},
+                1,
+                {"r1": "research_focus"},
+                {"r1": "A topic."},
+            )
 
     def snapshot(self, project):
         return {
