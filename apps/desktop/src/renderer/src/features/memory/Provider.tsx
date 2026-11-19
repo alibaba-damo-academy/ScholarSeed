@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
+import { useAccountAccess } from '../../components/business/access'
+
 import { MemoryContext, type MemoryGroup, type MemoryScope } from './context'
 import {
   clearMemoryLibrary,
@@ -9,7 +11,13 @@ import {
   synchronizeMemoryChanges,
 } from './memories'
 
-import { configure, installPerception, memoryRequest, refreshEnabled } from './api'
+import {
+  configure,
+  installPerception,
+  memoryRequest,
+  refreshEnabled,
+  setPerceptionAccess,
+} from './api'
 import { mergeMemoryGroups, perceptionGroups, type PerceptionLibraries } from './files'
 
 interface Libraries {
@@ -26,6 +34,7 @@ export function MemoryProvider({
   ready: boolean
   children: ReactNode
 }): React.JSX.Element {
+  const { authenticated, identity } = useAccountAccess(ready)
   const [data, setData] = useState<Libraries>({
     enabled: { global: true, project: true },
     groups: [],
@@ -41,7 +50,19 @@ export function MemoryProvider({
   const refresh = useCallback(() => setRevision((value) => value + 1), [])
 
   useEffect(() => {
-    if (!ready) return
+    generation.current += 1
+    setLoaded(false)
+    setError(false)
+    setPerceptionAccess(ready && authenticated)
+    if (!ready || !authenticated) {
+      setData({
+        enabled: { global: true, project: true },
+        groups: [],
+        perception: [],
+        captureEnabled: false,
+      })
+      return
+    }
     installPerception()
     void refreshEnabled()
     let current = true
@@ -83,7 +104,7 @@ export function MemoryProvider({
       controller.abort()
       clearTimeout(timer)
     }
-  }, [ready, revision])
+  }, [ready, authenticated, identity, revision])
 
   useEffect(() => {
     const changed = (): void => {
@@ -94,7 +115,7 @@ export function MemoryProvider({
   }, [refresh])
 
   const perform = async (operation: () => Promise<unknown>): Promise<void> => {
-    if (pending.current) return
+    if (!authenticated || pending.current) return
     pending.current = true
     generation.current += 1
     setBusy(true)
@@ -114,9 +135,10 @@ export function MemoryProvider({
   return (
     <MemoryContext.Provider
       value={{
-        enabled: data.enabled,
-        groups: mergeMemoryGroups(data.groups, data.perception),
-        captureEnabled: data.captureEnabled,
+        authenticated,
+        enabled: authenticated ? data.enabled : { global: false, project: false },
+        groups: authenticated ? mergeMemoryGroups(data.groups, data.perception) : [],
+        captureEnabled: authenticated && data.captureEnabled,
         setCaptureEnabled: (enabled) => perform(() => configure(enabled)),
         busy: busy || !ready || !loaded,
         error,

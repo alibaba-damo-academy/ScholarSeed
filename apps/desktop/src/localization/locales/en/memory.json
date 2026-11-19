@@ -45,5 +45,8 @@
   "capture": "Perception capture",
   "captureDescription": "Record document edits and reading interactions locally. Turning this off stops new observations and keeps existing memories.",
   "syncFailed": "Memory could not be refreshed or saved. Existing data is kept; reopen this page to retry.",
-  "fileUnreadable": "The file is temporarily unreadable."
+  "fileUnreadable": "The file is temporarily unreadable.",
+  "loginRequired": "Sign in to use memory",
+  "modelDescription": "Memory extraction, organization, and reflection use ScholarSeed’s Qwen 3.8 Max with medium reasoning effort.",
+  "loginHint": "Sign in from the account menu. Your existing memories and saved settings are preserved."
 }

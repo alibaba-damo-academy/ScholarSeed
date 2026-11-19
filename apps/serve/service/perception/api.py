@@ -9,7 +9,7 @@ import time
 from collections.abc import Callable
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from service.identity.utils import request_owner_id, request_user_id
@@ -105,7 +105,10 @@ def register_memory_routes(
     resolve: Callable[[str, str, str], str],
     activities: Activities,
     validate_project: Callable[[str, str], None] | None = None,
+    login_required=None,
 ) -> None:
+    router = APIRouter(dependencies=[Depends(login_required)] if login_required else [])
+
     def delivery_scope(owner: str) -> str:
         return hashlib.sha256(f"{service.store.database}:{owner}".encode()).hexdigest()
 
@@ -126,17 +129,17 @@ def register_memory_routes(
             else service
         )
 
-    @app.get(f"{ROUTE}/groups")
+    @router.get(f"{ROUTE}/groups")
     def groups(request: Request):
         return service.groups(request_owner_id(request))
 
-    @app.put(f"{ROUTE}/modes")
+    @router.put(f"{ROUTE}/modes")
     def modes(request: Request, body: ModeRequest):
         owner = request_owner_id(request)
         service.configure_mode(owner, body.scope, body.enabled)
         return service.groups(owner)
 
-    @app.post(f"{ROUTE}/groups/{{group_id}}/clear")
+    @router.post(f"{ROUTE}/groups/{{group_id}}/clear")
     def clear_group(request: Request, group_id: str):
         owner = request_owner_id(request)
         if group_id != "global":
@@ -160,23 +163,23 @@ def register_memory_routes(
             project = requested
         return owner, project, [(body.kind, body.object_id)]
 
-    @app.get(f"{ROUTE}/settings")
+    @router.get(f"{ROUTE}/settings")
     def settings(request: Request):
         owner = request_owner_id(request)
         scope = delivery_scope(owner)
         return {"enabled": service.store.enabled(owner), "delivery_scope": scope}
 
-    @app.put(f"{ROUTE}/settings")
+    @router.put(f"{ROUTE}/settings")
     def configure(request: Request, body: SettingsRequest):
         service.store.configure(request_owner_id(request), body.enabled)
         return {"enabled": body.enabled}
 
-    @app.post(f"{ROUTE}/status")
+    @router.post(f"{ROUTE}/status")
     def status(request: Request, body: ObjectRequest):
         owner, project, objects = target(request, body)
         return service.status(owner, project, objects)
 
-    @app.get(f"{ROUTE}/observations")
+    @router.get(f"{ROUTE}/observations")
     def observations(
         request: Request,
         before_id: int = Query(default=0, ge=0),
@@ -191,7 +194,7 @@ def register_memory_routes(
             owner, before_id=before_id, limit=limit, project_id=project_id, query=q
         )
 
-    @app.get(f"{ROUTE}/memories")
+    @router.get(f"{ROUTE}/memories")
     def records(
         request: Request,
         before_id: int = Query(default=0, ge=0),
@@ -218,7 +221,7 @@ def register_memory_routes(
         page["records"] = visible
         return page
 
-    @app.get(f"{ROUTE}/memories/{{memory_id}}")
+    @router.get(f"{ROUTE}/memories/{{memory_id}}")
     def memory(request: Request, memory_id: int, project_id: str = ""):
         owner = request_owner_id(request)
         if memory_id < 1 or memory_id > MAX_RECORD_ID:
@@ -244,7 +247,7 @@ def register_memory_routes(
         row["title"] = row["source"]["title"]
         return row
 
-    @app.get(f"{ROUTE}/memories/{{memory_id}}/evidence")
+    @router.get(f"{ROUTE}/memories/{{memory_id}}/evidence")
     def evidence(request: Request, memory_id: int, project_id: str = ""):
         record = memory(request, memory_id, project_id)
         owner = request_owner_id(request)
@@ -261,7 +264,7 @@ def register_memory_routes(
             "source": record["source"],
         }
 
-    @app.post(f"{ROUTE}/files")
+    @router.post(f"{ROUTE}/files")
     async def publish_files(request: Request, body: FilesRequest):
         owner = request_owner_id(request)
         project = scope(owner, body.project_id)
@@ -274,7 +277,7 @@ def register_memory_routes(
             LOGGER.warning("memory_files_failed type=%s", type(error).__name__)
             raise HTTPException(503, "memory_files_failed") from error
 
-    @app.post(f"{ROUTE}/summary")
+    @router.post(f"{ROUTE}/summary")
     async def summary(request: Request, body: SummaryRequest):
         owner = request_owner_id(request)
         project, objects = scope(owner, body.project_id), []
@@ -302,7 +305,7 @@ def register_memory_routes(
             "recent": service.recent(owner, project),
         }
 
-    @app.post(f"{ROUTE}/actions")
+    @router.post(f"{ROUTE}/actions")
     def actions(request: Request, body: ActionRequest):
         owner = request_owner_id(request)
         project = scope(owner, body.project_id)
@@ -346,7 +349,7 @@ def register_memory_routes(
             raise HTTPException(503, "perception_capture_failed")
         return {"ok": True}
 
-    @app.post(f"{ROUTE}/reading")
+    @router.post(f"{ROUTE}/reading")
     def reading(request: Request, body: ReadingRequest):
         owner, project, _objects = target(request, body)
         if body.delivery_scope is not None and body.delivery_scope != delivery_scope(owner):
@@ -377,7 +380,7 @@ def register_memory_routes(
                 raise HTTPException(503, "perception_capture_failed")
         return {"ok": True}
 
-    @app.post(f"{ROUTE}/visits")
+    @router.post(f"{ROUTE}/visits")
     def visits(request: Request, body: VisitRequest):
         owner, project, _objects = target(request, body)
         if body.delivery_scope is not None and body.delivery_scope != delivery_scope(owner):
@@ -412,7 +415,7 @@ def register_memory_routes(
             raise HTTPException(503, "perception_capture_failed")
         return {"ok": True}
 
-    @app.post(f"{ROUTE}/consolidate")
+    @router.post(f"{ROUTE}/consolidate")
     async def consolidate(request: Request, body: ObjectRequest):
         owner, project, objects = target(request, body)
         with activities.enter(ActivityDomain.MODEL):
@@ -420,13 +423,15 @@ def register_memory_routes(
                 owner, user_id=request_user_id(request), project_id=project, objects=objects
             )
 
-    @app.post(f"{ROUTE}/rebuild")
+    @router.post(f"{ROUTE}/rebuild")
     async def rebuild(request: Request):
         with activities.enter(ActivityDomain.MODEL):
             return await service.rebuild(
                 request_owner_id(request), user_id=request_user_id(request), resolve=resolve
             )
 
-    @app.post(f"{ROUTE}/cleanup")
+    @router.post(f"{ROUTE}/cleanup")
     def cleanup(request: Request):
         return service.store.cleanup(request_owner_id(request))
+
+    app.include_router(router)

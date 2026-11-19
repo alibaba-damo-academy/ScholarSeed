@@ -58,6 +58,10 @@ class MemoryReflection:
                     self.memory.release(row["session_id"])
                     self.versions.unregister(row["session_id"])
                     continue
+            if not self.memory.access_allowed(row["session_id"]):
+                if due:
+                    self.versions.defer(row["session_id"], day)
+                continue
             rows.append(row)
         for row in rows:
             if not due and not row["pending_release"] and not row["pending_reflection"]:

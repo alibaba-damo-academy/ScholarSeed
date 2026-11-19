@@ -94,6 +94,7 @@ export function PreviewMemoryProvider({
   return (
     <MemoryContext.Provider
       value={{
+        authenticated: true,
         enabled,
         groups,
         setEnabled: (scope, value) => setEnabled((current) => ({ ...current, [scope]: value })),

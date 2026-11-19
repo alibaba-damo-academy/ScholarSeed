@@ -254,6 +254,7 @@ SUITES = [
     "contract_csv",
     "contract_memory_scope_generation",
     "contract_memory_versions",
+    "contract_memory_access",
     "contract_builtin_projects",
     "contract_model_profiles",
     "contract_model_capabilities",

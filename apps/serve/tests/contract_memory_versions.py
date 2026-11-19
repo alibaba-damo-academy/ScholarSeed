@@ -69,6 +69,40 @@ class DocumentLifecycleTest(unittest.IsolatedAsyncioTestCase):
         self.owner = self.fixture.owner
         await self.service.ingest(self.owner, self.fixture.a, self.fixture.snapshot("A"))
 
+    async def test_logged_out_reflection_waits_for_login_and_preserves_pins(self):
+        authenticated = True
+        memory = SessionMemory(
+            self.service,
+            self.fixture.bindings,
+            lambda *_: "A",
+            settings=lambda: {"global": True, "project": True},
+            access_allowed=lambda _: authenticated,
+        )
+        memory.bind("account-session", self.owner, None)
+        memory.refresh("account-session")
+        pins = memory.versions.pins("account-session")
+        submissions = []
+        sessions = SimpleNamespace(
+            is_running=lambda *_: False, history=lambda _: {}, queued=lambda _: ({}, None)
+        )
+        jobs = SessionMemoryJobs(self.service, self.fixture.bindings, Activities())
+        reflection = MemoryReflection(
+            SimpleNamespace(generate=lambda *args, **kwargs: submissions.append(args)),
+            jobs,
+            memory,
+            sessions,
+        )
+        authenticated = False
+        await reflection.tick(datetime(2026, 11, 18, 2, 0))
+        self.assertFalse(submissions)
+        self.assertEqual(memory.versions.pins("account-session"), pins)
+        self.assertTrue(memory.versions.pending("account-session"))
+        authenticated = True
+        await reflection.tick(datetime(2026, 11, 18, 2, 1))
+        self.assertEqual(len(submissions), 1)
+        self.assertFalse(memory.versions.pins("account-session"))
+        await jobs.aclose()
+
     async def test_shared_projection_updates_are_not_user_edits_and_pins_are_stable(self):
         docs = self.service.documents
         namespace = self.fixture.a

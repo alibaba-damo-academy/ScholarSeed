@@ -2,6 +2,7 @@ import React from 'react'
 import { FileText, FolderOpen, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  EmptyState,
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -37,6 +38,16 @@ export function MemorySettings(): React.JSX.Element | null {
   const [opening, setOpening] = React.useState(false)
   const [selectedPath, setSelectedPath] = React.useState<string | null>(null)
   if (!memory) return null
+  if (memory.authenticated === false)
+    return (
+      <SettingsPage title={t('title')} description={t('modelDescription')}>
+        <EmptyState
+          data-testid="memory-login-required"
+          title={t('loginRequired')}
+          description={t('loginHint')}
+        />
+      </SettingsPage>
+    )
   const title = (group: MemoryGroup): string =>
     group.scope === 'global' ? t('global') : group.name
   const clearGroup = memory.groups.find((group) => group.id === clearId)
@@ -218,7 +229,11 @@ export function MemorySettings(): React.JSX.Element | null {
       </SettingsPage>
     )
   return (
-    <SettingsPage title={t('title')} description={t('description')} data-testid="memory-settings">
+    <SettingsPage
+      title={t('title')}
+      description={`${t('description')} ${t('modelDescription')}`}
+      data-testid="memory-settings"
+    >
       {errorNotice}
       {memory.error && (
         <p role="alert">

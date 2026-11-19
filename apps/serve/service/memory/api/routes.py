@@ -201,6 +201,7 @@ def register_memory_routes(
     settings=None,
     projects=None,
     bind_sync=None,
+    login_required=None,
 ) -> SessionMemoryJobs:
     service.store.recover_interrupted()
     bindings.recover()
@@ -211,7 +212,10 @@ def register_memory_routes(
     libraries = LibraryAdministration(
         service.store.path, document_directory=service.store.document_directory
     )
-    router = APIRouter(prefix=MEMORY_API_PREFIX)
+    router = APIRouter(
+        prefix=MEMORY_API_PREFIX,
+        dependencies=[Depends(login_required)] if login_required else [],
+    )
     admission = Depends(execution_admission(activities, ActivityDomain.IMPORT))
 
     def owned(session_id: str, request: Request) -> tuple[str, SessionPrincipal]:

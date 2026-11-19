@@ -60,6 +60,8 @@ test('memory settings use saved switches, real documents and scoped confirmation
     source: 'source',
     updatedAt: '2026-11-17T00:00:00Z',
   }
+  let authenticated = false
+  let memoryReads = 0
   let unreadable = false
   const files = [
     {
@@ -85,6 +87,9 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await page.route(origin + '/**', async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
+    if (path === '/api/auth/me') return route.fulfill({ json: { auth: authenticated } })
+    if (path.startsWith('/api/serve/memory/') || path.startsWith('/api/serve/perception/'))
+      memoryReads++
     if (path === '/')
       return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' })
     if (request.method() !== 'GET') writes.push(request.method() + ' ' + path)
@@ -163,6 +168,10 @@ test('memory settings use saved switches, real documents and scoped confirmation
   })
   await page.goto(origin)
   await page.addScriptTag({ path: bundle })
+  await expect(page.getByTestId('memory-login-required')).toBeVisible()
+  assert.equal(memoryReads, 0)
+  authenticated = true
+  await page.evaluate(() => window.dispatchEvent(new Event('scholarseed:auth-restored')))
   const global = page.getByTestId('memory-global-switch')
   await expect(global).toBeChecked()
   await expect(global).toBeEnabled()
@@ -216,6 +225,11 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await page.getByTestId('memory-file-background.md').click()
   await expect(page.getByTestId('memory-document-content')).toContainText('Manual text')
   await expect(page.getByTestId('memory-document-content')).not.toContainText('Observed reading')
+  authenticated = false
+  await page.evaluate(() => window.dispatchEvent(new Event('scholarseed:auth-required')))
+  await expect(page.getByTestId('memory-login-required')).toBeVisible()
+  await expect(page.getByTestId('memory-document-content')).toHaveCount(0)
+  await expect(page.getByTestId('session-memory')).toHaveCount(0)
   assert.deepEqual(writes, [
     'PUT /api/serve/memory/settings',
     'PUT /api/serve/perception/modes',
