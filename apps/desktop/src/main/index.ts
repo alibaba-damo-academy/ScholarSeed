@@ -156,6 +156,8 @@ import {
 } from '../menu'
 import { createMenuOwner, MenuActionRegistry, type MenuOwner } from './menuhost'
 import { registerBrowserIpc } from './browseripc'
+import { WorkbenchToolHost } from './workbenchtools'
+import { WORKBENCH_TOOL_CHANNEL } from '../workbenchtools'
 import { createPortalHost, createPortalGroup } from './portal'
 import { raiseNativeLayers } from './layers'
 import { SETTINGS_PORTAL } from '../settings'
@@ -717,6 +719,15 @@ function isMainWindowSender(
   if (!win || sender !== win.webContents) return false
   return senderFrame === undefined || senderFrame === win.webContents.mainFrame
 }
+
+const workbenchToolHost = new WorkbenchToolHost(
+  ({ contents, frame, generation }) =>
+    !appQuitting &&
+    generation === mainRendererNavigationEpoch &&
+    isMainWindowSender(contents, frame) &&
+    URL.canParse(frame.url) &&
+    new URL(frame.url).origin === mainRendererOrigin
+)
 
 function logWindowLifecycle(line: string): void {
   windowLifecycleLog ??= new AsyncFileLog(
@@ -2102,6 +2113,23 @@ async function startManagedBackend(
       }))
     },
     browserListAuthority: () => browserPolicy?.agentUseRevision() ?? null,
+    workbenchToolAction: async (turn, operation, requestId) => {
+      const result = await workbenchToolHost.invoke(turn, operation, requestId)
+      logWindowLifecycle(
+        `[workbench-tool] ${JSON.stringify({
+          requestId,
+          sessionId: turn.sessionId,
+          productTurnId: turn.productTurnId,
+          operation: operation.operation,
+          ...(operation.operation === 'invoke_tool'
+            ? { name: operation.name }
+            : { capability: operation.capability }),
+          status: result.status,
+          ...(typeof result.error === 'string' ? { error: result.error } : {}),
+        })}`
+      )
+      return result
+    },
     browserSearchAction: (input) => {
       const host = browserHost
       const backendOwner = backend
@@ -3028,6 +3056,23 @@ function deliverDesktopCallback(url: string): void {
 function registerIpcHandlers(developerToolsEnabled: boolean): void {
   if (ipcHandlersRegistered) return
   ipcHandlersRegistered = true
+  ipcMain.handle(WORKBENCH_TOOL_CHANNEL.bind, (event, turn) =>
+    event.senderFrame
+      ? workbenchToolHost.bind(turn, {
+          contents: event.sender,
+          frame: event.senderFrame,
+          generation: mainRendererNavigationEpoch,
+        })
+      : false
+  )
+  ipcMain.on(WORKBENCH_TOOL_CHANNEL.reply, (event, id, reply) => {
+    if (event.senderFrame)
+      workbenchToolHost.reply(id, reply, {
+        contents: event.sender,
+        frame: event.senderFrame,
+        generation: mainRendererNavigationEpoch,
+      })
+  })
   const pluginRevisions = new Map<string, number>()
   const plugins = createPluginHost()
   const feedbackConfig = resolveProductConfig(pushLog)

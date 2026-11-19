@@ -5,6 +5,12 @@ import { agentFailureCode, OBSERVATION_READ_REQUIRED } from './agent.ts'
 import type { BrowserNavigateProof, BrowserReadProof } from './grant.ts'
 import type { BrowserHistoryPage } from '../browser.ts'
 import type { HistoryAgentProof } from './history.ts'
+import {
+  isWorkbenchCapability,
+  type WorkbenchOperation,
+  type WorkbenchToolResult,
+  type WorkbenchTurn,
+} from '../workbenchtools.ts'
 
 const FAILURE_CODES = {
   browserUnavailable: 'browser_unavailable',
@@ -25,6 +31,7 @@ const FAILURE_CODES = {
 
 const HOST = '127.0.0.1'
 const ROUTE = '/agent/browser'
+const WORKBENCH_ROUTE = '/agent/workbench'
 const OPEN_ACTION = 'open'
 const CLOSE_ACTION = 'close'
 const KEY_HEADER = 'x-scholarseed-agent-key'
@@ -250,7 +257,7 @@ function respond(response: ServerResponse, status: number, payload: unknown): vo
     .end(body)
 }
 
-function validId(value: unknown): boolean {
+function validId(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= MAX_ID_CHARS
 }
 
@@ -303,7 +310,16 @@ export async function createAgentTransport(
   {
     advancedEnabled = true,
     navigationEnabled = false,
-  }: { advancedEnabled?: boolean; navigationEnabled?: boolean } = {}
+    workbench,
+  }: {
+    advancedEnabled?: boolean
+    navigationEnabled?: boolean
+    workbench?: (
+      turn: WorkbenchTurn,
+      operation: WorkbenchOperation,
+      requestId: string
+    ) => Promise<WorkbenchToolResult>
+  } = {}
 ): Promise<AgentTransport> {
   const key = randomBytes(32).toString('hex')
   const scopes = new Map<string, ScopeRecord>()
@@ -342,7 +358,8 @@ export async function createAgentTransport(
       respond(response, 403, { ok: false, error: FAILURE_CODES.forbidden })
       return
     }
-    if (request.method !== 'POST' || request.url !== ROUTE) {
+    const workbenchRequest = request.url === WORKBENCH_ROUTE
+    if (request.method !== 'POST' || (request.url !== ROUTE && !(workbenchRequest && workbench))) {
       respond(response, 404, { ok: false, error: FAILURE_CODES.notFound })
       return
     }
@@ -381,6 +398,58 @@ export async function createAgentTransport(
       payload = decoded as Record<string, unknown>
     } catch {
       respond(response, 400, { ok: false, error: FAILURE_CODES.invalidRequest })
+      return
+    }
+    if (workbenchRequest && workbench) {
+      const { session_id, product_turn_id, operation, capability, name, input, request_id } =
+        payload
+      let command: WorkbenchOperation
+      if (
+        operation === 'list_tools' &&
+        Object.keys(payload).length === 4 &&
+        capability === undefined
+      ) {
+        command = { operation }
+      } else if (
+        operation === 'list_tools' &&
+        Object.keys(payload).length === 5 &&
+        isWorkbenchCapability(capability)
+      ) {
+        command = { operation, capability }
+      } else if (
+        operation === 'invoke_tool' &&
+        Object.keys(payload).length === 6 &&
+        validId(name) &&
+        input &&
+        typeof input === 'object' &&
+        !Array.isArray(input)
+      ) {
+        command = { operation, name, input: input as Record<string, unknown> }
+      } else {
+        respond(response, 400, { ok: false, error: FAILURE_CODES.invalidRequest })
+        return
+      }
+      if (!validId(session_id) || !validId(product_turn_id) || !validId(request_id)) {
+        respond(response, 400, { ok: false, error: FAILURE_CODES.invalidRequest })
+        return
+      }
+      if (activeRequests >= MAX_ACTIVE_REQUESTS) {
+        respond(response, 503, { ok: false, error: FAILURE_CODES.requestCapacityExhausted })
+        return
+      }
+      activeRequests++
+      try {
+        const result = await workbench(
+          { sessionId: session_id, productTurnId: product_turn_id },
+          command,
+          request_id
+        )
+        respond(response, 200, result)
+      } catch {
+        respond(response, 503, { status: 'failed', error: 'tool_unavailable' })
+      } finally {
+        activeRequests--
+      }
       return
     }
     const action = payload.action

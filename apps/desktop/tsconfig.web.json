@@ -81,6 +81,7 @@
     "src/translation.ts",
     "src/updates.ts",
     "src/window.ts",
+    "src/workbenchtools.ts",
     "src/tray.ts",
     "src/locale.ts",
     "src/localization/**/*",
