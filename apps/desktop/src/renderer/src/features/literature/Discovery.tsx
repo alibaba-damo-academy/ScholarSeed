@@ -169,6 +169,13 @@ export function Discovery(): React.JSX.Element {
     catalogue.reload()
     return id
   }
+  const ensureFulltext = async (id: string): Promise<void> => {
+    const existing = await getLiterature(id)
+    const detail = isAttachmentAvailable(existing.primary_attachment)
+      ? existing
+      : await literatureTasks.run(id, 'fulltext', () => fetchArxivFulltext(id))
+    if (!isAttachmentAvailable(detail.primary_attachment)) throw new Error('fulltext_unavailable')
+  }
   const acquireFulltext = async (item: CuratedPaper): Promise<void> => {
     if (continuePending.current) return
     continuePending.current = true
@@ -176,11 +183,7 @@ export function Discovery(): React.JSX.Element {
     setFulltextError(null)
     try {
       const id = await ensureReadingRecord(item)
-      const existing = await getLiterature(id)
-      const detail = isAttachmentAvailable(existing.primary_attachment)
-        ? existing
-        : await literatureTasks.run(id, 'fulltext', () => fetchArxivFulltext(id))
-      if (!isAttachmentAvailable(detail.primary_attachment)) throw new Error('fulltext_unavailable')
+      await ensureFulltext(id)
       setFulltextReady((current) => [...new Set([...current, item.id])])
       catalogue.reload()
     } catch (error) {
@@ -202,8 +205,12 @@ export function Discovery(): React.JSX.Element {
     continuePending.current = true
     setContinuing(true)
     setContinueError(null)
+    setFulltextError(null)
     try {
       const id = await ensureReadingRecord(item)
+      await ensureFulltext(id)
+      setFulltextReady((current) => [...new Set([...current, item.id])])
+      catalogue.reload()
       if (catalogue.getSnapshot().discovery.paperId !== item.id) return
       if (!(await act.openLiteratureItem(id, '', { assistantOpen: false, detailView: 'reading' })))
         throw new Error('reading_open_failed')
