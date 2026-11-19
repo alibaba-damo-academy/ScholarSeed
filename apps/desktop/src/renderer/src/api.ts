@@ -12,6 +12,7 @@ import {
   REQUEST_ABORT_ERROR_NAME,
 } from '../../requests.ts'
 import { sessionTitleFallback } from './session.ts'
+import { bindWorkbenchTurn, type WorkbenchTurnBinding } from './workbench-turn.ts'
 import { ATTENTION_PATH } from '../../attention.ts'
 import { modelSelectionBlocked, modelSelectionGuard } from './modelselection.ts'
 import { FEEDBACK_LIMITS, type FeedbackSubmissionResult } from '../../feedback.ts'
@@ -1499,6 +1500,7 @@ export type ProductTaskType =
 
 export interface TurnContextAdmission {
   clientUserMessageId: string
+  workbenchBinding?: WorkbenchTurnBinding
   continueTurnId?: string
   assistantContextRevision?: number
   taskType?: ProductTaskType
@@ -1528,6 +1530,11 @@ export async function postTurn(
       submissionOutcome: 'rejected',
     }
   try {
+    if (admission?.clientUserMessageId)
+      await bindWorkbenchTurn(
+        { sessionId: sid, productTurnId: admission.clientUserMessageId },
+        admission.workbenchBinding
+      )
     const r = await apiFetch(`/api/serve/sessions/${sid}/turns`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

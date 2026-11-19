@@ -100,6 +100,7 @@ export interface DesktopSessionOptions {
   preserveNavigation?: boolean
   preserveRuntime?: boolean
   nativeWindowLifecycle?: boolean
+  webmcp?: boolean
   homeFromPointer?: boolean
   workbenchTimeoutMs?: number
   /** Functional acceptance records by default; timing runs can omit tracing overhead. */
@@ -145,7 +146,7 @@ export class DesktopSession {
     const appRoot = this.options.browserEnabled === undefined ? DESKTOP_ROOT
       : createProductAppRoot(this.runtime.artifacts, DESKTOP_ROOT, this.options.browserEnabled, this.options.browserAdvancedSettings)
     this.app = await electron.launch({
-      args: ['.', ...(this.options.nativeWindowLifecycle ? [] : ['--drive', this.runtime.drive]), `--user-data-dir=${this.runtime.userData}`],
+      args: ['.', ...(this.options.nativeWindowLifecycle ? [] : ['--drive', this.runtime.drive]), ...(this.options.webmcp ? ['--enable-blink-features=WebMCP'] : []), `--user-data-dir=${this.runtime.userData}`],
       cwd: appRoot,
       env: Object.fromEntries(Object.entries({
         ...process.env,

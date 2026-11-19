@@ -295,7 +295,7 @@ import {
 } from '../ui'
 
 const examplesPageClassName =
-  'box-border grid h-screen min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--vds-bg-page)] p-[var(--vds-space-6)] font-[var(--vds-font-main)] text-[var(--vds-text-primary)] max-[860px]:p-[var(--vds-space-4)] [&_*]:scroll-mt-[var(--vds-space-6)]'
+  'box-border grid h-screen min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--vds-bg-gray-default)] p-[var(--vds-space-6)] font-[var(--vds-font-main)] text-[var(--vds-text-primary)] max-[860px]:p-[var(--vds-space-4)] [&_*]:scroll-mt-[var(--vds-space-6)]'
 
 const refreshIcon = '↻'
 
@@ -1203,7 +1203,7 @@ function AccountPanelExample(): React.JSX.Element {
 function ChromeExample(): React.JSX.Element {
   return (
     <div className="grid min-w-0 gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]">
-      <div className="mt-[var(--vds-space-6)] flex min-h-[480px] w-[260px] min-w-0 flex-col justify-end rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)]">
+      <div className="mt-[var(--vds-space-6)] flex min-h-[480px] w-[260px] min-w-0 flex-col justify-end rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-default)]">
         <Chrome />
       </div>
     </div>
@@ -1321,13 +1321,13 @@ function ComposerPreviewSeed(): React.JSX.Element {
     })
   }, [i18n.language, set, t])
 
-  return <Composer />
+  return <Composer surface="assistant" />
 }
 
 function ComposerExample(): React.JSX.Element {
   return (
     <div className="grid min-w-0 gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]">
-      <div className="flex min-h-[520px] min-w-0 flex-col justify-end rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--paper)]">
+      <div className="flex min-h-[520px] min-w-0 flex-col justify-end rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-default)]">
         <StoreProvider assistantSources={[]}>
           <ComposerPreviewSeed />
         </StoreProvider>
@@ -1936,7 +1936,7 @@ function BusinessPreviewFrame({
 }): React.JSX.Element {
   return (
     <div
-      className={`relative min-h-[360px] min-w-0 overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--paper)] [&_.auth-legal-scrim]:absolute [&_.feedback-scrim]:absolute [&_.project-form-dialog]:absolute [&_.project-form-scrim]:absolute ${className}`}
+      className={`relative min-h-[360px] min-w-0 overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-default)] [&_.auth-legal-scrim]:absolute [&_.feedback-scrim]:absolute [&_.project-form-dialog]:absolute [&_.project-form-scrim]:absolute ${className}`}
     >
       <StoreProvider assistantSources={[]}>
         <BusinessPreviewSeed
@@ -2512,7 +2512,7 @@ function ConversationMaterialExample({
                   <Stream />
                 </div>
                 <ConversationControls>
-                  <Composer />
+                  <Composer surface="assistant" />
                 </ConversationControls>
               </div>
             ) : material === 'plan' ? (
@@ -2896,7 +2896,9 @@ export function ComponentsPage({
       label: t('chart.revenue'),
     },
   }
-  const [activeExample, setActiveExample] = useState<string>('conversation-messages')
+  const [activeExample, setActiveExample] = useState<string>(
+    externalNavigation?.initialExample ?? 'conversation-messages'
+  )
   const rememberedExamples = useRef<Record<string, string>>({})
   const category = externalNavigation?.category
   const initialExample = externalNavigation?.initialExample
@@ -2975,7 +2977,7 @@ export function ComponentsPage({
     const examples: Record<string, ReactNode> = {
       'account-panel': <AccountPanelExample />,
       chrome: <ChromeExample />,
-      composer: <Composer />,
+      composer: <Composer surface="assistant" />,
       feedback: <Feedback phone="" sessionId="business-preview" onClose={() => undefined} />,
       'file-context-menu': <FileContextMenuExample />,
       'model-menu': <ModelMenu />,
@@ -3041,47 +3043,53 @@ export function ComponentsPage({
 
   return (
     <main className={examplesPageClassName}>
-      <header className="mb-[var(--vds-space-6)] flex flex-wrap items-center justify-between gap-[var(--vds-space-4)]">
-        <div className="grid gap-[var(--vds-space-2)]">
-          <h1 className="m-0 text-[length:var(--vds-font-headline)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-headline)]">
-            {externalNavigation?.heading ?? t('title')}
-          </h1>
-          <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
-            {externalNavigation?.title ?? t('subtitle')}
-          </p>
-          {!externalNavigation && (
-            <ToggleGroup
-              aria-label={t('language')}
-              allowEmpty={false}
-              type="single"
-              value={state.lang}
-              onValueChange={(value) => {
-                if (value === 'zh' || value === 'en') act.setLang(value)
-              }}
-            >
-              <ToggleGroupItem value="zh">{t('chinese')}</ToggleGroupItem>
-              <ToggleGroupItem value="en">{t('english')}</ToggleGroupItem>
-            </ToggleGroup>
-          )}
+      {externalNavigation?.renderToolbar ? (
+        <div className="mb-[var(--vds-space-5)]">
+          {externalNavigation.renderToolbar(activeExample, selectExample)}
         </div>
-        {!externalNavigation && (
-          <div className="grid w-full gap-[var(--vds-space-2)] sm:w-40">
-            <Label htmlFor="theme-preview-mode">{t('theme.preview')}</Label>
-            <Select
-              value={themePreview}
-              onValueChange={(value) => setThemePreview(value === 'dark' ? 'dark' : 'light')}
-            >
-              <SelectTrigger id="theme-preview-mode">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="light">{t('theme.light')}</SelectItem>
-                <SelectItem value="dark">{t('theme.dark')}</SelectItem>
-              </SelectContent>
-            </Select>
+      ) : (
+        <header className="mb-[var(--vds-space-6)] flex flex-wrap items-center justify-between gap-[var(--vds-space-4)]">
+          <div className="grid gap-[var(--vds-space-2)]">
+            <h1 className="m-0 text-[length:var(--vds-font-headline)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-headline)]">
+              {externalNavigation?.heading ?? t('title')}
+            </h1>
+            <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
+              {externalNavigation?.title ?? t('subtitle')}
+            </p>
+            {!externalNavigation && (
+              <ToggleGroup
+                aria-label={t('language')}
+                allowEmpty={false}
+                type="single"
+                value={state.lang}
+                onValueChange={(value) => {
+                  if (value === 'zh' || value === 'en') act.setLang(value)
+                }}
+              >
+                <ToggleGroupItem value="zh">{t('chinese')}</ToggleGroupItem>
+                <ToggleGroupItem value="en">{t('english')}</ToggleGroupItem>
+              </ToggleGroup>
+            )}
           </div>
-        )}
-      </header>
+          {!externalNavigation && (
+            <div className="grid w-full gap-[var(--vds-space-2)] sm:w-40">
+              <Label htmlFor="theme-preview-mode">{t('theme.preview')}</Label>
+              <Select
+                value={themePreview}
+                onValueChange={(value) => setThemePreview(value === 'dark' ? 'dark' : 'light')}
+              >
+                <SelectTrigger id="theme-preview-mode">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="light">{t('theme.light')}</SelectItem>
+                  <SelectItem value="dark">{t('theme.dark')}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </header>
+      )}
 
       <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_minmax(0,3fr)] items-start gap-[var(--vds-space-5)]">
         <aside
@@ -3123,6 +3131,14 @@ export function ComponentsPage({
             sample={sample(activeExample)}
             code={sampleCode}
             usageLabel={externalNavigation?.usageLabel ?? t('shell.preview')}
+            reference={externalNavigation?.renderReference?.(activeExample, undefined, sampleCode)}
+            usageReference={
+              externalNavigation?.renderReference
+                ? (selected) =>
+                    externalNavigation.renderReference!(activeExample, selected, activeExampleCode)
+                : undefined
+            }
+            writeCode={externalNavigation?.writeCode}
           >
             <div
               className={
@@ -3678,7 +3694,7 @@ export function ComponentsPage({
                       <AlertDialogDescription>{t('delete.description')}</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                      <AlertDialogCancel>{t('delete.cancel')}</AlertDialogCancel>
+                      <AlertDialogCancel variant="ghost">{t('delete.cancel')}</AlertDialogCancel>
                       <AlertDialogAction>{t('delete.confirm')}</AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
@@ -4182,19 +4198,19 @@ export function ComponentsPage({
                     </TabsTrigger>
                   </TabsList>
                   <TabsContent className="mt-[var(--vds-space-4)]" value="account">
-                    <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-[var(--vds-lh-body-lv1)] [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[#64748b]">
+                    <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-[var(--vds-lh-body-lv1)] [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[var(--vds-text-secondary)]">
                       <h4>{t('disclosure.account')}</h4>
                       <p>{t('disclosure.manage')}</p>
                     </div>
                   </TabsContent>
                   <TabsContent className="mt-[var(--vds-space-4)]" value="password">
-                    <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-[var(--vds-lh-body-lv1)] [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[#64748b]">
+                    <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-[var(--vds-lh-body-lv1)] [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[var(--vds-text-secondary)]">
                       <h4>{t('disclosure.password')}</h4>
                       <p>{t('disclosure.security')}</p>
                     </div>
                   </TabsContent>
                   <TabsContent className="mt-[var(--vds-space-4)]" value="disabled">
-                    <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-[var(--vds-lh-body-lv1)] [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[#64748b]">
+                    <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-[var(--vds-lh-body-lv1)] [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[var(--vds-text-secondary)]">
                       <h4>{t('disclosure.disabledTab')}</h4>
                       <p>{t('disclosure.disabledBody')}</p>
                     </div>
@@ -4647,7 +4663,7 @@ export function ComponentsPage({
                         </DialogHeader>
                         <DialogFooter>
                           <DialogClose asChild>
-                            <Button variant="outline">{t('delete.cancel')}</Button>
+                            <Button variant="ghost">{t('delete.cancel')}</Button>
                           </DialogClose>
                           <DialogClose asChild>
                             <Button>{t('menus.confirm')}</Button>
@@ -4673,7 +4689,9 @@ export function ComponentsPage({
                           </DialogHeader>
                           <DialogFooter>
                             <DialogClose asChild>
-                              <Button variant="outline">{t('delete.cancel')}</Button>
+                              <Button variant={tone === 'danger' ? 'outline' : 'ghost'}>
+                                {t('delete.cancel')}
+                              </Button>
                             </DialogClose>
                             <DialogClose asChild>
                               <Button variant={tone === 'danger' ? 'danger' : 'primary'}>
@@ -6054,7 +6072,7 @@ export function ComponentsPage({
                   <div className="grid gap-[var(--vds-space-2)]">
                     <Label htmlFor="language1">{t('elements.language')}</Label>
                     <Select defaultValue="typescript">
-                      <SelectTrigger id="language1">
+                      <SelectTrigger id="language1" variant="toolbar">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>

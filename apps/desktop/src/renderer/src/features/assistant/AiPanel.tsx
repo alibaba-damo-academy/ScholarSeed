@@ -752,7 +752,6 @@ export function AiPanel({
           return (
             <ReferenceAttachment
               variant="text"
-              className="[&>span:last-of-type]:!text-[var(--vds-brand-bg-default)] hover:[&>span:last-of-type]:!text-[var(--vds-brand-bg-hover)]"
               icon={<MessageCircle size={12} strokeWidth={1.5} />}
               label={
                 <Button unstyled onClick={() => void act.openSession(ref.source_id)}>
@@ -1415,7 +1414,7 @@ export function AiPanel({
                         key={starter.titleKey}
                         variant="ghost"
                         size="content"
-                        className="vds-ai-task-starter !flex !min-h-[var(--vds-ai-task-starter-min-height)] !min-w-0 !flex-col !items-start !justify-center !gap-[var(--vds-ai-task-starter-content-gap)] !rounded-[var(--vds-ai-task-starter-radius)] !border !border-[var(--vds-border-default)] !bg-[var(--vds-bg-white-default)] !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !text-left !text-[var(--vds-text-primary)] !whitespace-normal hover:!bg-[var(--vds-bg-white-hover-transparent)] [&>span]:text-[length:var(--vds-font-body-lv1)] [&>span]:leading-[var(--vds-lh-body-lv1)] [&>span]:text-[var(--vds-text-tertiary)]"
+                        className="vds-ai-task-starter !flex !min-h-[var(--vds-ai-task-starter-min-height)] !min-w-0 !flex-col !items-start !justify-center !gap-[var(--vds-ai-task-starter-content-gap)] !rounded-[var(--vds-ai-task-starter-radius)] !border !border-[var(--vds-border-default)] !bg-[var(--vds-bg-white-default)] !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !text-left !text-[var(--vds-text-primary)] !whitespace-normal hover:!bg-[var(--vds-bg-white-hover)] active:!bg-[var(--vds-bg-white-active)] [&>span]:text-[length:var(--vds-font-body-lv1)] [&>span]:leading-[var(--vds-lh-body-lv1)] [&>span]:text-[var(--vds-text-tertiary)]"
                         data-testid={`ai-task-starter-${starter.taskType}`}
                         loading={taskStarterPending === starter.skillName}
                         aria-busy={taskStarterPending === starter.skillName}

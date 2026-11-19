@@ -125,6 +125,7 @@ from service.chat.persistence.catalog import (
 )
 from service.chat.persistence.events import (
     SESSION_FORK_EVENT,
+    SESSION_FORK_FAILED_TURNS_FIELD,
     SESSION_FORK_IMPORTED_KEY,
     SESSION_FORK_KEY,
     SESSION_FORK_NATIVE_FIELD,
@@ -568,6 +569,7 @@ class SessionService:
         self._queue_cancellation: Callable[[str], Awaitable[None]] | None = None
         self._settlement_resume: Callable[[LiveSession], None] | None = None
         self._deletion: Callable[[SessionCatalogRecord], None] | None = None
+        self._storage_check: Callable[[], None] | None = None
         self._task_documents: Callable[[str, str], tuple[dict, ...]] = lambda _session, _project: ()
         self._memory_binding: Callable[[str, str, object, str], None] | None = None
         self._default_project: Callable[[str], Awaitable[Path]] | None = None
@@ -594,6 +596,9 @@ class SessionService:
 
     def bind_preparation_cancellation(self, callback: Callable[[str], Awaitable[bool]]) -> None:
         self._preparation_cancellation = callback
+
+    def bind_storage_check(self, callback: Callable[[], None]) -> None:
+        self._storage_check = callback
 
     def bind_turn_confirmation(self, callback: Callable[[str, str], Awaitable[None]]) -> None:
         self._turn_confirmation = callback
@@ -1398,6 +1403,8 @@ class SessionService:
         source_id = str(requested.payload["source_session_id"])
         inherited = self._events.portable_history(session_id, through_seq=imported.product_seq)
         anchors = [{"turn_id": entry.turn_id, "item_id": entry.item_id} for entry in inherited]
+        inherited_turns = {entry.turn_id for entry in inherited if entry.role == "user"}
+        failed_turns = imported.payload.get(SESSION_FORK_FAILED_TURNS_FIELD)
         origin = {
             "source_session_id": source_id,
             "source_product_seq": requested.payload["source_product_seq"],
@@ -1419,6 +1426,10 @@ class SessionService:
                 origin["status"] = ForkOriginStatus.FORBIDDEN
             else:
                 origin.update(self._title_projection(source))
+                if failed_turns is None:
+                    failed_turns = self._events.fork_failed_turns(
+                        source_id, int(requested.payload["source_product_seq"])
+                    )
                 if source.archived:
                     origin["status"] = ForkOriginStatus.ARCHIVED
                 elif not anchors:
@@ -1438,6 +1449,9 @@ class SessionService:
                         if status == HTTP_OK:
                             origin["navigation"] = navigation
                             origin["status"] = ForkOriginStatus.AVAILABLE
+        origin[SESSION_FORK_FAILED_TURNS_FIELD] = sorted(
+            inherited_turns.intersection(failed_turns or ())
+        )
         return {"origin": origin}, HTTP_OK
 
     def navigation(
@@ -2854,6 +2868,8 @@ class SessionService:
             self._logger.exception("session_deletion_failed session_id=%s", session_id)
             return {"ok": False, "error": SESSION_DELETION_FAILED}, HTTP_INTERNAL_ERROR
         self._access.release(session_id, principal)
+        if self._storage_check is not None:
+            self._storage_check()
         return {"ok": True, "session_id": session_id}, HTTP_OK
 
     async def rename(

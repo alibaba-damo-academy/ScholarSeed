@@ -190,10 +190,13 @@ async function searchRequest<T>(path = '', init?: RequestInit): Promise<T> {
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T)
 }
 
-export async function createLiteratureSearch(query: string): Promise<LiteratureSearchTask> {
+export async function createLiteratureSearch(
+  query: string,
+  origin?: LiteratureSearchTask['origin']
+): Promise<LiteratureSearchTask> {
   const payload = await searchRequest<{ task: LiteratureSearchTask }>('', {
     method: 'POST',
-    body: JSON.stringify({ query }),
+    body: JSON.stringify({ query, origin }),
   })
   return payload.task
 }

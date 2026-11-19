@@ -22,6 +22,7 @@
 | 打开网页，包括外部浏览器请求 | [浏览器](references/scholarseed-bridge/guides/browser.zh.md) |
 | 提供可点击来源、结果或文件入口 | [链接](references/scholarseed-frontend/README.md) |
 | 使用原生产物预览或工作台 | [工作台](references/scholarseed-chat-ui/guides/workbench.zh.md) |
+| 说明文献和桌面设置的用法，或按用户的明确请求代操作 | [工作台操作](references/workbench-operations.zh.md) |
 | 展示普通图表或表格 | [展示](references/scholarseed-chat-ui/guides/conversation.zh.md) |
 | 用户选择行后继续 | [选择](references/scholarseed-chat-ui/guides/selection.zh.md) |
 | 创建或编辑任务 Canvas | [Canvas](references/scholarseed-chat-ui/guides/canvas.zh.md) |

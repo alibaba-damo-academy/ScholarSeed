@@ -27,6 +27,21 @@ interface ModalPortalContext {
 }
 const ModalContext = createContext<ModalPortalContext | null>(null)
 
+export function usePresentedModalDocument(): () => Document | undefined {
+  const host = useContext(ModalContext)
+  const current = useRef(host)
+  useLayoutEffect(() => {
+    current.current = host
+  }, [host])
+  return useCallback(() => {
+    const modal = current.current
+    if (!modal?.native) return document
+    const surface = modal.surface
+    if (!surface || surface.window.closed || surface.document.body.inert) return
+    return surface.document
+  }, [])
+}
+
 export function NativeModalProvider({
   children,
   bridge,

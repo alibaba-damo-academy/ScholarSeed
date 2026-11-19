@@ -310,7 +310,7 @@ export function MemorySettings(): React.JSX.Element | null {
             </AlertDialogHeader>
             {errorNotice}
             <AlertDialogFooter>
-              <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
+              <AlertDialogCancel variant="ghost">{t('cancel')}</AlertDialogCancel>
               <AlertDialogAction
                 variant="danger"
                 disabled={memory.busy}

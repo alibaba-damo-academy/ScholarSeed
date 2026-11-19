@@ -96,7 +96,7 @@ export function Library({ tabId }: { tabId?: string }): React.JSX.Element {
     <Tabs
       value={category}
       onValueChange={selectCategory}
-      className="!flex h-full min-h-0 flex-col !gap-0"
+      className="!flex h-full min-h-0 flex-col !gap-0 bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)]"
       data-testid="project-library-content"
     >
       <div
@@ -109,6 +109,7 @@ export function Library({ tabId }: { tabId?: string }): React.JSX.Element {
             {compactNavigation && (
               <Select value={category} onValueChange={selectCategory} size="md">
                 <SelectTrigger
+                  variant="toolbar"
                   aria-label={t('fileCategory')}
                   title={t(
                     category === 'materials'
