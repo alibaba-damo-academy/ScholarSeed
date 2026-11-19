@@ -15,7 +15,7 @@ from service.memory.domain.model import (
 
 FORMAT = EXTRACTION_FORMAT
 PROJECTION = "user-and-assistant-v3"
-CONTEXT_POLICY = "ordered-complete-conversation-v1"
+CONTEXT_POLICY = "complete-context-new-messages-v2"
 BRANCH = "whole-conversation"
 GROUPS = ("user", "assistant")
 
@@ -139,9 +139,18 @@ def source_messages(source_view):
     return messages
 
 
-def payload_for(source_view):
+def payload_for(source_view, new_message_ids=None):
     _, targets = responses.view(source_view)
-    return {"messages": source_messages(source_view), "response_targets": targets}
+    messages = source_messages(source_view)
+    return {
+        "messages": messages,
+        "response_targets": targets,
+        "new_message_ids": (
+            [message["id"] for message in messages]
+            if new_message_ids is None
+            else list(new_message_ids)
+        ),
+    }
 
 
 def schema_for(source_view):
@@ -181,6 +190,9 @@ def alias_request(request):
     forward = {identifier: "S" + str(i) for i, identifier in enumerate(ids, 1)}
     for message in wire["payload"]["messages"]:
         message["id"] = forward[message["id"]]
+    wire["payload"]["new_message_ids"] = [
+        forward[identifier] for identifier in wire["payload"]["new_message_ids"]
+    ]
     for target in wire["payload"]["response_targets"]:
         for field in ("answer_source_id", "question_source_id"):
             target[field] = forward[target[field]]
@@ -226,7 +238,8 @@ def evidence_fields(fact, sources, identifier, diagnostics):
 def project_request(branch, output, payload, schema, source_view):
     require(branch == BRANCH, "singlepass_branch")
     require(
-        payload == payload_for(source_view) and schema == schema_for(source_view),
+        payload == payload_for(source_view, payload.get("new_message_ids"))
+        and schema == schema_for(source_view),
         "singlepass_source_mismatch",
     )
     jsonschema.validate(output, schema)

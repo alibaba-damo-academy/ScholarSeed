@@ -147,7 +147,7 @@ class ConsolidatedMemoryService(MemoryService):
 
     async def extract_snapshot(self, owner, namespace, batch_id, snapshot):
         source_view = snapshot["messages"]
-        payload = attribution.payload_for(source_view)
+        payload = attribution.payload_for(source_view, snapshot.get("new_message_ids"))
         current = {message["id"] for message in source_view}
         if not any(message["role"] in ("user", "assistant") for message in source_view):
             return []

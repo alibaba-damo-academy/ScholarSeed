@@ -72,7 +72,7 @@ class SynchronizationContract(unittest.TestCase):
             ]
         )
 
-    def test_fifth_completed_turn_generates_only_new_messages(self):
+    def test_fifth_completed_turn_supplies_full_context_and_marks_new_messages(self):
         self.add_turn("failed", "failed")
         for index in range(1, 5):
             self.add_turn(index)
@@ -82,14 +82,108 @@ class SynchronizationContract(unittest.TestCase):
         self.sync.completed("s", "local")
         self.assertEqual(len(self.submitted), 1)
         self.assertEqual(len(self.submitted[0]["messages"]), 10)
+        self.assertEqual(
+            self.submitted[0]["new_message_ids"],
+            [row["id"] for row in self.submitted[0]["messages"]],
+        )
         self.sync.completed("s", "local")
         self.assertEqual(len(self.submitted), 1)
         for index in range(6, 11):
             self.add_turn(index)
             self.sync.completed("s", "local")
         self.assertEqual(len(self.submitted), 2)
-        self.assertEqual(len(self.submitted[1]["messages"]), 10)
-        self.assertNotIn("Question 1", [row["text"] for row in self.submitted[1]["messages"]])
+        snapshot = self.submitted[1]
+        self.assertEqual(len(snapshot["messages"]), 20)
+        self.assertEqual(snapshot["messages"][:10], self.submitted[0]["messages"])
+        self.assertEqual(
+            snapshot["new_message_ids"], [row["id"] for row in snapshot["messages"][10:]]
+        )
+        self.assertEqual(set(snapshot["completed_turn_ids"]), {str(i) for i in range(6, 11)})
+        self.sync.completed("s", "local")
+        self.assertEqual(len(self.submitted), 2)
+
+    def test_scope_catchup_keeps_independent_new_ids_with_shared_context(self):
+        for index in range(1, 6):
+            self.add_turn(index)
+        self.sync.completed("s", "local")
+        self.switches["project_enabled"] = True
+        self.add_turn(6)
+        self.explicit = True
+        self.sync.completed("s", "local")
+        global_input, project_input = self.submitted[-2:]
+        self.assertEqual(global_input["messages"], project_input["messages"])
+        self.assertEqual(len(global_input["messages"]), 12)
+        self.assertEqual(global_input["completed_turn_ids"], ["6"])
+        self.assertEqual(len(global_input["new_message_ids"]), 2)
+        self.assertEqual(len(project_input["new_message_ids"]), 12)
+        self.assertEqual(self.jobs[-2]["input"]["maintenance_scopes"], ("global",))
+        self.assertEqual(self.jobs[-1]["input"]["maintenance_scopes"], ("project",))
+
+    def test_incremental_ids_include_clarifications_without_changing_turn_count(self):
+        for index in range(1, 6):
+            self.add_turn(index)
+        self.sync.completed("s", "local")
+        self.add_turn(6)
+        self.rows[-1]["phase"] = "final_answer"
+        self.rows.insert(
+            -1,
+            {
+                "turn_id": "6",
+                "item_id": "a6-commentary",
+                "role": "assistant",
+                "phase": "commentary",
+                "text": "I will check the selected scope.",
+            },
+        )
+        card = {"request_id": "scope-card", "kind": "user_input"}
+        self.sync.events.activity_snapshot = lambda _: [
+            {
+                "type": "hil_requested",
+                "seq": 1,
+                "turn_id": "6",
+                "data": {
+                    **card,
+                    "questions": [
+                        {"id": "scope", "question": "Which papers?"},
+                        {
+                            "id": "literature-review-fulltext:papers",
+                            "question": "Authorize full text?",
+                        },
+                    ],
+                },
+            },
+            {
+                "type": "hil_resolved",
+                "seq": 2,
+                "turn_id": "6",
+                "data": {
+                    **card,
+                    "state": "resolved",
+                    "answers": {
+                        "scope": "Empirical papers.",
+                        "literature-review-fulltext:papers": "一键授权",
+                    },
+                },
+            },
+        ]
+        self.sync.completed("s", "local")
+        self.assertEqual(len(self.submitted), 1)
+        self.explicit = True
+        self.sync.completed("s", "local")
+        snapshot = self.submitted[-1]
+        self.assertEqual(len(snapshot["messages"]), 15)
+        self.assertEqual(snapshot["completed_turn_ids"], ["6"])
+        fresh = {m["text"] for m in snapshot["messages"] if m["id"] in snapshot["new_message_ids"]}
+        self.assertEqual(
+            fresh,
+            {
+                "Question 6",
+                "Answer 6",
+                "I will check the selected scope.",
+                "Which papers?",
+                "Empirical papers.",
+            },
+        )
 
     def test_explicit_request_runs_after_one_turn_and_disabled_scopes_do_not_write(self):
         self.add_turn(1)
