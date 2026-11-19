@@ -550,6 +550,7 @@
   --vds-assistant-source-title-line-height: 20px;
   --vds-artifact-card-height: 64px;
   --vds-schedule-page-width: 1040px;
+  --vds-schedule-editor-width: min(600px, calc(100vw - var(--vds-space-8)));
   --vds-schedule-create-menu-width: 260px;
   --vds-schedule-filter-trigger-width: 160px;
   --vds-schedule-recommendation-icon-stroke: 1.2;
