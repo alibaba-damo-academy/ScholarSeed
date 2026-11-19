@@ -8,7 +8,7 @@ const MORE_STYLE =
   'shrink-0 !h-auto !gap-[var(--vds-space-1)] !rounded-[var(--vds-radius-4)] !border-0 !bg-[var(--vds-bg-gray-default-transparent)] enabled:hover:!bg-[var(--vds-bg-gray-hover)] !px-[var(--vds-space-2)] !py-[calc(var(--vds-space-5)/4)] !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-secondary)]'
 
 const TAG_STYLE =
-  'relative !inline-grid max-w-full shrink-0 grid-cols-[minmax(0,1fr)] !border-0 !rounded-[var(--vds-radius-4)] !bg-[var(--vds-bg-gray-default-transparent)] [--vds-tag-color:var(--vds-text-secondary)] [&>span]:w-full [&:hover>span]:!w-[calc(100%-var(--vds-icon-7)-var(--vds-space-1))] [&:focus-within>span]:!w-[calc(100%-var(--vds-icon-7)-var(--vds-space-1))] [&_button]:!absolute [&_button]:right-[var(--vds-space-2)] [&_button]:top-1/2 [&_button]:-translate-y-1/2 [&_button]:!m-0 [&_button]:!text-[var(--vds-tag-color)] [&_button]:!opacity-0 [&:hover_button]:!opacity-[var(--vds-opacity-full)] [&_button:focus-visible]:!opacity-[var(--vds-opacity-full)]'
+  'relative !inline-grid !h-[var(--vds-control-height-sm)] max-w-full shrink-0 grid-cols-[minmax(0,1fr)] !border-0 !rounded-[var(--vds-radius-4)] !bg-[var(--vds-bg-gray-default-transparent)] [--vds-tag-color:var(--vds-text-secondary)] [&>span]:w-full [&:hover>span]:!w-[calc(100%-var(--vds-icon-7)-var(--vds-space-1))] [&:focus-within>span]:!w-[calc(100%-var(--vds-icon-7)-var(--vds-space-1))] [&_button]:!absolute [&_button]:right-[var(--vds-space-2)] [&_button]:top-1/2 [&_button]:-translate-y-1/2 [&_button]:!m-0 [&_button]:!text-[var(--vds-tag-color)] [&_button]:!opacity-0 [&:hover_button]:!opacity-[var(--vds-opacity-full)] [&_button:focus-visible]:!opacity-[var(--vds-opacity-full)]'
 
 export function Interests({
   items,
@@ -67,7 +67,7 @@ export function Interests({
         <IconButton
           data-add
           variant="ghost"
-          size="xs"
+          size="sm"
           label={t('discovery.feed.customInterest')}
           icon={<Plus />}
           className="shrink-0"
@@ -96,7 +96,7 @@ export function Interests({
           ))}
           <IconButton
             variant="ghost"
-            size="xs"
+            size="sm"
             label={t('discovery.feed.customInterest')}
             icon={<Plus />}
             className="!bg-[var(--vds-bg-gray-default-transparent)]"
