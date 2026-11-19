@@ -7,10 +7,11 @@ import os
 import secrets
 import uuid
 from contextlib import closing
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from scholarseed_runtime.contract import PermissionIntent
 from service.paths import SCHOLARSEED_HOME
 from service.platform.storage import canonical_root, open_private_directory
 from service.platform.vocabulary import (
@@ -23,12 +24,12 @@ from service.platform.vocabulary import (
 
 CONTEXT_UNAVAILABLE = "bridge_context_unavailable"
 CONTEXT_INVALID = "bridge_context_invalid"
-CONTEXT_FILENAME_SUFFIX = ".json"
+CONTEXT_FILENAME = "context.json"
 
 
 def read_context(path: Path) -> dict[str, Any]:
     """Read a private ordinary file without following a substituted leaf."""
-    with closing(open_private_directory(canonical_root(path.parent), ())) as directory:
+    with closing(open_private_directory(path.parent, (), search_ancestors=True)) as directory:
         with os.fdopen(directory.open_private(path.name, os.O_RDONLY), "rb") as stream:
             raw = stream.read(BRIDGE_MAX_CONTEXT_BYTES + 1)
     if len(raw) > BRIDGE_MAX_CONTEXT_BYTES:
@@ -73,9 +74,9 @@ class BridgeGrant:
         workdir: Path | None = None,
     ) -> BridgeGrant:
         token = secrets.token_urlsafe(BRIDGE_CONTEXT_TOKEN_BYTES)
-        name = uuid.uuid4().hex + CONTEXT_FILENAME_SUFFIX
+        scope = uuid.uuid4().hex
         with closing(
-            open_private_directory(canonical_root(root), (BRIDGE_CONTEXT_DIRECTORY,))
+            open_private_directory(canonical_root(root), (BRIDGE_CONTEXT_DIRECTORY, scope))
         ) as directory:
             document = {
                 "version": BRIDGE_CONTEXT_VERSION,
@@ -86,23 +87,35 @@ class BridgeGrant:
                 "workdir": str(workdir or root),
             }
             with os.fdopen(
-                directory.open_private(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL), "wb"
+                directory.open_private(CONTEXT_FILENAME, os.O_WRONLY | os.O_CREAT | os.O_EXCL), "wb"
             ) as stream:
                 stream.write(json.dumps(document).encode())
                 stream.flush()
-            path = directory.path / name
+            path = directory.path / CONTEXT_FILENAME
         return cls(key, session_id, path, token)
 
     @property
     def environment(self) -> dict[str, str]:
         return {BRIDGE_CONTEXT_ENV: str(self.path)}
 
+    def restrict(self, permission: PermissionIntent) -> PermissionIntent:
+        """Deny peer grants while exposing only this immutable execution context."""
+        root = self.path.parent.parent
+        return replace(
+            permission,
+            deny_read_roots=tuple(dict.fromkeys((*permission.deny_read_roots, root))),
+            read_only_roots=(
+                *(path for path in permission.read_only_roots if not path.is_relative_to(root)),
+                self.path.parent,
+            ),
+        )
+
     @staticmethod
-    def _snapshot(owner: Any) -> tuple[Any, ...]:
+    def _snapshot(owner: Any, *, product_turn: str | None = None) -> tuple[Any, ...]:
         return (
             getattr(owner, "user_id", ""),
             getattr(owner, "runtime_workdir", None),
-            getattr(owner, "active_product_turn_id", ""),
+            getattr(owner, "active_product_turn_id", "") if product_turn is None else product_turn,
             getattr(owner, "product_turn_generation", 0),
             getattr(owner, "interrupt_generation", 0),
             getattr(owner, "attachment_generation", 0),
@@ -116,6 +129,19 @@ class BridgeGrant:
         self.owner = owner
         self.snapshot = self._snapshot(owner)
 
+    def rebind_product_turn(self, owner: Any, previous: str, native_turn: str) -> None:
+        """Follow only a host-admitted steer within the same native execution."""
+        if (
+            self.revoked
+            or self.owner is not owner
+            or self._snapshot(owner, product_turn=previous) != self.snapshot
+            or owner.publication_turn_id != native_turn
+            or (self.native_turn and self.native_turn != native_turn)
+        ):
+            raise ValueError(CONTEXT_INVALID)
+        self.native_turn = native_turn
+        self.snapshot = self._snapshot(owner)
+
     def authenticates(self, owner: Any, token: str) -> bool:
         turn = owner.publication_turn_id
         if (
@@ -126,6 +152,7 @@ class BridgeGrant:
             or self.snapshot != self._snapshot(owner)
             or owner.bridge_activity is None
             or not turn
+            or getattr(owner, "user_interrupted", False)
         ):
             return False
         if not self.native_turn:
@@ -136,8 +163,15 @@ class BridgeGrant:
         self.revoked = True
         self.owner = None
         self.snapshot = ()
-        with closing(open_private_directory(canonical_root(self.path.parent), ())) as directory:
-            try:
-                directory.remove_private(self.path.name)
-            except FileNotFoundError:
-                pass
+        try:
+            with closing(open_private_directory(canonical_root(self.path.parent), ())) as directory:
+                try:
+                    directory.remove_private(self.path.name)
+                except FileNotFoundError:
+                    pass
+            with closing(
+                open_private_directory(canonical_root(self.path.parent.parent), ())
+            ) as directory:
+                directory.rmdir(self.path.parent.name)
+        except FileNotFoundError:
+            pass

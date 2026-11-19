@@ -116,6 +116,7 @@ class ProductFixture:
         self.lifecycle_lock = asyncio.Lock()
         self.activation_lock = asyncio.Lock()
         self.runtime_session = None
+        self.cli_context = None
         self.runtime_binding = None
         self.replacement_proof = None
         self.waiting_request_id = ""
@@ -139,6 +140,9 @@ class ProductFixture:
 
     def prepare_runtime_attachment(self) -> None:
         self.token_rotations += 1
+
+    def close_cli_context(self) -> None:
+        self.cli_context = None
 
     def trace_resource(self, *_args: object) -> None:
         return None

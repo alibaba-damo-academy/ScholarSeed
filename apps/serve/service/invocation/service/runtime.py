@@ -437,7 +437,7 @@ class InvocationService:
                 execution.id,
                 execution.id,
                 os.environ.get(INTERNAL_BASE_URL_ENV, ""),
-                None,
+                self._runtime.local_bridge_socket,
                 workdir=execution.runtime_workdir,
             )
             execution.cli_context.activate(execution)

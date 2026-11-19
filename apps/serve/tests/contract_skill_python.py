@@ -27,9 +27,11 @@ from service.cli import skill as skill_python
 from service.cli import skill_python as launcher
 from service.platform import executables
 from service.platform.activity import Activities
+from service.platform.grants import BridgeGrant
 from service.platform.storage import filesystem_path
 from service.platform.toolchain import ToolchainReadiness
 from service.platform.vocabulary import (
+    BRIDGE_CONTEXT_ENV,
     BRIDGE_SESSION_ENV,
     BRIDGE_SOCKET_ENV,
     BRIDGE_TOKEN_ENV,
@@ -55,6 +57,20 @@ def reviewed_script(directory: str, source: str = "print('run')") -> Path:
 
 
 class SkillPythonContracts(unittest.TestCase):
+    def test_context_locator_requires_live_admission_even_without_legacy_session(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            script = reviewed_script(directory)
+            with (
+                patch.object(skill_python, "SERVICE_BUNDLED_SKILLS_DIR", Path(directory)),
+                patch.dict(os.environ, {BRIDGE_CONTEXT_ENV: "missing-context.json"}, clear=True),
+                patch.object(
+                    skill_python, "request", side_effect=ValueError("skill_access_denied")
+                ) as admit,
+            ):
+                with self.assertRaisesRegex(ValueError, "skill_access_denied"):
+                    skill_python.admit_script([str(script)])
+                admit.assert_called_once()
+
     def test_reviewed_script_and_descendant_keep_utf8_under_legacy_environment(self) -> None:
         text = "中文目录 空格 😀"
         with tempfile.TemporaryDirectory() as directory:
@@ -976,6 +992,15 @@ class SkillPythonContracts(unittest.TestCase):
             )
             worker = threading.Thread(target=server.serve_forever, daemon=True)
             worker.start()
+            context_root = root / "private"
+            context_root.mkdir(mode=0o700)
+            grant = BridgeGrant.create(
+                "launcher-test",
+                "test-session",
+                f"http://127.0.0.1:{server.server_port}",
+                None,
+                root=context_root,
+            )
             try:
                 result = subprocess.run(
                     [
@@ -988,16 +1013,14 @@ class SkillPythonContracts(unittest.TestCase):
                     ],
                     env={
                         **os.environ,
-                        BRIDGE_SESSION_ENV: "test-session",
-                        BRIDGE_TOKEN_ENV: "test-token",
-                        BRIDGE_SOCKET_ENV: "",
-                        INTERNAL_BASE_URL_ENV: f"http://127.0.0.1:{server.server_port}",
+                        BRIDGE_CONTEXT_ENV: str(grant.path),
                     },
                     capture_output=True,
                     text=True,
                     timeout=TEST_TIMEOUT_SECONDS,
                 )
             finally:
+                grant.close()
                 server.shutdown()
                 worker.join()
             self.assertEqual(result.returncode, 1, result.stderr)

@@ -3504,6 +3504,56 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
             provider.requests[0].session_request, runtime_module.ResumeSessionRequest
         )
 
+    async def test_concurrent_resume_cannot_publish_an_attachment_without_turn_context(
+        self,
+    ) -> None:
+        runtime, provider = self.runtime_service()
+        self.assertTrue(await self.live.suspend_runtime())
+        entered, release = asyncio.Event(), asyncio.Event()
+        original = provider.resume
+
+        async def delayed_resume(request):
+            entered.set()
+            await release.wait()
+            return await original(request)
+
+        provider.resume = delayed_resume
+        opening = asyncio.create_task(runtime.ensure_active(self.live))
+        await asyncio.wait_for(entered.wait(), 2)
+        turning = asyncio.create_task(
+            runtime.ensure_active(self.live, purpose=ResourcePurpose.TURN, request_id="racing-turn")
+        )
+        await asyncio.sleep(0)
+        self.assertIsNone(self.live.cli_context)
+        release.set()
+        await asyncio.wait_for(asyncio.gather(opening, turning), 3)
+        self.assertEqual(len(provider.resumed), 2)
+        self.assertEqual(
+            provider.resumed[-1].execution_environment["SCHOLARSEED_BRIDGE_CONTEXT"],
+            str(self.live.cli_context.path),
+        )
+        self.assertEqual(
+            provider.resumed[0].binding.opaque_session_ref,
+            provider.resumed[-1].binding.opaque_session_ref,
+        )
+
+    async def test_revoked_context_cannot_attach_after_resource_wait(self) -> None:
+        runtime, provider = self.runtime_service()
+        original = provider.reserve
+
+        async def revoke(request):
+            receipt = await original(request)
+            self.live.close_cli_context()
+            return receipt
+
+        provider.reserve = revoke
+        with self.assertRaises(SessionActivationError):
+            await runtime.ensure_active(
+                self.live, purpose=ResourcePurpose.TURN, request_id="revoked-context"
+            )
+        self.assertEqual(provider.resumed, [])
+        self.assertIsNone(self.live.cli_context)
+
     async def test_direct_connection_refreshes_cli_context_without_replacing_native_thread(
         self,
     ) -> None:

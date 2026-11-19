@@ -433,6 +433,7 @@ class CodexRuntimeSession:
             network_access=request.permission.network_access,
             network_domains=request.permission.network_domains,
             deny_read_roots=request.permission.deny_read_roots,
+            read_only_roots=request.permission.read_only_roots,
         )
         launch_arguments = windows_sandbox_arguments(CODEX_DEFAULT_SANDBOX_MODE)
         process_environment, launch_arguments = managed_codex_launch(
@@ -1794,7 +1795,10 @@ class CodexRuntimeSession:
             return True
 
     def _permission_candidate(self, intent: PermissionIntent) -> CodexSessionOpenRequest | None:
-        if self._permission.deny_read_roots != intent.deny_read_roots:
+        if (
+            self._permission.deny_read_roots != intent.deny_read_roots
+            or self._permission.read_only_roots != intent.read_only_roots
+        ):
             return None
         current_policy = CODEX_PERMISSION_POLICIES[self._permission.mode]
         requested_policy = CODEX_PERMISSION_POLICIES[intent.mode]
@@ -1804,6 +1808,7 @@ class CodexRuntimeSession:
             network_access=self._permission.network_access,
             network_domains=self._permission.network_domains,
             deny_read_roots=self._permission.deny_read_roots,
+            read_only_roots=self._permission.read_only_roots,
         )
         requested_profile, requested_arguments = local_socket_permissions(
             requested_policy.sandbox,
@@ -1811,6 +1816,7 @@ class CodexRuntimeSession:
             network_access=intent.network_access,
             network_domains=intent.network_domains,
             deny_read_roots=intent.deny_read_roots,
+            read_only_roots=intent.read_only_roots,
         )
         if current_profile != requested_profile or current_arguments != requested_arguments:
             return None
