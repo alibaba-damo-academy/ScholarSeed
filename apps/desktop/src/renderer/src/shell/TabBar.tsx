@@ -176,6 +176,7 @@ export function TabBar({
       return [
         {
           closable: tab.kind === 'literature' ? false : tab.closable,
+          sizing: tab.kind === 'discovery' ? ('content' as const) : undefined,
           icon:
             tab.kind === 'browser' && tab.favicon ? (
               <Avatar

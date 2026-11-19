@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Timer } from 'lucide-react'
+import { Check } from 'lucide-react'
+import { IconFont } from '../../components/primitive/Iconfont'
 import {
   Button,
   Popover,
@@ -83,7 +84,7 @@ export function Timing({
         <Popover open={monthOpen} onOpenChange={setMonthOpen} outsidePointerDownCapture>
           <PopoverTrigger asChild>
             <Button type="button" variant="outline" disabled={disabled} aria-label={t('monthDay')}>
-              {t('monthlyOn', { day: value.month_day })}
+              {t('repeatValue', { value: t('monthlyOn', { day: value.month_day }) })}
             </Button>
           </PopoverTrigger>
           <PopoverContent aria-label={t('monthDay')} className="!w-auto">
@@ -113,14 +114,14 @@ export function Timing({
             variant="outline"
             disabled={disabled}
             aria-label={t('time')}
-            className="gap-[var(--vds-space-5)] tabular-nums"
+            className="group gap-[var(--vds-space-2)] tabular-nums"
             data-testid="schedule-time"
           >
-            {value.time}
-            <Timer
-              strokeWidth={1.5}
+            {t('timeValue', { time: value.time })}
+            <IconFont
+              type="a-line-switch-arrow-down-s"
               aria-hidden="true"
-              className="text-[var(--vds-icon-outline-default)]"
+              className="inline-flex flex-none items-center justify-center !text-[length:var(--vds-icon-8)] !leading-none text-[var(--vds-icon-outline-muted)] transition-transform duration-[var(--vds-duration-fast)] ease-[var(--vds-ease-standard)] group-aria-expanded:rotate-180"
             />
           </Button>
         </PopoverTrigger>
