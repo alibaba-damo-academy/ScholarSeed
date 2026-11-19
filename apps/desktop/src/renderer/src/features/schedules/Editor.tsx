@@ -48,7 +48,7 @@ import {
   type ScheduleExecution,
 } from './model'
 
-/** 表单与对话卡片确认共用的默认执行配置：当前对话模型，无引用。 */
+/** Default form execution configuration: current conversation model, no references. */
 export function defaultExecution(state: AppState): ScheduleExecution {
   const modelKey = effectiveSessionModelKey(
     state.catalog.models,

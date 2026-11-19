@@ -1,30 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Clock } from 'lucide-react'
-import {
-  Alert,
-  Button,
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardFooter,
-  useToast,
-} from '../../components/ui'
+import { Alert, Button, Card, useToast } from '../../components/ui'
 import { activeThread, useApp } from '../../store'
-import { cachedSchedules, loadSchedules, saveSchedule } from './api'
+import { cachedSchedules, loadSchedules } from './api'
 import { useScheduleCreation, useScheduleExecution } from './Creation'
-import { Editor, defaultExecution } from './Editor'
 import { scheduleCadence } from './labels'
 import { runDate } from './history'
-import {
-  scheduleValid,
-  snapshotTask,
-  SCHEDULE_CHANGED,
-  type Schedule,
-  type ScheduleSnapshot,
-  type ScheduledTask,
-} from './model'
+import { snapshotTask, SCHEDULE_CHANGED, type ScheduleSnapshot, type ScheduledTask } from './model'
 
 export function Proposal({
   cardId,
@@ -32,7 +15,7 @@ export function Proposal({
 }: {
   cardId: string
   content: Record<string, unknown>
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const { t, i18n } = useTranslation('schedules')
   const { state } = useApp()
   const creation = useScheduleCreation()
@@ -40,22 +23,17 @@ export function Proposal({
   const { toast } = useToast()
   const thread = activeThread(state)
   const project = state.projects.find((candidate) => candidate.path === thread.projectPath)
-  const identity = `card:${thread.sessionId}:${cardId}`
+  const identity =
+    typeof content.task_id === 'string' ? content.task_id : `card:${thread.sessionId}:${cardId}`
   const warm = project ? cachedSchedules(project.id) : undefined
   const initial = snapshotTask(warm, identity)
   const [created, setCreated] = useState(Boolean(initial))
   const [saved, setSaved] = useState<ScheduledTask | null>(initial ?? null)
   const [checking, setChecking] = useState(!warm)
   const [failed, setFailed] = useState(false)
-  const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
-  const schedule = saved ?? (content as unknown as Schedule)
-  const valid =
-    typeof schedule.name === 'string' &&
-    typeof schedule.prompt === 'string' &&
-    Array.isArray(schedule.weekdays) &&
-    scheduleValid(schedule)
+  const schedule = saved
   useEffect(() => {
     let active = true
     if (!project) {
@@ -84,7 +62,7 @@ export function Proposal({
     // 打开会话前侧栏已加载快照：首帧直接采信，不发打开后请求；
     // 仅冷缓存或计划变更（SCHEDULE_CHANGED）时回源刷新。
     const snapshot = cachedSchedules(project.id)
-    if (snapshot) apply(snapshot)
+    if (snapshot && snapshotTask(snapshot, identity)) apply(snapshot)
     else refresh()
     window.addEventListener(SCHEDULE_CHANGED, refresh)
     return () => {
@@ -92,27 +70,6 @@ export function Proposal({
       window.removeEventListener(SCHEDULE_CHANGED, refresh)
     }
   }, [project?.id, identity])
-  const save = async (value: Schedule): Promise<void> => {
-    if (!project || thread.readOnly || pending.current) return
-    pending.current = true
-    setBusy(true)
-    setFailed(false)
-    try {
-      const result = await saveSchedule(project.id, identity, {
-        ...value,
-        execution: value.execution ?? defaultExecution(state),
-      })
-      setSaved(result)
-      setCreated(true)
-      window.dispatchEvent(new Event(SCHEDULE_CHANGED))
-    } catch (error) {
-      setFailed(true)
-      throw error
-    } finally {
-      pending.current = false
-      setBusy(false)
-    }
-  }
   const operate = async (run: boolean): Promise<void> => {
     if (!project || thread.readOnly || pending.current) return
     pending.current = true
@@ -135,7 +92,8 @@ export function Proposal({
       setBusy(false)
     }
   }
-  if (!project || !valid) return <Alert tone="warning" description={t('invalidCard')} />
+  if (failed) return <Alert tone="error" description={t('actionFailed')} />
+  if (!project || !schedule) return null
   if (created)
     return (
       <Card data-testid="schedule-proposal" aria-label={t('created')} padding="none">
@@ -199,50 +157,5 @@ export function Proposal({
         </div>
       </Card>
     )
-  return (
-    <>
-      <Card data-testid="schedule-proposal">
-        <CardHeader>
-          <CardTitle>
-            <Clock aria-hidden="true" className="inline-block" />{' '}
-            {t(created ? 'created' : 'proposal')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <strong>{schedule.name}</strong>
-          <p className="my-[var(--vds-space-3)] whitespace-pre-wrap">{schedule.prompt}</p>
-          <p>
-            {scheduleCadence(schedule, t)} · {schedule.timezone}
-          </p>
-          <p>{t('project', { name: project.name })}</p>
-          {failed && <Alert tone="error" description={t('saveFailed')} />}
-        </CardContent>
-        {!created && !thread.readOnly && (
-          <CardFooter>
-            <Button
-              variant="secondary"
-              disabled={checking || busy}
-              onClick={() => setEditing(true)}
-            >
-              {t('modify')}
-            </Button>
-            <Button
-              disabled={checking || busy}
-              onClick={() => void save(schedule).catch(() => undefined)}
-            >
-              {t(busy ? 'saving' : 'confirm')}
-            </Button>
-          </CardFooter>
-        )}
-      </Card>
-      {editing && (
-        <Editor
-          initial={schedule}
-          project={project}
-          onClose={() => setEditing(false)}
-          onSave={save}
-        />
-      )}
-    </>
-  )
+  return null
 }

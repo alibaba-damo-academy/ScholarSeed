@@ -12,10 +12,20 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from pydantic import ValidationError
 
-from service.chat.service.scheduling import ScheduledConversations, ScheduledExecution
+from service.chat.service.scheduling import (
+    ScheduledConversations,
+    ScheduledCreation,
+    ScheduledExecution,
+)
 from service.chat.service.sessions import SessionService
 from service.persistence.project import transaction
-from service.scheduling.model import RunState, Schedule, ScheduleExecution, validate_card
+from service.scheduling.model import (
+    CreateSchedule,
+    RunState,
+    Schedule,
+    ScheduleExecution,
+    validate_card,
+)
 from service.scheduling.service import Scheduler
 from service.scheduling.store import HISTORY_LIMIT, RUN_TABLE, ScheduleConflict, ScheduleStore
 
@@ -104,6 +114,53 @@ class SchedulingContract(unittest.TestCase):
             timezone="Asia/Shanghai",
             weekdays=[0],
         )
+
+    def test_conversation_creation_is_saved_once_with_server_owned_execution(self):
+        live = SimpleNamespace(
+            project_id="project",
+            user_id="actor",
+            model_id="model",
+            reasoning_effort="high",
+            catalog=SimpleNamespace(get=lambda _: SimpleNamespace(principal_id="owner")),
+        )
+        sessions = SimpleNamespace(bridge_caller=lambda _: live)
+        self.store.content.project = lambda _: SimpleNamespace(available=True, archived_at=None)
+        create = ScheduledCreation(self.store, sessions, "principal")
+        request = CreateSchedule(request_id="weather", schedule=self.schedule)
+        first = create.create("session", "project", request)
+        second = create.create("session", "project", request)
+        self.assertEqual(first, second)
+        saved = self.store.list("project", "actor")
+        self.assertEqual(len(saved["tasks"]), 1)
+        self.assertEqual(saved["runs"], [])
+        self.assertEqual(saved["tasks"][0]["execution"]["model_key"], "model")
+        self.assertEqual(saved["tasks"][0]["execution"]["reasoning_effort"], "high")
+        self.assertEqual(first.task_id, saved["tasks"][0]["id"])
+        self.assertEqual(self.store.list("project", "other")["tasks"], [])
+        machine = ScheduledCreation(self.store, sessions, "machine")
+        local = machine.create(
+            "session", "project", request.model_copy(update={"request_id": "machine"})
+        )
+        self.assertEqual(self.store.list("project", "local")["tasks"][0]["id"], local.task_id)
+        self.assertEqual(len(self.store.list("project", "actor")["tasks"]), 1)
+        self.store.content.project = lambda _: SimpleNamespace(available=False, archived_at=None)
+        with self.assertRaises(ValueError):
+            create.create("session", "project", request)
+        self.store.content.project = lambda _: SimpleNamespace(available=True, archived_at=None)
+        live.project_id = "other"
+        with self.assertRaises(ValueError):
+            create.create("session", "project", request)
+
+    def test_conversation_creation_rejects_execution_override_and_invalid_schedule(self):
+        for schedule in (
+            {**self.schedule.model_dump(), "execution": {"model_key": "forged"}},
+            {**self.schedule.model_dump(), "time": "invalid"},
+        ):
+            with self.assertRaises(ValidationError):
+                CreateSchedule(request_id="create", schedule=schedule)
+        self.assertEqual(validate_card({"task_id": "saved"}), {"task_id": "saved"})
+        with self.assertRaises(ValidationError):
+            validate_card({"task_id": "saved", "name": "invented"})
 
     def test_recurrence_and_validation(self):
         after = datetime(2026, 11, 6, tzinfo=UTC).timestamp()
@@ -479,10 +536,16 @@ class ExecutionContract(unittest.IsolatedAsyncioTestCase):
         service._sessions = {
             "session": SimpleNamespace(interrupting=False, last_interrupt_succeeded=True)
         }
-        service._access.pending_turn_settlement.return_value = None
-        service._access.pending_hil.return_value = []
-        service._access.uncertainties.return_value = []
-        service._access.queued_messages.return_value = []
+        service._access.status_records.return_value = {
+            "session": SimpleNamespace(
+                record=SimpleNamespace(status="idle", last_product_seq=0, last_turn_id=None),
+                state=SimpleNamespace(pending=None),
+                hil=[],
+                uncertainties=[],
+                queue=[],
+                acknowledged_queue_ids=[],
+            )
+        }
         service._list_row.return_value = {"last_turn_status": None, "recovery_blocked": False}
         snapshot = SessionService.status(service, ["session"], Mock(), {})["sessions"][0]
         self.assertIs(snapshot["last_interrupt_succeeded"], True)
