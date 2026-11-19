@@ -20,7 +20,6 @@ pnpm ops ci check docs workspace
 node --experimental-transform-types apps/desktop/scripts/ci/find.mjs --list
 ```
 
-<a id="中文边界"></a>
 ## Development workflow boundary
 
 Development workflow Skills have moved to the private documentation repository. Their bodies,
@@ -30,7 +29,6 @@ independently; internal helper workflows are not prerequisites for public develo
 Skill source, user-installed Skills, and coding-host Skills must remain isolated. Moving development
 Skills does not change product packaging or discovery rules.
 
-<a id="产品源码与-pack"></a>
 ## Product source and pack
 
 Before updating or integrating an external Skill, compare its capabilities and authorization scope
@@ -66,7 +64,6 @@ copying user Skills, incomplete scans, and empty packs are prohibited. See [BUIL
 for build and installation acceptance boundaries. A failed or incomplete scan must not be reported
 as SAFE.
 
-<a id="原生依赖三种声明与随包工具链"></a>
 ### Three native dependency declarations and the bundled toolchain
 
 [`dependencies.py`](../../apps/serve/service/capabilities/service/dependencies.py)
@@ -87,7 +84,6 @@ Owner. Do not build a separate downloader for one Skill. Verify versions and lic
 integrity, runtime PATH, and real compilation separately; optional probes and prior test runs are
 not evidence of distribution capability.
 
-<a id="surfaceenablement-与-inventory-不是一件事"></a>
 ## Surface, enablement, and inventory are separate
 
 Skill display names and descriptions may be declared in `SKILL.md` frontmatter as
@@ -176,10 +172,8 @@ derived shell's user Home must not be conflated with the Agent discovery Home. D
 and host-model connection mechanisms are maintained in the [Codex README](../../packages/adapters/codex/README.md);
 do not duplicate a table of flag constants here.
 
-<a id="产品-skill-的受控桥调用"></a>
 ## Controlled Bridge Calls for Product Skills
 
-<a id="启用偏好登录条件与执行准入"></a>
 ### Enablement Preferences, Login Conditions, and Execution Admission
 
 “Enable in tasks” in marketplace details has two states: a pre-install draft and the local installed
@@ -283,7 +277,6 @@ not replace user authorization for the candidate set. Do not store session crede
 ask users to configure the internal bridge. Validate the real model tool, script handoff, and business
 recovery separately; passing a CLI or fixture does not replace a normal product tool invocation.
 
-<a id="skillhub-目录分类与标签"></a>
 ## SkillHub Categories and Tags
 
 Marketplace categories and tags are read anonymously by Serve capabilities through the public
@@ -308,7 +301,6 @@ invalidates old marketplace requests. If the selected category has been removed 
 return all results and show a notice. Real Desktop and API acceptance must still be performed
 separately; deterministic fixtures do not establish product acceptance.
 
-<a id="综述提取内核依赖"></a>
 ## Literature Review Extraction Engine Dependency
 
 `literature-review` declares an import of `knowledge_layer.comprehend` and consumes `deep-rnd-l1`
@@ -323,7 +315,6 @@ citation keys. This dependency, together with the candidate input for `agentic-s
 through source metadata, the frozen lockfile, and the compiled inventory; business authorization
 belongs to the literature domain.
 
-<a id="验证和回写"></a>
 ## Verification and Write-back
 
 - Workflow instructions: use applicable structure/script tests plus a real coding-host invocation;

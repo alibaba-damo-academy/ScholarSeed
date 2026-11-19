@@ -1,4 +1,6 @@
 import { sourceBaseline } from './source.ts'
+import { UPDATE_PATH_PREFIX } from './release.ts'
+import { retryUpdate } from './retry.ts'
 import { listenForSetupExit, setupExitPipe } from './overinstall.ts'
 import { ADOPTION_STAGE, reportAdoptionFailure, type AdoptionStage } from './adoption.ts'
 import {
@@ -71,18 +73,7 @@ import {
   StartupState,
 } from '../startup'
 import { resolveStartupAccountBase } from './backend'
-import { OfficeFontFiles } from './fontfiles'
-import {
-  OFFICE_FONT_CATALOG_CHANNEL,
-  OFFICE_FONT_READ_CHANNEL,
-  OFFICE_FONT_CACHE_READ_CHANNEL,
-  OFFICE_FONT_CACHE_WRITE_CHANNEL,
-  OFFICE_FONT_CACHE_DIRECTORY,
-  type NativeFontFace,
-} from '../fonts'
 import { desktopPersistence, closeDesktopPersistence } from './persistence'
-import officeManifest from '../renderer/public/office/zeta-20250513/manifest.json'
-import officeFontManifest from '../renderer/public/fonts/sources.json'
 import { userInfo } from 'node:os'
 import {
   applicationBundle,
@@ -154,6 +145,8 @@ import {
 } from '../menu'
 import { createMenuOwner, MenuActionRegistry, type MenuOwner } from './menuhost'
 import { registerBrowserIpc } from './browseripc'
+import { WorkbenchToolHost } from './workbenchtools'
+import { WORKBENCH_TOOL_CHANNEL } from '../workbenchtools'
 import { createPortalHost, createPortalGroup } from './portal'
 import { raiseNativeLayers } from './layers'
 import { SETTINGS_PORTAL } from '../settings'
@@ -298,6 +291,7 @@ import {
   startupFailureTitle,
   storageFailureMessage,
 } from './localization'
+import { detectRendererLanguage } from './locale'
 import { backendFailureMessage, updateInstallFailure, type BackendFailure } from './failure'
 import { resolveStartupBudgetMs } from './startupmarker'
 import {
@@ -336,6 +330,7 @@ import type {
 } from '../updates'
 import {
   LOCAL_LANE_UPDATE_REASON,
+  UNSUPPORTED_UPDATE_ARCH,
   UPDATE_HEALTH_CHANNEL,
   UPDATE_REPAIR_CHANNEL,
   updateCandidateKey,
@@ -343,13 +338,10 @@ import {
 import { AuthorizationScope, PathAuthorizer, isAuthorizationScope } from './authorization'
 import { saveFileCopy, savePathCopy, SAVE_COPY_SENDER_ERROR } from './save'
 import { blocksRendererReload, prepareRendererLoad } from './reload'
-import { installOfficeFontPermission } from './fonts'
-import { acquireOfficeImage, acquireRemoteImage, readSelectedImage } from './images'
+import { acquireRemoteImage, readSelectedImage } from './images'
 import {
-  OFFICE_IMAGE_CHANNEL,
   REMOTE_IMAGE_CHANNEL,
   OfficeImageError,
-  type OfficeImageSource,
   type OfficeImageResult,
   type RemoteImageResult,
 } from '../images'
@@ -358,7 +350,7 @@ import {
   requiresSingleInstanceLock,
   resolveDeveloperToolsEnabled,
 } from './environment'
-import { readOfficeClipboard, writeClipboardContent } from './clipboard'
+import { writeClipboardContent } from './clipboard'
 import { canCopySelection, SELECTION_COPY_ROLE } from './contextmenu'
 import { openSystemPermission, readSystemPermissions } from './permissions'
 import type { SystemPermissionTarget } from '../permissions'
@@ -406,10 +398,6 @@ const coordinationReclamation = new CoordinationReclamation(
   coordinationRoot,
   pushLog
 )
-// The native bundle closure verifies this literal CommonJS load before packaging.
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const nativeFonts = require('./fonts.node') as { enumerateFonts: () => Promise<NativeFontFace[]> }
-
 let completeUpdateLaunch: (() => void) | undefined
 let updateRepairActive = false
 let macShutdownReady = false
@@ -624,12 +612,12 @@ let backendRestartTimer: ReturnType<typeof setTimeout> | null = null
 let backendStart: Promise<boolean> | null = null
 let lastBackendPort: number | undefined
 let ipcHandlersRegistered = false
-let requestOfficeFontAccess: (() => Promise<boolean>) | null = null
 let updateInstallationInProgress = false
 let updateRestartRequested = false
 // 进行中安装的取消信号与拦截起点（bug 87253073）：遮罩的「取消安装」靠它 abort 准备链，
 // before-quit 的拦截靠它算已拦截时长、到上限放行。
 let updateInstallAbort: AbortController | null = null
+let macInstallCommit: Promise<StartUpdateResult> | null = null
 let updateInstallBlockingSince: number | null = null
 let updateSnapshot: UpdateSnapshot | null = null
 let macStartupDecision: updater.MacStartupAdmission | undefined
@@ -714,6 +702,15 @@ function isMainWindowSender(
   return senderFrame === undefined || senderFrame === win.webContents.mainFrame
 }
 
+const workbenchToolHost = new WorkbenchToolHost(
+  ({ contents, frame, generation }) =>
+    !appQuitting &&
+    generation === mainRendererNavigationEpoch &&
+    isMainWindowSender(contents, frame) &&
+    URL.canParse(frame.url) &&
+    new URL(frame.url).origin === mainRendererOrigin
+)
+
 function logWindowLifecycle(line: string): void {
   windowLifecycleLog ??= new AsyncFileLog(
     join(desktopHome(), LOGS_DIRNAME, WINDOW_LIFECYCLE_LOG_FILENAME),
@@ -761,7 +758,7 @@ const preparationPolicy = backgroundPreparationPolicy(process.platform)
 let latestUpdateCandidate: LatestVersionMeta | null = null
 let lastPreparationDeferral: string | null = null
 
-function publishUpdateSnapshot(next: UpdateSnapshot): UpdateSnapshot {
+function publishUpdateSnapshot(next: UpdateSnapshot, archiveLimitedId?: string): UpdateSnapshot {
   const stamped = withAnnouncedKey({
     ...next,
     startupVerification: updateStartupVerification,
@@ -773,6 +770,8 @@ function publishUpdateSnapshot(next: UpdateSnapshot): UpdateSnapshot {
       preparationPolicy &&
       next.candidate &&
       latestUpdateCandidate &&
+      latestUpdateCandidate.id !== archiveLimitedId &&
+      !updatePreparation.isArchiveLimited(latestUpdateCandidate.id) &&
       isNewerRelease(
         { version: next.candidate.version, buildNumber: next.candidate.build_number },
         { version: latestUpdateCandidate.version, buildNumber: latestUpdateCandidate.build_number }
@@ -781,6 +780,10 @@ function publishUpdateSnapshot(next: UpdateSnapshot): UpdateSnapshot {
         : undefined,
     restartPending:
       next.phase !== 'preparing' &&
+      updateInstallAbort !== null &&
+      !updateInstallAbort.signal.aborted,
+    restartPreparing:
+      next.phase === 'preparing' &&
       updateInstallAbort !== null &&
       !updateInstallAbort.signal.aborted,
   })
@@ -818,11 +821,11 @@ function currentUpdateSnapshot(): UpdateSnapshot {
   if (!updateSnapshot) {
     updateAnnouncedKey = updater.readAnnouncedKey()
     updateSnapshot = withAnnouncedKey(
-      updater.updateLaneUnsupported(pushLog)
+      updater.updateLaneUnsupported(pushLog) || !updater.archType()
         ? {
             phase: 'unsupported',
             currentVersion: app.getVersion(),
-            reason: LOCAL_LANE_UPDATE_REASON,
+            reason: updater.archType() ? LOCAL_LANE_UPDATE_REASON : UNSUPPORTED_UPDATE_ARCH,
           }
         : process.platform === WINDOWS_PLATFORM
           ? { phase: 'idle', currentVersion: app.getVersion() }
@@ -832,8 +835,7 @@ function currentUpdateSnapshot(): UpdateSnapshot {
   return updateSnapshot
 }
 
-// Candidate replacement stays active during download/preparation. Once installation
-// owns the staged application, later publications belong to the next update.
+// Once native preparation owns a candidate, only its exact receipt can activate.
 const updateChecks = new UpdateChecks(async () => {
   const result = await updater.checkForUpdate(pushLog)
   if (
@@ -869,8 +871,6 @@ const updateChecks = new UpdateChecks(async () => {
   }
   return result
 })
-const PREPARATION_RETRY_DELAY_MS = 60_000
-let nextPreparationRetryAt = 0
 let windowsPrepared: { candidate: LatestVersionMeta; update: PreparedWindowsVelopack } | null = null
 let windowsUpdateMaintenanceActive = false
 
@@ -903,7 +903,6 @@ async function resetPreviewCandidates(): Promise<void> {
   updater.discardPreviewPreparation(pushLog)
   latestUpdateCandidate = null
   lastPreparationDeferral = null
-  nextPreparationRetryAt = 0
   publishUpdateSnapshot({ phase: 'idle', currentVersion: app.getVersion() })
 }
 
@@ -941,24 +940,25 @@ async function changePreviewPolicy(next: PreviewUpdatePolicy): Promise<PreviewUp
 /** Called only after the installation attempt has released its native/maintenance locks. */
 async function recoverUpdateConflict(): Promise<void> {
   updateChecks.invalidate()
+  const nativePending = updater.macHandoffCommitted()
   publishUpdateSnapshot({
     phase: 'failed',
     currentVersion: app.getVersion(),
-    errorOrigin: 'check',
-    errorFallback: 'activation_candidate_changed',
+    errorOrigin: nativePending ? 'install' : 'check',
+    errorFallback: nativePending ? 'activation_recovery_required' : 'activation_candidate_changed',
   })
   await updatePreparation.reset()
   windowsPrepared = null
   latestUpdateCandidate = null
   lastPreparationDeferral = null
-  nextPreparationRetryAt = 0
-  runBackgroundUpdateCheck()
+  if (!nativePending) runBackgroundUpdateCheck()
 }
 
 function retainedUpdateReady(): ReturnType<typeof updater.readReadyState> {
+  if (process.platform !== MACOS_PLATFORM) return null
   const ready = updater.readReadyState()
   return ready &&
-    (process.platform !== MACOS_PLATFORM || updater.macPreparationReady(ready.meta)) &&
+    updater.macPreparationReady(ready.meta) &&
     updater.previewCandidateValidated(ready.meta, pushLog)
     ? ready
     : null
@@ -1030,17 +1030,32 @@ function publishUpdateCheckResult(result: UpdateCheckResult): UpdateSnapshot {
           })
         }
       }
+      const archiveLimited =
+        current.phase !== 'ready' &&
+        latestUpdateCandidate &&
+        updatePreparation.isArchiveLimited(latestUpdateCandidate.id)
+          ? latestUpdateCandidate
+          : null
       return publishUpdateSnapshot({
         ...current,
-        ...(current.phase === 'ready' || updatePreparation.running
-          ? {}
-          : {
-              phase:
-                current.phase === 'failed' && current.candidate?.id === latest.id
-                  ? 'failed'
-                  : 'available',
-              candidate: latest,
-            }),
+        ...(archiveLimited
+          ? {
+              phase: 'failed',
+              candidate: archiveLimited,
+              error: undefined,
+              errorOrigin: 'preparation',
+              errorFallback: 'install_archive_limit',
+              resumable: false,
+            }
+          : current.phase === 'ready' || updatePreparation.running
+            ? {}
+            : {
+                phase:
+                  current.phase === 'failed' && current.candidate?.id === latest.id
+                    ? 'failed'
+                    : 'available',
+                candidate: latest,
+              }),
         checkedAt: Date.now(),
         nextBackgroundPreparationAt: decision.at,
       })
@@ -1074,13 +1089,6 @@ function publishUpdateCheckResult(result: UpdateCheckResult): UpdateSnapshot {
     if (updatePreparation.candidate?.id === latest.id) {
       updatePreparation.resume()
       if (restoreMacPreparation && !updatePreparation.running) updatePreparation.retry()
-    }
-    if (
-      snapshot.phase === 'failed' &&
-      snapshot.candidate?.id === latest.id &&
-      Date.now() >= nextPreparationRetryAt
-    ) {
-      updatePreparation.retry()
     }
     return currentUpdateSnapshot()
   }
@@ -1160,7 +1168,7 @@ async function installWindowsPreparedUpdate(): Promise<StartUpdateResult> {
       [`--user-data-dir=${desktopStorage().userData}`, ...updateDebugArguments(process.argv)],
       controller.signal
     )
-    await receipt.update.verify()
+    await receipt.update.verify(controller.signal)
     assertWindowsInstallationIdle()
     controller.signal.throwIfAborted()
     // Freeze and persist renderer state while the workbench can still accept writes.
@@ -1199,15 +1207,14 @@ async function installWindowsPreparedUpdate(): Promise<StartUpdateResult> {
     const stopped = await drainManagedBackend()
     drained = true
     requireCleanBackendStop(stopped)
-    await receipt.update.verify()
+    await receipt.update.verify(controller.signal)
     assertWindowsInstallationIdle()
     controller.signal.throwIfAborted()
     await receipt.update.apply(async () => {
       controller.signal.throwIfAborted()
       assertWindowsInstallationIdle()
-      const authorize = await updater.authorizeActivation(
-        receipt.candidate,
-        pushLog,
+      const authorize = await retryUpdate(
+        () => updater.authorizeActivation(receipt.candidate, pushLog, controller.signal),
         controller.signal
       )
       return () => {
@@ -1229,7 +1236,7 @@ async function installWindowsPreparedUpdate(): Promise<StartUpdateResult> {
     app.quit()
     return { ok: true, mode: 'auto' }
   } catch (error) {
-    pushLog(`[update] Windows handoff failed: ${String(error)}\n`)
+    pushLog(`[update] Windows handoff failed: ${JSON.stringify(redactDiagnosticError(error))}\n`)
     // Release the uncommitted helper (including an elevated worker) before recovery.
     try {
       await receipt?.update.close()
@@ -1244,7 +1251,7 @@ async function installWindowsPreparedUpdate(): Promise<StartUpdateResult> {
     candidateChanged = error instanceof updater.ActivationCandidateChanged
     if (candidateChanged && receipt) {
       try {
-        updater.discardRejectedUpdate(receipt.candidate, pushLog)
+        await updater.discardRejectedUpdate(receipt.candidate, pushLog)
       } catch (recovery) {
         recoveryFailed = true
         pushLog(`[update] candidate revocation failed: ${String(recovery)}\n`)
@@ -1276,23 +1283,23 @@ async function installWindowsPreparedUpdate(): Promise<StartUpdateResult> {
       recoveryFailed = true
       pushLog(`[update] runtime recovery failed: ${String(recovery)}\n`)
     }
+    const cancelled = controller.signal.aborted || error instanceof WindowsHandoffCancelled
     const errorFallback = recoveryFailed
       ? 'activation_recovery_required'
       : candidateChanged
         ? 'activation_candidate_changed'
-        : installationFailure(error)
-    const result: StartUpdateResult =
-      controller.signal.aborted || error instanceof WindowsHandoffCancelled
-        ? { ok: false, cancelled: true }
-        : errorFallback
-          ? { ok: false, errorFallback }
-          : { ok: false, error: String(error) }
+        : cancelled
+          ? undefined
+          : (installationFailure(error) ?? 'install_failed')
+    const result: StartUpdateResult = errorFallback
+      ? { ok: false, errorFallback }
+      : { ok: false, cancelled: true }
     publishUpdateSnapshot({
       ...currentUpdateSnapshot(),
       phase: recoveryFailed || candidateChanged ? 'failed' : 'ready',
       ...(candidateChanged ? { candidate: undefined, latestCandidate: undefined } : {}),
-      error: errorFallback ? undefined : String(error),
-      errorOrigin: 'install',
+      error: undefined,
+      errorOrigin: errorFallback ? 'install' : undefined,
       installStage: undefined,
       errorFallback,
     })
@@ -1342,7 +1349,6 @@ const updatePreparation = new UpdatePreparation(
       result: attempt.origin,
       updateId,
     })
-    if (!preparationPolicy) nextPreparationRetryAt = Date.now() + PREPARATION_RETRY_DELAY_MS
     const windows = process.platform === WINDOWS_PLATFORM
     let windowsStage: WindowsPreparationStage | 'preview-candidate' = 'preview-candidate'
     let errorOrigin: 'download' | 'preparation' = windows ? 'preparation' : 'download'
@@ -1354,11 +1360,13 @@ const updatePreparation = new UpdatePreparation(
       await updater.validatePreviewCandidate(candidate, pushLog, signal)
       if (!isCurrent()) return false
       if (windows) {
+        await windowsPrepared?.update.close()
+        if (!isCurrent()) return false
         windowsPrepared = null
         const config = resolveProductConfig(pushLog)
-        publishUpdateSnapshot({ phase: 'downloading', currentVersion: app.getVersion(), candidate })
+        publishUpdateSnapshot({ phase: 'preparing', currentVersion: app.getVersion(), candidate })
         const update = await prepareWindowsVelopack({
-          baseUrl: `${config.updateBaseUrl}/api/v1/updates/packages/${encodeURIComponent(candidate.id)}/velopack`,
+          baseUrl: `${config.updateBaseUrl}${UPDATE_PATH_PREFIX}/packages/${encodeURIComponent(candidate.id)}/velopack`,
           componentBaseUrl: config.updateBaseUrl,
           native: storageNative,
           candidate,
@@ -1370,6 +1378,14 @@ const updatePreparation = new UpdatePreparation(
             windowsStage = stage
             errorOrigin =
               stage === 'delta-download' || stage === 'full-download' ? 'download' : 'preparation'
+            progress({
+              phase:
+                errorOrigin === 'download'
+                  ? 'downloading'
+                  : stage === 'package-verification'
+                    ? 'verifying'
+                    : 'preparing',
+            })
           },
           onFullDownload: ({ result, ...evidence }) => {
             if (result === 'failed' && evidence.stage === 'digest') {
@@ -1412,16 +1428,53 @@ const updatePreparation = new UpdatePreparation(
       if (!staged.ok) {
         record('finish', 'failed')
         const retained = preparationPolicy ? retainedUpdateReady() : null
-        publishUpdateSnapshot({
-          ...currentUpdateSnapshot(),
-          phase: retained ? 'ready' : 'failed',
-          candidate: retained?.meta ?? candidate,
-          error: staged.error,
-          errorFallback: staged.errorFallback,
-          errorOrigin: staged.errorOrigin,
-          resumable: staged.resumable,
-        })
+        publishUpdateSnapshot(
+          {
+            ...currentUpdateSnapshot(),
+            phase: retained ? 'ready' : 'failed',
+            candidate: retained?.meta ?? candidate,
+            error: staged.error,
+            errorFallback: staged.errorFallback,
+            errorOrigin: staged.errorOrigin,
+            resumable: staged.resumable,
+          },
+          staged.errorFallback === 'install_archive_limit' ? candidate.id : undefined
+        )
+        return staged.errorFallback === 'install_archive_limit' ? 'archive-limit' : false
+      }
+      const native = await updater.prepareMacUpdate(
+        candidate.id,
+        progress,
+        pushLog,
+        signal,
+        macStartupDecision,
+        attempt.origin === 'manual'
+      )
+      if (!isCurrent()) {
+        record('finish', 'interrupted')
         return false
+      }
+      if (!native.ok || !updater.macPreparationReady(staged.ready.meta)) {
+        record('finish', 'failed')
+        if (native.errorFallback === 'activation_candidate_changed') {
+          queueMicrotask(() => {
+            if (isCurrent()) void recoverUpdateConflict()
+          })
+        } else {
+          publishUpdateSnapshot(
+            {
+              ...currentUpdateSnapshot(),
+              phase: 'failed',
+              candidate: staged.ready.meta,
+              error: native.error,
+              errorFallback: native.errorFallback ?? 'preparation_failed',
+              errorOrigin: 'preparation',
+              installation: undefined,
+            },
+            native.errorFallback === 'install_archive_limit' ? candidate.id : undefined
+          )
+        }
+        return native.errorFallback === 'install_archive_limit' ? 'archive-limit' : false
       }
       record('finish', 'ready')
       publishUpdateSnapshot({
@@ -1448,9 +1501,16 @@ const updatePreparation = new UpdatePreparation(
           ...currentUpdateSnapshot(),
           phase: retained ? 'ready' : 'failed',
           candidate: retained?.meta ?? candidate,
-          error: String(error),
-          errorFallback: undefined,
+          error: windows ? undefined : String(error),
+          errorFallback: windows
+            ? (error as NodeJS.ErrnoException)?.code === 'ENOSPC'
+              ? 'storage_exhausted'
+              : errorOrigin === 'download'
+                ? 'download_failed'
+                : 'preparation_failed'
+            : undefined,
           errorOrigin,
+          resumable: windows ? false : undefined,
         })
       }
       return false
@@ -1479,9 +1539,10 @@ const updatePreparation = new UpdatePreparation(
         ...currentUpdateSnapshot(),
         phase: retained ? 'ready' : 'failed',
         candidate: retained?.meta ?? currentUpdateSnapshot().candidate,
-        error: String(error),
-        errorFallback: undefined,
+        error: process.platform === WINDOWS_PLATFORM ? undefined : String(error),
+        errorFallback: process.platform === WINDOWS_PLATFORM ? 'preparation_failed' : undefined,
         errorOrigin: 'preparation',
+        resumable: process.platform === WINDOWS_PLATFORM ? false : undefined,
       })
     },
   },
@@ -2000,10 +2061,6 @@ async function prepareManagedRuntime(onReused: () => void): Promise<boolean> {
     runtimePreparation = null
   }
   if (appQuitting) return false
-  if (assetServer) {
-    const officeRoot = bundledWindowsRuntime(dirname(applicationResources(app))).office
-    await assetServer.setOfficeRoot(officeRoot)
-  }
   return true
 }
 
@@ -2040,7 +2097,7 @@ async function startManagedBackend(
   preparedGeneration?: number
 ): Promise<boolean> {
   if (appQuitting) return false
-  if (macUpdateMaintenanceActive || windowsUpdateMaintenanceActive || updater.macHandoffCommitted())
+  if (macUpdateMaintenanceActive || windowsUpdateMaintenanceActive || updateRestartRequested)
     return false
   if (backendStart) return backendStart
   lastBackendFailure = null
@@ -2068,6 +2125,23 @@ async function startManagedBackend(
       }))
     },
     browserListAuthority: () => browserPolicy?.agentUseRevision() ?? null,
+    workbenchToolAction: async (turn, operation, requestId) => {
+      const result = await workbenchToolHost.invoke(turn, operation, requestId)
+      logWindowLifecycle(
+        `[workbench-tool] ${JSON.stringify({
+          requestId,
+          sessionId: turn.sessionId,
+          productTurnId: turn.productTurnId,
+          operation: operation.operation,
+          ...(operation.operation === 'invoke_tool'
+            ? { name: operation.name }
+            : { capability: operation.capability }),
+          status: result.status,
+          ...(typeof result.error === 'string' ? { error: result.error } : {}),
+        })}`
+      )
+      return result
+    },
     browserSearchAction: (input) => {
       const host = browserHost
       const backendOwner = backend
@@ -2492,8 +2566,7 @@ function revokeAgentBrowserLeases(scope?: BrowserReadScope): void {
 }
 
 function scheduleBackendRestart(previousPort?: number): void {
-  if (macUpdateMaintenanceActive || windowsUpdateMaintenanceActive || updater.macHandoffCommitted())
-    return
+  if (macUpdateMaintenanceActive || windowsUpdateMaintenanceActive || updateRestartRequested) return
   if (!backendManaged || appQuitting || backendRestartTimer != null) return
   const attempt = backendRestartAttempts
   const delay = restartDelayMs(attempt)
@@ -2965,7 +3038,11 @@ async function finishMacUpdateHandoff(): Promise<StartUpdateResult> {
     setUpdateInstallationInProgress(false)
     preferenceQuiescence.allowInteraction()
     const retryable = updater.macHandoffRetryable(error)
-    const errorFallback = retryable ? 'activation_unavailable' : 'activation_recovery_required'
+    const errorFallback = retryable
+      ? (error as NodeJS.ErrnoException | undefined)?.code === 'ENOSPC'
+        ? 'install_disk_space'
+        : 'activation_unavailable'
+      : 'activation_recovery_required'
     pushLog(`[update] final installation authorization refused: ${String(error)}\n`)
     publishUpdateSnapshot({
       ...currentUpdateSnapshot(),
@@ -2990,6 +3067,23 @@ function deliverDesktopCallback(url: string): void {
 function registerIpcHandlers(developerToolsEnabled: boolean): void {
   if (ipcHandlersRegistered) return
   ipcHandlersRegistered = true
+  ipcMain.handle(WORKBENCH_TOOL_CHANNEL.bind, (event, turn) =>
+    event.senderFrame
+      ? workbenchToolHost.bind(turn, {
+          contents: event.sender,
+          frame: event.senderFrame,
+          generation: mainRendererNavigationEpoch,
+        })
+      : false
+  )
+  ipcMain.on(WORKBENCH_TOOL_CHANNEL.reply, (event, id, reply) => {
+    if (event.senderFrame)
+      workbenchToolHost.reply(id, reply, {
+        contents: event.sender,
+        frame: event.senderFrame,
+        generation: mainRendererNavigationEpoch,
+      })
+  })
   const pluginRevisions = new Map<string, number>()
   const plugins = createPluginHost()
   const feedbackConfig = resolveProductConfig(pushLog)
@@ -3213,8 +3307,6 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
         isCurrent,
         async (stillCurrent) => {
           if (!stillCurrent()) throw new Error('Workbench changed during readiness confirmation')
-          const updateId = updater.pendingUpdateId()
-          if (updateId) updater.logUpdateLifecycleEvent('health-confirmed', updateId, pushLog)
           completeUpdateLaunch?.()
           completeUpdateLaunch = undefined
           if (updateStartupVerification === 'starting') {
@@ -3605,51 +3697,6 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
     diagnostics.completed('ipc-reconcile')
     return result
   })
-  ipcMain.handle('scholarseed:office-font-access', (event) =>
-    isMainWindowSender(event.sender) ? (requestOfficeFontAccess?.() ?? false) : false
-  )
-  const officeFonts: OfficeFontFiles = new OfficeFontFiles(() => nativeFonts.enumerateFonts())
-  const officeFontCache = {
-    directory: join(desktopStorage().userData, OFFICE_FONT_CACHE_DIRECTORY),
-    namespace: JSON.stringify([officeManifest, officeFontManifest]),
-  }
-  ipcMain.handle(OFFICE_FONT_CACHE_READ_CHANNEL, async (event, fingerprint: unknown) => {
-    if (!isMainWindowSender(event.sender, event.senderFrame))
-      throw new Error('Invalid Office cache sender')
-    officeFonts.assertFingerprint(fingerprint)
-    const result = await desktopPersistence().request('cache', {
-      ...officeFontCache,
-      fingerprint,
-      mode: 'load',
-    })
-    officeFonts.assertFingerprint(fingerprint)
-    return result
-  })
-  ipcMain.handle(
-    OFFICE_FONT_CACHE_WRITE_CHANNEL,
-    async (event, fingerprint: unknown, cache: unknown) => {
-      if (!isMainWindowSender(event.sender, event.senderFrame))
-        throw new Error('Invalid Office cache sender')
-      officeFonts.assertFingerprint(fingerprint)
-      await desktopPersistence().request('cache', {
-        ...officeFontCache,
-        fingerprint,
-        mode: 'save',
-        value: cache,
-      })
-      officeFonts.assertFingerprint(fingerprint)
-    }
-  )
-  ipcMain.handle(OFFICE_FONT_CATALOG_CHANNEL, (event) => {
-    if (!isMainWindowSender(event.sender, event.senderFrame))
-      throw new Error('Invalid Office font sender')
-    return officeFonts.catalog()
-  })
-  ipcMain.handle(OFFICE_FONT_READ_CHANNEL, (event, id: unknown) => {
-    if (!isMainWindowSender(event.sender, event.senderFrame) || typeof id !== 'string')
-      throw new Error('Invalid Office font request')
-    return officeFonts.read(id)
-  })
   ipcMain.handle('scholarseed:system-permissions', () => readSystemPermissions())
   ipcMain.handle('scholarseed:system-permission-open', (event, id: SystemPermissionTarget) => {
     if (!isMainWindowSender(event.sender, event.senderFrame)) return false
@@ -3782,13 +3829,6 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
   // 不用渲染层的 `navigator.clipboard.writeText`: 它要求 document 处于聚焦态,
   // 而桌面端用户很容易在点菜单/切窗口时失焦, 那时写入会直接被拒绝。
   // 主进程的 clipboard 不受聚焦限制, 是桌面端应该走的路径。
-  ipcMain.handle(OFFICE_IMAGE_CHANNEL, (event, source: OfficeImageSource) => {
-    const win = aliveMainWindow()
-    if (!win || !isMainWindowSender(event.sender, event.senderFrame)) {
-      return { status: 'error', code: 'invalid_sender' } satisfies OfficeImageResult
-    }
-    return acquireOfficeImage(win, source)
-  })
   ipcMain.handle(REMOTE_IMAGE_CHANNEL, (event, input: unknown) => {
     if (!event.senderFrame || !isMainWindowSender(event.sender, event.senderFrame)) {
       return { status: 'error', code: 'invalid_sender' } satisfies RemoteImageResult
@@ -3836,24 +3876,6 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
     } catch {
       return { ok: false, error: FEEDBACK_CLIPBOARD_IMAGE_ERROR.failed }
     }
-  })
-
-  ipcMain.handle('scholarseed:read-office-clipboard', async (event) => {
-    if (!isMainWindowSender(event.sender)) {
-      return { ok: false, error: FAILURE_CODES.clipboardForbidden }
-    }
-    const items = await clipboard.read()
-    const readType = async (mime: string): Promise<string> => {
-      const item = items.find((candidate) => candidate.types.includes(mime))
-      if (!item) return ''
-      const value = await item.getType(mime)
-      return value instanceof Blob ? value.text() : ''
-    }
-    return readOfficeClipboard({
-      readHTML: () => readType('text/html'),
-      readRTF: () => readType('text/rtf'),
-      readText: () => clipboard.readText(),
-    })
   })
 
   // 资料导入用的多选文件/文件夹选择器。资料库使用统一入口，
@@ -4115,11 +4137,11 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
       backgroundUpdateCheckDeferred = true
       return currentUpdateSnapshot()
     }
-    if (updater.updateLaneUnsupported(pushLog)) {
+    if (updater.updateLaneUnsupported(pushLog) || !updater.archType()) {
       return publishUpdateSnapshot({
         phase: 'unsupported',
         currentVersion: app.getVersion(),
-        reason: LOCAL_LANE_UPDATE_REASON,
+        reason: updater.archType() ? LOCAL_LANE_UPDATE_REASON : UNSUPPORTED_UPDATE_ARCH,
       })
     }
     if (!currentUpdateSnapshot().candidate)
@@ -4211,13 +4233,25 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
       const candidate = currentUpdateSnapshot().candidate
       if (!candidate || candidate.id !== expectedId)
         return { ok: false, error: updater.NO_STAGED_UPDATE }
+      if (process.platform === MACOS_PLATFORM && !updater.macPreparationReady(candidate)) {
+        publishUpdateSnapshot({
+          ...currentUpdateSnapshot(),
+          phase: 'failed',
+          errorFallback: updater.macHandoffCommitted()
+            ? 'activation_recovery_required'
+            : 'preparation_failed',
+          errorOrigin: 'preparation',
+          installation: undefined,
+        })
+        return { ok: false, error: updater.NO_STAGED_UPDATE }
+      }
       if (process.platform === MACOS_PLATFORM && macShutdownReady && updater.macHandoffReady())
         return finishMacUpdateHandoff()
       if (!updatePreparation.claim(candidate)) return { ok: false, error: updater.NO_STAGED_UPDATE }
       if (process.platform === WINDOWS_PLATFORM) return installWindowsPreparedUpdate()
       const controller = new AbortController()
       updateInstallAbort = controller
-      publishUpdateSnapshot({ ...currentUpdateSnapshot(), phase: 'preparing' })
+      publishUpdateSnapshot({ ...currentUpdateSnapshot(), phase: 'installing' })
       let result: StartUpdateResult
       const maintenanceBackend = backend
       let maintenance: ReturnType<typeof backendUpdateControl> | null = null
@@ -4242,8 +4276,10 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
           controller.signal.throwIfAborted()
           if (desktopHandoff.isBusy()) controller.abort()
           controller.signal.throwIfAborted()
-          controller.signal.throwIfAborted()
-          const guard = await updater.authorizeActivation(candidate, pushLog, controller.signal)
+          const guard = await retryUpdate(
+            () => updater.authorizeActivation(candidate, pushLog, controller.signal),
+            controller.signal
+          )
           return () => {
             controller.signal.throwIfAborted()
             if (desktopHandoff.isBusy()) controller.abort()
@@ -4260,7 +4296,7 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
             guard()
           }
         }
-        result = await updater.installStagedUpdate(
+        macInstallCommit = updater.installStagedUpdate(
           publishUpdateProgress,
           pushLog,
           controller.signal,
@@ -4303,11 +4339,13 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
             )
           }
         )
+        result = await macInstallCommit
       } catch (error) {
         result = controller.signal.aborted
           ? { ok: false, cancelled: true }
           : { ok: false, error: String(error) }
       } finally {
+        macInstallCommit = null
         updateInstallAbort = null
       }
       if (
@@ -4412,7 +4450,7 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
         setUpdateInstallationInProgress(false)
         // 暂存包还在 → 留在「已就绪」并带上错误，用户重试的是安装这一步；暂存包已经没了
         // （校验不过被删掉）→ 退回失败态，下一次重试是重新下载。
-        const stillStaged = updater.readReadyState() !== null
+        const stillStaged = updater.macPreparationReady(candidate)
         if (updatePreparation.running) {
           publishUpdateSnapshot(currentUpdateSnapshot())
           return result
@@ -4579,12 +4617,6 @@ async function createWindow(
     () => windowPresentationAllowed() && !startupScreen
   )
   if (process.platform === WINDOWS_PLATFORM) mainWindow.setMenuBarVisibility(false)
-
-  requestOfficeFontAccess = installOfficeFontPermission(
-    mainWindow.webContents.session,
-    mainWindow.webContents,
-    rendererUrl
-  ).requestAccess
 
   // open target=_blank / external links in the system browser, not a new window
   const updateHost = createPortalHost(mainWindow, {
@@ -5344,7 +5376,7 @@ function runBackgroundUpdateCheck(): void {
     armBackgroundUpdateCheck()
     return
   }
-  if (updater.updateLaneUnsupported(pushLog)) return
+  if (updater.updateLaneUnsupported(pushLog) || !updater.archType()) return
   updateCheckRetryAt = Date.now() + ACTIVE_UPDATE_CHECK_INTERVAL_MS
   void updateChecks
     .run()
@@ -5509,12 +5541,6 @@ async function bootstrap(): Promise<void> {
     () => resolveComponentsReused(false)
   )
   try {
-    // Process startup is distinct from health, which requires the renderer's
-    // restored workspace and backend readiness acknowledgement over the typed IPC.
-    const relaunchedUpdateId = updater.pendingUpdateId()
-    if (relaunchedUpdateId) {
-      updater.logUpdateLifecycleEvent('app-started', relaunchedUpdateId, pushLog)
-    }
     await createWindow(backendReady, componentsReused)
     if (appQuitting) return
     if (!(await backendReady)) {
@@ -5577,10 +5603,14 @@ function relaunchRepairedUpdate(result: Awaited<ReturnType<typeof repairInstalle
   app.exit(0)
 }
 
+async function applyStartupRepairLanguage(): Promise<void> {
+  await app.whenReady()
+  await applyMainLanguage(detectRendererLanguage())
+}
+
 async function offerStartupRepair(): Promise<boolean> {
   if (!app.isPackaged || process.platform !== MACOS_PLATFORM || headless) return false
-  await app.whenReady()
-  await applyMainLanguage(DEFAULT_LANGUAGE)
+  await applyStartupRepairLanguage()
   const t = mainLocalization().getFixedT(null, 'native')
   const answer = await dialog.showMessageBox({
     type: 'warning',
@@ -5606,7 +5636,7 @@ async function startDesktop(): Promise<void> {
       updateRepairTarget(process.argv, process.platform, app.isPackaged)
     )
       throw new Error('ERR_UPDATE_REPAIR_ARGUMENT')
-    await applyMainLanguage(DEFAULT_LANGUAGE)
+    await applyStartupRepairLanguage()
     if (
       !(await runRepairWizard(repairBaseScope(), repairRuntime(), relaunchRepairedUpdate, pushLog))
     )
@@ -5975,6 +6005,9 @@ async function startDesktop(): Promise<void> {
   })
   app.on('before-quit', (event) => {
     runtimePreparation?.abort()
+    const committing =
+      !updateRestartRequested && !updater.macHandoffCommitted() ? macInstallCommit : null
+    if (committing) updateInstallAbort?.abort()
     browserVaultIpc?.lock()
     browserVault?.lock()
     const blockedMs =
@@ -5985,6 +6018,7 @@ async function startDesktop(): Promise<void> {
     if (
       updateInstallationInProgress &&
       !updateRestartRequested &&
+      !committing &&
       blockedMs < UPDATE_INSTALL_QUIT_BLOCK_CAP_MS
     ) {
       event.preventDefault()
@@ -5992,7 +6026,7 @@ async function startDesktop(): Promise<void> {
       pushLog('[update] close requested during staged installation; continuing in background\n')
       return
     }
-    if (updateInstallationInProgress && !updateRestartRequested) {
+    if (updateInstallationInProgress && !updateRestartRequested && !committing) {
       pushLog('[update] quit block cap reached; allowing quit despite staged installation\n')
     }
     if (!backendQuitFinished) {
@@ -6001,8 +6035,12 @@ async function startDesktop(): Promise<void> {
       if (!backendQuitPending) {
         backendQuitPending = true
         const updatesWereStopped = backgroundUpdateTimerStopped
-        void preferenceQuiescence
-          .prepare()
+        void Promise.resolve(committing)
+          .then(
+            () => undefined,
+            (error) => pushLog(`[update] activation stopped during quit: ${String(error)}\n`)
+          )
+          .then(() => preferenceQuiescence.prepare())
           .then(async () => {
             if (!updateRestartRequested && updatePreparation.running) {
               backgroundUpdateTimerStopped = true

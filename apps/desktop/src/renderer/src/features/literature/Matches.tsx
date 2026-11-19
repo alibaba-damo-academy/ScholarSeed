@@ -339,6 +339,8 @@ function FulltextAccessBadge({
 }
 
 export interface LiteratureSearchViewProps {
+  hideContinueInAI?: boolean
+  autoExpandProcess?: boolean
   taskId?: string
   query?: string
   papers: LiteratureSearchPaper[]
@@ -378,6 +380,8 @@ function LibraryStatusNotice({
 
 /** Shared result presentation for a running search task or a saved conversation result. */
 function SearchContents({
+  hideContinueInAI,
+  autoExpandProcess,
   papers,
   status,
   query,
@@ -426,7 +430,10 @@ function SearchContents({
   const failureKey = searchFailureMessageKey(error)
   const failureMessage = failureKey ? t(failureKey) : undefined
   const processText = [output, failureMessage].filter(Boolean).join('\n')
-  const [processOpen, setProcessOpen] = useState(false)
+  const [processOpen, setProcessOpen] = useState(() => Boolean(autoExpandProcess && running))
+  useEffect(() => {
+    if (autoExpandProcess) setProcessOpen(running)
+  }, [autoExpandProcess, running])
   const reviewResults = papers.some((paper) => paper.decision && paper.decision !== 'candidate')
   const shown = useMemo(
     () => visibleSearchPapers(papers, access, sort, decision),
@@ -467,7 +474,7 @@ function SearchContents({
     >
       <div className="isolate flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="flex min-w-0 shrink-0 flex-wrap items-center justify-end gap-[var(--vds-space-3)] border-b border-[var(--vds-border-default)] px-[var(--vds-space-5)] py-[var(--vds-space-2)]">
-          {actions.continueInAI && (
+          {!hideContinueInAI && actions.continueInAI && (
             <Button
               variant="secondary"
               disabled={!papers.length}
@@ -577,7 +584,7 @@ function SearchContents({
                   <div style={{ minWidth: columns.minWidth }}>
                     <div
                       data-testid="search-table-header"
-                      className={`sticky top-0 z-[var(--vds-z-elevated)] grid ${columns.grid} items-center gap-[var(--vds-space-3)] border-b border-[var(--vds-border-default)] bg-[var(--vds-fill-4)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]`}
+                      className={`sticky top-0 z-[var(--vds-z-elevated)] grid ${columns.grid} items-center gap-[var(--vds-space-3)] border-b border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-hover)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]`}
                     >
                       <Checkbox
                         aria-label={t('search.selectAll')}
@@ -611,7 +618,7 @@ function SearchContents({
                           key={paper.paper_id}
                           data-testid={`search-paper-${paper.paper_id}`}
                           data-active={detailOpen && focusedId === paper.paper_id}
-                          className={`grid cursor-pointer ${columns.grid} items-start gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-fill-4)] active:bg-[var(--vds-fill-4)] data-[active=true]:bg-[var(--vds-fill-4)]`}
+                          className={`grid cursor-pointer ${columns.grid} items-start gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-hover)] active:bg-[var(--vds-bg-gray-hover)] data-[active=true]:bg-[var(--vds-bg-gray-hover)]`}
                           onClick={() => {
                             setFocusedId(paper.paper_id)
                             setDetailOpen(true)

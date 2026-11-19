@@ -3,7 +3,16 @@ import type { ScheduledRun, ScheduledTask } from './model'
 export const ALL_FILTER = 'all'
 export const RUN_STATUSES = ['completed', 'failed', 'running', 'interrupted'] as const
 export const SECONDS_PER_MINUTE = 60
-export const HISTORY_PREVIEW_LIMIT = 6
+export const HISTORY_PREVIEW_LIMIT = 4
+export const TASK_FILTER_NAME_LIMIT = 20
+const taskNameSegments = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+
+export function taskFilterLabel(name: string): string {
+  const characters = Array.from(taskNameSegments.segment(name), (part) => part.segment)
+  return characters.length > TASK_FILTER_NAME_LIMIT
+    ? `${characters.slice(0, TASK_FILTER_NAME_LIMIT).join('')}…`
+    : name
+}
 
 export function newestTasks<T extends Pick<ScheduledTask, 'created_at'>>(tasks: readonly T[]): T[] {
   return [...tasks].sort((left, right) => right.created_at - left.created_at)
@@ -16,19 +25,6 @@ export function remainingSession(runs: ScheduledRun[], removed: string[]): strin
   )
 }
 
-export function replacementSession(
-  runs: ScheduledRun[],
-  sessionId: string | null,
-  initialSessionId: string | null
-): string | null {
-  if (
-    !sessionId ||
-    sessionId !== initialSessionId ||
-    runs.some((run) => run.session_id === sessionId)
-  )
-    return null
-  return remainingSession(runs, [])
-}
 const MILLISECONDS_PER_SECOND = 1000
 export type StatusFilter = typeof ALL_FILTER | (typeof RUN_STATUSES)[number]
 

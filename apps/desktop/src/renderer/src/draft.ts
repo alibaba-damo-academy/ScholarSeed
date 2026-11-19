@@ -11,11 +11,28 @@ const SEARCH_SCOPES = ['disabled', 'academic', 'web']
 export interface ConversationDraft {
   text: string
   refs: ComposerReference[]
+  template?: ComposerTemplateContent
   context?: {
     refs: AssistantContextRef[]
     projectPolicy: ProjectContextPolicy
     searchScope: SearchScope
   }
+}
+
+function readTemplate(template: unknown, text: string): ComposerTemplateContent | undefined {
+  if (!template || typeof template !== 'object') return undefined
+  const { prefix, suffix, label, placeholder, value } = template as Partial<ComposerTemplateContent>
+  if (
+    typeof prefix === 'string' &&
+    typeof suffix === 'string' &&
+    typeof label === 'string' &&
+    typeof placeholder === 'string' &&
+    typeof value === 'string' &&
+    prefix + value + suffix === text
+  ) {
+    return { prefix, suffix, label, placeholder, value }
+  }
+  return undefined
 }
 
 export function composerDraftKey(sessionId: string | null, scopeKey: string | null): string | null {
@@ -66,10 +83,11 @@ export function readComposerDrafts(raw: string | null | undefined): Map<string, 
                 SEARCH_SCOPES.includes(draft.context.searchScope)))
           )
         })
-        .map(([key, draft]) => [
+        .map(([key, { template, ...draft }]) => [
           key,
           {
             ...draft,
+            template: readTemplate(template, draft.text),
             refs: draft.refs.map((reference) =>
               reference.type !== 'skill' && reference.localSource
                 ? { ...reference, localSource: {} }
@@ -89,12 +107,15 @@ export function serializeComposerDrafts(drafts: ReadonlyMap<string, Conversation
 
 export type ComposerDraftUpdate = string | ((current: string) => string)
 
-export interface ComposerTemplate {
+interface ComposerTemplateContent {
   prefix: string
   suffix: string
   label: string
   placeholder: string
   value: string
+}
+
+export interface ComposerTemplate extends ComposerTemplateContent {
   generation: number
 }
 
@@ -102,12 +123,13 @@ export interface ComposerDraftStore {
   getSnapshot: () => string
   getRevision: () => number
   getScope: () => number
-  reset: (value?: string) => void
+  reset: (value?: string, template?: ComposerTemplateContent) => void
   set: (update: ComposerDraftUpdate) => void
   subscribe: (listener: () => void) => () => void
   getTemplate: () => ComposerTemplate | null
   setTemplate: (template: Omit<ComposerTemplate, 'value' | 'generation'>) => void
   fillTemplate: (value: string) => void
+  editTemplateText: (part: 'prefix' | 'suffix', text: string) => void
   finishTemplate: () => void
 }
 
@@ -128,15 +150,21 @@ export function createComposerDraftStore(initialValue = ''): ComposerDraftStore 
     template = null
     notify()
   }
+  const updateTemplate = (part: 'prefix' | 'value' | 'suffix', text: string): void => {
+    if (!template || template[part] === text) return
+    template = { ...template, [part]: text }
+    value = template.prefix + template.value + template.suffix
+    notify()
+  }
 
   return {
     getSnapshot: () => value,
     getRevision: () => revision,
     getScope: () => scope,
-    reset: (next = '') => {
+    reset: (next = '', savedTemplate) => {
       scope += 1
-      if (template || value !== next) {
-        template = null
+      if (savedTemplate || template || value !== next) {
+        template = savedTemplate ? { ...savedTemplate, generation: revision + 1 } : null
         value = next
         notify()
       }
@@ -147,12 +175,8 @@ export function createComposerDraftStore(initialValue = ''): ComposerDraftStore 
       value = next.prefix + next.suffix
       notify()
     },
-    fillTemplate: (next) => {
-      if (!template || template.value === next) return
-      template = { ...template, value: next }
-      value = template.prefix + next + template.suffix
-      notify()
-    },
+    fillTemplate: (next) => updateTemplate('value', next),
+    editTemplateText: updateTemplate,
     finishTemplate: () => {
       if (!template?.value.trim()) return
       template = null

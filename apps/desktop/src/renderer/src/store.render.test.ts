@@ -384,9 +384,17 @@ test(
     })
 )
 
-for (const target of ['project', 'session', 'document']) {
+for (const [target, status] of [
+  ['project', 404],
+  ['session', 404],
+  ['session', 503],
+  ['document', 404],
+  ['document', 403],
+  ['tab', 200],
+  ['tab', 503],
+] as const) {
   test(
-    `missing restored ${target} returns home and saves a clean location`,
+    `unavailable restored ${target} (${status}) returns home and saves a clean location`,
     { timeout: 60_000 },
     async () =>
       fixture(
@@ -432,19 +440,31 @@ for (const target of ['project', 'session', 'document']) {
                           title: 'Missing',
                           source: { kind: 'project', project: null, path: 'missing.md' },
                         }
-                      : null,
+                      : target === 'tab'
+                        ? { kind: 'tab', id: 'literature-search:removed-search' }
+                        : null,
                 },
               })
             )
           }, target)
           await page.route('**/api/serve/sessions/removed-session/navigation', (route) =>
             route.fulfill({
-              status: 404,
-              json: { detail: { code: 'session_not_found', message: 'missing' } },
+              status,
+              json: {
+                detail: { code: status === 404 ? 'session_not_found' : 'unavailable' },
+              },
             })
           )
           await page.route('**/api/workbench/open?**', (route) =>
-            route.fulfill({ status: 404, json: { detail: 'missing' } })
+            route.fulfill({ status, json: { detail: 'unavailable' } })
+          )
+          await page.route('**/api/literature/searches', (route) =>
+            target === 'tab'
+              ? route.fulfill({
+                  status,
+                  json: status === 200 ? { items: [] } : { detail: 'unavailable' },
+                })
+              : route.fallback()
           )
         }
       )
@@ -1245,7 +1265,7 @@ for (const scenario of [
                             source: { kind: 'project', project: null, path: 'missing.md' },
                           }
                         : target === 'tab'
-                          ? { kind: 'tab', id: 'explorer' }
+                          ? { kind: 'tab', id: 'literature-search:removed-search' }
                           : null,
                     aiPanelOpen: true,
                     settingsPage: 'skills',
@@ -2081,6 +2101,7 @@ test(
   async () => {
     const requests: unknown[] = []
     const turnSubmissions: string[] = []
+    let rejectNextFork = true
     await fixture(
       async (page) => {
         const rejected = await page.evaluate(async () => {
@@ -2142,8 +2163,13 @@ test(
         await expect(editor).toHaveValue('third prompt')
         await expect(revision.locator('input[type=file]')).toHaveCount(0)
         await editor.fill('discarded draft')
+        await expect(revision).toHaveCount(1)
+        await expect(pencils).toHaveCount(1)
+        await expect(pencils.first()).toBeDisabled()
+        await expect(editor).toHaveValue('discarded draft')
         await editor.press('Escape')
         await expect(editor).toHaveCount(0)
+        await expect(pencils.first()).toBeEnabled()
         await expect(pencil).toBeFocused()
         await expect(
           page.locator('[data-conversation-search-text]').filter({ hasText: 'third prompt' })
@@ -2151,6 +2177,10 @@ test(
         assert.deepEqual(requests, [])
         await pencil.press('Enter')
         await editor.fill('edited prompt')
+        await revision.getByRole('button', { name: '在新分支发送', exact: true }).click()
+        await expect(revision.getByRole('status')).toContainText('创建分支失败')
+        await expect(editor).toHaveValue('edited prompt')
+        await expect(pencils.first()).toBeDisabled()
         await revision.getByRole('button', { name: '在新分支发送', exact: true }).click()
         await expect
           .poll(() =>
@@ -2186,6 +2216,7 @@ test(
         })
         assert.deepEqual(requests, [
           { fork_session_id: 'source', fork_turn_id: 'edited-turn', require_native_fork: true },
+          { fork_session_id: 'source', fork_turn_id: 'edited-turn', require_native_fork: true },
         ])
         assert.deepEqual(turnSubmissions, [])
       },
@@ -2197,6 +2228,14 @@ test(
         })
         await page.route('**/api/serve/sessions/open', async (route) => {
           requests.push(route.request().postDataJSON())
+          if (rejectNextFork) {
+            rejectNextFork = false
+            await route.fulfill({
+              status: 409,
+              json: { ok: false, error: 'session_fork_unavailable' },
+            })
+            return
+          }
           await route.fulfill({
             json: {
               session_id: 'child',

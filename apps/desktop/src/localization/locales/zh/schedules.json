@@ -1,4 +1,17 @@
 {
+  "enabled": "已启用",
+  "noNextRun": "暂无下一次执行",
+  "notExecuted": "尚无可查看的执行批次，可编辑计划或立即执行。",
+  "resultsHint": "首次执行后，可在“定时任务 → 执行记录”查看进度和结果，也可从项目对话列表进入执行批次。",
+  "failureReasons": {
+    "missed": "已错过计划执行时间，本次未补跑。",
+    "interrupted": "本次执行已停止，已有内容保留。",
+    "session": "无法创建执行会话，请检查服务状态后重试。",
+    "model": "保存的模型当前不可用，请编辑任务选择可用模型。",
+    "turn": "任务未能提交执行，请检查模型和服务状态后重试。",
+    "reference": "引用的文件或目录不可用，请检查任务引用后重试。",
+    "execution": "本次执行未完成；有执行会话时可打开查看详细原因，否则请检查模型和服务状态后重试。"
+  },
   "confirmOperation": "确认",
   "groupActions": "{{name}} 的会话操作",
   "archiveConversation": "归档会话",
@@ -9,7 +22,7 @@
   "runNavigationFailed": "执行已提交，暂时无法打开本次对话，请从执行记录查看。请勿重复提交。",
   "openTask": "打开",
   "runRequested": "已提交执行，可在执行记录中查看进度。",
-  "runImmediately": "立即运行",
+  "runImmediately": "运行",
   "taskUnavailable": "该定时任务已不存在，请到定时任务页面查看。",
   "creation": {
     "title": "配置论文推荐",
@@ -27,7 +40,7 @@
     "chatPrompt": "我想创建一个论文推荐定时任务。{{prompt}} 请先和我确认兴趣方向、关键词与推荐时间，再创建任务。"
   },
   "recommendations": {
-    "refresh": "根据记忆刷新推荐",
+    "refresh": "根据项目资料刷新推荐",
     "title": "为当前项目推荐",
     "loading": "正在整理项目推荐…",
     "failed": "暂时无法读取项目推荐依据，请重试。",
@@ -89,9 +102,9 @@
   "hideDescription": "收起描述",
   "taskDeleted": "此定时任务已删除，历史执行记录仍可查看。",
   "description": "按计划执行研究任务，也可以在对话中创建。",
-  "throughChat": "通过对话创建",
-  "throughChatDescription": "在对话中描述要定期执行的任务",
-  "manualCreate": "手动创建",
+  "throughChat": "通过书深新建",
+  "throughChatDescription": "在任务中描述要定期执行的任务",
+  "manualCreate": "手动新建",
   "manualCreateDescription": "填写任务内容并设置执行时间",
   "create": "新建定时任务",
   "createTask": "创建任务",
@@ -108,7 +121,6 @@
   "noSkills": "暂无可用技能",
   "configurationFailed": "无法加载配置选项，请重新打开菜单重试。",
   "timeMinutes": "分",
-  "chooseStandardFrequency": "此任务使用旧版自定义计划，请选择执行频率后保存。",
   "weekdays": "执行日期",
   "frequencyLabels": {
     "once": "不重复",
@@ -219,6 +231,8 @@
   "viewResult": "查看结果",
   "viewProgress": "查看进度",
   "stopRun": "终止任务",
+  "stopRunTitle": "确认终止本次执行？",
+  "stopRunDescription": "终止后，本次执行将中断，后续仍会按原计划自动执行。",
   "retryRun": "重新运行",
   "viewDetails": "查看详情",
   "missedDescription": "应用未在计划时间运行，本次未补跑。",

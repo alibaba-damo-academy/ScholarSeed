@@ -19,7 +19,6 @@ export const FREQUENCIES = [
 export const MONTH_DAYS = Array.from({ length: 31 }, (_, index) => index + 1)
 export const HOUR_MINUTES = Array.from({ length: 60 }, (_, index) => index)
 export const DAY_HOURS = Array.from({ length: 24 }, (_, index) => index)
-export const EDITOR_FREQUENCIES = FREQUENCIES.filter((frequency) => frequency !== 'custom')
 export const INTERVAL_LIMIT = 525600
 export const CRON_LIMIT = 128
 const CRON_BOUNDS = [
@@ -47,7 +46,8 @@ export interface Schedule {
   once_date?: string
   interval_minutes?: number
   cron?: string
-  execution?: ScheduleExecution
+  /** 缺省与 null 同义：无保存的执行配置（旧任务与未配置卡片）。 */
+  execution?: ScheduleExecution | null
 }
 export interface ScheduledTask extends Schedule {
   id: string
@@ -74,10 +74,16 @@ export interface ScheduleSnapshot {
   runs: ScheduledRun[]
 }
 export interface ScheduleConversation {
-  initial_session_id?: string | null
   task: ScheduledTask | null
   runs: ScheduledRun[]
   session_id: string | null
+}
+/** 首帧用已加载快照同步判定创建状态，避免重开已创建会话时闪提案态。 */
+export function snapshotTask(
+  snapshot: ScheduleSnapshot | undefined,
+  id: string
+): ScheduledTask | undefined {
+  return snapshot?.tasks.find((task) => task.id === id)
 }
 export function newSchedule(): Schedule {
   const today = new Date()
@@ -86,13 +92,17 @@ export function newSchedule(): Schedule {
     prompt: '',
     frequency: 'weekly',
     time: '09:00',
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    timezone: editorTimezone(),
     weekdays: [0],
     month_day: 1,
     once_date: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`,
     interval_minutes: 30,
     cron: '',
   }
+}
+/** 编辑已保存任务时保留计划时区；系统时区只作为新建默认值。 */
+export function editorTimezone(saved?: string): string {
+  return saved?.trim() || Intl.DateTimeFormat().resolvedOptions().timeZone
 }
 export function schedulePayload(value: Schedule): Schedule {
   return {
@@ -125,7 +135,7 @@ export function scheduleValid(value: Schedule): boolean {
     !FREQUENCIES.includes(value.frequency) ||
     !Array.isArray(value.weekdays) ||
     value.weekdays.some((day) => !Number.isInteger(day) || day < 0 || day >= WEEKDAYS.length) ||
-    (value.execution !== undefined && !executionValid(value.execution))
+    (value.execution != null && !executionValid(value.execution))
   )
     return false
   try {

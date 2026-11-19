@@ -4186,6 +4186,7 @@ export function createPreviewService(authorizeDiagnostics?: PreviewDiagnosticAut
         return
       }
       const projectId = url.searchParams.getAll('project_id').at(-1) ?? ''
+      const fulltextRoute = matchRoute(/^\/api\/v1\/literatures\/([^/]+)\/attachments\/arxiv$/, '/api/v1/literatures/:itemId/attachments/arxiv')
       const detailRoute = matchRoute(
         /^\/api\/v1\/literatures\/([^/]+)(?:\/(notes)(?:\/([^/]+))?)?$/, match => '/api/v1/literatures/:itemId' + (match[2] ? '/notes' : '') + (match[3] ? '/:noteId' : ''))
       const controller = new AbortController()
@@ -4194,7 +4195,9 @@ export function createPreviewService(authorizeDiagnostics?: PreviewDiagnosticAut
       try {
         let payload: unknown
         const signal = controller.signal
-        if (literatureState && method === 'GET') {
+        if (fulltextRoute && method === 'POST') {
+          payload = await instance.literature.fetchFulltext(decodeURIComponent(fulltextRoute[1]), signal)
+        } else if (literatureState && method === 'GET') {
           const itemId = decodeURIComponent(literatureState[1])
           const item = await instance.literature.detail(itemId, '', signal)
           const attachment = instance.literature.attachment(

@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Clock } from 'lucide-react'
+import { Check, Timer } from 'lucide-react'
 import {
   Button,
   Popover,
   PopoverContent,
   PopoverTrigger,
+  ScrollArea,
   Select,
   SelectContent,
   SelectItem,
@@ -13,6 +14,8 @@ import {
   SelectValue,
 } from '../../components/ui'
 import { DAY_HOURS, HOUR_MINUTES, MONTH_DAYS, type Schedule } from './model'
+
+const MINUTE_MENU_WIDTH = 110
 
 export function Timing({
   value,
@@ -50,9 +53,18 @@ export function Timing({
           <SelectTrigger className="!h-[var(--vds-control-height-md)]" aria-label={t('hourMinute')}>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent
+            overlayScroll
+            aria-label={t('hourMinute')}
+            minWidth={MINUTE_MENU_WIDTH}
+            maxWidth={MINUTE_MENU_WIDTH}
+          >
             {HOUR_MINUTES.map((entry) => (
-              <SelectItem key={entry} value={String(entry).padStart(2, '0')}>
+              <SelectItem
+                key={entry}
+                value={String(entry).padStart(2, '0')}
+                indicator={<Check className="block size-[var(--vds-icon-8)]" strokeWidth={1.8} />}
+              >
                 {String(entry).padStart(2, '0')}
               </SelectItem>
             ))}
@@ -105,10 +117,14 @@ export function Timing({
             data-testid="schedule-time"
           >
             {value.time}
-            <Clock aria-hidden="true" />
+            <Timer
+              strokeWidth={1.5}
+              aria-hidden="true"
+              className="text-[var(--vds-icon-outline-default)]"
+            />
           </Button>
         </PopoverTrigger>
-        <PopoverContent aria-label={t('time')} className="!w-auto">
+        <PopoverContent aria-label={t('time')} className="!w-[var(--vds-popover-width-sm)]">
           <div ref={content} className="grid grid-cols-2 gap-[var(--vds-space-3)]">
             {(
               [
@@ -125,10 +141,12 @@ export function Timing({
                 <span className="px-[var(--vds-space-3)] text-[var(--vds-text-tertiary)]">
                   {column.label}
                 </span>
-                <div
-                  role="group"
-                  aria-label={column.label}
-                  className="max-h-[var(--vds-model-menu-list-max-height)] overflow-y-auto overscroll-contain"
+                <ScrollArea
+                  overlay
+                  overlayScrollOnly
+                  className="[&>[role=scrollbar]]:-right-[var(--vds-space-1)] [&:not(:hover)>[role=scrollbar]:not(:focus-within)]:invisible"
+                  viewportClassName="max-h-[var(--vds-model-menu-list-max-height)] overscroll-contain"
+                  viewportProps={{ role: 'group', 'aria-label': column.label, tabIndex: -1 }}
                   onKeyDown={(event) => {
                     const controls = Array.from(event.currentTarget.querySelectorAll('button'))
                     const current = controls.indexOf(document.activeElement as HTMLButtonElement)
@@ -159,7 +177,7 @@ export function Timing({
                         variant="ghost"
                         aria-pressed={selected}
                         tabIndex={selected ? 0 : -1}
-                        className={`w-full !justify-between gap-[var(--vds-space-5)] tabular-nums ${selected ? '!bg-[var(--vds-surface-hover)]' : ''}`}
+                        className="w-full !justify-between !rounded-[var(--vds-radius-4)] !pl-[var(--vds-space-3)] !pr-[var(--vds-space-2)] tabular-nums aria-pressed:!bg-[var(--vds-brand-light-bg-default)]"
                         onClick={() =>
                           onChange({
                             time:
@@ -168,11 +186,16 @@ export function Timing({
                         }
                       >
                         {number}
-                        <Check aria-hidden="true" className={selected ? '' : 'invisible'} />
+                        {selected && (
+                          <Check
+                            aria-hidden="true"
+                            className="text-[var(--vds-brand-bg-default)]"
+                          />
+                        )}
                       </Button>
                     )
                   })}
-                </div>
+                </ScrollArea>
               </div>
             ))}
           </div>

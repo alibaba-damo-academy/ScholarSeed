@@ -64,6 +64,7 @@ from service.platform.vocabulary import (
     ARTIFACT_PATH_CHARS,
     BRIDGE_ROUTE_PREFIX,
 )
+from service.scheduling.model import CreatedSchedule, CreateSchedule
 
 
 @dataclass(frozen=True)
@@ -77,6 +78,21 @@ class BridgeOperation:
     response_type: type[BaseModel] | None = None
     requires_turn_context: bool = False
     guidance: str = ""
+
+
+WORKBENCH_TOOL_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "workbench/"
+
+
+class WorkbenchToolList(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    capability: Literal["literature", "pdf", "settings", "skills"] | None = None
+
+
+class WorkbenchToolInvocation(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    name: str = Field(min_length=1, max_length=128, pattern=r"^[a-z_]+$")
+    input: dict[str, JsonValue]
 
 
 BRIDGE_COMMAND = "scholarseed-bridge"
@@ -100,6 +116,14 @@ MCP_APPLY_EFFECT = "configure"
 TASK_ACTIVATE_ROUTE = BRIDGE_ROUTE_PREFIX + "task/activate"
 HISTORY_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "history/"
 ARTIFACT_PUBLISH_ROUTE = BRIDGE_ROUTE_PREFIX + "artifact/publish"
+SCHEDULE_CREATE_ROUTE = BRIDGE_ROUTE_PREFIX + "schedule/create"
+ARTIFACT_BATCH_OPERATION = "publish-many"
+ARTIFACT_BATCH_ROUTE = BRIDGE_ROUTE_PREFIX + "artifact/" + ARTIFACT_BATCH_OPERATION
+ARTIFACT_BATCH_TOOL_NAME = "publish_artifacts"
+ARTIFACT_BATCH_MAX_FILES = 32
+ARTIFACT_BATCH_COMPLETED = "completed"
+ARTIFACT_BATCH_PARTIAL = "partial"
+ARTIFACT_BATCH_FAILED = "failed"
 DISPLAY_CARD_ROUTE = BRIDGE_ROUTE_PREFIX + "display-card"
 COMPONENT_CAPABILITY = "component"
 PLUGIN_INSTALL_CAPABILITY = "plugin"
@@ -498,6 +522,12 @@ class ArtifactPublish(BaseModel):
         description="Existing execution-relative file, or an existing directory in a Desktop session; never an absolute path.",
     )
     role: Literal["final", "intermediate", "supporting"] = ARTIFACT_DEFAULT_ROLE
+
+
+class ArtifactsPublish(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    files: list[ArtifactPublish] = Field(min_length=1, max_length=ARTIFACT_BATCH_MAX_FILES)
 
 
 class DisplayCardContent(BaseModel):
@@ -967,6 +997,19 @@ BRIDGE_REQUESTS[("artifact", "publish")] = BridgeOperation(
         "through a file operation. One-shot invocations still publish regular files only."
     ),
 )
+BRIDGE_REQUESTS[("artifact", ARTIFACT_BATCH_OPERATION)] = BridgeOperation(
+    ArtifactsPublish,
+    ARTIFACT_BATCH_ROUTE,
+    "Publish explicitly declared deliverables with per-item immutable publication receipts.",
+    guidance=(
+        "Prefer publish_artifacts with a files list; its typed tool schema needs no contract query. "
+        "Validate and finish writing every delivery before publication. Invalid request structure rejects "
+        "the entire batch; file failures return completed/partial/failed and retry_files. "
+        "Retry only retry_files after correcting their errors. Repeated declarations in the same turn "
+        "reuse the existing publication; changed bytes create a new revision. "
+        + BRIDGE_REQUESTS[("artifact", "publish")].guidance
+    ),
+)
 BRIDGE_REQUESTS[("search", "run")] = BridgeOperation(
     WebSearchRequest,
     SEARCH_ROUTE,
@@ -978,6 +1021,17 @@ BRIDGE_REQUESTS[("search", "browser")] = BridgeOperation(
     SEARCH_BROWSER_ROUTE,
     "Internal callback for an active search Invocation only.",
     guidance=SEARCH_BROWSER_GUIDANCE,
+)
+BRIDGE_REQUESTS[("schedule", "create")] = BridgeOperation(
+    CreateSchedule,
+    SCHEDULE_CREATE_ROUTE,
+    "Create a scheduled task in the current conversation's project.",
+    scope=PROJECT_SCOPE,
+    effect=WRITE_EFFECT,
+    approval=NO_APPROVAL,
+    response_type=CreatedSchedule,
+    requires_turn_context=True,
+    guidance="Use only when the user explicitly asks to schedule future work and the instructions, timing and timezone are complete. Clarify missing information in conversation. Do not ask for a confirmation card. Reuse request_id on retries. The host saves the current model; do not supply execution. After success publish a scheduled-task display card with only the returned task_id. Never claim success on failure.",
 )
 BRIDGE_REQUESTS[("display-card", "publish")] = BridgeOperation(DisplayCard, DISPLAY_CARD_ROUTE)
 BRIDGE_REQUESTS[(PLUGIN_INSTALL_CAPABILITY, PLUGIN_INSTALL_OPERATION)] = BridgeOperation(
@@ -1072,6 +1126,25 @@ BRIDGE_REQUESTS[(BROWSER_CAPABILITY, BROWSER_CLOSE_OPERATION)] = BridgeOperation
     requires_turn_context=True,
     summary="Close a built-in browser tab created by this conversation.",
     guidance="Use the actual tab_id returned by browser/open. Only this conversation's own tab can be closed; user-created tabs and other conversations' tabs are protected.",
+)
+
+BRIDGE_REQUESTS[("workbench", "list_tools")] = BridgeOperation(
+    WorkbenchToolList,
+    WORKBENCH_TOOL_ROUTE_PREFIX + "list_tools",
+    requires_turn_context=True,
+    summary="Discover the tools in the Desktop workbench that originated this turn.",
+    guidance="Use for an explicit workbench action. Specify the relevant capability to load only its current tools. Discovery is read-only.",
+)
+BRIDGE_REQUESTS[("workbench", "invoke_tool")] = BridgeOperation(
+    WorkbenchToolInvocation,
+    WORKBENCH_TOOL_ROUTE_PREFIX + "invoke_tool",
+    requires_turn_context=True,
+    summary="Run a discovered tool in the Desktop workbench that originated this turn.",
+    guidance=(
+        "Use the discovered name and input schema. Never supply a project, session, window, path, "
+        "or script as routing input. Confirm success only after status=completed. Report "
+        "confirmation_required, preference_save_failed, or outcome_unconfirmed without repeating the action."
+    ),
 )
 
 BRIDGE_REQUESTS.update(
@@ -1814,6 +1887,9 @@ BRIDGE_REQUESTS.update(
 PLAN_MAX_ITEMS = 200
 SERVICE_PLAN_TOOL_NAME = "update_plan"
 PLAN_INITIAL_REVISION = 0
+PLAN_CAPABILITY = "plan"
+PLAN_ENABLE_OPERATION = "enable"
+PLAN_NOT_ENABLED = "plan_not_enabled"
 PLAN_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "plan/"
 PLAN_SOURCE = "structured"
 PLAN_GROUP = "group"
@@ -2008,7 +2084,41 @@ PLAN_MUTATIONS: dict[str, type[PlanCommand]] = {
     "structure": PlanStructure,
     "action": PlanAction,
 }
-PLAN_REQUESTS: dict[str, type[BaseModel]] = {"get": PlanRead, **PLAN_MUTATIONS}
+
+
+class PlanEnable(BaseModel):
+    """Explicit opt-in; this does not authorize work or create a task tree."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        json_schema_extra={
+            CONTRACT_GUIDANCE_KEY: (
+                "Enable a persistent product task tree only for an explicit user request or a "
+                "workflow that requires that tracker. Ordinary product tools, multiple steps, "
+                "long tasks and reading a Skill do not require it. This grants no execution "
+                "permission. Continue through plan/get, structure and action in this turn; "
+                "the dedicated product tool is selected at the next turn boundary."
+            ),
+        },
+    )
+
+    purpose: Literal["user_requested", "workflow_required"]
+    reason: str = Field(min_length=1, max_length=PLAN_TEXT_CHARS)
+
+    @field_validator("reason")
+    @classmethod
+    def meaningful_reason(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("plan_enable_reason_required")
+        return value
+
+
+PLAN_REQUESTS: dict[str, type[BaseModel]] = {
+    PLAN_ENABLE_OPERATION: PlanEnable,
+    "get": PlanRead,
+    **PLAN_MUTATIONS,
+}
 BRIDGE_REQUESTS.update(
     {
         ("plan", name): BridgeOperation(request, PLAN_ROUTE_PREFIX + name)

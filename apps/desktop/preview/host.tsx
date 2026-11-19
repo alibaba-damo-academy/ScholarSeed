@@ -34,7 +34,6 @@ import { dropSession } from '../src/renderer/src/account'
 import type { AccountSettingsPage, BrowserSettingsSection } from '../src/navigation.ts'
 import { useApp } from '../src/renderer/src/store'
 import { useThemeEffect } from '../src/renderer/src/theme'
-import { OfficeFrameFactoryContext } from '../src/renderer/src/features/workbench/office/transport'
 import { Annotator } from '../src/renderer/src/features/feedback-recorder/Annotator'
 import { FEEDBACK_SCREENSHOT_MIME_TYPE } from '../src/feedback'
 import { PREVIEW_CATALOG, type PreviewScenario } from './catalog.ts'
@@ -45,7 +44,6 @@ import {
 } from './bridge.ts'
 import zh from './locales/zh.json'
 import en from './locales/en.json'
-import { previewOfficeFrameFactory } from './frames.ts'
 import { previewDirectoryPicker, type PreviewDirectoryChoice } from './directory.ts'
 import { TranslationProvider } from '../src/renderer/src/features/translation/context'
 import { createPreviewTranslation } from './translation'
@@ -446,14 +444,12 @@ export function mountPreviewHost(pageId: string): Root {
     ],
   }
   return mountPreviewRenderer(
-    <OfficeFrameFactoryContext.Provider value={previewOfficeFrameFactory}>
-      <LiteratureConversationContext.Provider value={continueLiterature}>
-        <MessageRevisionContext.Provider value={reviseMessage}>
-        <DiscoveryFeedContext.Provider value={feed.eligible ? { ...feed, interests: DISCOVERY_COLD_START.interests } : DISCOVERY_COLD_START}>
-          <PdfeMaterialsProvider translate={rendererLocalization.getFixedT(null, 'preview' as never)}><App /></PdfeMaterialsProvider>
-        </DiscoveryFeedContext.Provider>
-        </MessageRevisionContext.Provider>
-      </LiteratureConversationContext.Provider>
-    </OfficeFrameFactoryContext.Provider>
+    <LiteratureConversationContext.Provider value={continueLiterature}>
+      <MessageRevisionContext.Provider value={reviseMessage}>
+      <DiscoveryFeedContext.Provider value={feed.eligible ? { ...feed, interests: DISCOVERY_COLD_START.interests } : DISCOVERY_COLD_START}>
+        <PdfeMaterialsProvider translate={rendererLocalization.getFixedT(null, 'preview' as never)}><App /></PdfeMaterialsProvider>
+      </DiscoveryFeedContext.Provider>
+      </MessageRevisionContext.Provider>
+    </LiteratureConversationContext.Provider>
   )
 }

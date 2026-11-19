@@ -5,6 +5,19 @@ import test from 'node:test'
 import { catalogue } from './catalog.ts'
 import type { LiteratureSummary } from '../../contracts/literature'
 
+test('reading navigation targets one record and is consumed without losing focus', () => {
+  catalogue.focus('reading-paper', 'reading')
+  assert.equal(catalogue.getSnapshot().readingRequest?.id, 'reading-paper')
+  assert.equal(catalogue.getSnapshot().readingRequest?.action, 'reading')
+  catalogue.consumeReadingRequest()
+  assert.equal(catalogue.getSnapshot().focusedId, 'reading-paper')
+  assert.equal(catalogue.getSnapshot().readingRequest, null)
+  catalogue.focus('reading-paper', 'reading')
+  catalogue.focus('other-paper')
+  assert.equal(catalogue.getSnapshot().readingRequest, null)
+  catalogue.focus(null)
+})
+
 test('discovery reading state survives remounts and remains scoped to its library', () => {
   catalogue.scope(null)
   catalogue.discovery({ paperId: 'flip', topic: 'astro', period: 'month', scroll: 240 })

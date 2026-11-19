@@ -355,7 +355,7 @@ export function SnapshotReview({
               <AlertDialogDescription>{t('snapshot.rejectDescription')}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>{uiText('cancel')}</AlertDialogCancel>
+              <AlertDialogCancel variant="ghost">{uiText('cancel')}</AlertDialogCancel>
               <AlertDialogAction onClick={() => void decide('reject')}>
                 {t('snapshot.rejectRestore')}
               </AlertDialogAction>

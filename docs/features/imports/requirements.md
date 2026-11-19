@@ -1,7 +1,5 @@
-<a id="资料-copy-导入需求恢复草案"></a>
 # Resource COPY Import: Recovered Requirements Draft
 
-<a id="状态与范围"></a>
 ## Status and Scope
 
 **Status: Awaiting confirmation by the feature Owner; this is not an approved PRD or release acceptance baseline.**
@@ -15,7 +13,6 @@ Technical and lifecycle boundaries remain owned by [Resource Import and Task Cen
 - Excludes: LINK, web and literature-attachment imports, as well as cancellation, batch-interruption recovery, and all cross-platform behavior.
 - `OBS-01` through `OBS-12` below are stable candidate observation IDs in this draft, all awaiting confirmation by the requirements owner. They are not formal Requirement/Check IDs approved by a technical document. Formal evaluations must be linked to an existing ID for the relevant requirement. If the association cannot be verified, treat the work as exploratory and do not count it toward release coverage.
 
-<a id="两类入口必须分开"></a>
 ## Keep the Two Entry Points Separate
 
 Ordinary product entry: native picker → ImportDialog → importResourceFiles →
@@ -28,7 +25,6 @@ versioned replacement.
 
 Do not summarize these paths as “all imports already have duplicate-name confirmation.” Backend capability, a conflict component in the UI, or passing source assertions alone do not prove that ordinary users can access the corresponding capability.
 
-<a id="候选功能要求"></a>
 ## Candidate Functional Requirements
 
 “Should” marks a candidate requirement submitted for review, not one that is approved or accepted. Source evidence supports implementation observations; existing tests support test expectations. Neither alone proves that the product goal is correct.
@@ -48,7 +44,6 @@ Do not summarize these paths as “all imports already have duplicate-name confi
 | OBS-11 | While an import submission is busy, the UI shall prevent duplicate submissions. The replace button shall be enabled only when every conflict item is eligible for replacement. | ImportDialog busy state and backend replacement-eligibility projection. | Static implementation; double click, mixed eligibility, and keyboard paths were not specifically verified. |
 | OBS-12 | When a user views version history, the system shall show the history for the corresponding file and allow its version content to be read back; it shall not treat v1 of different files as v1/v2 of the same file. | Version history UI, file identity, and version-content read. | Both files' respective v1 contents were actually read back for the specified older revision; this does not prove a complete recovery or replacement lifecycle. |
 
-<a id="源码与测试依据"></a>
 ## Source and Test Basis
 
 The following entry points correspond to the analysis baseline. Update the mapping if source moves or behavior changes; old line numbers do not prove behavior in a new revision.
@@ -67,7 +62,6 @@ The following entry points correspond to the analysis baseline. Update the mappi
 Recovery capability for a single-file mutation does not promise atomic commit of the entire batch. Verify progress, task terminal state, resource visibility, and actual contents separately. There is no basis for a performance SLA; do not infer performance requirements from the word “background,” a constant, or a single elapsed-time measurement.
 Content and the current import specification own security boundaries. This draft must not expand path, project, or source permissions.
 
-<a id="重复验证场景草案"></a>
 ## Repeatable Verification Scenario Draft
 
 These scenarios are for people to read; they are not fields in a delivered runner. For each run, pin the source/artifact, single environment, input files, and required revision; use an independent initial state and preserve first-run failures. Number retries separately; do not retry until green.
@@ -81,7 +75,6 @@ These scenarios are for people to read; they are not fields in a delivered runne
 
 Terminal screenshots, raw requests/responses, file digests, and version read-back are distinct observations. If necessary evidence is missing, mark `inconclusive`; if not run, mark `not_evaluated`. Only after approval may each item receive pass/fail against frozen criteria. Do not replace semantic and user-path judgment with keywords, counts, passing tests, or product self-report.
 
-<a id="已有运行概要与未覆盖"></a>
 ## Existing Run Summary and Coverage Gaps
 
 On 2026-10-21, two Markdown files with the same name but different contents were imported in sequence through the native picker using real Electron, renderer, Serve, and an isolated test data root on macOS arm64 at the analysis-baseline revision:
@@ -94,7 +87,6 @@ This is a revision-bound run summary, not evidence that the latest target branch
 Detailed screenshots, requests, and logs remain in a local ignored run directory under the governance rules. This page provides independently reproducible preconditions, steps, and criteria; it does not make a personal path or local attachment the team's only requirements record.
 Replacement, replay, stale plans, directory restrictions, batch interruption, recovery, and Windows have not received real verification. This documentation addition does not restart the product, call a model, modify production code, or declare the full feature accepted.
 
-<a id="待负责人决策与维护"></a>
 ## Owner Decisions and Maintenance Needed
 
 1. For a same-name collision in ordinary COPY, should the user confirm first, or may the background process rename by default? Keep OBS-03 pending until confirmed; do not treat the observed automatic rename as an automatically approved expected baseline.

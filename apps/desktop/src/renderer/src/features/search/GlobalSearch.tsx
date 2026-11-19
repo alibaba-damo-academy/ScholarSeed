@@ -225,9 +225,11 @@ export function GlobalSearch(): React.JSX.Element {
     <div className="vds-modal-scrim" data-testid="global-search">
       <div className="vds-modal-backdrop" onClick={close} />
       <div className="vds-search-modal relative flex flex-col gap-[var(--vds-space-4)] self-start mt-[var(--vds-global-search-panel-offset-top)] w-[var(--vds-global-search-panel-width)] max-h-[var(--vds-global-search-panel-max-height)] pb-[var(--vds-space-3)] border border-[var(--vds-border-default)] rounded-[var(--vds-radius-8)] bg-[var(--vds-bg-white-default)] shadow-[var(--vds-global-search-panel-shadow)]">
-        <label className="vds-search-field flex items-center gap-[var(--vds-space-2)] pt-[var(--vds-space-5)] px-[var(--vds-space-5)] pb-[var(--vds-space-4)] border-b border-[var(--vds-divider-default)] text-[var(--vds-text-placeholder)] [&>.vds-field]:min-w-0 [&>.vds-field]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:text-[length:var(--vds-font-subhead)] [&_input]:leading-[var(--vds-lh-subhead)] [&_input]:text-[var(--vds-text-primary)] [&_input]:placeholder:text-[var(--vds-text-placeholder)] [&_input]:focus:outline-none">
+        <label className="vds-search-field flex items-center gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] text-[var(--vds-text-placeholder)] [&>.vds-field]:min-w-0 [&>.vds-field]:flex-1">
           <Input
             autoFocus
+            unstyled
+            className="!h-auto !min-h-0 !border-0 !p-0 bg-transparent text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)] placeholder:text-[var(--vds-text-placeholder)] focus:outline-none"
             placeholder={t(
               filesOnly ? 'search.project.filesPlaceholder' : 'search.project.placeholder'
             )}
@@ -306,9 +308,7 @@ export function GlobalSearch(): React.JSX.Element {
           ) : loading ? (
             <div className={SEARCH_HINT_CLASS}>{t('search.project.loading')}</div>
           ) : grouped.length === 0 ? (
-            <div className={SEARCH_HINT_CLASS} data-testid="search-empty">
-              {t('search.noHits')}
-            </div>
+            <EmptyState variant="compact" data-testid="search-empty" title={t('search.noHits')} />
           ) : (
             grouped.map((group) => {
               const meta = DOMAIN_META[group.domain]

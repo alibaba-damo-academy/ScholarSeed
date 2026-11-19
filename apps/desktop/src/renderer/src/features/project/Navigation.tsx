@@ -562,7 +562,7 @@ export function ProjectNavigation({
                 className="w-full !h-[var(--vds-project-navigation-action-height)] !justify-start !gap-[var(--vds-navigation-button-gap)] !px-[var(--vds-space-2)] !font-[var(--vds-fw-regular)] !leading-[var(--vds-control-label-line-height)]"
                 onClick={() => set({ globalSearchOpen: true, globalSearchMode: 'all' })}
               >
-                <Search className="text-[var(--vds-text-7)]" />
+                <Search className="text-[var(--vds-icon-outline-default)]" />
                 {shellText('chrome.search')}
               </Button>
             </Tooltip>
@@ -596,7 +596,7 @@ export function ProjectNavigation({
                 })
               }
             >
-              <Folders className="text-[var(--vds-text-7)]" />
+              <Folders className="text-[var(--vds-icon-outline-default)]" />
               {t('projectFiles')}
             </Button>
           </div>

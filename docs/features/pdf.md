@@ -1,9 +1,7 @@
-<a id="pdf-文字选区与标注几何"></a>
 # PDF Text Selection and Annotation Geometry
 
 Read this page when changing PDF viewer text selection, annotation projection, or export. It describes current implementation boundaries, not historical acceptance results. For selection provenance when adding a selection to a conversation and write-back permissions, see [selection knowledge](selections.md).
 
-<a id="当前机制与理由"></a>
 ## Current Mechanism and Rationale
 
 - When generating notes from annotations, the notes panel receives a streamed preview of the prose through SSE. The preview uses the existing Markdown projection, hides provenance markers at paragraph ends, and omits orchestration messages. Each paragraph can bind multiple sources, and sources can be reused across paragraphs; the model no longer creates a separately numbered source table. Generated text is not persisted while streaming. Completed text is saved as described in the “Text-First Trial” below. If provenance validation fails, the user is told that it needs review; if generation fails, the preview remains explicitly marked unsaved. The preview follows the literature-item identity, so changing panels does not lose current progress.
@@ -21,14 +19,12 @@ Read this page when changing PDF viewer text selection, annotation projection, o
 - Invalid embedded JSON, schemas, or associated records produce warnings and are ignored; independently valid native annotations remain readable. Pure scans, color flattened into page content, or marks without a text layer do not produce invented excerpts. A geometry-only mark without an excerpt or comment cannot be used to generate notes. / Invalid embedded records are logged and ignored independently of valid native annotations. Flattened paint and scanned marks do not create invented excerpts; geometry without text or comments is ineligible for note generation.
 - [PDF export restoration](../../apps/desktop/src/renderer/src/features/workbench/pdf/export.ts) removes, in memory only, native annotations and Popups matching source descriptors, plus trailing deep-paint annotation streams whose full drawing instructions and graphics state match embedded records. Unknown annotations, links, body content, and the on-disk source file remain intact. Export applies inverse crop/rotation transforms, and repeated exports do not accumulate old highlights. / Viewer and export restoration remove only matched native annotations/popups and exactly matched ScholarSeed paint in memory. Links, unmatched annotations, source content and original files remain intact; export applies inverse crop/rotation transforms and avoids accumulated paint.
 
-<a id="selection-translation--划词翻译"></a>
 ## Selection Translation
 
 - **current**: A selection translation freezes the document revision, selected text and geometry, effective model, language choice and attempt identity. Preview, completed text, copy and annotation use that snapshot. A new selection invalidates the previous selection's display eligibility; historical results cannot become a new attempt's result. Changing configuration keeps the old translation explicitly labelled with its applied language until refresh.
 - **current**: The selection result must cover the selected source. The service checks the declared target and rejects clear Chinese/English body contradictions while preserving identifiers, names, necessary terms and same-language content. This is a bounded contradiction check, not general language identification or a guarantee of translation quality; it does not classify a bibliography by its overall character ratio.
 - **current**: A target-language failure permits at most one correction with the original source, target and model. The existing invocation store keeps rejected provider attempts separately from the logical task's validated result. A second failure remains an explicit failure and cannot be copied or published as a completed translation. Correction success is disclosed in the result window; the service never silently switches model or translation provider.
 
-<a id="自动图表与公式框"></a>
 ## Automatic Diagrams and Formula Boxes
 
 - Reader interaction regions are owned by [regions](../../apps/desktop/src/renderer/src/features/workbench/pdf/regions.ts). After canvas rendering completes successfully, they use PDF.js `getOperatorList` drawing-path bounds, affine transforms, and distinct image instances from `imageCoordinates`, grouped with text geometry on the page. Interaction regions are no longer loaded from a backend manifest. Operation-level `recordedBBoxes` accumulates dependency and subsequent-operation bounds on the operation, and may not cover the full operator list; it is not an independent object boundary.
@@ -40,13 +36,11 @@ Read this page when changing PDF viewer text selection, annotation projection, o
 - **gap**: Geometry alone cannot guarantee arbitrary PDF semantics. Vector paths in optional-content marks are conservatively excluded as independent seeds, and curved clipping uses only the bounding box. Complex transparency groups, non-rectangular clipping, and borderless tables with misaligned text still require regression against real samples. Grouping accuracy, real copying, and model explanations require separate acceptance; geometry probes do not establish real Desktop acceptance or a corpus-wide accuracy improvement.
 - **gap**: Recognition is not guaranteed for tables without captions, with missing closed rules, spanning pages, or insufficient column-structure evidence, nor for unnumbered multi-line equations mixed with explanatory text. Sample inspection reports only on pages inspected; it cannot prove zero false positives for arbitrary papers.
 
-<a id="验证边界"></a>
 ## Verification Boundaries
 
-[Record contract](../../apps/serve/tests/contract_pdf_records.py) and [attachment-import contract](../../apps/serve/tests/contract_attachment_import.py) cover first initialization, existing records, and copy boundaries. Select the execution entry according to the [Serve test-path rules](../runbooks/development.md#按改动选择命令与证据); do not confuse the root `tests` package with the same-named package under `apps/serve`. The [geometry tests](../../apps/desktop/src/renderer/src/features/workbench/pdf/geometry.test.ts), [text-layer rendering tests](../../apps/desktop/src/renderer/src/features/workbench/pdf/Page.render.test.ts), and [export tests](../../apps/desktop/src/renderer/src/features/workbench/pdf/export.test.ts) cover their respective contracts. Selection jitter, cross-line text/superscripts, reopening annotations in both libraries, export content, and the toolbar still require acceptance in the current real Desktop build with representative PDFs. Screenshots and pass counts in old work records do not prove the current revision or Windows has passed.
+[Record contract](../../apps/serve/tests/contract_pdf_records.py) and [attachment-import contract](../../apps/serve/tests/contract_attachment_import.py) cover first initialization, existing records, and copy boundaries. Select the execution entry according to the [Serve test-path rules](../runbooks/development.md#choose-commands-and-evidence-by-change); do not confuse the root `tests` package with the same-named package under `apps/serve`. The [geometry tests](../../apps/desktop/src/renderer/src/features/workbench/pdf/geometry.test.ts), [text-layer rendering tests](../../apps/desktop/src/renderer/src/features/workbench/pdf/Page.render.test.ts), and [export tests](../../apps/desktop/src/renderer/src/features/workbench/pdf/export.test.ts) cover their respective contracts. Selection jitter, cross-line text/superscripts, reopening annotations in both libraries, export content, and the toolbar still require acceptance in the current real Desktop build with representative PDFs. Screenshots and pass counts in old work records do not prove the current revision or Windows has passed.
 
 
-<a id="paragraph-sources-in-generated-notes--生成笔记的段落来源"></a>
 ## Paragraph Sources in Generated Notes
 
 Generated note text stays plain Markdown. The literature note stores a separate
@@ -65,7 +59,6 @@ Generated note text remains plain Markdown. Provenance is stored in a separate J
 
 - Marks without excerpt text are retained as distinct location sources, separate from their comment identities. Input snapshots and source lookup share the same source enumeration so valid location markers do not cause save failures. / Marks without extracted text retain distinct location sources, separate from their comments. Input snapshots and source resolution share source enumeration so valid location references remain saveable.
 
-<a id="text-first-trial--正文优先试验"></a>
 ## Text-First Trial
 
 The annotation-note host enables `writing.py accept --preserve-text`. Completed
@@ -80,7 +73,6 @@ infer corrected IDs or turn uncertain citations into verified source buttons.
 The annotation-note entry enables `--preserve-text`: the complete, non-empty body is retained unchanged as `note.raw.md`.
 If source validation fails or the valid source map is unavailable, the application still saves the raw body, shows a provenance-review notice, and retains the original source markers. On successful validation, it uses the clean body and post-paragraph controls. Incomplete responses, changed input bindings, and save failures still return errors. Without this parameter, strict mode remains in effect; this stage does not guess or correct source IDs.
 
-<a id="local-reference-index--本地来源索引"></a>
 ### Local Reference Index
 
 The second stage indexes explicit paragraph source IDs against `reading.json`,
