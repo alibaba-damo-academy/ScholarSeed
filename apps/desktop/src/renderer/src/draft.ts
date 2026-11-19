@@ -21,7 +21,8 @@ export interface ConversationDraft {
 
 function readTemplate(template: unknown, text: string): ComposerTemplateContent | undefined {
   if (!template || typeof template !== 'object') return undefined
-  const { prefix, suffix, label, placeholder, value } = template as Partial<ComposerTemplateContent>
+  const { prefix, suffix, label, placeholder, value, defaultValue } =
+    template as Partial<ComposerTemplateContent>
   if (
     typeof prefix === 'string' &&
     typeof suffix === 'string' &&
@@ -30,7 +31,14 @@ function readTemplate(template: unknown, text: string): ComposerTemplateContent 
     typeof value === 'string' &&
     prefix + value + suffix === text
   ) {
-    return { prefix, suffix, label, placeholder, value }
+    return {
+      prefix,
+      suffix,
+      label,
+      placeholder,
+      value,
+      ...(typeof defaultValue === 'string' ? { defaultValue } : {}),
+    }
   }
   return undefined
 }
@@ -112,6 +120,7 @@ interface ComposerTemplateContent {
   suffix: string
   label: string
   placeholder: string
+  defaultValue?: string
   value: string
 }
 
@@ -121,6 +130,7 @@ export interface ComposerTemplate extends ComposerTemplateContent {
 
 export interface ComposerDraftStore {
   getSnapshot: () => string
+  prepareSubmission: () => string
   getRevision: () => number
   getScope: () => number
   reset: (value?: string, template?: ComposerTemplateContent) => void
@@ -159,6 +169,12 @@ export function createComposerDraftStore(initialValue = ''): ComposerDraftStore 
 
   return {
     getSnapshot: () => value,
+    prepareSubmission: () => {
+      if (template && !template.value.trim() && template.defaultValue?.trim()) {
+        updateTemplate('value', template.defaultValue)
+      }
+      return value
+    },
     getRevision: () => revision,
     getScope: () => scope,
     reset: (next = '', savedTemplate) => {

@@ -2073,7 +2073,7 @@ test('native task starter templates allow empty topics and preserve the framewor
     expect(receipt.ok()).toBe(true)
     const message = product.getByTestId('user-message-text').filter({ hasText: '帮我调研这个方向' })
     await expect(message).toContainText('附完整的引用文献清单')
-    await expect(message).not.toContainText('小样本下的材料性质预测')
+    await expect(message).toContainText('小样本下的材料性质预测')
     await expect(message).not.toContainText('[[topic]]')
     await product.screenshot({ path: testInfo.outputPath('empty-template-sent.png') })
     await expect(product.getByTestId('composer-template')).toHaveCount(0)
