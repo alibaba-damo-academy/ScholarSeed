@@ -193,7 +193,32 @@ class Schedule(BaseModel):
         raise ValueError("schedule_time_unavailable")
 
 
+class CreateSchedule(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    request_id: str = Field(min_length=1, max_length=100)
+    schedule: Schedule
+
+    @model_validator(mode="after")
+    def server_execution(self) -> "CreateSchedule":
+        if self.schedule.execution is not None:
+            raise ValueError("schedule_execution_is_server_owned")
+        return self
+
+
+class ScheduleCard(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    task_id: str = Field(min_length=1, max_length=200)
+
+
+class CreatedSchedule(ScheduleCard):
+    ok: Literal[True] = True
+
+
 def validate_card(value: Mapping[str, Any]) -> dict[str, Any]:
+    if "task_id" in value:
+        return ScheduleCard.model_validate(value).model_dump(mode="json")
     schedule = Schedule.model_validate(value)
     dumped = schedule.model_dump(mode="json")
     # 缺省与 null 同义；卡片不输出空 execution，消费端无需区分两者。

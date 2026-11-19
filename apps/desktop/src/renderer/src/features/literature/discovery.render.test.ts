@@ -38,13 +38,16 @@ test('discovery reader keeps citations in supporting lists and discussion in the
           const [library, setLibrary] = useState(false)
           const [subject, setSubject] = useState('all')
           const [hasAbstract, setHasAbstract] = useState(true)
+          const [fulltextState, setFulltextState] = useState('idle')
           const [joined, setJoined] = useState(false)
           const [continueError, setContinueError] = useState(false)
           const [receipts, setReceipts] = useState(new Map())
           const paper = CURATED_PAPERS.find(paper => paper.id === 'psydepth')
           return <>
             <button onClick={() => { window.language = 'en'; setLanguage('en') }}>English</button>
-            <button onClick={() => setHasAbstract(false)}>Missing abstract</button>
+            <button onClick={() => { setHasAbstract(false); setContinueError(false) }}>Missing abstract</button>
+            <button onClick={() => setFulltextState('failed')}>Fulltext failed</button>
+            <button onClick={() => setFulltextState('ready')}>Fulltext ready</button>
             <button onClick={() => setJoined(true)}>Already saved</button>
             <button onClick={() => setContinueError(true)}>Failed continuation</button>
             {discussion && <output>Discussion requested</output>}
@@ -60,7 +63,9 @@ test('discovery reader keeps citations in supporting lists and discussion in the
                   }, createCollection: async () => ({id: 'fixture', name: 'Fixture'}), created: () => {}}} />
             </div></ToastProvider>
             <Reader paper={{...paper, metadata: {...paper.metadata, abstract: hasAbstract ? 'Original abstract fixture, unchanged across interface languages.' : ''}}}
-              onLibrary={() => setLibrary(true)} onFulltext={() => setLibrary(true)}
+              onLibrary={() => setLibrary(true)} onFulltext={() => setFulltextState('fetching')}
+              fetchingFulltext={fulltextState === 'fetching'} fulltextReady={fulltextState === 'ready'}
+              fulltextError={fulltextState === 'failed' ? 'Full text download failed' : undefined}
               joined={joined} continueError={continueError}
               admission={(_, iconOnly) => <button>{iconOnly ? 'Add paper' : 'Save metadata'}</button>}
               admissionReference={(_, iconOnly) => <button>{iconOnly ? 'Add reference' : 'Reference metadata'}</button>}
@@ -133,27 +138,21 @@ test('discovery reader keeps citations in supporting lists and discussion in the
         .getByRole('navigation', { name: '论文内容导航', exact: true })
         .getByRole('button', { name: '书深解读', exact: true })
     ).toHaveCount(0)
-    await expect(page.getByRole('tab', { name: '核心概览', exact: true })).toHaveAttribute(
-      'aria-selected',
-      'true'
-    )
     await expect(page.getByTestId('discovery-paper-summary')).toBeVisible()
-    await expect(page.getByTestId('discovery-original-abstract')).not.toBeVisible()
-    await page.getByRole('tab', { name: '摘要原文', exact: true }).click()
+    await expect(page.getByTestId('discovery-original-abstract')).toBeVisible()
     const guide = page.getByTestId('discovery-reading-guide')
     await expect(guide.getByRole('list')).toHaveCount(0)
     await expect(guide.getByRole('button')).toHaveCount(3)
     await expect(guide.getByRole('button', { name: '获取全文', exact: true })).toBeEnabled()
     await expect(guide.getByRole('button', { name: 'Save metadata' })).toBeVisible()
-    await expect(page.locator('header').getByRole('button', { name: 'Save metadata' })).toHaveCount(
-      0
-    )
+    await expect(
+      page.getByTestId('discovery-reading-toolbar').getByRole('button', { name: 'Save metadata' })
+    ).toHaveCount(1)
     const toolbar = page.getByTestId('discovery-reading-toolbar')
     assert.deepEqual(await toolbar.getByRole('button').allTextContents(), [
       '返回论文发现',
-      'Copy original link',
-      'Add paper',
-      '与书深对话',
+      '',
+      'Save metadata',
     ])
     await expect(page.getByRole('button', { name: '查看原文', exact: true })).toHaveCount(0)
     await expect(
@@ -204,14 +203,12 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     await page.getByRole('menuitem', { name: '全部', exact: true }).click()
     await expect(page.getByTestId('selected-subject')).toHaveText('all')
     await expect(subjectsTrigger).toHaveText('全部')
-    await expect(page.getByRole('tab')).toHaveCount(2)
+    await expect(page.getByRole('tab')).toHaveCount(0)
     const summary = page.getByTestId('discovery-paper-summary')
     const abstract = page.getByTestId('discovery-original-abstract')
-    await page.getByRole('tab', { name: '核心概览', exact: true }).click()
     await expect(summary).toBeVisible()
     await expect(summary).toContainText('发现推理能力并不会普遍带来更好的创作')
-    await expect(abstract).not.toBeVisible()
-    await page.getByRole('tab', { name: '摘要原文', exact: true }).click()
+    await expect(abstract).toBeVisible()
     await expect(abstract).toContainText(
       'Original abstract fixture, unchanged across interface languages.'
     )
@@ -227,17 +224,14 @@ test('discovery reader keeps citations in supporting lists and discussion in the
         .first()
         .locator('li')
         .first()
-        .getByRole('button', { name: 'Add reference', exact: true })
+        .getByRole('button', { name: 'Reference metadata', exact: true })
     ).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Reference metadata', exact: true })).toHaveCount(
-      0
-    )
-    await expect(page.getByLabel('引用 18 次')).toBeVisible()
-    await expect(page.getByRole('heading', { name: /^相似论文\s*4$/ })).toBeVisible()
+    await expect(page.getByLabel('引用 18 次')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: /^推荐论文\s*4$/ })).toBeVisible()
     await expect(page.getByRole('article').getByRole('button', { name: '与书深对话' })).toHaveCount(
       0
     )
-    await page.getByRole('button', { name: /^相似论文\s*4$/ }).click()
+    await page.getByRole('button', { name: /^推荐论文\s*4$/ }).click()
     await expect(page.getByLabel('引用 18 次')).not.toBeVisible()
     const contents = page.getByRole('navigation', { name: '论文内容导航', exact: true })
     await expect(contents).toHaveCount(0)
@@ -248,17 +242,28 @@ test('discovery reader keeps citations in supporting lists and discussion in the
       0
     )
     await expect(page.getByRole('link', { name: 'arXiv:2611.09061' })).toBeVisible()
-    await expect(page.getByRole('tab')).toHaveCount(2)
-    await expect(page.getByRole('tab', { name: 'Original abstract', exact: true })).toHaveAttribute(
-      'aria-selected',
-      'true'
-    )
+    await expect(page.getByRole('tab')).toHaveCount(0)
     await expect(abstract).toContainText(
       'Original abstract fixture, unchanged across interface languages.'
     )
     await page.getByRole('button', { name: 'Missing abstract' }).click()
     await expect(abstract).toContainText(TRANSLATIONS.en.discovery.prototype.abstractUnavailable)
-    await expect(page.getByRole('heading', { name: /^Similar papers\s*4$/ })).toBeVisible()
+    await expect(abstract).toContainText(TRANSLATIONS.en.discovery.guide.emptyHint)
+    await expect(abstract.getByTestId('discovery-reading-guide')).toHaveCount(0)
+    await expect(
+      abstract.getByRole('button', { name: 'Fetch full text', exact: true })
+    ).toBeEnabled()
+    await expect(abstract.getByRole('button', { name: 'Save metadata' })).toHaveCount(0)
+    await abstract.getByRole('button', { name: 'Fetch full text', exact: true }).click()
+    await expect(abstract.getByRole('button')).toBeDisabled()
+    await page.getByRole('button', { name: 'Fulltext failed', exact: true }).click()
+    await expect(abstract.getByRole('alert')).toHaveText('Full text download failed')
+    await expect(abstract.getByRole('button')).toBeEnabled()
+    await page.getByRole('button', { name: 'Fulltext ready', exact: true }).click()
+    await expect(
+      abstract.getByRole('button', { name: 'Continue reading in library' })
+    ).toBeEnabled()
+    await expect(page.getByRole('heading', { name: /^Recommended papers\s*4$/ })).toBeVisible()
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

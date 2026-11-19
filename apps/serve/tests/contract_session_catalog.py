@@ -49,6 +49,7 @@ from service.chat.constants import (
     SESSION_TITLE_DEFAULT,
     SessionTitleFallback,
 )
+from service.chat.persistence import catalog as catalog_persistence
 from service.chat.persistence.catalog import (
     CATALOG_COLUMNS,
     LEGACY_RUNTIME_ID,
@@ -75,6 +76,7 @@ from service.chat.persistence.catalog import (
 )
 from service.chat.persistence.events import ProductEventRecord, ProductEventStore
 from service.chat.runtime.interaction import SessionInteractions
+from service.chat.service.sessions import SessionService
 from service.chat.service.turns import TurnService
 from service.platform.activity import Activities, ActivityDomain
 
@@ -181,6 +183,73 @@ def register_session(
 
 
 class SessionCatalogContract(unittest.TestCase):
+    def test_status_batch_preserves_records_and_uses_bounded_reads(self) -> None:
+        catalog = SessionCatalogStore(self.database)
+        ids = [f"status-{index}" for index in range(18)]
+        for identity in ids:
+            register_session(catalog, identity, f"thread-{identity}")
+        catalog.enqueue_message(ids[0], "queued", {"text": "keep"})
+        catalog.enqueue_message(ids[0], "removed", {"text": "cancel"})
+        catalog.remove_queued_message(ids[0], "removed")
+        catalog.claim_uncertainty(ids[0], UncertaintyKind.TURN, "pending-turn")
+        catalog.record_hil(
+            product_request_id="status-hil",
+            session_id=ids[0],
+            vendor_request_id="rpc",
+            vendor_turn_id="turn",
+            vendor_item_id=None,
+            method="item/commandExecution/requestApproval",
+            payload={"command": "test"},
+        )
+        expected = {
+            identity: (
+                catalog.get(identity),
+                catalog.list_states([identity], default_model_id="fallback")[identity],
+                catalog.pending_hil(identity, blocking_only=False),
+                catalog.uncertainties(identity, unresolved_only=True),
+                catalog.queued_messages(identity),
+            )
+            for identity in ids
+        }
+        with (
+            patch.object(catalog, "_connect", side_effect=AssertionError("per-session connection")),
+            patch.object(catalog_persistence, "reader", wraps=catalog_persistence.reader) as reads,
+        ):
+            result = catalog.status_records(
+                ids + ["missing"],
+                OWNER,
+                {ids[0]: ["queued", "removed", "absent"], ids[1]: ["queued"]},
+                default_model_id="fallback",
+            )
+        self.assertLessEqual(reads.call_count, 2)
+        self.assertEqual(set(result), set(ids))
+        for identity, row in result.items():
+            self.assertEqual(
+                (row.record, row.state, row.hil, row.uncertainties, row.queue), expected[identity]
+            )
+        self.assertEqual(result[ids[0]].acknowledged_queue_ids, ("queued", "removed"))
+        self.assertEqual(result[ids[1]].acknowledged_queue_ids, ())
+        with self.assertRaises(SessionAccessError):
+            catalog.status_records(ids, OTHER_OWNER, {}, default_model_id="fallback")
+        shared = SessionCatalogStore(self.database, shared_ownership=True)
+        self.assertEqual(
+            set(shared.status_records(ids, OTHER_OWNER, {}, default_model_id="fallback")), set(ids)
+        )
+
+    def test_status_service_uses_batch_reads_and_preserves_requested_order(self) -> None:
+        catalog = SessionCatalogStore(self.database)
+        for identity in ("first", "second"):
+            register_session(catalog, identity, f"thread-{identity}")
+        service = object.__new__(SessionService)
+        service._access = catalog
+        service._sessions = {}
+        service._runtime = SimpleNamespace(gateway_capabilities=CapabilitySet(()))
+        with patch.object(catalog, "_connect", side_effect=AssertionError("per-session connection")):
+            rows = service.status(["second", "missing", "first", "second"], OWNER, {})["sessions"]
+        self.assertEqual([row["session_id"] for row in rows], ["second", "first", "second"])
+        self.assertTrue(all(row["queued_messages"] == [] and row["pending_hil"] == [] for row in rows))
+        self.assertTrue(all(row["running"] is False for row in rows))
+
     def local_rejection(self):
         catalog = SessionCatalogStore(self.database)
         allocate_session(catalog, "local-rejection")
