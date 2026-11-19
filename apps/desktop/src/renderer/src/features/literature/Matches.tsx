@@ -21,6 +21,7 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  Divider,
   EllipsisText,
   IconButton,
   EmptyState,
@@ -263,27 +264,39 @@ function PaperMetadata({ paper }: { paper: LiteratureSearchPaper }): React.JSX.E
         </Tooltip>
       ) : null}
       {metadata.length ? (
-        <span className="mt-[var(--vds-space-1)] block text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+        <div className="mt-[var(--vds-space-1)] flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
           {metadata.map((item, index) => (
             <React.Fragment key={index}>
-              {index > 0 ? ' · ' : null}
-              {item}
+              {index > 0 && (
+                <Divider
+                  aria-hidden="true"
+                  orientation="vertical"
+                  className="!m-0 !min-h-0 !h-[var(--vds-font-body-lv1)] !self-center"
+                />
+              )}
+              <span className="min-w-0">{item}</span>
             </React.Fragment>
           ))}
-        </span>
+        </div>
       ) : null}
       {identifiers.length ? (
-        <span
+        <div
           data-testid="search-paper-identifiers"
-          className="mt-[var(--vds-space-1)] block text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
+          className="mt-[var(--vds-space-1)] flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
         >
           {identifiers.map((item, index) => (
             <React.Fragment key={index}>
-              {index > 0 ? ' · ' : null}
-              {item}
+              {index > 0 && (
+                <Divider
+                  aria-hidden="true"
+                  orientation="vertical"
+                  className="!m-0 !min-h-0 !h-[var(--vds-font-body-lv1)] !self-center"
+                />
+              )}
+              <span className="min-w-0">{item}</span>
             </React.Fragment>
           ))}
-        </span>
+        </div>
       ) : null}
     </>
   )

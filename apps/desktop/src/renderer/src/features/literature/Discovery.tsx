@@ -16,6 +16,7 @@ import {
   Badge,
   Button,
   Card,
+  Divider,
   EmptyState,
   Page,
   ScrollArea,
@@ -168,6 +169,13 @@ export function Discovery(): React.JSX.Element {
     catalogue.reload()
     return id
   }
+  const ensureFulltext = async (id: string): Promise<void> => {
+    const existing = await getLiterature(id)
+    const detail = isAttachmentAvailable(existing.primary_attachment)
+      ? existing
+      : await literatureTasks.run(id, 'fulltext', () => fetchArxivFulltext(id))
+    if (!isAttachmentAvailable(detail.primary_attachment)) throw new Error('fulltext_unavailable')
+  }
   const acquireFulltext = async (item: CuratedPaper): Promise<void> => {
     if (continuePending.current) return
     continuePending.current = true
@@ -175,11 +183,7 @@ export function Discovery(): React.JSX.Element {
     setFulltextError(null)
     try {
       const id = await ensureReadingRecord(item)
-      const existing = await getLiterature(id)
-      const detail = isAttachmentAvailable(existing.primary_attachment)
-        ? existing
-        : await literatureTasks.run(id, 'fulltext', () => fetchArxivFulltext(id))
-      if (!isAttachmentAvailable(detail.primary_attachment)) throw new Error('fulltext_unavailable')
+      await ensureFulltext(id)
       setFulltextReady((current) => [...new Set([...current, item.id])])
       catalogue.reload()
     } catch (error) {
@@ -201,8 +205,12 @@ export function Discovery(): React.JSX.Element {
     continuePending.current = true
     setContinuing(true)
     setContinueError(null)
+    setFulltextError(null)
     try {
       const id = await ensureReadingRecord(item)
+      await ensureFulltext(id)
+      setFulltextReady((current) => [...new Set([...current, item.id])])
+      catalogue.reload()
       if (catalogue.getSnapshot().discovery.paperId !== item.id) return
       if (!(await act.openLiteratureItem(id, '', { assistantOpen: false, detailView: 'reading' })))
         throw new Error('reading_open_failed')
@@ -257,7 +265,8 @@ export function Discovery(): React.JSX.Element {
   const admissionMetadata = (
     metadata: LiteratureSearchPaper,
     iconOnly = false,
-    inline = false
+    inline = false,
+    primary = false
   ): React.JSX.Element =>
     saved.includes(metadata.paper_id) ? (
       iconOnly ? (
@@ -270,21 +279,25 @@ export function Discovery(): React.JSX.Element {
         papers={[metadata]}
         label={t('discovery.prototype.joinLibrary')}
         icon={<Plus className={ICON} />}
-        variant={inline ? 'ghost' : 'secondary'}
+        variant={primary ? 'primary' : inline ? 'ghost' : 'secondary'}
+        size={primary ? 'md' : 'sm'}
+        align={primary ? 'end' : 'start'}
         iconOnly={iconOnly}
         showChevron={false}
         className={
-          inline
-            ? '!h-auto !min-h-0 !gap-[var(--vds-space-1)] !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !text-[var(--vds-brand-text-primary)] !border-0 !px-[var(--vds-space-2)] !py-[var(--vds-space-half)] !leading-[var(--vds-lh-body-lv2)]'
-            : iconOnly
-              ? '!size-[var(--vds-control-height-md)] !min-w-[var(--vds-control-height-md)] !p-0 [&_svg]:!size-[var(--vds-icon-8)] !border !border-[var(--vds-divider-default)] !rounded-[var(--vds-radius-4)] !text-[var(--vds-text-tertiary)] !bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-hover)]'
-              : '!bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-default)]'
+          primary
+            ? undefined
+            : inline
+              ? '!h-auto !min-h-0 !gap-[var(--vds-space-1)] !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !text-[var(--vds-brand-text-primary)] !border-0 !px-[var(--vds-space-2)] !py-[var(--vds-space-half)] !leading-[var(--vds-lh-body-lv2)]'
+              : iconOnly
+                ? '!size-[var(--vds-control-height-md)] !min-w-[var(--vds-control-height-md)] !p-0 [&_svg]:!size-[var(--vds-icon-8)] !border !border-[var(--vds-divider-default)] !rounded-[var(--vds-radius-4)] !text-[var(--vds-text-tertiary)] !bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-hover)]'
+                : '!bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-default)]'
         }
         onJoined={() => setSaved((current) => [...current, metadata.paper_id])}
       />
     )
-  const admission = (item: CuratedPaper, iconOnly = false): React.JSX.Element =>
-    admissionMetadata(item.metadata, iconOnly)
+  const admission = (item: CuratedPaper, iconOnly = false, primary = false): React.JSX.Element =>
+    admissionMetadata(item.metadata, iconOnly, false, primary)
   const openOriginal = async (url: string): Promise<void> => {
     try {
       navigateWeb(url)
@@ -645,17 +658,29 @@ export function Discovery(): React.JSX.Element {
                         </p>
                       </div>
                       <p
-                        className={`m-0 line-clamp-2 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] ${SECONDARY}`}
+                        className={`m-0 h-[calc(var(--vds-lh-body-lv1)*2)] shrink-0 line-clamp-2 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] ${SECONDARY}`}
                       >
                         {copy.summary}
                       </p>
                       <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
-                        <span>{item.metadata.venue}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{item.published.slice(0, 4)}</span>
+                        {item.metadata.venue && (
+                          <>
+                            <span>{item.metadata.venue}</span>
+                            <Divider
+                              aria-hidden="true"
+                              orientation="vertical"
+                              className="!m-0 !min-h-0 !h-[var(--vds-font-body-lv1)] !self-center"
+                            />
+                          </>
+                        )}
+                        <span>{item.published.replaceAll('-', '.')}</span>
                         {item.metadata.authors.length > 0 && (
                           <>
-                            <span aria-hidden="true">·</span>
+                            <Divider
+                              aria-hidden="true"
+                              orientation="vertical"
+                              className="!m-0 !min-h-0 !h-[var(--vds-font-body-lv1)] !self-center"
+                            />
                             <span className="min-w-0 truncate">
                               {item.metadata.authors.join(', ')}
                             </span>
