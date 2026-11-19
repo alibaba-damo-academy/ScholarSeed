@@ -170,7 +170,7 @@ function TopBarRight({ assistantAvailable }: { assistantAvailable: boolean }): R
   const aiIcon = (
     <img
       alt=""
-      className="size-[var(--vds-icon-7)]"
+      className="size-[var(--vds-icon-7)] [filter:var(--vds-ai-assistant-icon-filter)]"
       draggable={false}
       height={14}
       src={aiAssistantIcon}

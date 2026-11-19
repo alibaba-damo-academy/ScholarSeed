@@ -492,7 +492,7 @@ export function Discovery(): React.JSX.Element {
                 <h1 className="m-0 [font-family:var(--vds-font-serif)] text-[length:var(--vds-font-display-lv1)] leading-[var(--vds-control-height-md)] font-[var(--vds-fw-semibold)]">
                   {t('discovery.title')}
                 </h1>
-                <p className="m-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                <p className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
                   {t('discovery.prototype.subtitle', { date: DISCOVERY_EDITION })}
                 </p>
               </div>

@@ -679,7 +679,7 @@
     0 16px 42px rgb(30 28 18 / 16%), 0 2px 8px rgb(30 28 18 / 8%);
   --vds-assistant-stream-empty-line-height: 1.7;
   --vds-assistant-stream-empty-heading-size: 20px;
-  --vds-assistant-stream-empty-description-size: 12.5px;
+  --vds-assistant-stream-empty-description-size: var(--vds-font-body-lv1);
   --vds-literature-author-tooltip-max-height: 240px;
   --vds-literature-search-query-max-width: 350px;
   /* Keeps optional metadata from displacing the primary status in compact rows. */
