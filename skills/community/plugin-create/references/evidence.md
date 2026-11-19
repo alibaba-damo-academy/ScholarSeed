@@ -18,9 +18,7 @@ Check version, experimental setting, comparison direction, denominator and unit 
 
 ### Check aggregation eligibility
 
-Before calculating a total, count, rate or pooled estimate, define the measure, scope and unit of analysis. Check which units each input represents and whether the inputs duplicate, contain or overlap one another. Apply this eligibility check in the generated workflow before calculation. A record can match its source and still be ineligible for an aggregate.
-
-When units overlap, apply a method supported by the measure and evidence, such as deduplicating at the analysis unit, selecting one level of a hierarchy, or accounting for dependence where justified. If the overlap cannot be resolved, preserve the separate results and their sources and explain why the aggregate is unavailable. Use the same checked results in all displays and exports.
+Define the unit of analysis for each aggregate and count each unit once within it.
 
 ## Use the latest decision to produce one result
 
