@@ -471,7 +471,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                         >
                           {task.prompt}
                         </EllipsisText>
-                        <div className="mx-[var(--vds-space-4)] mt-auto flex items-center justify-between gap-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-3)]">
+                        <div className="mx-[var(--vds-space-4)] mt-auto flex items-center justify-between gap-[var(--vds-space-2)] pt-[var(--vds-space-3)]">
                           <Tag
                             size="small"
                             tone="neutral"
