@@ -446,17 +446,22 @@ static napi_value file_identity_at(napi_env env, napi_callback_info info) {
       free(name);
       return NULL;
     }
-    observed = directory_persistent_file_identity_at(parent->directory, name, expected, identity, &error);
+    observed = directory_named_file_identity(parent->directory, name, expected, true, identity, &error);
     free(expected);
     free(name);
 #endif
   } else {
+#ifndef _WIN32
+    observed = directory_named_file_identity(parent->directory, name, NULL, false, identity, &error);
+    free(name);
+#else
     file_handle file = directory_bound_file(parent->directory, name, NULL, &error);
     free(name);
     if (file == INVALID_FILE) return fail_directory(env, &error);
     observed = directory_file_identity(file, identity, &error);
     uint32_t closed = close_file(file);
     if (closed) return fail(env, "ERR_LEASE_RELEASE", closed);
+#endif
   }
   if (!observed) return fail_directory(env, &error);
   if (napi_create_string_utf8(env, identity, NAPI_AUTO_LENGTH, &result) != napi_ok)

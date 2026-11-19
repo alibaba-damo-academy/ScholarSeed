@@ -19,6 +19,7 @@ from service.platform.domains import (
     Domains,
     measure_directory_validation,
 )
+from service.platform.registry import RegistryBusyError
 from service.platform.storage import (
     WINDOWS_PLATFORM,
     DirectoryRole,
@@ -128,6 +129,8 @@ def acquire_startup_domains(
     Shared startup can overlap SQLite writers. Retrying is safe only after the
     failed discovery has closed every qualification successfully. Maintenance
     remains strict, as do main-file changes and uncertain release failures.
+    Registry BEGIN contention is also retryable after complete cleanup; it never
+    admits a writer or replays a business transaction.
     """
     if (not isinstance(attempts, int) or isinstance(attempts, bool)) or not 1 <= attempts <= 16:
         raise ValueError("startup discovery attempts must be between 1 and 16")
@@ -148,13 +151,15 @@ def acquire_startup_domains(
         except Exception as error:
             if (
                 maintenance
-                or not isinstance(error.__cause__, DatabaseSidecarChangedError)
+                or not (
+                    (isinstance(error, RegistryBusyError) and not error.transaction_started)
+                    or isinstance(error.__cause__, DatabaseSidecarChangedError)
+                )
                 or attempt + 1 == attempts
             ):
                 raise
             _log.warning(
-                "startup sidecar observation discarded; reacquiring directories "
-                "attempt=%s limit=%s: %s",
+                "startup acquisition discarded; reacquiring directories attempt=%s limit=%s: %s",
                 attempt + 1,
                 attempts,
                 error,
