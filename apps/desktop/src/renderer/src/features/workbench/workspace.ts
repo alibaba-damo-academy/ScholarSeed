@@ -916,12 +916,15 @@ export class DocumentWorkspace {
     title = titleFor(source.path),
     area?: DockArea,
     titleFallback?: DocumentTab['titleFallback'],
-    options: Pick<DocumentTab, 'embedded' | 'hostTabId'> = {}
+    options: Pick<DocumentTab, 'embedded' | 'hostTabId'> = {},
+    canCommit?: () => boolean
   ): Promise<string> {
+    if (canCommit && !canCommit()) throw new Error('context_changed')
     const openingKey = JSON.stringify([documentIdFor(source), options.hostTabId ?? null])
     const pending = this.openings.get(openingKey)
     if (pending) {
       let tabId = await pending
+      if (canCommit && !canCommit()) throw new Error('context_changed')
       const tab = this.state.tabs[tabId]
       const session = tab ? this.state.sessions[tab.sessionId] : undefined
       if (tab && session) {
@@ -953,6 +956,25 @@ export class DocumentWorkspace {
       if (!options.embedded) this.setTabEmbedded(tabId, false)
       return tabId
     }
+    if (canCommit) {
+      const loaded = await this.loader.load(source)
+      if (!canCommit()) throw new Error('context_changed')
+      if (isDocumentLoadFailure(loaded)) throw new Error(loaded.code)
+      if (!this.openings.has(openingKey)) {
+        const tabId = await this.openDocument(
+          source,
+          viewKind,
+          title,
+          area,
+          titleFallback,
+          options,
+          loaded
+        )
+        if (!options.embedded) this.setTabEmbedded(tabId, false)
+        return tabId
+      }
+      return this.open(source, viewKind, title, area, titleFallback, options, canCommit)
+    }
     const opening = this.openDocument(source, viewKind, title, area, titleFallback, options)
     this.openings.set(openingKey, opening)
     try {
@@ -970,7 +992,8 @@ export class DocumentWorkspace {
     title: string,
     area?: DockArea,
     titleFallback?: DocumentTab['titleFallback'],
-    options: Pick<DocumentTab, 'embedded' | 'hostTabId'> = {}
+    options: Pick<DocumentTab, 'embedded' | 'hostTabId'> = {},
+    prepared?: DocumentLoadResult
   ): Promise<string> {
     const documentId = documentIdFor(source)
     const existingSession = this.sessionFor(source)
@@ -1082,7 +1105,7 @@ export class DocumentWorkspace {
       }
       let loaded: DocumentLoadResult
       try {
-        loaded = await this.loader.load(source)
+        loaded = prepared ?? (await this.loader.load(source))
       } catch (error) {
         this.clearPendingExclusiveOpen(exclusiveOpen)
         throw error
@@ -1155,7 +1178,7 @@ export class DocumentWorkspace {
     })
 
     if (!existingSession) {
-      const loaded = await this.loader.load(source)
+      const loaded = prepared ?? (await this.loader.load(source))
       const current = this.state.sessions[sessionId]
       if (!current) return tabId
       if (isDocumentLoadFailure(loaded)) {

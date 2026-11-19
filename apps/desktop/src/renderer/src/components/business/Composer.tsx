@@ -1,3 +1,4 @@
+import { captureWorkbenchTurn } from '../../workbench-turn'
 import { draftSessionTitle } from '../../session'
 import { assistantContextFailure } from '../../features/assistant/state'
 import {
@@ -1817,6 +1818,7 @@ export function Composer({
       activeThread(state).queuedMessages ?? []
     )
     const clientUserMessageId = crypto.randomUUID()
+    const workbenchBinding = captureWorkbenchTurn()
     const activeDocument = activeDocumentForTurn(state)
     const selectedLiteratureIds = selectedLiteratureForTurn(state)
     const interruptedTurn = [...thread.conversation]
@@ -2297,6 +2299,7 @@ export function Composer({
     set({ composerTaskType: '' })
     const delivered = await postTurn(targetSessionId, input, state.collaborationMode, {
       ...targetAdmission,
+      workbenchBinding,
       expectedModelId: selectedModelKey,
       serviceInstanceId: preparationInstanceId,
       followUpMode: submittedFollowUpMode,
@@ -2783,6 +2786,7 @@ export function Composer({
     if (queued.serverPresent === false) {
       const result = await postTurn(sessionId, queued.input, state.collaborationMode, {
         clientUserMessageId: queuedMessageId,
+        workbenchBinding: captureWorkbenchTurn(),
         assistantContextRevision: queued.assistantContextRevision,
         activeDocument: queued.activeDocument,
         selectedLiteratureIds: queued.selectedLiteratureIds,

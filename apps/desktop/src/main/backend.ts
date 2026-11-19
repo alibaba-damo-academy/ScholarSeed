@@ -385,6 +385,7 @@ export interface BackendStartOptions {
   browserActionActions?: NonNullable<Parameters<typeof createAgentTransport>[5]>
   browserHistoryActions?: NonNullable<Parameters<typeof createAgentTransport>[6]>
   browserSearchAction?: NonNullable<Parameters<typeof createAgentTransport>[7]>
+  workbenchToolAction?: NonNullable<Parameters<typeof createAgentTransport>[8]>['workbench']
 }
 
 function pickPort(): Promise<number> {
@@ -483,6 +484,8 @@ const SCHOLARSEED_BRIDGE_DIR_ENV = 'SCHOLARSEED_BRIDGE_DIR'
 const SCHOLARSEED_HOST_PROCESS_KEY_ENV = 'SCHOLARSEED_HOST_PROCESS_KEY'
 const SCHOLARSEED_AGENT_BROWSER_PORT_ENV = 'SCHOLARSEED_AGENT_BROWSER_PORT'
 const SCHOLARSEED_AGENT_BROWSER_KEY_ENV = 'SCHOLARSEED_AGENT_BROWSER_KEY'
+const SCHOLARSEED_AGENT_WORKBENCH_PORT_ENV = 'SCHOLARSEED_AGENT_WORKBENCH_PORT'
+const SCHOLARSEED_AGENT_WORKBENCH_KEY_ENV = 'SCHOLARSEED_AGENT_WORKBENCH_KEY'
 const WINDOWS_PYTHON = ['python', 'python.exe'] as const
 const WINDOWS_TEXLIVE_ENTRY = 'xelatex.exe'
 const POSIX_PYTHON = ['python', 'bin', 'python3'] as const
@@ -1099,22 +1102,24 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
 
     persist(`[shell] spawning backend: ${python} ${args.join(' ')}\n[shell] cwd=${cwd}\n`)
     enterPhase(BACKEND_STARTUP_PHASE.agent)
-    const agentTransport = productConfig.features.browser
-      ? await createAgentTransport(
-          options.browserList ?? (() => []),
-          options.browserPrepareRead,
-          options.browserReadActions,
-          options.browserListAuthority,
-          options.browserNavigateActions,
-          options.browserActionActions,
-          options.browserHistoryActions,
-          options.browserSearchAction,
-          {
-            advancedEnabled: productConfig.features.browserAdvancedSettings,
-            navigationEnabled: productConfig.features.browserAgentNavigation,
-          }
-        )
-      : null
+    const agentTransport =
+      productConfig.features.browser || options.workbenchToolAction
+        ? await createAgentTransport(
+            options.browserList ?? (() => []),
+            options.browserPrepareRead,
+            options.browserReadActions,
+            options.browserListAuthority,
+            options.browserNavigateActions,
+            options.browserActionActions,
+            options.browserHistoryActions,
+            options.browserSearchAction,
+            {
+              advancedEnabled: productConfig.features.browserAdvancedSettings,
+              navigationEnabled: productConfig.features.browserAgentNavigation,
+              workbench: options.workbenchToolAction,
+            }
+          )
+        : null
     handle.agentTransport = agentTransport
     enterPhase(BACKEND_STARTUP_PHASE.browser)
     const env: NodeJS.ProcessEnv = {
@@ -1218,9 +1223,15 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     }
     delete env[SCHOLARSEED_AGENT_BROWSER_PORT_ENV]
     delete env[SCHOLARSEED_AGENT_BROWSER_KEY_ENV]
-    if (agentTransport) {
+    delete env[SCHOLARSEED_AGENT_WORKBENCH_PORT_ENV]
+    delete env[SCHOLARSEED_AGENT_WORKBENCH_KEY_ENV]
+    if (agentTransport && productConfig.features.browser) {
       env[SCHOLARSEED_AGENT_BROWSER_PORT_ENV] = String(agentTransport.port)
       env[SCHOLARSEED_AGENT_BROWSER_KEY_ENV] = agentTransport.key
+    }
+    if (agentTransport && options.workbenchToolAction) {
+      env[SCHOLARSEED_AGENT_WORKBENCH_PORT_ENV] = String(agentTransport.port)
+      env[SCHOLARSEED_AGENT_WORKBENCH_KEY_ENV] = agentTransport.key
     }
     if (hookBin) {
       env[ELECTRON_EXECUTABLE_ENV] = process.execPath
