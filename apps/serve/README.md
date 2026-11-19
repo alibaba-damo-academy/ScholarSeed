@@ -94,6 +94,11 @@ the scan window. Once authentication is restored, the next scheduler check retri
 only those sessions, including after another restart within the same window. Busy,
 read-only and disabled sessions still follow the normal scan admission rules.
 
+Each extraction receives the same session's completed conversation history through
+the trigger, with `new_message_ids` identifying the unprocessed messages for that
+batch. The prompt uses earlier messages as context and extracts new information
+from the marked messages. Processing progress records only the batch's new turns.
+
 At local 02:00, Serve flushes completed conversations below the five-turn threshold,
 consolidates each enabled library through the session's selected model and existing
 usage-accounting path, then releases idle session pins. Active tasks keep their old
