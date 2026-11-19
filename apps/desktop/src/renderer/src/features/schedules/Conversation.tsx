@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { AlarmClock, Timer } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -31,7 +31,6 @@ import { Editor } from './Editor'
 import { scheduleCadence, scheduleLabels } from './labels'
 import { runDate, runStatus } from './history'
 import { Batches } from './Batches'
-import { ScheduleToggleTiming } from './toggleTiming'
 import {
   REFRESH_INTERVAL,
   SCHEDULE_CHANGED,
@@ -51,84 +50,122 @@ const SECONDARY =
 const METADATA =
   'text-[length:var(--vds-font-caption)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
 
+type ConversationSnapshot = {
+  result: { sessionId: string; id: string; value: ScheduleConversation } | null
+  failed: boolean
+}
+
+// Only mounted consumers retain a snapshot; late overview mounts join their active observation.
+const conversations = new Map<string, ReturnType<typeof observeConversation>>()
+function observeConversation(projectId: string | undefined, sessionId: string | null) {
+  let snapshot: ConversationSnapshot = { result: null, failed: false }
+  let sequence = 0
+  let catalogRevision: number | undefined
+  const listeners = new Set<() => void>()
+  const publish = (next: ConversationSnapshot): void => {
+    snapshot = next
+    listeners.forEach((listener) => listener())
+  }
+  const refresh = async (): Promise<void> => {
+    if (!projectId || !sessionId || !listeners.size) return
+    const current = ++sequence
+    try {
+      const groups = await loadScheduleGroups(projectId)
+      const group = groups.find((item) => item.sessionIds.includes(sessionId))
+      const value = group ? await loadScheduleConversation(projectId, group.id) : null
+      if (current !== sequence || !listeners.size) return
+      publish({ result: group && value ? { sessionId, id: group.id, value } : null, failed: false })
+    } catch {
+      if (current === sequence && listeners.size) publish({ ...snapshot, failed: true })
+    }
+  }
+  let timer: number | undefined
+  const changed = (): void => {
+    void refresh()
+  }
+  return {
+    getSnapshot: () => snapshot,
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      if (listeners.size === 1) {
+        void refresh()
+        timer = window.setInterval(() => {
+          if (!document.hidden) void refresh()
+        }, REFRESH_INTERVAL)
+        window.addEventListener(SCHEDULE_CHANGED, changed)
+      }
+      return () => {
+        listeners.delete(listener)
+        if (!listeners.size) {
+          sequence++
+          window.clearInterval(timer)
+          window.removeEventListener(SCHEDULE_CHANGED, changed)
+        }
+      }
+    },
+    get observed() {
+      return listeners.size > 0
+    },
+    refresh: changed,
+    invalidate(revision: number | undefined) {
+      const previous = catalogRevision
+      catalogRevision = revision
+      if (previous !== undefined && previous !== revision) void refresh()
+    },
+    acceptTask(task: ScheduledTask) {
+      const current = snapshot.result
+      if (
+        !current ||
+        current.id !== task.id ||
+        (current.value.task && current.value.task.revision > task.revision)
+      )
+        return
+      sequence++
+      publish({ ...snapshot, result: { ...current, value: { ...current.value, task } } })
+    },
+  }
+}
+
 function useConversation() {
   const { state, act } = useApp()
   const sessionId = activeThread(state).sessionId
   const projectPath = activeThread(state).projectPath
   const project = state.projects.find((item) => item.path === projectPath)
   const projectId = project?.id
-  const [revision, setRevision] = useState(0)
-  const [result, setResult] = useState<{
-    sessionId: string
-    id: string
-    value: ScheduleConversation
-  } | null>(null)
-  const [failed, setFailed] = useState(false)
-  const sequence = useRef(0)
-  useEffect(() => {
-    let disposed = false
-    const refresh = async (): Promise<void> => {
-      if (!projectId || !sessionId) return
-      const current = ++sequence.current
-      try {
-        const groups = await loadScheduleGroups(projectId)
-        const group = groups.find((item) => item.sessionIds.includes(sessionId))
-        const value = group ? await loadScheduleConversation(projectId, group.id) : null
-        if (disposed || current !== sequence.current) return
-        setResult(
-          group && value
-            ? {
-                sessionId,
-                id: group.id,
-                value,
-              }
-            : null
-        )
-        setFailed(false)
-      } catch {
-        if (!disposed && current === sequence.current) setFailed(true)
+  const key = JSON.stringify([projectId, sessionId, state.serviceInstanceId])
+  const observation = useMemo(() => {
+    let value = conversations.get(key)
+    if (!value) {
+      value = observeConversation(projectId, sessionId)
+      conversations.set(key, value)
+    }
+    return value
+  }, [key, projectId, sessionId])
+  const subscribe = useMemo(
+    () => (listener: () => void) => {
+      conversations.set(key, observation)
+      const unsubscribe = observation.subscribe(listener)
+      return () => {
+        unsubscribe()
+        if (!observation.observed && conversations.get(key) === observation)
+          conversations.delete(key)
       }
-    }
-    void refresh()
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void refresh()
-    }, REFRESH_INTERVAL)
-    const changed = (): void => {
-      void refresh()
-    }
-    window.addEventListener(SCHEDULE_CHANGED, changed)
-    return () => {
-      disposed = true
-      window.clearInterval(timer)
-      window.removeEventListener(SCHEDULE_CHANGED, changed)
-    }
-  }, [projectId, sessionId, revision, state.sessionCatalogRevision])
+    },
+    [key, observation]
+  )
+  const { result, failed } = useSyncExternalStore(subscribe, observation.getSnapshot)
+  useEffect(
+    () => observation.invalidate(state.sessionCatalogRevision),
+    [observation, state.sessionCatalogRevision]
+  )
   return {
     project,
     sessionId,
     act,
     failed,
-    result:
-      state.archivedSession?.session_id !== sessionId &&
-      result &&
-      sessionId &&
-      result.sessionId === sessionId
-        ? result
-        : null,
-    refresh: () => setRevision((previous) => previous + 1),
-    acceptTask: (task: ScheduledTask): void => {
-      sequence.current++
-      setResult((current) => {
-        if (
-          !current ||
-          current.sessionId !== sessionId ||
-          current.id !== task.id ||
-          (current.value.task && current.value.task.revision > task.revision)
-        )
-          return current
-        return { ...current, value: { ...current.value, task } }
-      })
-    },
+    result: state.archivedSession?.session_id !== sessionId ? result : null,
+    refresh: observation.refresh,
+    acceptTask: observation.acceptTask,
   }
 }
 
@@ -291,30 +328,6 @@ export function ScheduleOverview(): React.JSX.Element | null {
   const [error, setError] = useState(false)
   const pending = useRef(false)
   const previousTask = useRef<string | null>(null)
-  const clickTime = useRef<number | undefined>(undefined)
-  const toggleTiming = useRef<{
-    probe: ScheduleToggleTiming
-    session: string | null
-    id: string
-    enabled: boolean
-    revision?: number
-  } | null>(null)
-  useEffect(() => {
-    const timing = toggleTiming.current
-    if (!timing) return
-    if (timing.session !== sessionId || (result && result.id !== timing.id)) {
-      timing.probe.mark('view_changed')
-      toggleTiming.current = null
-    } else if (
-      !busy &&
-      timing.revision !== undefined &&
-      result?.value.task?.revision === timing.revision &&
-      result.value.task.enabled === timing.enabled
-    ) {
-      timing.probe.mark('ui_committed', { revision: timing.revision, enabled: timing.enabled })
-      toggleTiming.current = null
-    }
-  }, [busy, result, sessionId])
   useEffect(() => {
     if (!result?.id || previousTask.current === result.id) return
     previousTask.current = result.id
@@ -377,42 +390,13 @@ export function ScheduleOverview(): React.JSX.Element | null {
                   checked={task.enabled}
                   disabled={busy || (task.frequency === 'once' && !task.next_at)}
                   aria-label={t(task.enabled ? 'pauseTask' : 'enableTask', { name: task.name })}
-                  onClickCapture={(event) => {
-                    clickTime.current = event.timeStamp
-                  }}
-                  onCheckedChange={(enabled) => {
-                    if (pending.current) return
-                    const probe = new ScheduleToggleTiming(
-                      enabled,
-                      task.revision,
-                      clickTime.current
-                    )
-                    clickTime.current = undefined
-                    const timing = {
-                      probe,
-                      session: sessionId,
-                      id: task.id,
-                      enabled,
-                      revision: undefined as number | undefined,
-                    }
-                    toggleTiming.current = timing
+                  onCheckedChange={(enabled) =>
                     void mutate(async () => {
-                      const saved = await saveSchedule(
-                        project.id,
-                        task.id,
-                        task,
-                        task.revision,
-                        enabled,
-                        probe
+                      acceptTask(
+                        await saveSchedule(project.id, task.id, task, task.revision, enabled)
                       )
-                      timing.revision = saved.revision
-                      probe.mark('state_enqueued', { revision: saved.revision })
-                      acceptTask(saved)
-                    }).then((success) => {
-                      probe.mark('mutation_finished', { success })
-                      if (!success && toggleTiming.current === timing) toggleTiming.current = null
                     })
-                  }}
+                  }
                 />
               </div>
               <div className="grid min-w-0 gap-[var(--vds-space-2)]">

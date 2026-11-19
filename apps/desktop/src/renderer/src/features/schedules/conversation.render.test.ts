@@ -27,8 +27,9 @@ const modules: Record<string, string> = {
     }
     export const openScheduleConversation = async () => ({session_id: 'a'})
     export const runSchedule = async () => ({run_id: 'run'})
-    export const loadScheduleGroups = async () => ['a', 'b'].map(id => ({id, sessionIds: [id]}))
+    export const loadScheduleGroups = async () => { window.probe.groupReads++; return ['a', 'b'].map(id => ({id, sessionIds: [id]})) }
     export const loadScheduleConversation = async (_project, id) => {
+      window.probe.conversationReads++
       const value = {task: {...window.probe.tasks[id]}, runs: [], session_id: id}
       if (!window.probe.holdReads) return value
       return new Promise(resolve => window.probe.reads.push(() => resolve(value)))
@@ -78,7 +79,7 @@ const plugin: Plugin = {
       import React from 'react'
       import {createRoot} from 'react-dom/client'
       import {flushSync} from 'react-dom'
-      import {ScheduleOverview} from '/features/schedules/Conversation.tsx'
+      import {ScheduleOverview, ScheduleConversationIcon} from '/features/schedules/Conversation.tsx'
       import {SchedulesPage} from '/features/schedules/Page.tsx'
       import {ToastProvider} from '/components/ui'
       import {SCHEDULE_CHANGED} from '/features/schedules/model.ts'
@@ -86,9 +87,10 @@ const plugin: Plugin = {
         timezone: 'Asia/Shanghai', weekdays: [], month_day: 1, enabled: false, revision: 1,
         next_at: 1800000000, created_at: 1700000000}
       const root = createRoot(document.getElementById('root'))
-      const render = () => root.render(location.search.includes('page') ? <ToastProvider><SchedulesPage/></ToastProvider> : <ScheduleOverview/>)
+      const Shared = () => { const [open, setOpen] = React.useState(false); return <><ScheduleConversationIcon requestOverviewOpen={() => setOpen(true)}/>{open && <ScheduleOverview/>}</> }
+      const render = () => root.render(location.search.includes('shared') ? <Shared/> : location.search.includes('page') ? <ToastProvider><SchedulesPage/></ToastProvider> : <ScheduleOverview/>)
       window.probe = {session: 'a', tasks: {a: {...task, id: 'a'}, b: {...task, id: 'b', name: 'Task B'}},
-        reads: [], attempts: [], listReads: 0, holdReads: false, save: null,
+        reads: [], attempts: [], listReads: 0, groupReads: 0, conversationReads: 0, holdReads: false, save: null,
         control(action) {
           if (action === 'hold') this.holdReads = true
           if (action === 'refresh') window.dispatchEvent(new Event(SCHEDULE_CHANGED))
@@ -263,4 +265,19 @@ test('a save completing after navigation cannot replace the newly selected sched
     await expect(page.getByRole('switch')).not.toBeChecked()
     await expect(page.getByText('Task B', { exact: true })).toBeVisible()
   })
+})
+
+test('late overview consumers reuse the active conversation and share invalidation', async () => {
+  await withOverview(async (page) => {
+    const counts = () =>
+      page.evaluate(() => {
+        const probe = (
+          window as unknown as { probe: { groupReads: number; conversationReads: number } }
+        ).probe
+        return [probe.groupReads, probe.conversationReads]
+      })
+    assert.deepEqual(await counts(), [1, 1])
+    await command(page, 'refresh')
+    await expect.poll(counts).toEqual([2, 2])
+  }, 'shared')
 })

@@ -516,6 +516,16 @@ class SessionListState:
 
 
 @dataclass(frozen=True)
+class SessionStatusRecord:
+    record: SessionCatalogRecord
+    state: SessionListState
+    hil: tuple[SessionHilRecord, ...]
+    uncertainties: tuple[SessionUncertaintyRecord, ...]
+    queue: tuple[QueuedMessageRecord, ...]
+    acknowledged_queue_ids: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class SessionHilRecord:
     """One durable vendor RPC to product HIL request mapping."""
 
@@ -4618,6 +4628,107 @@ class SessionCatalogStore:
         if row is None:
             raise SessionAccessError("session not found")
         return self._model_state(row)
+
+    def status_records(
+        self,
+        session_ids: Sequence[str],
+        principal: SessionPrincipal,
+        queued_ids: Mapping[str, Sequence[str]],
+        *,
+        default_model_id: str,
+    ) -> dict[str, SessionStatusRecord]:
+        """Batch status reads; missing sessions are skipped, foreign sessions still fail."""
+        ids = tuple(dict.fromkeys(session_ids))
+        if not ids:
+            return {}
+        placeholders = ",".join("?" for _ in ids)
+        with reader(self._database) as connection:
+            connection.execute("BEGIN")
+            records = {
+                record.session_id: record
+                for row in connection.execute(
+                    f"SELECT * FROM {SESSION_CATALOG_TABLE} WHERE session_id IN ({placeholders})",
+                    ids,
+                )
+                if (record := self._record(row)) is not None
+            }
+            if not self._shared_ownership and any(
+                record.principal_id != principal.user_id for record in records.values()
+            ):
+                raise SessionAccessError("session not found")
+            hil: dict[str, list[SessionHilRecord]] = {identity: [] for identity in records}
+            uncertainties: dict[str, list[SessionUncertaintyRecord]] = {
+                identity: [] for identity in records
+            }
+            queue: dict[str, list[QueuedMessageRecord]] = {identity: [] for identity in records}
+            for row in _materialize_rows(
+                connection,
+                connection.execute(
+                    f"SELECT * FROM {SESSION_HIL_TABLE} WHERE session_id IN ({placeholders}) "
+                    "AND status = ? ORDER BY created_at, product_request_id",
+                    (*ids, HilStatus.PENDING.value),
+                ).fetchall(),
+            ):
+                item = self._hil_record(row)
+                if item is not None and item.session_id in hil:
+                    hil[item.session_id].append(item)
+            for row in _materialize_rows(
+                connection,
+                connection.execute(
+                    f"SELECT * FROM {SESSION_UNCERTAINTY_TABLE} WHERE session_id IN ({placeholders}) "
+                    "AND state IN (?, ?, ?) ORDER BY created_at, kind, correlation_id",
+                    (
+                        *ids,
+                        UncertaintyState.EXECUTING.value,
+                        UncertaintyState.UNKNOWN.value,
+                        UncertaintyState.STALE.value,
+                    ),
+                ).fetchall(),
+            ):
+                uncertain = self._uncertainty_record(row)
+                if uncertain is not None and uncertain.session_id in uncertainties:
+                    uncertainties[uncertain.session_id].append(uncertain)
+            for row in _materialize_rows(
+                connection,
+                connection.execute(
+                    f"SELECT * FROM {SESSION_MESSAGE_QUEUE_TABLE} WHERE session_id IN ({placeholders}) "
+                    f"AND state IN ({','.join('?' for _ in QUEUE_PENDING_STATES)}) ORDER BY enqueue_seq",
+                    (*ids, *(state.value for state in QUEUE_PENDING_STATES)),
+                ).fetchall(),
+            ):
+                message = self._queued_message(row)
+                if message is not None and message.session_id in queue:
+                    queue[message.session_id].append(message)
+            requested = tuple({
+                value for identity in records for value in queued_ids.get(identity, ())
+            })
+            acknowledged = set()
+            if requested:
+                acknowledged = {
+                    (str(row["session_id"]), str(row["queued_message_id"]))
+                    for row in connection.execute(
+                        f"SELECT session_id, queued_message_id FROM {SESSION_MESSAGE_QUEUE_TABLE} "
+                        f"WHERE session_id IN ({placeholders}) "
+                        f"AND queued_message_id IN ({','.join('?' for _ in requested)})",
+                        (*ids, *requested),
+                    )
+                }
+        states = self.list_states(tuple(records), default_model_id=default_model_id)
+        return {
+            identity: SessionStatusRecord(
+                record,
+                states[identity],
+                tuple(hil[identity]),
+                tuple(uncertainties[identity]),
+                tuple(queue[identity]),
+                tuple(
+                    value
+                    for value in queued_ids.get(identity, ())
+                    if (identity, value) in acknowledged
+                ),
+            )
+            for identity, record in records.items()
+        }
 
     def list_states(
         self, session_ids: Sequence[str], *, default_model_id: str
