@@ -1,6 +1,27 @@
 import { apiFetch } from '../../app/api/client.ts'
 
 import type { MemoryGroup, MemoryScope } from './context'
+import { memoryFiles, type MemoryFile } from './files.ts'
+
+export interface MemoryDocumentSource {
+  kind: 'memory'
+  path: string
+  revision?: string
+  mediaType?: string
+  renderKind?: string
+}
+
+export async function loadMemoryDocument(source: MemoryDocumentSource): Promise<MemoryFile> {
+  const libraries = await getMemoryLibraries()
+  const file = libraries.groups
+    .flatMap((group) => memoryFiles(group))
+    .find((file) => file.path === source.path)
+  if (!file) throw new Error('memory_document_not_found')
+  if (file.status === 'unreadable') throw new Error('memory_document_unreadable')
+  const text = file.text ?? file.content
+  if (text === undefined) throw new Error('memory_document_content_unavailable')
+  return { ...file, text }
+}
 
 export interface SessionMemoryJob {
   job_id: string
