@@ -2476,6 +2476,7 @@ export function LiteratureList({
           }}
         >
           <LiteratureDetail
+            noteProjectId={scopeProjectId}
             id={focusedId ?? retainedFocus.current.id}
             attachmentId={focusedId ? focusedAttachmentId : retainedFocus.current.attachmentId}
             intent={readingRequest?.id === focusedId ? readingRequest : detailIntent}

@@ -153,20 +153,22 @@ export const catalogue = {
   recommendations(): void {
     update({ showRecommendations: true })
   },
-  noteEditorSnapshot(itemId: string): NoteEditorSnapshot | null {
-    return noteEditors.get(itemId)?.getSnapshot() ?? null
+  noteEditorSnapshot(itemId: string, projectId = ''): NoteEditorSnapshot | null {
+    return noteEditors.get(JSON.stringify([itemId, projectId]))?.getSnapshot() ?? null
   },
   getSnapshot: (): CatalogueState => state,
   noteEditor(
     itemId: string,
-    create: (onUnused: () => void) => NoteEditingSession
+    create: (onUnused: () => void) => NoteEditingSession,
+    projectId = ''
   ): NoteEditingSession {
-    const existing = noteEditors.get(itemId)
+    const key = JSON.stringify([itemId, projectId])
+    const existing = noteEditors.get(key)
     if (existing) return existing
     const editor = create(() => {
-      if (noteEditors.get(itemId) === editor) noteEditors.delete(itemId)
+      if (noteEditors.get(key) === editor) noteEditors.delete(key)
     })
-    noteEditors.set(itemId, editor)
+    noteEditors.set(key, editor)
     return editor
   },
   selectedForTurn(projectId: string | null, visible: boolean): string[] {
