@@ -1,6 +1,15 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Archive, ArchiveRestore, ArchiveX, Box, ChevronDown, Folders, Search } from 'lucide-react'
+import {
+  Archive,
+  ArchiveRestore,
+  ArchiveX,
+  Box,
+  ChevronDown,
+  Folders,
+  Plus,
+  Search,
+} from 'lucide-react'
 
 import {
   listAllSessions,
@@ -532,10 +541,7 @@ export function ProjectNavigation({
               data-testid="project-new-task"
               data-ob={PROJECT_GUIDE_ANCHORS.task}
             >
-              <IconFont
-                type="line-operation-add"
-                className="!text-[length:var(--vds-icon-9)] text-[var(--vds-icon-outline-default)]"
-              />
+              <Plus className="text-[var(--vds-icon-outline-default)]" />
               {t('newTask')}
             </Button>
             <Tooltip

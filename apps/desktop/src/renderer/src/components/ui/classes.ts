@@ -167,7 +167,7 @@ const BADGE_TONE_CLASS_NAMES: Record<
   string
 > = {
   neutral:
-    'border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-default)] text-[var(--vds-text-secondary)]',
+    'border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] text-[var(--vds-text-secondary)]',
   brand:
     'border-[var(--vds-brand-light-border)] bg-[var(--vds-brand-light-bg-default)] text-[var(--vds-brand-text-primary)]',
   success:
@@ -193,7 +193,7 @@ const TAG_SIZE_CLASS_NAMES: Record<TagSize, string> = {
 const TAG_TONE_CLASS_NAMES: Record<'brand' | 'danger' | 'neutral' | 'success' | 'warning', string> =
   {
     neutral:
-      '[--vds-tag-background:var(--vds-bg-gray-default)] [--vds-tag-border:var(--vds-border-default)] [--vds-tag-color:var(--vds-text-secondary)] [--vds-tag-accent:var(--vds-text-secondary)] [--vds-tag-close-color:var(--vds-text-secondary)] [--vds-tag-close-hover-color:var(--vds-text-primary)]',
+      '[--vds-tag-background:var(--vds-bg-gray-default)] [--vds-tag-border:var(--vds-divider-default)] [--vds-tag-color:var(--vds-text-secondary)] [--vds-tag-accent:var(--vds-text-secondary)] [--vds-tag-close-color:var(--vds-text-secondary)] [--vds-tag-close-hover-color:var(--vds-text-primary)]',
     brand:
       '[--vds-tag-background:var(--vds-brand-light-bg-default)] [--vds-tag-border:var(--vds-brand-light-border)] [--vds-tag-color:var(--vds-brand-text-primary)] [--vds-tag-accent:var(--vds-brand-text-placeholder)] [--vds-tag-close-color:var(--vds-brand-bg-default)] [--vds-tag-close-hover-color:var(--vds-brand-bg-hover)]',
     success:
@@ -433,7 +433,7 @@ const COLLAPSIBLE_BASE_CLASS_NAME =
 const COLLAPSIBLE_TRIGGER_CLASS_NAME =
   'inline-flex items-center justify-between gap-[var(--vds-space-2)] [font:inherit] cursor-pointer focus-visible:outline-none focus-visible:shadow-[var(--vds-focus-ring)] disabled:cursor-not-allowed disabled:opacity-[var(--vds-opacity-disabled)] [&:not(.vds-button)]:min-h-[var(--vds-control-height-md)] [&:not(.vds-button)]:rounded-[var(--vds-control-radius)] [&:not(.vds-button)]:border [&:not(.vds-button)]:border-solid [&:not(.vds-button)]:border-[var(--vds-control-border)] [&:not(.vds-button)]:bg-[var(--vds-surface-raised)] [&:not(.vds-button)]:[padding:var(--vds-control-padding-md)] [&:not(.vds-button)]:text-[var(--vds-text-primary)] [&:not(.vds-button):hover:not(:disabled)]:border-[var(--vds-control-border-hover)] [&:not(.vds-button):hover:not(:disabled)]:bg-[var(--vds-surface-hover)]'
 const COLLAPSIBLE_CONTENT_CLASS_NAME =
-  'min-w-0 rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] [padding:var(--vds-collapsible-content-padding)] text-[var(--vds-text-secondary)] animate-[vds-collapsible-down_160ms_ease-out] data-[state=closed]:hidden'
+  'min-w-0 rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)] [padding:var(--vds-collapsible-content-padding)] text-[var(--vds-text-secondary)] animate-[vds-collapsible-down_160ms_ease-out] data-[state=closed]:hidden'
 const TABS_BASE_CLASS_NAMES: Record<TabsOrientation, string> = {
   horizontal: 'grid min-w-0 gap-[var(--vds-tabs-gap)]',
   vertical:
@@ -453,7 +453,7 @@ const ACCORDION_ITEM_CLASS_NAME =
 const ACCORDION_TRIGGER_CLASS_NAME =
   'group/accordion-trigger flex min-h-[var(--vds-control-height-md)] w-full items-center justify-between border-0 bg-transparent [padding:var(--vds-accordion-trigger-padding)] text-left font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)] cursor-pointer hover:not-disabled:bg-[var(--vds-other-overlay-1)] focus-visible:outline-none focus-visible:shadow-[inset_var(--vds-focus-ring)] disabled:cursor-not-allowed disabled:opacity-[var(--vds-opacity-disabled)]'
 const ACCORDION_CONTENT_CLASS_NAME =
-  'group/accordion-content grid [grid-template-rows:1fr] overflow-hidden [border-top:var(--vds-border-width-1)_solid_var(--vds-border-default)] [padding:var(--vds-accordion-content-padding)] text-[var(--vds-text-tertiary)] opacity-100 transition-[grid-template-rows,opacity,padding-block] duration-[320ms,260ms,320ms] ease-[cubic-bezier(0.22,1,0.36,1),ease,cubic-bezier(0.22,1,0.36,1)] data-[state=closed]:[grid-template-rows:0fr] data-[state=closed]:border-t-0 data-[state=closed]:[padding-block:0] data-[state=closed]:opacity-0 data-[state=closed]:pointer-events-none'
+  'group/accordion-content grid [grid-template-rows:1fr] overflow-hidden [border-top:var(--vds-border-width-1)_solid_var(--vds-divider-default)] [padding:var(--vds-accordion-content-padding)] text-[var(--vds-text-tertiary)] opacity-100 transition-[grid-template-rows,opacity,padding-block] duration-[320ms,260ms,320ms] ease-[cubic-bezier(0.22,1,0.36,1),ease,cubic-bezier(0.22,1,0.36,1)] data-[state=closed]:[grid-template-rows:0fr] data-[state=closed]:border-t-0 data-[state=closed]:[padding-block:0] data-[state=closed]:opacity-0 data-[state=closed]:pointer-events-none'
 const ACCORDION_CONTENT_INNER_CLASS_NAME =
   'min-h-0 overflow-hidden translate-y-0 transition-transform duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[state=closed]/accordion-content:-translate-y-1.5'
 const TOGGLE_BASE_CLASS_NAME =
@@ -477,7 +477,7 @@ const TOGGLE_PRESSED_CLASS_NAME =
 const TOGGLE_PRIMARY_PRESSED_CLASS_NAME =
   '![border-color:transparent] ![background:var(--vds-brand-bg-active)] ![color:var(--vds-text-on-brand-active)] hover:not-disabled:![background:var(--vds-brand-bg-hover)] hover:not-disabled:![color:var(--vds-text-on-brand-hover)]'
 const TOGGLE_GROUP_BASE_CLASS_NAME =
-  'inline-flex items-center [gap:var(--vds-toggle-group-gap)] [border:var(--vds-border-width-1)_solid_var(--vds-border-default)] [border-radius:var(--vds-control-radius)] [background:var(--vds-surface-muted)] [padding:var(--vds-toggle-group-padding)] [&_.vds-toggle]:![border-color:transparent]'
+  'inline-flex items-center [gap:var(--vds-toggle-group-gap)] [border:var(--vds-border-width-1)_solid_var(--vds-divider-default)] [border-radius:var(--vds-control-radius)] [background:var(--vds-surface-muted)] [padding:var(--vds-toggle-group-padding)] [&_.vds-toggle]:![border-color:transparent]'
 const TOGGLE_GROUP_ORIENTATION_CLASS_NAMES: Record<ToggleGroupOrientation, string> = {
   horizontal: '',
   vertical: 'flex-col items-stretch',
@@ -1382,7 +1382,7 @@ export const selectTriggerValueClassName =
 export const selectTriggerIconClassName =
   'vds-select__trigger-icon inline-flex items-center justify-center flex-none [color:var(--vds-icon-outline-muted)] [font-size:14px] [line-height:1] transition-transform duration-[var(--vds-duration-fast)] ease-[var(--vds-ease-standard)] group-data-[state=open]:![transform:rotate(180deg)]'
 export const selectSeparatorClassName =
-  'vds-select__separator [height:var(--vds-border-width-1)] [margin:var(--vds-space-1)_0] [background:var(--vds-border-default)]'
+  'vds-select__separator [height:var(--vds-border-width-1)] [margin:var(--vds-space-1)_0] [background:var(--vds-divider-default)]'
 export const selectScrollButtonClassName =
   'vds-select__scroll-button flex items-center justify-center [min-height:var(--vds-control-height-sm)] [color:var(--vds-text-tertiary)]'
 export const sliderLabelClassName =

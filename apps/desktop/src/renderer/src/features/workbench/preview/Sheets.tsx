@@ -35,7 +35,7 @@ export function Sheets({ names, selected, onSelect }: Props): React.JSX.Element 
           aria-selected={name === selected}
           tabIndex={name === selected ? 0 : -1}
           onClick={() => onSelect(name)}
-            className="h-full shrink-0 border-r border-b-2 border-r-[var(--vds-spreadsheet-header-border)] border-b-transparent px-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-primary)] outline-none aria-selected:border-b-[var(--vds-text-primary)] aria-selected:bg-[var(--vds-bg-container)] aria-selected:[font-weight:var(--vds-fw-semibold)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--vds-spreadsheet-selection-border)]"
+          className="h-full shrink-0 border-r border-b-2 border-r-[var(--vds-spreadsheet-header-border)] border-b-transparent px-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-primary)] outline-none aria-selected:border-b-[var(--vds-text-primary)] aria-selected:bg-[var(--vds-bg-container)] aria-selected:[font-weight:var(--vds-fw-medium)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--vds-spreadsheet-selection-border)]"
         >
           {name}
         </Button>

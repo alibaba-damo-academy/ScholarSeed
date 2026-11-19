@@ -505,7 +505,7 @@
     --vds-fw-light: 300;
     --vds-fw-regular: 400;
     --vds-fw-medium: 500;
-    --vds-fw-semibold: 600;
+    --vds-fw-semibold: var(--vds-fw-medium);
 
     /* Border widths */
     --vds-border-width-1: 1px;
