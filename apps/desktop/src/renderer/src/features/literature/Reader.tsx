@@ -49,7 +49,7 @@ const MODULE =
 const HEADING =
   'm-0 flex min-h-[var(--vds-space-8)] items-center gap-[var(--vds-space-2)] !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !leading-[var(--vds-lh-subhead)] !font-[var(--vds-fw-semibold)] !text-[var(--vds-text-primary)]'
 const CITATION_ACTION =
-  'col-start-2 row-start-1 -my-[var(--vds-space-half)] hidden shrink-0 group-hover/citation:block group-focus-within/citation:block has-[[aria-expanded=true]]:block [@media(hover:none)]:block'
+  'col-start-2 row-start-1 -my-[var(--vds-space-half)] hidden shrink-0 items-start group-hover/citation:flex group-focus-within/citation:flex has-[[aria-expanded=true]]:flex [@media(hover:none)]:flex'
 
 export function CitationCount({
   statistics,
