@@ -207,6 +207,7 @@
   "empty": "暂无定时任务",
   "emptyDescription": "选择一个推荐案例，或创建自己的定时任务。",
   "noRuns": "暂无执行记录",
+  "noRunsDescription": "定时任务开始执行后，记录将显示在这里。",
   "allTasks": "全部任务",
   "filterTask": "筛选任务",
   "allStatuses": "全部状态",

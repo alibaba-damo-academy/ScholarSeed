@@ -207,6 +207,7 @@
   "empty": "No scheduled tasks yet",
   "emptyDescription": "Choose a suggested task or create your own.",
   "noRuns": "No runs yet",
+  "noRunsDescription": "Run history will appear here after a scheduled task starts.",
   "allTasks": "All tasks",
   "filterTask": "Filter tasks",
   "allStatuses": "All statuses",
