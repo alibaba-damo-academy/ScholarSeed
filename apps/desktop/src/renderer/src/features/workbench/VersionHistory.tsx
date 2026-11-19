@@ -781,7 +781,9 @@ export function VersionHistory({
               onChange={(event) => setAliasValue(event.target.value)}
             />
             <DialogFooter>
-              <DialogClose disabled={mutating}>{t('history.cancel')}</DialogClose>
+              <DialogClose variant="ghost" disabled={mutating}>
+                {t('history.cancel')}
+              </DialogClose>
               <Button disabled={mutating} onClick={() => void saveAlias()}>
                 {t('history.saveAlias')}
               </Button>

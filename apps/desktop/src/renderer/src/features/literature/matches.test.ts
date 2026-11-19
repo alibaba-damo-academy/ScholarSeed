@@ -46,7 +46,7 @@ test('search results retain only selection actions above the table', () => {
     source.indexOf('data-testid="search-table-header"'),
     source.indexOf('<Checkbox', source.indexOf('data-testid="search-table-header"'))
   )
-  assert.match(tableHeader, /bg-\[var\(--vds-fill-4\)\]/)
+  assert.match(tableHeader, /bg-\[var\(--vds-bg-gray-hover\)\]/)
   assert.match(tableHeader, /text-\[length:var\(--vds-font-body-lv2\)\]/)
   assert.match(tableHeader, /text-\[var\(--vds-text-tertiary\)\]/)
   assert.match(source, /<section className="[^"]*bg-transparent"/)

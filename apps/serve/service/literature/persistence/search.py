@@ -14,7 +14,7 @@ import time
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from scholarseed_runtime.contract import RuntimeEventKind
 from service.chat.constants import SSE_HEARTBEAT_SECONDS
@@ -158,7 +158,9 @@ class LiteratureSearchService:
         self._live: dict[str, LiveSearch] = {}
         self._sweep_deleted()
 
-    async def create(self, query: str, *, owner_id: str, user_id: str) -> dict[str, Any]:
+    async def create(
+        self, query: str, *, owner_id: str, user_id: str, origin: Literal["discovery"] | None = None
+    ) -> dict[str, Any]:
         with self._activities.enter(ActivityDomain.LITERATURE, root=True):
             cleaned = query.strip()
             if not cleaned:
@@ -184,6 +186,8 @@ class LiteratureSearchService:
             # 创建即落盘一次已经确定的信息: 进程被杀后 query / owner / invocation_id 仍可恢复,
             # invocation_id 也是回到 trace 账本继续归因的唯一线索。运行期不再逐事件写盘。
             state = self._initial_state(task_id, cleaned, owner_id)
+            if origin is not None:
+                state["origin"] = origin
             state["invocation_id"] = prepared.record.invocation_id
             try:
                 await self._publish_state(workspace, state)

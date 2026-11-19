@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+import { Copy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   Card,
@@ -10,6 +11,7 @@ import {
   TabsList,
   TabsTrigger,
   TabsContent,
+  CopyButton,
 } from '../ui'
 
 export function Showcase({
@@ -19,6 +21,9 @@ export function Showcase({
   code,
   children,
   usageLabel,
+  reference,
+  usageReference,
+  writeCode,
 }: {
   title: string
   description: string
@@ -26,24 +31,26 @@ export function Showcase({
   code: string
   children: ReactNode
   usageLabel: string
+  reference?: ReactNode
+  usageReference?: (selected: () => string[]) => ReactNode
+  writeCode?: (text: string) => Promise<void>
 }): ReactNode {
   const { t } = useTranslation('examples')
   const [mode, setMode] = useState('preview')
+  const usage = useRef<HTMLDivElement>(null)
+  const selectedUsage = () =>
+    [...(usage.current?.querySelectorAll('[role="tab"][aria-selected="true"]') ?? [])]
+      .filter((element) => element.getClientRects().length > 0)
+      .map((element) => element.textContent?.trim() ?? '')
+      .filter(Boolean)
   return (
     <div className="grid min-w-0 gap-[var(--vds-space-6)]" data-testid="component-detail">
-      <Card className="!p-0 !shadow-none">
+      <Card className="group/component !gap-0 !p-0 !shadow-none overflow-hidden">
         <Tabs value={mode} onValueChange={setMode}>
-          <div className="grid gap-[var(--vds-space-3)] border-b border-[var(--vds-border-default)] p-[var(--vds-space-5)]">
-            <div className="flex flex-wrap items-start justify-between gap-[var(--vds-space-4)]">
-              <CardTitle>{title}</CardTitle>
-              <TabsList aria-label={t('shell.preview')}>
-                <TabsTrigger value="preview">{t('shell.preview')}</TabsTrigger>
-                <TabsTrigger value="code">{t('shell.code')}</TabsTrigger>
-              </TabsList>
+          <div className="relative p-[var(--vds-space-6)]">
+            <div className="absolute left-[var(--vds-space-2)] top-[var(--vds-space-2)] z-[var(--vds-z-local-control)] opacity-0 group-hover/component:opacity-[var(--vds-opacity-full)] group-focus-within/component:opacity-[var(--vds-opacity-full)]">
+              {reference}
             </div>
-            <CardDescription>{description}</CardDescription>
-          </div>
-          <div className="p-[var(--vds-space-6)]">
             <TabsContent value="preview">
               <div
                 className="mx-auto grid min-h-40 w-full max-w-4xl content-center justify-items-stretch"
@@ -53,18 +60,40 @@ export function Showcase({
               </div>
             </TabsContent>
             <TabsContent value="code">
+              <CopyButton
+                data-testid="component-copy-code"
+                value={code}
+                writeText={writeCode}
+                icon={<Copy className="size-[var(--vds-icon-8)]" />}
+              />
               <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words font-[var(--vds-font-mono)] text-[length:var(--vds-font-caption)]">
                 <code>{code}</code>
               </pre>
             </TabsContent>
           </div>
+          <div className="grid gap-[var(--vds-space-3)] border-t border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] p-[var(--vds-space-5)]">
+            <div className="flex flex-wrap items-start justify-between gap-[var(--vds-space-4)]">
+              <CardTitle>{title}</CardTitle>
+              <TabsList aria-label={t('shell.preview')}>
+                <TabsTrigger value="preview">{t('shell.preview')}</TabsTrigger>
+                <TabsTrigger value="code">{t('shell.code')}</TabsTrigger>
+              </TabsList>
+            </div>
+            <CardDescription>{description}</CardDescription>
+          </div>
         </Tabs>
       </Card>
-      <Card className="!shadow-none">
-        <CardHeader>
+      <Card className="group/usage !shadow-none">
+        <CardHeader className="!flex flex-row flex-wrap items-center justify-between">
           <CardTitle>{usageLabel}</CardTitle>
+          <div className="opacity-0 group-hover/usage:opacity-[var(--vds-opacity-full)] group-focus-within/usage:opacity-[var(--vds-opacity-full)]">
+            {usageReference?.(selectedUsage)}
+          </div>
         </CardHeader>
-        <CardContent className="min-h-80 [&>div]:min-h-0 [&>div>section]:!border-0 [&>div>section]:!p-0 [&>div>section]:!shadow-none [&>div>section>h2]:hidden">
+        <CardContent
+          ref={usage}
+          className="min-h-80 [&>div]:min-h-0 [&>div>section]:!border-0 [&>div>section]:!p-0 [&>div>section]:!shadow-none [&>div>section>h2]:hidden"
+        >
           {children}
         </CardContent>
       </Card>

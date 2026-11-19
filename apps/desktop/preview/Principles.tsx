@@ -71,7 +71,7 @@ export function DesignPrinciples({ translate }: { translate: PdfeTranslate }): J
         {!document && !busy && <Button variant="secondary" onClick={() => void load()}>{translate('principlesRetry')}</Button>}
         {saved && <p role="status" className="text-[var(--vds-text-secondary)]">{translate('principlesSaved')}</p>}
         {guidelines && <Tabs value={category} onValueChange={value => { setCategory(value); setSaved(false) }}><TabsList aria-label={translate('materialsPrinciples')} className="!w-fit max-w-full flex-wrap !justify-start">{guidelines.categories.map(item => <TabsTrigger key={item.id} value={item.id} disabled={editing}>{item.title[language]}</TabsTrigger>)}</TabsList></Tabs>}
-        {current && (['do', 'dont'] as const).map(kind => <Card key={kind} className="!shadow-none">
+        {current && (['do', 'dont'] as const).map(kind => <Card key={kind} className="!bg-[var(--vds-other-overlay-1)] !shadow-none">
           <CardHeader><CardTitle className={kind === 'do' ? '!text-[var(--vds-success-text-primary)]' : '!text-[var(--vds-error-text-primary)]'}>{translate(kind === 'do' ? 'principlesDo' : 'principlesDont')}</CardTitle></CardHeader>
           <CardContent>{editing ? <Textarea aria-label={translate(kind === 'do' ? 'principlesDo' : 'principlesDont')} value={draft[kind]} onChange={event => setDraft(value => ({ ...value, [kind]: event.target.value }))} disabled={busy} className="min-h-64 w-full" /> : <Markdown text={current[kind][language]} />}</CardContent>
         </Card>)}

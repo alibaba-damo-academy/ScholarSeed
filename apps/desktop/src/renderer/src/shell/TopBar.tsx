@@ -26,6 +26,8 @@ const TOPBAR_RIGHT_DIVIDER_CLASS_NAME =
 const TOPBAR_ICON_BUTTON_CLASS_NAME =
   '!flex !size-[var(--vds-control-height-sm)] !items-center !justify-center !p-0 !leading-none'
 const TOPBAR_ACTIONS_WIDTH_PROPERTY = '--vds-top-bar-actions-width'
+const AI_ENTRY_CLASS_NAME =
+  'rounded-[var(--vds-radius-4)] !border-0 ![background:var(--vds-bg-gray-default-transparent)] enabled:hover:![background:var(--vds-bg-gray-hover-transparent)] enabled:active:![background:var(--vds-bg-gray-active-transparent)] !text-[var(--vds-brand-bg-default)]'
 
 /**
  * 顶栏（对齐原型截图）：左上项目切换 / 搜索 / 侧栏折叠，右侧 AI 助手。
@@ -190,7 +192,7 @@ function TopBarRight({ assistantAvailable }: { assistantAvailable: boolean }): R
           (compactAiEntry ? (
             <Tooltip content={t('chrome.aiAssistant')} side="bottom" portalled>
               <IconButton
-                className="!size-[28px] !min-h-[28px] !min-w-[28px] !p-0 [&_.vds-icon-button__content]:!size-[28px]"
+                className={`${AI_ENTRY_CLASS_NAME} !size-[var(--vds-control-height-sm)] !min-h-[var(--vds-control-height-sm)] !min-w-[var(--vds-control-height-sm)] !p-0 [&_.vds-icon-button__content]:!size-[var(--vds-control-height-sm)]`}
                 data-testid="topbar-ai"
                 data-ob="ai-entry"
                 icon={aiIcon}
@@ -198,14 +200,14 @@ function TopBarRight({ assistantAvailable }: { assistantAvailable: boolean }): R
                 onClick={act.toggleAiPanel}
                 size="sm"
                 title={undefined}
-                variant="ghostIcon"
+                variant="tertiary"
               />
             </Tooltip>
           ) : (
             <Button
               variant="tertiary"
               size="sm"
-              className="gap-[var(--vds-space-1)] rounded-[var(--vds-radius-4)] !text-[var(--vds-brand-bg-default)]"
+              className={`${AI_ENTRY_CLASS_NAME} !gap-[calc(var(--vds-space-1)+var(--vds-space-half))] !px-[var(--vds-space-3)] !py-0 !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)]`}
               aria-label={t('chrome.aiAssistant')}
               data-testid="topbar-ai"
               data-ob="ai-entry"
@@ -228,12 +230,14 @@ interface TopBarProps {
 export function TopBar({ leftWidth, assistantAvailable }: TopBarProps): React.JSX.Element {
   const { state } = useApp()
   const compactLiteratureHeader =
-    state.mainView === 'discovery' ||
-    (state.mainView === 'literature' && !state.homeSelectedProjectId && !state.modulePanelOpen)
+    state.mainView === 'literature' && !state.homeSelectedProjectId && !state.modulePanelOpen
   const leftStyle = {
-    '--vds-collapsed-sidebar-width': compactLiteratureHeader
-      ? 'calc(var(--vds-window-controls-left-space) + var(--vds-control-height-sm) + var(--vds-space-1))'
-      : leftWidth,
+    '--vds-collapsed-sidebar-width':
+      state.mainView === 'discovery'
+        ? 'var(--vds-window-controls-left-space)'
+        : compactLiteratureHeader
+          ? 'calc(var(--vds-window-controls-left-space) + var(--vds-control-height-sm) + var(--vds-space-1))'
+          : leftWidth,
   } as CSSProperties
   return (
     <header className="vds-top-bar vds-top-bar-root w-full min-w-0 !gap-0 !pr-0" style={leftStyle}>

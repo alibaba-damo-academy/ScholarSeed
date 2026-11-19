@@ -121,8 +121,6 @@ const SKILL_TABS = [
 ] as const
 const UPLOAD_ACCEPT = '.zip,.md'
 const PAGE_CLASS = 'relative flex h-full min-h-0 w-full min-w-0 flex-col'
-const CONTENT_CLASS =
-  'mx-auto w-full max-w-[calc(var(--vds-skills-content-width)+var(--vds-skills-page-inset,var(--vds-space-0))*2)] [@media(width>1600px)]:max-w-none px-[var(--vds-skills-page-inset,var(--vds-space-0))]'
 const LIST_SCROLL_CLASS = 'h-full min-h-0 flex-1 overflow-y-auto'
 const LOADING_TEXT_CLASS =
   'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
@@ -136,7 +134,7 @@ const CARD_CLASS =
 const DIALOG_CLASS =
   '!w-[var(--vds-skills-detail-viewport-width)] !max-w-none font-[var(--vds-fw-regular)] [&_*]:!font-[var(--vds-fw-regular)]'
 const DETAIL_DIALOG_CLASS =
-  '!w-[var(--vds-skills-detail-viewport-width)] !max-w-none h-[var(--vds-skills-detail-viewport-height)] !flex flex-col !gap-[var(--vds-space-3)] !px-[var(--vds-space-5)] !pt-[var(--vds-space-3)] !pb-[var(--vds-space-5)] !z-[var(--vds-z-modal-nested)]'
+  '!w-[var(--vds-skills-document-viewport-width)] !max-w-none h-[var(--vds-skills-detail-viewport-height)] !flex flex-col !gap-[var(--vds-space-3)] !px-[var(--vds-space-5)] !pt-[var(--vds-space-3)] !pb-[var(--vds-space-5)] !z-[var(--vds-z-modal-nested)]'
 const DETAIL_META_CLASS =
   'flex flex-wrap items-center gap-[var(--vds-space-2)] !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]'
 const DETAIL_DESCRIPTION_CLASS =
@@ -299,7 +297,15 @@ function SkillLoading(): React.JSX.Element {
   )
 }
 
-export function Skills({ navigation }: { navigation?: React.ReactNode } = {}): React.JSX.Element {
+export function Skills({
+  navigation,
+  target,
+  detailContentClassName = '',
+}: {
+  navigation?: React.ReactNode
+  target?: { name?: string } | null
+  detailContentClassName?: string
+} = {}): React.JSX.Element {
   const { state, act } = useApp()
   const { authenticated, revision } = useAccountAccess(state.backendReady)
   const { t, i18n } = useTranslation('skills')
@@ -558,6 +564,17 @@ export function Skills({ navigation }: { navigation?: React.ReactNode } = {}): R
                 .toLocaleLowerCase()
                 .includes(keyword))
         )
+  const appliedTarget = React.useRef<typeof target>(null)
+  React.useLayoutEffect(() => {
+    if (!target?.name || appliedTarget.current === target) return
+    const skill = skills.find((entry) => entry.name === target.name)
+    if (!skill) return
+    appliedTarget.current = target
+    const targetTab = skill.group === TAB_SYSTEM ? TAB_SYSTEM : skill.hub ? TAB_HUB : TAB_USER
+    setDetail(null)
+    setQueries((current) => ({ ...current, [targetTab]: skill.name }))
+    setTab(targetTab)
+  }, [target, skills])
   const detailSkill = market.selected
     ? (market.installed(market.selected) ?? null)
     : detail
@@ -679,9 +696,7 @@ export function Skills({ navigation }: { navigation?: React.ReactNode } = {}): R
   return (
     <section className={PAGE_CLASS} data-testid="skills-page">
       <div className="shrink-0">
-        <div
-          className={`${CONTENT_CLASS} mb-[var(--vds-space-4)] flex shrink-0 flex-wrap items-center gap-[var(--vds-space-2)]`}
-        >
+        <div className="catalog-content mb-[var(--vds-space-4)] flex shrink-0 flex-wrap items-center gap-[var(--vds-space-2)]">
           {tab === TAB_MARKETPLACE && navigation}
           {tab !== TAB_MARKETPLACE && (
             <Button
@@ -739,9 +754,7 @@ export function Skills({ navigation }: { navigation?: React.ReactNode } = {}): R
           {actions}
         </div>
         {tab === TAB_MARKETPLACE && (
-          <div
-            className={`${CONTENT_CLASS} mb-[var(--vds-space-4)] flex shrink-0 flex-col gap-[var(--vds-space-2)]`}
-          >
+          <div className="catalog-content mb-[var(--vds-space-4)] flex shrink-0 flex-col gap-[var(--vds-space-2)]">
             <div className="flex min-w-0 items-center gap-[var(--vds-space-3)]">
               <div className="min-w-0 flex-1">
                 <Classification
@@ -780,7 +793,7 @@ export function Skills({ navigation }: { navigation?: React.ReactNode } = {}): R
         viewportClassName={LIST_SCROLL_CLASS}
         viewportProps={{ 'data-testid': 'skills-list', 'aria-label': t('groups.label') }}
       >
-        <div className={`${CONTENT_CLASS} flex min-h-full flex-1 flex-col`}>
+        <div className="catalog-content flex min-h-full flex-1 flex-col">
           {tab === TAB_MARKETPLACE ? (
             market.loading && !market.catalogue ? (
               <SkillLoading />
@@ -959,6 +972,7 @@ export function Skills({ navigation }: { navigation?: React.ReactNode } = {}): R
                             className={CARD_CLASS}
                             data-testid={`skill-card-${skill.name}`}
                             data-skill-group={skill.group}
+                            data-skill-enabled={skill.enabled}
                             data-toggleable={skill.toggleable}
                           >
                             <Tooltip content={description} className="!absolute inset-0 !w-full">
@@ -1111,7 +1125,7 @@ export function Skills({ navigation }: { navigation?: React.ReactNode } = {}): R
       >
         <DialogPortal>
           <DialogContent
-            className={DETAIL_DIALOG_CLASS}
+            className={`${DETAIL_DIALOG_CLASS} ${detailContentClassName}`}
             closeButtonClassName="!top-[var(--vds-space-3)] !right-[var(--vds-space-2)] !p-0"
             overlayClassName="!z-[var(--vds-z-modal-nested-overlay)]"
             overlayProps={{
@@ -1230,7 +1244,7 @@ export function Skills({ navigation }: { navigation?: React.ReactNode } = {}): R
                 </div>
                 <DialogFooter>
                   <Button
-                    variant="outline"
+                    variant="ghost"
                     disabled={Boolean(market.installing) || Boolean(updates.updating)}
                     onClick={closeDetail}
                   >
@@ -1322,7 +1336,7 @@ export function Skills({ navigation }: { navigation?: React.ReactNode } = {}): R
               )}
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setUsing(null)}>
+              <Button variant="ghost" onClick={() => setUsing(null)}>
                 {ui('cancel')}
               </Button>
               <Button
@@ -1372,7 +1386,7 @@ export function Skills({ navigation }: { navigation?: React.ReactNode } = {}): R
               })}
             </AlertDialogDescription>
             <AlertDialogFooter>
-              <Button variant="outline" disabled={busy} onClick={() => setEnablingUse(null)}>
+              <Button variant="ghost" disabled={busy} onClick={() => setEnablingUse(null)}>
                 {ui('cancel')}
               </Button>
               <Button
@@ -2048,7 +2062,7 @@ export function SkillAdd({
           )}
           {error && <Alert tone="error" title={error} data-testid="skill-upload-error" />}
           <DialogFooter className="shrink-0">
-            <Button variant="outline" disabled={busy} onClick={onClose}>
+            <Button variant="ghost" disabled={busy} onClick={onClose}>
               {ui('cancel')}
             </Button>
             {report?.valid ? (
