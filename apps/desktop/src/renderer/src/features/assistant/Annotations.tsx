@@ -11,7 +11,7 @@ import type { AnswerCoverage, AnswerSource } from '../../model'
 import { activeThread, useApp } from '../../store'
 import { Markdown } from '../../components/primitive/Markdown'
 import { writeClipboard } from '../../components/primitive/clipboard'
-import { mappedSourceBoundary } from '../../components/markdown/source'
+import { mappedSourceBoundary, selectedRadicalSource } from '../../components/markdown/source'
 import { Button, Divider, FloatingToolbar, Portal, useToast } from '../../components/ui'
 import { expandedResourceAncestors } from '../../contracts/resources'
 import { citationSources, fetchResourceDirectoryTree, saveAnswerSelectionToResource } from './api'
@@ -436,7 +436,7 @@ export function AnnotatedAnswer({
       return
     const range = selection.getRangeAt(0)
     if (!root.contains(range.commonAncestorContainer)) return
-    const clipboardText = selection.toString()
+    const clipboardText = selectedRadicalSource(root, range, text) ?? selection.toString()
     const previewText = clipboardText.trim()
     if (!previewText) return
     let start = sourceBoundary(range.startContainer, range.startOffset, root, 'start')

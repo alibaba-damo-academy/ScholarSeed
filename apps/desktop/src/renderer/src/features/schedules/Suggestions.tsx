@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BookOpenCheck, FolderArchive, Newspaper, Plus, Timer } from 'lucide-react'
+import { BookOpenCheck, FolderArchive, NotebookPen, Plus, Timer } from 'lucide-react'
 import { Button, Card, EllipsisText, PageSection, Tag } from '../../components/ui'
 import { scheduleCadence, scheduleLabels } from './labels'
 import type { Schedule } from './model'
@@ -29,7 +29,7 @@ export function Suggestions({
     return () => observer.disconnect()
   }, [])
   const examples = scheduleLabels(t).examples
-  const icons = { papers: BookOpenCheck, report: Newspaper, files: FolderArchive } as const
+  const icons = { papers: BookOpenCheck, report: NotebookPen, files: FolderArchive } as const
   const cards = FIXED_RECOMMENDATIONS.map(({ example, kind }) => ({
     id: example,
     ...examples[example],
