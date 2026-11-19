@@ -447,20 +447,23 @@ static napi_value file_identity_at(napi_env env, napi_callback_info info) {
 #endif
   }
   struct directory_error error = {0};
+  char identity[DIRECTORY_IDENTITY_BYTES];
+#ifndef _WIN32
+  bool observed = directory_named_file_identity(parent->directory, name, expected,
+                                                 persistent, identity, &error);
+  free(expected);
+  free(name);
+  if (!observed) return fail_directory(env, &error);
+#else
   file_handle file = directory_bound_file(parent->directory, name, expected, &error);
   free(expected);
   free(name);
   if (file == INVALID_FILE) return fail_directory(env, &error);
-  char identity[DIRECTORY_IDENTITY_BYTES];
-  bool observed;
-#ifndef _WIN32
-  if (persistent) observed = directory_persistent_file_identity(file, identity, &error);
-  else
-#endif
-    observed = directory_file_identity(file, identity, &error);
+  bool observed = directory_file_identity(file, identity, &error);
   uint32_t closed = close_file(file);
   if (closed) return fail(env, "ERR_LEASE_RELEASE", closed);
   if (!observed) return fail_directory(env, &error);
+#endif
   if (napi_create_string_utf8(env, identity, NAPI_AUTO_LENGTH, &result) != napi_ok)
     return fail(env, "ERR_LEASE_NATIVE", 0);
   return result;
