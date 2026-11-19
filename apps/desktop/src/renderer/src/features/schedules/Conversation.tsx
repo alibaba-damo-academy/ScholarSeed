@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
+  IconButton,
   EllipsisText,
   Switch,
   Tooltip,
@@ -182,29 +183,43 @@ export function ScheduleArchiveNotice({
 
 export function ScheduleConversationTitle({
   children,
+  actions,
 }: {
   children?: React.ReactNode
+  actions?: React.ReactNode
 }): React.JSX.Element {
   const { result, project, acceptTask } = useConversation()
   const { t } = useTranslation('schedules')
   const [editing, setEditing] = useState(false)
   const task = result?.value.task
-  if (!task || !project) return <>{children}</>
+  if (!task || !project)
+    return (
+      <>
+        {children}
+        {actions}
+      </>
+    )
   return (
-    <>
+    <div className="group/schedule-title flex min-w-0 items-center gap-[var(--vds-ai-session-gap)]">
       <Button
         variant="ghost"
-        className="group/schedule-title !min-w-0 !px-[var(--vds-space-2)] !font-[var(--vds-fw-medium)] [-webkit-app-region:no-drag]"
+        className="!min-w-0 !px-[var(--vds-space-2)] !font-[var(--vds-fw-medium)] [-webkit-app-region:no-drag]"
         aria-label={t('editTaskTitle', { name: task.name })}
         onClick={() => setEditing(true)}
       >
         <span className="truncate">{task.name}</span>
-        <Pencil
-          aria-hidden="true"
-          data-testid="schedule-title-edit-icon"
-          className="size-[var(--vds-icon-7)] shrink-0 text-[var(--vds-icon-outline-default)] opacity-0 group-hover/schedule-title:opacity-[var(--vds-opacity-full)] group-focus-visible/schedule-title:opacity-[var(--vds-opacity-full)]"
-        />
       </Button>
+      <div className="flex shrink-0 items-center gap-[var(--vds-ai-session-gap)] opacity-0 pointer-events-none group-hover/schedule-title:opacity-[var(--vds-opacity-full)] group-hover/schedule-title:pointer-events-auto group-focus-within/schedule-title:opacity-[var(--vds-opacity-full)] group-focus-within/schedule-title:pointer-events-auto">
+        {actions}
+        <IconButton
+          variant="ghostIcon"
+          size="md"
+          label={t('editTaskTitle', { name: task.name })}
+          data-testid="schedule-title-edit-icon"
+          icon={<Pencil aria-hidden="true" />}
+          onClick={() => setEditing(true)}
+        />
+      </div>
       {editing && (
         <Editor
           editing
@@ -218,7 +233,7 @@ export function ScheduleConversationTitle({
           }}
         />
       )}
-    </>
+    </div>
   )
 }
 
@@ -267,7 +282,15 @@ export function ScheduleOverview(): React.JSX.Element | null {
   }
   return (
     <div data-testid="schedule-overview" className={OVERVIEW_CARD_CLASS}>
-      <OverviewSection title={t('title')} headerPadding="schedule">
+      <OverviewSection
+        title={
+          <span className="inline-flex items-center gap-[var(--vds-space-2)]">
+            <Timer aria-hidden className="size-[var(--vds-icon-7)] shrink-0" />
+            {t('title')}
+          </span>
+        }
+        headerPadding="schedule"
+      >
         <div className="grid min-w-0 gap-[var(--vds-space-1)]">
           {task ? (
             <div
