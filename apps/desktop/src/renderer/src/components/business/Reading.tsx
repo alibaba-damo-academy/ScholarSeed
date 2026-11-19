@@ -152,6 +152,7 @@ export function Reading({
     state.catalog.models,
     requestModelKey(state.catalog.models, state.model, state.activeSession, state.threads)
   )
+  const sourceRevision = data?.revision || revision
   const observedTaskId = task?.task_id
   const observing = readingBusy(task)
   const readingComplete = task?.reading_complete
@@ -472,6 +473,16 @@ export function Reading({
             <div className="min-h-0 flex-1 overflow-auto overscroll-contain">
               <Summary
                 value={summary}
+                figureBase={
+                  preview
+                    ? undefined
+                    : {
+                        path: `/api/v1/literatures/${encodeURIComponent(literatureId)}/attachments/${encodeURIComponent(attachmentId)}/regions`,
+                        revision: sourceRevision.startsWith('sha256:')
+                          ? sourceRevision
+                          : `sha256:${sourceRevision}`,
+                      }
+                }
                 showSources={showSources}
                 result={preview || summary.organization === 'fallback' ? undefined : asset}
                 onSource={(source) => onSource(source, data?.revision || revision)}

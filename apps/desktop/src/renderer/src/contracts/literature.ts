@@ -482,6 +482,7 @@ export interface ReadingEvidence {
   quads?: number[][]
 }
 export interface PdfAiContent {
+  figure?: { region_id: string; page: number; label: string }
   text: string
   pending?: boolean
   uncertain?: boolean
