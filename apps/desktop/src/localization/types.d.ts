@@ -4879,7 +4879,7 @@ declare module 'i18next' {
                 "method": "方法与创新机制",
                 "findings": "核心发现",
                 "limitations": "局限与展望",
-                "similar": "相似论文"
+                "similar": "推荐论文"
             },
             "subjects": {
                 "choose": "筛选",
