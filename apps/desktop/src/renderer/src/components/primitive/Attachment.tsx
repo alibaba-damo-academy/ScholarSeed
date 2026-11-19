@@ -178,7 +178,7 @@ export function ReferenceAttachment({
   variant?: 'default' | 'annotation' | 'text'
   icon?: React.ReactNode
   label: React.ReactNode
-  description?: string
+  description?: React.ReactNode
   suffix?: React.ReactNode
   closeLabel?: string
   onClose?: () => void
@@ -230,7 +230,7 @@ export function ReferenceAttachment({
           <span className="min-w-0 truncate text-[var(--vds-text-primary)]">{referenceLabel}</span>
           <span
             className="min-w-0 truncate text-[length:var(--vds-font-caption)] text-[var(--vds-text-placeholder)]"
-            title={previewTrigger ? undefined : description}
+            title={previewTrigger || typeof description !== 'string' ? undefined : description}
           >
             {description}
           </span>
@@ -283,7 +283,7 @@ export function SentReferenceAttachment({
   variant?: 'default' | 'annotation' | 'text'
   icon?: React.ReactNode
   label: React.ReactNode
-  description?: string
+  description?: React.ReactNode
   details?: React.ReactNode
   status?: React.ReactNode
   onOpen?: () => void

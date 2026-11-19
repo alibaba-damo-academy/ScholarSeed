@@ -1932,17 +1932,17 @@ class SessionService:
         principal: SessionPrincipal,
         queued_ids: dict[str, builtins.list[str]],
     ) -> dict[str, Any]:
+        records = self._access.status_records(
+            session_ids, principal, queued_ids, default_model_id=RETIRED_NATIVE_MODEL_KEY
+        )
         snapshots = []
         for session_id in session_ids:
-            record = self._access.get(session_id)
-            if record is None:
+            entry = records.get(session_id)
+            if entry is None:
                 continue
-            self._access.require(session_id, principal)
+            record, state = entry.record, entry.state
             live = self._sessions.get(session_id)
-            pending = self._access.pending_turn_settlement(session_id)
-            state = SessionListState(
-                self._access.runtime_binding(session_id), self._model_state(session_id), pending
-            )
+            pending = state.pending
             row = self._list_row(record, state)
             if row["recovery_blocked"] and pending is not None:
                 row.update(self._events.recovery_snapshot(session_id, pending.native_turn_id))
@@ -1969,11 +1969,11 @@ class SessionService:
                             "turn_id": item.vendor_turn_id,
                             "item_id": item.vendor_item_id,
                         }
-                        for item in self._access.pending_hil(session_id, blocking_only=False)
+                        for item in entry.hil
                     ],
                     "uncertain_operations": [
                         SessionLedger.uncertainty_payload(item)
-                        for item in self._access.uncertainties(session_id, unresolved_only=True)
+                        for item in entry.uncertainties
                     ],
                     "interrupting": bool(live and live.interrupting),
                     "last_interrupt_succeeded": live.last_interrupt_succeeded if live else None,
@@ -1982,13 +1982,9 @@ class SessionService:
                             item,
                             retry_blocked_error=session_open_retry_error(self._access, session_id),
                         )
-                        for item in self._access.queued_messages(session_id)
+                        for item in entry.queue
                     ],
-                    "acknowledged_queue_ids": [
-                        identity
-                        for identity in queued_ids.get(session_id, [])
-                        if self._access.queued_message(session_id, identity) is not None
-                    ],
+                    "acknowledged_queue_ids": list(entry.acknowledged_queue_ids),
                 }
             )
         return {"sessions": snapshots}

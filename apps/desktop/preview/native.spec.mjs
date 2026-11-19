@@ -2073,7 +2073,7 @@ test('native task starter templates allow empty topics and preserve the framewor
     expect(receipt.ok()).toBe(true)
     const message = product.getByTestId('user-message-text').filter({ hasText: '帮我调研这个方向' })
     await expect(message).toContainText('附完整的引用文献清单')
-    await expect(message).not.toContainText('小样本下的材料性质预测')
+    await expect(message).toContainText('小样本下的材料性质预测')
     await expect(message).not.toContainText('[[topic]]')
     await product.screenshot({ path: testInfo.outputPath('empty-template-sent.png') })
     await expect(product.getByTestId('composer-template')).toHaveCount(0)
@@ -2173,47 +2173,24 @@ test('native PDFE schedules use the shared task editor and isolated run history'
   await product.screenshot({ path: testInfo.outputPath('pdfe-schedule-run.png'), animations: 'disabled' })
 })
 
-for (const [sceneId, expectedTotal] of [
-  ['schedules-new-project', 3],
-  ['schedules-conversations', 9],
-  ['schedules-materials', 9],
-]) {
-  test(`native PDFE schedule recommendations ${sceneId} preserve templates and cap totals`, async ({}, testInfo) => {
+for (const sceneId of ['schedules-new-project', 'schedules-conversations', 'schedules-materials']) {
+  test(`native PDFE schedule recommendations ${sceneId} show only three defaults`, async ({}, testInfo) => {
     await scenario('page-schedules', sceneId)
     const cards = product.getByTestId('schedule-recommendation')
-    await expect(cards.first()).toBeVisible()
-    const identities = []
-    const refresh = product.getByRole('button', { name: schedulesZh.recommendations.refresh, exact: true })
-    const next = product.getByRole('button', { name: '下一组推荐', exact: true })
+    await expect(cards).toHaveCount(3)
+    expect(await cards.evaluateAll(elements => elements.map(element => element.getAttribute('data-recommendation-id')))).toEqual(['papers', 'report', 'files'])
+    await expect(product.getByRole('button', { name: schedulesZh.recommendations.refresh, exact: true })).toHaveCount(0)
+    await expect(product.getByRole('button', { name: '上一组推荐', exact: true })).toHaveCount(0)
+    await expect(product.getByRole('button', { name: '下一组推荐', exact: true })).toHaveCount(0)
     const card = cards.first()
     const create = card.getByRole('button', { name: /^创建 · / })
-    await refresh.hover()
+    await product.getByRole('heading', { name: '定时任务', exact: true }).last().hover()
     await expect(create).toHaveCSS('opacity', '0')
-    const cardBounds = await card.boundingBox()
-    const refreshBounds = await refresh.boundingBox()
-    const nextBounds = await next.boundingBox()
-    expect(refreshBounds.y).toBeGreaterThanOrEqual(cardBounds.y + cardBounds.height)
-    expect(nextBounds.x).toBeGreaterThan(refreshBounds.x + refreshBounds.width)
-    expect(nextBounds.y).toBeLessThan(refreshBounds.y + refreshBounds.height)
     await card.hover()
     await expect(create).toHaveCSS('opacity', '1')
-    await product.screenshot({ path: testInfo.outputPath('recommendation-hover.png'), animations: 'disabled' })
-    await refresh.hover()
     await create.focus()
     await expect(create).toHaveCSS('opacity', '1')
-    await refresh.focus()
-    for (let pageIndex = 0; pageIndex < expectedTotal; pageIndex += 1) {
-      identities.push(...await cards.evaluateAll(elements => elements.map(element => element.getAttribute('data-recommendation-id'))))
-      await product.screenshot({ path: testInfo.outputPath(`recommendations-${pageIndex + 1}.png`), animations: 'disabled' })
-      if (!(await next.count()) || await next.isDisabled()) break
-      const previous = await cards.first().getAttribute('data-recommendation-id')
-      await next.click()
-      await expect(cards.first()).not.toHaveAttribute('data-recommendation-id', previous)
-    }
-    expect(identities).toHaveLength(expectedTotal)
-    expect(new Set(identities).size).toBe(expectedTotal)
-    expect(identities.slice(-3)).toEqual(['papers', 'report', 'files'])
-    if (await next.count()) await expect(next).toBeDisabled()
+    await product.screenshot({ path: testInfo.outputPath('recommendations-defaults.png'), animations: 'disabled' })
     await cards.last().getByRole('button').click()
     const editor = product.getByTestId('schedule-editor')
     await expect(editor.getByLabel('任务名称', { exact: true })).toHaveValue('资料整理')

@@ -401,7 +401,7 @@ function NavigationListItem({
 }
 
 const navigationTabSeedItems = [
-  { id: 'plan', labelKey: 'business.seed.tabs.plan' },
+  { id: 'plan', labelKey: 'business.seed.tabs.plan', sizing: 'content' as const },
   { id: 'library', labelKey: 'business.seed.tabs.library' },
   { id: 'experiment', labelKey: 'business.seed.tabs.experiment' },
   { id: 'review', labelKey: 'business.seed.tabs.review' },
@@ -2962,6 +2962,7 @@ export function ComponentsPage({
   }
   const localizedNavigationTabsItems = navigationTabsItems.map((item) => ({
     id: item.id,
+    sizing: item.sizing,
     label: navigationTabLabel(item.id, t),
   }))
 

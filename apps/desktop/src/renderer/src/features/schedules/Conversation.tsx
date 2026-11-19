@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Pencil, Timer } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -24,12 +24,93 @@ import { ScheduleMenu } from './Menu'
 import { Editor } from './Editor'
 import { scheduleCadence } from './labels'
 import { Batches } from './Batches'
-import { REFRESH_INTERVAL, SCHEDULE_CHANGED, type ScheduleConversation } from './model'
+import {
+  REFRESH_INTERVAL,
+  SCHEDULE_CHANGED,
+  type ScheduleConversation,
+  type ScheduledTask,
+} from './model'
 
 const SECONDARY =
   'text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]'
 const METADATA =
   'text-[length:var(--vds-font-caption)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
+
+type ConversationSnapshot = {
+  result: { sessionId: string; id: string; value: ScheduleConversation } | null
+  failed: boolean
+}
+
+// Only mounted consumers retain a snapshot; late overview mounts join their active observation.
+const conversations = new Map<string, ReturnType<typeof observeConversation>>()
+function observeConversation(projectId: string | undefined, sessionId: string | null) {
+  let snapshot: ConversationSnapshot = { result: null, failed: false }
+  let sequence = 0
+  let catalogRevision: number | undefined
+  const listeners = new Set<() => void>()
+  const publish = (next: ConversationSnapshot): void => {
+    snapshot = next
+    listeners.forEach((listener) => listener())
+  }
+  const refresh = async (): Promise<void> => {
+    if (!projectId || !sessionId || !listeners.size) return
+    const current = ++sequence
+    try {
+      const groups = await loadScheduleGroups(projectId)
+      const group = groups.find((item) => item.sessionIds.includes(sessionId))
+      const value = group ? await loadScheduleConversation(projectId, group.id) : null
+      if (current !== sequence || !listeners.size) return
+      publish({ result: group && value ? { sessionId, id: group.id, value } : null, failed: false })
+    } catch {
+      if (current === sequence && listeners.size) publish({ ...snapshot, failed: true })
+    }
+  }
+  let timer: number | undefined
+  const changed = (): void => {
+    void refresh()
+  }
+  return {
+    getSnapshot: () => snapshot,
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      if (listeners.size === 1) {
+        void refresh()
+        timer = window.setInterval(() => {
+          if (!document.hidden) void refresh()
+        }, REFRESH_INTERVAL)
+        window.addEventListener(SCHEDULE_CHANGED, changed)
+      }
+      return () => {
+        listeners.delete(listener)
+        if (!listeners.size) {
+          sequence++
+          window.clearInterval(timer)
+          window.removeEventListener(SCHEDULE_CHANGED, changed)
+        }
+      }
+    },
+    get observed() {
+      return listeners.size > 0
+    },
+    refresh: changed,
+    invalidate(revision: number | undefined) {
+      const previous = catalogRevision
+      catalogRevision = revision
+      if (previous !== undefined && previous !== revision) void refresh()
+    },
+    acceptTask(task: ScheduledTask) {
+      const current = snapshot.result
+      if (
+        !current ||
+        current.id !== task.id ||
+        (current.value.task && current.value.task.revision > task.revision)
+      )
+        return
+      sequence++
+      publish({ ...snapshot, result: { ...current, value: { ...current.value, task } } })
+    },
+  }
+}
 
 function useConversation() {
   const { state, act } = useApp()
@@ -37,65 +118,40 @@ function useConversation() {
   const projectPath = activeThread(state).projectPath
   const project = state.projects.find((item) => item.path === projectPath)
   const projectId = project?.id
-  const [revision, setRevision] = useState(0)
-  const [result, setResult] = useState<{
-    sessionId: string
-    id: string
-    value: ScheduleConversation
-  } | null>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    let disposed = false
-    let sequence = 0
-    const refresh = async (): Promise<void> => {
-      if (!projectId || !sessionId) return
-      const current = ++sequence
-      try {
-        const groups = await loadScheduleGroups(projectId)
-        const group = groups.find((item) => item.sessionIds.includes(sessionId))
-        const value = group ? await loadScheduleConversation(projectId, group.id) : null
-        if (disposed || current !== sequence) return
-        setResult(
-          group && value
-            ? {
-                sessionId,
-                id: group.id,
-                value,
-              }
-            : null
-        )
-        setFailed(false)
-      } catch {
-        if (!disposed && current === sequence) setFailed(true)
+  const key = JSON.stringify([projectId, sessionId, state.serviceInstanceId])
+  const observation = useMemo(() => {
+    let value = conversations.get(key)
+    if (!value) {
+      value = observeConversation(projectId, sessionId)
+      conversations.set(key, value)
+    }
+    return value
+  }, [key, projectId, sessionId])
+  const subscribe = useMemo(
+    () => (listener: () => void) => {
+      conversations.set(key, observation)
+      const unsubscribe = observation.subscribe(listener)
+      return () => {
+        unsubscribe()
+        if (!observation.observed && conversations.get(key) === observation)
+          conversations.delete(key)
       }
-    }
-    void refresh()
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void refresh()
-    }, REFRESH_INTERVAL)
-    const changed = (): void => {
-      void refresh()
-    }
-    window.addEventListener(SCHEDULE_CHANGED, changed)
-    return () => {
-      disposed = true
-      window.clearInterval(timer)
-      window.removeEventListener(SCHEDULE_CHANGED, changed)
-    }
-  }, [projectId, sessionId, revision, state.sessionCatalogRevision])
+    },
+    [key, observation]
+  )
+  const { result, failed } = useSyncExternalStore(subscribe, observation.getSnapshot)
+  useEffect(
+    () => observation.invalidate(state.sessionCatalogRevision),
+    [observation, state.sessionCatalogRevision]
+  )
   return {
     project,
     sessionId,
     act,
     failed,
-    result:
-      state.archivedSession?.session_id !== sessionId &&
-      result &&
-      sessionId &&
-      result.sessionId === sessionId
-        ? result
-        : null,
-    refresh: () => setRevision((previous) => previous + 1),
+    result: state.archivedSession?.session_id !== sessionId ? result : null,
+    refresh: observation.refresh,
+    acceptTask: observation.acceptTask,
   }
 }
 
@@ -129,7 +185,7 @@ export function ScheduleConversationTitle({
 }: {
   children?: React.ReactNode
 }): React.JSX.Element {
-  const { result, project, refresh } = useConversation()
+  const { result, project, acceptTask } = useConversation()
   const { t } = useTranslation('schedules')
   const [editing, setEditing] = useState(false)
   const task = result?.value.task
@@ -156,8 +212,7 @@ export function ScheduleConversationTitle({
           project={project}
           onClose={() => setEditing(false)}
           onSave={async (value) => {
-            await saveSchedule(project.id, task.id, value, task.revision, task.enabled)
-            refresh()
+            acceptTask(await saveSchedule(project.id, task.id, value, task.revision, task.enabled))
             window.dispatchEvent(new Event(SCHEDULE_CHANGED))
             window.dispatchEvent(new Event('scholarseed:refresh-session-list'))
           }}
@@ -168,7 +223,7 @@ export function ScheduleConversationTitle({
 }
 
 export function ScheduleOverview(): React.JSX.Element | null {
-  const { result, sessionId, project, failed, refresh } = useConversation()
+  const { result, sessionId, project, failed, refresh, acceptTask } = useConversation()
   const { t, i18n } = useTranslation('schedules')
   const { showHistory } = useScheduleCreation()
   const runAndOpen = useScheduleExecution()
@@ -190,7 +245,6 @@ export function ScheduleOverview(): React.JSX.Element | null {
   const { task, runs } = result.value
   const running = runs.some((run) => run.status === 'running')
   const changed = (): void => {
-    refresh()
     window.dispatchEvent(new Event(SCHEDULE_CHANGED))
     window.dispatchEvent(new Event('scholarseed:refresh-session-list'))
   }
@@ -247,9 +301,11 @@ export function ScheduleOverview(): React.JSX.Element | null {
                   disabled={busy || (task.frequency === 'once' && !task.next_at)}
                   aria-label={t(task.enabled ? 'pauseTask' : 'enableTask', { name: task.name })}
                   onCheckedChange={(enabled) =>
-                    void mutate(() =>
-                      saveSchedule(project.id, task.id, task, task.revision, enabled)
-                    )
+                    void mutate(async () => {
+                      acceptTask(
+                        await saveSchedule(project.id, task.id, task, task.revision, enabled)
+                      )
+                    })
                   }
                 />
               </div>
@@ -317,11 +373,15 @@ export function ScheduleOverview(): React.JSX.Element | null {
             <p className={SECONDARY}>{t('taskDeleted')}</p>
           )}
           {(failed || error) && (
-            <Alert tone="error" description={t(error ? 'actionFailed' : 'loadFailed')}>
-              <Button variant="ghost" onClick={refresh}>
-                {t('retry')}
-              </Button>
-            </Alert>
+            <Alert
+              tone="error"
+              description={t(error ? 'actionFailed' : 'loadFailed')}
+              action={
+                <Button variant="ghost" onClick={refresh}>
+                  {t('retry')}
+                </Button>
+              }
+            />
           )}
           <Batches key={result.id} projectId={project.id} runs={runs} sessionId={sessionId} />
         </div>
@@ -333,7 +393,7 @@ export function ScheduleOverview(): React.JSX.Element | null {
           editing
           onClose={() => setEditing(false)}
           onSave={async (value) => {
-            await saveSchedule(project.id, task.id, value, task.revision, task.enabled)
+            acceptTask(await saveSchedule(project.id, task.id, value, task.revision, task.enabled))
             changed()
           }}
         />

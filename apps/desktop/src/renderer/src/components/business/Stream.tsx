@@ -1187,9 +1187,14 @@ export function Stream({
     updateScrollToBottomVisibility()
   }, [conv, showWorking, updateScrollToBottomVisibility])
 
+  const historyActivity = useRef<{ sessionId: string | null; busy: boolean } | null>(null)
   useEffect(() => {
     const sessionId = thread.sessionId
-    if (!sessionId || busy) return () => undefined
+    const previous = historyActivity.current
+    historyActivity.current = { sessionId, busy }
+    // Opening/reconnecting belongs to live.ts; refresh here only after a turn finishes.
+    if (!sessionId || busy || previous?.sessionId !== sessionId || !previous.busy)
+      return () => undefined
     let current = true
     void getHistoryWithTodos(sessionId).then((history) => {
       if (!current || sessionRef.current !== sessionId || !history) return

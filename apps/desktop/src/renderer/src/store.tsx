@@ -3728,7 +3728,16 @@ export function StoreProvider({
                         : template.id),
                     browserPageId: options?.browserPageId,
                     browserPageOwned: options?.browserPageOwned,
-                    navigationView: options?.navigationView ?? existingBrowser?.navigationView,
+                    navigationView:
+                      options?.navigationView ??
+                      existingBrowser?.navigationView ??
+                      (current.mainView === 'resource' ||
+                      current.mainView === 'literature' ||
+                      current.mainView === 'discovery'
+                        ? current.mainView
+                        : current.homeSelectedProjectId
+                          ? 'resource'
+                          : undefined),
                   }
                 : template
             const tabs = fixed ? openFixedTab(current.tabs, fixed) : current.tabs

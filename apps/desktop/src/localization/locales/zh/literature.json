@@ -12,9 +12,10 @@
       "method": "方法与创新机制",
       "findings": "核心发现",
       "limitations": "局限与展望",
-      "similar": "相似论文"
+      "similar": "推荐论文"
     },
     "subjects": {
+      "allDisciplines": "全部学科",
       "choose": "筛选",
       "title": "学科",
       "groups": {
@@ -253,11 +254,11 @@
       "schedulePrompt": "定期检索我感兴趣的研究主题的新论文，整理主要发现、推荐理由和原文链接。请先填写具体关注的主题与关键词；不要自动加入文献库。",
       "closeHint": "关闭推荐提示",
       "more": "更多操作",
-      "similar": "推荐",
+      "similar": "喜欢",
       "similarFeedback": "已切换到「{{topic}}」，看看同领域的新论文",
       "copyLink": "复制原文链接",
       "copied": "原文链接已复制",
-      "hide": "不感兴趣",
+      "hide": "不感兴趣，减少展示",
       "restore": "恢复隐藏的论文",
       "subtitle": "探索感兴趣的研究方向，发现值得阅读的论文，数据更新于 {{date}}。",
       "edition": "更新于 {{date}}",
@@ -271,7 +272,7 @@
       "localizedSummary": "概述",
       "originalAbstract": "原文",
       "joinLibrary": "加入文献库",
-      "hidden": "已隐藏这篇推荐",
+      "hidden": "感谢你的反馈，将为你减少此类论文的展示",
       "undo": "撤销",
       "completeReferences": "共 {{count}} 条参考文献，已全部列出。",
       "disclaimer": "演示数据：沿用所提供 HTML 的 18 篇论文及推荐顺序，非实时热度榜。要点为编辑整理；推荐不会自动加入文献库。"
@@ -697,6 +698,8 @@
     "incomplete": "AI 检索未完成",
     "actionFailed": "结果操作失败",
     "output": "检索与筛选过程",
+    "searching": "正在为你检索与筛选中",
+    "completed": "检索完成",
     "starting": "正在启动检索…",
     "noOutput": "暂无可显示的检索与筛选过程。",
     "noResults": "无结果",
@@ -729,7 +732,7 @@
     "reason": "推荐理由",
     "projectDescription": "文献将自动关联当前项目；可以选择一个项目内分类。",
     "projectCollection": "加入项目内的分类",
-    "elapsed": "· 运行 {{elapsed}}",
+    "elapsed": "运行 {{elapsed}}",
     "results": "{{shown}} / {{total}} 条结果",
     "addProject": "添加到文献库",
     "addOverview": "添加到文献中心",
