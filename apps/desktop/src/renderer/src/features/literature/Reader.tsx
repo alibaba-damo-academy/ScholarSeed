@@ -47,7 +47,7 @@ const MODULE =
 const HEADING =
   'm-0 flex min-h-[var(--vds-space-8)] items-center gap-[var(--vds-space-2)] !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !leading-[var(--vds-lh-subhead)] !font-[var(--vds-fw-semibold)] !text-[var(--vds-text-primary)]'
 const CITATION_ACTION =
-  'pointer-events-none shrink-0 opacity-0 group-hover/citation:pointer-events-auto group-hover/citation:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/citation:pointer-events-auto group-has-[:focus-visible]/citation:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)] [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-[var(--vds-opacity-full)]'
+  'col-start-2 row-start-1 -my-[var(--vds-space-half)] hidden shrink-0 group-hover/citation:block group-focus-within/citation:block has-[[aria-expanded=true]]:block [@media(hover:none)]:block'
 
 export function CitationCount({
   statistics,
@@ -57,7 +57,7 @@ export function CitationCount({
   const { t } = useTranslation('literature')
   if (!statistics) return null
   return (
-    <p className={`pointer-events-auto relative m-0 ${META}`}>
+    <p className={`pointer-events-auto relative col-span-2 m-0 ${META}`}>
       <Tooltip
         portalled
         side="top"
@@ -643,9 +643,9 @@ export function Reader({
                           return (
                             <li
                               key={index}
-                              className="group/citation flex items-baseline gap-[var(--vds-space-3)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-default-transparent)]"
+                              className="group/citation grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-[var(--vds-space-3)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-default-transparent)]"
                             >
-                              <div className="min-w-0 flex-1">
+                              <div className="contents [&_a]:min-w-0">
                                 <Link
                                   href={metadata.url ?? ''}
                                   className="!font-[family-name:var(--vds-font-main)] !text-[length:var(--vds-font-body-lv2)] !text-[var(--vds-link)] leading-[var(--vds-lh-body-lv2)] !no-underline hover:!underline hover:!text-[var(--vds-brand-text-primary)]"
@@ -654,10 +654,12 @@ export function Reader({
                                     if (metadata.url) onOriginal(metadata.url)
                                   }}
                                 >
-                                  <EllipsisText tooltipPortalled>{reference.title}</EllipsisText>
+                                  <EllipsisText tooltipPortalled wrapperClassName="!flex !w-full">
+                                    {reference.title}
+                                  </EllipsisText>
                                 </Link>
                                 {(reference.authors || reference.year || reference.venue) && (
-                                  <p className={`mt-[var(--vds-space-1)] mb-0 ${META}`}>
+                                  <p className={`col-span-2 mt-[var(--vds-space-1)] mb-0 ${META}`}>
                                     <EllipsisText tooltipPortalled>
                                       {[reference.authors, reference.year, reference.venue]
                                         .filter(Boolean)
@@ -719,13 +721,13 @@ export function Reader({
                     {related.length === 0 && (
                       <p className={`m-0 ${META}`}>{t('discovery.prototype.noRelated')}</p>
                     )}
-                    <div className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] divide-y divide-[var(--vds-border-default)]">
+                    <div className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] px-[var(--vds-space-3)] divide-y divide-[var(--vds-border-default)]">
                       {related.map((item) => (
                         <div
                           key={item.metadata.paper_id}
-                          className="group/citation flex items-baseline justify-between gap-[var(--vds-space-3)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-default-transparent)]"
+                          className="group/citation -mx-[var(--vds-space-3)] grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-[var(--vds-space-3)] gap-y-[var(--vds-space-1)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-default-transparent)]"
                         >
-                          <div className="grid min-w-0 flex-1 gap-[var(--vds-space-1)] text-left">
+                          <div className="contents text-left [&_a]:min-w-0 [&_[data-slot=ellipsis-text]]:w-full">
                             <Link
                               href={paperOriginalUrl(item.metadata) ?? ''}
                               className="!font-[family-name:var(--vds-font-main)] !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !text-[var(--vds-link)] !no-underline hover:!underline hover:!text-[var(--vds-brand-text-primary)]"
@@ -735,16 +737,20 @@ export function Reader({
                                 if (url) onOriginal(url)
                               }}
                             >
-                              <EllipsisText tooltipPortalled>{item.metadata.title}</EllipsisText>
+                              <EllipsisText tooltipPortalled wrapperClassName="!flex !w-full">
+                                {item.metadata.title}
+                              </EllipsisText>
                             </Link>
-                            <span className={`text-[length:var(--vds-font-body-lv1)] ${SECONDARY}`}>
+                            <span
+                              className={`col-span-2 min-w-0 text-[length:var(--vds-font-body-lv1)] ${SECONDARY}`}
+                            >
                               <EllipsisText tooltipPortalled>
                                 {item.curated
-                                  ? item.curated.reading[language].headline
+                                  ? paperText(item.curated, language).title || item.metadata.title
                                   : t('discovery.prototype.fromReferences')}
                               </EllipsisText>
                             </span>
-                            <span className={META}>
+                            <span className={`col-span-2 min-w-0 ${META}`}>
                               <EllipsisText tooltipPortalled>
                                 {[
                                   item.metadata.venue,
@@ -752,11 +758,13 @@ export function Reader({
                                   item.metadata.authors.join(', '),
                                 ]
                                   .filter(Boolean)
-                                  .join(' · ')}
+                                  .join(' | ')}
                               </EllipsisText>
                             </span>
                           </div>
-                          <div className={CITATION_ACTION}>
+                          <div
+                            className={`${CITATION_ACTION} [&_button]:!text-[length:var(--vds-font-body-lv1)] [&_button]:!leading-[var(--vds-lh-body-lv1)] [&_svg]:!size-[var(--vds-icon-6)]`}
+                          >
                             {admissionReference(item.metadata, false)}
                           </div>
                         </div>

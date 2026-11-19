@@ -228,11 +228,11 @@ test('discovery reader keeps citations in supporting lists and discussion in the
         .getByRole('button', { name: 'Reference metadata', exact: true })
     ).toBeVisible()
     await expect(page.getByLabel('引用 18 次')).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: /^相似论文\s*4$/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^推荐论文\s*4$/ })).toBeVisible()
     await expect(page.getByRole('article').getByRole('button', { name: '与书深对话' })).toHaveCount(
       0
     )
-    await page.getByRole('button', { name: /^相似论文\s*4$/ }).click()
+    await page.getByRole('button', { name: /^推荐论文\s*4$/ }).click()
     await expect(page.getByLabel('引用 18 次')).not.toBeVisible()
     const contents = page.getByRole('navigation', { name: '论文内容导航', exact: true })
     await expect(contents).toHaveCount(0)
@@ -264,7 +264,7 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     await expect(
       abstract.getByRole('button', { name: 'Continue reading in library' })
     ).toBeEnabled()
-    await expect(page.getByRole('heading', { name: /^Similar papers\s*4$/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^Recommended papers\s*4$/ })).toBeVisible()
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()
