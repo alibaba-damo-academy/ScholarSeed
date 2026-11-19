@@ -12,8 +12,8 @@ import sys
 import threading
 import time
 import uuid
-from collections.abc import Iterator
-from concurrent.futures import Future, ThreadPoolExecutor, TimeoutError
+from collections.abc import Callable, Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -106,9 +106,15 @@ def _page_ranges(pages: tuple[int, ...]) -> tuple[tuple[int, int], ...]:
 
 class PdfIndexService:
     def __init__(
-        self, content: ContentPort, session_database: Path | None = None, *, activities: Activities
+        self,
+        content: ContentPort,
+        session_database: Path | None = None,
+        *,
+        activities: Activities,
+        enrich_reading: Callable[[PdfIndex, bytes], Iterator[PdfIndex]] | None = None,
     ) -> None:
         self._content = content
+        self._enrich_reading = enrich_reading
         self._activities = activities
         self._session_database = session_database
         self._executor = ThreadPoolExecutor(
@@ -243,16 +249,14 @@ class PdfIndexService:
 
     def index(self, document: CitationDocument, *, wait: bool = False) -> PdfIndex | None:
         with self._operation():
-            if wait:
+            if wait and self.status(document)["state"] != READY:
                 self.prepare(document)
                 key = (document.project_id or document.session_id, self._index_key(document))
-                with self._lock:
-                    job = self._jobs.get(key)
-                if job is not None:
-                    try:
-                        job.result(timeout=NAVIGATION_INDEX_WAIT_SECONDS)
-                    except TimeoutError:
-                        LOGGER.info("PDF navigation awaiting index", extra={"index_id": key[1]})
+                with self._condition:
+                    self._condition.wait_for(
+                        lambda: key not in self._jobs or self.status(document)["state"] == READY,
+                        timeout=NAVIGATION_INDEX_WAIT_SECONDS,
+                    )
             database = self._database(document)
             connection = connect(database)
             try:
@@ -503,6 +507,29 @@ class PdfIndexService:
                 status = self.status(document)
                 if (
                     status["state"] == READY
+                    and key not in self._jobs
+                    and self._enrich_reading
+                    and document.storage_scope == LITERATURE_STORAGE
+                ):
+                    database = self._database(document)
+                    with transaction(database) as connection:
+                        row = connection.execute(
+                            f"SELECT attempt_id FROM {INDEX_TABLE} WHERE index_id=? AND json_type(result,'$.reading_figures') IS NOT 'object'",
+                            (key[1],),
+                        ).fetchone()
+                    if row and self._pending_bytes + len(document.payload) <= MAXIMUM_PENDING_BYTES:
+                        self._pending_bytes += len(document.payload)
+                        self._jobs[key] = self._activities.submit(
+                            self._executor,
+                            ActivityDomain.INDEX,
+                            self._upgrade_materials,
+                            document,
+                            database,
+                            row["attempt_id"],
+                            key,
+                        )
+                if (
+                    status["state"] == READY
                     or key in self._jobs
                     or (status["state"] == FAILED and not retry)
                 ):
@@ -533,6 +560,35 @@ class PdfIndexService:
                     attempt,
                 )
             return self.status(document)
+
+    def _upgrade_materials(self, document, database, attempt, key):
+        try:
+            index = self.index(document)
+            if index is not None and self._enrich_reading:
+                self._save_materials(document, database, attempt, index)
+        finally:
+            with self._condition:
+                self._jobs.pop(key, None)
+                self._pending_bytes -= len(document.payload)
+                self._condition.notify_all()
+
+    def _save_materials(self, document, database, attempt, index):
+        if not self._enrich_reading or document.storage_scope != LITERATURE_STORAGE:
+            return
+        try:
+            for enriched in self._enrich_reading(index, document.payload):
+                with transaction(database) as connection:
+                    connection.execute(
+                        f"UPDATE {INDEX_TABLE} SET result=? WHERE index_id=? AND attempt_id=? AND state=?",
+                        (
+                            json.dumps(asdict(enriched), ensure_ascii=False),
+                            self._index_key(document),
+                            attempt,
+                            READY,
+                        ),
+                    )
+        except Exception:
+            LOGGER.exception("Optional reading materials unavailable")
 
     def _build(self, document: CitationDocument, database: str, attempt: str) -> None:
         key = (document.project_id or document.session_id, self._index_key(document))
@@ -572,6 +628,9 @@ class PdfIndexService:
                     "duration_seconds": time.monotonic() - started,
                 },
             )
+            with self._condition:
+                self._condition.notify_all()
+            self._save_materials(document, database, attempt, index)
         except Exception as error:
             code = (
                 str(error)
@@ -593,6 +652,7 @@ class PdfIndexService:
             with self._lock:
                 self._jobs.pop(key, None)
                 self._pending_bytes -= len(document.payload)
+                self._condition.notify_all()
 
     def close(self) -> None:
         with self._lock:
