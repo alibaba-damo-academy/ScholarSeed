@@ -144,6 +144,8 @@ Real navigation regressions must show both that dragging is disabled when archiv
 <a id="scrollarea-高度契约"></a>
 ## ScrollArea Height Contract
 
+Horizontal edge gradients default to the theme-aware page surface (`--vds-bg-gray-default`). Hosts on a different surface override `--vds-scroll-area-horizontal-fade`, as the Composer does. Both edges retain overflow-based visibility; fixed light palette fills must not be used as the theme fallback.
+
 `verticalControls={{ previous, next }}` adds top/bottom arrow buttons only where content
 remains in that direction. Buttons scroll one viewport height and respect reduced motion;
 labels are supplied by the consumer. Task overview uses these controls for overflowing content.

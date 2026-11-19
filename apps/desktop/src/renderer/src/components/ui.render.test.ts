@@ -101,6 +101,14 @@ test('ScrollArea horizontal controls follow overflow and scroll in both directio
       })
     const defaultFade = await gradientStart(next)
     expect(defaultFade).not.toBe('')
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = 'dark'
+    })
+    expect(await gradientStart(next)).not.toBe(defaultFade)
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = 'light'
+    })
+    expect(await gradientStart(next)).toBe(defaultFade)
     await page.mouse.move(0, 0)
     await expect(next.locator('..')).toBeVisible()
     await expect(next).toHaveCSS('opacity', '0')
