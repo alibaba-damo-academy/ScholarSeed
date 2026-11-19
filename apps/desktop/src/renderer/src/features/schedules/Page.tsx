@@ -25,7 +25,6 @@ import {
   PageHeader,
   PageBody,
   Select,
-  ScrollArea,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -235,13 +234,8 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
     }
   }
   return (
-    <div
-      className={`@container h-full min-h-0 ${tab === 'runs' ? 'overflow-hidden' : 'overflow-auto'}`}
-      data-testid="schedules-page"
-    >
-      <Page
-        className={`max-w-[var(--vds-schedule-page-width)] !gap-[var(--vds-space-8)] !p-[var(--vds-space-5)] ${tab === 'runs' ? 'h-full' : '!min-h-full'}`}
-      >
+    <div className="@container h-full min-h-0 overflow-auto" data-testid="schedules-page">
+      <Page className="max-w-[var(--vds-schedule-page-width)] !min-h-full !gap-[var(--vds-space-8)] !p-[var(--vds-space-5)]">
         <PageHeader
           title={t('title')}
           description={t('description')}
@@ -306,15 +300,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
             </DropdownMenu>
           }
         />
-        <PageBody
-          className={
-            tab === 'runs'
-              ? '!flex flex-1 flex-col overflow-hidden'
-              : showTaskEmptyState
-                ? '!flex flex-1 flex-col'
-                : undefined
-          }
-        >
+        <PageBody className={showTaskEmptyState ? '!flex flex-1 flex-col' : undefined}>
           <Suggestions onChoose={create} />
           <div className="mt-[var(--vds-space-4)] flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
             <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
@@ -555,14 +541,9 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
           ) : runs.length ? (
             <Card
               padding="none"
-              className="min-h-0 flex-1 overflow-hidden !rounded-[var(--vds-radius-6)] !bg-transparent !shadow-none"
+              className="overflow-hidden !rounded-[var(--vds-radius-6)] !bg-transparent !shadow-none"
             >
-              <ScrollArea
-                overlay
-                className="h-full"
-                viewportClassName="h-full overscroll-contain"
-                viewportProps={{ role: 'region', 'aria-label': t('history'), tabIndex: 0 }}
-              >
+              <div role="region" aria-label={t('history')}>
                 <Records
                   runs={runs}
                   tasks={snapshot?.tasks ?? []}
@@ -576,7 +557,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     setStopping({ id: run.id, sessionId: run.session_id })
                   }}
                 />
-              </ScrollArea>
+              </div>
             </Card>
           ) : (
             <EmptyState
