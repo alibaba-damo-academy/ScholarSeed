@@ -56,17 +56,38 @@ JSON_OUTPUT_DIRECTIVE = "Return the result as a JSON object."
 
 
 async def log_http_failure(response: httpx.Response, request: ModelInvocationRequest) -> None:
-    """Log bounded structured diagnostics, never headers or echoed request data."""
+    """Log bounded error diagnostics, redacting credentials and request data."""
     body = bytearray()
     async for chunk in response.aiter_bytes():
         body.extend(chunk[: ERROR_BODY_LIMIT - len(body)])
         if len(body) >= ERROR_BODY_LIMIT:
             break
     summary = "unstructured error body"
+    content_type = response.headers.get("content-type", "").split(";")[0]
     try:
         document = json.loads(body)
     except (UnicodeDecodeError, json.JSONDecodeError):
-        document = None
+        document = (
+            {"detail": body.decode("utf-8", errors="replace")}
+            if content_type == "text/plain"
+            else None
+        )
+        if content_type == "text/event-stream":
+            for line in body.decode("utf-8", errors="replace").splitlines():
+                if not line.startswith("data:"):
+                    continue
+                try:
+                    event = json.loads(line.removeprefix("data:").strip())
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(event, dict):
+                    if event.get("type") == "response.failed":
+                        event = event.get("response", {})
+                    if isinstance(event, dict) and any(
+                        key in event for key in ("error", "detail", "message")
+                    ):
+                        document = event
+                        break
     if isinstance(document, dict):
         error = document.get("error", document.get("detail", document))
         if isinstance(error, dict):
@@ -83,10 +104,11 @@ async def log_http_failure(response: httpx.Response, request: ModelInvocationReq
     summary = ERROR_SECRET_PATTERN.sub("[redacted]", summary)
     summary = " ".join(summary.split())[:ERROR_SUMMARY_LIMIT]
     LOGGER.warning(
-        "inference_http_failed invocation_id=%s status=%s host=%s detail=%s",
+        "inference_http_failed invocation_id=%s status=%s host=%s content_type=%s detail=%s",
         request.invocation_id,
         response.status_code,
         response.request.url.host,
+        content_type,
         summary,
     )
 

@@ -332,6 +332,7 @@ export function LiteratureCard({
           }}
         >
           <LiteratureDetail
+            noteProjectId={projectId ?? ''}
             id={libraryItem}
             attachmentId={null}
             onClose={() => setLibraryItem(null)}

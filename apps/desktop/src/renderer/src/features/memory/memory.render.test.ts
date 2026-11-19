@@ -1,0 +1,241 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { chromium, expect } from '@playwright/test'
+import { build } from 'esbuild'
+
+const desktop = fileURLToPath(new URL('../../../../../', import.meta.url))
+const origin = 'http://127.0.0.1:18789'
+
+test('memory settings use saved switches, real documents and scoped confirmation; updates follow the session', async (context) => {
+  const directory = mkdtempSync(join(tmpdir(), 'memory-settings-'))
+  context.after(() => rmSync(directory, { recursive: true, force: true }))
+  const bundle = join(directory, 'probe.js')
+  await build({
+    stdin: {
+      contents: `
+        import React, { useState } from 'react'
+        import { createRoot } from 'react-dom/client'
+        import { I18nextProvider } from 'react-i18next'
+        import { createLocalization } from './src/localization/engine'
+        import { resources } from './src/localization/resources'
+        import { MemoryProvider } from './src/renderer/src/features/memory/Provider'
+        import { MemorySettings } from './src/renderer/src/features/memory/Settings'
+        import { MemoryUpdates } from './src/renderer/src/features/memory/Updates'
+        window.scholarseed = { getApiBase: () => '${origin}' }
+        const i18n = createLocalization('en', resources)
+        function Probe() {
+          const [session, select] = useState('one')
+          window.selectSession = select
+          return <I18nextProvider i18n={i18n}><MemoryProvider ready>
+            <MemorySettings/><MemoryUpdates sessionId={session}/>
+          </MemoryProvider></I18nextProvider>
+        }
+        createRoot(document.getElementById('root')).render(<Probe/>)
+      `,
+      loader: 'tsx',
+      resolveDir: desktop,
+    },
+    outfile: bundle,
+    bundle: true,
+    platform: 'browser',
+    jsx: 'automatic',
+    define: { 'import.meta.env.DEV': 'false' },
+    loader: { '.css': 'empty', '.png': 'dataurl', '.svg': 'dataurl', '.webp': 'dataurl' },
+  })
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+  context.after(() => browser.close())
+  const page = await browser.newPage()
+  const enabled = { global: true, project: true }
+  const entry = {
+    id: 'entry',
+    dimension: 'background',
+    content: 'A researcher',
+    change: 'added',
+    sessionId: 'one',
+    sessionIds: ['one'],
+    source: 'source',
+    updatedAt: '2026-11-17T00:00:00Z',
+  }
+  let authenticated = false
+  let memoryReads = 0
+  let unreadable = false
+  const files = [
+    {
+      name: 'MEMORY.md',
+      path: '/memory/MEMORY.md',
+      text: '# Overview\nA researcher',
+      entries: [entry],
+      updatedAt: entry.updatedAt,
+    },
+    {
+      name: 'background.md',
+      path: '/memory/background.md',
+      text: '# Full detail\nA researcher studies oceans',
+      entries: [entry],
+      updatedAt: entry.updatedAt,
+      dimension: 'background',
+    },
+  ]
+  let perceptionCleared = false
+  let cleared = false
+  let rejectClear = true
+  const writes: string[] = []
+  await page.route(origin + '/**', async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (path === '/api/auth/me') return route.fulfill({ json: { auth: authenticated } })
+    if (path.startsWith('/api/serve/memory/') || path.startsWith('/api/serve/perception/'))
+      memoryReads++
+    if (path === '/')
+      return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' })
+    if (request.method() !== 'GET') writes.push(request.method() + ' ' + path)
+    if (path.startsWith('/api/serve/perception/')) {
+      if (path.endsWith('/settings'))
+        return route.fulfill({ json: { enabled: false, delivery_scope: 'fixture' } })
+      if (path.endsWith('/clear')) perceptionCleared = true
+      return route.fulfill({
+        json: {
+          enabled,
+          captureEnabled: false,
+          groups: [
+            {
+              id: 'global',
+              scope: 'global',
+              name: '',
+              path: '/perception',
+              entries: perceptionCleared
+                ? []
+                : [
+                    {
+                      ...entry,
+                      id: 'perception',
+                      content: 'Observed reading',
+                      updatedAt: 0,
+                      source: { kind: 'literature', object_id: 'paper', project_id: '' },
+                    },
+                  ],
+              documents: [
+                {
+                  name: 'background.md',
+                  path: '/memory/background.md',
+                  content: perceptionCleared
+                    ? '# Manual text'
+                    : '# Manual text\nA researcher studies oceans\nObserved reading',
+                  dimension: 'background',
+                },
+              ],
+            },
+          ],
+        },
+      })
+    }
+    if (path.endsWith('/settings')) {
+      const body = request.postDataJSON()
+      if ('global_enabled' in body) enabled.global = body.global_enabled
+      if ('project_enabled' in body) enabled.project = body.project_enabled
+      return route.fulfill({ json: { ok: true, enabled } })
+    }
+    if (request.method() === 'DELETE') {
+      if (rejectClear) {
+        rejectClear = false
+        return route.fulfill({ status: 500, json: { error: 'clear_failed' } })
+      }
+      cleared = true
+      return route.fulfill({ json: { ok: true } })
+    }
+    return route.fulfill({
+      json: {
+        ok: true,
+        enabled,
+        groups: [
+          {
+            id: 'global',
+            scope: 'global',
+            name: '',
+            path: '/memory/',
+            entries: cleared ? [] : [entry],
+            files: cleared
+              ? []
+              : files.map((file) => ({ ...file, status: unreadable ? 'unreadable' : 'ok' })),
+          },
+        ],
+      },
+    })
+  })
+  await page.goto(origin)
+  await page.addScriptTag({ path: bundle })
+  await expect(page.getByTestId('memory-login-required')).toBeVisible()
+  assert.equal(memoryReads, 0)
+  authenticated = true
+  await page.evaluate(() => window.dispatchEvent(new Event('scholarseed:auth-restored')))
+  const global = page.getByTestId('memory-global-switch')
+  await expect(global).toBeChecked()
+  await expect(global).toBeEnabled()
+  await global.click()
+  await expect(global).not.toBeChecked()
+  await expect(page.getByTestId('memory-project-switch')).toBeChecked()
+  await expect(page.getByTestId('session-memory')).toBeVisible()
+  await page.evaluate(() =>
+    (window as unknown as { selectSession: (id: string) => void }).selectSession('two')
+  )
+  await expect(page.getByTestId('session-memory')).toHaveCount(0)
+  await page.evaluate(() =>
+    (window as unknown as { selectSession: (id: string) => void }).selectSession('one')
+  )
+  await expect(page.getByTestId('session-memory')).toBeVisible()
+  await page.getByTestId('memory-directory-global').click()
+  await expect(page.getByTestId('memory-file-background.md')).toHaveCount(1)
+  await page.getByTestId('memory-file-background.md').click()
+  await expect(page.getByTestId('memory-document-content')).toContainText('Manual text')
+  await expect(page.getByTestId('memory-document-content')).toContainText(
+    'A researcher studies oceans'
+  )
+  unreadable = true
+  await expect(page.getByTestId('memory-document-content')).toContainText(
+    'The file is temporarily unreadable.',
+    { timeout: 15000 }
+  )
+  await expect(page.getByTestId('memory-document-content')).not.toContainText(
+    'A researcher studies oceans'
+  )
+  unreadable = false
+  await expect(page.getByTestId('memory-document-content')).toContainText(
+    'A researcher studies oceans',
+    { timeout: 15000 }
+  )
+  await page.keyboard.press('Escape')
+  await page.getByTestId('memory-files-back').click()
+  await page.getByTestId('memory-clear-global').click()
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  assert.equal(cleared, false)
+  await page.getByTestId('memory-clear-global').click()
+  await page.getByTestId('memory-clear-confirm').click()
+  await expect(page.getByRole('alertdialog')).toBeVisible()
+  await expect(page.getByRole('alertdialog')).toContainText('Unable to update memory')
+  assert.equal(cleared, false)
+  await expect(page.getByTestId('memory-clear-confirm')).toBeEnabled()
+  await page.getByTestId('memory-clear-confirm').click()
+  await expect(page.getByTestId('session-memory')).toHaveCount(0)
+  assert.equal(cleared, true)
+  await page.getByTestId('memory-directory-global').click()
+  await page.getByTestId('memory-file-background.md').click()
+  await expect(page.getByTestId('memory-document-content')).toContainText('Manual text')
+  await expect(page.getByTestId('memory-document-content')).not.toContainText('Observed reading')
+  authenticated = false
+  await page.evaluate(() => window.dispatchEvent(new Event('scholarseed:auth-required')))
+  await expect(page.getByTestId('memory-login-required')).toBeVisible()
+  await expect(page.getByTestId('memory-document-content')).toHaveCount(0)
+  await expect(page.getByTestId('session-memory')).toHaveCount(0)
+  assert.deepEqual(writes, [
+    'PUT /api/serve/memory/settings',
+    'PUT /api/serve/perception/modes',
+    'POST /api/serve/perception/groups/global/clear',
+    'DELETE /api/serve/memory/global/library',
+    'POST /api/serve/perception/groups/global/clear',
+    'DELETE /api/serve/memory/global/library',
+  ])
+})

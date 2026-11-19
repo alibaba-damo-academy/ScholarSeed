@@ -344,6 +344,46 @@ class ArtifactService:
         _content, _media_type, editable, _revision = self.read_document(session_id, artifact_id)
         return editable
 
+    def registered_file_changes(self, principal: str, absolute: str) -> list[tuple[str, str]]:
+        """Locate only current FILE_CHANGE identities owned by this principal.
+
+        The caller supplies a path resolved by its content owner. Matching never
+        grants read authority; guarded read_document remains mandatory.
+        """
+        target = Path(absolute).resolve()
+        result = []
+        for session_id in self._catalog.owned_session_ids(SessionPrincipal(principal)):
+            for record in current_artifact_records(self._artifacts.list_session(session_id)):
+                if (
+                    record.source_kind is ArtifactSource.FILE_CHANGE
+                    and Path(record.canonical_path).resolve() == target
+                ):
+                    result.append((session_id, artifact_identity(record)))
+        return result
+
+    def describe_document(self, session_id: str, artifact_id: str) -> dict[str, Any]:
+        """Read indexed identity only; document bytes retain their guarded read path."""
+        record = self._record(session_id, artifact_id)
+        return {"path": record.original_path, "mime_type": record.mime_type}
+
+    def describe_source(self, session_id: str, artifact_id: str) -> dict[str, Any]:
+        """Inspect a retained indexed source without loading its document bytes.
+
+        Unpublished files use the same path and integrity guards as document reads.
+        A missing index or forbidden path raises; only a lost indexed file is absent.
+        Published content remains owned by the immutable content resolver.
+        """
+        record = self._record(session_id, artifact_id)
+        available = True
+        if record.status is not ArtifactStatus.PUBLISHED:
+            try:
+                self._path(session_id, artifact_id)
+            except ArtifactReadError as error:
+                if error.code != ARTIFACT_NOT_FOUND:
+                    raise
+                available = False
+        return {"path": record.original_path, "mime_type": record.mime_type, "available": available}
+
     def read_document(self, session_id: str, artifact_id: str) -> tuple[bytes, str, bool, str]:
         record = self._record(session_id, artifact_id)
         content, _media_type = self.read_raw(session_id, artifact_id)
