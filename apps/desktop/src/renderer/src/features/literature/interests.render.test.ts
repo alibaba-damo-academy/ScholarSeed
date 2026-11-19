@@ -20,7 +20,7 @@ test('interest removal fades labels without shrinking them and remains keyboard 
         import { createRoot } from 'react-dom/client'
         import { Interests } from './src/renderer/src/features/literature/Interests'
         function App() {
-          const [items, setItems] = useState(['Deep learning', 'Language models'].map(id => ({ id, label: {zh: id, en: id}, paperIds: [] })))
+          const [items, setItems] = useState(['Deep learning', 'Language models', 'a', '中', 'abc'].map(id => ({ id, label: {zh: id, en: id}, paperIds: [] })))
           return <Interests items={items} language="en" onAdd={() => {}}
             onRemove={id => setItems(items.filter(item => item.id !== id))} />
         }
@@ -63,6 +63,38 @@ test('interest removal fades labels without shrinking them and remains keyboard 
     await page.addStyleTag({ content: compiled.css })
     await page.addScriptTag({ content: bundle.outputFiles[0].text })
     const group = page.getByRole('group')
+    for (const text of ['a', '中', 'abc']) {
+      const close = group.getByRole('button', { name: `Remove ${text}`, exact: true })
+      const shortTag = close.locator('..')
+      await page.mouse.move(0, 0)
+      const defaultWidth = await shortTag.evaluate(
+        (element) => element.getBoundingClientRect().width
+      )
+      await shortTag.hover()
+      await expect(close).toHaveCSS('opacity', '1')
+      const geometry = await shortTag.evaluate((element) => {
+        const label = element.querySelector('span')!
+        const button = element.querySelector('button')!
+        return {
+          labelRight: label.getBoundingClientRect().right,
+          buttonLeft: button.getBoundingClientRect().left,
+          mask: getComputedStyle(label).maskImage,
+        }
+      })
+      assert.ok(geometry.buttonLeft >= geometry.labelRight, `${text}: close overlaps label`)
+      assert.equal(geometry.mask, 'none')
+      assert.ok(
+        (await shortTag.evaluate((element) => element.getBoundingClientRect().width)) > defaultWidth
+      )
+      await page.mouse.move(0, 0)
+      assert.equal(
+        await shortTag.evaluate((element) => element.getBoundingClientRect().width),
+        defaultWidth
+      )
+      await close.focus()
+      await close.press('Enter')
+      await expect(close).toHaveCount(0)
+    }
     const remove = group.getByRole('button', { name: 'Remove Deep learning', exact: true })
     const tag = remove.locator('..')
     const label = tag.locator(':scope > span')
