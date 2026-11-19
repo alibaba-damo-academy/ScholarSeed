@@ -234,6 +234,7 @@ function OverviewPanel({
     >
       <ScrollArea
         shadow="auto"
+        verticalControls={{ previous: t('overview.scrollUp'), next: t('overview.scrollDown') }}
         className={reserved ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'max-h-[inherit]'}
         viewportClassName={`${reserved ? 'min-h-0 max-h-none flex-1 ' : ''}![scrollbar-color:transparent_transparent] group-hover/task-overview:![scrollbar-color:var(--vds-scrollbar-thumb)_transparent] [&::-webkit-scrollbar-thumb]:!bg-transparent group-hover/task-overview:[&::-webkit-scrollbar-thumb]:!bg-[var(--vds-scrollbar-thumb)]`}
         viewportProps={{ 'data-testid': 'task-overview-scroll' }}

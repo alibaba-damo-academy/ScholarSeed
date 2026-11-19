@@ -6,6 +6,7 @@ import { MemoryContext, type MemoryGroup, type MemoryScope } from './context'
 import {
   clearMemoryLibrary,
   getMemoryLibraries,
+  getSessionMemoryChanges,
   setMemoryPreferences,
   MEMORY_POLL_INTERVAL_MS,
   synchronizeMemoryChanges,
@@ -143,6 +144,8 @@ export function MemoryProvider({
         busy: busy || !ready || !loaded,
         error,
         refresh,
+        accountRevision: identity,
+        sessionChanges: getSessionMemoryChanges,
         setEnabled: (scope, enabled) =>
           perform(async () => {
             await synchronizeMemoryChanges([
