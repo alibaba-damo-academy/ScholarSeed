@@ -10,6 +10,10 @@ const MORE_STYLE =
 const TAG_STYLE =
   'relative !inline-grid !h-[var(--vds-control-height-sm)] max-w-full shrink-0 grid-cols-[minmax(0,1fr)] !border-0 !rounded-[var(--vds-radius-4)] !bg-[var(--vds-bg-gray-default-transparent)] hover:![background-image:linear-gradient(var(--vds-other-overlay-2),var(--vds-other-overlay-2))] focus-within:![background-image:linear-gradient(var(--vds-other-overlay-2),var(--vds-other-overlay-2))] [--vds-tag-color:var(--vds-text-secondary)] [&>span]:w-full [&:hover>span]:!text-clip [&:focus-within>span]:!text-clip [&:hover>span]:[mask-image:linear-gradient(to_right,var(--vds-text-primary)_calc(100%_-_var(--vds-icon-7)_-_var(--vds-space-1)),transparent_calc(100%_-_var(--vds-icon-7)))] [&:focus-within>span]:[mask-image:linear-gradient(to_right,var(--vds-text-primary)_calc(100%_-_var(--vds-icon-7)_-_var(--vds-space-1)),transparent_calc(100%_-_var(--vds-icon-7)))] [&_button]:!absolute [&_button]:right-[var(--vds-space-2)] [&_button]:top-1/2 [&_button]:-translate-y-1/2 [&_button]:!m-0 [&_button]:!text-[var(--vds-tag-color)] [&_button]:!opacity-0 [&:hover_button]:!opacity-[var(--vds-opacity-full)] [&_button:focus-visible]:!opacity-[var(--vds-opacity-full)]'
 
+const SHORT_TAG_STYLE =
+  'data-[short=true]:hover:grid-cols-[minmax(0,1fr)_auto] data-[short=true]:focus-within:grid-cols-[minmax(0,1fr)_auto] [&[data-short=true]>span]:![mask-image:none] [&[data-short=true]:hover_button]:!static [&[data-short=true]:focus-within_button]:!static [&[data-short=true]:hover_button]:!translate-y-0 [&[data-short=true]:focus-within_button]:!translate-y-0'
+const SHORT_TAG_WIDTH = 40
+
 export function Interests({
   items,
   language,
@@ -24,6 +28,7 @@ export function Interests({
   const { t } = useTranslation('literature')
   const [expanded, setExpanded] = useState(false)
   const [count, setCount] = useState(items.length)
+  const [shortIds, setShortIds] = useState<string[]>([])
   const measureRef = useRef<HTMLDivElement>(null)
   const id = useId()
   useLayoutEffect(() => {
@@ -34,9 +39,33 @@ export function Interests({
       const add = row.querySelector<HTMLElement>('[data-add]')!
       const more = row.querySelector<HTMLElement>('[data-more]')!
       const gap = Number.parseFloat(getComputedStyle(row).columnGap) || 0
+      const short = tags
+        .filter((tag) => {
+          const label = tag.querySelector('span')!
+          const range = document.createRange()
+          range.selectNodeContents(label)
+          const style = getComputedStyle(tag)
+          const naturalWidth =
+            range.getBoundingClientRect().width +
+            Number.parseFloat(style.paddingLeft) +
+            Number.parseFloat(style.paddingRight)
+          return naturalWidth < SHORT_TAG_WIDTH
+        })
+        .map((tag) => tag.dataset.interest!)
+      setShortIds((current) =>
+        current.length === short.length && current.every((id, index) => id === short[index])
+          ? current
+          : short
+      )
       setCount(
         visibleInterestCount(
-          tags.map((tag) => tag.getBoundingClientRect().width),
+          tags.map((tag) => {
+            const extra = short.includes(tag.dataset.interest!)
+              ? tag.querySelector('button')!.getBoundingClientRect().width +
+                (Number.parseFloat(getComputedStyle(tag).columnGap) || 0)
+              : 0
+            return tag.getBoundingClientRect().width + extra
+          }),
           row.clientWidth,
           gap,
           add.getBoundingClientRect().width,
@@ -60,7 +89,13 @@ export function Interests({
         className="pointer-events-none invisible absolute inset-x-0 top-0 flex gap-[var(--vds-space-2)] overflow-hidden whitespace-nowrap"
       >
         {items.map((item) => (
-          <Tag key={item.id} data-interest className={TAG_STYLE}>
+          <Tag
+            key={item.id}
+            data-interest={item.id}
+            data-short={shortIds.includes(item.id)}
+            className={`${TAG_STYLE} ${SHORT_TAG_STYLE}`}
+            onClose={() => onRemove(item.id)}
+          >
             {item.label[language]}
           </Tag>
         ))}
@@ -87,7 +122,8 @@ export function Interests({
           {(expanded ? items : items.slice(0, count)).map((item) => (
             <Tag
               key={item.id}
-              className={TAG_STYLE}
+              data-short={shortIds.includes(item.id)}
+              className={`${TAG_STYLE} ${SHORT_TAG_STYLE}`}
               closeLabel={t('discovery.feed.removeInterest', { topic: item.label[language] })}
               onClose={() => onRemove(item.id)}
             >
