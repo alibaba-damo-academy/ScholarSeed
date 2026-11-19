@@ -74,6 +74,27 @@ class MemoryQueryContracts(unittest.TestCase):
         result = self.queries.evidence("owner", "project", MemoryDetail(memory_id=self.identifier))
         self.assertEqual(result.events[0]["payload"]["after"]["text"], "needle")
 
+    def test_session_queries_use_frozen_text_and_evidence(self):
+        frozen = self.store.records("owner", project_id="project")["records"]
+        original = frozen[0]["text"]
+        frozen[0]["text"] = "Frozen user correction"
+        self.queries.snapshot = lambda sid, owner, project: frozen if sid == "old" else []
+        detail = self.queries.session_detail(
+            "old", "owner", "project", MemoryDetail(memory_id=self.identifier)
+        )
+        self.assertEqual(detail.record["text"], "Frozen user correction")
+        result = self.queries.session_search(
+            "old", "owner", "project", MemorySearch(query="correction")
+        )
+        self.assertEqual(len(result.records), 1)
+        evidence = self.queries.session_evidence(
+            "old", "owner", "project", MemoryDetail(memory_id=self.identifier)
+        )
+        self.assertEqual(evidence.events[0]["payload"]["after"]["text"], original)
+        self.assertEqual(
+            self.queries.session_search("new", "owner", "project", MemorySearch()).records, []
+        )
+
     def test_disabled_memory_cannot_be_read_by_model(self):
         self.store.configure("owner", False)
         for method, command in (

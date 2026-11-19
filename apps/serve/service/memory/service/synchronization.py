@@ -12,7 +12,8 @@ class MemorySynchronization:
         self.bindings, self.submit = bindings, submit
 
     def completed(self, session_id: str, owner: str) -> None:
-        self.generate(session_id, owner, automatic=True)
+        pending_release = self.memory.versions.pending(session_id)
+        self.generate(session_id, owner, automatic=not pending_release)
 
     def generate(self, session_id: str, owner: str, *, automatic=False) -> dict | None:
         if self.sessions.is_readonly(session_id):

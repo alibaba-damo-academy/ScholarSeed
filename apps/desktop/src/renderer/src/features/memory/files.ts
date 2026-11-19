@@ -20,6 +20,7 @@ export interface MemoryFile {
   updatedAt: string
   text?: string
   content?: string
+  status?: 'ok' | 'unreadable'
 }
 export function memoryFiles(group: MemoryGroup, sessionId?: string): MemoryFile[] {
   if (group.files) {

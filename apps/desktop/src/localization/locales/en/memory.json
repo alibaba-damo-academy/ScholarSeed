@@ -17,7 +17,7 @@
   "openDirectory": "Open {{name}} folder",
   "clear": "Clear {{name}}",
   "clearTitle": "Clear {{name}}?",
-  "clearDescription": "Clear generated conversation memories and Perception-labelled excerpts for this scope. Original file memories in SQLite and unmarked text are kept.",
+  "clearDescription": "Clear memory documents and session references in this scope. Cleared file-memory entries will not be restored automatically. Original conversations and research materials are kept.",
   "clearConfirm": "Clear memories",
   "cancel": "Cancel",
   "filesTitle": "{{name}} · Files",
@@ -44,5 +44,6 @@
   "previousContent": "Previously",
   "capture": "Perception capture",
   "captureDescription": "Record document edits and reading interactions locally. Turning this off stops new observations and keeps existing memories.",
-  "syncFailed": "Memory could not be refreshed or saved. Existing data is kept; reopen this page to retry."
+  "syncFailed": "Memory could not be refreshed or saved. Existing data is kept; reopen this page to retry.",
+  "fileUnreadable": "The file is temporarily unreadable."
 }

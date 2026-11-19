@@ -33,7 +33,7 @@ from service.memory.service.engine import PROMPTS, MemoryService
 from service.memory.service.generation import generate_scopes
 from service.memory.service.identifiers import RequestIdentifiers
 from service.memory.service.ranking import bm25_rank, bm25_rank_queries
-from service.platform.memory import MEMORY_GLOBAL_DIMENSIONS
+from service.platform.memory import MEMORY_GLOBAL_DIMENSIONS, MEMORY_GLOBAL_NAMESPACE
 
 OVERVIEW_GENERATION_POLICY = "model-generated-overview-qualitative-directory-v1"
 
@@ -104,9 +104,46 @@ class ConsolidatedMemoryService(MemoryService):
         publish_overview=True,
         maintenance_scopes=("global", "project"),
     ):
-        return await generate_scopes(
+        result = await generate_scopes(
             self, owner, namespace, snapshot, publish_overview, maintenance_scopes
         )
+        if publish_overview and not result.get("overview_error"):
+            for label in maintenance_scopes:
+                target = MEMORY_GLOBAL_NAMESPACE if label == "global" else namespace
+                self.documents.synchronize(owner, target)
+        return result
+
+    async def reflect(self, owner, namespace, day):
+        """Reconsider the current consolidated content without inventing user evidence."""
+        async with self.scope_writers.setdefault((owner, namespace), asyncio.Lock()):
+            self.documents.synchronize(owner, namespace)
+            if not self.store.consolidated(owner, namespace):
+                return {"status": "committed", "overview_error": ""}
+            snapshot = {
+                "id": "reflection_" + day,
+                "messages": [
+                    {
+                        "id": "reflection",
+                        "role": "system",
+                        "text": "Daily memory consolidation: " + day,
+                    }
+                ],
+            }
+            batch, fresh = self.store.begin(
+                owner, namespace, snapshot, self.prompt_hash, "reflection:" + day, extracting=True
+            )
+            if not fresh:
+                return batch
+            try:
+                self.store.stage(batch, [])
+                return await self._maintain(batch, [], publish_overview=True, reflect=True)
+            except BaseException as exc:
+                self.store.fail(
+                    batch,
+                    type(exc).__name__ + ":" + str(exc),
+                    cancelled=isinstance(exc, asyncio.CancelledError),
+                )
+                raise
 
     async def extract_snapshot(self, owner, namespace, batch_id, snapshot):
         source_view = snapshot["messages"]
@@ -440,7 +477,9 @@ class ConsolidatedMemoryService(MemoryService):
         merged = await draft(list(affected.values()), []) if affected else []
         return list(unchanged.values()) + merged
 
-    async def _maintain(self, batch: dict, new: list[dict], *, publish_overview: bool) -> dict:
+    async def _maintain(
+        self, batch: dict, new: list[dict], *, publish_overview: bool, reflect=False
+    ) -> dict:
         owner, namespace = batch["owner"], batch["namespace"]
         batch = self.store.claim_writer(owner, namespace, batch["id"])
         self._writable(owner, namespace)
@@ -456,13 +495,20 @@ class ConsolidatedMemoryService(MemoryService):
         )
         raw = {item["id"]: item for item in evidence}
         coverage = {"complete": False, "dimensions": [], "model_calls": 0}
-        plans = self._parallel_plan(batch, new, before, raw)
+        plans = None if reflect else self._parallel_plan(batch, new, before, raw)
         if plans is None:
             items = []
             for dimension in DIMENSIONS:
                 incoming = [raw[item["id"]] for item in new if item["dimension"] == dimension]
                 existing = [item for item in before if item["dimension"] == dimension]
-                if incoming:
+                if incoming or (
+                    reflect
+                    and existing
+                    and (
+                        (dimension in MEMORY_GLOBAL_DIMENSIONS)
+                        == (namespace == MEMORY_GLOBAL_NAMESPACE)
+                    )
+                ):
                     context_entries, selection = self._select_context_entries(
                         batch["base_revision"],
                         dimension,

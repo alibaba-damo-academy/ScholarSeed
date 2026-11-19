@@ -63,6 +63,46 @@ Serve owns project-scoped scheduled tasks under `/api/serve/projects/{project_id
 Schedules support one-time, interval, hourly, daily, weekly, monthly, and custom cron frequencies in an explicit IANA time zone. The lifespan-owned scheduler persists task and run state, prevents overlapping runs of the same task, and records completed, failed, interrupted, or missed runs. Each run opens a product session and submits the configured prompt through the normal session and turn services; the conversation endpoint can reopen a task's existing session or create one when none remains. Scheduled execution does not bypass normal model, credential, or turn admission.
 
 <a id="thread-completion-accounting--线程完成计数"></a>
+## Editable Memory and Daily Reflection
+
+Memory uses the existing personalization database. The latest Markdown files live in
+`<ScholarSeed Home>/memory/` for personal background and `<project>/memory/` for the
+other four dimensions, alongside the project's `sessions/` directory. New sessions
+without an explicit project use the registered Literature Overview project; its stable
+role survives display-name changes. Historical session assignments are not migrated.
+
+The first question pins one global and one project file index. Resuming a session,
+switching tabs, five-turn synchronization and explicit remember requests keep those
+indexes. New sessions use the latest synchronized files. Local Markdown edits take
+precedence over automatic changes; confirmed deletions leave the current index, while
+unreadable files retain their last readable revision and show an unreadable preview.
+Settings and conversation previews show current files, independently of session pins.
+Structured entry headings preserve per-entry edits and deletions; free-form Markdown
+is retained as user-authored content. Automatic independent additions can still append.
+
+At local 02:00, Serve flushes completed conversations below the five-turn threshold,
+consolidates each enabled library through the session's selected model and existing
+usage-accounting path, then releases idle session pins. Active tasks keep their old
+indexes and release after completion, before their next question. Startup catches up
+with the latest missed daily boundary; conversation records are retained. The scheduler
+joins actual background work during shutdown.
+
+File bodies are immutable, content-addressed revisions. Current indexes and session
+pins share them; garbage collection keeps current and referenced file revisions.
+Raw extraction evidence and its provenance remain in their existing tables. No database
+merge or historical-data migration is performed.
+
+| File operation | macOS | Windows |
+| --- | --- | --- |
+| Read and publish | Existing native private-directory handles; reject symlink redirection | Existing native private-directory handles; reject reparse redirection |
+| Local edits | UTF-8 Markdown; LF and CRLF accepted; compare observed text before replacement | Same text and conflict semantics; native sharing rules remain authoritative |
+| Missing/unreadable file | Confirmed absence removes the current entry; other read failures retain it | Same distinction, including access/sharing failures |
+| Clock | Local calendar boundary at 02:00, persisted completion date | Same local calendar and startup catch-up semantics |
+
+Deterministic coverage lives in `contract_memory_versions`, `contract_builtin_projects`
+and the existing memory, session and content suites. Native platform and real-model
+product acceptance remain separate from these contracts.
+
 ## Thread Completion Accounting
 
 `Activities.observe_thread` and `Activities.to_thread` release their reservations
@@ -345,7 +385,7 @@ The packaged default configuration source for a Windows per-user installation us
 <a id="windows-会话目录属性权限"></a>
 ## Windows Session Directory Attribute Permissions
 
-Default sessions continue to use Home/service/sessions/session-ID; neither old nor new sessions are migrated. The composition root passes only the three product directories Home, service, and sessions to sandbox permission preparation, adding non-inheritable read-attributes permission to each directory itself. It does not grant permissions recursively, expose directory listing or private file contents, or change UAC. Private-directory validation accepts this exact metadata permission; file permissions and inherited/content permissions remain strictly rejected. Home/projects remains in use for Trace ledger lookup and is not repurposed as the session workspace.
+Historical unassigned sessions continue to use Home/service/sessions/session-ID; they are not migrated. New unassigned sessions use the registered Literature Overview project. The composition root passes only the three product directories Home, service, and sessions to sandbox permission preparation, adding non-inheritable read-attributes permission to each directory itself. It does not grant permissions recursively, expose directory listing or private file contents, or change UAC. Private-directory validation accepts this exact metadata permission; file permissions and inherited/content permissions remain strictly rejected. Home/projects remains in use for Trace ledger lookup and is not repurposed as the session workspace.
 <a id="启动健康与能力"></a>
 ## Startup Health and Capabilities
 

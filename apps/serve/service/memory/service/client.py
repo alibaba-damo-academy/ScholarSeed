@@ -15,6 +15,7 @@ from service.platform.inference import (
     ModelInvocationRequest,
     ModelInvocationStatus,
     OneShotModelProvider,
+    ReasoningPolicy,
 )
 from service.platform.memory import MEMORY_INPUT_BYTES
 
@@ -50,6 +51,7 @@ class JSONModelClient:
                 limits=ModelInvocationLimits(MEMORY_INPUT_BYTES, None),
                 output_schema=schema,
                 json_output=True,
+                reasoning_policy=ReasoningPolicy.LOW_LATENCY,
                 require_tool_free=True,
             )
         )

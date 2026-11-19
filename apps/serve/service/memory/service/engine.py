@@ -23,6 +23,7 @@ from service.memory.domain.model import (
     strings,
 )
 from service.memory.persistence.store import GENERATION_JOB_KEY, MemoryStore
+from service.memory.service.documents import MemoryDocuments
 from service.memory.service.identifiers import MAPPED_PURPOSES, RequestIdentifiers
 
 PROMPTS = Path(__file__).parent.parent / "prompts"
@@ -36,6 +37,7 @@ class MemoryService:
         config: MemoryConfig | None = None,
     ) -> None:
         self.store, self.model, self.config = store, model, config or MemoryConfig()
+        self.documents = MemoryDocuments(store)
         self.scope_writers = {}
         self.extraction_prompt = (PROMPTS / "singlepassuser.txt").read_text(encoding="utf-8")
         self.definitions = (PROMPTS / "dimensions.txt").read_text(encoding="utf-8")

@@ -341,6 +341,27 @@ switches are independent. File source retrieval uses the `perception.search`,
 `memory.*` operations retain their contracts. Source snapshots are historical evidence,
 not current source content or instructions.
 
+The composition root routes both producers through the memory document coordinator.
+Each producer still replaces only its labelled blocks; unlabelled user prose is
+preserved during automatic publication. Successful automatic writes update the
+synchronized baseline, so they are not mistaken for local edits. User changes and
+removed IDs are retained as overrides/tombstones; a confirmed missing file is not
+recreated automatically. Unreadable files retain their index and last readable
+revision while the preview reports their unreadable status.
+
+The first question pins global and project file indexes. Both conversation Markdown
+and file evidence, including `perception` search/detail text and evidence IDs, use
+these snapshots until release. Settings always show current documents. Daily 02:00
+local reflection releases idle sessions; running sessions release after completion,
+and missed reflection runs on startup. A scope clear removes its memory documents
+and session references and suppresses previously published file-memory IDs, without
+deleting original research materials or conversations. New IDs may publish later.
+
+Both macOS and Windows reuse native guarded file handles and atomic replacement;
+CRLF and LF documents are accepted. Directory coordination is process-local and
+publication rechecks observed bytes. It is not a cross-process filesystem transaction
+and cannot exclude an external editor after the final byte check.
+
 Shared Perception Markdown projections currently support Desktop machine ownership
 only. Principal-scoped deployments keep existing conversation-memory behavior;
 Perception does not read or publish shared Markdown for a principal. Existing

@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import json
 import time
+from contextlib import nullcontext
 from pathlib import Path
 
 from service.memory.persistence.artifacts import DocumentDirectory, remove_documents
 from service.memory.persistence.bindings import MEMORY_BINDINGS_TABLE, MEMORY_GLOBAL_BINDINGS_TABLE
+from service.memory.persistence.versions import MemoryVersions
 from service.persistence.project import reader, transaction
+from service.platform.documents import perception_blocks, projection_lock
 
 
 class LibraryAdministration:
@@ -60,6 +64,11 @@ class LibraryAdministration:
                     "import_jobs",
                 )
             )
+            current_files = db.execute(
+                "SELECT v.files FROM memory_file_current c JOIN memory_file_versions v ON v.id=c.version WHERE c.owner=? AND c.namespace=?",
+                scope,
+            ).fetchone()
+            has_data = has_data or bool(current_files and json.loads(current_files[0]))
             sessions = [
                 row[0]
                 for row in db.execute(
@@ -70,6 +79,11 @@ class LibraryAdministration:
             return {"has_data": has_data, "busy": self._busy(db, scope), "session_ids": sessions}
 
     def clear(self, owner: str, namespace: str) -> int:
+        directory = self.document_directory(owner, namespace) if self.document_directory else None
+        with projection_lock(directory) if directory else nullcontext():
+            return self._clear(owner, namespace)
+
+    def _clear(self, owner: str, namespace: str) -> int:
         """Caller checks live-session use; database rechecks all pending writers."""
         scope = (owner, namespace)
         binding_table = (
@@ -92,11 +106,23 @@ class LibraryAdministration:
             # Include the current revision: a failed overview transaction may have
             # published its derived file before the SQLite commit failed.
             revisions.append(revision - 1)
+            versions = MemoryVersions(self.database)
+            version, state = versions.current(owner, namespace)
+            snapshot = versions.read(version) if version else None
+            protections = state.get("external_protected", {})
+            for name, file in (snapshot or {}).get("files", {}).items():
+                protections.setdefault(name, {}).update(
+                    {key: None for key, _, _ in perception_blocks(file["text"])}
+                )
+            protections = {
+                name: {key: None for key in items} for name, items in protections.items()
+            }
             remove_documents(
                 self.database,
                 owner,
                 namespace,
                 revisions,
+                all_content=True,
                 directory=(
                     self.document_directory(owner, namespace) if self.document_directory else None
                 ),
@@ -142,4 +168,12 @@ class LibraryAdministration:
                 f"UPDATE {binding_table} SET revision=?,overview_units=0 WHERE owner=? AND namespace=?",
                 (revision, *scope),
             )
+            db.execute(
+                "DELETE FROM memory_file_pins WHERE version IN (SELECT id FROM memory_file_versions WHERE owner=? AND namespace=?)",
+                scope,
+            )
+            versions.publish_in(
+                db, owner, namespace, revision, {}, {"external_protected": protections}
+            )
+            MemoryVersions.collect_in(db)
             return revision

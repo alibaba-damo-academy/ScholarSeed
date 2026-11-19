@@ -8,6 +8,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from jsonschema import ValidationError
+
 from service.memory.api.routes import SessionMemoryJobs
 from service.memory.domain import attribution, model, overview
 from service.memory.persistence.bindings import MemoryBindings
@@ -25,6 +27,50 @@ from service.platform.memory import (
     MemoryBindingRequest,
     MemorySearch,
 )
+
+
+class OverviewSchemaContract(unittest.TestCase):
+    def document(self):
+        work = {dimension: [] for dimension in model.DIMENSIONS}
+        work.update(title="Rice drought study", title_support_ids=["r1"])
+        work["research_focus"] = [
+            {
+                "primary_record_id": "r1",
+                "support_record_ids": ["r1"],
+                "summary": "Study drought resistance in rice.",
+            }
+        ]
+        return {"store_revision": "1", "works": [work]}
+
+    def test_wire_schema_avoids_unsupported_array_uniqueness(self):
+        def check(node):
+            if isinstance(node, dict):
+                self.assertNotIn("uniqueItems", node)
+                for value in node.values():
+                    check(value)
+            elif isinstance(node, list):
+                for value in node:
+                    check(value)
+
+        check(overview.schema(1, {"r1": "research_focus"}))
+
+    def test_reference_uniqueness_and_scope_still_fail_before_publication(self):
+        dimensions = {"r1": "research_focus"}
+        texts = {"r1": "Study drought resistance in rice."}
+        overview.validate(self.document(), 1, dimensions, texts)
+        for field in ("title_support_ids", "support_record_ids"):
+            with self.subTest(field=field):
+                document = self.document()
+                target = document["works"][0]
+                if field == "support_record_ids":
+                    target = target["research_focus"][0]
+                target[field] = ["r1", "r1"]
+                with self.assertRaises((ValueError, ValidationError)):
+                    overview.validate(document, 1, dimensions, texts)
+        document = self.document()
+        document["works"][0]["research_focus"][0]["support_record_ids"] = ["unknown"]
+        with self.assertRaises(ValidationError):
+            overview.validate(document, 1, dimensions, texts)
 
 
 class ScopedModel:
@@ -210,10 +256,7 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
             rows = self.store.consolidated(self.owner, target)
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["dimension"] == "personal_background", target == "global")
-            document = self.store.overview_document(
-                self.owner, target, self.store.revision(self.owner, target)
-            )
-            self.assertEqual(Path(document["path"]).name, "MEMORY.md")
+            document = self.service.documents.synchronize(self.owner, target)["files"]["MEMORY.md"]
             self.assertIn(expected, document["text"])
             self.assertNotIn(hidden, document["text"])
             self.assertIn("(g1)" if target == "global" else "(p1)", document["text"])
@@ -232,12 +275,11 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         await self.service.ingest(self.owner, self.a, self.snapshot("A"))
         self.assertEqual(self.model.extractions, 2)
         self.assertEqual(self.store.revision(self.owner, "global"), global_rev)
-        current = self.store.overview_document(self.owner, "global", global_rev)
-        old = self.store.overview_document(self.owner, "global", 1)
-        self.assertNotEqual(old["path"], current["path"])
-        self.assertEqual(Path(current["path"]).read_text(), current["text"])
+        current = self.service.documents.synchronize(self.owner, "global")["files"]["MEMORY.md"]
+        current_path = self.home / "memory" / "MEMORY.md"
+        self.assertEqual(current_path.read_text(), current["text"])
         self.administration().clear(self.owner, self.a)
-        self.assertTrue(Path(current["path"]).exists())
+        self.assertTrue(current_path.exists())
         await self.service.ingest(self.owner, self.a, self.snapshot("A"))
         self.assertEqual(self.store.revision(self.owner, "global"), global_rev)
 
@@ -303,9 +345,7 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.consolidated_update_times(self.owner, self.b), {})
 
         # Metadata is an overview input; it is not automatically rendered into Markdown.
-        document = self.store.overview_document(
-            self.owner, self.a, self.store.revision(self.owner, self.a)
-        )
+        document = self.service.documents.synchronize(self.owner, self.a)["files"]["MEMORY.md"]
         self.assertNotIn("2026-11-", document["text"])
         self.administration().clear(self.owner, self.a)
         self.assertEqual(self.store.consolidated_update_times(self.owner, self.a), {})
@@ -365,8 +405,7 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((self.projects["A"] / "sessions").is_dir())
         self.assertTrue(all(not Path(f["path"]).exists() for f in groups["A"]["files"]))
         self.assertTrue(all(Path(f["path"]).exists() for f in groups["B"]["files"]))
-        with self.assertRaisesRegex(ValueError, "overview_revision_changed"):
-            self.store.detail_document(self.owner, self.a, 1, "stale read", "research-focus.md")
+        self.assertFalse(self.service.documents.synchronize(self.owner, self.a)["files"])
 
     async def test_document_directory_symlink_cannot_redirect_publication(self):
         target = self.path.parent / "outside"

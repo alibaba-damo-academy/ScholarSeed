@@ -18,8 +18,9 @@ MEMORY_DISABLED = "memory_disabled"
 
 
 class MemoryQueries:
-    def __init__(self, service: MemoryService):
+    def __init__(self, service: MemoryService, snapshot=None):
         self.service = service
+        self.snapshot = snapshot
 
     def selected(self, owner: str, project_id: str):
         if hasattr(self.service, "for_project"):
@@ -36,18 +37,38 @@ class MemoryQueries:
         except (ValueError, PermissionError, LookupError) as error:
             raise ProjectQueryError(MEMORY_NOT_FOUND) from error
 
-    def search(self, owner: str, project_id: str, command: MemorySearch) -> MemorySearchResult:
+    def search(
+        self, owner: str, project_id: str, command: MemorySearch, *, records=None
+    ) -> MemorySearchResult:
         if not owner or not project_id:
             raise ProjectQueryError(PROJECT_REQUIRED)
         if not self.selected(owner, project_id).store.enabled(owner):
             raise ProjectQueryError(MEMORY_DISABLED)
-        page = self.selected(owner, project_id).store.records(
-            owner,
-            project_id=project_id,
-            before_id=command.before_id,
-            limit=command.limit,
-            query=command.query,
-        )
+        if records is None:
+            page = self.selected(owner, project_id).store.records(
+                owner,
+                project_id=project_id,
+                before_id=command.before_id,
+                limit=command.limit,
+                query=command.query,
+            )
+        else:
+            selected = sorted(
+                (
+                    row
+                    for row in records
+                    if (not command.before_id or row["id"] < command.before_id)
+                    and command.query.casefold() in row["text"].casefold()
+                ),
+                key=lambda row: row["id"],
+                reverse=True,
+            )
+            page = {
+                "records": selected[: command.limit],
+                "next_cursor": (
+                    selected[command.limit - 1]["id"] if len(selected) > command.limit else None
+                ),
+            }
         rows = []
         for row in page["records"]:
             if row["revision"] < 0:
@@ -59,14 +80,20 @@ class MemoryQueries:
             rows.append({**row, "source": source, "title": source["title"]})
         return MemorySearchResult(records=rows, next_cursor=page["next_cursor"])
 
-    def detail(self, owner: str, project_id: str, command: MemoryDetail) -> MemoryDetailResult:
+    def detail(
+        self, owner: str, project_id: str, command: MemoryDetail, *, records=None
+    ) -> MemoryDetailResult:
         if not owner or not project_id:
             raise ProjectQueryError(PROJECT_REQUIRED)
         if not self.selected(owner, project_id).store.enabled(owner):
             raise ProjectQueryError(MEMORY_DISABLED)
-        rows = self.selected(owner, project_id).store.records(
-            owner, project_id=project_id, before_id=command.memory_id + 1, limit=1
-        )["records"]
+        rows = (
+            self.selected(owner, project_id).store.records(
+                owner, project_id=project_id, before_id=command.memory_id + 1, limit=1
+            )["records"]
+            if records is None
+            else [row for row in records if row["id"] == command.memory_id]
+        )
         if not rows or rows[0]["id"] != command.memory_id:
             raise ProjectQueryError(MEMORY_NOT_FOUND)
         row = rows[0]
@@ -75,9 +102,13 @@ class MemoryQueries:
         source = self._source(owner, row)
         return MemoryDetailResult(record={**row, "source": source, "title": source["title"]})
 
-    def evidence(self, owner: str, project_id: str, command: MemoryDetail) -> MemoryEvidenceResult:
-        row = self.detail(owner, project_id, command).record
-        events = self.selected(owner, project_id).store.evidence(owner, command.memory_id)
+    def evidence(
+        self, owner: str, project_id: str, command: MemoryDetail, *, records=None
+    ) -> MemoryEvidenceResult:
+        row = self.detail(owner, project_id, command, records=records).record
+        events = self.selected(owner, project_id).store.evidence(
+            owner, command.memory_id, record=row
+        )
         if events is None:
             raise ProjectQueryError(MEMORY_NOT_FOUND)
         archives = self.selected(owner, project_id).store.archives(
@@ -88,4 +119,19 @@ class MemoryQueries:
             events=events,
             archives=[entry for entry in archives if entry["event_id"] in identifiers],
             source=row["source"],
+        )
+
+    def session_search(self, session_id, owner, project_id, command):
+        return self.search(
+            owner, project_id, command, records=self.snapshot(session_id, owner, project_id)
+        )
+
+    def session_detail(self, session_id, owner, project_id, command):
+        return self.detail(
+            owner, project_id, command, records=self.snapshot(session_id, owner, project_id)
+        )
+
+    def session_evidence(self, session_id, owner, project_id, command):
+        return self.evidence(
+            owner, project_id, command, records=self.snapshot(session_id, owner, project_id)
         )

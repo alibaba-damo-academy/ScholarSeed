@@ -14,7 +14,7 @@ from service.memory.service.binding import SessionMemory
 from service.memory.service.client import JSONModelClient
 from service.memory.service.reading import MemoryLibrary
 from service.memory.service.synchronization import MemorySynchronization
-from service.platform.inference import ModelInvocationResult, ModelInvocationStatus
+from service.platform.inference import ModelInvocationResult, ModelInvocationStatus, ReasoningPolicy
 
 
 class SynchronizationContract(unittest.TestCase):
@@ -34,6 +34,7 @@ class SynchronizationContract(unittest.TestCase):
             activity_snapshot=lambda _: [],
         )
         memory = SimpleNamespace(
+            versions=SimpleNamespace(pending=lambda _: False),
             switches=lambda _: self.switches,
             scope=lambda *_: (None, "global"),
             consume_sync_request=lambda *_: self.explicit,
@@ -198,6 +199,7 @@ class SharedModelContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(request.output_schema, schema)
         self.assertEqual(json.loads(request.input_text), {"messages": []})
         self.assertTrue(request.require_tool_free)
+        self.assertEqual(request.reasoning_policy, ReasoningPolicy.LOW_LATENCY)
         self.assertEqual(result["output"], {"items": []})
 
 

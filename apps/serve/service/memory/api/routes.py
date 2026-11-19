@@ -20,6 +20,7 @@ from service.memory.persistence.library import LibraryAdministration
 from service.memory.persistence.store import GENERATION_USAGE_TRACKING
 from service.memory.service.binding import SessionMemory
 from service.memory.service.presentation import library_group
+from service.memory.service.reflection import MemoryReflection
 from service.memory.service.synchronization import MemorySynchronization
 from service.platform.activity import Activities, ActivityDomain
 from service.platform.http_activity import execution_admission
@@ -43,7 +44,14 @@ class SessionMemoryJobs:
         self.model_scope = model_scope or (lambda _session, _owner: nullcontext())
 
     def submit(
-        self, owner: str, namespace: str, session_id: str, snapshot: dict, scopes: tuple[str, ...]
+        self,
+        owner: str,
+        namespace: str,
+        session_id: str,
+        snapshot: dict,
+        scopes: tuple[str, ...],
+        *,
+        reflection_day: str | None = None,
     ) -> dict:
         if self.closed:
             raise ValueError("memory_jobs_closed")
@@ -65,6 +73,7 @@ class SessionMemoryJobs:
         payload = {
             "session_id": session_id,
             "snapshot": snapshot,
+            "reflection_day": reflection_day,
             "maintenance_scopes": scopes,
             "idempotency_key": key,
             "logical_key": key,
@@ -90,12 +99,33 @@ class SessionMemoryJobs:
         async def execute() -> None:
             async with self.locks.setdefault((owner, namespace), asyncio.Lock()):
                 self.bindings.update_job(job_id, "running", result={"stage": "extraction"})
-                result = await self.service.ingest(
-                    owner,
-                    namespace,
-                    snapshot,
-                    maintenance_scopes=scopes,
-                )
+                if reflection_day:
+                    results = []
+                    for label in scopes:
+                        target = MEMORY_GLOBAL_NAMESPACE if label == "global" else namespace
+                        results.append(await self.service.reflect(owner, target, reflection_day))
+                    result = {
+                        "status": (
+                            "committed"
+                            if all(row.get("status") == "committed" for row in results)
+                            else "partial"
+                        ),
+                        "overview_error": next(
+                            (
+                                row.get("overview_error")
+                                for row in results
+                                if row.get("overview_error")
+                            ),
+                            "",
+                        ),
+                    }
+                else:
+                    result = await self.service.ingest(
+                        owner, namespace, snapshot, maintenance_scopes=scopes
+                    )
+                for label in scopes:
+                    target = MEMORY_GLOBAL_NAMESPACE if label == "global" else namespace
+                    self.service.documents.synchronize(owner, target)
                 complete = result.get("status") == "committed" and not result.get("overview_error")
                 self.bindings.update_job(
                     job_id,
@@ -205,14 +235,15 @@ def register_memory_routes(
             if memory.enabled(session_id) and session_busy(session_id, SessionPrincipal(owner)):
                 busy = True
         revision = service.store.published_revision(owner, namespace)
-        snapshot = service.snapshot(owner, namespace, revision=revision)
-        items = snapshot.get("overview", [])
-        document = service.store.overview_document(owner, namespace, revision)
+        current = service.documents.synchronize(owner, namespace)
+        document = current["files"].get("MEMORY.md", {"text": ""})
+        items = document.get("overview", [])
         return {
             "ok": True,
             "project_id": project_id,
             "published_revision": revision,
-            "overview": document["text"],
+            "overview": document["text"] if document.get("status") != "unreadable" else "",
+            "file_status": document.get("status", "missing"),
             "overview_format": OVERVIEW_FORMAT,
             "overview_filename": OVERVIEW_FILENAME,
             "overview_items": [
@@ -226,7 +257,7 @@ def register_memory_routes(
                 }
                 for group in overview_groups(items)
             ],
-            "empty": not bool(items),
+            "empty": not bool(current["files"]),
             "has_data": stored["has_data"],
             "busy": busy,
             "can_clear": not busy and stored["has_data"],
@@ -410,14 +441,20 @@ def register_memory_routes(
         except (ValueError, ValidationError) as error:
             return JSONResponse({"ok": False, "error": str(error)}, 400)
 
+    reflection = MemoryReflection(synchronization, jobs, memory, sessions)
+    app.state.memory_reflection = reflection
     prior_lifespan = app.router.lifespan_context
 
     @asynccontextmanager
     async def lifespan(application):
         async with prior_lifespan(application):
+            await reflection.tick()
+            task = asyncio.create_task(reflection.run(), name="memory-reflection")
             try:
                 yield
             finally:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
                 await jobs.aclose()
 
     app.router.lifespan_context = lifespan

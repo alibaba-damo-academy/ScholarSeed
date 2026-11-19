@@ -123,6 +123,31 @@ class ProjectQueryContracts(contract_resource_bridge.ResourceBridgeFixture):
             )
         self.assertEqual(response.status_code, 403)
 
+    def test_session_scoped_query_receives_verified_session_identity(self):
+        calls = []
+
+        def search(session, owner, project, command):
+            calls.append((session, owner, project))
+            return MemorySearchResult(records=[], next_cursor=None)
+
+        app = FastAPI()
+        register_project_queries(
+            app,
+            self.sessions,
+            {},
+            activities=self.activities,
+            session_handlers={("perception", "search"): search},
+            owner_for_session=lambda session: "session-owner",
+        )
+        with TestClient(app) as client:
+            response = client.post(
+                BRIDGE_ROUTE_PREFIX + "perception/search", json={}, headers=self.headers
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][1], "session-owner")
+        self.assertTrue(calls[0][0])
+
     def test_directory_is_bounded_and_same_registry(self):
         keys = []
         offset = 0
@@ -299,6 +324,7 @@ class ProjectQueryContracts(contract_resource_bridge.ResourceBridgeFixture):
 
 
 QUERY_CASES = (
+    "test_session_scoped_query_receives_verified_session_identity",
     "test_memory_handler_uses_session_owner_and_revalidates_it",
     "test_directory_is_bounded_and_same_registry",
     "test_new_response_contracts_match_real_queries",

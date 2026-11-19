@@ -49,6 +49,7 @@ export interface MemoryDocument {
   entries: readonly MemoryEntry[]
   updatedAt: string
   text?: string
+  status?: 'ok' | 'unreadable'
 }
 export interface MemoryState {
   enabled: Record<MemoryScope, boolean>

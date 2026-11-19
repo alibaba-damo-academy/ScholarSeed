@@ -570,6 +570,10 @@ class SessionService:
         self._deletion: Callable[[SessionCatalogRecord], None] | None = None
         self._task_documents: Callable[[str, str], tuple[dict, ...]] = lambda _session, _project: ()
         self._memory_binding: Callable[[str, str, object, str], None] | None = None
+        self._default_project: Callable[[str], Awaitable[Path]] | None = None
+
+    def bind_default_project(self, callback: Callable[[str], Awaitable[Path]]) -> None:
+        self._default_project = callback
 
     def bind_memory(self, callback: Callable[[str, str, object, str], None]) -> None:
         self._memory_binding = callback
@@ -1221,6 +1225,8 @@ class SessionService:
                 "capabilities": list(missing),
             }, HTTP_UNAVAILABLE
         try:
+            if not body.get("project_path") and self._default_project is not None:
+                body = {**body, "project_path": str(await self._default_project(principal.user_id))}
             runtime_workdir, project_path, output_root = await self._activities.finish(
                 ActivityDomain.RESOURCE,
                 lambda: self._activities.to_thread(
@@ -4541,7 +4547,7 @@ class SessionService:
                 live.user_id,
             )
             environment_changed = dict(desired) != dict(live.process_environment)
-            memory_changed = self._runtime.memory_changed(live)
+            memory_changed = purpose is ResourcePurpose.TURN and self._runtime.memory_changed(live)
             if live.runtime_session is not None:
                 binding = self._runtime.held_binding_state(live.id)
                 bridge_missing = (

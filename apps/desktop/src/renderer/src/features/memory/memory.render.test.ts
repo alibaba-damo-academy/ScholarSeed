@@ -60,6 +60,7 @@ test('memory settings use saved switches, real documents and scoped confirmation
     source: 'source',
     updatedAt: '2026-11-17T00:00:00Z',
   }
+  let unreadable = false
   const files = [
     {
       name: 'MEMORY.md',
@@ -152,7 +153,9 @@ test('memory settings use saved switches, real documents and scoped confirmation
             name: '',
             path: '/memory/',
             entries: cleared ? [] : [entry],
-            files: cleared ? [] : files,
+            files: cleared
+              ? []
+              : files.map((file) => ({ ...file, status: unreadable ? 'unreadable' : 'ok' })),
           },
         ],
       },
@@ -181,6 +184,19 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await expect(page.getByTestId('memory-document-content')).toContainText('Manual text')
   await expect(page.getByTestId('memory-document-content')).toContainText(
     'A researcher studies oceans'
+  )
+  unreadable = true
+  await expect(page.getByTestId('memory-document-content')).toContainText(
+    'The file is temporarily unreadable.',
+    { timeout: 15000 }
+  )
+  await expect(page.getByTestId('memory-document-content')).not.toContainText(
+    'A researcher studies oceans'
+  )
+  unreadable = false
+  await expect(page.getByTestId('memory-document-content')).toContainText(
+    'A researcher studies oceans',
+    { timeout: 15000 }
   )
   await page.keyboard.press('Escape')
   await page.getByTestId('memory-files-back').click()

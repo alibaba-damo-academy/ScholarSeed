@@ -55,12 +55,15 @@ class WorkspaceMemory(MemoryService):
         metadata=None,
         document_access=None,
         usage_allowed=None,
+        publisher=None,
+        clearer=None,
     ):
         super().__init__(store, provider, context=context, resolve=resolve, metadata=metadata)
         self._project_directory, self._projects = project_directory, projects
         self._services = {}
         self._services_lock = RLock()
         self.global_directory = Path(global_directory)
+        self.clearer = clearer or publish_directory
         self.document_access = document_access or (lambda _owner: True)
         self.usage_allowed = usage_allowed or (lambda _owner, _scope: True)
         with transaction(store.database) as db:
@@ -78,6 +81,7 @@ class WorkspaceMemory(MemoryService):
             stores=lambda: {p: s.store for p, s in self.project_services().items()},
             describe=self.label,
             enabled=self.mode_enabled,
+            publisher=publisher,
         )
 
     def for_project(self, project_id):
@@ -453,13 +457,26 @@ class WorkspaceMemory(MemoryService):
                     for dimension, filename in FILE_NAMES.items():
                         if bool(project_id) == (dimension == "personal_background"):
                             continue
-                        content = file_bytes(directory, filename)
+                        try:
+                            content = file_bytes(directory, filename)
+                            decoded = content.decode("utf-8")
+                        except (OSError, ValueError, UnicodeError):
+                            documents.append(
+                                {
+                                    "name": filename,
+                                    "path": str(path / filename),
+                                    "content": "",
+                                    "status": "unreadable",
+                                    "dimension": UI_DIMENSIONS[dimension],
+                                }
+                            )
+                            continue
                         if content:
                             documents.append(
                                 {
                                     "name": filename,
                                     "path": str(path / filename),
-                                    "content": content.decode("utf-8"),
+                                    "content": decoded,
                                     "dimension": UI_DIMENSIONS[dimension],
                                     "updatedAt": datetime.fromtimestamp(
                                         self.modified(directory, filename), UTC
@@ -514,6 +531,6 @@ class WorkspaceMemory(MemoryService):
                     )
         path = self._project_directory(scope) if scope else self.global_directory
         dimensions = [d for d in FILE_NAMES if (d == "personal_background") != bool(scope)]
-        publish_directory(Path(path), owner, {FILE_NAMES[d]: "" for d in dimensions})
+        self.clearer(Path(path), owner, {FILE_NAMES[d]: "" for d in dimensions})
         with transaction(self.store.database) as db:
             db.execute(f"DELETE FROM {UPDATES_TABLE} WHERE owner=? AND scope=?", (owner, scope))

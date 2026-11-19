@@ -28,7 +28,7 @@ MEMORY_DOCUMENT_NAMES = (
 PROJECTION_START = b"<!-- MemoryProjection -->\n"
 PROJECTION_END = b"<!-- /MemoryProjection -->\n"
 PROJECTION_BLOCK = re.compile(
-    re.escape(PROJECTION_START) + b".*?" + re.escape(PROJECTION_END), re.DOTALL
+    rb"<!-- MemoryProjection -->\r?\n.*?<!-- /MemoryProjection -->\r?\n", re.DOTALL
 )
 
 
@@ -61,7 +61,9 @@ def _merge_projection(before: bytes, text: bytes) -> bytes:
     Unmarked legacy files have no provable ownership and are retained verbatim.
     """
     blocks = list(PROJECTION_BLOCK.finditer(before))
-    if before.count(PROJECTION_START) != len(blocks) or before.count(PROJECTION_END) != len(blocks):
+    if before.count(PROJECTION_START.rstrip()) != len(blocks) or before.count(
+        PROJECTION_END.rstrip()
+    ) != len(blocks):
         raise ValueError("memory_projection_invalid")
     replacement = PROJECTION_START + text + PROJECTION_END if text else b""
     if not blocks:
@@ -104,6 +106,7 @@ def publish_document(
     latest: bool = True,
     filename: str = MEMORY_INDEX,
     directory: Path | None = None,
+    expected_text: str | None | bool = False,
 ) -> str:
     """Caller holds the database write lock through validation and publication.
 
@@ -132,6 +135,12 @@ def publish_document(
         name = filename
         try:
             before = _document_bytes(handle, name)
+            if expected_text is not False:
+                status, observed = read_document(root, name)
+                if (expected_text is None and status != "missing") or (
+                    expected_text is not None and (status != "ok" or observed != expected_text)
+                ):
+                    raise ValueError("memory_file_changed")
             payload = text.encode("utf-8")
             if latest and directory is not None and filename != MEMORY_INDEX:
                 payload = _merge_projection(before, payload)
@@ -149,6 +158,7 @@ def remove_documents(
     revisions: list[int],
     *,
     directory: Path | None = None,
+    all_content: bool = False,
 ) -> None:
     """Remove exact owned file names while library clear holds the same write lock."""
     with projection_lock(directory or memory_overview_directory(database)):
@@ -160,7 +170,7 @@ def remove_documents(
             else:
                 try:
                     for name in MEMORY_DOCUMENT_NAMES:
-                        if name == MEMORY_INDEX:
+                        if name == MEMORY_INDEX or all_content:
                             for suffix in ("", OVERVIEW_PENDING_SUFFIX):
                                 try:
                                     child.remove_private(name + suffix)
@@ -211,3 +221,28 @@ def remove_documents(
                 cache.rmdir(location)
         finally:
             cache.close()
+
+
+def read_document(directory: Path, name: str) -> tuple[str, str]:
+    """Only confirmed absence is deletion; native path/read failures preserve the index."""
+    if name not in MEMORY_DOCUMENT_NAMES:
+        raise ValueError("memory_document_invalid")
+    try:
+        handle = open_private_child(canonical_root(directory.parent), directory.name)
+        try:
+            descriptor = handle.open_private(name, os.O_RDONLY)
+            with os.fdopen(descriptor, "rb") as stream:
+                return "ok", stream.read().decode("utf-8").replace("\r\n", "\n")
+        finally:
+            handle.close()
+    except FileNotFoundError:
+        return "missing", ""
+    except (OSError, ValueError, UnicodeError, RuntimeError):
+        return "unreadable", ""
+
+
+def prepare_document_directory(directory: Path | None) -> None:
+    """Reuse native no-follow admission before accepting a published overview."""
+    if directory is not None:
+        handle = open_private_child(canonical_root(directory.parent), directory.name, create=True)
+        handle.close()

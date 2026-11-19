@@ -28,6 +28,19 @@ from service.platform.memory import (
 
 
 class MemoryLibrary(ConsolidatedMemoryService):
+    def _document_snapshot(self, owner, namespace, revision, version):
+        if version is None:
+            return None
+        snapshot = self.documents.versions.read(version)
+        require(
+            snapshot is not None
+            and snapshot["owner"] == owner
+            and snapshot["namespace"] == namespace
+            and snapshot["revision"] == revision,
+            "memory_file_version_unavailable",
+        )
+        return snapshot
+
     def _revision(self, owner: str, namespace: str, revision: int | None) -> int:
         current = self.store.revision(owner, namespace)
         revision = current if revision is None else revision
@@ -63,9 +76,17 @@ class MemoryLibrary(ConsolidatedMemoryService):
         *,
         budget: int = 12288,
         offset: int = 0,
+        file_version: int | None = None,
     ) -> dict:
         revision = self._revision(owner, namespace, revision)
-        bindings = {"": {"owner": owner, "namespace": namespace, "revision": revision}}
+        bindings = {
+            "": {
+                "owner": owner,
+                "namespace": namespace,
+                "revision": revision,
+                "file_version": file_version,
+            }
+        }
         return self.search_scopes(
             bindings,
             query=query,
@@ -102,7 +123,14 @@ class MemoryLibrary(ConsolidatedMemoryService):
             owner, namespace, revision = (
                 binding[key] for key in ("owner", "namespace", "revision")
             )
-            for record in self.store.consolidated(owner, namespace, revision):
+            version = binding.get("file_version")
+            snapshot = self._document_snapshot(owner, namespace, revision, version)
+            records = (
+                self.documents.entries(snapshot)
+                if snapshot
+                else self.store.consolidated(owner, namespace, revision)
+            )
+            for record in records:
                 if dimensions and record["dimension"] not in dimensions:
                     continue
                 ref = public_ref(label, record["id"]) if label else record["id"]
@@ -224,6 +252,7 @@ class MemoryLibrary(ConsolidatedMemoryService):
         evidence_limit: int = MEMORY_EVIDENCE_PAGE_LIMIT,
         evidence_source_offset: int = 0,
         evidence_only: bool = False,
+        file_version: int | None = None,
     ) -> dict:
         start = time.monotonic()
         require(
@@ -246,10 +275,22 @@ class MemoryLibrary(ConsolidatedMemoryService):
         revision = self._revision(owner, namespace, revision)
         strings(refs, "memory_refs")
         require(type(budget) is int and budget >= 0, "read_budget_invalid")
-        items = {item["id"]: item for item in self.store.consolidated(owner, namespace, revision)}
-        overview = self.store.overview(owner, namespace, revision) or []
+        snapshot = self._document_snapshot(owner, namespace, revision, file_version)
+        visible = (
+            self.documents.entries(snapshot)
+            if snapshot
+            else self.store.consolidated(owner, namespace, revision)
+        )
+        items = {item["id"]: item for item in visible}
+        overview = (
+            snapshot["files"].get("MEMORY.md", {}).get("overview", [])
+            if snapshot
+            else self.store.overview(owner, namespace, revision) or []
+        )
         mapping = {item["ref"]: item["support_record_ids"] for item in overview if item.get("ref")}
         requested = list(dict.fromkeys(key for ref in refs for key in mapping.get(ref, [ref])))
+        if file_version:
+            require(set(requested) <= set(items), "memory_ref_unavailable")
         raw_ids = [key for key in requested if key not in items]
         records = {item["id"]: item for item in self.store.records(owner, namespace, revision)}
         require(set(raw_ids) <= set(records), "memory_ref_unavailable")
