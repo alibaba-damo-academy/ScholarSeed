@@ -518,7 +518,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
       'tab bar',
       'document tabs',
     ],
-    use: '带固定总览页签的横向页签导航；默认按名称自适应宽度并常显右侧关闭，长标题保留宽度上限与省略；压缩后仅当前页签显示关闭，最小保留图标；NavigationTabsMenu 列出全部页签，onOverflowChange 可交由宿主在工具栏展示溢出入口；支持未保存红点(`dirty`)、省略文本和滚轮；onReorder 回传顺序，总览固定，getTabProps.draggable=false 或 aria-disabled 禁止拖拽；trailing 可放尾部操作',
+    use: '带固定总览页签的横向页签导航；默认按名称自适应宽度，激活或悬停时显示右侧关闭，长标题保留宽度上限与省略；压缩后同样在激活或悬停时显示关闭，最小保留图标；NavigationTabsMenu 列出全部页签，onOverflowChange 可交由宿主在工具栏展示溢出入口；支持未保存红点(`dirty`)、省略文本和滚轮；onReorder 回传顺序，总览固定，getTabProps.draggable=false 或 aria-disabled 禁止拖拽；trailing 可放尾部操作',
     replaces: ['button', 'div'],
     avoid: '普通内容分组切换用 Tabs; 页面级下拉导航用 NavigationMenu',
   },

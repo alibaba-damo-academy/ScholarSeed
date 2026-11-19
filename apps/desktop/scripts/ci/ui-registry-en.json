@@ -435,9 +435,9 @@
       "closable tabs",
       "tab reordering"
     ],
-    "use": "Horizontal tab navigation with a fixed overview tab. By default, widths adapt to tab names and the close button remains visible on the right; long titles have a maximum width and are truncated. In compact layouts, only the active tab shows its close button and keeps its icon at minimum width. NavigationTabsMenu lists all tabs. onOverflowChange can let the host show an overflow entry point in the toolbar. Supports an unsaved dot (`dirty`), truncated text, and mouse wheel. onReorder returns the order; the overview tab stays fixed. Set getTabProps.draggable=false or aria-disabled to prevent dragging. Use trailing for an action at the end.",
+    "use": "Horizontal tab navigation with a fixed overview tab. By default, widths adapt to tab names and the close button appears on the right when active or hovered; long titles have a maximum width and are truncated. In compact layouts, active or hovered tabs show their close button and keeps its icon at minimum width. NavigationTabsMenu lists all tabs. onOverflowChange can let the host show an overflow entry point in the toolbar. Supports an unsaved dot (`dirty`), truncated text, and mouse wheel. onReorder returns the order; the overview tab stays fixed. Set getTabProps.draggable=false or aria-disabled to prevent dragging. Use trailing for an action at the end.",
     "avoid": "Use Tabs for ordinary content-section switching; use NavigationMenu for page-level dropdown navigation.",
-    "sourceHash": "c15e4a4e3463e0660eb9e8321edede72e94067831da41af4aed0e624a1559bee"
+    "sourceHash": "858e84e6fb42ebc64f0615517f9f5bacf19f144fb3ae50e248d530225739c73a"
   },
   "Pagination": {
     "intents": [
