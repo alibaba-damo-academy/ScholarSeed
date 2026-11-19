@@ -1198,7 +1198,7 @@ export function Workspace({
                           src={aiAssistantIcon}
                           alt=""
                           draggable={false}
-                          className="size-[var(--vds-icon-10)]"
+                          className="size-[var(--vds-icon-10)] [filter:var(--vds-ai-assistant-icon-filter)]"
                         />
                       }
                       className="!size-[var(--vds-floating-conversation-entry-size)] !min-w-0 touch-none !rounded-[var(--vds-radius-6)] ![border:var(--vds-border-width-1)_solid_var(--vds-border-default)] ![background:var(--vds-bg-white-default)] !shadow-[var(--vds-shadow-aidialog-2)] [--vds-icon-button-glyph:var(--vds-icon-10)]"

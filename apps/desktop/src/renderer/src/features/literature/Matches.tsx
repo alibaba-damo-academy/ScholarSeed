@@ -592,7 +592,7 @@ function SearchContents({
           overlay
           overlayScrollOnly
           className="flex min-h-0 w-full min-w-0 flex-1 flex-col"
-          viewportClassName="min-h-0 flex-1 px-[var(--vds-space-4)] py-[var(--vds-space-4)] [&>div]:flex [&>div]:flex-col [&>div]:gap-[var(--vds-space-4)]"
+          viewportClassName="min-h-0 flex-1 px-[var(--vds-space-4)] pb-[var(--vds-space-4)] [&>div]:flex [&>div]:flex-col [&>div]:gap-[var(--vds-space-4)]"
           viewportProps={{ 'aria-label': t('result.receipt') }}
         >
           {streamError ? (
@@ -609,11 +609,14 @@ function SearchContents({
 
           <Collapsible
             data-testid="search-process"
-            className="!gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] pb-[calc(var(--vds-space-4)-var(--vds-border-width-1))]"
+            className="!contents"
             open={processOpen}
             onOpenChange={setProcessOpen}
           >
-            <div className="flex min-h-[var(--vds-control-height-md)] min-w-0 flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
+            <div
+              data-testid="search-action-bar"
+              className="sticky top-0 z-[var(--vds-z-sticky-header)] -mx-[var(--vds-space-4)] flex min-h-[var(--vds-control-height-md)] min-w-0 flex-wrap items-center justify-between gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]"
+            >
               <CollapsibleTrigger asChild>
                 <Button
                   variant="ghost"

@@ -1416,7 +1416,7 @@ export function AiPanel({
                   <h3 className="m-0 mb-[var(--vds-space-2)] font-[family-name:var(--vds-font-serif)] text-[length:var(--vds-assistant-stream-empty-heading-size)] font-[var(--vds-fw-semibold)] text-[var(--vds-text-primary)]">
                     {t('panel.startTitle')}
                   </h3>
-                  <p className="m-0 text-[length:var(--vds-assistant-stream-empty-description-size)] leading-[var(--vds-assistant-stream-empty-line-height)] text-[var(--vds-text-tertiary)]">
+                  <p className="m-0 text-[length:var(--vds-assistant-stream-empty-description-size)] font-[var(--vds-fw-regular)] leading-[var(--vds-assistant-stream-empty-line-height)] text-[var(--vds-text-tertiary)]">
                     {t('panel.startDescription')}
                   </p>
                   <div className="vds-ai-task-starters mt-[var(--vds-space-4)] grid w-full grid-cols-[minmax(0,1fr)] gap-[var(--vds-ai-task-starters-gap)]">

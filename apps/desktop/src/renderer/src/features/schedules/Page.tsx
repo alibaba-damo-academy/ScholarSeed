@@ -395,8 +395,8 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                         openTask(task)
                       }}
                     >
-                      <div className="flex h-full flex-col gap-[var(--vds-space-2)] py-[var(--vds-space-3)]">
-                        <div className="flex items-center justify-between gap-[var(--vds-space-2)] px-[var(--vds-space-4)]">
+                      <div className="flex h-full flex-col py-[var(--vds-space-3)]">
+                        <div className="mb-[var(--vds-space-2)] flex items-center justify-between gap-[var(--vds-space-2)] px-[var(--vds-space-4)]">
                           <Button
                             aria-label={task.name}
                             variant="ghost"
@@ -466,12 +466,12 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                         <EllipsisText
                           multiline
                           tooltipPortalled
-                          wrapperClassName="!w-full px-[var(--vds-space-4)]"
+                          wrapperClassName="mb-[var(--vds-space-3)] !w-full px-[var(--vds-space-4)]"
                           className={`line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] break-words ${CARD_DESCRIPTION}`}
                         >
                           {task.prompt}
                         </EllipsisText>
-                        <div className="mx-[var(--vds-space-4)] mt-auto flex items-center justify-between gap-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-2)]">
+                        <div className="mx-[var(--vds-space-4)] mt-auto flex items-center justify-between gap-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-3)]">
                           <Tag
                             size="small"
                             tone="neutral"

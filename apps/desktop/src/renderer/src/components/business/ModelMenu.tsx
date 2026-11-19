@@ -722,7 +722,7 @@ export function ModelMenu({
               <>
                 <div
                   aria-hidden="true"
-                  className="mx-[var(--vds-space-2)] my-[var(--vds-space-1)] h-[var(--vds-border-width-1)] shrink-0 bg-[var(--vds-menu-separator-color)]"
+                  className="mx-[var(--vds-space-2)] my-[var(--vds-space-1)] h-[var(--vds-border-width-1)] shrink-0 bg-[var(--vds-divider-menu)]"
                 />
                 <Button
                   type="button"
@@ -752,7 +752,7 @@ export function ModelMenu({
             ) : null}
             <div
               aria-hidden="true"
-              className="mx-[var(--vds-space-2)] my-[var(--vds-space-1)] h-[var(--vds-border-width-1)] shrink-0 bg-[var(--vds-menu-separator-color)]"
+              className="mx-[var(--vds-space-2)] my-[var(--vds-space-1)] h-[var(--vds-border-width-1)] shrink-0 bg-[var(--vds-divider-menu)]"
             />
             <Button
               type="button"
