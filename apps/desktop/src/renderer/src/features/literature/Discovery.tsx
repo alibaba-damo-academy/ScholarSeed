@@ -256,7 +256,8 @@ export function Discovery(): React.JSX.Element {
   }, [])
   const admissionMetadata = (
     metadata: LiteratureSearchPaper,
-    iconOnly = false
+    iconOnly = false,
+    inline = false
   ): React.JSX.Element =>
     saved.includes(metadata.paper_id) ? (
       iconOnly ? (
@@ -268,13 +269,16 @@ export function Discovery(): React.JSX.Element {
       <JoinLibraryMenu
         papers={[metadata]}
         label={t('discovery.prototype.joinLibrary')}
-        icon={iconOnly ? <Plus className={ICON} /> : undefined}
+        icon={iconOnly || inline ? <Plus className={ICON} /> : undefined}
+        variant={inline ? 'ghost' : 'secondary'}
         iconOnly={iconOnly}
         showChevron={false}
         className={
-          iconOnly
-            ? '!size-[var(--vds-control-height-md)] !min-w-[var(--vds-control-height-md)] !p-0 [&_svg]:!size-[var(--vds-icon-8)] !border !border-[var(--vds-divider-default)] !rounded-[var(--vds-radius-4)] !text-[var(--vds-text-tertiary)] !bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-hover)]'
-            : '!bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-default)]'
+          inline
+            ? '!h-auto !min-h-0 !gap-[var(--vds-space-1)] !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !text-[var(--vds-brand-text-primary)] !border-0 !px-[var(--vds-space-2)] !py-[var(--vds-space-half)] !leading-[var(--vds-lh-body-lv2)]'
+            : iconOnly
+              ? '!size-[var(--vds-control-height-md)] !min-w-[var(--vds-control-height-md)] !p-0 [&_svg]:!size-[var(--vds-icon-8)] !border !border-[var(--vds-divider-default)] !rounded-[var(--vds-radius-4)] !text-[var(--vds-text-tertiary)] !bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-hover)]'
+              : '!bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-default)]'
         }
         onJoined={() => setSaved((current) => [...current, metadata.paper_id])}
       />
@@ -391,7 +395,9 @@ export function Discovery(): React.JSX.Element {
               {hideAction(paper)}
             </>
           }
-          admissionReference={admissionMetadata}
+          admissionReference={(metadata, iconOnly) =>
+            admissionMetadata(metadata, iconOnly, !iconOnly)
+          }
           scroll={discovery.scroll}
           onScroll={(scroll) => catalogue.discovery({ scroll })}
           onBack={() => setPaper(null)}
