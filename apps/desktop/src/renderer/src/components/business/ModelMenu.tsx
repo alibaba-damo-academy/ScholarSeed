@@ -63,7 +63,7 @@ const MODEL_ROW_CLASS = (selected: boolean, disabled: boolean): string =>
   ].join(' ')
 const MODEL_CHIP_CLASS = [
   'group flex min-h-8 items-center justify-between gap-[6px] rounded-[8px] border-0 bg-transparent px-[12px] py-[5px]',
-  'text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]',
+  'text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]',
   'hover:bg-[var(--vds-surface-hover)] focus-visible:bg-[var(--vds-surface-hover)]',
 ].join(' ')
 const MODEL_CHIP_FRAME_CLASS = 'relative min-w-0 flex-[0_1_auto]'
@@ -71,7 +71,7 @@ const MODEL_CHIP_FRAME_CLASS = 'relative min-w-0 flex-[0_1_auto]'
 // 弹窗行右缘恒为主菜单(锚定触发器), 展开/收起不会把主菜单推得左右移动。
 const MENU_SHEET_CLASS = [
   'flex shrink-0 flex-col items-end overflow-hidden rounded-[var(--vds-radius-4)] bg-[var(--vds-surface-raised)] font-[var(--vds-fw-regular)]',
-  'w-[var(--model-menu-measured-width)] shadow-[var(--vds-shadow-2-center)]',
+  'w-[var(--model-menu-measured-width)] shadow-[var(--vds-shadow-2-center)] ring-[length:var(--vds-border-width-1)] ring-inset ring-[var(--vds-pophover-default)]',
   'transition-[width,opacity,visibility] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none',
 ].join(' ')
 
@@ -147,7 +147,7 @@ function modelGroupLabel(
 const MENU_ENTRY_CLASS = (active: boolean, disabled: boolean): string =>
   [
     'flex min-h-[var(--vds-control-height-md)] w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] border-0 px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-left',
-    'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]',
+    'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]',
     active
       ? 'bg-[var(--vds-bg-white-active-transparent)]'
       : 'bg-transparent hover:bg-[var(--vds-bg-white-hover-transparent)]',
@@ -163,7 +163,7 @@ const MODEL_MENU_TOOLTIP_CONTENT_CLASS = '!z-[var(--vds-z-modal-nested-flyout)]'
 const MODEL_MENU_MANAGE_CLASS = [
   'flex w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] border-0 bg-transparent',
   'px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-left',
-  'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]',
+  'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]',
   'hover:bg-[var(--vds-bg-white-hover-transparent)] focus-visible:bg-[var(--vds-bg-white-hover-transparent)]',
   'transition-[background,color] duration-[120ms]',
 ].join(' ')
@@ -194,14 +194,14 @@ function ModelRow({
     >
       <EllipsisText
         wrapperClassName="flex-1"
-        className={`text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-model-menu-line-height)] ${selected ? 'text-[var(--vds-brand-bg-default)]' : 'text-[var(--vds-text-primary)]'}`}
+        className={`text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-model-menu-line-height)] ${selected ? 'text-[var(--vds-brand-bg-default)]' : 'text-[var(--vds-text-primary)]'}`}
         tooltipContentClassName={MODEL_MENU_TOOLTIP_CONTENT_CLASS}
         tooltipPortalled
       >
         {modelDisplayLabels(model, account).label}
       </EllipsisText>
       {tag ? (
-        <Badge size="sm" tone="neutral" className="shrink-0">
+        <Badge size="sm" tone="neutral" className="shrink-0 font-[var(--vds-fw-regular)]">
           {tag}
         </Badge>
       ) : null}
@@ -584,7 +584,7 @@ export function ModelMenu({
         <PopoverContent
           align="end"
           aria-label={t('models.selection')}
-          className={`!z-[var(--vds-z-modal-nested-overlay)] !flex !items-end !gap-[var(--vds-space-2)] !max-w-[var(--vds-model-menu-viewport-max-width)] !rounded-none !bg-transparent !p-0 !shadow-none ${showEffort && submenu === 'effort' ? '[--model-menu-limit:var(--vds-model-menu-paired-max-width)]' : '[--model-menu-limit:var(--vds-model-menu-max-width)]'}`}
+          className={`!z-[var(--vds-z-modal-nested-overlay)] !flex !items-end !gap-[var(--vds-space-2)] !max-w-[var(--vds-model-menu-viewport-max-width)] !rounded-none !border-0 !bg-transparent !p-0 !shadow-none ${showEffort && submenu === 'effort' ? '[--model-menu-limit:var(--vds-model-menu-paired-max-width)]' : '[--model-menu-limit:var(--vds-model-menu-max-width)]'}`}
         >
           {showEffort ? (
             <ModelMenuSheet
@@ -615,7 +615,7 @@ export function ModelMenu({
                   >
                     <EllipsisText
                       wrapperClassName="flex-1"
-                      className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-model-menu-line-height)] text-[var(--vds-text-primary)]"
+                      className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-model-menu-line-height)] text-[var(--vds-text-primary)]"
                       tooltipContentClassName={MODEL_MENU_TOOLTIP_CONTENT_CLASS}
                       tooltipPortalled
                     >
