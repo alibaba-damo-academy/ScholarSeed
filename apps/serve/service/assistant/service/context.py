@@ -71,7 +71,7 @@ CURRENT_DOCUMENT_POLICY = (
     "Explicitly named or attached sources take precedence. Read the exact locator with the "
     "matching product tool before making claims about document content. For literature "
     "knowledge/read, pass the locator verbatim as ref_id and include attachment_id when present. "
-    "For literature, prefer saved L1 via scholarseed_bridge literature knowledge; request "
+    "For literature, prefer saved L1 via scholarseed-bridge literature knowledge; request "
     "only material needed for this question, optionally with query terms. Use its original fragments "
     "directly when sufficient; do not reread for uncited summaries or unrelated partial coverage. "
     "Answer only what was asked, without extra numbers, configurations or formulas. Read pages "
@@ -89,11 +89,11 @@ SELECTED_MATERIAL_NOTICE = (
     "substitute ls, find, cat, or a filesystem scan."
 )
 LITERATURE_SELECTION_CONTEXT_NOTICE = (
-    "For surrounding pages from this project literature item, use scholarseed_bridge literature "
+    "For surrounding pages from this project literature item, use scholarseed-bridge literature "
     "read with this item's locator."
 )
 PDF_SELECTION_CONTEXT_NOTICE = (
-    "For surrounding context from this selected PDF, use scholarseed_bridge pdf read/search "
+    "For surrounding context from this selected PDF, use scholarseed-bridge pdf read/search "
     "with this item's locator."
 )
 USER_FEEDBACK_INDEX_FIELD = "feedback_index"
@@ -140,7 +140,7 @@ SCOPE_INSTRUCTION = (
     "Scopes are user-authorized sources, not pre-read evidence. Use the locator and the "
     "source kind to choose the matching product tool, and inspect only what the question "
     "needs. For filesystem scopes, identify the files actually read. For literature scopes, "
-    "prefer scholarseed_bridge literature knowledge with the supplied literature ref locator, "
+    "prefer scholarseed-bridge literature knowledge with the supplied literature ref locator, "
     "with question terms when useful. Use returned original fragments directly and read pages only "
     "for question-specific gaps; unrelated pagination or partial coverage is not a reason to reread. "
     "Do not add unasked numerical or mathematical claims. Never regenerate L1 automatically. Do not "
@@ -791,12 +791,12 @@ class AssistantService:
                 "media_type": media_type,
                 "attachment_id": attachment_id or None,
                 "read_tool": (
-                    "scholarseed_bridge literature knowledge"
+                    "scholarseed-bridge literature knowledge"
                     if active.ref.kind is ContextRefKind.LITERATURE
                     else (
-                        "scholarseed_bridge pdf read/search"
+                        "scholarseed-bridge pdf read/search"
                         if media_type == "application/pdf"
-                        else "scholarseed_bridge resource read"
+                        else "scholarseed-bridge resource read"
                     )
                 ),
                 "pdf_ref_id": (
@@ -855,7 +855,7 @@ class AssistantService:
                 rendered["input_type"] = ContextItemRole.IMAGE.value
             if item.ref.project_id:
                 rendered["project_id"] = item.ref.project_id
-                rendered["read_tool"] = "scholarseed_bridge resource read"
+                rendered["read_tool"] = "scholarseed-bridge resource read"
                 rendered["read_request"] = {
                     "project_id": item.ref.project_id,
                     "path": item.ref.source_id,

@@ -61,7 +61,7 @@ def main() -> None:
         "Read [the display request](requests/display.json). Replace all example data "
         "with the current comparison and assign a fresh request_id for each result. "
         "Keep columns aligned, then publish through "
-        "`scholarseed_bridge` → `component/display`. Send only business data in `data`; "
+        "`scholarseed-bridge` → `component/display`. Send only business data in `data`; "
         "do not send layout, source code, or a schema. Do not publish the example as a finding.\n",
         encoding="utf-8",
     )

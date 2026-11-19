@@ -6,6 +6,7 @@ import asyncio
 import inspect
 import json
 import mimetypes
+import os
 import secrets
 import uuid
 from collections.abc import Iterable
@@ -228,9 +229,9 @@ from service.chat.runtime.projection import (
     execution_batch_id,
 )
 from service.chat.runtime.tools import (
-    SERVICE_TOOL_CAPABILITIES,
     artifact_tool_missing_parameters,
     execute_service_tool,
+    session_service_tools,
 )
 from service.chat.runtime.utils import integer, optional_integer
 from service.chat.service.cards import (
@@ -282,9 +283,10 @@ from service.platform.bridge import (
 from service.platform.citations import CitationAnswerFilter
 from service.platform.context import ContextOrigin, ContextRefKind, ContextResolutionState
 from service.platform.files import FILE_ACCESS_DENIED, file_access_code
+from service.platform.grants import BridgeGrant
 from service.platform.resources import AgentResourceChangeSink
 from service.platform.storage import filesystem_path
-from service.platform.vocabulary import COMPONENT_ANSWER_CAPABILITY
+from service.platform.vocabulary import COMPONENT_ANSWER_CAPABILITY, INTERNAL_BASE_URL_ENV
 
 READ_ONLY_TOOL_NAME = "read"
 PENDING_HIL_BLOCKER = "pending_hil"
@@ -371,6 +373,7 @@ class LiveSession:
             Callable[[SubmissionRetryProof], Awaitable[Callable[[], bool]]] | None
         ) = None
         self.bridge_token = secrets.token_urlsafe(BRIDGE_TOKEN_BYTES)
+        self.cli_context: BridgeGrant | None = None
         # The model bridge id the attached native runtime was last told to use; written at
         # attach/APPLIED commit, cleared with the attachment. Empty for direct connections.
         self.held_model_bridge_id = ""
@@ -815,6 +818,23 @@ class LiveSession:
             )
         )
 
+    def prepare_cli_context(self, request_id: str) -> None:
+        if self.cli_context is not None:
+            self.cli_context.close()
+        self.cli_context = BridgeGrant.create(
+            request_id,
+            self.id,
+            os.environ.get(INTERNAL_BASE_URL_ENV, ""),
+            self.local_socket,
+            workdir=self.runtime_workdir,
+        )
+        self._trace.add_secrets((self.cli_context.token,))
+
+    def close_cli_context(self) -> None:
+        if self.cli_context is not None:
+            self.cli_context.close()
+            self.cli_context = None
+
     def activation_timing(self, request_id: str) -> RuntimeTimingPort:
         return self._trace.activation(request_id, dispatch=self._persistence.enqueue)
 
@@ -960,6 +980,7 @@ class LiveSession:
             self.suspend_blockers = ()
             self._skill_inventory = None
             self.bridge_token = ""
+            self.close_cli_context()
             self.held_model_bridge_id = ""
             await self.end_browser_scope()
             self.active_product_turn_id = ""
@@ -981,6 +1002,8 @@ class LiveSession:
         # 必须在把轮交给 runtime 之前落定：之后 Codex 子进程的每次模型调用都经 loopback bridge
         # 出站，bridge 只能按会话反查「这一轮是谁」。
         self.active_product_turn_id = turn_input.client_user_message_id
+        if self.cli_context is not None and self.cli_context.owner is None:
+            self.cli_context.activate(self)
         self._running_model = self.model_run
         if frozen_request is not None:
             if frozen_request.command_id != turn_input.client_user_message_id:
@@ -1288,7 +1311,8 @@ class LiveSession:
             callback.kind is not CallbackKind.DYNAMIC_TOOL
             or callback.native_session_id != self.vendor_thread_id
             or callback.native_turn_id != self.ledger.active_turn_id
-            or prompt.get("tool") not in SERVICE_TOOL_CAPABILITIES
+            or prompt.get("tool")
+            not in {tool.name for tool in session_service_tools(product_plan=True)}
         ):
             result: dict[str, Any] = {"ok": False, "error": "bridge_access_denied"}
         else:
@@ -4306,6 +4330,7 @@ class LiveSession:
         if interactions is not None:
             await close(interactions.cancel_product_requests)
         self.bridge_token = ""
+        self.close_cli_context()
         if self.runtime_driver is not None and await close(self.runtime_driver.close):
             self.runtime_driver = None
             self.runtime_session = None

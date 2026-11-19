@@ -20,7 +20,7 @@ from service.capabilities.domain import (
     SKILL_REPLAY_LIMIT,
 )
 from service.capabilities.service.management import SkillManagement, SkillManagementError
-from service.chat.api.bridge import bridge_caller, session_bridge_admission
+from service.chat.api.bridge import bridge_caller, callback_headers, session_bridge_admission
 from service.chat.service.sessions import PRODUCT_PERMISSION_MODES, SessionService
 from service.platform.activity import Activities
 from service.platform.bridge import BRIDGE_CALLBACK_REQUEST_HEADER, BRIDGE_CALLBACK_TURN_HEADER
@@ -56,8 +56,8 @@ def register_skill_management(
             live.bridge_token,
         )
         if (
-            not request.headers.get(BRIDGE_CALLBACK_REQUEST_HEADER)
-            or request.headers.get(BRIDGE_CALLBACK_TURN_HEADER) != turn_id
+            not callback_headers(request).get(BRIDGE_CALLBACK_REQUEST_HEADER)
+            or callback_headers(request).get(BRIDGE_CALLBACK_TURN_HEADER) != turn_id
         ):
             raise SkillManagementError(403, SKILL_ACCESS_DENIED)
 

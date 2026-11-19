@@ -727,11 +727,9 @@ class InvocationContract(unittest.TestCase):
         ):
             with self.subTest(boundary=boundary):
                 self.assertIn(boundary, instructions)
-        self.assertIn("scholarseed_bridge model tool", enabled_call["developer_instructions"])
-        self.assertIn('"capability":"artifact"', enabled_call["developer_instructions"])
-        self.assertNotIn(
-            "scholarseed-bridge artifact publish", enabled_call["developer_instructions"]
-        )
+            self.assertIn("scholarseed-bridge CLI", enabled_call["developer_instructions"])
+        self.assertIn("scholarseed-bridge artifact publish", enabled_call["developer_instructions"])
+        self.assertIn('"role":"final"', enabled_call["developer_instructions"])
         self.assertFalse(frames(disabled.text)[0]["data"]["execution"]["developer_prompt"])
         self.assertTrue(frames(enabled.text)[0]["data"]["execution"]["developer_prompt"])
 

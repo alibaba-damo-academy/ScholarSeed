@@ -233,15 +233,11 @@ SERVICE_ARTIFACT_TOOL = RuntimeServiceTool(
     ),
     input_schema=artifact_tool_schema(),
 )
-SESSION_SERVICE_TOOLS = (SERVICE_BRIDGE_TOOL, SERVICE_ARTIFACT_TOOL)
+SESSION_SERVICE_TOOLS = (SERVICE_ARTIFACT_TOOL,)
 
 
 def session_service_tools(*, product_plan: bool) -> tuple[RuntimeServiceTool, ...]:
-    return (
-        (SERVICE_BRIDGE_TOOL, SERVICE_PLAN_TOOL, SERVICE_ARTIFACT_TOOL)
-        if product_plan
-        else SESSION_SERVICE_TOOLS
-    )
+    return (SERVICE_PLAN_TOOL, SERVICE_ARTIFACT_TOOL) if product_plan else SESSION_SERVICE_TOOLS
 
 
 SERVICE_TOOL_CAPABILITIES = {
