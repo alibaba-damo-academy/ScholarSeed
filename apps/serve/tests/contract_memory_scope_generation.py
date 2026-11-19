@@ -29,6 +29,49 @@ from service.platform.memory import (
 )
 
 
+class IncrementalInputContract(unittest.TestCase):
+    def test_new_ids_alias_and_restore_without_narrowing_existing_evidence_schema(self):
+        messages = [
+            {"id": "old-user", "role": "user", "text": "I study retrieval."},
+            {"id": "old-assistant", "role": "assistant", "text": "Compare chapter headings."},
+            {"id": "new-user", "role": "user", "text": "Use that plan."},
+        ]
+        payload = attribution.payload_for(messages, ["new-user"])
+        schema = attribution.schema_for(messages)
+        wire, reverse = attribution.alias_request({"payload": payload, "schema": schema})
+        self.assertEqual(wire["payload"]["new_message_ids"], ["S3"])
+        self.assertEqual(payload["new_message_ids"], ["new-user"])
+        primary = wire["schema"]["properties"]["user"]["items"]["properties"]["primary_evidence"]
+        self.assertEqual(primary["items"]["properties"]["source_id"]["enum"], ["S1", "S3"])
+        for source, text in (("S3", "Use that plan."), ("S1", "I study retrieval.")):
+            with self.subTest(source=source):
+                output = {
+                    "user": [
+                        {
+                            "id": "u1",
+                            "dimension": "research_arrangements_and_progress",
+                            "what": text,
+                            "scope": None,
+                            "temporal_expression": None,
+                            "primary_evidence": [{"source_id": source, "quote": text}],
+                            "context_source_ids": ["S2"],
+                        }
+                    ],
+                    "assistant": [],
+                }
+                restored = attribution.restore(attribution.BRANCH, output, reverse)
+                projected, _ = attribution.project_request(
+                    attribution.BRANCH, restored, payload, schema, messages
+                )
+                self.assertEqual(
+                    projected["memories"][0]["source_ids"], [reverse[source], "old-assistant"]
+                )
+        self.assertEqual(
+            attribution.payload_for(messages)["new_message_ids"],
+            [message["id"] for message in messages],
+        )
+
+
 class OverviewSchemaContract(unittest.TestCase):
     def document(self):
         work = {dimension: [] for dimension in model.DIMENSIONS}
@@ -519,12 +562,17 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(partitions[scope]["snapshot"]["messages"], snap["messages"])
 
     async def test_restart_after_extraction_receipt_precedes_checkpoint(self):
+        snapshot = self.snapshot("A")
+        snapshot["messages"].append(
+            {"id": "a1", "role": "assistant", "text": "I can help evaluate the baseline."}
+        )
+        snapshot["new_message_ids"] = ["a1"]
         with patch.object(
             self.store, "save_scoped_extraction", side_effect=RuntimeError("interrupted")
         ):
             with self.assertRaisesRegex(RuntimeError, "interrupted"):
-                await self.service.ingest(self.owner, self.a, self.snapshot("A"))
-        result = await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+                await self.service.ingest(self.owner, self.a, snapshot)
+        result = await self.service.ingest(self.owner, self.a, snapshot)
         self.assertEqual(result["scope_revisions"], {"global": 1, "project": 1})
         self.assertEqual(self.model.extractions, 1)
 

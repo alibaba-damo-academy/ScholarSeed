@@ -48,13 +48,25 @@ class MemorySynchronization:
             sent_at = message.get("sent_at")
             if message.get("role") == "user" and isinstance(sent_at, (int, float)):
                 message["time"] = datetime.fromtimestamp(sent_at, UTC).isoformat()
+        context = conversation_snapshot(
+            session_id,
+            {
+                **history,
+                "turns": [row for row in history["turns"] if str(row.get("turn_id")) in completed],
+            },
+            activity,
+        )
         result = None
         for pending, batch_scopes in batches.items():
             batch_history = {
                 **history,
                 "turns": [row for row in history["turns"] if str(row.get("turn_id")) in pending],
             }
-            snapshot = conversation_snapshot(session_id, batch_history, activity)
-            snapshot["completed_turn_ids"] = sorted(pending)
+            new_messages = conversation_snapshot(session_id, batch_history, activity)["messages"]
+            snapshot = {
+                **context,
+                "new_message_ids": [message["id"] for message in new_messages],
+                "completed_turn_ids": sorted(pending),
+            }
             result = self.submit(owner, namespace, session_id, snapshot, tuple(batch_scopes))
         return result
