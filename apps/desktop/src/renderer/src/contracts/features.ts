@@ -165,6 +165,7 @@ export interface PanelContribution {
     | 'project-page'
     | 'project-action'
     | 'conversation-header'
+    | 'conversation-actions'
     | 'conversation-title-prefix'
     | 'conversation-title'
     | 'conversation-overview'
