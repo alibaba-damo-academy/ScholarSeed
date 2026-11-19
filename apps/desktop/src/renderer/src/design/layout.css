@@ -455,6 +455,9 @@
   --vds-composer-selection-width: 268px;
   --vds-composer-template-field-height: 26px;
   --vds-schedule-composer-min-height: 160px;
+  --vds-schedule-composer-padding-block: calc(
+    (var(--vds-control-height-md) - var(--vds-lh-body-lv2)) / 2 - var(--vds-border-width-1)
+  );
   --vds-composer-hint-padding-bottom: 10px;
   --vds-composer-send-icon-stroke: 1.8;
   --vds-reference-picker-max-height: calc(min(420px, 70vh) - var(--vds-space-2));
