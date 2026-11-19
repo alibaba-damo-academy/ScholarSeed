@@ -108,7 +108,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
       'banner',
       'inline message',
     ],
-    use: '页面内常驻的状态说明(neutral/info/success/warning/error)；layout=stacked用于会话内常驻提示，线性图标居中、彩色标题、完整说明与右侧可换行操作；warning表示可恢复异常，error表示阻断报错',
+    use: '页面内常驻的状态说明(neutral/info/success/warning/error)；layout=stacked用于会话内常驻提示，actionLayout=responsive使窄容器中的操作逐行排列；线性图标居中、彩色标题、完整说明；warning表示可恢复异常，error表示阻断报错',
     replaces: ['div'],
     avoid: '一次性的操作反馈用 Toast; 需要用户确认才能继续的用 AlertDialog',
   },
