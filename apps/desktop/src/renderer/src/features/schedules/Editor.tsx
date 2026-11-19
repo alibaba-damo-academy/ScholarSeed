@@ -135,13 +135,19 @@ export function Editor({
           if (!open) close()
         }}
       >
-        <DialogContent aria-describedby={undefined} data-testid="schedule-editor" inert={discard}>
+        <DialogContent
+          aria-describedby={undefined}
+          data-testid="schedule-editor"
+          inert={discard}
+          headerLayout="aligned"
+          className="!w-[var(--vds-schedule-editor-width)] !gap-[var(--vds-space-3)]"
+        >
           <DialogHeader>
             <DialogTitle>{t(editing ? 'edit' : 'create')}</DialogTitle>
           </DialogHeader>
           <Form
             key={discard ? 'confirming-discard' : 'editing'}
-            className="grid gap-[var(--vds-space-5)]"
+            className="grid gap-[var(--vds-space-3)]"
             onSubmit={(event) => {
               event.preventDefault()
               void submit()
