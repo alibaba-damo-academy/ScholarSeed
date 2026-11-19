@@ -126,3 +126,44 @@
   --auth-text: #3d3a34;
   --auth-muted: #8d8778;
 }
+
+:root[data-theme='dark'] {
+  --bg: var(--vds-bg-gray-default);
+  --bg-2: var(--vds-bg-white-default);
+  --bg-3: var(--vds-bg-component);
+  --text: var(--vds-text-primary);
+  --text-1: oklch(0.94 0.006 245);
+  --text-2: oklch(0.84 0.004 90);
+  --text-3: oklch(0.74 0.004 90);
+  --text-4: oklch(0.54 0.004 90);
+  --hover-bg: var(--vds-bg-gray-hover);
+  --accent: #718793;
+  --accent-soft: var(--vds-brand-light-bg-default);
+  --accent-ink: oklch(0.94 0.006 245);
+  --icon: oklch(0.94 0.006 245);
+  --active-bg: var(--vds-brand-light-bg-default);
+  --active-border: #718994;
+  --active-text: oklch(0.94 0.006 245);
+  --on-accent: oklch(0.16 0.012 245);
+  --c-fact: oklch(0.74 0.01 245);
+  --c-inference: oklch(0.72 0.07 300);
+  --c-opinion: oklch(0.76 0.1 75);
+  --c-experience: oklch(0.72 0.08 155);
+  --c-tension: oklch(0.72 0.1 32);
+  --desktop: var(--vds-bg-page);
+  --sidebar-surface: var(--vds-bg-gray-default);
+  --sidebar-divider: linear-gradient(
+    to bottom,
+    transparent 0%,
+    oklch(0.38 0.016 250) 10%,
+    oklch(0.47 0.02 250) 50%,
+    oklch(0.38 0.016 250) 90%,
+    transparent 100%
+  );
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.25), 0 6px 20px rgb(0 0 0 / 0.22);
+  /* Legacy surfaces share the current semantic background palette. */
+  --paper: var(--vds-bg-gray-default);
+  --paper-2: var(--vds-bg-white-default);
+  --bubble-user: var(--vds-other-overlay-1);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25), 0 6px 20px rgb(0 0 0 / 0.2);
+}

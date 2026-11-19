@@ -19,6 +19,15 @@ interface AutosaveState {
 }
 
 const SETTINGS_TOOL_PAGES = ['prompts', 'files', 'general'] as const
+
+// Canonical descriptions sent to the model as part of the tool definition.
+const SETTINGS_TOOL_DESCRIPTIONS = {
+  open_settings_page:
+    'Open an allowlisted settings page. Use prompts for AI prompts, files for file settings, or general.',
+  set_interface_language:
+    'Set the interface language to zh (Chinese), en (English), or system. Wait for the user to handle any unsaved-document confirmation.',
+  set_file_autosave: 'Set automatic saving for files in the current desktop preference profile.',
+} as const
 type SettingsToolPage = (typeof SETTINGS_TOOL_PAGES)[number]
 
 interface SettingsToolsActions {
@@ -35,8 +44,7 @@ export function settingsTools(actions: SettingsToolsActions): WorkbenchTool[] {
   return [
     {
       name: 'open_settings_page',
-      description:
-        'Open an allowlisted settings page. Use prompts for AI prompts, files for file settings, or general.',
+      description: SETTINGS_TOOL_DESCRIPTIONS.open_settings_page,
       capability: 'settings',
       scope: 'window',
       page: true,
@@ -55,8 +63,7 @@ export function settingsTools(actions: SettingsToolsActions): WorkbenchTool[] {
     },
     {
       name: 'set_interface_language',
-      description:
-        'Set the interface language to zh (Chinese), en (English), or system. Wait for the user to handle any unsaved-document confirmation.',
+      description: SETTINGS_TOOL_DESCRIPTIONS.set_interface_language,
       capability: 'settings',
       scope: 'window',
       inputSchema: {
@@ -76,7 +83,7 @@ export function settingsTools(actions: SettingsToolsActions): WorkbenchTool[] {
     },
     {
       name: 'set_file_autosave',
-      description: 'Set automatic saving for files in the current desktop preference profile.',
+      description: SETTINGS_TOOL_DESCRIPTIONS.set_file_autosave,
       capability: 'settings',
       scope: 'window',
       defaultDiscovery: true,

@@ -82,7 +82,7 @@ import { AnnotationSummary, annotationDisplay } from './Notes'
 import { draftReferenceGroups } from './grouping'
 import { deletableAnswerAnnotationIds } from './state'
 import { Translation } from './Translation'
-import { TaskOverviewBody, useTaskOverviewFindSpace } from './Overview'
+import { TaskOverviewBody } from './Overview'
 import { assistantHeadingScope, truncateProjectName } from './heading'
 import { listTaskHistory } from './history'
 import {
@@ -265,7 +265,7 @@ export function AiPanel({
   const panelRef = useRef<HTMLElement | null>(null)
   const [findRequest, setFindRequest] = useState(0)
   const [findOpen, setFindOpen] = useState(false)
-  useTaskOverviewFindSpace(findOpen && !compact)
+  const [findHeaderTarget, setFindHeaderTarget] = useState<HTMLDivElement | null>(null)
   const openFind = useCallback(() => {
     setFindOpen(true)
     setFindRequest((request) => request + 1)
@@ -278,7 +278,10 @@ export function AiPanel({
       data-testid="conversation-find-open"
       icon={<TextSearch />}
       aria-pressed={findOpen}
-      onClick={openFind}
+      onClick={() => {
+        if (findOpen) setFindOpen(false)
+        else openFind()
+      }}
     />
   )
   useEffect(() => {
@@ -992,7 +995,7 @@ export function AiPanel({
         data-workbench-motion={floatingContent && !compact ? 'conversation' : undefined}
       >
         <div
-          className={`vds-ai-head box-border flex h-[var(--vds-ai-header-height)] items-center justify-between gap-[var(--vds-ai-header-gap)] border-b border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-default)] p-[var(--vds-ai-header-padding)] transition-[max-height,opacity] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none ${!embedded && !ai.docked ? 'cursor-grab touch-none active:cursor-grabbing' : ai.docked ? 'h-[var(--vds-workbench-header-height)]' : ''} ${headerCollapsed ? '!max-h-0 !overflow-hidden opacity-0 pointer-events-none' : 'max-h-[var(--vds-workbench-header-height)] opacity-[var(--vds-opacity-full)]'}`}
+          className={`vds-ai-head box-border flex h-[var(--vds-ai-header-height)] items-center justify-between gap-[var(--vds-ai-header-gap)] has-[[data-presentation=inline]]:gap-[var(--vds-ai-header-actions-gap)] border-b border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-default)] p-[var(--vds-ai-header-padding)] transition-[max-height,opacity] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none ${!embedded && !ai.docked ? 'cursor-grab touch-none active:cursor-grabbing' : ai.docked ? 'h-[var(--vds-workbench-header-height)]' : ''} ${headerCollapsed ? '!max-h-0 !overflow-hidden opacity-0 pointer-events-none' : 'max-h-[var(--vds-workbench-header-height)] opacity-[var(--vds-opacity-full)]'}`}
           aria-hidden={headerCollapsed || undefined}
           ref={(element) => {
             if (element) element.inert = headerCollapsed
@@ -1076,6 +1079,13 @@ export function AiPanel({
                 data-floating-content-toggle
                 data-testid="floating-conversation-toggle"
                 onClick={onToggleContent}
+              />
+            )}
+            {!inlineComposer && !hideHeader && (
+              <div
+                ref={setFindHeaderTarget}
+                data-testid="conversation-find-header"
+                className="flex min-w-0 flex-1 justify-end [-webkit-app-region:no-drag]"
               />
             )}
           </div>
@@ -1433,6 +1443,7 @@ export function AiPanel({
             ) : (
               <Stream
                 findBoundaryRef={panelRef}
+                findHeaderTarget={findHeaderTarget}
                 findOpen={findOpen}
                 findRequest={findRequest}
                 onFindClose={() => setFindOpen(false)}

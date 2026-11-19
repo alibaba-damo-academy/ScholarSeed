@@ -20,6 +20,7 @@
   --brand-spark: #f2c14e;
   /* 多选筛选里「没被选中」的降透明度：比 disabled 更淡，用于把选中项从密集色块里衬出来。 */
   --vds-opacity-deemphasized: 0.3;
+  --vds-opacity-calendar-picker: 0.6;
   --vds-opacity-disabled: 0.5;
   --vds-opacity-menu-disabled: 0.45;
   --vds-opacity-navigation-disabled: 0.35;
@@ -103,6 +104,7 @@
   --vds-toolbar-divider-margin: 7px;
   --vds-workspace-tab-count-font-size: 8px;
   --vds-surface-raised: var(--vds-bg-white-default);
+  --vds-icon-tile-background: var(--vds-surface-raised);
   --vds-surface-muted: var(--vds-bg-gray-default);
   --vds-surface-hover: var(--vds-bg-gray-hover);
   --vds-surface-active: var(--vds-bg-gray-active);
@@ -225,6 +227,8 @@
   --vds-collapsible-gap: var(--vds-space-2);
   --vds-collapsible-content-padding: var(--vds-space-3);
   --vds-tabs-gap: var(--vds-space-3);
+  --vds-tabs-active-bg: var(--vds-bg-white-default);
+  --vds-tabs-active-shadow: var(--vds-shadow-1-center);
   --vds-tabs-list-gap: var(--vds-space-1);
   --vds-tabs-list-padding: var(--vds-space-1);
   --vds-tabs-content-padding: var(--vds-space-3);
@@ -423,6 +427,9 @@
   --vds-surface-hover: var(--vds-bg-gray-hover);
   --vds-surface-active: var(--vds-bg-gray-active);
   --vds-control-border: #464646;
+  --vds-tabs-active-bg: #141414;
+  --vds-tabs-active-shadow: 0 0 0 0 transparent;
+  --vds-icon-tile-background: var(--vds-surface-muted);
   --vds-control-border-hover: #585858;
   --vds-card-border: #383838;
   --vds-button-outline-bg-default: var(--vds-other-overlay-1);
@@ -438,6 +445,9 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]):not(.light) {
+    --vds-tabs-active-bg: #141414;
+    --vds-tabs-active-shadow: 0 0 0 0 transparent;
+    --vds-icon-tile-background: var(--vds-surface-muted);
     --vds-control-border: #464646;
     --vds-control-border-hover: #585858;
     --vds-card-border: #383838;

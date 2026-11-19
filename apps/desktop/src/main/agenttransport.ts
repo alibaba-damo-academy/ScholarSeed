@@ -6,6 +6,7 @@ import type { BrowserNavigateProof, BrowserReadProof } from './grant.ts'
 import type { BrowserHistoryPage } from '../browser.ts'
 import type { HistoryAgentProof } from './history.ts'
 import {
+  WORKBENCH_TOOL_FAILURE,
   isWorkbenchCapability,
   type WorkbenchOperation,
   type WorkbenchToolResult,
@@ -446,7 +447,7 @@ export async function createAgentTransport(
         )
         respond(response, 200, result)
       } catch {
-        respond(response, 503, { status: 'failed', error: 'tool_unavailable' })
+        respond(response, 503, { status: 'failed', error: WORKBENCH_TOOL_FAILURE.toolUnavailable })
       } finally {
         activeRequests--
       }

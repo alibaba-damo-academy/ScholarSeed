@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { WebContents, WebFrameMain } from 'electron'
 import {
+  WORKBENCH_TOOL_FAILURE,
   WORKBENCH_TOOL_CHANNEL,
   workbenchTurnKey,
   type WorkbenchOperation,
@@ -73,7 +74,8 @@ export class WorkbenchToolHost {
       if (binding.contents === contents) this.bindings.delete(key)
     }
     for (const { binding, finish } of this.pending.values()) {
-      if (binding.contents === contents) finish({ status: 'failed', error: 'window_unavailable' })
+      if (binding.contents === contents)
+        finish({ status: 'failed', error: WORKBENCH_TOOL_FAILURE.windowUnavailable })
     }
   }
 
@@ -84,17 +86,20 @@ export class WorkbenchToolHost {
   ): Promise<WorkbenchToolResult> {
     const binding = this.bindings.get(workbenchTurnKey(turn))
     if (!binding || !this.isCurrent(binding))
-      return Promise.resolve({ status: 'failed', error: 'window_unavailable' })
+      return Promise.resolve({ status: 'failed', error: WORKBENCH_TOOL_FAILURE.windowUnavailable })
 
     const signature = JSON.stringify(operation)
     const previous = binding.requests.get(requestId)
     if (previous) {
       return previous.signature === signature
         ? previous.result
-        : Promise.resolve({ status: 'failed', error: 'request_id_conflict' })
+        : Promise.resolve({ status: 'failed', error: WORKBENCH_TOOL_FAILURE.requestIdConflict })
     }
     if (binding.requests.size >= MAX_REQUESTS_PER_TURN)
-      return Promise.resolve({ status: 'failed', error: 'request_capacity_exhausted' })
+      return Promise.resolve({
+        status: 'failed',
+        error: WORKBENCH_TOOL_FAILURE.requestCapacityExhausted,
+      })
 
     const id = randomUUID()
     const request: WorkbenchToolRequest = {
@@ -110,14 +115,14 @@ export class WorkbenchToolHost {
         resolve(result)
       }
       const timer = setTimeout(
-        () => finish({ status: 'failed', error: 'outcome_unconfirmed' }),
+        () => finish({ status: 'failed', error: WORKBENCH_TOOL_FAILURE.outcomeUnconfirmed }),
         REQUEST_TIMEOUT_MS
       )
       this.pending.set(id, { binding, finish })
       try {
         binding.frame.send(WORKBENCH_TOOL_CHANNEL.request, request)
       } catch {
-        finish({ status: 'failed', error: 'window_unavailable' })
+        finish({ status: 'failed', error: WORKBENCH_TOOL_FAILURE.windowUnavailable })
       }
     })
     binding.requests.set(requestId, { signature, result })
