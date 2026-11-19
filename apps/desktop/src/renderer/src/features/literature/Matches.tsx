@@ -6,7 +6,7 @@ import { searchFailureMessageKey } from './error'
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Link, Upload } from 'lucide-react'
+import { ArrowUpFromLine, Link, MessageCircle, Plus, Upload } from 'lucide-react'
 
 import type {
   LiteratureSearchPaper,
@@ -25,12 +25,14 @@ import {
   IconButton,
   EmptyState,
   ScrollArea,
+  Skeleton,
   Spinner,
   Tag,
   Tooltip,
   useToast,
 } from '../../components/ui'
 import { Icon } from '../../icons'
+import aiThinking from '../../assets/ai-thinking.gif'
 import {
   reviewEvidence,
   searchPapersBibtex,
@@ -48,6 +50,7 @@ export interface SearchActions {
   receipts: ReadonlyMap<string, JoinDestination>
   Join: React.ComponentType<Omit<React.ComponentProps<typeof Joining>, 'ports'>>
   Batch?: React.ComponentType<{
+    icon?: React.ReactNode
     papers: LiteratureSearchPaper[]
     source?: HeldFulltextSource
     selection?: { count: number; total: number }
@@ -58,6 +61,47 @@ export interface SearchActions {
 }
 const SearchContext = createContext<SearchActions | null>(null)
 const VISIBLE_SEARCH_AUTHORS = 2
+const SCROLL_END_TOLERANCE_PX = 1
+
+function SearchProcessText({ text, label }: { text: string; label: string }): React.JSX.Element {
+  const viewport = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
+  const [fade, setFade] = useState(false)
+  const updateFade = (): void => {
+    const element = viewport.current
+    if (element)
+      setFade(
+        element.scrollHeight - element.clientHeight - element.scrollTop > SCROLL_END_TOLERANCE_PX
+      )
+  }
+  useEffect(() => {
+    updateFade()
+    const observer = new ResizeObserver(updateFade)
+    if (viewport.current) observer.observe(viewport.current)
+    if (content.current) observer.observe(content.current)
+    return () => observer.disconnect()
+  }, [text])
+  return (
+    <div className="ml-[var(--vds-space-3)] min-w-0 border-l border-[var(--vds-divider-default)] pl-[var(--vds-space-5)]">
+      <div className="overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)]">
+        <div
+          ref={viewport}
+          role="region"
+          aria-label={label}
+          tabIndex={0}
+          data-testid="search-process-text"
+          data-fade={fade}
+          onScroll={updateFade}
+          className="max-h-[calc(var(--vds-lh-body-lv1)*3+(var(--vds-space-2)-var(--vds-border-width-1))*2)] overflow-y-auto px-[var(--vds-space-2)] py-[calc(var(--vds-space-2)-var(--vds-border-width-1))] text-[length:var(--vds-font-body-lv1)] font-[number:var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)] data-[fade=true]:[mask-image:linear-gradient(to_bottom,black_60%,transparent)]"
+        >
+          <div ref={content} className="whitespace-pre-wrap break-words">
+            {text}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export function SearchSurface({
   actions,
@@ -101,7 +145,7 @@ const RESULT_COLUMN_SETS: Record<ResultColumnSet, ResultColumnLayout> = {
     detailAbstract: true,
   },
   candidates: {
-    grid: 'grid-cols-[42px_minmax(360px,2fr)_minmax(280px,1.35fr)]',
+    grid: 'grid-cols-[42px_minmax(360px,1fr)_minmax(140px,0.2fr)]',
     minWidth: SEARCH_RESULTS_NO_ACCESS_MIN_WIDTH_PX,
     access: false,
     detailAbstract: false,
@@ -340,7 +384,6 @@ function FulltextAccessBadge({
 
 export interface LiteratureSearchViewProps {
   hideContinueInAI?: boolean
-  autoExpandProcess?: boolean
   taskId?: string
   query?: string
   papers: LiteratureSearchPaper[]
@@ -381,7 +424,6 @@ function LibraryStatusNotice({
 /** Shared result presentation for a running search task or a saved conversation result. */
 function SearchContents({
   hideContinueInAI,
-  autoExpandProcess,
   papers,
   status,
   query,
@@ -430,10 +472,10 @@ function SearchContents({
   const failureKey = searchFailureMessageKey(error)
   const failureMessage = failureKey ? t(failureKey) : undefined
   const processText = [output, failureMessage].filter(Boolean).join('\n')
-  const [processOpen, setProcessOpen] = useState(() => Boolean(autoExpandProcess && running))
+  const [processOpen, setProcessOpen] = useState(false)
   useEffect(() => {
-    if (autoExpandProcess) setProcessOpen(running)
-  }, [autoExpandProcess, running])
+    if (!running) setProcessOpen(false)
+  }, [running])
   const reviewResults = papers.some((paper) => paper.decision && paper.decision !== 'candidate')
   const shown = useMemo(
     () => visibleSearchPapers(papers, access, sort, decision),
@@ -467,57 +509,77 @@ function SearchContents({
     setSelected((current) => new Set([...current].filter((id) => !ids.includes(id))))
   }
 
+  const toolbar = !running ? (
+    <div className="ml-auto flex min-w-0 shrink-0 flex-wrap items-center justify-end gap-[var(--vds-space-3)]">
+      {!hideContinueInAI && columnSet !== 'candidates' && actions.continueInAI && (
+        <Button
+          variant="secondary"
+          disabled={!papers.length}
+          onClick={() => actions.continueInAI?.(query ?? '', picked.length ? picked : papers)}
+        >
+          {t('discovery.continueAI')}
+        </Button>
+      )}
+      <div className="ml-auto flex min-h-[var(--vds-control-height-md)] shrink-0 items-center gap-[var(--vds-space-2)]">
+        <Tooltip content={t('batch.export')} side="bottom" portalled>
+          <IconButton
+            title={undefined}
+            label={t('batch.export')}
+            icon={<ArrowUpFromLine size={16} />}
+            variant="ghostIcon"
+            size="md"
+            loading={exporting}
+            disabled={exporting || picked.length === 0 || !actions.saveBibtex}
+            data-testid="search-export-bib"
+            onClick={() => void exportPapers(picked)}
+          />
+        </Tooltip>
+        {columnSet === 'candidates' && actions.continueInAI ? (
+          <Tooltip content={t('discovery.continueAI')} side="bottom" portalled>
+            <IconButton
+              title={undefined}
+              label={t('discovery.continueAI')}
+              icon={<MessageCircle size={16} />}
+              variant="ghostIcon"
+              size="md"
+              disabled={!papers.length}
+              onClick={() => actions.continueInAI?.(query ?? '', picked.length ? picked : papers)}
+            />
+          </Tooltip>
+        ) : null}
+        {JoinBatch ? (
+          <JoinBatch
+            icon={<Plus size={14} />}
+            papers={joinable}
+            source={heldSource}
+            selection={selection}
+            onJoined={onJoined}
+          />
+        ) : (
+          <JoinLibraryMenu
+            icon={<Plus size={14} />}
+            papers={joinable}
+            selection={selection}
+            size="md"
+            variant="primary"
+            onJoined={onJoined}
+          />
+        )}
+      </div>
+    </div>
+  ) : null
+
   return (
     <div
       className="relative flex h-full min-h-0 overflow-hidden bg-[var(--vds-bg-gray-default)]"
       data-testid="literature-search-tab"
     >
       <div className="isolate flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex min-w-0 shrink-0 flex-wrap items-center justify-end gap-[var(--vds-space-3)] border-b border-[var(--vds-border-default)] px-[var(--vds-space-5)] py-[var(--vds-space-2)]">
-          {!hideContinueInAI && actions.continueInAI && (
-            <Button
-              variant="secondary"
-              disabled={!papers.length}
-              onClick={() => actions.continueInAI?.(query ?? '', picked.length ? picked : papers)}
-            >
-              {t('discovery.continueAI')}
-            </Button>
-          )}
-          <div className="ml-auto flex min-h-[var(--vds-control-height-md)] shrink-0 items-center gap-[var(--vds-space-3)]">
-            <Button
-              variant="secondary"
-              size="md"
-              loading={exporting}
-              disabled={exporting || picked.length === 0 || !actions.saveBibtex}
-              data-testid="search-export-bib"
-              onClick={() => void exportPapers(picked)}
-            >
-              <Upload size="1em" aria-hidden="true" />
-              {t('batch.export')}
-            </Button>
-            {JoinBatch ? (
-              <JoinBatch
-                papers={joinable}
-                source={heldSource}
-                selection={selection}
-                onJoined={onJoined}
-              />
-            ) : (
-              <JoinLibraryMenu
-                papers={joinable}
-                selection={selection}
-                size="md"
-                variant="primary"
-                onJoined={onJoined}
-              />
-            )}
-          </div>
-        </header>
         <ScrollArea
           overlay
           overlayScrollOnly
           className="flex min-h-0 w-full min-w-0 flex-1 flex-col"
-          viewportClassName="min-h-0 flex-1 px-[var(--vds-space-5)] py-[var(--vds-space-4)] [&>div]:flex [&>div]:flex-col [&>div]:gap-[var(--vds-space-4)]"
+          viewportClassName="min-h-0 flex-1 px-[var(--vds-space-4)] py-[var(--vds-space-4)] [&>div]:flex [&>div]:flex-col [&>div]:gap-[var(--vds-space-4)]"
           viewportProps={{ 'aria-label': t('result.receipt') }}
         >
           {streamError ? (
@@ -533,39 +595,54 @@ function SearchContents({
           {warning ? <Alert tone="warning" description={warning} /> : null}
 
           <Collapsible
-            className="!gap-[var(--vds-space-4)]"
+            data-testid="search-process"
+            className="!gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] pb-[calc(var(--vds-space-4)-var(--vds-border-width-1))]"
             open={processOpen}
             onOpenChange={setProcessOpen}
           >
-            <CollapsibleTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="!h-auto min-h-[var(--vds-control-height-md)] !w-fit max-w-full !justify-start gap-[var(--vds-space-2)] !rounded-[var(--vds-radius-4)] !border-[var(--vds-border-default)] !px-[var(--vds-space-3)] !py-[var(--vds-space-2)]"
-              >
-                <span className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                  {running ? <Spinner size="sm" /> : <Icon name="sparkle" size={15} />}
-                  <span className="font-[var(--vds-fw-semibold)] text-[var(--vds-text-primary)]">
-                    {t('search.output')}
-                  </span>
-                  {elapsed ? (
-                    <span className="font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
-                      {t('search.elapsed', { elapsed })}
-                    </span>
-                  ) : null}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={`inline-flex shrink-0${processOpen ? ' rotate-180' : ''}`}
+            <div className="flex min-h-[var(--vds-control-height-md)] min-w-0 flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
+              <CollapsibleTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="!h-[var(--vds-control-height-xs)] !w-fit max-w-full !justify-start gap-[var(--vds-space-2)] !px-0 !py-0 !text-[length:var(--vds-font-body-lv2)] !font-[number:var(--vds-fw-regular)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-text-secondary)]"
                 >
-                  <Icon name="chevron-down" size={14} />
-                </span>
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="[--vds-collapsible-content-padding:var(--vds-space-2)]">
-              <pre className="m-0 max-h-[var(--vds-layout-session-output-max-height)] overflow-y-auto whitespace-pre-wrap break-words font-[family-name:var(--vds-font-code)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-secondary)]">
-                {processText || (running ? t('search.starting') : t('search.noOutput'))}
-              </pre>
+                  {running ? (
+                    <Spinner imageSrc={aiThinking} size="sm" aria-hidden="true" />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex size-[var(--vds-control-height-xs)] shrink-0 items-center justify-center rounded-[var(--vds-radius-2)] border border-[var(--vds-divider-default)] bg-[var(--vds-surface-raised)]${processOpen ? ' rotate-180' : ''}`}
+                    >
+                      <Icon name="chevron-down" size={12} />
+                    </span>
+                  )}
+                  <span className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
+                    <span>
+                      {running
+                        ? t('search.searching')
+                        : status === 'completed'
+                          ? t('search.completed')
+                          : t('search.output')}
+                    </span>
+                    {elapsed ? <span>{t('search.elapsed', { elapsed })}</span> : null}
+                  </span>
+                </Button>
+              </CollapsibleTrigger>
+              {toolbar}
+            </div>
+            {!processOpen && query ? (
+              <SearchProcessText text={query} label={t('search.output')} />
+            ) : null}
+            <CollapsibleContent className="!border-0 !bg-transparent !p-0">
+              {processOpen ? (
+                <SearchProcessText
+                  text={
+                    processText || query || (running ? t('search.starting') : t('search.noOutput'))
+                  }
+                  label={t('search.output')}
+                />
+              ) : null}
             </CollapsibleContent>
           </Collapsible>
           {!running && papers.length === 0 ? (
@@ -697,9 +774,33 @@ function SearchContents({
               </div>
             </section>
           ) : (
-            <div className="flex flex-1 items-center justify-center">
-              <Spinner aria-label={t('search.starting')} />
-            </div>
+            <section
+              aria-label={t('search.starting')}
+              aria-busy="true"
+              data-testid="search-results-skeleton"
+              className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)]"
+            >
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.2fr)] gap-[var(--vds-space-5)] bg-[var(--vds-bg-gray-hover)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+                <span>{t('search.literature')}</span>
+                <span>{t('search.reason')}</span>
+              </div>
+              {Array.from({ length: 6 }, (_, row) => (
+                <div
+                  key={row}
+                  aria-hidden="true"
+                  className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.2fr)] gap-[var(--vds-space-5)] border-t border-[var(--vds-divider-default)] p-[var(--vds-space-3)]"
+                >
+                  {[0, 1].map((column) => (
+                    <div key={column} className="flex flex-col gap-[var(--vds-space-2)]">
+                      <Skeleton height="var(--vds-space-3)" />
+                      <Skeleton height="var(--vds-space-3)" width={column ? '100%' : '34%'} />
+                      <Skeleton height="var(--vds-space-3)" width={column ? '100%' : '34%'} />
+                      <Skeleton height="var(--vds-space-3)" width={column ? '60%' : '17%'} />
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </section>
           )}
         </ScrollArea>
       </div>
