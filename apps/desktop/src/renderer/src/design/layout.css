@@ -1,10 +1,11 @@
 /* Page composition defaults; reader width follows the paper discovery design. */
 :root {
   --vds-popover-arrow-size: 8px;
-  --vds-discovery-width: 1240px;
-  --vds-discovery-search-height: 48px;
+  --vds-layout-catalog-content-width: 1000px;
+  --vds-discovery-search-height: 44px;
   --vds-discovery-preferences-width: 260px;
   --vds-discovery-card-height: 168px;
+  --vds-discovery-wide-card-min-width: 720px;
   --vds-discovery-figure-width: 260px;
   --vds-discovery-figure-ratio: 26%;
   --vds-discovery-ai-bg: #edf2ee;
@@ -35,7 +36,6 @@
   --vds-discovery-tight-gap: 10px;
   --vds-discovery-soft-inset: 14px;
   --vds-discovery-reader-width: 1000px;
-  --vds-discovery-page-x: 40px;
   --vds-discovery-page-y: 34px;
   --vds-discovery-page-bottom: 90px;
   --vds-discovery-card-min: 318px;
@@ -144,7 +144,6 @@
   --vds-workbench-light-text-muted: #7c7767;
   --vds-workbench-light-border: #ded8c9;
   --vds-workbench-light-divider: #e9e4d6;
-  --vds-skills-content-width: 1000px;
   --vds-skills-card-min-width: 320px;
   --vds-skills-card-max-width: 380px;
   --vds-skills-installed-card-max-width: 520px;

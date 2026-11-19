@@ -2,6 +2,7 @@ import React from 'react'
 import { ArrowLeft, Hammer, Plug } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { skillsWorkbenchTools } from './tools'
 import type { FeatureModule } from '../../contracts/features'
 import { Skills } from '../../components/business/Skills'
 import { Button, Page, PageBody, Tabs, TabsList, TabsTrigger } from '../../components/ui'
@@ -19,6 +20,10 @@ function SkillCenter(): React.JSX.Element {
     (project) => project.id === state.workbenchReturnProjectId
   )
   const [section, setSection] = React.useState('skills')
+  const target = state.skillCenterTarget
+  React.useLayoutEffect(() => {
+    if (target) setSection('skills')
+  }, [target])
   const navigation = (
     <Tabs value={section} onValueChange={(value) => setSection(String(value))}>
       <TabsList
@@ -39,7 +44,7 @@ function SkillCenter(): React.JSX.Element {
   return (
     <Page
       padding="none"
-      className={`h-full overflow-hidden [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] py-[var(--vds-space-4)] ${section === 'skills' ? '[--vds-skills-page-inset:var(--vds-space-6)]' : 'px-[var(--vds-space-6)]'}`}
+      className={`h-full overflow-hidden [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] py-[var(--vds-space-4)] ${section === 'skills' ? '[--vds-catalog-inset:var(--vds-space-6)]' : 'px-[var(--vds-space-6)]'}`}
       data-testid="skill-center"
     >
       {returnProject && (
@@ -60,6 +65,7 @@ function SkillCenter(): React.JSX.Element {
         {section === 'skills' ? (
           <Skills
             navigation={navigation}
+            target={target}
             detailContentClassName="!left-[calc(50%+var(--vds-layout-rail-width)/2)] [--vds-skills-document-viewport-width:min(var(--vds-skills-document-width),calc(100vw-var(--vds-layout-rail-width)-var(--vds-space-8)))]"
           />
         ) : (
@@ -73,6 +79,7 @@ function SkillCenter(): React.JSX.Element {
 export function skillsFeature(): FeatureModule {
   return {
     id: 'skills',
+    workbenchTools: skillsWorkbenchTools,
     activityItems: [
       {
         key: 'skills',

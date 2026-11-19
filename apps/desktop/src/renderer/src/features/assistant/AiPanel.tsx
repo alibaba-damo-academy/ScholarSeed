@@ -752,7 +752,6 @@ export function AiPanel({
           return (
             <ReferenceAttachment
               variant="text"
-              className="[&>span:last-of-type]:!text-[var(--vds-brand-bg-default)] hover:[&>span:last-of-type]:!text-[var(--vds-brand-bg-hover)]"
               icon={<MessageCircle size={12} strokeWidth={1.5} />}
               label={
                 <Button unstyled onClick={() => void act.openSession(ref.source_id)}>

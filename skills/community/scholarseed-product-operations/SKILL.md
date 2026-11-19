@@ -1,13 +1,14 @@
 ---
 name: scholarseed-product-operations
-version: "2026.11.17+3"
+version: "2026.11.18+2"
 description: >-
   Use ScholarSeed product operations, conversation components, local code execution
   and project edits. Covers resources/PDFs, retrieval, history, delivery/imports,
-  plans, schedules, MCP, webpages and permission recovery. Load for choosing displayed rows,
-  even if no card was requested. Skip for self-contained text answers and feature discussion.
+  plans, schedules, MCP, webpages and permission recovery. Load for workbench how-to questions
+  and requests to operate the workbench, or for choosing displayed rows even if no card was requested.
+  Skip for self-contained text answers unrelated to product usage.
 metadata:
-  version: "2026.11.17+3"
+  version: "2026.11.18+2"
 ---
 
 # ScholarSeed Product Operations
@@ -35,6 +36,7 @@ Do not load Bridge merely to run local code or use the native plan tool.
 | Open a webpage, including external-browser requests | [Browser](references/scholarseed-bridge/guides/browser.md) |
 | Provide a clickable source/result/file entry | [Links](references/scholarseed-frontend/README.md) |
 | Use native artifact previews or the workbench | [Workbench](references/scholarseed-chat-ui/guides/workbench.md) |
+| Explain how to use literature and desktop settings, or perform an explicit workbench action | [Workbench operations](references/workbench-operations.md) |
 | Show ordinary charts or tables | [Display](references/scholarseed-chat-ui/guides/conversation.md) |
 | Let the user pick rows and continue | [Selection](references/scholarseed-chat-ui/guides/selection.md) |
 | Create/edit a task Canvas | [Canvas](references/scholarseed-chat-ui/guides/canvas.md) |

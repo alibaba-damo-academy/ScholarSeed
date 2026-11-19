@@ -1,5 +1,8 @@
-import type { OfficeFontCache, OfficeFontCatalog } from './fonts.ts'
-import type { FeedbackSubmissionRequest, FeedbackSubmissionResult } from './feedback.ts'
+import type {
+  FeedbackScreenshotResult,
+  FeedbackSubmissionRequest,
+  FeedbackSubmissionResult,
+} from './feedback.ts'
 import type {
   PdfeIterationEdit,
   PdfeIterationSaveResult,
@@ -13,6 +16,7 @@ export const PDFE_CHANNEL = {
   copyScene: 'scholarseed:pdfe-copy-scene',
   copyComponent: 'scholarseed:pdfe-copy-component',
   captureScreenshot: 'scholarseed:pdfe-capture-screenshot',
+  captureFeedbackScreenshot: 'scholarseed:pdfe-capture-feedback-screenshot',
   submitFeedback: 'scholarseed:pdfe-submit-feedback',
   screenshotCaptured: 'scholarseed:pdfe-screenshot-captured',
   restart: 'scholarseed:pdfe-restart',
@@ -134,6 +138,7 @@ export interface PdfeNativeBridge {
   copyScene?: (target: PdfeTarget, locale?: 'zh' | 'en') => Promise<void>
   copyComponent?: (text: string) => Promise<void>
   captureScreenshot?: () => Promise<void>
+  captureFeedbackScreenshot?: () => Promise<FeedbackScreenshotResult>
   submitFeedback?: (request: FeedbackSubmissionRequest) => Promise<FeedbackSubmissionResult>
   onScreenshotCaptured?: (callback: (capture: PdfeScreenshot) => void) => () => void
   restart?: () => Promise<void>
@@ -158,11 +163,6 @@ export interface PdfeNativeBridge {
   ) => Promise<void>
   onDockChange: (callback: (mode: PdfeDock) => void) => () => void
   onFullscreenChange: (callback: (value: boolean) => void) => () => void
-  requestOfficeFontAccess: () => Promise<boolean>
-  listOfficeFonts: () => Promise<OfficeFontCatalog>
-  readOfficeFont: (id: string) => Promise<Uint8Array>
-  readOfficeFontCache: (fingerprint: string) => Promise<OfficeFontCache | null>
-  writeOfficeFontCache: (fingerprint: string, cache: OfficeFontCache) => Promise<void>
 }
 
 export interface PdfeDiagnosticStatus {
