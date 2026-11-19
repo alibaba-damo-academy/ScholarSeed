@@ -41,6 +41,7 @@ function verify() {
   writeFileSync(join(directory, 'input.json'), JSON.stringify({
     snapshot: candidate.snapshot, component: request.component,
     data: request.data, readySelector: request.readySelector, checks: request.checks || [],
+    viewport: request.viewport,
   }), { flag: 'wx', mode: 0o600 })
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE
@@ -53,6 +54,9 @@ function verify() {
     throw new Error(run.stderr?.trim() || 'Desktop component verification failed')
   }
   const result = JSON.parse(readFileSync(join(directory, 'result.json'), 'utf8'))
+  if (request.viewport !== undefined && result.viewport?.width !== request.viewport.width) {
+    throw new Error(`Requested viewport width ${request.viewport.width} CSS px, rendered ${result.viewport?.width ?? 'an unknown width'}`)
+  }
   console.log(JSON.stringify({
     ...result, sha256: candidate.sha256, screenshot: join(directory, 'component.png'),
   }))

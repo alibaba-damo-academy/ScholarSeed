@@ -7,8 +7,9 @@ import { createPluginHost } from './plugins'
 
 export const COMPONENT_CHECK_ARGUMENT = '--component-check'
 export const COMPONENT_CHECK_LAUNCH_ENV = 'SCHOLARSEED_COMPONENT_CHECK_LAUNCH'
-const WIDTH = 900
-const HEIGHT = 720
+const DEFAULT_WIDTH = 900
+const DEFAULT_HEIGHT = 720
+const MAX_WIDTH = 4096
 const TIMEOUT_MS = 10_000
 const MAX_CHECKS = 16
 const PAINT_SAMPLE_STEP = 128
@@ -27,6 +28,7 @@ interface Job {
   data: unknown
   readySelector: string
   checks: Alignment[]
+  viewport?: { width: number }
 }
 
 // These globals are resolved in the isolated browser when the two functions are serialized.
@@ -181,9 +183,12 @@ export async function runComponentCheck(directory: string): Promise<boolean> {
   app.setPath('sessionData', join(directory, 'session'))
   if (process.platform === 'darwin') app.setActivationPolicy('accessory')
   await app.whenReady()
-  const { snapshot, component, data, readySelector, checks } = JSON.parse(
+  const { snapshot, component, data, readySelector, checks, viewport } = JSON.parse(
     await readFile(join(directory, 'input.json'), 'utf8')
   ) as Job
+  const width = viewport === undefined ? DEFAULT_WIDTH : viewport?.width
+  if (!Number.isInteger(width) || width < 1 || width > MAX_WIDTH)
+    throw new Error(`viewport.width must be an integer between 1 and ${MAX_WIDTH}`)
   if (
     typeof readySelector !== 'string' ||
     !readySelector ||
@@ -209,8 +214,8 @@ export async function runComponentCheck(directory: string): Promise<boolean> {
     show: false,
     focusable: false,
     skipTaskbar: true,
-    width: WIDTH,
-    height: HEIGHT,
+    width,
+    height: DEFAULT_HEIGHT,
     useContentSize: true,
     webPreferences: {
       sandbox: true,
@@ -274,6 +279,10 @@ export async function runComponentCheck(directory: string): Promise<boolean> {
       `(${checkAlignment.toString()})(${JSON.stringify(checks)})`,
       false
     )) as Array<{ ok: boolean }>
+    const renderedViewport = (await frame.executeJavaScript(
+      '({ width: window.innerWidth, height: window.innerHeight })',
+      false
+    )) as { width: number; height: number }
     const image = await captureComponent(owner)
     const visible = window.isVisible()
     const focused = window.isFocused()
@@ -288,7 +297,7 @@ export async function runComponentCheck(directory: string): Promise<boolean> {
         focused,
         assertions,
         renderErrors,
-        viewport: { width: WIDTH, height: HEIGHT },
+        viewport: renderedViewport,
       }),
       { flag: 'wx' }
     )
