@@ -330,7 +330,7 @@ const RADIO_GROUP_ORIENTATION_CLASS_NAMES: Record<RadioGroupOrientation, string>
   vertical: 'flex-col items-start',
 }
 const SWITCH_BASE_CLASS_NAME =
-  'group relative inline-flex flex-none items-center [width:32px] [height:18px] [padding:2px] [border:0] [border-radius:var(--vds-radius-10)] [background:var(--vds-bg-gray-active)] [box-shadow:inset_0_0_0_var(--vds-border-width-1)_var(--vds-switch-off-border)] aria-checked:[--vds-switch-off-border:transparent] cursor-pointer transition-[background-color,box-shadow] duration-[var(--vds-duration-fast)] ease-[var(--vds-ease-standard)] focus-visible:outline-none focus-visible:[box-shadow:var(--vds-focus-brand)] disabled:cursor-not-allowed disabled:opacity-50'
+  'group relative inline-flex flex-none items-center [width:32px] [height:18px] [padding:2px] [border:0] [border-radius:var(--vds-radius-10)] [background:var(--vds-bg-gray-active)] [&[aria-checked=false]:not(:focus-visible)]:[box-shadow:inset_0_0_0_var(--vds-border-width-1)_var(--vds-pophover-default)] cursor-pointer transition-[background-color,box-shadow] duration-[var(--vds-duration-fast)] ease-[var(--vds-ease-standard)] focus-visible:outline-none focus-visible:[box-shadow:var(--vds-focus-brand)] disabled:cursor-not-allowed disabled:opacity-50'
 const SWITCH_TEXT_VARIANT = 'text'
 const SWITCH_VARIANT_CLASS_NAMES: Record<'default' | 'icon' | 'text', string> = {
   default: 'aria-checked:![background:var(--vds-brand-bg-default)]',

@@ -50,9 +50,9 @@
       "warning",
       "banner"
     ],
-    "use": "Persistent in-page status message (neutral/info/success/warning/error). Use layout=stacked for persistent in-session notices, with a centered linear icon, colored title, complete description, and a right-side action that may wrap. warning indicates a recoverable issue; error indicates a blocking failure.",
+    "use": "Persistent in-page status message (neutral/info/success/warning/error). Use layout=stacked for persistent in-session notices and actionLayout=responsive to stack actions in narrow containers. Includes a centered linear icon, colored title, and complete description. warning indicates a recoverable issue; error indicates a blocking failure.",
     "avoid": "Use Toast for one-time action feedback. Use AlertDialog when the user must confirm before continuing.",
-    "sourceHash": "d75d85a640e40e1deadd2fcc32df6bc8d21f547fd6b1fea18ae0318f8018bf1a"
+    "sourceHash": "728acd3c1196aea027ff63effc3a1bb94e909ec916555c56ce7d287081b66786"
   },
   "AlertDialog": {
     "intents": [
