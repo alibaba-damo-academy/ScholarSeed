@@ -1444,7 +1444,7 @@ export const menuSubTriggerClassName = cx(
 export const menuChevronClassName = cx('vds-menu__chevron', MENU_CHEVRON_CLASS_NAME)
 export const menuGroupClassName = 'vds-menu__group'
 export const menuSeparatorClassName =
-  'vds-menu__separator h-[var(--vds-border-width-1)] border-0 bg-[var(--vds-border-default)] [margin:var(--vds-space-2)_var(--vds-space-2)]'
+  'vds-menu__separator h-[var(--vds-border-width-1)] border-0 bg-[var(--vds-menu-separator-color)] [margin:var(--vds-space-2)_var(--vds-space-2)]'
 export const menuLabelClassName =
   'vds-menu__label px-[var(--vds-space-2)] py-[6px] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-medium text-[var(--vds-text-primary)]'
 export const menuLabelInsetClassName = 'vds-menu__label--inset pl-[var(--vds-space-8)]'

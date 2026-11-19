@@ -1090,6 +1090,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-markdown-slash-menu-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-markdown-slash-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-material-tree-indent` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-menu-separator-color` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-message-actions-margin-top` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-message-center-content-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-message-center-list-height` | `src/renderer/src/design/layout.css` · `:root` | single |

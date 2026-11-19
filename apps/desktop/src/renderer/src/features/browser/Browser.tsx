@@ -995,7 +995,7 @@ export function Browser({
       aria-label={t('title')}
       aria-busy={pending}
       data-testid="browser-workspace"
-      className="flex h-full min-h-0 min-w-0 flex-col bg-[var(--vds-bg-gray-default)] text-[var(--vds-text-primary)]"
+      className="flex h-full min-h-0 min-w-0 flex-col bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] text-[var(--vds-text-primary)]"
       onKeyDown={(event) => {
         if (
           !event.nativeEvent.isComposing &&

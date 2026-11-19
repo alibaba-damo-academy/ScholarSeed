@@ -455,7 +455,7 @@ function MarkdownHeader({
   }
   return (
     <div
-      className="vds-markdown-header flex min-h-12 min-w-0 flex-nowrap items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-4)] py-[var(--vds-space-1)]"
+      className="vds-markdown-header flex min-h-12 min-w-0 flex-nowrap items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] px-[var(--vds-space-4)] py-[var(--vds-space-1)]"
       data-save-state={session?.saveState ?? 'clean'}
     >
       {visualDisabled && (
@@ -1837,7 +1837,7 @@ function MarkdownVisualEditor({
 
       <div
         ref={hostRef}
-        className={`vds-markdown-crepe h-full min-h-0 w-full [&>.milkdown]:block [&>.milkdown]:h-full [&>.milkdown]:min-h-0 [&>.milkdown]:w-full [&>.milkdown]:overflow-auto [&>.milkdown]:[scrollbar-gutter:stable] [&>.milkdown]:bg-[var(--vds-bg-gray-default)] [&>.milkdown::-webkit-scrollbar]:w-[var(--vds-space-3)] [&>.milkdown::-webkit-scrollbar]:h-[var(--vds-space-3)] [&>.milkdown::-webkit-scrollbar-thumb]:min-h-[var(--vds-space-8)] [&>.milkdown::-webkit-scrollbar-thumb]:border-[length:var(--vds-border-width-3)] [&>.milkdown::-webkit-scrollbar-thumb]:border-solid [&>.milkdown::-webkit-scrollbar-thumb]:border-transparent [&>.milkdown::-webkit-scrollbar-thumb]:rounded-[var(--vds-radius-4)] [&>.milkdown::-webkit-scrollbar-thumb]:bg-[var(--vds-scrollbar-thumb)] [&>.milkdown::-webkit-scrollbar-thumb]:bg-clip-padding [&_.milkdown-top-bar]:!hidden [&_.milkdown-link-preview]:!hidden [&_.ProseMirror_a:not([data-citation-marker])]:!text-[var(--vds-link)] [&_.ProseMirror_a:not([data-citation-marker]):hover]:!text-[var(--vds-link-hover)] [&_.ProseMirror_a:not([data-citation-marker]):active]:!text-[var(--vds-link-active)] [&_.ProseMirror_a:not([data-citation-marker])]:cursor-pointer [&_.ProseMirror_a:not([data-citation-marker]):focus-visible]:outline [&_.ProseMirror_a:not([data-citation-marker]):focus-visible]:outline-[var(--vds-link)] [&_.ProseMirror_code:not(pre_code)]:!inline [&_.ProseMirror_code:not(pre_code)]:[overflow-wrap:anywhere] [&_.ProseMirror]:select-text ${MARKDOWN_SLASH_MENU_CLASS}`}
+        className={`vds-markdown-crepe h-full min-h-0 w-full [&>.milkdown]:block [&>.milkdown]:h-full [&>.milkdown]:min-h-0 [&>.milkdown]:w-full [&>.milkdown]:overflow-auto [&>.milkdown]:[scrollbar-gutter:stable] [&>.milkdown]:bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:[&>.milkdown]:bg-[var(--vds-bg-page)] [&>.milkdown::-webkit-scrollbar]:w-[var(--vds-space-3)] [&>.milkdown::-webkit-scrollbar]:h-[var(--vds-space-3)] [&>.milkdown::-webkit-scrollbar-thumb]:min-h-[var(--vds-space-8)] [&>.milkdown::-webkit-scrollbar-thumb]:border-[length:var(--vds-border-width-3)] [&>.milkdown::-webkit-scrollbar-thumb]:border-solid [&>.milkdown::-webkit-scrollbar-thumb]:border-transparent [&>.milkdown::-webkit-scrollbar-thumb]:rounded-[var(--vds-radius-4)] [&>.milkdown::-webkit-scrollbar-thumb]:bg-[var(--vds-scrollbar-thumb)] [&>.milkdown::-webkit-scrollbar-thumb]:bg-clip-padding [&_.milkdown-top-bar]:!hidden [&_.milkdown-link-preview]:!hidden [&_.ProseMirror_a:not([data-citation-marker])]:!text-[var(--vds-link)] [&_.ProseMirror_a:not([data-citation-marker]):hover]:!text-[var(--vds-link-hover)] [&_.ProseMirror_a:not([data-citation-marker]):active]:!text-[var(--vds-link-active)] [&_.ProseMirror_a:not([data-citation-marker])]:cursor-pointer [&_.ProseMirror_a:not([data-citation-marker]):focus-visible]:outline [&_.ProseMirror_a:not([data-citation-marker]):focus-visible]:outline-[var(--vds-link)] [&_.ProseMirror_code:not(pre_code)]:!inline [&_.ProseMirror_code:not(pre_code)]:[overflow-wrap:anywhere] [&_.ProseMirror]:select-text ${MARKDOWN_SLASH_MENU_CLASS}`}
         data-shortcut-scope="markdown"
         data-testid={readOnly ? 'markdown-preview' : 'markdown-visual-editor'}
         onBeforeInputCapture={markUserEdit}
@@ -2021,7 +2021,7 @@ export function MarkdownDocument({
   }
 
   return (
-    <section className="vds-markdown-workbench grid size-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--vds-bg-gray-default)]">
+    <section className="vds-markdown-workbench grid size-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)]">
       <MarkdownHeader
         modeControlHost={modeControlHost}
         sessionId={sessionId}
