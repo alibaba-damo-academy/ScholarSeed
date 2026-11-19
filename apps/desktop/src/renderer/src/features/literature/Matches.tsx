@@ -612,9 +612,9 @@ function SearchContents({
                   ) : (
                     <span
                       aria-hidden="true"
-                      className={`inline-flex size-[var(--vds-control-height-xs)] shrink-0 items-center justify-center rounded-[var(--vds-radius-2)] border border-[var(--vds-divider-default)] bg-[var(--vds-surface-raised)]${processOpen ? ' rotate-180' : ''}`}
+                      className="inline-flex size-[var(--vds-control-height-xs)] shrink-0 items-center justify-center rounded-[var(--vds-radius-2)] border border-[var(--vds-divider-default)] bg-[var(--vds-surface-raised)]"
                     >
-                      <Icon name="chevron-down" size={12} />
+                      <Icon name={processOpen ? 'chevron-down' : 'chevron-right'} size={12} />
                     </span>
                   )}
                   <span className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
@@ -631,9 +631,6 @@ function SearchContents({
               </CollapsibleTrigger>
               {toolbar}
             </div>
-            {!processOpen && query ? (
-              <SearchProcessText text={query} label={t('search.output')} />
-            ) : null}
             <CollapsibleContent className="!border-0 !bg-transparent !p-0">
               {processOpen ? (
                 <SearchProcessText

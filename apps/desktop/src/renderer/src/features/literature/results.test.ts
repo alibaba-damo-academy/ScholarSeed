@@ -199,11 +199,11 @@ test('authorization preview renders localized diagnostics and preserves the fort
           assert.match(running, /data-testid="search-results-skeleton"/)
           assert.match(running, /aria-busy="true"/)
           assert.match(running, /aria-expanded="false"/)
-          assert.match(running, /A2UI research question/)
+          assert.doesNotMatch(running, /data-testid="search-process-text"/)
           const completed = renderSearchState('completed', language)
           assert.match(completed, /aria-expanded="false"/)
           assert.doesNotMatch(completed, /data-testid="search-results-skeleton"/)
-          assert.match(completed, /A2UI research question/)
+          assert.doesNotMatch(completed, /data-testid="search-process-text"/)
           assert.match(completed, language === 'zh' ? /检索完成/ : /Search completed/)
         }
       }
