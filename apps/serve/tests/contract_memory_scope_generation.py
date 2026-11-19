@@ -274,6 +274,83 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
     def administration(self):
         return LibraryAdministration(self.path, document_directory=self.document_directory)
 
+    async def test_global_and_project_revisions_change_only_with_consolidated_results(self):
+        calls = []
+        complete = self.model.complete
+
+        async def recorded(system, payload, schema, purpose):
+            calls.append(purpose)
+            return await complete(system, payload, schema, purpose)
+
+        self.model.complete = recorded
+        for namespace, dimension in (("global", "personal_background"), (self.a, "research_focus")):
+            with self.subTest(namespace=namespace):
+
+                async def ingest(name, text):
+                    result = await self.service.ingest_records(
+                        self.owner,
+                        namespace,
+                        {
+                            "id": name,
+                            "messages": [
+                                {
+                                    "id": "user",
+                                    "role": "user",
+                                    "text": text,
+                                    "time": "2026-11-19T12:00:00Z",
+                                }
+                            ],
+                        },
+                        [
+                            {
+                                "id": "fact",
+                                "dimension": dimension,
+                                "memory": text,
+                                "source_ids": ["user"],
+                            }
+                        ],
+                        name,
+                    )
+                    self.service.documents.synchronize(self.owner, namespace)
+                    return result
+
+                await ingest("initial", "Initial information.")
+                old = self.store.consolidated(self.owner, namespace)
+                overview = self.store.overview(self.owner, namespace, 1)
+                path = self.document_directory(self.owner, namespace) / "MEMORY.md"
+                content, modified = path.read_bytes(), path.stat().st_mtime_ns
+                summaries, maintenance = calls.count("overview"), calls.count("maintenance")
+
+                unchanged = await self.service.reflect(self.owner, namespace, "2026-11-19")
+                self.assertEqual(unchanged["status"], "committed")
+                self.assertEqual(unchanged["revision"], 1)
+                self.assertGreater(calls.count("maintenance"), maintenance)
+                self.assertEqual(calls.count("overview"), summaries)
+                self.assertEqual(self.store.revision(self.owner, namespace), 1)
+                self.assertEqual(self.store.consolidated(self.owner, namespace), old)
+                self.assertEqual(self.store.overview(self.owner, namespace, 1), overview)
+                self.assertEqual((path.read_bytes(), path.stat().st_mtime_ns), (content, modified))
+
+                changed = await ingest("additional", "Additional supported information.")
+                self.assertEqual(changed["revision"], 2)
+                self.assertEqual(self.store.revision(self.owner, namespace), 2)
+                self.assertEqual(len(self.store.consolidated(self.owner, namespace)), 2)
+                self.assertEqual(calls.count("overview"), summaries + 1)
+                self.assertNotEqual(path.read_bytes(), content)
+
+                # A new citation changes the result even when prose and source time match;
+                # the existing overview-input comparison can still reuse the overview.
+                repeated = await ingest("extra-citation", "Additional supported information.")
+                self.assertEqual(repeated["revision"], 3)
+                current = self.store.consolidated(self.owner, namespace)
+                entry = next(
+                    item
+                    for item in current
+                    if item["memory"] == "Additional supported information."
+                )
+                self.assertEqual(len(entry["support_memory_ids"]), 2)
+                self.assertEqual(calls.count("overview"), summaries + 1)
+
     async def test_empty_overview_groups_do_not_block_publication(self):
         complete = self.model.complete
 
@@ -596,7 +673,7 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         await self.service.ingest(self.owner, "global", self.snapshot("unscoped"))
         self.assertEqual(self.store.revision(self.owner, "global"), 0)
         self.assertEqual(self.store.consolidated(self.owner, "global"), [])
-        self.assertFalse((self.home / "memory").exists())
+        self.assertFalse((self.home / "memory" / "background.md").exists())
 
     def test_project_reads_original_message_independently_of_extraction_quotes(self):
         snap = self.snapshot("A")

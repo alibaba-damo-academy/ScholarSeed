@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+from itertools import zip_longest
 
 from service.memory.domain import attribution
-from service.memory.domain.model import fingerprint, require, validate_extraction
+from service.memory.domain.model import character_count, fingerprint, require, validate_extraction
 from service.memory.persistence.scopes import GLOBAL_NAMESPACE
+from service.memory.service.ranking import bm25_rank_queries
 from service.platform.memory import MEMORY_GLOBAL_DIMENSIONS
 
 
@@ -28,6 +30,39 @@ def partition_snapshot(snapshot, records):
                 "records": selected,
             }
     return partitions
+
+
+def background_partition(service, owner, snapshot, checkpoint):
+    """Keep matched raw evidence with the global assertion, independently of project retention."""
+    direct = checkpoint.get("global", {}).get("records", [])
+    candidates = checkpoint.get("project", {}).get("records", [])
+    existing = service.store.consolidated(owner, GLOBAL_NAMESPACE)
+    rankings = bm25_rank_queries(
+        (entry["memory"] for entry in existing),
+        (entry["memory"] for entry in candidates),
+    )
+    selected, seen = [], set()
+    for hits in zip_longest(*rankings):
+        for hit in hits:
+            if hit is None or hit[0] in seen:
+                continue
+            seen.add(hit[0])
+            candidate = candidates[hit[0]]
+            if character_count([*selected, candidate]) <= service.config.maintenance_context_budget:
+                selected.append(candidate)
+    records = [*direct, *selected]
+    source_ids = {sid for record in records for sid in record["source_ids"]}
+    messages = [item for item in snapshot["messages"] if item["id"] in source_ids]
+    # An evidence-free check still needs a batch receipt, but no invented conversation source.
+    if not messages:
+        messages = [
+            {
+                "id": "background-check",
+                "role": "system",
+                "text": "Check existing personal background; no new evidence.",
+            }
+        ]
+    return {"snapshot": {"id": snapshot["id"], "messages": messages}, "records": records}
 
 
 async def apply_partition(service, owner, namespace, checkpoint, chunk, publish):
@@ -80,11 +115,16 @@ async def generate_scopes(service, owner, namespace, snapshot, publish, maintena
     for label, target in (("global", GLOBAL_NAMESPACE), ("project", namespace)):
         if label == "project" and namespace == GLOBAL_NAMESPACE:
             continue
-        if label not in maintenance_scopes or label not in checkpoint:
+        if label not in maintenance_scopes or (label == "project" and label not in checkpoint):
             continue
         lock = service.scope_writers.setdefault((owner, target), asyncio.Lock())
         async with lock:
-            result = await apply_partition(service, owner, target, key, checkpoint[label], publish)
+            chunk = (
+                background_partition(service, owner, snapshot, checkpoint)
+                if label == "global"
+                else checkpoint[label]
+            )
+            result = await apply_partition(service, owner, target, key, chunk, publish)
             results[label] = result
             require(result["status"] == "committed", "scoped_maintenance_incomplete")
     primary = results.get("project", results.get("global", {}))
@@ -94,7 +134,7 @@ async def generate_scopes(service, owner, namespace, snapshot, publish, maintena
     return {
         **primary,
         "status": "committed",
-        "record_count": sum(len(checkpoint[label]["records"]) for label in results),
+        "record_count": sum(len(checkpoint.get(label, {}).get("records", [])) for label in results),
         "revision": service.store.revision(owner, namespace),
         "scope_revisions": {label: result["revision"] for label, result in results.items()},
         "overview_published": publish and not errors,
