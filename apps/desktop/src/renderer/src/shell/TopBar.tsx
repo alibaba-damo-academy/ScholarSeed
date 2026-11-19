@@ -228,12 +228,14 @@ interface TopBarProps {
 export function TopBar({ leftWidth, assistantAvailable }: TopBarProps): React.JSX.Element {
   const { state } = useApp()
   const compactLiteratureHeader =
-    state.mainView === 'discovery' ||
-    (state.mainView === 'literature' && !state.homeSelectedProjectId && !state.modulePanelOpen)
+    state.mainView === 'literature' && !state.homeSelectedProjectId && !state.modulePanelOpen
   const leftStyle = {
-    '--vds-collapsed-sidebar-width': compactLiteratureHeader
-      ? 'calc(var(--vds-window-controls-left-space) + var(--vds-control-height-sm) + var(--vds-space-1))'
-      : leftWidth,
+    '--vds-collapsed-sidebar-width':
+      state.mainView === 'discovery'
+        ? 'var(--vds-window-controls-left-space)'
+        : compactLiteratureHeader
+          ? 'calc(var(--vds-window-controls-left-space) + var(--vds-control-height-sm) + var(--vds-space-1))'
+          : leftWidth,
   } as CSSProperties
   return (
     <header className="vds-top-bar vds-top-bar-root w-full min-w-0 !gap-0 !pr-0" style={leftStyle}>

@@ -349,12 +349,7 @@ export function WorkbenchShell(): React.JSX.Element {
         ) : (
           renderMainSurface(
             t('panels.resizeAssistant'),
-            assistantExpanded ? null : discoveryOverview ? (
-              <HomeHeader
-                title={i18n.getFixedT(null, 'literature')('discovery.title')}
-                avoidWindowControls={window.scholarseed?.platform === 'darwin' && !macFullscreen}
-              />
-            ) : (
+            assistantExpanded ? null : (
               <TopBar leftWidth={modulePanelWidthValue} assistantAvailable={assistantAvailable} />
             ),
             <div className="vds-workbench-body [.vds-ai-panel-resizable>.vds-resizable-split__panel--left_&]:overflow-x-auto [.vds-ai-panel-resizable>.vds-resizable-split__panel--left_&]:overflow-y-hidden">
