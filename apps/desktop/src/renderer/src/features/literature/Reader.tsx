@@ -19,6 +19,7 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  EmptyState,
   Link,
   PageBody,
   Tooltip,
@@ -289,7 +290,7 @@ export function Reader({
         updateActiveSection()
       }}
     >
-      <div className="mx-auto flex w-full max-w-[calc(var(--vds-discovery-reader-width)+var(--vds-space-8)*2)] flex-col gap-[var(--vds-space-4)] px-[var(--vds-space-5)] py-[var(--vds-space-8)] @[900px]:px-[var(--vds-space-8)] font-[var(--vds-fw-regular)]">
+      <div className="mx-auto flex w-full max-w-[calc(var(--vds-discovery-reader-width)+var(--vds-space-8)*2)] flex-col gap-[var(--vds-space-4)] px-[var(--vds-space-5)] pt-[var(--vds-space-5)] pb-[var(--vds-space-8)] @[900px]:px-[var(--vds-space-8)] font-[var(--vds-fw-regular)]">
         <header
           data-testid="discovery-reading-toolbar"
           className="flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-4)]"
@@ -380,23 +381,44 @@ export function Reader({
                 onValueChange={setOverviewTab}
                 className="!gap-[var(--vds-space-3)] scroll-mt-[var(--vds-space-8)]"
               >
-                <TabsList
-                  aria-label={t('discovery.reader.summaryTabs')}
-                  className="!w-fit !rounded-[var(--vds-radius-4)] !bg-[var(--vds-bg-component)] !p-[var(--vds-space-half)]"
-                >
-                  <TabsTrigger
-                    value="overview"
-                    className="!h-[var(--vds-space-6)] !px-[var(--vds-space-3)] !text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-regular)]"
+                <div className="flex items-center justify-between gap-[var(--vds-space-3)]">
+                  <TabsList
+                    aria-label={t('discovery.reader.summaryTabs')}
+                    className="!w-fit !rounded-[var(--vds-radius-4)] !bg-[var(--vds-bg-component)] !p-[var(--vds-space-half)]"
                   >
-                    {t('discovery.reader.coreOverview')}
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="abstract"
-                    className="!h-[var(--vds-space-6)] !px-[var(--vds-space-3)] !text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-regular)]"
-                  >
-                    {t('discovery.reader.originalAbstract')}
-                  </TabsTrigger>
-                </TabsList>
+                    <TabsTrigger
+                      value="overview"
+                      className="!h-[var(--vds-space-6)] !px-[var(--vds-space-3)] !text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-regular)]"
+                    >
+                      {t('discovery.reader.coreOverview')}
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="abstract"
+                      className="!h-[var(--vds-space-6)] !px-[var(--vds-space-3)] !text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-regular)]"
+                    >
+                      {t('discovery.reader.originalAbstract')}
+                    </TabsTrigger>
+                  </TabsList>
+                  {overviewTab === 'abstract' && !abstractText.abstract && !fulltextReady && (
+                    <div className="min-w-0 shrink-0">
+                      <Button
+                        variant="link"
+                        onClick={onLibrary}
+                        loading={continuing}
+                        disabled={fetchingFulltext}
+                      >
+                        {t(
+                          continueError
+                            ? 'discovery.guide.retry'
+                            : joined
+                              ? 'discovery.guide.continue'
+                              : 'discovery.guide.joinContinue'
+                        )}
+                        <ArrowRight className="size-[var(--vds-icon-8)]" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
                 <TabsContent value="overview" className="!mt-0 !border-0 !p-0">
                   <Card
                     data-testid="discovery-paper-summary"
@@ -410,73 +432,126 @@ export function Reader({
                 <TabsContent value="abstract" className="!mt-0 !border-0 !p-0">
                   <Card
                     data-testid="discovery-original-abstract"
-                    className="flex flex-col gap-[var(--vds-space-4)] !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-[var(--vds-bg-component)] !px-[var(--vds-space-5)] !py-[var(--vds-space-4)] !shadow-none"
+                    className={`flex flex-col gap-[var(--vds-space-4)] !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-[var(--vds-bg-component)] !shadow-none ${abstractText.abstract ? '!px-[var(--vds-space-5)] !py-[var(--vds-space-4)]' : '!p-0'}`}
                   >
-                    <p
-                      lang={abstractText.language}
-                      className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
-                    >
-                      {abstractText.abstract || t('discovery.prototype.abstractUnavailable')}
-                    </p>
-                    <div
-                      data-testid="discovery-reading-guide"
-                      className="flex flex-wrap items-center justify-between gap-[var(--vds-space-3)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-4)]"
-                    >
-                      <div className="flex flex-wrap items-center gap-[var(--vds-space-3)]">
-                        <span className="flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-discovery-abstract-size)] font-[var(--vds-fw-semibold)] text-[var(--vds-brand-text-primary)]">
-                          <BookOpen
-                            className="size-[var(--vds-icon-8)] shrink-0"
-                            aria-hidden="true"
-                          />
-                          {t('discovery.guide.hint')}
-                        </span>
-                        {admission(paper)}
-                        {fulltextReady ? (
-                          <Badge variant="success">{t('discovery.guide.fulltextReady')}</Badge>
-                        ) : (
+                    {abstractText.abstract ? (
+                      <>
+                        <p
+                          lang={abstractText.language}
+                          className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
+                        >
+                          {abstractText.abstract}
+                        </p>
+                        <div
+                          data-testid="discovery-reading-guide"
+                          className="flex flex-wrap items-center justify-between gap-[var(--vds-space-3)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-4)]"
+                        >
+                          <div className="flex flex-wrap items-center gap-[var(--vds-space-3)]">
+                            <span className="flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-discovery-abstract-size)] font-[var(--vds-fw-semibold)] text-[var(--vds-brand-text-primary)]">
+                              <BookOpen
+                                className="size-[var(--vds-icon-8)] shrink-0"
+                                aria-hidden="true"
+                              />
+                              {t('discovery.guide.hint')}
+                            </span>
+                            {admission(paper)}
+                            {fulltextReady ? (
+                              <Badge variant="success">{t('discovery.guide.fulltextReady')}</Badge>
+                            ) : (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={onFulltext}
+                                loading={fetchingFulltext}
+                                disabled={continuing}
+                              >
+                                {t(
+                                  fetchingFulltext
+                                    ? 'detail.fetching'
+                                    : fulltextError
+                                      ? 'detail.retry'
+                                      : 'detail.fetchFulltext'
+                                )}
+                              </Button>
+                            )}
+                          </div>
                           <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={onFulltext}
-                            loading={fetchingFulltext}
-                            disabled={continuing}
+                            variant="link"
+                            loading={continuing}
+                            disabled={fetchingFulltext}
+                            onClick={onLibrary}
                           >
                             {t(
-                              fetchingFulltext
-                                ? 'detail.fetching'
-                                : fulltextError
-                                  ? 'detail.retry'
-                                  : 'detail.fetchFulltext'
+                              continueError
+                                ? 'discovery.guide.retry'
+                                : joined
+                                  ? 'discovery.guide.continue'
+                                  : 'discovery.guide.joinContinue'
                             )}
+                            <ArrowRight className="size-[var(--vds-icon-8)]" aria-hidden="true" />
                           </Button>
-                        )}
-                      </div>
-                      <Button
-                        variant="link"
-                        loading={continuing}
-                        disabled={fetchingFulltext}
-                        onClick={onLibrary}
-                      >
-                        {t(
-                          continueError
-                            ? 'discovery.guide.retry'
-                            : joined
-                              ? 'discovery.guide.continue'
-                              : 'discovery.guide.joinContinue'
-                        )}
-                        <ArrowRight className="size-[var(--vds-icon-8)]" aria-hidden="true" />
-                      </Button>
-                      {continueError && (
-                        <p role="alert" className={`m-0 w-full ${SECONDARY}`}>
-                          {t('discovery.guide.failed')}
-                        </p>
-                      )}
-                      {fulltextError && (
-                        <p role="alert" className={`m-0 w-full ${SECONDARY}`}>
-                          {fulltextError}
-                        </p>
-                      )}
-                    </div>
+                          {continueError && (
+                            <p role="alert" className={`m-0 w-full ${SECONDARY}`}>
+                              {t('discovery.guide.failed')}
+                            </p>
+                          )}
+                          {fulltextError && (
+                            <p role="alert" className={`m-0 w-full ${SECONDARY}`}>
+                              {fulltextError}
+                            </p>
+                          )}
+                        </div>
+                      </>
+                    ) : (
+                      <EmptyState
+                        variant="panel"
+                        className="!p-[var(--vds-space-5)]"
+                        title={t('discovery.prototype.abstractUnavailable')}
+                        description={
+                          <span
+                            role={fulltextError || continueError ? 'alert' : undefined}
+                            className="text-[var(--vds-text-tertiary)]"
+                          >
+                            {fulltextError ||
+                              t(
+                                continueError
+                                  ? 'discovery.guide.failed'
+                                  : 'discovery.guide.emptyHint'
+                              )}
+                          </span>
+                        }
+                        action={
+                          fulltextReady ? (
+                            <Button
+                              variant="link"
+                              size="sm"
+                              onClick={onLibrary}
+                              loading={continuing}
+                            >
+                              {t(
+                                continueError ? 'discovery.guide.retry' : 'discovery.guide.continue'
+                              )}
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={onFulltext}
+                              loading={fetchingFulltext}
+                              disabled={continuing}
+                            >
+                              {t(
+                                fetchingFulltext
+                                  ? 'detail.fetching'
+                                  : fulltextError
+                                    ? 'detail.retry'
+                                    : 'detail.fetchFulltext'
+                              )}
+                            </Button>
+                          )
+                        }
+                      />
+                    )}
                   </Card>
                 </TabsContent>
               </Tabs>

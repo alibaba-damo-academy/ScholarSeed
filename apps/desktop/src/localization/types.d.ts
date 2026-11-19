@@ -4903,6 +4903,7 @@ declare module 'i18next' {
                 "emptyHint": "可以选择其他学科，或查看全部论文。"
             },
             "guide": {
+                "emptyHint": "可加入文献库，开启书深 AI 解读",
                 "hint": "加入文献库，开启书深 AI 解读",
                 "fulltextReady": "全文已就绪",
                 "joinContinue": "加入文献库并继续",
@@ -5131,7 +5132,7 @@ declare module 'i18next' {
                 "openAccess": "开放获取",
                 "source": "出处",
                 "unsynced": "尚未同步",
-                "abstractUnavailable": "暂未取得原文摘要。",
+                "abstractUnavailable": "暂无原文摘要",
                 "translationUnavailable": "暂未提供系统语言的摘要概述。",
                 "localizedSummary": "概述",
                 "originalAbstract": "原文",
