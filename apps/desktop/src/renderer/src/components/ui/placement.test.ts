@@ -29,6 +29,18 @@ test('menu opens below when there is enough space', () => {
   assert.equal(position.top, 136)
 })
 
+test('anchored menus flip horizontal alignment before clamping to the viewport', () => {
+  const size = { width: 204, height: 100 }
+  const nearRight = { ...anchor, left: 650, right: 678 }
+  const flipped = menuPositionStyle(nearRight, size, viewport, 'bottom', 'start')
+  assert.equal(Number(flipped.left) + size.width, nearRight.right)
+  const fits = menuPositionStyle(anchor, size, viewport, 'bottom', 'start')
+  assert.equal(fits.left, anchor.left)
+  const nearLeft = { ...anchor, left: 20, right: 48 }
+  const reverse = menuPositionStyle(nearLeft, size, viewport, 'bottom', 'end')
+  assert.equal(reverse.left, nearLeft.left)
+})
+
 test('menu can prefer opening above its anchor', () => {
   const position = menuPositionStyle(
     { ...anchor, top: 300, bottom: 328 },
