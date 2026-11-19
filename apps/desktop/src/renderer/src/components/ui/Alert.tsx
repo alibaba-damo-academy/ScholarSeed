@@ -43,6 +43,7 @@ const CLOSABLE_ICON_BY_TONE: Record<AlertTone, ReactNode> = {
 export interface AlertProps
   extends Omit<HTMLAttributes<HTMLDivElement>, 'title'>, LocalizationMetadata {
   action?: ReactNode
+  actionLayout?: 'inline' | 'responsive'
   closable?: boolean
   description?: ReactNode
   icon?: ReactNode
@@ -56,6 +57,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
   (
     {
       action,
+      actionLayout = 'inline',
       children,
       className,
       closable = false,
@@ -104,15 +106,28 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
         {description}
       </div>
     ) : null
+    const responsiveActions = Boolean(action) && actionLayout === 'responsive'
+    const responsiveClassName = responsiveActions && '@container/alert flex-wrap'
     const asideNode =
       action || closable ? (
         <div
           className={cx(
             alertAsideClassName,
+            responsiveActions && 'max-w-full @max-md/alert:w-full',
             closable && Boolean(title) && 'min-h-[var(--vds-lh-body-lv2)] self-start'
           )}
         >
-          {action ? <div className={alertActionClassName}>{action}</div> : null}
+          {action ? (
+            <div
+              className={cx(
+                alertActionClassName,
+                responsiveActions &&
+                  'min-w-0 flex-wrap gap-[var(--vds-space-2)] @max-md/alert:flex-1 @max-md/alert:flex-col @max-md/alert:items-stretch'
+              )}
+            >
+              {action}
+            </div>
+          ) : null}
           {closable ? (
             <button
               aria-label={t('close')}
@@ -132,6 +147,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
             alertClassName({ className, tone }),
             alertStyleClassName({ tone }),
             alertStackedClassName,
+            responsiveClassName,
             closable && '!items-start'
           )}
           ref={ref}
@@ -149,7 +165,11 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
     }
     return (
       <div
-        className={cx(alertClassName({ className, tone }), alertStyleClassName({ tone }))}
+        className={cx(
+          alertClassName({ className, tone }),
+          alertStyleClassName({ tone }),
+          responsiveClassName
+        )}
         ref={ref}
         role={tone === 'error' ? 'alert' : 'status'}
         {...props}

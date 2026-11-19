@@ -16,6 +16,11 @@ interface PdfWorkbenchControl {
 
 const controls = new Map<string, PdfWorkbenchControl>()
 
+// Canonical descriptions sent to the model as part of the tool definition.
+const PDF_TOOL_DESCRIPTIONS = {
+  go_to_pdf_page: 'Jump to a one-based page in the active PDF.',
+} as const
+
 export function registerPdfWorkbenchControl(
   tabId: string,
   control: PdfWorkbenchControl
@@ -36,7 +41,7 @@ export function pdfTools(
   return [
     {
       name: 'go_to_pdf_page',
-      description: 'Jump to a one-based page in the active PDF.',
+      description: PDF_TOOL_DESCRIPTIONS.go_to_pdf_page,
       capability: 'pdf',
       scope: 'document',
       page: true,

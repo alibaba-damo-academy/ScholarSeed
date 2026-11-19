@@ -35,16 +35,19 @@ test('global Mock appearance and login survive navigation and resets without ove
     preferences: { ...initial.preferences, theme: 'dark', language: 'en' },
   })
   await call('/__preview/account', { mode: 'anonymous' })
-  for (const pageId of ['page-conversation', 'page-resource', 'page-home']) {
+  const navigationCases = [
+    { pageId: 'page-conversation', sceneId: 'conversation-editing', view: 'resource' },
+    { pageId: 'page-conversation', sceneId: 'conversation-context-draft', view: 'resource' },
+    { pageId: 'page-resource', view: 'resource' },
+    { pageId: 'page-home', view: 'home' },
+  ]
+  for (const { pageId, sceneId, view } of navigationCases) {
     const page = PREVIEW_CATALOG.find((candidate) => candidate.id === pageId)!
-    const scenario = page.scenarios[0]
+    const scenario = sceneId ? page.scenarios.find((candidate) => candidate.id === sceneId)! : page.scenarios[0]
     const state = await call('/__preview/reset', { pageId, scene: scenario.id })
     assert.equal(state.preferences.theme, 'dark')
     assert.equal(state.preferences.language, 'en')
-    assert.equal(
-      state.preferences.lastLocation.view,
-      scenario.simulation?.conversation?.draftReferences ? 'resource' : page.target?.view
-    )
+    assert.equal(state.preferences.lastLocation.view, view)
     if (scenario.simulation?.conversation?.draftReferences) {
       assert.equal(state.preferences.lastLocation.aiPanelOpen, true)
       assert.equal(state.preferences.lastLocation.aiPanelCover, true)

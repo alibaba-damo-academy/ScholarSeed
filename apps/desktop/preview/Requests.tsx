@@ -17,7 +17,7 @@ const FIELD = {
 
 function Projection({ title, value, translate }: { title: string; value: PdfeDiagnosticDetail; translate: PdfeTranslate }) {
   return <section className={STACK}>
-    <h3 className="font-semibold">{title}</h3>
+    <h3 className="font-[var(--vds-fw-semibold)]">{title}</h3>
     <p className={MUTE}>{translate(DETAIL[value.state])}</p>
     {value.json !== undefined && <pre className="min-w-0 whitespace-pre-wrap break-all"><code>{JSON.stringify(value.json, null, 2)}</code></pre>}
     {value.fields && <dl>{Object.entries(value.fields).map(([field, entry]) => {
@@ -157,7 +157,7 @@ export function PdfeRequests({ snapshot, pending, failed, onCopy, translate }: {
                   <div className={STACK} data-testid="preview-diagnostic-history">
                     {view === 'http' ? <ul className={STACK}>{matching.map(row)}</ul>
                       : [...streamGroups].map(([connection, records]) => <section className={STACK} key={connection}>
-                          <h3 className="font-semibold">{translate(STREAM[records[0].kind])} · {translate('diagnosticConnection', { id: connection })}</h3>
+                          <h3 className="font-[var(--vds-fw-semibold)]">{translate(STREAM[records[0].kind])} · {translate('diagnosticConnection', { id: connection })}</h3>
                           <ul className={STACK}>{records.map(row)}</ul>
                         </section>)}
                   </div>
