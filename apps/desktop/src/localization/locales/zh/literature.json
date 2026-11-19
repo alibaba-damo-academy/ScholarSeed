@@ -272,6 +272,7 @@
       "localizedSummary": "概述",
       "originalAbstract": "原文",
       "joinLibrary": "加入文献库",
+      "joinedLibrary": "已加入文献库",
       "hidden": "感谢你的反馈，将为你减少此类论文的展示",
       "undo": "撤销",
       "completeReferences": "共 {{count}} 条参考文献，已全部列出。",

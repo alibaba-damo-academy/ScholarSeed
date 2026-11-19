@@ -1,6 +1,7 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import {
   Link,
+  Check,
   Heart,
   EyeOff,
   MoreVertical,
@@ -309,6 +310,10 @@ export function Discovery(): React.JSX.Element {
     saved.includes(metadata.paper_id) ? (
       iconOnly ? (
         <JoinedIcon />
+      ) : primary ? (
+        <Button variant="primary" size="md" disabled icon={<Check />}>
+          {t('discovery.prototype.joinedLibrary')}
+        </Button>
       ) : (
         <Badge tone="success">{t('join.added')}</Badge>
       )
