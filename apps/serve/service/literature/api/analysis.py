@@ -54,17 +54,16 @@ from service.literature.service.comprehension import (
 from service.literature.service.figure import FigureActionService, FigureCommand
 from service.literature.service.interpretation import (
     MAX_READING_REPAIRS,
-)
-from service.literature.service.interpretation import VERSION as READING_VERSION
-from service.literature.service.interpretation import (
     ReadingStream,
     ReadingValidationError,
     abstract_summary,
     compile_reading,
+    compile_reading_expansion,
     compile_reading_repair,
     fallback_asset,
     validate_reading,
 )
+from service.literature.service.interpretation import VERSION as READING_VERSION
 from service.literature.service.joint import (
     JointReadingClient,
     JointStream,
@@ -891,6 +890,61 @@ def register_analysis_routes(
                             # neither invalid output nor a repair replaces old assets.
                             tasks.save(replace(root_record, status=ModelInvocationStatus.RUNNING))
                             retry += 1
+                    if reused and retry < MAX_READING_REPAIRS:
+                        expansion = compile_reading_expansion(plan, summary, organized.output_text)
+                        if expansion is not None:
+                            await verify_current_source()
+                            if states.get(key, {}).get("status") == "cancelled":
+                                raise asyncio.CancelledError
+                            states[key] = {
+                                **states[key],
+                                "preview": summary,
+                                "progress": {"phase": "repair"},
+                            }
+                            tasks.save(replace(root_record, status=ModelInvocationStatus.RUNNING))
+                            attempt_id = workflow_id(
+                                request.client_attempt_id, "reading-expansion", 1
+                            )
+                            detail = {
+                                "attempt_id": attempt_id,
+                                "purpose": "expand_short_reading",
+                                "validation_errors": [],
+                                "used": False,
+                            }
+                            reading_attempts.append(detail)
+                            try:
+                                candidate = await invoke(
+                                    expansion,
+                                    client_action_id=workflow_id(
+                                        request.client_action_id, "reading-expansion", 1
+                                    ),
+                                    client_attempt_id=attempt_id,
+                                    reading_preview=False,
+                                )
+                            except Exception:
+                                LOGGER.exception(
+                                    "Optional reading expansion failed attempt=%s", attempt_id
+                                )
+                                detail["provider_status"] = "failed"
+                            else:
+                                client.records.append(candidate)
+                                detail.update(
+                                    provider_status=candidate.status.value,
+                                    provider_error_code=candidate.error_code,
+                                )
+                                if candidate.status is ModelInvocationStatus.CANCELLED:
+                                    raise asyncio.CancelledError
+                                if candidate.status is ModelInvocationStatus.COMPLETED:
+                                    try:
+                                        revised, skipped = validate_reading(
+                                            candidate.output_text, plan, strict_sources=True
+                                        )
+                                    except ReadingValidationError as error:
+                                        detail["validation_errors"] = error.issues
+                                    else:
+                                        detail["section_count"] = len(revised["sections"])
+                                        organized, summary, rejected = candidate, revised, skipped
+                                        detail["used"] = True
                     records = client.records
                     result = {
                         **result,
