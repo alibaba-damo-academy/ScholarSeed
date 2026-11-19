@@ -8,6 +8,7 @@ import {
   FolderClock,
   MessageCircleHeart,
   Newspaper,
+  NotebookPen,
   Plus,
   RefreshCw,
   Timer,
@@ -158,7 +159,7 @@ export function Suggestions({
   } as const
   const fixedIcons = {
     papers: BookOpenCheck,
-    report: Newspaper,
+    report: NotebookPen,
     files: FolderArchive,
   } as const
   const cards: {

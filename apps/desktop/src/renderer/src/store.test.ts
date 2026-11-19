@@ -506,9 +506,11 @@ test('browser navigation preserves layout for in-page links and reveals split la
       `const actions = {${action}}; actions.openWorkbenchView('browser', { preserveProject: true, browserPageId: 'source-page', browserPageOwned: true ${preserveLayout ? ', preserveLayout: true' : ''} })`,
       { loader: 'ts', format: 'cjs' }
     ).code
-    for (const full of [false, true]) {
+    for (const { full, mainView } of [false, true].flatMap((full) =>
+      ['resource', 'literature', 'discovery'].map((mainView) => ({ full, mainView }))
+    )) {
       let state = {
-        mainView: 'resource',
+        mainView,
         homeSelectedProjectId: 'project',
         activeSession: 'session',
         composerText: 'unsent draft',
@@ -538,6 +540,8 @@ test('browser navigation preserves layout for in-page links and reveals split la
         },
       })
       assert.equal(state.workbenchLayout.open, true)
+      assert.equal(state.mainView, mainView)
+      assert.equal(state.tabs.find((tab) => tab.kind === 'browser')?.navigationView, mainView)
       assert.equal(state.workbenchLayout.full, preserveLayout && full)
       assert.equal(state.workbenchLayout.conversationFull, false)
       assert.equal(state.workbenchLayout.taskTab, preserveLayout && full)
