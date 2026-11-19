@@ -273,6 +273,7 @@
       "localizedSummary": "Overview",
       "originalAbstract": "Original",
       "joinLibrary": "Add to library",
+      "joinedLibrary": "Added to library",
       "hidden": "Thanks for your feedback. We’ll show fewer papers like this.",
       "undo": "Undo",
       "completeReferences": "All {{count}} references are listed.",
