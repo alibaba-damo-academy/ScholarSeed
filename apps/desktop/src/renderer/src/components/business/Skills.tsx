@@ -167,13 +167,13 @@ function groupLabel(skill: SkillInfo, t: TFunction<'skills'>): string {
 
 function SkillUseFailure({
   failure,
-  skill,
+  name,
 }: {
   failure: TaskStarterSkillFailure
-  skill: SkillInfo
+  name: string
 }): React.JSX.Element {
   const { t: translate } = useTranslation('skills')
-  return <>{skillUseFailureMessage(translate, failure, skillName(skill))}</>
+  return <>{skillUseFailureMessage(translate, failure, name)}</>
 }
 
 function SkillAttribution({ skill }: { skill: SkillAttributionInfo }): React.JSX.Element {
@@ -207,7 +207,7 @@ function AddSkillButton({
   compact = false,
 }: {
   onUpload: () => void
-  onCreate?: () => void
+  onCreate: () => void
   compact?: boolean
 }): React.JSX.Element {
   const { t } = useTranslation('skills')
@@ -229,7 +229,6 @@ function AddSkillButton({
         <DropdownMenuItem
           className="h-auto"
           data-testid={compact ? 'skills-create-empty' : 'skills-create'}
-          disabled={!onCreate}
           onSelect={onCreate}
         >
           <IconFont type="icon-shushen" />
@@ -330,7 +329,7 @@ export function Skills({
   const [toggling, setToggling] = React.useState<ReadonlySet<string>>(new Set())
   const [detail, setDetail] = React.useState<{ skill: SkillInfo; document: string } | null>(null)
   const [adding, setAdding] = React.useState(false)
-  const [using, setUsing] = React.useState<SkillInfo | null>(null)
+  const [using, setUsing] = React.useState<SkillInfo | 'create' | null>(null)
   const [enablingUse, setEnablingUse] = React.useState<SkillInfo | null>(null)
   const [useProject, setUseProject] = React.useState('')
   const [useDescription, setUseDescription] = React.useState('')
@@ -595,19 +594,20 @@ export function Skills({
     market.select(null)
   }
   const openSkillUse = (skill: SkillInfo): void => {
-    closeDetail()
     if (!skill.enabled) {
+      closeDetail()
       setEnablingUse(skill)
       return
     }
+    openUseDialog(skill)
+  }
+  const openUseDialog = (target: SkillInfo | 'create'): void => {
+    closeDetail()
     setUseProject(state.homeSelectedProjectId ?? state.projects[0]?.id ?? '')
     setUseDescription('')
-    setUsing(skill)
+    setUsing(target)
   }
-  const creator = skills.find(
-    (skill) => skill.group === TAB_SYSTEM && skill.name === PLUGIN_CREATOR_SKILL
-  )
-  const createSkill = creator ? () => openSkillUse(creator) : undefined
+  const createSkill = (): void => openUseDialog('create')
   const marketInstall = (skill: MarketplaceSkill, compact = false): React.JSX.Element => {
     const local = market.installed(skill)
     if (compact && local) {
@@ -1293,7 +1293,9 @@ export function Skills({
           <DialogContent headerLayout="aligned" className={DIALOG_CLASS}>
             <DialogHeader>
               <DialogTitle>
-                {t('try.title', { name: using ? skillName(using, language) : '' })}
+                {using === 'create'
+                  ? t('createWithScholarSeed')
+                  : t('try.title', { name: using ? skillName(using, language) : '' })}
               </DialogTitle>
             </DialogHeader>
             <div className="flex flex-col gap-[var(--vds-space-4)]">
@@ -1347,12 +1349,22 @@ export function Skills({
                 }
                 onClick={() => {
                   if (!using || !state.projects.some((project) => project.id === useProject)) return
-                  const result = resolveTaskStarterSkill(skills, using.name, language)
+                  const name = using === 'create' ? PLUGIN_CREATOR_SKILL : using.name
+                  const candidates =
+                    using === 'create'
+                      ? skills.filter((skill) => skill.group === TAB_SYSTEM)
+                      : skills
+                  const result = resolveTaskStarterSkill(candidates, name, language)
                   if (!result.reference) {
                     toast({
                       tone: 'error',
-                      title: <SkillUseFailure failure={result.failure} skill={using} />,
-                      dedupeKey: `skill-use:${using.name}:${result.failure}`,
+                      title: (
+                        <SkillUseFailure
+                          failure={result.failure}
+                          name={using === 'create' ? t('createWithScholarSeed') : skillName(using)}
+                        />
+                      ),
+                      dedupeKey: `skill-use:${name}:${result.failure}`,
                     })
                     return
                   }
