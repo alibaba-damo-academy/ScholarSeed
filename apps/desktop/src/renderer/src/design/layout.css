@@ -1,5 +1,7 @@
 /* Page composition defaults; reader width follows the paper discovery design. */
 :root {
+  --vds-settings-model-table-min-width: 600px;
+  --vds-settings-model-columns: minmax(0, 1fr) 144px 72px minmax(160px, 1fr);
   --vds-popover-arrow-size: 8px;
   --vds-layout-catalog-content-width: 1000px;
   --vds-discovery-search-height: 44px;

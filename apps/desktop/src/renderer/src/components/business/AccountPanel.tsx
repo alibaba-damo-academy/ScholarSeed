@@ -2724,9 +2724,9 @@ const MODEL_SETTINGS_TAB_CONTENT_CLASS_NAME = 'min-h-0 flex-1 overflow-hidden'
 const MODEL_SETTINGS_EMBEDDED_CLASS_NAME = 'flex h-full min-h-0 flex-col'
 const MODEL_SETTINGS_TABLE_CLASS_NAME =
   'min-h-0 flex-1 overflow-auto rounded-[var(--vds-settings-card-radius)] border border-[color:var(--vds-border-default)] bg-[var(--vds-surface-raised)] shadow-none'
-const MODEL_SETTINGS_TABLE_INNER_CLASS_NAME = 'min-w-[920px]'
+const MODEL_SETTINGS_TABLE_INNER_CLASS_NAME = 'min-w-[var(--vds-settings-model-table-min-width)]'
 const MODEL_SETTINGS_TABLE_GRID_CLASS_NAME =
-  'grid w-full grid-cols-[minmax(260px,1fr)_220px_130px_260px] gap-3'
+  'grid w-full grid-cols-[var(--vds-settings-model-columns)] gap-[var(--vds-space-3)]'
 const MODEL_SETTINGS_TABLE_HEADER_CLASS_NAME = `${MODEL_SETTINGS_TABLE_GRID_CLASS_NAME} border-b border-[color:var(--vds-border-default)] bg-[var(--vds-other-overlay-1)] px-4 py-3 text-[14px] font-semibold text-[var(--vds-text-secondary)]`
 const MODEL_SETTINGS_TABLE_ROW_CLASS_NAME = `${MODEL_SETTINGS_TABLE_GRID_CLASS_NAME} items-center border-b border-[color:var(--vds-border-default)] px-4 py-3 last:border-b-0`
 const MODEL_SHELL_CLASS_NAME = [
@@ -4266,7 +4266,7 @@ function ModelReasoningSetting({ model }: { model: ModelInfo }): React.JSX.Eleme
               }
             >
               <SelectTrigger
-                className="w-[180px]"
+                className="w-full min-w-0"
                 aria-label={t('models.reasoningNamed', {
                   name: model.model_label || model.label,
                 })}
@@ -4393,7 +4393,7 @@ function ModelSettingsPage({
                     void toggleVisibility(model, !value)
                   }}
                 />
-                <div className="w-[210px]">
+                <div className="min-w-0 w-full">
                   <Slider
                     aria-label={t('modelSettings.contextWindowNamed', {
                       name: model.label,
