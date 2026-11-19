@@ -1,4 +1,5 @@
 import {
+  WORKBENCH_TOOL_FAILURE,
   workbenchTurnKey,
   type WorkbenchCapability,
   type WorkbenchToolBridge,
@@ -34,9 +35,10 @@ export function connectWorkbenchToolBridge(
     }
   })
   const disposeRequest = bridge.onRequest(async ({ turn, operation, deadline }) => {
-    if (Date.now() >= deadline) return { status: 'failed', error: 'outcome_unconfirmed' }
+    if (Date.now() >= deadline)
+      return { status: 'failed', error: WORKBENCH_TOOL_FAILURE.outcomeUnconfirmed }
     const bound = contexts.get(workbenchTurnKey(turn))
-    if (!bound) return { status: 'failed', error: 'window_unavailable' }
+    if (!bound) return { status: 'failed', error: WORKBENCH_TOOL_FAILURE.windowUnavailable }
     const { entries, currentContext } = getTools()
     if (operation.operation === 'list_tools') {
       return discoverTools(entries, currentContext(), bound, operation.capability)

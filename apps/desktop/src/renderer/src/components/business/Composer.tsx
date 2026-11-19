@@ -354,7 +354,7 @@ const sendButtonClass = (surface: SessionSurface, canSend: boolean, launching: b
         'grid h-[34px] min-h-[34px] w-[34px] min-w-[34px] place-items-center rounded-full border-0 [padding:0] transition-[background,color,transform] duration-[150ms]',
         canSend || launching
           ? '[background:var(--brand-ink)] text-[var(--vds-text-on-brand)] enabled:hover:text-[var(--vds-text-on-brand-hover)] enabled:active:text-[var(--vds-text-on-brand-active)] opacity-100 hover:[background:var(--brand-ink-hover)]'
-          : '[background:var(--bg-3)] [color:var(--text-3)] opacity-60',
+          : 'bg-[var(--vds-surface-muted)] text-[var(--vds-text-tertiary)]',
         launching ? 'cursor-wait' : canSend ? 'cursor-pointer' : 'cursor-not-allowed',
       ].join(' ')
 // 无可用模型提示行: 小圆点与两条下划线出口与正文同基线, 钉在输入卡片上方。
@@ -3587,7 +3587,7 @@ export function Composer({
                           >
                             <IconFont
                               type={PERMISSION_MODE_ICON_TYPES[m] ?? 'icon-qingqiupizhun'}
-                              className="text-[15px] leading-none"
+                              className="text-[length:var(--vds-icon-7)] leading-none"
                             />
                           </span>
                           <span className="min-w-0 flex-1">

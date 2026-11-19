@@ -120,6 +120,7 @@ import {
 } from '../picker'
 import { TRANSLATION_CHANNEL, type TranslationRequest, type TranslationReply } from '../translation'
 import {
+  WORKBENCH_TOOL_FAILURE,
   WORKBENCH_TOOL_CHANNEL,
   type WorkbenchToolBridge,
   type WorkbenchToolRequest,
@@ -411,7 +412,7 @@ const bridge = {
             () =>
               ipcRenderer.send(WORKBENCH_TOOL_CHANNEL.reply, request.id, {
                 status: 'failed',
-                error: 'tool_unavailable',
+                error: WORKBENCH_TOOL_FAILURE.toolUnavailable,
               })
           )
       }

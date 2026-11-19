@@ -22,7 +22,7 @@ test('v0.4 added scope includes schedule, paper discovery and search prototypes'
   const features = new Set(['scheduled-tasks', 'paper-discovery', 'search-shortcuts'])
   const scenes = pages.flatMap(page => page.scenarios.filter(scene => features.has(scene.feature ?? '')))
   assert.deepEqual(scenes.map(scene => scene.id).sort(), [
-    'paper-discovery-curated', 'paper-discovery-personalized', 'paper-search-reasoning', 'project-search-shortcuts', 'schedules-archive-partial-failure', 'schedules-archived-runs',
+    'paper-discovery-curated', 'paper-discovery-personalized', 'paper-fulltext-retry', 'paper-fulltext-success', 'paper-search-reasoning', 'project-search-shortcuts', 'schedules-archive-partial-failure', 'schedules-archived-runs',
     'schedules-clarification', 'schedules-conversations', 'schedules-created', 'schedules-empty', 'schedules-load-failure', 'schedules-materials',
     'schedules-new-project', 'schedules-sample',
   ])
