@@ -6,6 +6,27 @@ from service.memory.service.documents import DIMENSION_FILES
 from service.platform.memory import MEMORY_GLOBAL_NAMESPACE, project_memory_namespace
 
 
+def session_group(service, owner, session_id, project_id=None):
+    namespace = project_memory_namespace(project_id) if project_id else MEMORY_GLOBAL_NAMESPACE
+    entries = [
+        {
+            **{key: value for key, value in row.items() if key != "created_at"},
+            "dimension": DIMENSION_FILES[row["dimension"]][0],
+            "sessionId": session_id,
+            "source": session_id,
+            "updatedAt": datetime.fromtimestamp(row["created_at"], UTC).isoformat(),
+        }
+        for row in service.store.session_changes(owner, namespace, session_id)
+    ]
+    return {
+        "id": project_id or MEMORY_GLOBAL_NAMESPACE,
+        "scope": "project" if project_id else "global",
+        "name": "",
+        "path": str(service.documents.directory(owner, namespace)) + "/",
+        "entries": entries,
+    }
+
+
 def library_group(service, owner, project=None):
     namespace = project_memory_namespace(project.id) if project else MEMORY_GLOBAL_NAMESPACE
     snapshot = service.documents.synchronize(owner, namespace)
