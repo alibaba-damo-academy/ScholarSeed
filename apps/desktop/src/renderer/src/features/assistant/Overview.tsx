@@ -144,6 +144,7 @@ function OverviewPanel({
   sessionId?: string | null
   openForSessionId?: string | null
 }): React.JSX.Element {
+  const { act, set } = useApp()
   const { t } = useTranslation('components')
   const [open, setOpen] = React.useState(false)
   React.useEffect(() => {
@@ -262,7 +263,27 @@ function OverviewPanel({
               }}
             />
           </section>
-          <MemoryUpdates sessionId={sessionId} />
+          <MemoryUpdates
+            sessionId={sessionId}
+            onOpenFile={(file) => {
+              set((current) => ({
+                workbenchLayout: {
+                  ...current.workbenchLayout,
+                  open: true,
+                  full: false,
+                  taskTab: false,
+                  conversationFull: false,
+                  swapped: false,
+                },
+              }))
+              act.openFilePreview({
+                path: file.path,
+                title: file.name,
+                source: { kind: 'memory', path: file.path },
+              })
+              if (menuItem) setOpen(false)
+            }}
+          />
         </div>
       </ScrollArea>
     </OverviewActionsContext.Provider>

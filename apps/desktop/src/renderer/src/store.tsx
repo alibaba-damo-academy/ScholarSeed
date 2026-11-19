@@ -3269,7 +3269,13 @@ export function StoreProvider({
         const workspace = documentWorkspaces.forProject(projectId)
         const navigationView = mainViewForDocumentSource(source, current.mainView)
         void workspace
-          .open(source, undefined, filePreview.title, undefined, filePreview.titleFallback)
+          .open(
+            source,
+            source.kind === 'memory' ? 'preview' : undefined,
+            filePreview.title,
+            undefined,
+            filePreview.titleFallback
+          )
           .then((tabId) => {
             workspace.setTabNavigationView(tabId, navigationView)
             setState(
