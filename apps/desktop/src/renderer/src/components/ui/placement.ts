@@ -21,7 +21,7 @@ export function menuPositionStyle(
     MENU_VIEWPORT_PADDING,
     viewportWidth - contentRect.width - MENU_VIEWPORT_PADDING
   )
-  const rawLeft =
+  let rawLeft =
     position.kind === 'anchor'
       ? align === 'end'
         ? position.right - contentRect.width
@@ -29,6 +29,16 @@ export function menuPositionStyle(
           ? position.left + (position.width - contentRect.width) / 2
           : position.left
       : position.x
+  if (position.kind === 'anchor' && (side === 'bottom' || side === 'top')) {
+    const oppositeLeft = align === 'start' ? position.right - contentRect.width : position.left
+    if (
+      align !== 'center' &&
+      (rawLeft < MENU_VIEWPORT_PADDING || rawLeft > maxLeft) &&
+      oppositeLeft >= MENU_VIEWPORT_PADDING &&
+      oppositeLeft <= maxLeft
+    )
+      rawLeft = oppositeLeft
+  }
   const left = Math.min(Math.max(rawLeft, MENU_VIEWPORT_PADDING), maxLeft)
 
   if (position.kind === 'point') {
