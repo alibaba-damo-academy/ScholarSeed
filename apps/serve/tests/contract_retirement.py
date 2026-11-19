@@ -68,6 +68,79 @@ native.release(pin)
 
 
 class RetirementContracts(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "darwin", "Darwin file identity")
+    def test_identity_inspection_still_rejects_unsafe_files(self):
+        with directory("ss-identity-policy-") as root:
+            target = root / "target"
+            target.write_bytes(b"preserve")
+            native = DarwinDirectoryNative()
+            pin = native.pin(str(root), False)
+            try:
+                original = native.persistent_file_identity_at(pin, target.name)
+                for mode in (0o000, 0o400, 0o666):
+                    target.chmod(mode)
+                    with self.assertRaises(OSError):
+                        native.persistent_file_identity_at(pin, target.name)
+                target.chmod(0o600)
+                (root / "link").symlink_to(target)
+                with self.assertRaises(OSError):
+                    native.persistent_file_identity_at(pin, "link")
+                (root / "hard").hardlink_to(target)
+                with self.assertRaises(OSError):
+                    native.persistent_file_identity_at(pin, target.name)
+                (root / "hard").unlink()
+                with self.assertRaises(LeaseError):
+                    native.persistent_file_identity_at(pin, target.name, "posix:wrong")
+                self.assertEqual(native.persistent_file_identity_at(pin, target.name), original)
+                self.assertEqual(target.read_bytes(), b"preserve")
+            finally:
+                target.chmod(0o600)
+                native.release(pin)
+
+    @unittest.skipUnless(sys.platform == "darwin", "Darwin file identity")
+    def test_identity_inspection_preserves_live_sqlite_lock(self):
+        with directory("ss-identity-lock-") as root:
+            database = root / "registry.sqlite"
+            native = DarwinDirectoryNative()
+            pin = native.pin(str(root), False)
+            try:
+                with closing(sqlite3.connect(database)) as connection:
+                    connection.execute("CREATE TABLE item(value)")
+                    connection.commit()
+                    connection.execute("BEGIN IMMEDIATE")
+                    for persistent in (False, True):
+                        with self.subTest(persistent=persistent):
+                            if persistent:
+                                native.persistent_file_identity_at(pin, database.name)
+                            else:
+                                native.file_identity_at(pin, database.name)
+                            probe = subprocess.run(
+                                [
+                                    sys.executable,
+                                    "-c",
+                                    """
+import sqlite3, sys
+with sqlite3.connect(sys.argv[1], timeout=0) as connection:
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+    except sqlite3.OperationalError as error:
+        assert error.sqlite_errorcode == sqlite3.SQLITE_BUSY
+        print("busy")
+    else:
+        print("acquired")
+""",
+                                    str(database),
+                                ],
+                                capture_output=True,
+                                text=True,
+                                check=True,
+                            )
+                            self.assertEqual(probe.stdout.strip(), "busy")
+                            self.assertTrue(connection.in_transaction)
+                    connection.rollback()
+            finally:
+                native.release(pin)
+
     @unittest.skipUnless(sys.platform == "darwin", "Darwin mount identity")
     def test_legacy_mutation_bucket_still_blocks_after_device_drift(self):
         with directory("ss-mutation-drift-") as root:

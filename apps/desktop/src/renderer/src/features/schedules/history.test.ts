@@ -9,6 +9,7 @@ import {
   runSeconds,
   previewRuns,
   runDate,
+  overviewRunDate,
   projectRuns,
   archivableRuns,
   RUN_STATUSES,
@@ -111,19 +112,31 @@ test('all archived or deleted batches leave no destination until restored or exe
   assert.equal(runs[0], completed)
 })
 
-test('history preview keeps four records and retains an older selected batch', () => {
+test('history preview keeps five records and retains an older selected batch', () => {
   const runs = Array.from({ length: 8 }, (_, index) => ({
     ...completed,
     id: `run-${index}`,
     session_id: `session-${index}`,
   }))
-  assert.deepEqual(previewRuns(runs, null, false), runs.slice(0, 4))
-  assert.deepEqual(previewRuns(runs, 'session-7', false), [...runs.slice(0, 3), runs[7]])
+  assert.deepEqual(previewRuns(runs, null, false), runs.slice(0, 5))
+  assert.deepEqual(previewRuns(runs, 'session-7', false), [...runs.slice(0, 4), runs[7]])
   assert.deepEqual(previewRuns(runs, 'session-7', true), runs)
   assert.deepEqual(previewRuns([], null, false), [])
   assert.equal(runs.length, 8)
   const missed = [...runs.slice(0, 7), { ...runs[7], session_id: null }]
-  assert.deepEqual(previewRuns(missed, null, false), missed.slice(0, 4))
+  assert.deepEqual(previewRuns(missed, null, false), missed.slice(0, 5))
+})
+
+test('overview dates show local calendar context without replacing the execution time with a title', () => {
+  const now = new Date(2026, 10, 19, 0, 5)
+  const format = (date: Date, locale = 'zh-CN') =>
+    overviewRunDate(date.getTime() / 1000, locale, now)
+  assert.equal(format(new Date(2026, 10, 19, 19, 0)), '今天 11 月 19 日 19:00')
+  assert.match(format(new Date(2026, 10, 18, 23, 59)), /^昨天 .*23:59$/)
+  assert.match(format(new Date(2026, 10, 17, 19, 0)), /^前天 /)
+  assert.doesNotMatch(format(new Date(2026, 10, 16, 19, 0)), /今天|昨天|前天/)
+  assert.match(format(new Date(2025, 10, 18, 19, 0)), /2025/)
+  assert.match(format(new Date(2026, 10, 19, 19, 0), 'en-US'), /^today /i)
 })
 
 test('batch labels have minute precision without merging runs in the same minute', () => {

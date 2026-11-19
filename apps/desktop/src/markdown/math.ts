@@ -6,6 +6,8 @@ import type { Element, ElementContent, Root } from 'hast'
 
 export const FORMULA_SOURCE = 'data-conversation-formula'
 export const INLINE_FORMULA_SOURCE = 'data-conversation-inline-formula'
+export const NUMERIC_RADICAL =
+  /(?<![A-Za-z0-9_\\√])√(\d+(?:\.\d+)?)(?![A-Za-z0-9_]|\.[A-Za-z0-9_])/g
 const DOUBLE_DOLLAR = '$$'
 
 function inlineMathCode(
