@@ -108,6 +108,17 @@ the trigger, with `new_message_ids` identifying the unprocessed messages for tha
 batch. The prompt uses earlier messages as context and extracts new information
 from the marked messages. Processing progress records only the batch's new turns.
 
+When global memory is enabled, every batch also checks Personal Background with a
+separate maintenance prompt, even without new background entries. Existing background
+queries the current batch's other extracted dimensions using lexical BM25. Matched raw
+evidence can revise existing background, but cannot independently create background
+entries or import project details. Only evidence cited by the maintenance result and its
+full source messages are retained in the global library for independent provenance;
+project maintenance still follows its own switch. In both libraries, unchanged consolidated
+results complete the batch without increasing the library revision. Overview reuse continues
+to follow the existing generation-input comparison. Global and project overviews
+remain separate, and the other dimensions retain their existing maintenance behavior.
+
 At local 02:00, Serve flushes completed conversations below the five-turn threshold,
 consolidates each enabled library through the session's selected model and existing
 usage-accounting path, then releases idle session pins. Active tasks keep their old

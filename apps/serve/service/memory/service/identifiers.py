@@ -31,7 +31,7 @@ class RequestIdentifiers:
         self.payload = deepcopy(payload)
         self.schema = deepcopy(schema)
         if purpose == "maintenance":
-            for group in ("new_memories", "supporting_memories"):
+            for group in ("new_memories", "supporting_memories", "related_new_memories"):
                 for item in self.payload.get(group, []):
                     item["id"] = self._alias(item["id"], "F")
                     for source in item.get("source_times", []):

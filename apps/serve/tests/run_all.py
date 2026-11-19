@@ -254,6 +254,7 @@ SUITES = [
     "contract_spreadsheet_processors",
     "contract_csv",
     "contract_memory_scope_generation",
+    "contract_memory_background",
     "contract_memory_versions",
     "contract_memory_access",
     "contract_builtin_projects",

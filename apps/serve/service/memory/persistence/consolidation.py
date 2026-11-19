@@ -20,6 +20,7 @@ from service.memory.domain.model import (
     strings,
 )
 from service.persistence.project import reader, transaction
+from service.platform.memory import MEMORY_GLOBAL_DIMENSIONS, MEMORY_GLOBAL_NAMESPACE
 
 CONSOLIDATION_DDL = (
     "CREATE TABLE IF NOT EXISTS memory_consolidations(owner TEXT NOT NULL,namespace TEXT NOT NULL,revision INTEGER NOT NULL,batch_id TEXT NOT NULL REFERENCES memory_batches(id),items TEXT NOT NULL,changes TEXT NOT NULL,created_at REAL NOT NULL,PRIMARY KEY(owner,namespace,revision),UNIQUE(batch_id))",
@@ -463,13 +464,55 @@ class ConsolidationStore:
                 )
             supported = {key for entry in items for key in entry["support_memory_ids"]}
             required_support = {key for entry in previous for key in entry["support_memory_ids"]}
+            unused = []
             for raw in db.execute(
-                "SELECT id FROM memory_records WHERE owner=? AND namespace=? AND batch_id=?",
+                "SELECT id,dimension,source_ids FROM memory_records WHERE owner=? AND namespace=? AND batch_id=?",
                 (owner, namespace, batch["id"]),
             ):
-                required_support.add(raw[0])
+                if (
+                    namespace != MEMORY_GLOBAL_NAMESPACE
+                    or raw["dimension"] in MEMORY_GLOBAL_DIMENSIONS
+                ):
+                    required_support.add(raw[0])
+                elif raw["id"] not in supported:
+                    unused.append(raw)
                 _evidence(db, owner, namespace, raw[0], current, batch["id"])
             require(required_support <= supported, "consolidation_support_coverage_incomplete")
+            # Candidates are staged for maintenance/retry; only cited cross-dimensional
+            # evidence becomes part of the committed global library.
+            unused_sources = {sid for raw in unused for sid in json.loads(raw["source_ids"])}
+            for raw in unused:
+                db.execute(
+                    "DELETE FROM memory_records WHERE id=? AND owner=? AND namespace=? AND batch_id=? AND revision IS NULL",
+                    (raw["id"], owner, namespace, batch["id"]),
+                )
+            for source_id in unused_sources:
+                db.execute(
+                    "DELETE FROM memory_batch_sources WHERE batch_id=? AND source_id=? "
+                    "AND NOT EXISTS (SELECT 1 FROM memory_records r,json_each(r.source_ids) s "
+                    "WHERE r.owner=? AND r.namespace=? AND r.batch_id=? AND s.value=?)",
+                    (batch["id"], source_id, owner, namespace, batch["id"], source_id),
+                )
+                db.execute(
+                    "DELETE FROM memory_sources WHERE id=? AND owner=? AND namespace=? "
+                    "AND NOT EXISTS (SELECT 1 FROM memory_batch_sources WHERE source_id=?) "
+                    "AND NOT EXISTS (SELECT 1 FROM memory_records r,json_each(r.source_ids) s "
+                    "WHERE r.owner=? AND r.namespace=? AND s.value=?)",
+                    (source_id, owner, namespace, source_id, owner, namespace, source_id),
+                )
+            if sorted(items, key=lambda item: item["id"]) == sorted(
+                previous, key=lambda item: item["id"]
+            ):
+                # An unchanged result completes the batch without a new library version.
+                db.execute(
+                    "UPDATE memory_records SET revision=? WHERE owner=? AND namespace=? AND batch_id=? AND revision IS NULL",
+                    (current, owner, namespace, batch["id"]),
+                )
+                db.execute(
+                    "UPDATE memory_batches SET status=?,revision=?,updated_at=? WHERE id=? AND owner=? AND namespace=? AND status=?",
+                    (COMMITTED, current, time.time(), batch["id"], owner, namespace, RUNNING),
+                )
+                return current
             revision = current + 1
             changed = db.execute(
                 "UPDATE memory_libraries SET revision=? WHERE owner=? AND namespace=? AND revision=?",
