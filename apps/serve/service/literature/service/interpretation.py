@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Any
 
@@ -33,7 +33,7 @@ from service.literature.service.utils import (
 from service.platform.citations import evidence_blocks
 from service.platform.inference import ReasoningPolicy
 
-VERSION = "reading/organized-v22"
+VERSION = "reading/organized-v23"
 REPAIR_VERSION = "reading/organized-repair-v1"
 MAX_READING_REPAIRS = 1
 MAX_VALIDATION_ISSUES = 12
@@ -50,7 +50,7 @@ TYPE_GUIDANCE = {
 PRESENTATION_GUIDANCE = """按照便于读者理解的顺序组织正文，使用清晰、具体的小标题。
 正文使用短段落，每段围绕一个要点。
 并列的机制、组成或发现用分条列点；操作或推导过程用步骤。
-用短段落或列表比较结果，不生成表格、示意图或图片链接。只在原图有助于理解当前段落时从 figures 选择，全篇零至三张且不重复；同样合适时优先正文前部的图。依据原文解释，不猜测未看到的视觉细节。
+多组结果需要比较时可用表格。
 术语和公式结合上下文解释，先说明含义，再展开细节。
 只使用材料支持的信息，不补造数据、步骤或关系。
 保持数值、单位、比较对象、成立条件和结论范围准确，区分作者解释、实验观察、理论结论与未来设想。
@@ -63,7 +63,7 @@ SYSTEM = """根据提供的 L1 事实及其原文依据，用指定语言组织�
 每条 item 承载一个短段落或列表项，同一 section 可以有多个 item。每个 segment 仅承载一句可独立核对的陈述及必要条件，来源不同就拆分；不把多个机制、公式或实验结果合在同一 segment。同一段落可连续使用多个 segment，使引用紧跟各自支持的陈述。
 source_ids 只选择 original_sources 中直接支持当前陈述的来源，通常 1–3 个，仅为补全必要条件或公式增加来源。candidate_sources 是候选依据，不整组照搬；纯衔接可用空数组。无直接依据时不写具体断言，也不借用相邻陈述的来源。
 保留必要公式，使用 Markdown 数学格式。公式与直接引出它的说明放在同一个 segment 中，可在 text 内换行；通过 source_ids 统一绑定来源。segment.text 中不写引用标记，引用由 source_ids 绑定；每个加粗短语在同一 text 内闭合。
-需要展示原图时在对应 item 中增加 figure_id，取值必须来自 figures。
+表格使用独立 item.text 保存完整 Markdown，不拆成 segments。表格在对应单元格内写 [[SN]]。
 只返回 JSON，overview 在前，正文放在 items 数组。每章使用稳定的 section（s1、s2 等）和指定语言的 title，同一章条目使用相同 ID 和标题，不额外输出规划或目录。
 结构示意：{"overview":"<指定语言的核心概览>","items":[{"section":"s1","title":"<本节标题>","segments":[{"text":"<一个要点的简短解释>。","source_ids":["S1"]}]},{"section":"s1","title":"<本节标题>","segments":[{"text":"- **<机制一>**：<作用及必要条件>。","source_ids":["S2"]}]},{"section":"s1","title":"<本节标题>","segments":[{"text":"- **<机制二>**：<作用及必要条件>。","source_ids":["S3"]}]}]}。
 示例来源编号只示意绑定方式，实际必须从当前 original_sources 选择。不输出原文引句、坐标或生成过程。"""
@@ -76,7 +76,6 @@ class ReadingPlan:
     facts: dict[str, dict]
     omitted: list[str]
     sources: dict[str, dict]
-    figures: dict = field(default_factory=dict)
 
 
 class ReadingIssue(str, Enum):
@@ -234,7 +233,6 @@ def compile_reading(result: dict, source: ReadingInput) -> ReadingPlan:
         "language": source.language,
         "tldr": knowledge["common_fields"].get("tldr", ""),
         "facts": [],
-        "figures": source.figure_directory(min(source.input_limit, MAX_INPUT_CHARS) // 6),
     }
     instructions = SYSTEM + "\n" + PRESENTATION_GUIDANCE + "\n当前论文类型：" + kind
     limit = min(source.input_limit, MAX_INPUT_CHARS)
@@ -381,7 +379,6 @@ def compile_reading(result: dict, source: ReadingInput) -> ReadingPlan:
         facts,
         omitted,
         {sid: available_sources[sid] for sid in source_quotes},
-        {key: source.snapshot["figure_catalogue"][key] for key in payload["figures"]},
     )
 
 
@@ -536,7 +533,6 @@ def project_items(
     groups: dict[str, list[dict[str, Any]]] = {} if adaptive else {key: [] for key in SECTIONS}
     titles: dict[str, str] = {}
     rejected = 0
-    selected_figures = set()
     for index, candidate in enumerate(items):
         item = candidate
         if adaptive and isinstance(item, dict):
@@ -722,20 +718,9 @@ def project_items(
                     "references": removed[:MAX_VALIDATION_ISSUES],
                 }
             )
-        figure_id = item.get("figure_id")
-        figure = None
-        if (
-            isinstance(figure_id, str)
-            and figure_id in plan.figures
-            and figure_id not in selected_figures
-            and len(selected_figures) < 3
-        ):
-            selected_figures.add(figure_id)
-            figure = plan.figures[figure_id]
         groups[item["section"]].append(
             {
                 "text": text,
-                **({"figure": figure} if figure else {}),
                 "evidence": evidence,
                 "citations": citations,
                 "source_warning": unresolved,

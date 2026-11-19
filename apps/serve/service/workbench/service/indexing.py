@@ -514,7 +514,7 @@ class PdfIndexService:
                     database = self._database(document)
                     with transaction(database) as connection:
                         row = connection.execute(
-                            f"SELECT attempt_id FROM {INDEX_TABLE} WHERE index_id=? AND json_type(result,'$.reading_figures') IS NOT 'object'",
+                            f"SELECT attempt_id FROM {INDEX_TABLE} WHERE index_id=? AND json_type(result,'$.reading_visuals') IS NOT 'object'",
                             (key[1],),
                         ).fetchone()
                     if row and self._pending_bytes + len(document.payload) <= MAXIMUM_PENDING_BYTES:

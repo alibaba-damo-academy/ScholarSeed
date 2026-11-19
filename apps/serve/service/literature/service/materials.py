@@ -110,49 +110,16 @@ def _references(index, caption):
     )
 
 
-def figure_catalogue(index: PdfIndex) -> dict:
-    """Keep a single addressable crop per caption, in document order."""
-    figures = {}
-    mentions = {}
-    figure_number = re.compile(r"(?:\bfig(?:ure)?\.?|图)\s*(\d+[a-z]?)\b", re.I)
-    for fragment in index.fragments:
-        if fragment.kind in (PDF_CAPTION, TABLE_TEXT):
-            continue
-        for reference in figure_number.finditer(fragment.text):
-            left = max(0, reference.start() - 80)
-            mentions.setdefault(
-                reference[1].lower(), " ".join(fragment.text[left : reference.end() + 120].split())
-            )
-    for region in sorted(index.regions, key=lambda row: (row.page, row.quad[1], row.quad[0])):
-        if region.kind != PDF_FIGURE:
-            continue
-        captions = _captions(index, region)
-        if not captions:
-            continue
-        caption = captions[0]
-        match = figure_number.match(caption.text.strip())
-        if not match:
-            continue
-        x0, y0, x1, y1 = region.quad
-        area = (x1 - x0) * (y1 - y0)
-        prior = figures.get(caption.fragment_id)
-        if area < MIN_REGION_AREA or (prior and prior[0] >= area):
-            continue
-        figures[caption.fragment_id] = (
-            area,
-            {
-                "region_id": region.region_id,
-                "page": region.page,
-                "label": match[0],
-                "caption": " ".join(caption.text.split())[:320],
-                "mention": mentions.get(match[1].lower(), ""),
-            },
-        )
-    return {f"G{i}": value for i, (_, value) in enumerate(figures.values(), 1)}
-
-
 def prepare_index_materials(index: PdfIndex, payload: bytes):
-    index = replace(index, reading_figures=figure_catalogue(index))
+    images, manifest, policy = prepare_images(index, payload, enabled=True, first_number=1)
+    index = replace(
+        index,
+        reading_visuals={
+            "images": [asdict(image) for image in images],
+            "manifest": manifest,
+            "policy": policy,
+        },
+    )
     yield index
     enriched = with_table_text(index, payload)
     if enriched is not index:

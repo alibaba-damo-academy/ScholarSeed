@@ -72,7 +72,12 @@ from service.literature.service.joint import (
     finish_extraction,
     joint_metadata,
 )
-from service.literature.service.materials import MAX_IMAGES, prepare_images, with_table_text
+from service.literature.service.materials import (
+    MAX_IMAGES,
+    prepare_images,
+    prepare_index_materials,
+    with_table_text,
+)
 from service.literature.service.utils import complete_sources
 from service.platform.activity import Activities
 from service.platform.citations import CitationPage, PdfOmission, PdfVisualRegion
@@ -706,6 +711,36 @@ class ReadingContracts(unittest.IsolatedAsyncioTestCase):
             item["evidence"] for item in items if item["path"] == "card.experiments.results[0]"
         )
         self.assertEqual(evidence[0]["quote"], table["text"])
+
+    def test_indexed_reading_uses_only_ready_crops(self):
+        region = PdfVisualRegion(
+            "r1", "figure", "figure_region", "exclude", 1, (0.1, 0.1, 0.8, 0.4)
+        )
+        index = replace(extract(document()), regions=(region,))
+        ready = next(prepare_index_materials(index, document()))
+        for snapshot, enabled, expected in ((index, True, 0), (ready, False, 0), (ready, True, 1)):
+            with (
+                self.subTest(enabled=enabled, expected=expected),
+                patch(
+                    "service.literature.service.materials.render_pdf_preview",
+                    side_effect=AssertionError("reading must not render a crop"),
+                ),
+            ):
+                source = prepare_reading(
+                    snapshot,
+                    doc_id="test",
+                    title="test",
+                    abstract="",
+                    language="zh",
+                    input_limit=100000,
+                    image_input=enabled,
+                    indexed_materials=True,
+                )
+                self.assertEqual(len(source.images), expected)
+                if expected:
+                    image = source.images[0]
+                    self.assertIn(str(image.number), source.snapshot["images"])
+                    self.assertNotIn(str(image.number), source.snapshot["fragments"])
 
     def test_image_budget_prefers_referenced_uncovered_material(self):
         index = extract(document())
@@ -3000,28 +3035,6 @@ class ReadingBindingContracts(unittest.TestCase):
         self.assertEqual(stream.summary["overview"]["text"], "Overview unchanged.")
         stream.feed("\n<card>unfinished L1")
         self.assertIsNotNone(stream.summary)
-
-    def test_joint_paragraph_figure_selection_is_bounded_and_independent_of_citations(self):
-        self.joint_plan.figures = {
-            f"G{i}": {"region_id": str(i), "page": i, "label": f"Fig. {i}"} for i in range(1, 5)
-        }
-        stream = JointStream(self.joint_plan)
-        preview = stream.feed('<reading paper_type="method">\n## overview\nFirst words.')
-        self.assertEqual(preview["overview"]["text"], "First words.")
-        stream.feed('\n## s1 Method\nFirst[[S1]]. <figure id="')
-        self.assertNotIn("<figure", str(stream.preview))
-        stream.feed(
-            'G2"/>\n\nNext[[S1]]. <figure id="G2"/>\nThird[[S1]]. <figure id="G9"/>'
-            '\nFourth[[S1]]. <figure id="G1"/>\nFifth[[S1]]. <figure id="G3"/>'
-            '\nSixth[[S1]]. <figure id="G4"/>\n</reading>'
-        )
-        self.assertIsNone(stream.error)
-        items = stream.summary["sections"][0]["items"]
-        self.assertEqual(
-            [item["figure"]["label"] for item in items if "figure" in item],
-            ["Fig. 2", "Fig. 1", "Fig. 3"],
-        )
-        self.assertTrue(all(item["citations"][0]["marker"] == "S1" for item in items))
 
     def test_adaptive_validation_rejects_missing_titles_and_open_fences(self):
         for item in (
