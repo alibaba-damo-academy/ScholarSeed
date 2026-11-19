@@ -64,6 +64,7 @@ from service.platform.vocabulary import (
     ARTIFACT_PATH_CHARS,
     BRIDGE_ROUTE_PREFIX,
 )
+from service.scheduling.model import CreatedSchedule, CreateSchedule
 
 
 @dataclass(frozen=True)
@@ -100,6 +101,7 @@ MCP_APPLY_EFFECT = "configure"
 TASK_ACTIVATE_ROUTE = BRIDGE_ROUTE_PREFIX + "task/activate"
 HISTORY_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "history/"
 ARTIFACT_PUBLISH_ROUTE = BRIDGE_ROUTE_PREFIX + "artifact/publish"
+SCHEDULE_CREATE_ROUTE = BRIDGE_ROUTE_PREFIX + "schedule/create"
 DISPLAY_CARD_ROUTE = BRIDGE_ROUTE_PREFIX + "display-card"
 COMPONENT_CAPABILITY = "component"
 PLUGIN_INSTALL_CAPABILITY = "plugin"
@@ -978,6 +980,17 @@ BRIDGE_REQUESTS[("search", "browser")] = BridgeOperation(
     SEARCH_BROWSER_ROUTE,
     "Internal callback for an active search Invocation only.",
     guidance=SEARCH_BROWSER_GUIDANCE,
+)
+BRIDGE_REQUESTS[("schedule", "create")] = BridgeOperation(
+    CreateSchedule,
+    SCHEDULE_CREATE_ROUTE,
+    "Create a scheduled task in the current conversation's project.",
+    scope=PROJECT_SCOPE,
+    effect=WRITE_EFFECT,
+    approval=NO_APPROVAL,
+    response_type=CreatedSchedule,
+    requires_turn_context=True,
+    guidance="Use only when the user explicitly asks to schedule future work and the instructions, timing and timezone are complete. Clarify missing information in conversation. Do not ask for a confirmation card. Reuse request_id on retries. The host saves the current model; do not supply execution. After success publish a scheduled-task display card with only the returned task_id. Never claim success on failure.",
 )
 BRIDGE_REQUESTS[("display-card", "publish")] = BridgeOperation(DisplayCard, DISPLAY_CARD_ROUTE)
 BRIDGE_REQUESTS[(PLUGIN_INSTALL_CAPABILITY, PLUGIN_INSTALL_OPERATION)] = BridgeOperation(

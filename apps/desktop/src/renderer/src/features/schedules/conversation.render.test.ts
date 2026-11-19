@@ -19,6 +19,7 @@ const modules: Record<string, string> = {
     export const useApp = () => ({state, act: {}})
   `,
   './api': `
+    export const cachedSchedules = () => ({tasks: [], runs: []})
     export const loadSchedules = async () => {
       window.probe.listReads++
       const value = {tasks: [{...window.probe.tasks.a}], runs: []}
@@ -67,7 +68,8 @@ const plugin: Plugin = {
       source in modules &&
       (source === 'react-i18next' ||
         importer?.endsWith('/schedules/Conversation.tsx') ||
-        importer?.endsWith('/schedules/Page.tsx'))
+        importer?.endsWith('/schedules/Page.tsx') ||
+        importer?.endsWith('/schedules/Proposal.tsx'))
     )
       return PREFIX + names.indexOf(source) + '.tsx'
     return null
@@ -81,6 +83,7 @@ const plugin: Plugin = {
       import {flushSync} from 'react-dom'
       import {ScheduleOverview, ScheduleConversationIcon} from '/features/schedules/Conversation.tsx'
       import {SchedulesPage} from '/features/schedules/Page.tsx'
+      import {Proposal} from '/features/schedules/Proposal.tsx'
       import {ToastProvider} from '/components/ui'
       import {SCHEDULE_CHANGED} from '/features/schedules/model.ts'
       const task = {name: 'Task A', prompt: 'Weather', frequency: 'daily', time: '11:20',
@@ -88,7 +91,7 @@ const plugin: Plugin = {
         next_at: 1800000000, created_at: 1700000000}
       const root = createRoot(document.getElementById('root'))
       const Shared = () => { const [open, setOpen] = React.useState(false); return <><ScheduleConversationIcon requestOverviewOpen={() => setOpen(true)}/>{open && <ScheduleOverview/>}</> }
-      const render = () => root.render(location.search.includes('shared') ? <Shared/> : location.search.includes('page') ? <ToastProvider><SchedulesPage/></ToastProvider> : <ScheduleOverview/>)
+      const render = () => root.render(location.search.includes('receipt') ? <ToastProvider><Proposal cardId='new' content={{task_id: 'a'}}/></ToastProvider> : location.search.includes('draft') ? <ToastProvider><Proposal cardId='old' content={task}/></ToastProvider> : location.search.includes('shared') ? <Shared/> : location.search.includes('page') ? <ToastProvider><SchedulesPage/></ToastProvider> : <ScheduleOverview/>)
       window.probe = {session: 'a', tasks: {a: {...task, id: 'a'}, b: {...task, id: 'b', name: 'Task B'}},
         reads: [], attempts: [], listReads: 0, groupReads: 0, conversationReads: 0, holdReads: false, save: null,
         control(action) {
@@ -157,7 +160,7 @@ async function withOverview(
   try {
     const page = await browser.newPage()
     await page.goto(`${server.resolvedUrls!.local[0]}__schedule?view=${view}`)
-    await expect(page.getByRole('switch')).toBeVisible()
+    if (!['receipt', 'draft'].includes(view)) await expect(page.getByRole('switch')).toBeVisible()
     await check(page)
   } finally {
     await browser.close()
@@ -280,4 +283,25 @@ test('late overview consumers reuse the active conversation and share invalidati
     await command(page, 'refresh')
     await expect.poll(counts).toEqual([2, 2])
   }, 'shared')
+})
+
+test('creation receipts load saved tasks while old drafts never write or show confirmation', async () => {
+  await withOverview(async (page) => {
+    await expect(page.getByTestId('schedule-proposal')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'openTask', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'confirm', exact: true })).toHaveCount(0)
+    assert.deepEqual(await attempts(page), [])
+    await page.reload()
+    await expect(page.getByTestId('schedule-proposal')).toBeVisible()
+    assert.deepEqual(await attempts(page), [])
+  }, 'receipt')
+  await withOverview(async (page) => {
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as unknown as { probe: { listReads: number } }).probe.listReads)
+      )
+      .toBe(1)
+    await expect(page.getByTestId('schedule-proposal')).toHaveCount(0)
+    assert.deepEqual(await attempts(page), [])
+  }, 'draft')
 })
