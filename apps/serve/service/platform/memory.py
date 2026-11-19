@@ -39,7 +39,7 @@ MemoryDimension = Literal[
 MEMORY_DIMENSIONS = get_args(MemoryDimension)
 MEMORY_DIMENSION_HEADINGS = {
     "personal_background": "Personal Background",
-    "collaboration_process": "Collaboration with the AI Assistant",
+    "collaboration_process": "Collaboration process",
     "research_focus": "Research Focus",
     "research_arrangements_and_progress": "Research Arrangements and Progress",
     "output_requirements": "Output Requirements",
