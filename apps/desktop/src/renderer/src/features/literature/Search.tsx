@@ -222,7 +222,6 @@ function ScopedLiteratureSearchTab({
       elapsed={elapsed}
       savedPaperIds={savedIds}
       hideContinueInAI={fromDiscovery}
-      autoExpandProcess={fromDiscovery}
     />
   )
 }
