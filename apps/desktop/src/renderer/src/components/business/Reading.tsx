@@ -46,6 +46,7 @@ export function Reading({
   onSource,
   onChat,
   onSaved,
+  onOpenPdf,
 }: {
   literatureId: string
   attachmentId: string
@@ -54,6 +55,7 @@ export function Reading({
   showSources?: boolean
   onSource: (source: ReadingEvidence, revision: string) => void
   onChat?: (summary: string) => void | boolean | Promise<void | boolean>
+  onOpenPdf?: () => void
   onSaved?: () => void
 }): React.JSX.Element {
   const { t, i18n } = useTranslation('pdf')
@@ -356,6 +358,11 @@ export function Reading({
             testIdPrefix="pdf-interpretation-model"
           />
         </div>
+        {onOpenPdf && (
+          <Button variant="outline" size="sm" onClick={onOpenPdf}>
+            {t('reading.viewInPdf')}
+          </Button>
+        )}
         <Tooltip portalled content={t('reading.regenerate')} className="ml-auto">
           <IconButton
             label={t('reading.regenerate')}
