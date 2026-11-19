@@ -535,13 +535,13 @@ export function ProjectNavigation({
         >
           <div className="grid shrink-0 gap-[var(--vds-space-1)] px-[var(--vds-space-3)] pt-[var(--vds-space-4)]">
             <Button
-              variant="secondary"
+              variant="ghost"
               className="!h-[var(--vds-project-navigation-action-height)] !justify-start !gap-[var(--vds-space-2)] !px-[var(--vds-space-2)] !font-[var(--vds-fw-regular)] !leading-[var(--vds-control-label-line-height)]"
               onClick={() => act.startPanelDraft()}
               data-testid="project-new-task"
               data-ob={PROJECT_GUIDE_ANCHORS.task}
             >
-              <Plus />
+              <Plus className="text-[var(--vds-icon-outline-default)]" />
               {t('newTask')}
             </Button>
             <Tooltip

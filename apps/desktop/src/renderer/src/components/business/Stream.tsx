@@ -577,6 +577,7 @@ export function Stream({
   home = false,
   onOpenDelivery,
   findBoundaryRef,
+  findHeaderTarget,
   findOpen = false,
   findRequest = 0,
   onFindClose,
@@ -586,6 +587,7 @@ export function Stream({
   scrollControlTarget?: HTMLDivElement | null
   onOpenDelivery?: (member: DeliveryCardMember) => void
   findBoundaryRef?: React.RefObject<HTMLElement | null>
+  findHeaderTarget?: HTMLDivElement | null
   findOpen?: boolean
   findRequest?: number
   onFindClose?: () => void
@@ -1392,6 +1394,7 @@ export function Stream({
           key={threadKey}
           root={streamRef}
           boundaryRef={findBoundaryRef}
+          headerTarget={findHeaderTarget}
           focusRequest={findRequest}
           onClose={onFindClose}
         />
@@ -8076,14 +8079,15 @@ function ErrorCard({
   if (recoverableFailure) {
     return (
       <Alert
-        className="mb-[var(--vds-space-5)] w-full flex-wrap !items-center !rounded-[var(--vds-radius-5)] [--vds-alert-background:var(--vds-stream-error-bg)] [--vds-alert-border:var(--vds-stream-error-border)] [--vds-alert-icon-color:var(--vds-stream-error-text)]"
+        className="mb-[var(--vds-space-5)] w-full !items-center !rounded-[var(--vds-radius-5)] [--vds-alert-background:var(--vds-stream-error-bg)] [--vds-alert-border:var(--vds-stream-error-border)] [--vds-alert-icon-color:var(--vds-stream-error-text)]"
         data-testid="turn-recoverable-notice"
         layout="inline"
+        actionLayout="responsive"
         icon={<TriangleAlert className="size-[var(--vds-icon-8)]" aria-hidden />}
         tone="warning"
         action={
           recoveryAvailable ? (
-            <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
+            <>
               <Button
                 data-testid="turn-continue"
                 disabled={continuing || continueUnknown}
@@ -8108,7 +8112,7 @@ function ErrorCard({
               >
                 {conversation('failure.switchModel')}
               </Button>
-            </div>
+            </>
           ) : null
         }
       >

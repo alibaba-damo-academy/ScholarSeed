@@ -41,7 +41,7 @@ const IMAGE_MAX_TOTAL_BYTES = 40 * 1024 * 1024
 
 type Phase = 'editing' | 'submitting' | 'done'
 
-const scrimClassName = 'feedback-scrim z-[var(--vds-z-dialog-overlay)] bg-[rgb(38_32_20_/_45%)]'
+const scrimClassName = 'feedback-scrim z-[var(--vds-z-dialog-overlay)]'
 const dialogClassName =
   'feedback-dialog vds-panel z-[var(--vds-z-dialog)] flex w-[min(520px,calc(100vw-40px))] max-h-[calc(100vh-80px)] flex-col gap-[9px] overflow-y-auto px-[18px] pb-[15px] pt-[var(--vds-space-4)]'
 const titleClassName =
