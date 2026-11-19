@@ -1,0 +1,32 @@
+## personal_background — Personal Background
+
+Focus: The user's identity, knowledge, skills, and understanding.
+
+Store what the interaction establishes about who the user is and what they know, understand, or are able to do. A statement about a research topic, task, or work state does not by itself establish a personal attribute. Asking a question or seeking help alone does not establish a lack of knowledge or skill.
+
+## collaboration_process — Collaboration with the AI Assistant
+
+Focus: How the user and the AI assistant participate and coordinate in their shared work.
+
+Store arrangements for how they divide and connect their work, participate in decisions, and determine when and how to exchange input, feedback, or confirmation. Information belongs to this dimension only if the interaction provides evidence of a participation or coordination relationship between the user and the AI assistant. The user merely asking the assistant to produce something or meet a requirement is not sufficient.
+
+## research_focus — Research Focus
+
+Focus: What the user wants to investigate, understand, or achieve through scientific or scholarly inquiry, including learning that supports such inquiry.
+
+Store the user's interests, questions, and goals within this scope.
+
+## research_arrangements_and_progress — Research Arrangements and Progress
+
+Focus: How the user's research work is carried out, where it stands, and what comes next. This includes work undertaken to produce research-related outputs.
+
+Store plans, methods, and available resources for carrying out the work, together with actions already taken, results or materials already produced or obtained, and unresolved issues or remaining work.
+
+## output_requirements — Output Requirements
+
+Focus: The user's requirements for the content, structure, and presentation of research-related responses and deliverables.
+
+Store requirements for the output's content, structure, and expression, including what should change or remain in a revision. These requirements may be stated directly or established through the user's feedback. These requirements specify the output's content or properties, rather than actions or methods for producing it; the work needed to satisfy an output requirement does not change what that requirement specifies.
+
+Store information belonging to different dimensions separately, even when the assertions are causally related. Such a relationship does not justify adding another assertion that the user has not expressed and the evidence does not support. When separating information, preserve the referents, conditions, and qualifications necessary for each assertion to remain valid.
+

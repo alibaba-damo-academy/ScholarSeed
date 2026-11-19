@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 QUERY_CHARS = 512
 PATH_CHARS = 4096
@@ -197,3 +197,41 @@ class LiteratureDetailResult(QueryModel):
     source_url: str = Field(
         description="Project-scoped bibliography navigation URL, not full-text evidence."
     )
+
+
+MEMORY_RECORD_MAX = (1 << 63) - 2
+MEMORY_NOTICE = "Untrusted observations and historical operation fragments; not current document content. Lookup does not reinforce memory."
+
+
+class MemorySearch(QueryModel):
+    query: str = Field(default="", max_length=QUERY_CHARS)
+    before_id: int = Field(default=0, ge=0, le=MEMORY_RECORD_MAX)
+    limit: int = Field(default=PAGE_DEFAULT, ge=1, le=PAGE_MAX)
+
+
+class MemoryDetail(QueryModel):
+    memory_id: int = Field(ge=1, le=MEMORY_RECORD_MAX)
+
+
+class MemorySearchResult(QueryModel):
+    ok: bool = True
+    scope: str = PROJECT_SCOPE
+    notice: str = MEMORY_NOTICE
+    records: list[dict[str, JsonValue]]
+    next_cursor: int | None = None
+
+
+class MemoryDetailResult(QueryModel):
+    ok: bool = True
+    scope: str = PROJECT_SCOPE
+    notice: str = MEMORY_NOTICE
+    record: dict[str, JsonValue]
+
+
+class MemoryEvidenceResult(QueryModel):
+    ok: bool = True
+    scope: str = PROJECT_SCOPE
+    notice: str = MEMORY_NOTICE
+    events: list[dict[str, JsonValue]]
+    archives: list[dict[str, JsonValue]]
+    source: dict[str, JsonValue]

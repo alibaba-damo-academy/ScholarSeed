@@ -232,11 +232,77 @@ class ReadyProvider:
 
 
 class AssistantTurnContract(unittest.TestCase):
+    def test_memory_prepares_before_first_snapshot_without_holding_session_lock(self) -> None:
+        remembered = [""]
+        locks = []
+        assistant = AssistantService(self.store, memory_summary=lambda *_args: remembered[0])
+        turns = TurnService(
+            {SESSION_ID: self.live},
+            self.live._logger,
+            context_source=assistant,
+            activities=self.activities,
+        )
+
+        async def prepare(*_args):
+            locks.append(self.live.lifecycle_lock.locked())
+            remembered[0] = "Fresh memory: compare 4-bit and 8-bit"
+
+        turns.bind_memory_prepare(prepare)
+        result, status = asyncio.run(turns.post(SESSION_ID, self.body(0), side=False))
+        self.assertEqual(status, 202, result)
+        snapshot = self.store.snapshot_for_turn(SESSION_ID, CLIENT_TURN)
+        assert snapshot is not None
+        self.assertTrue(any("Fresh memory" in item.excerpt_text for item in snapshot.items))
+        self.assertEqual(locks, [False])
+
+    def test_interruption_during_memory_preparation_prevents_late_submission(self) -> None:
+        async def scenario():
+            entered, release = asyncio.Event(), asyncio.Event()
+
+            async def prepare(*_args):
+                entered.set()
+                await release.wait()
+
+            self.turns.bind_memory_prepare(prepare)
+            sending = asyncio.create_task(self.turns.post(SESSION_ID, self.body(0), side=False))
+            await asyncio.wait_for(entered.wait(), 1)
+            sessions = self.session_service()
+            sessions.bind_preparation_cancellation(self.turns.cancel_memory_preparation)
+            stopped = await asyncio.wait_for(sessions.interrupt(SESSION_ID), 1)
+            self.assertTrue(stopped["cancelled_waiting"])
+            result, status = await asyncio.wait_for(sending, 1)
+            self.assertEqual(status, 409, result)
+            self.assertFalse(self.adapter.inputs)
+            self.assertIsNone(self.store.snapshot_for_turn(SESSION_ID, CLIENT_TURN))
+
+        asyncio.run(scenario())
+
     def test_stop_inspects_native_activity_after_product_turn_has_ended(self) -> None:
         async def scenario() -> None:
             self.assertFalse(self.live.running)
             sessions = self.session_service()
             sessions._runtime = SimpleNamespace(runtime_id=RUNTIME_ID)
+            activity = RuntimeActivitySnapshot("fixture", 0, 0, True, ("native_turn_active",))
+            with (
+                patch.object(
+                    self.live.runtime_session, "activity", new=AsyncMock(return_value=activity)
+                ),
+                patch.object(self.live, "interrupt", new=AsyncMock()) as interrupt,
+            ):
+                result = await sessions.interrupt(SESSION_ID)
+            self.assertTrue(result["ok"])
+            self.assertFalse(result["idle"])
+            interrupt.assert_awaited_once_with(
+                cleanup_background_processes=True, user_requested=True
+            )
+
+        asyncio.run(scenario())
+
+    def test_cancelled_memory_preparation_still_checks_native_activity(self) -> None:
+        async def scenario() -> None:
+            sessions = self.session_service()
+            sessions._runtime = SimpleNamespace(runtime_id=RUNTIME_ID)
+            sessions.bind_preparation_cancellation(AsyncMock(return_value=True))
             activity = RuntimeActivitySnapshot("fixture", 0, 0, True, ("native_turn_active",))
             with (
                 patch.object(
