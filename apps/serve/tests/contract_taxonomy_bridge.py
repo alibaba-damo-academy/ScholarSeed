@@ -20,12 +20,10 @@ from service.literature.api.taxonomy import register_taxonomy_bridge
 from service.literature.persistence.store import LiteratureRepository
 from service.literature.schema import LiteratureItem
 from service.literature.service.taxonomy import LiteratureTaxonomyService
+from service.platform.grants import BridgeGrant
 from service.platform.taxonomy import TAXONOMY_REQUESTS, CollectionCreate
 from service.platform.vocabulary import (
     BRIDGE_ROUTE_PREFIX,
-    BRIDGE_SESSION_ENV,
-    BRIDGE_SOCKET_ENV,
-    BRIDGE_TOKEN_ENV,
     BRIDGE_TOKEN_HEADER,
     INTERNAL_BASE_URL_ENV,
 )
@@ -127,11 +125,11 @@ class TaxonomyBridgeContracts(unittest.TestCase):
 
         transport = httpx.MockTransport(respond)
         async_client, sync_client = httpx.AsyncClient, httpx.Client
+        grant = BridgeGrant.create("fixture", "session", "http://localhost", None, root=self.root)
+        self.addCleanup(grant.close)
         environment = {
             INTERNAL_BASE_URL_ENV: "http://localhost",
-            BRIDGE_SESSION_ENV: "session",
-            BRIDGE_TOKEN_ENV: "token",
-            BRIDGE_SOCKET_ENV: "",
+            **grant.environment,
         }
         for parameters in (
             {"id": "child", "name": "Renamed"},
