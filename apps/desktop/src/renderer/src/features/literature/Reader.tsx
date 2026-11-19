@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Quote,
   MessageCircle,
+  Tags,
   Play,
   ChevronLeft,
 } from 'lucide-react'
@@ -19,6 +20,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
   EmptyState,
+  IconButton,
   EllipsisText,
   Link,
   PageBody,
@@ -173,8 +175,6 @@ export function PaperSignal({
 export function Reader({
   paper,
   admission,
-  copyAction,
-  feedback,
   onBack,
   onOriginal,
   onDiscuss,
@@ -300,17 +300,14 @@ export function Reader({
             {t('discovery.curated.back')}
           </Button>
           <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
-            {copyAction(paper)}
-            {admission(paper, true)}
-            <Button
-              variant="primary"
+            <IconButton
+              variant="ghost"
               size="md"
-              className="!gap-[calc(var(--vds-space-3)/2)] !px-[var(--vds-space-4)] !font-[var(--vds-fw-regular)]"
-              icon={<MessageCircle className="size-[var(--vds-icon-7)]" />}
+              label={t('discovery.discussPaper')}
+              icon={<MessageCircle className="size-[var(--vds-icon-8)]" />}
               onClick={onDiscuss}
-            >
-              {t('discovery.discussPaper')}
-            </Button>
+            />
+            {admission(paper)}
           </div>
         </header>
         <article className="flex min-w-0 w-full flex-col gap-[var(--vds-space-4)]">
@@ -334,37 +331,38 @@ export function Reader({
               <span aria-hidden="true">|</span>
               <span className="min-w-0">{paper.metadata.authors.join(', ')}</span>
               {identifier && (
-                <Link
-                  href={identifier.url}
-                  className="max-w-full !text-[var(--vds-link)] !no-underline hover:!underline"
-                  onClick={(event) => {
-                    event.preventDefault()
-                    onOriginal(identifier.url)
-                  }}
-                >
-                  {identifier.kind === 'doi'
-                    ? t('discovery.curated.doi', { value: identifier.value })
-                    : t('discovery.curated.arxiv', { value: identifier.value })}
-                </Link>
+                <>
+                  <span aria-hidden="true">|</span>
+                  <Link
+                    href={identifier.url}
+                    className="max-w-full !text-[var(--vds-link)] !no-underline hover:!underline"
+                    onClick={(event) => {
+                      event.preventDefault()
+                      onOriginal(identifier.url)
+                    }}
+                  >
+                    {identifier.kind === 'doi'
+                      ? t('discovery.curated.doi', { value: identifier.value })
+                      : t('discovery.curated.arxiv', { value: identifier.value })}
+                  </Link>
+                </>
               )}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
               <div className="flex flex-wrap gap-[var(--vds-space-2)]">
                 {paper.topics.map((topic) => (
-                  <Badge
+                  <span
                     key={topic}
-                    className="!rounded-[var(--vds-radius-2)] !bg-[var(--vds-bg-gray-default-transparent)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-secondary)]"
+                    className={`inline-flex items-center gap-[var(--vds-space-1)] ${META}`}
                   >
+                    <Tags
+                      className="size-[var(--vds-icon-6)] text-[var(--vds-icon-outline-default)]"
+                      aria-hidden="true"
+                    />
                     {t(TOPIC_LABELS[topic])}
-                  </Badge>
+                  </span>
                 ))}
               </div>
-              {feedback && (
-                <div className={`flex items-center gap-[var(--vds-space-2)] ${META}`}>
-                  <span>{t('discovery.reader.feedback')}</span>
-                  {feedback}
-                </div>
-              )}
             </div>
           </header>
           <div
