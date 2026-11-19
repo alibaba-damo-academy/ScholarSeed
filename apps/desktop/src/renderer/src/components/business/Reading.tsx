@@ -358,12 +358,11 @@ export function Reading({
             testIdPrefix="pdf-interpretation-model"
           />
         </div>
-        {onOpenPdf && (
-          <Button variant="outline" size="sm" onClick={onOpenPdf}>
-            {t('reading.viewInPdf')}
-          </Button>
-        )}
-        <Tooltip portalled content={t('reading.regenerate')} className="ml-auto">
+        <Tooltip
+          portalled
+          content={t('reading.regenerate')}
+          className={onOpenPdf ? undefined : 'ml-auto'}
+        >
           <IconButton
             label={t('reading.regenerate')}
             title={undefined}
@@ -382,6 +381,11 @@ export function Reading({
             onClick={() => void cancel()}
           >
             {t('reading.cancel')}
+          </Button>
+        )}
+        {onOpenPdf && (
+          <Button className="ml-auto" variant="outline" size="sm" onClick={onOpenPdf}>
+            {t('reading.viewInPdf')}
           </Button>
         )}
       </div>
