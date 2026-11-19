@@ -559,7 +559,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
   },
   ScrollArea: {
     exports: ['ScrollArea', 'ScrollBar'],
-    intents: ['滚动容器', '自定义滚动条', '长列表滚动', 'scroll area', 'scrollbar'],
+    intents: ['滚动容器', '自定义滚动条', '长列表滚动', 'scroll area', 'scrollbar', '上下滚动箭头'],
     use: '带统一滚动条样式的滚动容器；overlay 提供不占布局宽度、可拖拽和键盘操作的覆盖式滚动条；shadow="auto" 按上下剩余内容显示渐变遮罩，shadow=true 保持双边遮罩；horizontalControls 按横向溢出方向显示按钮及渐变，variant=image 复用图片条箭头，scrollBy=items 按完整子项翻页，hoverOnly 保留键盘聚焦显示',
     replaces: ['div'],
     avoid: '整页滚动不需要它; 它不做虚拟列表',

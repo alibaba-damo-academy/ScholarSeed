@@ -77,6 +77,13 @@ indexes. New sessions use the latest synchronized files. Local Markdown edits ta
 precedence over automatic changes; confirmed deletions leave the current index, while
 unreadable files retain their last readable revision and show an unreadable preview.
 Settings and conversation previews show current files, independently of session pins.
+The task overview ends with a separate Memory card for the current conversation's
+committed additions and text modifications. Its session-authorized changes endpoint
+reads immutable consolidation snapshots, including the exact before/after content;
+it does not reconstruct history from the latest file or the last contributing session.
+Repeated edits remain separate changes under one dimension file. Evidence-only
+updates are omitted, and clearing a library also removes its historical changes.
+Settings continue to preview current documents; the task card previews saved changes.
 Structured entry headings preserve per-entry edits and deletions; free-form Markdown
 is retained as user-authored content. Automatic independent additions can still append.
 

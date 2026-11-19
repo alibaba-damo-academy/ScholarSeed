@@ -56,6 +56,19 @@ function sessionMemoryPath(sessionId: string): string {
   return `/api/serve/memory/sessions/${encodeURIComponent(sessionId)}`
 }
 
+export async function getSessionMemoryChanges(
+  sessionId: string,
+  signal?: AbortSignal
+): Promise<MemoryGroup[]> {
+  const result = await memoryRequest<{ groups: MemoryGroup[] }>(
+    `${sessionMemoryPath(sessionId)}/changes`,
+    'GET',
+    undefined,
+    signal
+  )
+  return result.groups
+}
+
 async function memoryRequest<T>(
   path: string,
   method = 'GET',
