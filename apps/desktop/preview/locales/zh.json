@@ -292,8 +292,10 @@
   "tryTaskRetry": "真实错误提示、重试与列表恢复",
   "homeTaskLoading": "任务加载中 · {{projects}} 个项目 / {{tasks}} 个任务",
   "homeTaskRetry": "任务失败后重试 · {{projects}} 个项目 / {{tasks}} 个任务",
+  "homeTaskRecovery": "解除任务读取故障",
+  "homeTaskRecoveryScope": "只解除当前实例的任务读取故障。随后点击产品中的重试以重新加载列表。",
   "homeTaskLoadingExpected": "任务读取延迟两秒，使用正常产品加载提示；完成后展示任务，不把加载中显示成空列表。",
-  "homeTaskRetryExpected": "首批并发任务读取延迟两秒后返回503，使用正常产品重试按钮恢复列表；重置场景后可重新体验失败。仅影响项目中心任务目录请求。",
+  "homeTaskRetryExpected": "项目中心显示任务读取失败。在工作台解除故障后，点击产品中的重试来加载任务列表。重置场景后可重新体验失败。",
   "tryCreate": "创建项目",
   "tryOpenProject": "打开项目与返回",
   "tryOpenTask": "打开任务与返回",
@@ -410,6 +412,9 @@
   "state_disabled": "禁用",
   "state_disconnected": "断线",
   "state_editing": "编辑",
+  "state_editable": "可编辑",
+  "state_attachments": "附件",
+  "state_branch": "对话分支",
   "state_empty": "空态",
   "state_updated": "有更新",
   "state_many": "大量更新",
@@ -727,5 +732,7 @@
   "browserSurfacePendingExpected": "快照请求在途及空白目标到达后均保持原引导，不伪造 Spinner 或内层标签栏。",
   "browserSurfaceFailedTitle": "浏览器快照持续失败",
   "browserSurfaceFailedExpected": "按共享 Browser 当前方式呈现读取错误；重载仍失败，不恢复旧帮助按钮、不切换种子或宣称原生恢复。",
-  "memoryReview": "记忆 · 三种会话状态"
+  "memoryReview": "记忆 · 三种会话状态",
+  "memoryReviewExpected": "切换三个独立会话查看无更新、少量更新和大量更新。大量条目提供预览和分页详情。",
+  "memoryReviewLimitation": "仅使用隔离的记忆与会话样本，不调用真实算法。"
 }

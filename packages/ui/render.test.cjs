@@ -509,7 +509,7 @@ test('citation rechecks changed evidence before opening the exact original and p
     await expect(preview).toBeVisible()
     await expect(preview).toContainText('原始文献.pdf')
     await expect(preview).not.toContainText('未核验的展示标题')
-    await expect(preview.locator('[data-citation-excerpt]')).toHaveCSS('-webkit-line-clamp', 'none')
+    await expect(preview.locator('[data-citation-excerpt]')).toHaveCSS('-webkit-line-clamp', '3')
     await expect(preview.getByRole('button', { name: '展开全文', exact: true })).toHaveCount(0)
     await preview.getByRole('button', { name: '原始文献.pdf', exact: true }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
@@ -588,7 +588,10 @@ test('citation directory counts a verified document once and keeps separate loca
     await page.evaluate(() => {
       const { React, Conversation, mount } = window.scholarseedUI
       const base = { pages: [], source_kind: 'file', source_id: 'doc', content_level: 'fulltext', project_id: 'project', path: 'paper.pdf', title: '同一文档', revision: 'v1', quote: '原文', version_bound: true, can_open_pdf: true, state: 'exact', matches: [], presentation: { version: 1, mode: 'structured_text', precision: 'source', text: '原文', quality_reasons: [], manual_check: false } }
-      const resolved = [{...base, handle: 'first'}, {...base, handle: 'second'}]
+      const resolved = [
+        {...base, handle: 'first', pages: [{page: 1, quads: []}], presentation: {...base.presentation, text: '第一处原文'}},
+        {...base, handle: 'second', pages: [{page: 2, quads: []}], presentation: {...base.presentation, text: '第二处原文'}},
+      ]
       const sources = [{ number: 1, kind: 'receipt', handle: 'first', citation_urls: [] }, { number: 2, kind: 'receipt', handle: 'second', citation_urls: [] }]
       mount(() => React.createElement(Conversation.CitationSources, { sourceKey: 'answer-1', answerSources: sources, loadSources: async () => ({ count: 2, sources: resolved }), resolveSource: async handle => resolved.find(item => item.handle === handle), reveal: async () => {}, previewUrl: () => '', openWebSource: () => {} }))
     })
@@ -601,7 +604,9 @@ test('citation directory counts a verified document once and keeps separate loca
     assert.equal(await summary.evaluate(element => element.getBoundingClientRect().height), 34)
     await summary.click()
     await expect(page.locator('[data-citation-source-entry]')).toHaveCount(1)
-    await expect(page.getByRole('button', { name: /查看引用.*同一文档/ })).toHaveCount(2)
+    for (const text of ['第一处原文', '第二处原文']) {
+      await expect(page.locator('[data-citation-source-entry]').getByRole('button', { name: new RegExp(text) })).toBeVisible()
+    }
     await page.keyboard.press('Escape')
     await expect(page.locator('[data-citation-source-panel]')).toHaveCount(0)
     await page.evaluate(() => {
@@ -962,14 +967,16 @@ test('shared artifact keeps version identity, deep menus and independent open/im
     await entry.focus()
     await entry.press('Enter')
     await page.getByTestId('artifact-import-resources').click()
-    await page.getByTestId('artifact-more-actions').click()
-    await page.getByTestId('artifact-versions').click()
+    const openMenu = () => entry.click({ button: 'right' })
+    await openMenu()
+    await page.getByTestId('artifact-versions').press('ArrowRight')
     await page.getByTestId('artifact-version-revision-1').click()
-    await page.getByTestId('artifact-open-options').click()
+    await openMenu()
+    await page.getByTestId('artifact-context-open-with').press('ArrowRight')
     await page.getByRole('menuitem', { name: /Editor/ }).click()
-    await page.getByTestId('artifact-more-actions').click()
-    await page.getByTestId('artifact-dropdown-save-as').click()
-    await page.getByTestId('turn-artifact-revision-2').click({ button: 'right' })
+    await openMenu()
+    await page.getByTestId('artifact-context-save-as').click()
+    await openMenu()
     await page.getByTestId('artifact-context-copy-path').click()
     assert.deepEqual(await page.evaluate(() => window.fixture.artifactActions), [
       { action: 'preview', value: 'revision-2' }, { action: 'import', value: 'revision-2' }, { action: 'version', value: 'revision-1' },
@@ -1009,13 +1016,14 @@ test('shared artifact destination preserves nested selection through a rejected 
     await expect(dialog).toHaveCount(0)
     assert.deepEqual(await page.evaluate(() => window.fixture.locations), [])
     await page.getByRole('button', { name: '选择导入位置', exact: true }).click()
-    await dialog.getByRole('button', { name: '展开 papers', exact: true }).click()
-    await dialog.getByRole('button', { name: 'review', exact: true }).click()
+    const folder = dialog.getByRole('combobox')
+    await folder.click()
+    await page.getByRole('option', { name: 'papers/review', exact: true }).click()
     await dialog.getByRole('textbox', { name: '资料名称', exact: true }).fill('comparison')
     await dialog.getByRole('button', { name: '导入', exact: true }).click()
     await expect(page.getByText(/样例校验失败/).first()).toBeVisible()
     await expect(dialog.getByRole('textbox', { name: '资料名称', exact: true })).toHaveValue('comparison')
-    await expect(dialog.getByText('保存位置：papers/review', { exact: true })).toBeVisible()
+    await expect(folder).toHaveText('papers/review')
     await page.screenshot({ path: path.join(SNAPSHOTS, 'artifact-destination-component.png') })
     await dialog.getByRole('button', { name: '导入', exact: true }).click()
     await expect(dialog).toHaveCount(0)

@@ -50,9 +50,9 @@
       "warning",
       "banner"
     ],
-    "use": "Persistent in-page status message (neutral/info/success/warning/error). Use layout=stacked for persistent in-session notices, with a centered linear icon, colored title, complete description, and a right-side action that may wrap. warning indicates a recoverable issue; error indicates a blocking failure.",
+    "use": "Persistent in-page status message (neutral/info/success/warning/error). Use layout=stacked for persistent in-session notices and actionLayout=responsive to stack actions in narrow containers. Includes a centered linear icon, colored title, and complete description. warning indicates a recoverable issue; error indicates a blocking failure.",
     "avoid": "Use Toast for one-time action feedback. Use AlertDialog when the user must confirm before continuing.",
-    "sourceHash": "d75d85a640e40e1deadd2fcc32df6bc8d21f547fd6b1fea18ae0318f8018bf1a"
+    "sourceHash": "728acd3c1196aea027ff63effc3a1bb94e909ec916555c56ce7d287081b66786"
   },
   "AlertDialog": {
     "intents": [
@@ -281,9 +281,9 @@
       "kebab menu",
       "model switcher"
     ],
-    "use": "Action menu opened by a button, supporting submenus, checkable items, and radio groups. CheckboxItem with indicatorAlign=\"end\" keeps text left-aligned. Content is non-modal by default; trapFocus can explicitly constrain keyboard focus. coordinateNavigation can coordinate actual pointer movement with single-item keyboard highlighting.",
+    "use": "Action menu opened by a button, supporting submenus, checkable items, and radio groups. Item icon/description props provide an icon tile and two-line description layout. CheckboxItem with indicatorAlign=\"end\" keeps text left-aligned. Content is non-modal by default; trapFocus can explicitly constrain keyboard focus. coordinateNavigation can coordinate actual pointer movement with single-item keyboard highlighting.",
     "avoid": "Use Select for form values (a menu is not a form control); use ContextMenu for right-click.",
-    "sourceHash": "0094a90535e1f49e861441b3bfba721d1af5344e2604d9ce0b1da409c007cdfb"
+    "sourceHash": "b21388b5b9b1627480234fa9463fa7cddd6e85771ead7e1772072c8b19801e38"
   },
   "EmptyState": {
     "intents": [

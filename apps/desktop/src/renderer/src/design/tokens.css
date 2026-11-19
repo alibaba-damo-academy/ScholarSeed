@@ -574,8 +574,8 @@
     --vds-bg-page: #1f1f1f;
 
     /* Semantic - Line & Border */
-    --vds-divider-default: #292929;
-    --vds-border-default: #2e2e2e;
+    --vds-divider-default: #303030;
+    --vds-border-default: #363636;
     --vds-menu-separator-color: var(--vds-line-8);
     --vds-pophover-default: rgba(255, 255, 255, 0.07);
     --vds-border-brand: var(--vds-brand-5);
@@ -597,7 +597,7 @@
     --vds-brand-light-bg-active: var(--vds-brand-7);
     --vds-brand-light-border: var(--vds-brand-6);
     --vds-brand-text-primary: var(--vds-brand-3);
-    --vds-brand-text-placeholder: var(--vds-brand-4);
+    --vds-brand-text-placeholder: var(--vds-brand-5);
 
     /* Semantic - Success */
     --vds-success-bg-default: #4e9266;
@@ -768,8 +768,8 @@
       --vds-bg-component: #252525;
       --vds-bg-page: #1f1f1f;
 
-      --vds-divider-default: #292929;
-      --vds-border-default: #2e2e2e;
+      --vds-divider-default: #303030;
+      --vds-border-default: #363636;
       --vds-menu-separator-color: var(--vds-line-8);
       --vds-pophover-default: rgba(255, 255, 255, 0.07);
       --vds-border-brand: var(--vds-brand-5);
@@ -790,7 +790,7 @@
       --vds-brand-light-bg-active: var(--vds-brand-7);
       --vds-brand-light-border: var(--vds-brand-6);
       --vds-brand-text-primary: var(--vds-brand-3);
-      --vds-brand-text-placeholder: var(--vds-brand-4);
+      --vds-brand-text-placeholder: var(--vds-brand-5);
 
       --vds-success-bg-default: #4e9266;
       --vds-success-bg-hover: #67a67c;

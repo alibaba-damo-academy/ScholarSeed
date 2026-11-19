@@ -585,7 +585,7 @@ function LeafView({
   const { state: appState } = useApp()
   return (
     <section
-      className={`vds-dock-leaf${state.focusedLeaf?.area === area && state.focusedLeaf.leafId === leaf.id ? ' is-focused' : ''}${showTabs ? ' !grid-rows-[auto_minmax(0,1fr)]' : ' is-tabless'}`}
+      className={`vds-dock-leaf [[data-theme=dark]_&]:!bg-[var(--vds-bg-page)]${state.focusedLeaf?.area === area && state.focusedLeaf.leafId === leaf.id ? ' is-focused' : ''}${showTabs ? ' !grid-rows-[auto_minmax(0,1fr)]' : ' is-tabless'}`}
       data-dock-area={area}
       data-dock-leaf={leaf.id}
       onPointerDownCapture={() => workspace.focusLeaf(area, leaf.id)}
@@ -885,7 +885,12 @@ export function DocumentDock({ hidden = false }: { hidden?: boolean }): React.JS
   if (visibleAreas.length === 0) visibleAreas.push('primary')
 
   return (
-    <div className="vds-document-dock" data-testid="document-dock" ref={dockRef} hidden={hidden}>
+    <div
+      className="vds-document-dock [[data-theme=dark]_&]:!bg-[var(--vds-bg-page)]"
+      data-testid="document-dock"
+      ref={dockRef}
+      hidden={hidden}
+    >
       {!hidden && <SelectionActionHost />}
       <div
         className="vds-document-areas"

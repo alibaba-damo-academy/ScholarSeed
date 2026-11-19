@@ -223,17 +223,21 @@ test('feedback dims selection explanations, blocks background hits and preserves
           scrim: Number(getComputedStyle(scrim).zIndex),
           feedback: Number(getComputedStyle(feedback).zIndex),
           scrimColor: getComputedStyle(scrim).backgroundColor,
-          overlapHit: left < right && top < bottom && feedback.contains(
-            document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+          overlapHit:
+            left < right &&
+            top < bottom &&
+            feedback.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2)),
+          backgroundHit: scrim.contains(
+            document.elementFromPoint(suggestionRect.left + 1, suggestionRect.top + 1)
           ),
-          backgroundHit: scrim.contains(document.elementFromPoint(
-            suggestionRect.left + 1, suggestionRect.top + 1
-          )),
         }
       })
       assert.ok(layers.suggestion < layers.scrim)
       assert.ok(layers.scrim < layers.feedback)
       assert.notEqual(layers.scrimColor, 'rgba(0, 0, 0, 0)')
+      const channels = layers.scrimColor.match(/[\d.]+/g)!.map(Number)
+      assert.equal(channels[0], channels[1], 'feedback scrim must dim without a color cast')
+      assert.equal(channels[1], channels[2], 'feedback scrim must dim without a color cast')
       assert.equal(layers.overlapHit, true)
       assert.equal(layers.backgroundHit, true)
       await page.getByTestId('feedback-description').fill('Feedback is unobstructed')

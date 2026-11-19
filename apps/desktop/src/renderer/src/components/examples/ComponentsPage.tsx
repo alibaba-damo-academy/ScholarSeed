@@ -3631,15 +3631,16 @@ export function ComponentsPage({
                   <ConversationAlertExamples />
                   <Alert
                     action={
-                      <div className="flex gap-[var(--vds-space-2)]">
+                      <>
                         <Button size="sm" variant="ghost">
                           {t('alerts.keepMine')}
                         </Button>
                         <Button size="sm" variant="outline">
                           {t('alerts.reload')}
                         </Button>
-                      </div>
+                      </>
                     }
+                    actionLayout="responsive"
                     description={t('alerts.conflictDescription')}
                     layout="stacked"
                     title={t('alerts.conflictTitle')}
@@ -4744,9 +4745,8 @@ export function ComponentsPage({
                       <DropdownMenuLabel>{t('menus.myAccount')}</DropdownMenuLabel>
                       <DropdownMenuSeparator />
                       <DropdownMenuGroup>
-                        <DropdownMenuItem>
-                          <span>{t('menus.profile')}</span>
-                          <DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut>
+                        <DropdownMenuItem icon={<File />} description={t('menus.myAccount')}>
+                          {t('menus.profile')}
                         </DropdownMenuItem>
                         <DropdownMenuItem>
                           <span>{t('disclosure.account')}</span>

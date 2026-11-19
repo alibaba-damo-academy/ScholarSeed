@@ -294,7 +294,7 @@ test('composer has one combined model control at the right of the spacer', () =>
   // 强度/管理行上方用设计系统分割线(h-px 分隔色), 不是贴上行的上边框。
   assert.match(
     menu,
-    /h-\[var\(--vds-border-width-1\)\] shrink-0 bg-\[var\(--vds-divider-default\)\]/
+    /h-\[var\(--vds-border-width-1\)\] shrink-0 bg-\[var\(--vds-menu-separator-color\)\]/
   )
   assert.doesNotMatch(menu, /border-t border-\[var\(--border-soft\)\]/)
   assert.match(menu, /min-w-0 flex-\[0_1_auto\]/)

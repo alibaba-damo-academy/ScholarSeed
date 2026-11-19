@@ -104,7 +104,8 @@ test(
       await expect(page.getByRole('tab')).toHaveCount(0)
       await page.getByTestId('skills-installed').click()
       await expect(page.getByRole('tab', { name: '来自广场', exact: true })).toBeVisible()
-      for (const tab of await page.getByRole('tab').all()) {
+      await expect(page.getByRole('tab', { selected: true })).toHaveCSS('font-weight', '500')
+      for (const tab of await page.getByRole('tab', { selected: false }).all()) {
         await expect(tab).toHaveCSS('font-weight', '400')
       }
       const back = page.getByRole('button', { name: '已安装技能', exact: true })
@@ -675,7 +676,7 @@ test(
       await page.emulateMedia({ colorScheme: 'dark' })
       await expect(auth.getByTestId('connector-oauth-panel')).toHaveCSS(
         'background-color',
-        'rgb(40, 40, 40)'
+        'rgb(36, 36, 36)'
       )
       await page.emulateMedia({ colorScheme: 'light' })
       await expect(auth.getByRole('button', { name: '重新打开授权页面', exact: true })).toHaveCount(
@@ -828,7 +829,7 @@ test(
 )
 
 test(
-  'connector dialogs use regular weight and omit redundant explanatory headings',
+  'connector dialogs use a medium title, regular form text and no redundant headings',
   { timeout: 60_000 },
   async () => {
     const baseUrl = await fixtureUrl()
@@ -847,7 +848,7 @@ test(
       await page.evaluate(() => (window as unknown as SkillTestWindow).releaseConnectorInstall())
       const authorization = page.getByRole('dialog').last()
       await expect(authorization).not.toContainText('凭据仅保存在本机后端私有存储中')
-      await expect(authorization.getByRole('heading')).toHaveCSS('font-weight', '400')
+      await expect(authorization.getByRole('heading')).toHaveCSS('font-weight', '500')
       await expect(authorization.locator('label').first()).toHaveCSS('font-weight', '400')
       const notices = authorization.getByRole('status')
       await expect(notices).toHaveCount(1)
@@ -912,6 +913,14 @@ test('plugin-create is visible in both system and user catalogs', async () => {
     await page.getByTestId('skills-add').click()
     const create = page.getByTestId('skills-create')
     await expect(create).toBeEnabled()
+    for (const item of [create, page.getByRole('menuitem', { name: /本地上传/ })]) {
+      const geometry = await item.evaluate((node) => {
+        const icon = node.querySelector('[data-slot="menu-item-icon"]')!.getBoundingClientRect()
+        const copy = node.querySelector('[data-slot="menu-item-copy"]')!.getBoundingClientRect()
+        return { width: icon.width, height: icon.height, gap: copy.left - icon.right }
+      })
+      assert.deepEqual(geometry, { width: 32, height: 32, gap: 8 })
+    }
     const uploadIcon = page.getByRole('menuitem', { name: /本地上传/ }).locator('svg')
     const uploadStroke = await uploadIcon.evaluate((icon: SVGSVGElement) => {
       const scale = icon.getBoundingClientRect().width / icon.viewBox.baseVal.width
@@ -1506,9 +1515,9 @@ test(
       assert.equal(connectorsTabBounds.x - skillsTabBounds.x - skillsTabBounds.width, 8)
       assert.equal(skillsTabBounds?.height, TITLEBAR_DESIGN.height)
       assert.equal(connectorsTabBounds?.height, TITLEBAR_DESIGN.height)
-      await expect(skillsTab).toHaveCSS('font-size', '14px')
-      await expect(connectorsTab).toHaveCSS('font-weight', '500')
-      await expect(skillsTab).toHaveCSS('font-weight', '500')
+      await expect(skillsTab).toHaveCSS('font-size', '16px')
+      await expect(connectorsTab).toHaveCSS('font-weight', '600')
+      await expect(skillsTab).toHaveCSS('font-weight', '600')
       await expect(skillsTab).toHaveCSS('gap', '6px')
       await expect(skillsTab).toHaveCSS('border-radius', '8px')
       await expect(skillsTab).toHaveCSS('padding-left', '8px')
@@ -1637,7 +1646,7 @@ test(
       await credential.fill('test-only-key')
       await expect(submitAuthorization).toBeEnabled()
       await expect(authorization.getByRole('button', { name: '取消', exact: true })).toHaveClass(
-        /vds-button--outline/
+        /vds-button--ghost/
       )
       await authorization.getByRole('button', { name: '清空 API Key', exact: true }).click()
       await expect(credential).toHaveValue('')
@@ -1740,7 +1749,7 @@ test(
           (await authorizedDetail.evaluate((element) => Number(getComputedStyle(element).zIndex)))
       )
       await expect(confirmation.getByRole('button', { name: '取消', exact: true })).toHaveClass(
-        /vds-button--outline/
+        /vds-button--ghost/
       )
       await confirmation.getByRole('button', { name: '取消', exact: true }).click()
       await authorizedDetail.getByRole('button', { name: '更换授权', exact: true }).click()
@@ -1849,7 +1858,7 @@ test(
       await field.getByRole('button', { name: '删除字段 1', exact: true }).click()
       await expect(field).toHaveCount(0)
       await expect(dialog.getByRole('button', { name: '预览配置' })).toBeDisabled()
-      await expect(dialog.getByRole('button', { name: '取消' })).toHaveClass(/vds-button--outline/)
+      await expect(dialog.getByRole('button', { name: '取消' })).toHaveClass(/vds-button--ghost/)
       await expect(dialog.getByPlaceholder('请输入连接器名称')).toHaveAttribute('required', '')
       await modes.getByRole('tab', { name: 'JSON', exact: true }).click()
       await expect(dialog.getByLabel('MCP JSON 配置', { exact: false })).toHaveValue('')
@@ -2490,7 +2499,9 @@ test(
       await expect(page.getByTestId('skills-search')).toHaveCount(1)
       await expect(page.getByTestId('skills-installed')).toBeVisible()
       const detailBox = await page.getByTestId('skill-detail').boundingBox()
-      assert.ok(detailBox && detailBox.width <= VIEWPORT.width / 2)
+      assert.ok(detailBox)
+      assert.equal(Math.round(detailBox.width), 1000)
+      assert.equal(Math.round(detailBox.x + detailBox.width / 2), VIEWPORT.width / 2)
       await expect(
         page.getByTestId('skill-detail').getByTestId('marketplace-install-market-paper')
       ).toBeInViewport()
@@ -2809,7 +2820,7 @@ test(
           gap: Number.parseFloat(style.columnGap),
         }
       })
-      assert.equal(grid.columns, 2)
+      assert.equal(grid.columns, 3)
       assert.equal(
         Math.round(box.width),
         Math.round((grid.width - grid.gap * (grid.columns - 1)) / grid.columns)

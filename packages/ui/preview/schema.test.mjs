@@ -18,7 +18,9 @@ test('the default Tabulation preview generates eleven mock rows', () => {
 
 test('citation presets declare their real source kind independently of inherited metadata', () => {
   const presets = new Map(examples.CitationLink.map(example => [example.id, example.data]))
-  assert.equal(presets.get('paper').resolution.source_kind, 'literature')
+  const paperResolutions = presets.get('paper').resolutions
+  assert.ok(paperResolutions.length > 1)
+  for (const resolution of paperResolutions) assert.equal(resolution.source_kind, 'literature')
   assert.equal(presets.get('local').resolution.source_kind, 'file')
   assert.equal(presets.get('resource').resolution.source_kind, 'resource')
   assert.equal(presets.get('attachment').resolution.source_kind, 'attachment')
@@ -163,11 +165,15 @@ test('document feedback presets cover file formats, Markdown features and real r
   for (const preset of examples.Review) {
     const content = preset.data.content
     assert.equal(content.section_count, content.sections.length)
-    assert.equal(content.included, content.citations.length)
-    assert.equal(content.fulltext + content.abstract_only, content.included)
+    const { rows, cited_count, fulltext_cited_count, abstract_cited_count } = content.references
+    assert.equal(cited_count, rows.length)
+    assert.equal(content.included, cited_count)
+    assert.equal(content.fulltext, fulltext_cited_count)
+    assert.equal(content.abstract_only, abstract_cited_count)
+    assert.equal(fulltext_cited_count + abstract_cited_count, cited_count)
     assert.ok(
-      content.citations.every(
-        (citation) => !/合成|示例作者/.test(citation.title + citation.authors)
+      rows.every(
+        ({ citation }) => !/合成|示例作者/.test(citation.title + citation.authors)
       )
     )
     assert.ok(content.warnings.some((warning) => /非真实任务|非模型/.test(warning)))
