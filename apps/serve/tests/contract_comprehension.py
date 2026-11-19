@@ -2270,6 +2270,37 @@ class ReadingApiContracts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["result"]["metadata"]["usage"]["calls"], 1)
         self.indexes.index.assert_not_called()
 
+    async def test_short_reused_reading_can_expand_or_preserve_valid_draft(self):
+        await self.seed_l1()
+        draft = {
+            "overview": "Overview",
+            "items": [{"section": "s1", "title": "Background", "text": "A short introduction."}],
+        }
+
+        def expanded(source):
+            mechanism = {"text": "The method smooths predictions along the most sensitive direction.", "source_ids": [source]}
+            return {**draft, "items": [*draft["items"], {"section": "s2", "title": "Mechanism", "segments": [mechanism]}]}
+
+        for suffix, revision, accepted in (
+            ("valid", ORGANIZED, True), ("invalid", {}, False),
+            ("short", expanded("S1"), True), ("bad-source", expanded("S999"), False),
+        ):
+            self.outputs = [draft, revision]
+            attempt = "expand-" + suffix
+            await self.submit(attempt)
+            final = await self.terminal(attempt)
+            self.assertEqual(final["status"], "completed")
+            saved = final["result"]
+            self.assertEqual(saved["metadata"]["usage"]["calls"], 2)
+            diagnostics = saved["metadata"]["reading_attempts"][-1]
+            self.assertEqual(diagnostics["purpose"], "expand_short_reading")
+            self.assertEqual(diagnostics["used"], accepted)
+            if suffix == "short":
+                self.assertEqual(diagnostics["section_count"], 2)
+            self.assertEqual(
+                json.loads(saved["reading_output"]), revision if accepted else draft
+            )
+
     async def test_saved_l1_validation_failure_repairs_once_before_publication(self):
         await self.submit("initial")
         self.assertEqual((await self.terminal("initial"))["status"], "completed")
@@ -2914,6 +2945,26 @@ class ReadingBindingContracts(unittest.TestCase):
         self.assertIn("images 的数字键 N 均为内部来源编号", payload["source_numbering"])
         self.assertIn("L1 来源数组仍使用整数 N", payload["source_numbering"])
         self.assertEqual(self.joint_plan.sources["S1"]["text"], "Original statement 1.")
+
+    def test_repeated_reading_fields_require_complete_section_groups(self):
+        groups = [
+            f'"section":"s{n}","title":"Chapter {n}","segments":[{{"text":"Claim {n}.","source_ids":["S1"]}}]'
+            for n in range(1, 6)
+        ]
+
+        def reading(fields):
+            return '{"overview":"Summary","items":[{' + fields + '}]}'
+
+        summary, rejected = validate_reading(reading(",".join(groups)), self.plan)
+        self.assertEqual(rejected, 0)
+        self.assertEqual([s["title"] for s in summary["sections"]], [f"Chapter {n}" for n in range(1, 6)])
+        for n, section in enumerate(summary["sections"], 1):
+            item = section["items"][0]
+            self.assertEqual(item["text"], f"Claim {n}[[S1]].")
+            self.assertEqual([c["marker"] for c in item["citations"]], ["S1"])
+        for tail in ('"title":"orphan"', '"section":"s2","segments":[]', '"section":"s2","title":"Empty"'):
+            with self.subTest(tail=tail), self.assertRaises(ReadingValidationError):
+                validate_reading(reading(groups[0] + "," + tail), self.plan)
 
     def test_citation_prose_is_not_cleaned_by_special_word_or_number_rules(self):
         text = "依据原文图 4 / #600 分析[[S1]]。依据 [[S2]]。"
