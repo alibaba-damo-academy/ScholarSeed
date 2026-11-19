@@ -66,6 +66,7 @@
     "figureResultPending": "选区 · 正在解释…",
     "continueSelecting": "继续框选",
     "currentModel": "当前模型",
+    "viewInPdf": "在 PDF 中查看",
     "regenerate": "重新生成",
     "generateSummary": "立即生成",
     "close": "关闭阅读面板",

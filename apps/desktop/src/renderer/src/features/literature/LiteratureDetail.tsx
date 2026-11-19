@@ -1595,6 +1595,11 @@ export function LiteratureDetail({
               literatureId={item.id}
               attachmentId={readingAttachment.id}
               showSources={false}
+              onOpenPdf={() =>
+                void act.openLiteratureAttachment(item.id, readingAttachment.id, undefined, {
+                  openReading: true,
+                })
+              }
               onSaved={() => catalogue.reload()}
               onChat={async (text) => {
                 const ready = await act.prepareContextConversation(
