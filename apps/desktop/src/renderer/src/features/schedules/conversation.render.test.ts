@@ -81,7 +81,7 @@ const plugin: Plugin = {
       import React from 'react'
       import {createRoot} from 'react-dom/client'
       import {flushSync} from 'react-dom'
-      import {ScheduleOverview, ScheduleConversationIcon} from '/features/schedules/Conversation.tsx'
+      import {ScheduleOverview, ScheduleOverviewAnchor} from '/features/schedules/Conversation.tsx'
       import {SchedulesPage} from '/features/schedules/Page.tsx'
       import {Proposal} from '/features/schedules/Proposal.tsx'
       import {ToastProvider} from '/components/ui'
@@ -90,7 +90,7 @@ const plugin: Plugin = {
         timezone: 'Asia/Shanghai', weekdays: [], month_day: 1, enabled: false, revision: 1,
         next_at: 1800000000, created_at: 1700000000}
       const root = createRoot(document.getElementById('root'))
-      const Shared = () => { const [open, setOpen] = React.useState(false); return <><ScheduleConversationIcon requestOverviewOpen={() => setOpen(true)}/>{open && <ScheduleOverview/>}</> }
+      const Shared = () => { const [open, setOpen] = React.useState(false); return <><ScheduleOverviewAnchor requestOverviewOpen={() => setOpen(true)}/>{open && <ScheduleOverview/>}</> }
       const render = () => root.render(location.search.includes('receipt') ? <ToastProvider><Proposal cardId='new' content={{task_id: 'a'}}/></ToastProvider> : location.search.includes('draft') ? <ToastProvider><Proposal cardId='old' content={task}/></ToastProvider> : location.search.includes('shared') ? <Shared/> : location.search.includes('page') ? <ToastProvider><SchedulesPage/></ToastProvider> : <ScheduleOverview/>)
       window.probe = {session: 'a', tasks: {a: {...task, id: 'a'}, b: {...task, id: 'b', name: 'Task B'}},
         reads: [], attempts: [], listReads: 0, groupReads: 0, conversationReads: 0, holdReads: false, save: null,

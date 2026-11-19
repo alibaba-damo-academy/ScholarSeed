@@ -310,7 +310,7 @@ export function OverviewGroup({
   const sourceGroup = previewLimit === 0
   const Chevron = open ? ChevronDown : ChevronRight
   const empty = (
-    <p className="m-0 px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+    <p className="m-0 px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-placeholder)]">
       {t('overview.empty')}
     </p>
   )
@@ -503,7 +503,7 @@ export function OverviewSection({
               )
             ) : (
               <>
-                <span className="font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] group-hover/overview-heading:hidden group-focus-visible/overview-heading:hidden">
+                <span className="font-[var(--vds-fw-regular)] text-[var(--vds-text-placeholder)] group-hover/overview-heading:hidden group-focus-visible/overview-heading:hidden">
                   +{count}
                 </span>
                 {open ? (

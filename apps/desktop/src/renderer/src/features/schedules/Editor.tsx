@@ -1,5 +1,6 @@
 import React, { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Check } from 'lucide-react'
 import type { Project } from '../../api'
 import { useApp, type AppState } from '../../store'
 import { effectiveSessionModelKey } from '../../catalog'
@@ -152,6 +153,7 @@ export function Editor({
               </Label>
               <Input
                 autoFocus
+                className="[font-weight:var(--vds-fw-regular)]"
                 id={`${id}-name`}
                 aria-label={t('name')}
                 placeholder={t('namePlaceholder')}
@@ -164,7 +166,7 @@ export function Editor({
             </div>
             <div className="grid gap-[var(--vds-space-2)]">
               <Label required>{t('plan')}</Label>
-              <div className="flex flex-wrap gap-[var(--vds-space-3)]">
+              <div className="flex flex-wrap gap-[var(--vds-space-2)]">
                 <Select
                   value={value.frequency}
                   onValueChange={(frequency) =>
@@ -178,9 +180,15 @@ export function Editor({
                   >
                     <SelectValue>{labels.frequencies[value.frequency]}</SelectValue>
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent overlayScroll aria-label={t('frequency')}>
                     {FREQUENCIES.map((frequency) => (
-                      <SelectItem key={frequency} value={frequency}>
+                      <SelectItem
+                        key={frequency}
+                        value={frequency}
+                        indicator={
+                          <Check className="block size-[var(--vds-icon-8)]" strokeWidth={1.8} />
+                        }
+                      >
                         {labels.frequencies[frequency]}
                       </SelectItem>
                     ))}
@@ -194,7 +202,7 @@ export function Editor({
                     onChange={(event) => update({ once_date: event.target.value })}
                     required
                     disabled={busy}
-                    className="!w-auto"
+                    className="!w-auto [&::-webkit-datetime-edit]:[font-weight:var(--vds-fw-regular)] [&::-webkit-datetime-edit]:tabular-nums [&::-webkit-calendar-picker-indicator]:opacity-60"
                   />
                 )}
                 {value.frequency === 'interval' && (
@@ -219,7 +227,7 @@ export function Editor({
               </div>
               {value.frequency === 'weekly' && (
                 <div
-                  className="flex flex-wrap gap-[var(--vds-space-1)]"
+                  className="flex flex-wrap gap-[var(--vds-space-2)]"
                   role="group"
                   aria-label={t('weekdays')}
                 >
@@ -243,11 +251,6 @@ export function Editor({
                     </Button>
                   ))}
                 </div>
-              )}
-              {value.frequency === 'weekly' && !value.weekdays.length && (
-                <p role="alert" className="text-[var(--vds-error-text-primary)]">
-                  {t('chooseDay')}
-                </p>
               )}
               {value.frequency === 'monthly' && value.month_day > 28 && (
                 <p className="text-[var(--vds-text-secondary)]">{t('shortMonth')}</p>
@@ -300,7 +303,9 @@ export function Editor({
               />
             )}
             <DialogFooter>
-              <DialogClose disabled={busy}>{t('cancel')}</DialogClose>
+              <DialogClose variant="ghost" disabled={busy}>
+                {t('cancel')}
+              </DialogClose>
               <Button type="submit" disabled={busy || !scheduleValid(value)}>
                 {t(busy ? 'saving' : editing ? 'save' : 'createTask')}
               </Button>
@@ -318,7 +323,7 @@ export function Editor({
             <AlertDialogDescription>{t('discardDescription')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t('keepEditing')}</AlertDialogCancel>
+            <AlertDialogCancel variant="ghost">{t('keepEditing')}</AlertDialogCancel>
             <AlertDialogAction onClick={onClose}>{t('discard')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

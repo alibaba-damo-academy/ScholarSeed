@@ -250,14 +250,10 @@ export function ActivityRail(): React.JSX.Element {
           diagnosticsAvailable={!window.pdfe?.submitFeedback}
           autoScreenshot={state.feedbackScreenshot}
           onClose={() => set({ feedbackOpen: false, feedbackScreenshot: null })}
-          onRecord={
-            window.pdfe?.submitFeedback
-              ? undefined
-              : () => {
-                  set({ feedbackOpen: false, feedbackScreenshot: null })
-                  window.dispatchEvent(new Event(FEEDBACK_RECORDER_START_EVENT))
-                }
-          }
+          onRecord={() => {
+            set({ feedbackOpen: false, feedbackScreenshot: null })
+            window.dispatchEvent(new Event(FEEDBACK_RECORDER_START_EVENT))
+          }}
         />
       )}
     </>

@@ -142,7 +142,9 @@ export function Batches({
         data-testid="schedule-overview-history"
       >
         <span>{t('history')}</span>
-        <span className="text-[var(--vds-text-tertiary)]">{componentText('overview.empty')}</span>
+        <span className="text-[var(--vds-text-placeholder)]">
+          {componentText('overview.empty')}
+        </span>
       </div>
     )
   }
@@ -152,7 +154,7 @@ export function Batches({
         {(selecting ? visible : previewRuns(visible, sessionId, expanded)).map((run) => (
           <div
             key={run.id}
-            className="group/batch relative flex h-[var(--vds-task-overview-directory-height)] min-w-0 items-center rounded-[var(--vds-radius-2)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-within:bg-[var(--vds-bg-white-hover-transparent)]"
+            className="group/batch relative flex h-[var(--vds-task-overview-directory-height)] min-w-0 items-center rounded-[var(--vds-radius-2)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-within:bg-[var(--vds-bg-white-hover-transparent)] aria-[current=true]:bg-[var(--vds-brand-light-bg-default)]"
             aria-current={run.session_id === sessionId ? 'true' : undefined}
           >
             {selecting && (
@@ -198,7 +200,7 @@ export function Batches({
                     icon={<EllipsisVertical />}
                     size="xs"
                     variant="ghostIcon"
-                    className="absolute right-[var(--vds-space-1)] opacity-0 group-hover/batch:opacity-100 group-focus-within/batch:opacity-100 data-[state=open]:opacity-100 [&_svg]:!size-[var(--vds-icon-7)]"
+                    className="absolute right-[var(--vds-space-1)] opacity-0 group-hover/batch:opacity-[var(--vds-opacity-full)] group-focus-within/batch:opacity-[var(--vds-opacity-full)] data-[state=open]:opacity-[var(--vds-opacity-full)] [&_svg]:!size-[var(--vds-icon-7)]"
                     label={t('batchActions', { name: label(run) })}
                   />
                 </DropdownMenuTrigger>
@@ -322,7 +324,9 @@ export function Batches({
           </AlertDialogHeader>
           {failed && <Alert tone="error" description={t('archivePartialFailure')} />}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>{t('cancel')}</AlertDialogCancel>
+            <AlertDialogCancel variant="ghost" disabled={busy}>
+              {t('cancel')}
+            </AlertDialogCancel>
             <Button loading={busy} disabled={!chosen.length} onClick={() => void archive()}>
               {t('archiveBatch')}
             </Button>
@@ -344,7 +348,9 @@ export function Batches({
           </AlertDialogHeader>
           {failed && <Alert tone="error" description={t('groupOperationFailed')} />}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>{t('cancel')}</AlertDialogCancel>
+            <AlertDialogCancel variant="ghost" disabled={busy}>
+              {t('cancel')}
+            </AlertDialogCancel>
             <Button loading={busy} disabled={busy} onClick={() => void remove()}>
               {t('confirmOperation')}
             </Button>

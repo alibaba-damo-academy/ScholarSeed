@@ -28,7 +28,7 @@ from service.platform.domains import (
 )
 from service.platform.guardian import GuardianError, GuardianQualificationError
 from service.platform.locator import directory_locator
-from service.platform.registry import acquire_slot
+from service.platform.registry import RegistryBusyError, acquire_slot
 from service.platform.startup import acquire_startup_domains, prepare_startup_domains, startup_phase
 from service.platform.storage import DirectoryRole
 
@@ -185,7 +185,7 @@ class StartupMaintenanceContracts(unittest.TestCase):
                             occupied.close()
                         else:
                             with self.assertRaises(
-                                DomainReleaseError if scenario == "cleanup" else OSError
+                                DomainReleaseError if scenario == "cleanup" else RegistryBusyError
                             ):
                                 run()
                             self.assertEqual(calls, 2)
@@ -203,7 +203,16 @@ class StartupMaintenanceContracts(unittest.TestCase):
 
             with self.assertRaises(sqlite3.OperationalError) as raised:
                 acquire_slot(database, "lease", fail, lambda handle: None)
-            self.assertIs(raised.exception, error)
+            self.assertIs(raised.exception.__cause__, error)
+            self.assertTrue(raised.exception.transaction_started)
+            with patch(
+                "service.platform.startup._acquire_startup_domains", side_effect=raised.exception
+            ) as attempt:
+                with self.assertRaises(RegistryBusyError):
+                    acquire_startup_domains(
+                        Native(), "/coordinator", ("/data",), lambda _: None, attempts=2
+                    )
+                attempt.assert_called_once()
             self.assertFalse(database.in_transaction)
             self.assertEqual(database.execute("SELECT COUNT(*) FROM slots").fetchone()[0], 0)
 

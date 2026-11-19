@@ -14,11 +14,11 @@ import {
   Minus,
   MoreVertical,
   PanelRight,
-  Search,
   Square,
   SquareArrowDownRight,
   SquareArrowUpLeft,
   SquarePlus,
+  TextSearch,
 } from 'lucide-react'
 
 import { featureRegistry } from '../app/composition'
@@ -61,6 +61,7 @@ import { findSessionNode } from '../tree'
 import { changeProjectLayout, projectConversationMode } from '../../../layout'
 import { TabBar } from './TabBar'
 import { Motion } from './Motion'
+import { HomeHeader } from './Header'
 import { FloatingOverlay, FloatingPortal, useFloatingPortal } from './Floating'
 import { Divider as NativeDivider } from './Divider'
 import { RESIZE_PORTAL_CAPACITY } from '../../../portal'
@@ -94,9 +95,10 @@ export function Workspace({
   onNavigationWidthChange,
 }: WorkspaceProps): React.JSX.Element {
   const { state, set, act } = useApp()
-  const { t } = useTranslation('layout')
+  const { t, i18n } = useTranslation('layout')
   const { t: shellText } = useTranslation('shell')
   const [tabOverflowTarget, setTabOverflowTarget] = useState<HTMLSpanElement | null>(null)
+  const [findActionTarget, setFindActionTarget] = useState<HTMLSpanElement | null>(null)
   const activeViewer = featureRegistry.viewers.get(
     state.tabs.find((tab) => tab.id === state.activeTab)?.kind ?? ''
   )
@@ -742,7 +744,7 @@ export function Workspace({
                   openFind()
                 }}
               >
-                <Search />
+                <TextSearch strokeWidth={1.5} />
                 {t('searchConversation')}
               </DropdownMenuItem>
             )}
@@ -897,7 +899,17 @@ export function Workspace({
         }
         rightPanel={
           projectPage ? (
-            projectPage.render()
+            <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col" data-testid="project-page">
+              <HomeHeader
+                title={projectPage.title(i18n)}
+                avoidWindowControls={
+                  !state.modulePanelOpen && window.scholarseed?.platform === 'darwin'
+                }
+                withActivityRail={false}
+                leading={sidebarToggle}
+              />
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">{projectPage.render()}</div>
+            </div>
           ) : (
             <div
               className="relative flex h-full min-h-0 min-w-0 flex-1"
@@ -1037,6 +1049,7 @@ export function Workspace({
                           <AssistantPanel
                             embedded
                             hideHeader={layout.full && layout.taskTab && !conversationFull}
+                            findActionTarget={findActionTarget}
                             headerCollapsed={floating && compact && !floatingActive}
                             compact={compact}
                             inlineComposer={floating}
@@ -1074,7 +1087,7 @@ export function Workspace({
                 }
                 rightPanel={
                   <section
-                    className="vds-workbench-pane flex h-full min-h-0 min-w-0 flex-col"
+                    className="vds-workbench-pane flex h-full min-h-0 min-w-0 flex-col [[data-theme=dark]_&]:bg-[var(--vds-bg-page)]"
                     aria-label={t('workspace')}
                     data-testid="workspace-content"
                     data-workbench-motion="workspace"
@@ -1093,7 +1106,12 @@ export function Workspace({
                         data-testid="workbench-actions"
                         data-ob={PROJECT_GUIDE_ANCHORS.workspace}
                       >
-                        {layout.full && layout.taskTab && !conversationFull && workspaceControls()}
+                        {layout.full && layout.taskTab && !conversationFull && (
+                          <>
+                            <span ref={setFindActionTarget} className="contents" />
+                            {workspaceControls()}
+                          </>
+                        )}
                         {conversationMode === 'hidden' && (
                           <Tooltip content={t('expandConversation')} side="bottom">
                             <IconButton

@@ -11,6 +11,7 @@ import React, {
   useRef,
   useState,
 } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Copy,
   EllipsisVertical,
@@ -23,7 +24,7 @@ import {
   RotateCcwClock,
   Trash,
   X,
-  Search,
+  TextSearch,
 } from 'lucide-react'
 
 import { getSkills, renameSession, terminateSession, type ServeSession } from '../../api'
@@ -192,6 +193,7 @@ export function AiPanel({
   inlineComposer = false,
   externalConfirmation = false,
   hideHeader = false,
+  findActionTarget,
   headerCollapsed = false,
   workspaceLeading,
   workspaceActions,
@@ -208,6 +210,7 @@ export function AiPanel({
   inlineComposer?: boolean
   externalConfirmation?: boolean
   hideHeader?: boolean
+  findActionTarget?: HTMLElement | null
   headerCollapsed?: boolean
   workspaceLeading?: React.ReactNode
   workspaceActions?: (openFind: () => void) => React.ReactNode
@@ -267,6 +270,17 @@ export function AiPanel({
     setFindOpen(true)
     setFindRequest((request) => request + 1)
   }, [])
+  const findAction = !inlineComposer && !compact && state.activeSession && (
+    <HeadAction
+      label={t('find.shortcut', {
+        shortcut: currentShortcutPlatform() === 'mac' ? '⌘F' : 'Ctrl+F',
+      })}
+      data-testid="conversation-find-open"
+      icon={<TextSearch />}
+      aria-pressed={findOpen}
+      onClick={openFind}
+    />
+  )
   useEffect(() => {
     setFindOpen(false)
   }, [thread.id, thread.sessionId])
@@ -738,7 +752,6 @@ export function AiPanel({
           return (
             <ReferenceAttachment
               variant="text"
-              className="[&>span:last-of-type]:!text-[var(--vds-brand-bg-default)] hover:[&>span:last-of-type]:!text-[var(--vds-brand-bg-hover)]"
               icon={<MessageCircle size={12} strokeWidth={1.5} />}
               label={
                 <Button unstyled onClick={() => void act.openSession(ref.source_id)}>
@@ -1067,16 +1080,9 @@ export function AiPanel({
           </div>
           <div className="vds-ai-head-actions flex flex-none items-center gap-[var(--vds-ai-header-actions-gap)]">
             <div className="contents">
-              {!inlineComposer && !compact && state.activeSession && (
-                <HeadAction
-                  label={t('find.shortcut', {
-                    shortcut: currentShortcutPlatform() === 'mac' ? '⌘F' : 'Ctrl+F',
-                  })}
-                  data-testid="conversation-find-open"
-                  icon={<Search />}
-                  onClick={openFind}
-                />
-              )}
+              {hideHeader
+                ? findActionTarget && createPortal(findAction, findActionTarget)
+                : findAction}
               {!inlineComposer && (!embedded || state.activeSession) && (
                 <HeadAction
                   label={t('panel.new')}
@@ -1408,7 +1414,7 @@ export function AiPanel({
                         key={starter.titleKey}
                         variant="ghost"
                         size="content"
-                        className="vds-ai-task-starter !flex !min-h-[var(--vds-ai-task-starter-min-height)] !min-w-0 !flex-col !items-start !justify-center !gap-[var(--vds-ai-task-starter-content-gap)] !rounded-[var(--vds-ai-task-starter-radius)] !border !border-[var(--vds-border-default)] !bg-[var(--vds-bg-white-default)] !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !text-left !text-[var(--vds-text-primary)] !whitespace-normal hover:!bg-[var(--vds-bg-white-hover-transparent)] [&>span]:text-[length:var(--vds-font-body-lv1)] [&>span]:leading-[var(--vds-lh-body-lv1)] [&>span]:text-[var(--vds-text-tertiary)]"
+                        className="vds-ai-task-starter !flex !min-h-[var(--vds-ai-task-starter-min-height)] !min-w-0 !flex-col !items-start !justify-center !gap-[var(--vds-ai-task-starter-content-gap)] !rounded-[var(--vds-ai-task-starter-radius)] !border !border-[var(--vds-border-default)] !bg-[var(--vds-bg-white-default)] !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !text-left !text-[var(--vds-text-primary)] !whitespace-normal hover:!bg-[var(--vds-bg-white-hover)] active:!bg-[var(--vds-bg-white-active)] [&>span]:text-[length:var(--vds-font-body-lv1)] [&>span]:leading-[var(--vds-lh-body-lv1)] [&>span]:text-[var(--vds-text-tertiary)]"
                         data-testid={`ai-task-starter-${starter.taskType}`}
                         loading={taskStarterPending === starter.skillName}
                         aria-busy={taskStarterPending === starter.skillName}

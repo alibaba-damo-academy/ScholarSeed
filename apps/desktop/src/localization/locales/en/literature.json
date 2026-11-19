@@ -1,5 +1,19 @@
 {
   "discovery": {
+    "reader": {
+      "navigation": "Paper contents",
+      "overviewSummary": "Overview and abstract",
+      "feedback": "Are you satisfied with this recommendation?",
+      "summaryTabs": "Paper overview",
+      "paperAbstract": "Paper abstract",
+      "coreOverview": "Core overview",
+      "originalAbstract": "Original abstract",
+      "background": "Background and motivation",
+      "method": "Methods and innovations",
+      "findings": "Key findings",
+      "limitations": "Limitations and outlook",
+      "similar": "Similar papers"
+    },
     "subjects": {
       "choose": "Filter",
       "title": "Disciplines",
@@ -23,6 +37,7 @@
       "emptyHint": "Choose another discipline or view all papers."
     },
     "guide": {
+      "emptyHint": "Add to your library for ScholarSeed AI insights",
       "hint": "Add to your library for ScholarSeed AI insights",
       "fulltextReady": "Full text ready",
       "joinContinue": "Add to library and continue",
@@ -31,12 +46,21 @@
       "failed": "Unable to open this paper right now. Please try again."
     },
     "feed": {
+      "attach": "Add search attachment (not available yet)",
       "interests": "Research interests",
-      "coldStart": "Add research fields or keywords to refine your recommendation preferences",
+      "coldStart": "Add research fields or keywords to refine recommendation preferences. This does not filter papers.",
+      "preferencesTitle": "Paper recommendation preferences",
+      "addKeywordTitle": "Add keyword",
+      "keywordName": "Name",
+      "dismiss": "Got it",
+      "addNow": "Add now",
+      "cancel": "Cancel",
       "customInterest": "Your research field",
       "customPlaceholder": "Enter a research field or keyword, e.g. deep reinforcement learning",
       "addInterest": "Add",
       "removeInterest": "Remove {{topic}}",
+      "moreKeywords": "More",
+      "collapseKeywords": "Collapse",
       "interestEmptyHint": "No papers in the current sample match these interests. Adjust your interests or explore popular papers.",
       "selectedReason": "Based on your selection: {{topics}}",
       "refresh": "Show more",
@@ -44,7 +68,7 @@
       "empty": "No new personalized recommendations",
       "emptyHint": "Explore popular papers instead.",
       "label": "Recommendation feed",
-      "hot": "Popular",
+      "hot": "Popular topics",
       "personal": "For you",
       "description": "Explore papers connected to your interests and discover new directions.",
       "preferenceSaved": "Preference noted"
@@ -53,7 +77,7 @@
     "searchPlaceholder": "Search papers by research question, topic or keyword",
     "searchHint": "Literature search only. Select papers from the results to continue in ScholarSeed AI.",
     "continueAI": "Continue in ScholarSeed AI",
-    "discussPaper": "Discuss with ScholarSeed AI",
+    "discussPaper": "Discuss with ScholarSeed",
     "discussPrompt": "Using the paper below, help me understand this question: {{question}}\nExplain the core methods, key findings and limitations, with supporting sources. State clearly if the full text is unavailable.\n\nPaper: {{title}}\nAuthors: {{authors}}\nSource: {{url}}",
     "continuePrompt": "Help me explore “{{query}}”. Prioritize any papers listed below and explain the sources and limitations of the available evidence.",
     "figureAlt": "Figure 1 from {{title}}",
@@ -76,7 +100,7 @@
       "subtitle": "Discover research worth understanding, across AI, life and climate.",
       "all": "Cross-field picks",
       "read": "Read highlights",
-      "back": "Back to recommendations",
+      "back": "Back to paper discovery",
       "question": "01 · The research question",
       "method": "02 · Method at a glance",
       "diagram": "Editorial schematic, not an original paper figure",

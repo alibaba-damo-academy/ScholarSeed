@@ -395,7 +395,9 @@ export function Groups({
               </p>
             )}
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={busy}>{ui('cancel')}</AlertDialogCancel>
+              <AlertDialogCancel variant="ghost" disabled={busy}>
+                {ui('cancel')}
+              </AlertDialogCancel>
               <AlertDialogAction
                 disabled={busy}
                 onClick={(event) => {

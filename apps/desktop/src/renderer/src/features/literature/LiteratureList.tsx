@@ -152,9 +152,9 @@ const MORE_CHIP_CLASS = 'shrink-0 max-w-none tabular-nums'
 // 行元素类名: 既是样式钩子, 也是「这次按下是否落在行上」的判定依据, 只此一处定义。
 const ROW_SELECTOR_CLASS = 'lit-row'
 const ROW_CLASS =
-  'lit-row relative grid min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--vds-library-table-narrow-min-width),var(--literature-grid-width))] items-center min-h-[var(--vds-library-row-height)] text-[length:var(--vds-font-body-lv2)] border-b border-[var(--vds-border-default)] cursor-default bg-[var(--vds-bg-gray-default)] hover:bg-[var(--vds-bg-gray-hover)] [&.is-focused]:bg-[var(--vds-bg-gray-hover)] [&.is-selected]:bg-[var(--vds-brand-light-bg-default)] [&>span]:px-[var(--vds-library-table-cell-padding-inline)] [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap'
+  'lit-row relative grid min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--vds-library-table-narrow-min-width),var(--literature-grid-width))] items-center min-h-[var(--vds-library-row-height)] text-[length:var(--vds-font-body-lv2)] border-b border-[var(--vds-border-default)] cursor-default bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] hover:bg-[var(--vds-bg-gray-hover)] [[data-theme=dark]_&]:hover:bg-[var(--vds-bg-gray-hover)] [&.is-focused]:bg-[var(--vds-bg-gray-hover)] [[data-theme=dark]_&]:[&.is-focused]:bg-[var(--vds-bg-gray-hover)] [&.is-selected]:bg-[var(--vds-brand-light-bg-default)] [[data-theme=dark]_&]:[&.is-selected]:bg-[var(--vds-brand-light-bg-default)] [&>span]:px-[var(--vds-library-table-cell-padding-inline)] [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap'
 const ATTACHMENT_ROW_CLASS =
-  'lit-attachment-row flex min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--vds-library-table-narrow-min-width),var(--literature-grid-width))] min-h-[var(--vds-library-attachment-row-min-height)] cursor-pointer items-center gap-[var(--vds-space-2)] bg-[var(--vds-bg-gray-default)] py-0 pr-[var(--vds-library-attachment-row-padding-inline-end)] pl-[var(--vds-library-attachment-row-padding-inline-start)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-primary)] font-[var(--vds-fw-regular)] [&+.lit-row]:border-t [&+.lit-row]:border-[var(--vds-border-default)] [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap'
+  'lit-attachment-row flex min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--vds-library-table-narrow-min-width),var(--literature-grid-width))] min-h-[var(--vds-library-attachment-row-min-height)] cursor-pointer items-center gap-[var(--vds-space-2)] bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] py-0 pr-[var(--vds-library-attachment-row-padding-inline-end)] pl-[var(--vds-library-attachment-row-padding-inline-start)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-primary)] font-[var(--vds-fw-regular)] [&+.lit-row]:border-t [&+.lit-row]:border-[var(--vds-border-default)] [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap'
 const STICKY_CELLS_CLASS = String.raw`lit-sticky-cells sticky left-0 z-[var(--vds-z-local-decoration)] grid h-full grid-cols-[var(--vds-library-sticky-cells-columns)] items-center gap-[var(--vds-library-sticky-cells-gap)] bg-inherit px-[var(--vds-library-sticky-cells-padding-inline)] [&_.vds-checkbox\_\_label]:hidden [&_.vds-checkbox]:min-h-[var(--vds-control-height-xs)]`
 const STICKY_HEADER_CELLS_CLASS = `${STICKY_CELLS_CLASS} z-[var(--vds-z-local-top)]`
 const TABLE_EMPTY_STATE_CLASS =
@@ -1668,7 +1668,7 @@ export function LiteratureList({
   )
   return (
     <section
-      className="lit-page h-full flex flex-col bg-[var(--vds-bg-gray-default)] text-[var(--vds-text-primary)] [--lit-muted:var(--vds-text-tertiary)] [--lit-green:var(--vds-brand-bg-default)] [--lit-muted-bg:var(--vds-bg-gray-default)] [--lit-text:var(--vds-text-primary)] [--lit-line:var(--vds-border-default)]"
+      className="lit-page h-full flex flex-col bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] text-[var(--vds-text-primary)] [--lit-muted:var(--vds-text-tertiary)] [--lit-green:var(--vds-brand-bg-default)] [--lit-muted-bg:var(--vds-bg-gray-default)] [--lit-text:var(--vds-text-primary)] [--lit-line:var(--vds-border-default)]"
       data-testid="literature-overview"
     >
       <Input
@@ -1896,7 +1896,7 @@ export function LiteratureList({
           </div>
           <DialogFooter>
             <Button
-              variant="outline"
+              variant="ghost"
               onClick={() => {
                 setZoteroOpen(false)
                 importDestinationOverride.current = null
@@ -2166,7 +2166,7 @@ export function LiteratureList({
           }}
         >
           <div
-            className={`lit-table ${TABLE_EMPTY_STATE_CLASS} flex-1 w-full min-w-0 overflow-x-auto overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-line-1)] ${projectPresentation ? '[&>.lit-table-head]:min-w-[max(var(--vds-library-paper-width),var(--literature-grid-width))] [&>.lit-row]:min-w-[max(var(--vds-library-paper-width),var(--literature-grid-width))] [&>.lit-attachment-row]:min-w-[max(var(--vds-library-paper-width),var(--literature-grid-width))] [&_.lit-table-head]:bg-[var(--vds-library-header-background)]' : ''} bg-[var(--vds-bg-gray-default)]`}
+            className={`lit-table ${TABLE_EMPTY_STATE_CLASS} flex-1 w-full min-w-0 overflow-x-auto overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-border-default)] ${projectPresentation ? '[&>.lit-table-head]:min-w-[max(var(--vds-library-paper-width),var(--literature-grid-width))] [&>.lit-row]:min-w-[max(var(--vds-library-paper-width),var(--literature-grid-width))] [&>.lit-attachment-row]:min-w-[max(var(--vds-library-paper-width),var(--literature-grid-width))] [&_.lit-table-head]:bg-[var(--vds-library-header-background)]' : ''} bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)]`}
             style={{ '--literature-grid-width': `${gridWidth}px` } as React.CSSProperties}
             ref={tableScroll}
           >
@@ -2416,7 +2416,7 @@ export function LiteratureList({
             </div>
           ) : null}
           <div
-            className={`lit-column-actions absolute top-0 right-0 z-[var(--vds-z-scroll-control)] w-[var(--vds-library-column-actions-width)] h-[var(--vds-library-header-height)] flex items-center justify-center bg-[var(--vds-bg-gray-hover)] border-t border-r border-[var(--vds-line-1)] rounded-tr-[var(--vds-radius-6)] ${projectPresentation ? 'opacity-0 hover:opacity-[var(--vds-opacity-full)] focus-within:opacity-[var(--vds-opacity-full)]' : ''}`}
+            className={`lit-column-actions absolute top-0 right-0 z-[var(--vds-z-scroll-control)] w-[var(--vds-library-column-actions-width)] h-[var(--vds-library-header-height)] flex items-center justify-center bg-[var(--vds-bg-gray-hover)] border-t border-r border-[var(--vds-border-default)] rounded-tr-[var(--vds-radius-6)] ${projectPresentation ? 'opacity-0 hover:opacity-[var(--vds-opacity-full)] focus-within:opacity-[var(--vds-opacity-full)]' : ''}`}
           >
             <Popover>
               <PopoverTrigger asChild>
@@ -2581,7 +2581,7 @@ export function LiteratureList({
             </ScrollArea>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setBatchDialog(null)}>
+            <Button variant="ghost" onClick={() => setBatchDialog(null)}>
               {literature('batch.cancel')}
             </Button>
             <Button
