@@ -54,11 +54,9 @@ const ACTIVITY_RAIL_MAIN_CLASS_NAME =
   'grid content-start justify-items-center gap-[var(--vds-space-1)] [--vds-layout-rail-button-width:var(--vds-layout-rail-labeled-button-width)] [--vds-layout-rail-button-height:var(--vds-layout-rail-labeled-button-height)] [--vds-layout-rail-icon-size:var(--vds-layout-rail-labeled-icon-size)]'
 const ACTIVITY_RAIL_FOOTER_CLASS_NAME = 'mt-auto grid justify-items-center gap-[var(--vds-space-1)]'
 const ACTIVITY_BUTTON_CLASS_NAME = navigationRailButtonClassName
-// 选中态字色加 important: 基类 text-[var(--vds-text-tertiary)] 在编译后样式表中排在
-// text-[var(--vds-brand-text-primary)] 之后, 同特异性下会压掉选中态字色, 导致选中图标
-// 仍是灰色而 hover 是品牌色; 两者必须一致(取 hover 的品牌色)。
+// Keep the selected foreground above the shared rail button's default and hover colors.
 const ACTIVITY_BUTTON_ACTIVE_CLASS_NAME =
-  'is-active bg-[var(--vds-bg-gray-active)] !text-[var(--vds-brand-text-primary)]'
+  'is-active bg-[var(--vds-bg-gray-active)] !text-[var(--vds-text-primary)]'
 const ACTIVITY_AVATAR_CLASS_NAME =
   'grid size-[30px] place-items-center rounded-[var(--vds-radius-circle)] border border-[var(--vds-brand-light-border)] bg-[var(--vds-brand-light-bg-default)] text-[13px] font-[var(--vds-fw-semibold)] leading-none text-[var(--vds-brand-text-primary)] shadow-[0_0_0_2px_var(--vds-bg-gray-default)] transition-[border-color,box-shadow] duration-150 ease-[var(--vds-ease-standard)] hover:border-[var(--vds-brand-bg-default)] hover:shadow-[0_0_0_3px_var(--vds-brand-light-bg-hover)]'
 
@@ -135,7 +133,7 @@ export function ActivityRail(): React.JSX.Element {
                     unstyled
                     className={cx(
                       ACTIVITY_BUTTON_CLASS_NAME,
-                      'content-center gap-[var(--vds-space-1)] px-[var(--vds-space-half)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] focus-visible:shadow-[var(--vds-focus-ring)]',
+                      'content-center gap-[var(--vds-space-1)] px-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] aria-[current=true]:font-[var(--vds-fw-medium)] aria-[current=false]:hover:text-[var(--vds-text-tertiary)] focus-visible:shadow-[var(--vds-focus-ring)]',
                       current && ACTIVITY_BUTTON_ACTIVE_CLASS_NAME
                     )}
                     aria-label={label}

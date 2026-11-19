@@ -1595,8 +1595,6 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 :root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-switch-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-switch-off-border` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-switch-padding` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-switch-thumb-size` | `src/renderer/src/design/theme.css` · `:root,
