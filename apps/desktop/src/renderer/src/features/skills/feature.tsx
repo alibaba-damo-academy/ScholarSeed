@@ -39,7 +39,7 @@ function SkillCenter(): React.JSX.Element {
   return (
     <Page
       padding="none"
-      className={`h-full overflow-hidden [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] py-[var(--vds-space-4)] ${section === 'skills' ? '[--vds-skills-page-inset:var(--vds-space-6)]' : 'px-[var(--vds-space-6)]'}`}
+      className={`h-full overflow-hidden [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] py-[var(--vds-space-4)] ${section === 'skills' ? '[--vds-catalog-inset:var(--vds-space-6)]' : 'px-[var(--vds-space-6)]'}`}
       data-testid="skill-center"
     >
       {returnProject && (
