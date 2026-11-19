@@ -52,6 +52,7 @@ export interface MemoryDocument {
   status?: 'ok' | 'unreadable'
 }
 export interface MemoryState {
+  authenticated: boolean
   enabled: Record<MemoryScope, boolean>
   groups: readonly MemoryGroup[]
   setEnabled(scope: MemoryScope, enabled: boolean): void | Promise<void>

@@ -45,5 +45,8 @@
   "capture": "感知记录",
   "captureDescription": "在本地记录文件修改和阅读交互。关闭后停止新增感知，保留已有记忆。",
   "syncFailed": "记忆读取或保存失败，已有数据保留。重新打开此页面可重试。",
-  "fileUnreadable": "文件暂时无法读取"
+  "fileUnreadable": "文件暂时无法读取",
+  "loginRequired": "登录后使用记忆",
+  "modelDescription": "记忆提取、整理与反思统一使用书深提供的 Qwen 3.8 Max（中等推理强度）。",
+  "loginHint": "请通过账号菜单登录。已有记忆和开关设置会保留，登录后可继续使用。"
 }

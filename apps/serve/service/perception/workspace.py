@@ -55,6 +55,7 @@ class WorkspaceMemory(MemoryService):
         metadata=None,
         document_access=None,
         usage_allowed=None,
+        access_allowed=None,
         publisher=None,
         clearer=None,
     ):
@@ -66,6 +67,7 @@ class WorkspaceMemory(MemoryService):
         self.clearer = clearer or publish_directory
         self.document_access = document_access or (lambda _owner: True)
         self.usage_allowed = usage_allowed or (lambda _owner, _scope: True)
+        self.access_allowed = access_allowed or (lambda _owner: True)
         with transaction(store.database) as db:
             db.execute(
                 f"CREATE TABLE IF NOT EXISTS {MODES_TABLE}(owner TEXT NOT NULL,scope TEXT NOT NULL,enabled INTEGER NOT NULL,PRIMARY KEY(owner,scope))"
@@ -123,7 +125,8 @@ class WorkspaceMemory(MemoryService):
                 f"SELECT enabled FROM {MODES_TABLE} WHERE owner=? AND scope=?", (owner, scope)
             ).fetchone()
         return (
-            self.document_access(owner)
+            self.access_allowed(owner)
+            and self.document_access(owner)
             and self.usage_allowed(owner, scope)
             and (row is None or bool(row[0]))
         )
@@ -138,6 +141,8 @@ class WorkspaceMemory(MemoryService):
             )
 
     def capture(self, **evidence):
+        if not self.access_allowed(evidence["owner"]):
+            return True
         if not self.store.enabled(evidence["owner"]):
             return True
         if evidence.get("kind") == "artifact" and self.resolve is not None:
@@ -166,6 +171,8 @@ class WorkspaceMemory(MemoryService):
             return False
 
     def capture_records(self, *, owner, object_id, source, before, after, event_id, project_id=""):
+        if not self.access_allowed(owner):
+            return True
         # Annotation identity is global, while its retained observations are project-local.
         # Withdraw removed identities from every store before recording the current delta.
         stores = [self.store, *(service.store for service in self.project_services().values())]

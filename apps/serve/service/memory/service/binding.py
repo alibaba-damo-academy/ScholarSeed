@@ -69,12 +69,14 @@ class SessionMemory:
         project_for_session: Callable[[str, str], str | None] | None = None,
         settings: Callable[[], dict[str, bool]] | None = None,
         owner_for_session: Callable[[str], str] | None = None,
+        access_allowed: Callable[[str], bool] | None = None,
     ) -> None:
         self.service = service
         self.bindings = bindings
         self.project_for_session = project_for_session or (lambda _session, _owner: None)
         self.settings = settings
         self.owner_for_session = owner_for_session
+        self.access_allowed = access_allowed or (lambda _session: True)
         self.versions = self.service.documents.versions
         self._owners: dict[str, str] = {}
         self._sync_requests: set[tuple[str, str]] = set()
@@ -86,6 +88,8 @@ class SessionMemory:
         )
 
     def _scopes(self, session_id: str) -> dict:
+        if not self.access_allowed(session_id):
+            return {}
         scopes = self.bindings.get_scopes(session_id)
         if "project" in scopes:
             project = scopes["project"]
@@ -115,6 +119,8 @@ class SessionMemory:
         return scopes
 
     def switches(self, session_id):
+        if not self.access_allowed(session_id):
+            return {"global_enabled": False, "project_enabled": False}
         if self.owner_for_session:
             self._owners[session_id] = self.owner_for_session(session_id)
         if self.settings and session_id in self._owners:
@@ -129,6 +135,8 @@ class SessionMemory:
 
     def bind(self, session_id: str, owner: str, request: object, source_session: str = "") -> None:
         self._owners[session_id] = owner
+        if not self.access_allowed(session_id):
+            return
         self.versions.register(session_id, owner)
         if self.settings:
             # Allocation and resume register ownership; the first question pins versions.
@@ -156,6 +164,8 @@ class SessionMemory:
         self.set_switches(session_id, owner, MemoryBindingRequest(project_enabled=enabled))
 
     def set_switches(self, session_id: str, owner: str, request: MemoryBindingRequest) -> None:
+        if not self.access_allowed(session_id):
+            return
         self.versions.register(session_id, owner)
         prior = self._scopes(session_id)
         if any(row["owner"] != owner for row in prior.values()):
@@ -203,6 +213,8 @@ class SessionMemory:
 
     def refresh(self, session_id: str) -> tuple:
         """Pin missing libraries on the first question; keep existing pins until release."""
+        if not self.access_allowed(session_id):
+            return ()
         if self.owner_for_session:
             self._owners[session_id] = self.owner_for_session(session_id)
         if self.versions.pending(session_id):

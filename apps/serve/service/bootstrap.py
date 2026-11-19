@@ -233,6 +233,12 @@ from service.memory.domain.model import MemoryConfig
 from service.memory.persistence.bindings import MemoryBindings, MemoryBindingSchema
 from service.memory.persistence.schema import MemorySchema
 from service.memory.persistence.store import MemoryStore
+from service.memory.service.access import (
+    MEMORY_LOGIN_REQUIRED,
+    MEMORY_MODEL_KEY,
+    MemoryAccess,
+    MemoryProvider,
+)
 from service.memory.service.binding import SessionMemory
 from service.memory.service.client import JSONModelClient
 from service.memory.service.reading import MemoryLibrary
@@ -3855,7 +3861,12 @@ def _compose_app(
     )
     memory_bindings = MemoryBindings(SERVICE_MEMORY_DATABASE)
     direct_model = InferenceProvider(app.state.model_service)
-    memory_client = JSONModelClient(direct_model)
+    memory_access = MemoryAccess(
+        app.state.skill_credentials.authenticated,
+        lambda actor: owner_id_for(actor, app.state.ownership_axis),
+    )
+    memory_model = MemoryProvider(direct_model, memory_access)
+    memory_client = JSONModelClient(memory_model)
     memory_service = MemoryLibrary(memory_store, memory_client, MemoryConfig())
 
     def memory_project_for_session(session_id: str, owner: str) -> str | None:
@@ -3887,10 +3898,26 @@ def _compose_app(
         return owner_id_for(record.principal_id, app.state.ownership_axis)
 
     def memory_model_scope(session_id: str, owner: str):
-        model = app.state.session_service.model(session_id)
+        if not memory_session_allowed(session_id):
+            raise PermissionError(MEMORY_LOGIN_REQUIRED)
+        return memory_client.session(owner, MEMORY_MODEL_KEY, user_id=memory_access.actor(owner))
+
+    def memory_session_allowed(session_id: str) -> bool:
+        record = app.state.session_catalog.get(session_id)
+        if record is None:
+            return False
+        owner = memory_owner(session_id)
         live = app.state.session_service.interaction_session(session_id)
-        actor = live.user_id if live else app.state.session_catalog.get(session_id).principal_id
-        return memory_client.session(owner, model["model_id"], user_id=actor)
+        actor = live.user_id if live else record.principal_id
+        if live is not None and actor == LOCAL_USER_ID:
+            return False
+        if actor and actor != LOCAL_USER_ID:
+            try:
+                memory_access.bind(owner, actor)
+                return True
+            except PermissionError:
+                return False
+        return memory_access.available(owner)
 
     session_memory = SessionMemory(
         memory_service,
@@ -3898,6 +3925,7 @@ def _compose_app(
         memory_project_for_session,
         settings=app.state.settings_service.memory,
         owner_for_session=memory_owner,
+        access_allowed=memory_session_allowed,
     )
     app.state.memory_service = memory_service
     app.state.session_memory = session_memory
@@ -3915,6 +3943,7 @@ def _compose_app(
         memory=session_memory,
         authorize_project=authorize_memory_project,
         model_scope=memory_model_scope,
+        login_required=memory_access.require_request,
         settings=app.state.settings_service,
         projects=content.projects,
         bind_sync=lambda callback: app.state.turn_service.bind_memory_sync(
@@ -4309,7 +4338,8 @@ def _compose_app(
 
     perception_service = WorkspaceMemory(
         perception_store,
-        InferenceProvider(app.state.model_service),
+        memory_model,
+        access_allowed=memory_access.available,
         publisher=publish_perception,
         clearer=clear_perception,
         context=memory_context,
@@ -4356,6 +4386,10 @@ def _compose_app(
         return session_memory.file_evidence(session_id)
 
     async def prepare_memory(session_id, body, user_id, model_key):
+        try:
+            memory_access.bind(memory_owner(session_id), user_id)
+        except PermissionError:
+            return
         record = app.state.session_catalog.get(session_id)
         if record is None:
             return
@@ -4403,6 +4437,7 @@ def _compose_app(
         resolve=resolve_memory_object,
         activities=activities,
         validate_project=validate_memory_project,
+        login_required=memory_access.require_request,
     )
     app.state.assistant = AssistantService(
         assistant_store,

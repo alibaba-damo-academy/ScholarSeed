@@ -1,11 +1,12 @@
-import { ReadingCollector, memoryObject, type ReadingEvent } from './collector'
-import { perception, type PerceptionAction } from '../../contracts/perception'
-import { VisitCollector, watchVisit, type VisitEvent } from './visits'
-import { Outbox } from './outbox'
+import { ReadingCollector, memoryObject, type ReadingEvent } from './collector.ts'
+import { perception, type PerceptionAction } from '../../contracts/perception.ts'
+import { VisitCollector, watchVisit, type VisitEvent } from './visits.ts'
+import { Outbox } from './outbox.ts'
 
 const ROOT = '/api/serve/perception'
 const MAX_ATTEMPTS = 2
 const REQUEST_TIMEOUT_MS = 15000
+let accountAllowed = false
 let enabled = false
 let settingsKnown = false
 let settingsRevision = 0
@@ -48,6 +49,10 @@ export async function memoryRequest<T>(
     headers: { 'Content-Type': 'application/json' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
+  if (response.status === 401) {
+    setPerceptionAccess(false)
+    window.dispatchEvent(new CustomEvent('scholarseed:auth-required'))
+  }
   if (!response.ok) throw new DeliveryFailure(response.status)
   return response.json() as Promise<T>
 }
@@ -68,10 +73,23 @@ function enqueue(event: Event): void {
   }
 }
 
+export function setPerceptionAccess(allowed: boolean): void {
+  if (accountAllowed === allowed) return
+  accountAllowed = allowed
+  loading = null
+  settingsRevision++
+  if (!allowed) {
+    publishEnabled(false)
+    outbox?.clear()
+    for (const collector of collectors) collector.discard()
+  }
+}
+
 export async function refreshEnabled(): Promise<void> {
+  if (!accountAllowed) return
   if (loading) return loading
   const revision = settingsRevision
-  loading = memoryRequest<{ enabled: boolean; delivery_scope: string }>(
+  const request = memoryRequest<{ enabled: boolean; delivery_scope: string }>(
     'settings',
     undefined,
     'GET'
@@ -90,21 +108,27 @@ export async function refreshEnabled(): Promise<void> {
       void drain()
     })
     .catch(() => {
-      if (revision === settingsRevision) deliveryError = true
+      if (revision === settingsRevision) {
+        deliveryError = true
+        publishEnabled(false)
+      }
     })
     .finally(() => {
-      loading = null
+      if (loading === request) loading = null
     })
-  return loading
+  loading = request
+  return request
 }
 
 export async function configure(enabledValue: boolean): Promise<void> {
-  settingsRevision++
+  if (!accountAllowed) return
+  const revision = ++settingsRevision
   const result = await memoryRequest<{ enabled: boolean }>(
     'settings',
     { enabled: enabledValue },
     'PUT'
   )
+  if (!accountAllowed || revision !== settingsRevision) return
   publishEnabled(result.enabled)
   if (!enabled) {
     outbox?.clear()
