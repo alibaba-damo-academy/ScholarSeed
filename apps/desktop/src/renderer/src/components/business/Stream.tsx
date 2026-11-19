@@ -6599,7 +6599,7 @@ function UserBubble({
     ? renderFeedback(localization, item.displayMessage)
     : item.text
   const hasMessageText = Boolean(displayText.trim())
-  const { state, act, set, getSnapshot } = useApp()
+  const { state, act, set, getSnapshot, sessionDeparture } = useApp()
   const thread = activeThread(state)
   const firstUser = thread.conversation.find((entry) => entry.kind === 'user')
   const canEdit = reviseMessage
@@ -6776,9 +6776,10 @@ function UserBubble({
     return (
       <MessageRevisionEditor
         text={item.text}
+        departure={{ guard: sessionDeparture, owner: thread.id }}
         references={reviseMessage ? (item.refs ?? []) : undefined}
         onCancel={cancelEdit}
-        onSubmit={async (text, references, requestId) => {
+        onSubmit={async (text, references, requestId, releaseNavigation) => {
           if (!reviseMessage) {
             await createEditedBranch(text)
             return
@@ -6802,6 +6803,7 @@ function UserBubble({
             sessionCatalogRevision: current.sessionCatalogRevision + 1,
           }))
           setEditing(false)
+          releaseNavigation()
           act.openSession(result.sessionId, { itemId: result.itemId, turnId: result.turnId })
         }}
       />
