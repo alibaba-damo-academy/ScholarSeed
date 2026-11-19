@@ -19,6 +19,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
   EmptyState,
+  EllipsisText,
   Link,
   PageBody,
   Tooltip,
@@ -70,8 +71,8 @@ export function CitationCount({
           aria-label={t('discovery.prototype.citationStatistics', { count: statistics.count })}
           className="inline-flex items-center gap-[var(--vds-space-1)]"
         >
-          <Quote className="size-[var(--vds-icon-8)]" aria-hidden="true" />
-          {statistics.count}
+          <Quote className="size-[var(--vds-icon-6)]" aria-hidden="true" />
+          {t('discovery.prototype.citationStatistics', { count: statistics.count })}
         </span>
       </Tooltip>
     </p>
@@ -642,7 +643,7 @@ export function Reader({
                           return (
                             <li
                               key={index}
-                              className="group/citation flex flex-wrap items-center gap-[var(--vds-space-3)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-default-transparent)]"
+                              className="group/citation flex items-baseline gap-[var(--vds-space-3)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-default-transparent)]"
                             >
                               <div className="min-w-0 flex-1">
                                 <Link
@@ -653,19 +654,21 @@ export function Reader({
                                     if (metadata.url) onOriginal(metadata.url)
                                   }}
                                 >
-                                  {reference.title}
+                                  <EllipsisText tooltipPortalled>{reference.title}</EllipsisText>
                                 </Link>
                                 {(reference.authors || reference.year || reference.venue) && (
                                   <p className={`mt-[var(--vds-space-1)] mb-0 ${META}`}>
-                                    {[reference.authors, reference.year, reference.venue]
-                                      .filter(Boolean)
-                                      .join(' · ')}
+                                    <EllipsisText tooltipPortalled>
+                                      {[reference.authors, reference.year, reference.venue]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                    </EllipsisText>
                                   </p>
                                 )}
                                 <CitationCount statistics={reference.citations} />
                               </div>
                               <div className={CITATION_ACTION}>
-                                {admissionReference(metadata, true)}
+                                {admissionReference(metadata, false)}
                               </div>
                             </li>
                           )
@@ -720,7 +723,7 @@ export function Reader({
                       {related.map((item) => (
                         <div
                           key={item.metadata.paper_id}
-                          className="group/citation flex flex-wrap items-center justify-between gap-[var(--vds-space-3)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-default-transparent)]"
+                          className="group/citation flex items-baseline justify-between gap-[var(--vds-space-3)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-default-transparent)]"
                         >
                           <div className="grid min-w-0 flex-1 gap-[var(--vds-space-1)] text-left">
                             <Link
@@ -732,34 +735,29 @@ export function Reader({
                                 if (url) onOriginal(url)
                               }}
                             >
-                              {item.metadata.title}
+                              <EllipsisText tooltipPortalled>{item.metadata.title}</EllipsisText>
                             </Link>
                             <span className={`text-[length:var(--vds-font-body-lv1)] ${SECONDARY}`}>
-                              {item.curated
-                                ? item.curated.reading[language].headline
-                                : t('discovery.prototype.fromReferences')}
+                              <EllipsisText tooltipPortalled>
+                                {item.curated
+                                  ? item.curated.reading[language].headline
+                                  : t('discovery.prototype.fromReferences')}
+                              </EllipsisText>
                             </span>
                             <span className={META}>
-                              {[
-                                item.metadata.venue,
-                                item.curated?.published.slice(0, 4) ?? item.metadata.year,
-                                item.metadata.authors.join(', '),
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')}
+                              <EllipsisText tooltipPortalled>
+                                {[
+                                  item.metadata.venue,
+                                  item.curated?.published.slice(0, 4) ?? item.metadata.year,
+                                  item.metadata.authors.join(', '),
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </EllipsisText>
                             </span>
-
-                            <CitationCount
-                              statistics={
-                                paper.relatedCitations?.[item.metadata.paper_id] ??
-                                item.curated?.citations
-                              }
-                            />
                           </div>
                           <div className={CITATION_ACTION}>
-                            {item.curated
-                              ? admission(item.curated, true)
-                              : admissionReference(item.metadata, true)}
+                            {admissionReference(item.metadata, false)}
                           </div>
                         </div>
                       ))}

@@ -225,12 +225,9 @@ test('discovery reader keeps citations in supporting lists and discussion in the
         .first()
         .locator('li')
         .first()
-        .getByRole('button', { name: 'Add reference', exact: true })
+        .getByRole('button', { name: 'Reference metadata', exact: true })
     ).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Reference metadata', exact: true })).toHaveCount(
-      0
-    )
-    await expect(page.getByLabel('引用 18 次')).toBeVisible()
+    await expect(page.getByLabel('引用 18 次')).toHaveCount(0)
     await expect(page.getByRole('heading', { name: /^相似论文\s*4$/ })).toBeVisible()
     await expect(page.getByRole('article').getByRole('button', { name: '与书深对话' })).toHaveCount(
       0
