@@ -409,6 +409,7 @@ class CodexRuntimeSession:
             request.optional_capabilities, self._required_capabilities
         )
         self._enabled_capabilities = self._required_capabilities
+        self._runtime_version = ""
         self._events = ObservationMailbox()
         self._tasks: set[asyncio.Task[Any]] = set()
         self._sequence = 0
@@ -989,6 +990,7 @@ class CodexRuntimeSession:
                     await self._host_pool.aclose()
             raise
         readiness = self._native.host.readiness
+        self._runtime_version = readiness.version
         self._binding = RuntimeBinding(
             product_session_id=self._request.product_session_id,
             runtime_id=CODEX_RUNTIME_ID,
@@ -1096,9 +1098,7 @@ class CodexRuntimeSession:
         return capabilities(
             enabled,
             text_sample=(
-                self._binding is not None
-                and (_parse_codex_version(self._native.host.version) or ())
-                >= CODEX_SAMPLE_MIN_VERSION
+                (_parse_codex_version(self._runtime_version) or ()) >= CODEX_SAMPLE_MIN_VERSION
             ),
         )
 

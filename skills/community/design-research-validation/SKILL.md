@@ -1,7 +1,7 @@
 ---
 name: design-research-validation
 description: Design, critique, or improve a research validation plan for any discipline by inferring the necessary evidence from the supplied claim, idea, manuscript, proposal, or data question. Use when deciding how to test a research idea, what experiments or analyses are necessary, how to distinguish competing explanations, which evidence would change the conclusion, or whether a proposed study is sufficient. Also use for experiment-design and ablation-study planning, or validation of an idea selected with research-idea-partner. Deliver a validation plan only; do not generate or run experiment code. Do not use for idea generation without a validation request.
-version: "1.0.10"
+version: "2026.11.19+cli.1"
 description_zh: "设计、评议和改进科研验证方案，也可承接 research-idea-partner 已选想法；只交付方案，不执行实验。"
 ---
 
@@ -18,7 +18,7 @@ define the plan from scratch.
 
 Reuse the selected idea, supplied evidence and known constraints from the current conversation or project; ask only if the target is ambiguous. This skill requires the same product login as research-idea-partner. Respect product enablement and existing material-access permissions; the handoff grants no new full-text access.
 
-For attached PDFs, follow **pdf-evidence**; for the session literature library, follow **project-literature**. Use the **scholarseed_bridge model tool** for product capabilities, not a terminal bridge command. If retrieval is unavailable, state the gap and design from supplied evidence. Resource discussions concern the proposed study, not permission to execute it; do not probe execution credentials or GPUs merely to write a plan.
+For attached PDFs, follow **pdf-evidence**; for the session literature library, follow **project-literature**. Use the **scholarseed-bridge CLI** for product capabilities, not a terminal bridge command. If retrieval is unavailable, state the gap and design from supplied evidence. Resource discussions concern the proposed study, not permission to execute it; do not probe execution credentials or GPUs merely to write a plan.
 
 ## Keep product-input recovery separate
 

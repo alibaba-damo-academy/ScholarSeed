@@ -7,6 +7,8 @@ const WINDOWS_PYTHON_BOOTSTRAP = "import os,sys,re;exe=os.path.abspath(sys.execu
 
 const SKILL_PYTHON_COMMAND = 'scholarseed-skill-python'
 const SKILL_PYTHON_MODULE = 'service.cli.skill_python'
+const BRIDGE_COMMAND = 'scholarseed-bridge'
+const BRIDGE_MODULE = 'service.cli.bridge'
 
 // Keep content identities in their canonical form. Only the process launch
 // boundary needs an extended path for Python's dependent DLL loader.
@@ -21,6 +23,10 @@ function skillPythonLauncherPath(directory, platform = process.platform) {
   return path.join(directory, `${SKILL_PYTHON_COMMAND}${suffix}`)
 }
 
+function bridgeLauncherPath(directory, platform = process.platform) {
+  return path.join(directory, `${BRIDGE_COMMAND}${platform === 'win32' ? '.cmd' : ''}`)
+}
+
 function relativePythonPath(directory, python) {
   const launcherDirectory = fs.realpathSync.native(directory)
   const pythonDirectory = fs.realpathSync.native(path.dirname(python))
@@ -32,6 +38,14 @@ function relativePythonPath(directory, python) {
 }
 
 function writeSkillPythonLauncher(directory, python, platform = process.platform) {
+  return writePythonLauncher(directory, python, SKILL_PYTHON_COMMAND, SKILL_PYTHON_MODULE, platform)
+}
+
+function writeBridgeLauncher(directory, python, platform = process.platform) {
+  return writePythonLauncher(directory, python, BRIDGE_COMMAND, BRIDGE_MODULE, platform)
+}
+
+function writePythonLauncher(directory, python, name, module, platform) {
   fs.mkdirSync(directory, { recursive: true })
   const relative = relativePythonPath(directory, python)
   if (platform === 'win32') {
@@ -39,10 +53,10 @@ function writeSkillPythonLauncher(directory, python, platform = process.platform
       '@echo off',
       'setlocal',
       `for %%I in ("%~dp0${relative.split(path.sep).join('\\')}") do set "SS_SKILL_PY=%%~fI"`,
-      `"%SS_SKILL_PY%" -I -B -c "${WINDOWS_PYTHON_BOOTSTRAP}" -B -P -s -m ${SKILL_PYTHON_MODULE} %*`,
+      `"%SS_SKILL_PY%" -I -B -c "${WINDOWS_PYTHON_BOOTSTRAP}" -B -P -s -m ${module} %*`,
       ''
     ].join('\r\n')
-    const launcher = skillPythonLauncherPath(directory, platform)
+    const launcher = path.join(directory, `${name}.cmd`)
     fs.writeFileSync(launcher, command)
     return launcher
   }
@@ -50,14 +64,14 @@ function writeSkillPythonLauncher(directory, python, platform = process.platform
     '#!/bin/sh',
     'set -eu',
     'here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)',
-    `exec "$here/${relative.split(path.sep).join('/')}" -I -B -m ${SKILL_PYTHON_MODULE} "$@"`,
+    `exec "$here/${relative.split(path.sep).join('/')}" -I -B -m ${module} "$@"`,
     ''
   ].join('\n')
-  const launcher = path.join(directory, SKILL_PYTHON_COMMAND)
+  const launcher = path.join(directory, name)
   fs.writeFileSync(launcher, command)
   fs.chmodSync(launcher, 0o755)
   return launcher
 }
 
-module.exports = { WINDOWS_PYTHON_BOOTSTRAP, SKILL_PYTHON_COMMAND, SKILL_PYTHON_MODULE, pythonExecutablePath, skillPythonLauncherPath,
-  writeSkillPythonLauncher }
+module.exports = { WINDOWS_PYTHON_BOOTSTRAP, SKILL_PYTHON_COMMAND, SKILL_PYTHON_MODULE, BRIDGE_COMMAND, BRIDGE_MODULE,
+  pythonExecutablePath, skillPythonLauncherPath, bridgeLauncherPath, writeSkillPythonLauncher, writeBridgeLauncher }

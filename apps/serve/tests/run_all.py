@@ -153,6 +153,7 @@ SUITES = [
     "contract_history",
     "contract_local",
     "contract_bridge",
+    "contract_bridge_grants",
     "contract_bridge_routes",
     "contract_bridge_drain",
     "contract_scoped_bridge_drain",

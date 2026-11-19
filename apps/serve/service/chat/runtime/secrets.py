@@ -19,6 +19,7 @@ from service.identity.service.skill_credentials import PLATFORM_ENVIRONMENT_KEYS
 from service.identity.utils import HOST_PROCESS_KEY_ENV
 from service.platform.python import task_environment
 from service.platform.vocabulary import (
+    BRIDGE_CONTEXT_ENV,
     BRIDGE_SESSION_ENV,
     BRIDGE_SOCKET_ENV,
     BRIDGE_TOKEN_ENV,
@@ -26,6 +27,7 @@ from service.platform.vocabulary import (
 )
 
 BRIDGE_ENVIRONMENT_KEYS = (
+    BRIDGE_CONTEXT_ENV,
     BRIDGE_SESSION_ENV,
     BRIDGE_SOCKET_ENV,
     BRIDGE_TOKEN_ENV,

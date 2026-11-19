@@ -13,8 +13,8 @@ description_zh: >-
   快速模式基于摘要生成Markdown，不含图片；标准模式支持全文分析、
   图表及Markdown、PDF或DOCX交付。
 metadata:
-  version: "2026.11.17+12"
-version: "2026.11.17+12"
+  version: "2026.11.19+cli.1"
+version: "2026.11.19+cli.1"
 ---
 # Literature review
 
@@ -59,7 +59,7 @@ Subagents return status to you; only you update the host tracker.
 | --- | --- |
 | host | The conversation environment that exposes model tools and the progress tracker. |
 | product | ScholarSeed, which owns task identity, confirmation waits, source authorization, credentials and internal state. |
-| bridge | The model tool `scholarseed_bridge`, through which you request product operations. |
+| bridge | The CLI `scholarseed-bridge`, through which you request product operations. |
 | runtime | The product service that owns model configuration and transport. |
 | backend | The running product service. Preserve it and product state during a turn. |
 | execution agreement | The execution plan shown to the user: what will be written, which papers will be used, the mode, output settings and expected processing time. |
@@ -273,7 +273,7 @@ layouts include IEEE Transactions, ICLR, ICML and AAAI; use the returned templat
    Still complete plan confirmation and applicable paper-access authorization before using them for writing.
    Reuse the launcher returned by init for subsequent commands.
    A separate runtime doctor or directory listing is not part of normal startup.
-2. Submit the returned `activation_request` unchanged to `scholarseed_bridge` with
+2. Submit the returned `activation_request` unchanged to `scholarseed-bridge` with
    `capability=task`, `operation=activate`. Preserve actual `literature:<id>` and
    `literature_collection:<id>` selections; activation expands collections and prepares the batch.
 3. The product saves the original activation result before returning `receipt_ref`. Run the bound

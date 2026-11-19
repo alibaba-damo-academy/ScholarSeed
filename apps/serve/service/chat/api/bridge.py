@@ -16,8 +16,16 @@ from service.platform.activity import (
     MaintenanceActive,
     MaintenanceStale,
 )
-from service.platform.bridge import BridgeCaller
+from service.platform.bridge import (
+    BRIDGE_CALLBACK_REQUEST_CHARS,
+    BRIDGE_CALLBACK_REQUEST_HEADER,
+    BRIDGE_CALLBACK_REQUEST_PATTERN,
+    BRIDGE_CALLBACK_TURN_HEADER,
+    BridgeCaller,
+)
+from service.platform.grants import BridgeGrant
 from service.platform.vocabulary import (
+    BRIDGE_INVOCATION_HEADER,
     BRIDGE_SESSION_HEADER,
     BRIDGE_TOKEN_HEADER,
 )
@@ -34,14 +42,42 @@ def scoped_bridge_caller(
     scope_id = request.headers.get(BRIDGE_SESSION_HEADER, "")
     token = request.headers.get(BRIDGE_TOKEN_HEADER, "")
     caller = resolver(scope_id)
+    if caller is None or not token:
+        return None
+    invocation_id = request.headers.get(BRIDGE_INVOCATION_HEADER, "")
+    if invocation_id and (
+        len(invocation_id) > BRIDGE_CALLBACK_REQUEST_CHARS
+        or not BRIDGE_CALLBACK_REQUEST_PATTERN.fullmatch(invocation_id)
+    ):
+        return None
+    owner = getattr(caller, "identity", caller)
+    grant = getattr(owner, "cli_context", None)
     if (
-        caller is None
-        or not token
-        or not caller.bridge_token
-        or not secrets.compare_digest(token.encode(), caller.bridge_token.encode())
+        isinstance(grant, BridgeGrant)
+        and grant.session_id == caller.id
+        and grant.authenticates(owner, token)
+    ):
+        request.state.bridge_cli_grant = grant
+        return caller
+    if request.headers.get(BRIDGE_INVOCATION_HEADER):
+        return None
+    if not caller.bridge_token or not secrets.compare_digest(
+        token.encode(), caller.bridge_token.encode()
     ):
         return None
     return caller
+
+
+def callback_headers(request: Request):
+    """Project host-verified CLI scope instead of trusting claimed callback turns."""
+    grant = getattr(request.state, "bridge_cli_grant", None)
+    if grant is None:
+        return request.headers
+    return {
+        **dict(request.headers),
+        BRIDGE_CALLBACK_REQUEST_HEADER: request.headers.get(BRIDGE_INVOCATION_HEADER, ""),
+        BRIDGE_CALLBACK_TURN_HEADER: grant.native_turn,
+    }
 
 
 def bridge_caller(request: Request, sessions: SessionService) -> LiveSession | None:
