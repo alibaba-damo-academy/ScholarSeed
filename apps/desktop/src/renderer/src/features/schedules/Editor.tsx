@@ -184,7 +184,9 @@ export function Editor({
                     className="!h-[var(--vds-control-height-md)]"
                     aria-label={t('frequency')}
                   >
-                    <SelectValue>{labels.frequencies[value.frequency]}</SelectValue>
+                    <SelectValue>
+                      {t('repeatValue', { value: labels.frequencies[value.frequency] })}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent overlayScroll aria-label={t('frequency')}>
                     {FREQUENCIES.map((frequency) => (

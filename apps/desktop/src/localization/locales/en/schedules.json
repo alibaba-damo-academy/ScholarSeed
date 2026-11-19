@@ -115,6 +115,8 @@
   "namePlaceholder": "Enter a task name",
   "plan": "Task time",
   "frequency": "Frequency",
+  "repeatValue": "Repeat: {{value}}",
+  "timeValue": "Time: {{time}}",
   "time": "Time",
   "timeHours": "Hours",
   "removeReference": "Remove {{name}}",
