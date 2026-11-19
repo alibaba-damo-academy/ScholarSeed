@@ -386,7 +386,9 @@ export function WorkbenchShell(): React.JSX.Element {
                 onWidthChange={previewModulePanelWidth}
                 onWidthChangeEnd={updateModulePanelWidth}
                 rightPanel={
-                  <div className="flex min-h-0 min-w-0 flex-1">
+                  <div
+                    className={`flex min-h-0 min-w-0 flex-1${assistantExpanded && !modulePanelVisible && window.scholarseed?.platform === 'darwin' && !macFullscreen ? ' [&_.vds-ai-head]:!pl-[var(--vds-layout-overview-title-inset)]' : ''}`}
+                  >
                     <div className={assistantExpanded ? 'hidden' : 'min-h-0 min-w-0 flex-1'}>
                       {renderMainWorkbench()}
                     </div>
