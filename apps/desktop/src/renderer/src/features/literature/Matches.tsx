@@ -339,6 +339,8 @@ function FulltextAccessBadge({
 }
 
 export interface LiteratureSearchViewProps {
+  hideContinueInAI?: boolean
+  autoExpandProcess?: boolean
   taskId?: string
   query?: string
   papers: LiteratureSearchPaper[]
@@ -378,6 +380,8 @@ function LibraryStatusNotice({
 
 /** Shared result presentation for a running search task or a saved conversation result. */
 function SearchContents({
+  hideContinueInAI,
+  autoExpandProcess,
   papers,
   status,
   query,
@@ -426,7 +430,10 @@ function SearchContents({
   const failureKey = searchFailureMessageKey(error)
   const failureMessage = failureKey ? t(failureKey) : undefined
   const processText = [output, failureMessage].filter(Boolean).join('\n')
-  const [processOpen, setProcessOpen] = useState(false)
+  const [processOpen, setProcessOpen] = useState(() => Boolean(autoExpandProcess && running))
+  useEffect(() => {
+    if (autoExpandProcess) setProcessOpen(running)
+  }, [autoExpandProcess, running])
   const reviewResults = papers.some((paper) => paper.decision && paper.decision !== 'candidate')
   const shown = useMemo(
     () => visibleSearchPapers(papers, access, sort, decision),
@@ -467,7 +474,7 @@ function SearchContents({
     >
       <div className="isolate flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="flex min-w-0 shrink-0 flex-wrap items-center justify-end gap-[var(--vds-space-3)] border-b border-[var(--vds-border-default)] px-[var(--vds-space-5)] py-[var(--vds-space-2)]">
-          {actions.continueInAI && (
+          {!hideContinueInAI && actions.continueInAI && (
             <Button
               variant="secondary"
               disabled={!papers.length}
