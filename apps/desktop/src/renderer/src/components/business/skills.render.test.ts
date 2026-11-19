@@ -920,9 +920,7 @@ test('plugin-create is visible in both system and user catalogs', async () => {
     assert.ok(Math.abs(uploadStroke - 1.2) < 0.001)
     await create.click()
     const use = page.getByRole('dialog')
-    await expect(
-      use.getByRole('heading', { name: '使用 plugin-create', exact: true })
-    ).toBeVisible()
+    await expect(use.getByRole('heading', { name: '通过书深创建', exact: true })).toBeVisible()
     await expect(use.getByRole('button', { name: '带入新任务', exact: true })).toBeDisabled()
     await use.getByLabel('任务内容').fill('创建一个论文证据核对技能')
     await use.getByRole('button', { name: '带入新任务', exact: true }).click()
@@ -945,9 +943,26 @@ test('plugin-create is visible in both system and user catalogs', async () => {
         },
       ]
     )
-    await page.goto(new URL('/__skills', baseUrl).href)
-    await page.getByTestId('skills-add').click()
-    await expect(page.getByTestId('skills-create')).toBeDisabled()
+  } finally {
+    await browser.close()
+  }
+})
+
+test('creating a skill opens the dialog without a local catalog result', async () => {
+  const baseUrl = await fixtureUrl()
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+  try {
+    const page = await browser.newPage({ viewport: VIEWPORT })
+    for (const route of ['/__skills?delayInitialLocal', '/__skills']) {
+      await page.goto(new URL(route, baseUrl).href)
+      await page.getByTestId('skills-add').click()
+      const create = page.getByTestId('skills-create')
+      await expect(create).toBeEnabled()
+      await create.click()
+      await expect(
+        page.getByRole('dialog').getByRole('heading', { name: '通过书深创建', exact: true })
+      ).toBeVisible()
+    }
   } finally {
     await browser.close()
   }

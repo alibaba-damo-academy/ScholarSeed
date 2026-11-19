@@ -354,7 +354,7 @@ export function resolveNavigationLocation(
 
 export function restoredWorkbenchTab(
   id: string,
-  searches: readonly Pick<LiteratureSearchTask, 'id' | 'query'>[],
+  searches: readonly Pick<LiteratureSearchTask, 'id' | 'query' | 'origin'>[],
   projectId: string | null = null
 ): WorkbenchTab | null {
   if (!availabilityPolicy.tabIdAvailable(id)) return null
@@ -365,7 +365,7 @@ export function restoredWorkbenchTab(
   const fixed = Object.values(FIXED_TAB_BY_VIEW).find((tab) => tab.id === id)
   if (fixed) return fixedTabForView(fixed.kind) ?? null
   const search = searches.find((task) => literatureSearchTab(task.id, task.query).id === id)
-  if (search) return literatureSearchTab(search.id, search.query, projectId)
+  if (search) return literatureSearchTab(search.id, search.query, projectId, search.origin)
   const review = parseReviewTab(id)
   if (review) return reviewTab(review.projectId, review.batchId, 0)
   const version = parseVersionDiffTab(id)

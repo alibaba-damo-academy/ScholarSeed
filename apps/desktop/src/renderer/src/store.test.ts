@@ -327,11 +327,10 @@ test('discovery starts collapsed but an explicit paper discussion reveals its se
   const shellSource = readFileSync(new URL('./shell/WorkbenchShell.tsx', import.meta.url), 'utf8')
   const panelVisibility = (): boolean =>
     runInNewContext(
-      `${block(shellSource, 'const discoveryOverview =', 'const modulePanelWidthValue =')}
+      `${block(shellSource, 'const discoverySearch =', 'const modulePanelWidthValue =')}
        assistantOpen`,
       {
-        state: { ...harness.state, activeTab: 'discovery' },
-        FIXED_TAB_BY_VIEW: { discovery: { id: 'discovery' } },
+        state: { ...harness.state, activeTab: 'discovery', tabs: [] },
       }
     )
 
@@ -339,6 +338,14 @@ test('discovery starts collapsed but an explicit paper discussion reveals its se
   assert.equal(harness.state.mainView, 'discovery')
   assert.equal(harness.state.aiPanel.open, false)
   assert.equal(panelVisibility(), false)
+  assert.equal(
+    runInNewContext(
+      `${block(shellSource, 'const discoverySearch =', 'const modulePanelWidthValue =')} !discoverySearch`,
+      { state: { ...harness.state, activeTab: 'discovery', tabs: [] } }
+    ),
+    true,
+    'the collapsed discovery overview keeps the AI entry available'
+  )
 
   const composerText = 'Discuss this paper: Does Reasoning Improve Psychological Depth?'
   harness.navigate(() => harness.result.startPanelDraft({ composerText }))

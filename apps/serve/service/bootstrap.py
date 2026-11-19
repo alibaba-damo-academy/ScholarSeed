@@ -49,7 +49,6 @@ from service.capabilities.api.management import register_skill_management
 from service.capabilities.service.components import ComponentRegistry
 from service.chat.api.artifacts import register_artifact_routes
 from service.chat.api.browser import register_browser_routes
-from service.chat.api.workbench_tools import workbench_tool_router
 from service.chat.api.browserhistory import register_browser_history_routes
 from service.chat.api.browsersearch import register_browser_search_routes
 from service.chat.api.cards import register_card_routes
@@ -63,6 +62,7 @@ from service.chat.api.routes import DEFAULT_STORAGE_PROFILE, create_chat_app
 from service.chat.api.search import register_conversation_search_routes
 from service.chat.api.sessions import ARTIFACT_EDITABLE_HEADER
 from service.chat.api.tasks import register_task_routes
+from service.chat.api.workbench_tools import workbench_tool_router
 from service.chat.constants import SESSION_PROJECT_NOT_REGISTERED_ERROR
 from service.chat.persistence import journal
 from service.chat.persistence.artifacts import ArtifactSchema, SessionArtifactStore
@@ -286,7 +286,11 @@ from service.platform.local import local_listener
 from service.platform.notifications import ChangeHub
 from service.platform.reclamation import reclaim_coordination
 from service.platform.records import RecordOwner
-from service.platform.registry import REGISTRY_DIRECTORY, RegistryNative, remove_legacy_coordination
+from service.platform.registry import (
+    REGISTRY_DIRECTORY,
+    RegistryNative,
+    remove_legacy_coordination,
+)
 from service.platform.search import register_search_routes
 from service.platform.shutdown import ShutdownStage
 from service.platform.startup import (
@@ -367,7 +371,7 @@ from service.resources.service.recovery import ResourceRecoveryService
 from service.resources.service.retention import ResourceRetentionService
 from service.resources.service.search import OfficialSearchClient, ResourceSearchService
 from service.resources.service.writer import ResourceWriter
-from service.scheduling.api import mount_schedules
+from service.scheduling.api import mount_schedule_bridge, mount_schedules
 from service.scheduling.model import CARD_TYPE as SCHEDULE_CARD
 from service.scheduling.model import validate_card as validate_schedule_card
 from service.scheduling.service import Scheduler
@@ -4240,10 +4244,15 @@ def _compose_app(
     browser_history_router = register_browser_history_routes(
         app, app.state.session_service, app.state.browser_host_client, activities=activities
     )
+    schedule_store = ScheduleStore(content)
+    schedule_router = mount_schedule_bridge(
+        app, schedule_store, app.state.session_service, activities
+    )
     workbench_tools_router = workbench_tool_router(app.state.session_service, activities)
     app.include_router(workbench_tools_router)
     if local_bridge_root is not None:
         bridge_router = APIRouter()
+        bridge_router.include_router(schedule_router)
         bridge_router.include_router(history_router)
         bridge_router.include_router(mcp_router)
         bridge_router.include_router(artifact_router)
@@ -4310,7 +4319,6 @@ def _compose_app(
     # MVP 0.2 六个纵向功能域 + 跨域全局搜索。
     # 注册在鉴权之前, 因此同样受 /api 鉴权保护。
     register_content_routes(app)
-    schedule_store = ScheduleStore(content)
     mount_schedules(
         app,
         schedule_store,
