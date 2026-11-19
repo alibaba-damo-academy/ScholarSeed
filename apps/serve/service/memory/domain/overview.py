@@ -65,9 +65,13 @@ def schema(revision, record_dimensions):
     return obj({"store_revision": {"type": "string", "enum": [str(revision)]}, "works": works})
 
 
+def _content_works(document):
+    return [work for work in document["works"] if any(work[d] for d in DIMENSIONS)]
+
+
 def reference_order(document):
     refs = []
-    for work in document["works"]:
+    for work in _content_works(document):
         for dimension in DIMENSIONS:
             for content in work[dimension]:
                 refs.extend([content["primary_record_id"], *content["support_record_ids"]])
@@ -101,11 +105,11 @@ def with_task_titles(items, works):
 
 
 def candidate_payload(document):
-    return {"candidate_works": deepcopy(document["works"])}
+    return {"candidate_works": deepcopy(_content_works(document))}
 
 
 def has_content(document):
-    return bool(document["works"])
+    return bool(_content_works(document))
 
 
 def _source_texts(record_dimensions: dict, record_texts: dict) -> None:
@@ -121,14 +125,13 @@ def _checked(output, revision, record_dimensions, record_texts, *, partition_uni
     _source_texts(record_dimensions, record_texts)
     Draft202012Validator(schema(revision, record_dimensions)).validate(output)
     items, seen = [], set()
-    for work in output["works"]:
+    for work in _content_works(output):
         title, title_refs = work["title"], work["title_support_ids"]
         if title is None:
             require(not title_refs, "unscoped_title_sources_must_be_empty")
         else:
             require(title.strip(), "empty_title")
             require(bool(title_refs), "named_title_sources_required")
-        require(any(work[d] for d in DIMENSIONS), "empty_work")
         for dimension in DIMENSIONS:
             for content in work[dimension]:
                 require(content["summary"].strip(), "empty_summary")
@@ -210,7 +213,7 @@ def combine(documents, revision, record_dimensions, record_texts):
     output = {"store_revision": str(revision), "works": []}
     for document in documents:
         validate(document, revision, record_dimensions, record_texts)
-        output["works"].extend(deepcopy(document["works"]))
+        output["works"].extend(deepcopy(_content_works(document)))
     _checked(output, revision, record_dimensions, record_texts, partition_union=True)
     return output
 
