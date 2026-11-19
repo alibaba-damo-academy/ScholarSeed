@@ -121,7 +121,7 @@ export function QuestionOption({
       checked={checked}
       aria-label={`${label}${description ? ` ${description}` : ''}`}
       className={cx(
-        'flex w-full min-w-0 gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] !border border-solid border-[var(--vds-border-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-left disabled:cursor-default',
+        'flex w-full min-w-0 gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] !border border-solid border-[var(--vds-control-border)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-left disabled:cursor-default',
         '[&>span:last-child]:min-w-0 [&>span:last-child]:flex-1',
         checked ? '!bg-[var(--vds-brand-light-bg-default)]' : 'bg-transparent',
         readOnly && 'disabled:!cursor-default disabled:!opacity-[var(--vds-opacity-full)]',

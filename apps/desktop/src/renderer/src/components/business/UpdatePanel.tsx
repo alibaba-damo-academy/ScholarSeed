@@ -13,6 +13,7 @@ import {
   updateFailureText,
   updateFailureTitle,
   updatePanelStageOf,
+  updateRestartLabelKey,
   useUpdateState,
   visibleReleaseNotes,
 } from '../../features/updates/state'
@@ -235,7 +236,8 @@ export function UpdatePanel({
   let primaryLabel: string = t('update.check')
   if (downloading) primaryLabel = t('update.updating')
   else if (action === 'repair') primaryLabel = accountUpdateText('update.repair')
-  else if (action === 'install') primaryLabel = t('update.restartClient')
+  else if (action === 'install')
+    primaryLabel = t(updateRestartLabelKey(window.scholarseed?.platform, 'update.restartClient'))
   else if (action === 'download')
     primaryLabel = failed
       ? failure?.origin === 'preparation'
@@ -253,7 +255,9 @@ export function UpdatePanel({
     status =
       state?.installation?.step === 'helper'
         ? accountUpdateText('update.helper')
-        : t('update.backgroundPreparing')
+        : state?.restartPreparing
+          ? t('update.restartPreparing')
+          : t('update.backgroundPreparing')
   else if (phase === 'verifying') status = t('update.verifying')
   else if (phase === 'manual') status = t('update.manualHint')
   else if (presentation === 'dialog' && stage === 'ready' && !failed)
@@ -318,11 +322,14 @@ export function UpdatePanel({
       <span className={PANEL_ERROR_TEXT_CLASS_NAME} data-testid="update-panel-error">
         {updateFailureText(failure, t, accountUpdateText)}
       </span>
-      {candidate && phase === 'failed' && failure?.origin === 'download' && (
-        <span data-testid="update-panel-resumable">
-          {state?.resumable === false ? t('update.failedDiscarded') : t('update.failedRetained')}
-        </span>
-      )}
+      {candidate &&
+        phase === 'failed' &&
+        failure?.origin === 'download' &&
+        state?.resumable !== undefined && (
+          <span data-testid="update-panel-resumable">
+            {state.resumable ? t('update.failedRetained') : t('update.failedDiscarded')}
+          </span>
+        )}
       {stage === 'ready' && (
         <span data-testid="update-panel-retry-hint">{t('update.installRetryHint')}</span>
       )}

@@ -15,16 +15,25 @@ import {
 import { readFileSync, mkdtempSync } from 'node:fs'
 import { join } from 'node:path'
 import { type as systemType, tmpdir } from 'node:os'
-import { FEEDBACK_SCREENSHOT_MAX_BYTES, FEEDBACK_SCREENSHOT_MIME_TYPE } from '../feedback'
+import {
+  FEEDBACK_CAPTURE_ERROR,
+  FEEDBACK_DEFAULT_BASE_URL,
+  FEEDBACK_SCREENSHOT_MAX_BYTES,
+  FEEDBACK_SCREENSHOT_MIME_TYPE,
+  type FeedbackSubmissionResult,
+} from '../feedback'
 import { captureFeedbackScreenshot, writeFeedbackClipboardImage } from './feedback'
+import { FeedbackSubmissionService, feedbackSubmissionRequest } from './submission'
 import {
   PDFE_CHANNEL,
   PDFE_CONTROL_SIZE,
+  PDFE_COMPONENT_COPY_LIMIT,
   PDFE_DIAGNOSTIC_BUDGET,
   PDFE_DIAGNOSTIC_ENV,
   PDFE_DIAGNOSTIC_HEADER,
   PDFE_DIAGNOSTIC_PATH,
   PDFE_REQUEST_TIMEOUT_MS,
+  PDFE_REAL_FEEDBACK_ENV,
   PDFE_RESET_PATH,
   PDFE_RESTART_ENV,
   PDFE_RESTART_EXIT,
@@ -38,29 +47,20 @@ import {
   isPdfeEnvironmentDiagnostic,
   pdfeDockWidth,
   pdfeWindowWidth,
+  pdfeWorkbenchLayout,
   type PdfeDock,
   type PdfeDiagnosticStatus,
   type PdfeEnvironmentDiagnostic,
   type PdfeSurface,
   type PdfeTarget,
 } from '../pdfe'
-import {
-  OFFICE_FONT_CATALOG_CHANNEL,
-  OFFICE_FONT_READ_CHANNEL,
-  OFFICE_FONT_CACHE_READ_CHANNEL,
-  OFFICE_FONT_CACHE_WRITE_CHANNEL,
-  type OfficeFontCache,
-  type NativeFontFace,
-} from '../fonts'
 import { WINDOW_FULLSCREEN_CHANNEL } from '../window'
-import { OfficeFontFiles } from './fontfiles'
 import { bindPdfeIterationReader } from './iterations'
 import {
   PDFE_ITERATION_EDIT_ENV,
   PDFE_ITERATION_WORKTREE_ENV,
   type PdfeIterationSaveResult,
 } from '../iterations'
-import { validateFontCache } from './fontcache'
 import { createWorkspaceWindowOptions } from './window'
 import { installContentSecurityPolicy, mainWindowContentSecurityPolicy } from './csp'
 import { formatSystemVersion } from './system'
@@ -71,7 +71,6 @@ import en from '../../preview/locales/en.json'
 const MANIFEST_NAME = 'pdfe.json'
 const PRELOAD_NAME = 'preload.cjs'
 const PROFILE_PREFIX = 'scholarseed-pdfe-'
-const FONT_LIBRARY_NAME = './fonts.node'
 const PDFE_NAMESPACE = 'preview'
 const DIAGNOSTIC_GENERATION_PATTERN = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
 const DIAGNOSTIC_GENERATIONS = 2
@@ -83,6 +82,8 @@ const diagnosticAccess = process.env[PDFE_DIAGNOSTIC_ENV]
 delete process.env[PDFE_DIAGNOSTIC_ENV]
 const restartAvailable = process.env[PDFE_RESTART_ENV] === '1'
 delete process.env[PDFE_RESTART_ENV]
+const realFeedbackEnabled = process.env[PDFE_REAL_FEEDBACK_ENV] === '1'
+delete process.env[PDFE_REAL_FEEDBACK_ENV]
 const iterationRoot = process.env[PDFE_ITERATION_WORKTREE_ENV]
 delete process.env[PDFE_ITERATION_WORKTREE_ENV]
 const iterationEditing =
@@ -92,17 +93,13 @@ const manifest = parsePdfeManifest(JSON.parse(readFileSync(join(__dirname, MANIF
 const sceneClipboard = JSON.parse(
   readFileSync(join(__dirname, 'pdfe-clipboard.json'), 'utf8')
 ) as Record<'zh' | 'en', Record<string, unknown>>
-const nativeFonts = require(FONT_LIBRARY_NAME) as {
-  enumerateFonts: () => Promise<NativeFontFace[]>
-}
-const fonts: OfficeFontFiles = new OfficeFontFiles(() => nativeFonts.enumerateFonts())
-const caches = new Map<string, OfficeFontCache>()
 const profile = mkdtempSync(join(tmpdir(), PROFILE_PREFIX))
 const windows = new Map<PdfeSurface, BrowserWindow>()
 const views = new Map<PdfeSurface, WebContentsView>()
 const diagnosticEnvironment = new Map<string, Set<PdfeEnvironmentDiagnostic>>()
 let dock: PdfeDock = 'docked'
 let controlsVisible = true
+let workbenchOverlay = false
 let screenshotRequest = 0
 let screenshot: { id: number; width: number; height: number } | undefined
 let dockWidth: number = PDFE_CONTROL_SIZE.width
@@ -177,22 +174,25 @@ function layout(): void {
   const controls = windows.get('controls')
   if (!product || !controls || product.isDestroyed() || controls.isDestroyed()) return
   const [width, height] = product.getContentSize()
-  const panel = dock === 'docked' && controlsVisible ? pdfeDockWidth(width, dockWidth) : 0
-  views.get('product')?.setBounds({ x: 0, y: 0, width: width - panel, height })
-  if (dock === 'docked')
-    views
-      .get('controls')
-      ?.setBounds({ x: width - panel, y: 0, width: panel || PDFE_CONTROL_SIZE.width, height })
-  else {
+  const bounds = pdfeWorkbenchLayout(width, height, dock, controlsVisible, dockWidth)
+  views.get('product')?.setBounds(bounds.product)
+  if (dock === 'docked') {
+    views.get('controls')?.setBounds(bounds.controls)
+    const foreground = views.get(workbenchOverlay ? 'controls' : 'product')
+    if (foreground) product.contentView.addChildView(foreground)
+  } else {
     const [width, height] = controls.getContentSize()
     views.get('controls')?.setBounds({ x: 0, y: 0, width, height })
   }
+  views.get('controls')?.webContents.send(PDFE_CHANNEL.layoutChanged, {
+    navigationVisible: controlsVisible,
+    navigationWidth: pdfeDockWidth(width, dockWidth),
+  })
 }
 
 function hideControls(): void {
   controlsVisible = false
-  if (dock === 'docked') views.get('controls')?.setVisible(false)
-  else windows.get('controls')?.hide()
+  if (dock === 'detached') windows.get('controls')?.hide()
   layout()
   views.get('product')?.webContents.focus()
 }
@@ -221,6 +221,7 @@ function clearScreenshot(): void {
 
 async function loadTarget(next: PdfeTarget): Promise<void> {
   clearScreenshot()
+  workbenchOverlay = false
   target = next
   await Promise.all(
     [...views].map(([role, view]) =>
@@ -240,7 +241,12 @@ ipcMain.on(PDFE_CHANNEL.boot, (event) => {
       version: app.getVersion(),
       fullscreen: window.isFullScreen(),
       dock,
+      workbench: {
+        navigationVisible: controlsVisible,
+        navigationWidth: pdfeDockWidth(windows.get('product')!.getContentSize()[0], dockWidth),
+      },
       restartAvailable: role === 'controls' && restartAvailable,
+      realFeedbackEnabled: role === 'product' && realFeedbackEnabled,
       iterationWritable:
         role === 'controls' && iterationEditing && Boolean(iterationReader?.writable),
     }
@@ -248,6 +254,58 @@ ipcMain.on(PDFE_CHANNEL.boot, (event) => {
     event.returnValue = null
   }
 })
+const feedbackSubmission = new FeedbackSubmissionService({
+  baseUrl: FEEDBACK_DEFAULT_BASE_URL,
+  accountBaseUrl: '',
+  version: app.getVersion(),
+  platform: process.platform,
+  arch: process.arch,
+  readToken: async () => '',
+  isCurrent: () => false,
+  collectBundle: async () => {
+    throw new Error('PDFE does not collect product diagnostics')
+  },
+  hostDiagnostics: () => '',
+  fetch,
+})
+
+ipcMain.handle(
+  PDFE_CHANNEL.submitFeedback,
+  async (event, value: unknown): Promise<FeedbackSubmissionResult> => {
+    sender(event, 'product')
+    if (!realFeedbackEnabled) return { ok: false, code: 'unavailable' }
+    if (!feedbackSubmissionRequest(value)) return { ok: false, code: 'invalid_request' }
+    const frame = event.senderFrame
+    const url = pdfeTargetUrl(manifest, target, 'product').href
+    let current = true
+    const invalidate = () => {
+      current = false
+    }
+    event.sender.once('did-start-navigation', invalidate)
+    try {
+      return await feedbackSubmission.submit(
+        {
+          description: value.description,
+          email: value.email,
+          images: value.images,
+          recordingReport: value.recordingReport,
+          includeLogs: false,
+          includeTrace: false,
+        },
+        () =>
+          current &&
+          !navigating &&
+          !event.sender.isDestroyed() &&
+          frame === event.sender.mainFrame &&
+          frame?.url === url
+      )
+    } finally {
+      if (!event.sender.isDestroyed())
+        event.sender.removeListener('did-start-navigation', invalidate)
+    }
+  }
+)
+
 ipcMain.handle(PDFE_CHANNEL.open, async (event, value: unknown) => {
   sender(event, 'controls')
   if (navigating) throw new Error('PDFE navigation already pending')
@@ -292,6 +350,19 @@ ipcMain.handle(PDFE_CHANNEL.reload, async (event) => {
   if (!confirmIterationDiscard()) return
   await loadTarget(target)
 })
+ipcMain.handle(PDFE_CHANNEL.copyComponent, (event, text: unknown) => {
+  sender(event, 'product')
+  if (
+    navigating ||
+    !manifest.pages.find((page) => page.id === target.pageId)?.components ||
+    event.senderFrame?.url !== pdfeTargetUrl(manifest, target, 'product').href ||
+    typeof text !== 'string' ||
+    !text.trim() ||
+    text.length > PDFE_COMPONENT_COPY_LIMIT
+  )
+    throw new Error('Invalid PDFE component clipboard request')
+  clipboard.writeText(text)
+})
 ipcMain.handle(PDFE_CHANNEL.restart, (event) => {
   requireScreenshotControls(event)
   if (!restartAvailable || quitting || restartRequested) return
@@ -301,11 +372,7 @@ ipcMain.handle(PDFE_CHANNEL.restart, (event) => {
 })
 function requireScreenshotControls(event: IpcMainInvokeEvent): void {
   sender(event, 'controls')
-  if (
-    !controlsVisible ||
-    navigating ||
-    event.senderFrame?.url !== pdfeTargetUrl(manifest, target, 'controls').href
-  )
+  if (navigating || event.senderFrame?.url !== pdfeTargetUrl(manifest, target, 'controls').href)
     throw new Error('PDFE screenshot controls are unavailable')
 }
 
@@ -344,6 +411,21 @@ function requireScreenshotProduct(event: IpcMainInvokeEvent): void {
   if (navigating || event.senderFrame?.url !== pdfeTargetUrl(manifest, target, 'product').href)
     throw new Error('PDFE screenshot target is unavailable')
 }
+
+ipcMain.handle(PDFE_CHANNEL.captureFeedbackScreenshot, async (event) => {
+  try {
+    requireScreenshotProduct(event)
+    const frame = event.senderFrame
+    const captured = await captureFeedbackScreenshot({
+      capturePage: () => event.sender.capturePage(),
+    })
+    requireScreenshotProduct(event)
+    if (event.senderFrame === frame) return captured
+  } catch {
+    return { ok: false, error: FEEDBACK_CAPTURE_ERROR.invalidSender }
+  }
+  return { ok: false, error: FEEDBACK_CAPTURE_ERROR.invalidSender }
+})
 
 ipcMain.handle(PDFE_CHANNEL.closeScreenshot, (event, id: unknown) => {
   requireScreenshotProduct(event)
@@ -517,6 +599,16 @@ ipcMain.handle(PDFE_CHANNEL.hide, (event) => {
   sender(event, 'controls')
   hideControls()
 })
+ipcMain.handle(PDFE_CHANNEL.show, (event) => {
+  sender(event, 'controls')
+  showControls()
+})
+ipcMain.handle(PDFE_CHANNEL.overlay, (event, open: unknown) => {
+  sender(event, 'controls')
+  if (typeof open !== 'boolean') throw new Error('Invalid PDFE overlay state')
+  workbenchOverlay = open
+  layout()
+})
 ipcMain.handle(PDFE_CHANNEL.dock, (event, mode: unknown) => {
   sender(event, 'controls')
   if (mode !== 'docked' && mode !== 'detached') throw new Error('Invalid PDFE dock mode')
@@ -529,7 +621,7 @@ ipcMain.handle(PDFE_CHANNEL.dock, (event, mode: unknown) => {
   previous.contentView.removeChildView(view)
   next.contentView.addChildView(view)
   dock = mode
-  view.setVisible(controlsVisible)
+  view.setVisible(true)
   if (dock === 'docked') controls.hide()
   else if (controlsVisible) controls.show()
   layout()
@@ -541,26 +633,6 @@ ipcMain.handle(PDFE_CHANNEL.resize, (event, width: unknown) => {
   dockWidth = pdfeDockWidth(windows.get('product')!.getContentSize()[0], width)
   layout()
 })
-ipcMain.handle(OFFICE_FONT_CATALOG_CHANNEL, (event) => {
-  sender(event, 'product')
-  return fonts.catalog()
-})
-ipcMain.handle(OFFICE_FONT_READ_CHANNEL, (event, id: unknown) => {
-  sender(event, 'product')
-  if (typeof id !== 'string') throw new Error('Invalid PDFE font request')
-  return fonts.read(id)
-})
-ipcMain.handle(OFFICE_FONT_CACHE_READ_CHANNEL, (event, fingerprint: unknown) => {
-  sender(event, 'product')
-  fonts.assertFingerprint(fingerprint)
-  return caches.get(fingerprint as string) ?? null
-})
-ipcMain.handle(OFFICE_FONT_CACHE_WRITE_CHANNEL, (event, fingerprint: unknown, value: unknown) => {
-  sender(event, 'product')
-  fonts.assertFingerprint(fingerprint)
-  caches.set(fingerprint as string, validateFontCache(value))
-})
-
 async function start(): Promise<void> {
   await app.whenReady()
   await applyMainLanguage('zh')
@@ -603,6 +675,7 @@ async function start(): Promise<void> {
       },
     })
     views.set(role, view)
+    if (role === 'controls') view.setBackgroundColor('#00000000')
     if (role === 'controls')
       view.webContents.on('page-title-updated', (_event, title) => {
         if (!window.isDestroyed()) window.setTitle(title)

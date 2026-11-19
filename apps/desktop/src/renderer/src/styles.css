@@ -7,22 +7,20 @@
 @source '../../../../../packages/ui/preview/bindings.jsx';
 
 :root[data-theme='dark'] {
-  --bg: oklch(0.205 0.012 250);
-  --bg-2: oklch(0.245 0.014 250);
-  --bg-3: oklch(0.29 0.016 250);
-  --border: oklch(0.32 0.014 250);
-  --border-soft: oklch(0.285 0.01 250);
+  --bg: var(--vds-bg-gray-default);
+  --bg-2: var(--vds-bg-white-default);
+  --bg-3: var(--vds-bg-component);
   --text: oklch(0.94 0.006 245);
   --text-1: oklch(0.94 0.006 245);
   --text-2: oklch(0.84 0.004 90);
   --text-3: oklch(0.74 0.004 90);
   --text-4: oklch(0.54 0.004 90);
-  --hover-bg: #303a3f;
+  --hover-bg: var(--vds-bg-gray-hover);
   --accent: #718793;
-  --accent-soft: #29343a;
+  --accent-soft: var(--vds-brand-light-bg-default);
   --accent-ink: oklch(0.94 0.006 245);
   --icon: oklch(0.94 0.006 245);
-  --active-bg: #526873;
+  --active-bg: var(--vds-brand-light-bg-default);
   --active-border: #718994;
   --active-text: oklch(0.94 0.006 245);
   --on-accent: oklch(0.16 0.012 245);
@@ -31,8 +29,8 @@
   --c-opinion: oklch(0.76 0.1 75);
   --c-experience: oklch(0.72 0.08 155);
   --c-tension: oklch(0.72 0.1 32);
-  --desktop: oklch(0.17 0.012 250);
-  --sidebar-surface: oklch(0.225 0.012 250);
+  --desktop: var(--vds-bg-page);
+  --sidebar-surface: var(--vds-bg-gray-default);
   --sidebar-divider: linear-gradient(
     to bottom,
     transparent 0%,
@@ -42,11 +40,10 @@
     transparent 100%
   );
   --shadow: 0 1px 2px rgb(0 0 0 / 0.25), 0 6px 20px rgb(0 0 0 / 0.22);
-  /* Dark mode is an approximation this iteration (light is the acceptance
-     target); the paper canvas maps onto the existing dark surfaces. */
-  --paper: oklch(0.205 0.012 250);
-  --paper-2: oklch(0.245 0.014 250);
-  --bubble-user: oklch(0.29 0.016 250);
+  /* Legacy surfaces share the current semantic background palette. */
+  --paper: var(--vds-bg-gray-default);
+  --paper-2: var(--vds-bg-white-default);
+  --bubble-user: var(--vds-other-overlay-1);
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25), 0 6px 20px rgb(0 0 0 / 0.2);
 }
 

@@ -308,15 +308,20 @@ export function Tasks({
                   unstyled
                   className={`flex h-full min-w-0 flex-1 items-center gap-[var(--vds-space-2)] pr-[var(--vds-space-2)] text-left text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-control-label-line-height)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)] focus-visible:shadow-[var(--vds-focus-brand)] ${hasChildren ? 'pl-[calc(var(--vds-space-2)/2+var(--vds-space-half))]' : child ? 'pl-[var(--vds-space-2)]' : 'pl-[var(--vds-space-3)]'}`}
                   aria-current={!state.archivedSession && state.activeSession === row.session_id}
-                  onClick={() => act.openSession(row.session_id, undefined, 'switchTask')}
+                  disabled={opening}
+                  onClick={() =>
+                    onOpen ? onOpen(row) : act.openSession(row.session_id, undefined, 'switchTask')
+                  }
                 >
-                  {!child && !hasChildren && (
-                    <MessageCircle
-                      aria-hidden="true"
-                      strokeWidth="var(--vds-icon-stroke-width)"
-                      className="size-[var(--vds-icon-7)] shrink-0 text-[var(--vds-text-tertiary)]"
-                    />
-                  )}
+                  {!child &&
+                    !hasChildren &&
+                    (row.navigationIcon ?? (
+                      <MessageCircle
+                        aria-hidden="true"
+                        strokeWidth="var(--vds-icon-stroke-width)"
+                        className="size-[var(--vds-icon-7)] shrink-0 text-[var(--vds-text-tertiary)]"
+                      />
+                    ))}
                   <EllipsisText
                     wrapperClassName="min-w-0"
                     className="min-w-0"

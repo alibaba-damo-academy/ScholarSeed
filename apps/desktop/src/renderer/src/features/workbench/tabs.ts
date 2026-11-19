@@ -536,7 +536,8 @@ export function openReviewTab(
 export function literatureSearchTab(
   id: string,
   query: string,
-  projectId?: string | null
+  projectId?: string | null,
+  origin?: 'discovery'
 ): WorkbenchTab {
   return {
     id: `literature-search:${id}`,
@@ -545,22 +546,32 @@ export function literatureSearchTab(
     titleFallback: { kind: 'literatureSearch', query },
     closable: true,
     projectId: projectId ?? null,
+    ...(origin === 'discovery' ? { navigationView: origin } : {}),
   }
 }
 
 export function openLiteratureSearchTabs(
   tabs: WorkbenchTab[],
-  tasks: ReadonlyArray<{ id: string; query: string; projectId?: string | null }>
+  tasks: ReadonlyArray<{
+    id: string
+    query: string
+    projectId?: string | null
+    origin?: 'discovery'
+  }>
 ): WorkbenchTab[] {
-  if (tasks.length > 0) tabs = openFixedTab(tabs, LITERATURE_TAB)
+  if (tasks.some((task) => task.origin !== 'discovery')) tabs = openFixedTab(tabs, LITERATURE_TAB)
+  if (tasks.some((task) => task.origin === 'discovery'))
+    tabs = openFixedTab(tabs, FIXED_TAB_BY_VIEW.discovery)
   const existing = new Set(tabs.map((tab) => tab.id))
   const additions = tasks
-    .map((task) => literatureSearchTab(task.id, task.query, task.projectId))
+    .map((task) => literatureSearchTab(task.id, task.query, task.projectId, task.origin))
     .filter((tab) => !existing.has(tab.id))
   if (additions.length === 0) return tabs
   const lastLiteratureIndex = tabs.reduce(
     (last, tab, index) =>
-      tab.kind === 'literature' || tab.kind === 'literature_search' ? index : last,
+      tab.kind === 'literature' || tab.kind === 'literature_search' || tab.kind === 'discovery'
+        ? index
+        : last,
     -1
   )
   const insertion = lastLiteratureIndex + 1

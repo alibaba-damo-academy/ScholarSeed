@@ -171,18 +171,26 @@ test('reader controller stays local and isolates late saves and project-scoped r
     assert.deepEqual(scopedSave.update, { project_collection_ids: ['collection'] })
     const readingTab = page.getByRole('tab', { name: 'reading.title', exact: true })
     const infoTab = page.getByRole('tab', { name: 'detail.tabs.info', exact: true })
-    await expect(readingTab).toBeDisabled()
-    await expect(readingTab).toHaveAttribute('aria-disabled', 'true')
+    await expect(readingTab).toBeEnabled()
     await infoTab.focus()
     await infoTab.press('ArrowLeft')
-    await expect(page.getByRole('tab', { name: /detail.tabs.notes/ })).toBeFocused()
+    await expect(readingTab).toBeFocused()
     await infoTab.click()
     await page.getByRole('button', { name: 'Request reading', exact: true }).click()
-    await expect(infoTab).toHaveAttribute('aria-selected', 'true')
+    await expect(readingTab).toHaveAttribute('aria-selected', 'true')
+    await expect(
+      page.getByRole('button', { name: 'detail.uploadFulltext', exact: true })
+    ).toBeVisible()
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'detail.uploadFulltext', exact: true }).click(),
+    ])
+    assert.equal(chooser.isMultiple(), false)
+    await chooser.setFiles([])
     await expect.poll(() => page.evaluate('window.consumed')).toBe(1)
     await page.getByRole('button', { name: 'Set PDF', exact: true }).click()
     await expect(readingTab).toBeEnabled()
-    await expect(infoTab).toHaveAttribute('aria-selected', 'true')
+    await expect(readingTab).toHaveAttribute('aria-selected', 'true')
     await page.getByRole('tab', { name: /detail.tabs.attachments/ }).click()
     await expect(readingTab).toBeEnabled()
     await expect(page.getByTestId('literature-detail-reading')).toHaveCount(0)
@@ -190,19 +198,19 @@ test('reader controller stays local and isolates late saves and project-scoped r
     await readingTab.click()
     await expect(page.getByTestId('reading-content')).toBeVisible()
     await page.getByRole('button', { name: 'Lose PDF', exact: true }).click()
-    await expect(readingTab).toBeDisabled()
-    await expect(infoTab).toHaveAttribute('aria-selected', 'true')
+    await expect(readingTab).toBeEnabled()
+    await expect(readingTab).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByTestId('reading-content')).toHaveCount(0)
     await page.getByRole('button', { name: 'Set non-PDF', exact: true }).click()
-    await expect(readingTab).toBeDisabled()
+    await expect(readingTab).toBeEnabled()
     await page.getByRole('button', { name: 'Set PDF', exact: true }).click()
     await expect(readingTab).toBeEnabled()
-    await expect(infoTab).toHaveAttribute('aria-selected', 'true')
+    await expect(readingTab).toHaveAttribute('aria-selected', 'true')
     await page.getByRole('button', { name: 'Request reading', exact: true }).click()
     await expect(page.getByTestId('reading-content')).toBeVisible()
     await expect.poll(() => page.evaluate('window.consumed')).toBe(2)
     await page.getByRole('button', { name: 'Switch without PDF', exact: true }).click()
-    await expect(readingTab).toBeDisabled()
+    await expect(readingTab).toBeEnabled()
     await expect(infoTab).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByTestId('reading-content')).toHaveCount(0)
   } finally {
@@ -413,6 +421,29 @@ test('information shares grouped fields, retains failed edits, and isolates docu
       ),
       ['A', 'A']
     )
+    const longAbstract = 'Long abstract with English words and 中文内容. '.repeat(40) + 'END'
+    await abstractEditor.click()
+    await abstractInput.fill(longAbstract)
+    await abstractInput.press('Tab')
+    await expect(abstractEditor).toHaveText(longAbstract)
+    for (const width of [320, 560]) {
+      await page.setViewportSize({ width, height: 840 })
+      const geometry = await abstractEditor.locator('strong').evaluate((text) => {
+        const bounds = text.getBoundingClientRect()
+        const section = text.closest('.vds-collapsible__content')!
+        const container = section.getBoundingClientRect()
+        return {
+          right: bounds.right,
+          containerRight: container.right,
+          height: bounds.height,
+          lineHeight: Number.parseFloat(getComputedStyle(text).lineHeight),
+          overflowing: section.scrollWidth > section.clientWidth,
+        }
+      })
+      assert.ok(geometry.right <= geometry.containerRight + 1)
+      assert.ok(geometry.height > geometry.lineHeight * 2)
+      assert.equal(geometry.overflowing, false)
+    }
   } finally {
     await browser.close()
   }

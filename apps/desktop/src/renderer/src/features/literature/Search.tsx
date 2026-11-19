@@ -81,6 +81,7 @@ export function LiteratureSearchTab({ tabId }: { tabId: string }): React.JSX.Ele
       key={JSON.stringify([tabId, projectId])}
       tabId={tabId}
       projectId={projectId}
+      fromDiscovery={state.mainView === 'discovery'}
     />
   )
 }
@@ -88,9 +89,11 @@ export function LiteratureSearchTab({ tabId }: { tabId: string }): React.JSX.Ele
 function ScopedLiteratureSearchTab({
   tabId,
   projectId,
+  fromDiscovery,
 }: {
   tabId: string
   projectId?: string
+  fromDiscovery: boolean
 }): React.JSX.Element {
   const { t } = useTranslation('literature')
   const taskId = tabId.startsWith(TASK_ID_PREFIX) ? tabId.slice(TASK_ID_PREFIX.length) : tabId
@@ -218,6 +221,8 @@ function ScopedLiteratureSearchTab({
       streamError={streamError ? (streamError.detail ?? t(streamError.key)) : undefined}
       elapsed={elapsed}
       savedPaperIds={savedIds}
+      hideContinueInAI={fromDiscovery}
+      autoExpandProcess={fromDiscovery}
     />
   )
 }

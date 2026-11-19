@@ -528,7 +528,7 @@ export function CustomConnector({
           <DialogFooter className="shrink-0">
             <Button
               disabled={busy}
-              variant="outline"
+              variant={preview ? 'outline' : 'ghost'}
               onClick={() => (preview ? setPreview(null) : onClose())}
             >
               {t(preview ? 'connectors.custom.back' : 'connectors.cancel')}

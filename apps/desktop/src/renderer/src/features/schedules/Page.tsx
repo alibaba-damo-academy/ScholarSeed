@@ -1,21 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  AlarmClock,
-  ChevronDown,
-  Ellipsis,
-  Filter,
-  History,
-  LoaderCircle,
-  CirclePause,
-  MessageCircle,
-  Pencil,
-  Play,
-  Plus,
-  Search,
-  Timer,
-  Trash2,
-} from 'lucide-react'
+import { ChevronDown, Filter, History, PencilLine, Plus, Search, Timer } from 'lucide-react'
+import { IconFont } from '../../components/primitive/Iconfont'
 import {
   Alert,
   AlertDialog,
@@ -31,15 +17,15 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
   EmptyState,
+  EllipsisText,
   Input,
-  IconButton,
   Page,
   PageHeader,
   PageBody,
   Select,
+  ScrollArea,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -51,8 +37,10 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
+  useToast,
 } from '../../components/ui'
-import { IconFont } from '../../components/primitive/Iconfont'
+import { ScheduleMenu } from './Menu'
+import { Records } from './Records'
 import { selectedProject, useApp } from '../../store'
 import { interruptSession, type Project } from '../../api'
 import {
@@ -68,21 +56,18 @@ import { Suggestions } from './Suggestions'
 import {
   ALL_FILTER,
   RUN_STATUSES,
-  SECONDS_PER_MINUTE,
   filterRuns,
   historyTasks,
   newestTasks,
-  runActions,
-  runSeconds,
-  runStatus,
+  taskFilterLabel,
   type StatusFilter,
 } from './history'
 import { scheduleCadence, scheduleLabels } from './labels'
 import {
   REFRESH_INTERVAL,
+  SCHEDULE_CHANGED,
   newSchedule,
   type Schedule,
-  type ScheduledRun,
   type ScheduledTask,
   type ScheduleSnapshot,
 } from './model'
@@ -90,22 +75,13 @@ import {
 const GRID = 'grid grid-cols-1 gap-[var(--vds-space-4)] @[480px]:grid-cols-2 @[640px]:grid-cols-3'
 const HISTORY_FILTER_TRIGGER =
   '!h-[var(--vds-control-height-md)] !px-[var(--vds-space-2)] !leading-[var(--vds-control-label-line-height)]'
+// Reserve twenty full-width glyphs, an ellipsis, selection marker and menu padding.
 const CARD_TITLE =
   'text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]'
 const CARD_DESCRIPTION =
   'text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
 const CARD_METADATA =
   'text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
-const METADATA_ICON = 'size-[var(--vds-icon-8)] shrink-0'
-const STATUS_COLOR = {
-  running: 'text-[var(--vds-text-tertiary)]',
-  failed: 'text-[var(--vds-error-text-primary)]',
-  interrupted: 'text-[var(--vds-warning-text-primary)]',
-}
-const STATUS_ICON = {
-  failed: 'a-line-status-error',
-  interrupted: 'a-line-status-warning',
-}
 
 export function SchedulesPage(): React.JSX.Element {
   const { state } = useApp()
@@ -124,6 +100,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
   const { t, i18n } = useTranslation('schedules')
   const labels = scheduleLabels(t)
   const { act } = useApp()
+  const { toast } = useToast()
   const [snapshot, setSnapshot] = useState<ScheduleSnapshot | null>(null)
   const [failed, setFailed] = useState(false)
   const [error, setError] = useState(false)
@@ -138,15 +115,22 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
     task?: ScheduledTask
   } | null>(null)
   const [deleting, setDeleting] = useState<ScheduledTask | null>(null)
+  const [stopping, setStopping] = useState<{ id: string; sessionId: string } | null>(null)
   const creation = useScheduleCreation()
   const runAndOpen = useScheduleExecution()
   useEffect(() => {
     if (creation.pending?.projectId !== projectId) return
-    setEditor({
-      id: creation.pending.task?.id ?? crypto.randomUUID(),
-      schedule: creation.pending.schedule,
-      task: creation.pending.task,
-    })
+    if (creation.pending.history && creation.pending.task) {
+      setTaskFilter(creation.pending.task.id)
+      setStatusFilter(ALL_FILTER)
+      setTab('runs')
+    } else {
+      setEditor({
+        id: creation.pending.task?.id ?? crypto.randomUUID(),
+        schedule: creation.pending.schedule,
+        task: creation.pending.task,
+      })
+    }
     creation.clear()
   }, [creation, projectId])
   const pending = useRef(false)
@@ -185,7 +169,11 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
       ...(zone ? { timeZone: zone } : {}),
     }).format(timestamp * 1000)
   const cadence = (task: Schedule): string => scheduleCadence(task, t)
-  const mutate = async (id: string, operation: () => Promise<unknown>): Promise<boolean> => {
+  const mutate = async (
+    id: string,
+    operation: () => Promise<unknown>,
+    refreshAfter = true
+  ): Promise<boolean> => {
     if (pending.current) return false
     pending.current = true
     setBusy(id)
@@ -193,7 +181,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
     generation.current++
     try {
       await operation()
-      await refresh()
+      if (refreshAfter) await refresh()
       return true
     } catch {
       if (mounted.current) setError(true)
@@ -212,6 +200,11 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
   const openTask = (task: ScheduledTask): void => {
     void mutate(task.id, async () => {
       const conversation = await openScheduleConversation(projectId, task.id)
+      if (!conversation.session_id) {
+        edit(task)
+        toast({ title: t('notExecuted'), tone: 'info' })
+        return
+      }
       act.openWorkbenchView('resource', { preserveProject: true })
       act.openSession(conversation.session_id, undefined, 'task')
     })
@@ -224,33 +217,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
   const taskOptions = historyTasks(snapshot?.tasks ?? [], snapshot?.runs ?? [])
   const runs = filterRuns(snapshot?.runs ?? [], taskFilter, statusFilter)
   const filteringRuns = taskFilter !== ALL_FILTER || statusFilter !== ALL_FILTER
-  const runTime = (timestamp: number): string =>
-    new Intl.DateTimeFormat(i18n.language, {
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format(timestamp * 1000)
-  const completedRunTime = (run: ScheduledRun): string =>
-    new Intl.DateTimeFormat(i18n.language, {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format((run.finished_at ?? run.started_at) * 1000)
-  const completedRunDuration = (run: ScheduledRun): string | null => {
-    const seconds = runSeconds(run, 0)
-    if (seconds === null) return null
-    const duration =
-      seconds < SECONDS_PER_MINUTE
-        ? t('durationSeconds', { seconds })
-        : t('durationMinutes', {
-            minutes: Math.floor(seconds / SECONDS_PER_MINUTE),
-            seconds: seconds % SECONDS_PER_MINUTE,
-          })
-    return t('completedRunDuration', { duration })
-  }
+  const showTaskEmptyState = tab === 'tasks' && filtered.length === 0 && Boolean(snapshot || failed)
   const openRun = (sessionId: string): void => {
     act.openWorkbenchView('resource', { preserveProject: true })
     act.openSession(sessionId, undefined, 'task')
@@ -273,7 +240,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
       data-testid="schedules-page"
     >
       <Page
-        className={`max-w-[1040px] !gap-[var(--vds-space-8)] !p-[var(--vds-space-5)] ${tab === 'runs' ? 'h-full' : ''}`}
+        className={`max-w-[var(--vds-schedule-page-width)] !gap-[var(--vds-space-8)] !p-[var(--vds-space-5)] ${tab === 'runs' ? 'h-full' : '!min-h-full'}`}
       >
         <PageHeader
           title={t('title')}
@@ -282,23 +249,35 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
           actions={
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button icon={<Plus aria-hidden="true" />}>
+                <Button className="group" icon={<Plus aria-hidden="true" />}>
                   {t('create')}
-                  <ChevronDown aria-hidden="true" />
+                  <ChevronDown aria-hidden="true" className="group-aria-expanded:rotate-180" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem className="h-auto" onSelect={() => create()}>
-                  <Plus aria-hidden="true" />
-                  <span className="flex flex-col">
+              <DropdownMenuContent
+                align="end"
+                sideOffset="--vds-space-2"
+                className="!w-[var(--vds-schedule-create-menu-width)] max-w-[var(--vds-popover-available-width)] !min-w-0"
+              >
+                <DropdownMenuItem
+                  className="h-auto gap-[var(--vds-space-2)] px-[var(--vds-space-2)] py-[calc(var(--vds-space-3)/2)]"
+                  onSelect={() => create()}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="grid size-[var(--vds-space-8)] shrink-0 place-items-center rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-raised)]"
+                  >
+                    <PencilLine className="size-[var(--vds-icon-8)] !text-[var(--vds-icon-outline-default)]" />
+                  </span>
+                  <span className="flex min-w-0 flex-col text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-space-5)]">
                     <span>{t('manualCreate')}</span>
-                    <span className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
+                    <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
                       {t('manualCreateDescription')}
                     </span>
                   </span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  className="h-auto"
+                  className="h-auto gap-[var(--vds-space-2)] px-[var(--vds-space-2)] py-[calc(var(--vds-space-3)/2)]"
                   onSelect={() =>
                     act.startDraft({
                       projectId,
@@ -307,10 +286,18 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     })
                   }
                 >
-                  <MessageCircle aria-hidden="true" />
-                  <span className="flex flex-col">
+                  <span
+                    aria-hidden="true"
+                    className="grid size-[var(--vds-space-8)] shrink-0 place-items-center rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-raised)]"
+                  >
+                    <IconFont
+                      type="icon-shushen"
+                      className="text-[length:var(--vds-icon-8)] leading-none text-[var(--vds-icon-outline-default)]"
+                    />
+                  </span>
+                  <span className="flex min-w-0 flex-col text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-space-5)]">
                     <span>{t('throughChat')}</span>
-                    <span className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
+                    <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
                       {t('throughChatDescription')}
                     </span>
                   </span>
@@ -319,7 +306,15 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
             </DropdownMenu>
           }
         />
-        <PageBody className={tab === 'runs' ? '!flex flex-1 flex-col overflow-hidden' : undefined}>
+        <PageBody
+          className={
+            tab === 'runs'
+              ? '!flex flex-1 flex-col overflow-hidden'
+              : showTaskEmptyState
+                ? '!flex flex-1 flex-col'
+                : undefined
+          }
+        >
           <Suggestions
             project={project}
             excludedSessions={
@@ -357,14 +352,14 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     aria-label={t('filterTask')}
                     hideIndicator
                     variant="ghost"
-                    className={`${HISTORY_FILTER_TRIGGER} max-w-[var(--vds-schedule-task-filter-width)]`}
+                    className={`${HISTORY_FILTER_TRIGGER} max-w-[var(--vds-schedule-filter-trigger-width)]`}
                   >
-                    <span className="flex min-w-0 items-center gap-[calc(var(--vds-space-1)+var(--vds-space-half))] [&>*:last-child]:truncate">
+                    <span className="flex min-w-0 items-center text-[var(--vds-text-tertiary)] gap-[calc(var(--vds-space-1)+var(--vds-space-half))]">
                       <Filter aria-hidden="true" className="size-[var(--vds-icon-7)] shrink-0" />
-                      <SelectValue />
+                      <SelectValue className="min-w-0 truncate" />
                     </span>
                   </SelectTrigger>
-                  <SelectContent align="end">
+                  <SelectContent align="end" sizing="content" minWidth={0}>
                     <SelectItem value={ALL_FILTER}>{t('allTasks')}</SelectItem>
                     {taskOptions.map((task) => (
                       <SelectItem
@@ -372,8 +367,13 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                         value={task.id}
                         className="min-w-0 whitespace-nowrap"
                       >
-                        <Tooltip content={task.name} side="right">
-                          <span className="block truncate">{task.name}</span>
+                        <Tooltip
+                          content={task.name}
+                          portalled
+                          className="min-w-0"
+                          contentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+                        >
+                          <span className="block truncate">{taskFilterLabel(task.name)}</span>
                         </Tooltip>
                       </SelectItem>
                     ))}
@@ -389,7 +389,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     hideIndicator
                     variant="ghost"
                   >
-                    <span className="flex items-center gap-[calc(var(--vds-space-1)+var(--vds-space-half))]">
+                    <span className="flex items-center text-[var(--vds-text-tertiary)] gap-[calc(var(--vds-space-1)+var(--vds-space-half))]">
                       <Filter aria-hidden="true" className="size-[var(--vds-icon-7)] shrink-0" />
                       <SelectValue />
                     </span>
@@ -407,11 +407,16 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
             )}
           </div>
           {failed && (
-            <Alert tone="error" description={t('loadFailed')}>
-              <Button variant="secondary" onClick={() => void refresh()}>
-                {t('retry')}
-              </Button>
-            </Alert>
+            <Alert
+              tone="error"
+              layout="stacked"
+              description={t('loadFailed')}
+              action={
+                <Button size="sm" variant="outline" onClick={() => void refresh()}>
+                  {t('retry')}
+                </Button>
+              }
+            />
           )}
           {error && <Alert tone="error" description={t('actionFailed')} />}
           {!snapshot && !failed ? (
@@ -444,51 +449,19 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                             disabled={busy !== null}
                             onClick={() => openTask(task)}
                           >
-                            <strong className={`truncate ${CARD_TITLE}`}>{task.name}</strong>
+                            <strong className={`min-w-0 ${CARD_TITLE}`}>
+                              <EllipsisText tooltipPortalled>{task.name}</EllipsisText>
+                            </strong>
                           </Button>
                           <div className="flex shrink-0 items-center gap-[var(--vds-space-2)]">
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <IconButton
-                                  variant="ghostIcon"
-                                  size="mini"
-                                  label={t('actions')}
-                                  icon={<Ellipsis />}
-                                  disabled={busy !== null}
-                                />
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onSelect={() => showHistory(task)}>
-                                  <History aria-hidden="true" className={METADATA_ICON} />
-                                  {t('viewHistory')}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  disabled={busy !== null || running(task)}
-                                  onSelect={() =>
-                                    void mutate(task.id, () => runAndOpen(projectId, task))
-                                  }
-                                >
-                                  <Play aria-hidden="true" className={METADATA_ICON} />
-                                  {t('runNow')}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  disabled={busy !== null}
-                                  onSelect={() => edit(task)}
-                                >
-                                  <Pencil aria-hidden="true" className={METADATA_ICON} />
-                                  {t('edit')}
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                  destructive
-                                  disabled={busy !== null || running(task)}
-                                  onSelect={() => setDeleting(task)}
-                                >
-                                  <Trash2 aria-hidden="true" className={METADATA_ICON} />
-                                  {t('delete')}
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
+                            <ScheduleMenu
+                              busy={busy !== null}
+                              running={running(task)}
+                              onHistory={() => showHistory(task)}
+                              onRun={() => void mutate(task.id, () => runAndOpen(projectId, task))}
+                              onEdit={() => edit(task)}
+                              onDelete={() => setDeleting(task)}
+                            />
                             <Tooltip
                               content={t(task.enabled ? 'turnOffTask' : 'turnOnTask')}
                               side="top"
@@ -502,42 +475,63 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                                   busy !== null || (task.frequency === 'once' && task.next_at === 0)
                                 }
                                 onCheckedChange={(enabled) =>
-                                  void mutate(task.id, () =>
-                                    saveSchedule(projectId, task.id, task, task.revision, enabled)
+                                  void mutate(
+                                    task.id,
+                                    async () => {
+                                      const saved = await saveSchedule(
+                                        projectId,
+                                        task.id,
+                                        task,
+                                        task.revision,
+                                        enabled
+                                      )
+                                      if (mounted.current)
+                                        setSnapshot((current) =>
+                                          current
+                                            ? {
+                                                ...current,
+                                                tasks: current.tasks.map((entry) =>
+                                                  entry.id === saved.id &&
+                                                  entry.revision <= saved.revision
+                                                    ? saved
+                                                    : entry
+                                                ),
+                                              }
+                                            : current
+                                        )
+                                      window.dispatchEvent(new Event(SCHEDULE_CHANGED))
+                                    },
+                                    false
                                   )
                                 }
                               />
                             </Tooltip>
                           </div>
                         </div>
-                        <p
-                          className={`line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] break-words px-[var(--vds-space-4)] ${CARD_DESCRIPTION}`}
+                        <EllipsisText
+                          multiline
+                          tooltipPortalled
+                          wrapperClassName="!w-full px-[var(--vds-space-4)]"
+                          className={`line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] break-words ${CARD_DESCRIPTION}`}
                         >
                           {task.prompt}
-                        </p>
+                        </EllipsisText>
                         <div className="mx-[var(--vds-space-4)] mt-auto flex items-center justify-between gap-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-2)]">
                           <Tag
                             size="small"
                             tone="neutral"
                             className="min-w-0 !max-w-1/2 shrink-0 !border-transparent !bg-[var(--vds-bg-gray-default-transparent)]"
-                            title={cadence(task)}
                           >
                             <span className="flex min-w-0 items-center gap-[var(--vds-space-1)]">
                               <Timer
+                                strokeWidth={1.5}
                                 aria-hidden="true"
                                 className="size-[length:var(--vds-font-caption)] shrink-0"
                               />
-                              <span className="truncate">{cadence(task)}</span>
+                              <EllipsisText tooltipPortalled>{cadence(task)}</EllipsisText>
                             </span>
                           </Tag>
-                          <p
-                            className={`min-w-0 truncate text-right ${CARD_METADATA}`}
-                            title={
-                              task.enabled
-                                ? t('next', { time: date(task.next_at, task.timezone) })
-                                : undefined
-                            }
-                          >
+                          <EllipsisText tooltipPortalled className={`text-right ${CARD_METADATA}`}>
                             {task.enabled
                               ? t('next', { time: date(task.next_at, task.timezone) })
                               : t(
@@ -545,7 +539,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                                     ? 'ended'
                                     : 'paused'
                                 )}
-                          </p>
+                          </EllipsisText>
                         </div>
                       </div>
                     </Card>
@@ -553,9 +547,16 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                 </div>
               ) : (
                 <EmptyState
-                  icon={<AlarmClock />}
+                  className="flex-1"
+                  variant="compact"
+                  iconTone="subtle"
+                  icon={<Timer strokeWidth={1.5} />}
                   title={t(query ? 'noMatches' : 'empty')}
-                  description={t(query ? 'changeSearch' : 'emptyDescription')}
+                  description={
+                    <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
+                      {t(query ? 'changeSearch' : 'emptyDescription')}
+                    </span>
+                  }
                 />
               )}
             </>
@@ -564,106 +565,35 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
               padding="none"
               className="min-h-0 flex-1 overflow-hidden !rounded-[var(--vds-radius-6)] !bg-transparent !shadow-none"
             >
-              <div
-                className="h-full overflow-auto overscroll-contain"
-                role="region"
-                aria-label={t('history')}
-                tabIndex={0}
+              <ScrollArea
+                overlay
+                className="h-full"
+                viewportClassName="h-full overscroll-contain"
+                viewportProps={{ role: 'region', 'aria-label': t('history'), tabIndex: 0 }}
               >
                 {runs.length ? (
-                  <ul>
-                    {runs.map((run) => {
-                      const task = snapshot?.tasks.find((task) => task.id === run.task_id)
-                      const actions = runActions(run, Boolean(task))
-                      const status = runStatus(run)
-                      return (
-                        <li
-                          key={run.id}
-                          data-testid="schedule-run-row"
-                          tabIndex={run.session_id ? 0 : undefined}
-                          className={`flex min-h-[calc(var(--vds-space-6)+var(--vds-space-7))] items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] ${run.session_id ? 'cursor-pointer hover:bg-[var(--vds-other-overlay-1)] focus-visible:bg-[var(--vds-other-overlay-1)]' : ''}`}
-                          onClick={() => {
-                            if (run.session_id) openRun(run.session_id)
-                          }}
-                          onKeyDown={(event) => {
-                            if (
-                              event.target === event.currentTarget &&
-                              run.session_id &&
-                              (event.key === 'Enter' || event.key === ' ')
-                            ) {
-                              event.preventDefault()
-                              openRun(run.session_id)
-                            }
-                          }}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className={`flex items-center justify-center ${METADATA_ICON}`}
-                          >
-                            {status === 'completed' ? (
-                              <span className="size-[calc(var(--vds-space-1)+var(--vds-space-half))] rounded-full bg-[var(--vds-success-bg-default)]" />
-                            ) : status === 'running' ? (
-                              <LoaderCircle className={`size-full ${STATUS_COLOR.running}`} />
-                            ) : (
-                              <IconFont
-                                type={STATUS_ICON[status]}
-                                className={`!text-[length:var(--vds-icon-8)] ${STATUS_COLOR[status]}`}
-                              />
-                            )}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <span className="sr-only">{labels.statuses[status]}</span>
-                            <strong className={`block break-words ${CARD_TITLE}`}>
-                              {runTime(run.started_at)} {run.name}
-                            </strong>
-                          </div>
-                          {status === 'completed' && (
-                            <span className="min-w-0 shrink-0 text-right text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)] tabular-nums">
-                              {completedRunTime(run)} {completedRunDuration(run)}
-                            </span>
-                          )}
-                          {actions.map((action) => (
-                            <Button
-                              key={action}
-                              variant={action === 'stopRun' ? 'danger' : 'tertiary'}
-                              size="sm"
-                              icon={
-                                action === 'retryRun' ? (
-                                  <IconFont type="line-operation-refresh" aria-hidden="true" />
-                                ) : (
-                                  <CirclePause aria-hidden="true" />
-                                )
-                              }
-                              disabled={
-                                busy !== null ||
-                                (action === 'retryRun' && Boolean(task && running(task)))
-                              }
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                if (action === 'retryRun') {
-                                  if (task) void execute(task)
-                                } else if (action === 'stopRun') {
-                                  void mutate(run.id, async () => {
-                                    const result = await interruptSession(run.session_id!)
-                                    if (!result.ok) throw new Error(result.error)
-                                  })
-                                }
-                              }}
-                            >
-                              {t(action)}
-                            </Button>
-                          ))}
-                        </li>
-                      )
-                    })}
-                  </ul>
+                  <Records
+                    runs={runs}
+                    tasks={snapshot?.tasks ?? []}
+                    busy={busy !== null}
+                    isTaskRunning={running}
+                    onOpen={openRun}
+                    onRetry={(task) => void execute(task)}
+                    onStop={(run) => {
+                      if (!run.session_id) return
+                      setError(false)
+                      setStopping({ id: run.id, sessionId: run.session_id })
+                    }}
+                  />
                 ) : (
                   <EmptyState
+                    className="min-h-full !content-center"
+                    icon={<History />}
                     title={t(filteringRuns ? 'noMatchingRuns' : 'noRuns')}
                     description={filteringRuns ? t('changeFilters') : undefined}
                   />
                 )}
-              </div>
+              </ScrollArea>
             </Card>
           )}
         </PageBody>
@@ -692,15 +622,18 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
           if (!open && !pending.current) setDeleting(null)
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent tone="danger">
           <AlertDialogHeader>
             <AlertDialogTitle>{t('deleteTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{t('deleteDescription')}</AlertDialogDescription>
           </AlertDialogHeader>
           {error && <Alert tone="error" description={t('actionFailed')} />}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy !== null}>{t('cancel')}</AlertDialogCancel>
+            <AlertDialogCancel variant="ghost" disabled={busy !== null}>
+              {t('cancel')}
+            </AlertDialogCancel>
             <AlertDialogAction
+              variant="danger"
               disabled={busy !== null}
               onClick={async (event) => {
                 event.preventDefault()
@@ -712,6 +645,38 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
               }}
             >
               {t('delete')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog
+        open={Boolean(stopping)}
+        onOpenChange={(open) => {
+          if (!open && !pending.current) setStopping(null)
+        }}
+      >
+        <AlertDialogContent tone="danger">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('stopRunTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('stopRunDescription')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          {error && <Alert tone="error" description={t('actionFailed')} />}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy !== null}>{t('cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="danger"
+              disabled={busy !== null}
+              onClick={async (event) => {
+                event.preventDefault()
+                if (!stopping) return
+                const stopped = await mutate(stopping.id, async () => {
+                  const result = await interruptSession(stopping.sessionId)
+                  if (!result.ok) throw new Error(result.error)
+                })
+                if (stopped) setStopping(null)
+              }}
+            >
+              {t('stopRun')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

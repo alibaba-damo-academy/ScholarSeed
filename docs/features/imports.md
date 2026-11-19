@@ -1,7 +1,5 @@
-<a id="资源导入与任务中心"></a>
 # Resource Import and Task Center
 
-<a id="适用范围与职责"></a>
 ## Scope and Responsibilities
 
 Read this page when changing resource copy/link imports, background task progress, cancellation/retry, or the task center.
@@ -17,7 +15,6 @@ It carries forward valid responsibilities and decision rationale from the old re
 
 Runtime, Adapter, and Trace do not own product import jobs. Register new task types through Feature `taskSources` rather than adding business-type branches to Shell; the display protocol does not replace each domain's actual execution model.
 
-<a id="为什么是后台-job而不是弹窗-loading"></a>
 ## Why a Background Job Instead of Dialog Loading
 
 Resource import is a long-running operation with filesystem side effects. Waiting for the original request in a dialog confuses the interaction lifecycle with the task lifecycle; an in-memory task cannot independently retain cancellation, event cursors, or interruption facts. A persistent job lets the frontend observe again after switching pages or projects without requiring the Renderer to remain mounted.
@@ -26,7 +23,6 @@ The import ledger is user-level rather than project-level because it aggregates 
 See [persistence boundaries](../architecture/persistence.md) for the specific path and database ownership; do not maintain a separate path-derivation rule.
 This feature is not a persistent daemon. Continuing work after the App exits completely is not a promised capability.
 
-<a id="当前机制"></a>
 ## Current Mechanism
 
 - The creation entry returns 202 and a task projection. LINK still performs a synchronous link preflight during admission, so do not summarize this as “no filesystem access before returning” or infer from 202 alone that the event loop is unblocked.
@@ -36,7 +32,6 @@ This feature is not a persistent daemon. Continuing work after the App exits com
 - The Provider refreshes snapshots at startup, when opened, and when the window gains focus. Its fallback timer uses `needsRefresh()` to detect uninitialized sources or active watchers that are not connected. Reconnection convergence does not depend on a popover being open, so a background task does not stop updating when the user closes its display. The old “only while open” condition was superseded by a later decision to decouple terminal state.
 - Interruption convergence for an expired runtime lease distinguishes `partial/failed` according to completed items or successful sources and records a stable interruption error; partial success must not be rewritten as completion. Later implementation added a LINK/source-result-receipt recovery entry point, so do not generalize the old statement that “all recovery always fails and has no receipt” to every current recovery scenario.
 
-<a id="必须保留的目标约束与验证缺口"></a>
 ## Target Constraints and Verification Gaps to Preserve
 
 Progress must come from actual phases: scanning shows the discovered count, copy percentage comes from bytes, linking reflects authorized commit state, and version discovery and initialization have separate counts. Do not calculate a fabricated weighted percentage across phases. Copy completion, backend task terminal state, and the user seeing an updated resource tree are distinct facts and cannot substitute for one another.
@@ -48,7 +43,6 @@ An old requirement said that final completion should be published only after the
 
 The current task center is presented using a DOM Popover by [ActivityRail](../../apps/desktop/src/renderer/src/shell/ActivityRail.tsx). [View Task Center in notifications](../../apps/desktop/src/renderer/src/App.tsx) opens the same center through the same Context; it is not a second task Owner. The built-in browser [viewport](../../apps/desktop/src/renderer/src/features/browser/viewport.ts) may project `visible: false` because of an intersecting overlay. Do not claim that a native interactive task center has been delivered, or use increased CSS stacking order, hidden web content, or old import screenshots to prove that interaction over a live webpage works.
 
-<a id="重名确认与版本化覆盖"></a>
 ## Duplicate-Name Confirmation and Versioned Replacement
 
 The [recovered COPY requirements draft](imports/requirements.md) for requirements-owner review and repeatable verification separately records candidate requirements, applicable entry points, and pending decisions. It is not approved and does not replace the current boundaries or release baseline on this page.
@@ -65,7 +59,6 @@ Idempotent replay must not append duplicate versions. Recoverable single-file mu
 
 Within the same dialog, [ImportDialog](../../apps/desktop/src/renderer/src/features/resources/ImportDialog.tsx) switches between selection and conflict phases. The server projects replacement eligibility, and the UI prevents duplicate submissions while busy. Implementation does not equal current acceptance. When changing this flow, also verify zero writes on the initial conflict, rejection after target/source changes, replay, disabled replacement for directories, real read-back of old versions, and errors/disabled states within the modal. Gather evidence from the [import contract](../../apps/serve/tests/contract_resource_import.py) and real Desktop filesystem operations; fields or old screenshots are not a substitute.
 
-<a id="文献附件进入项目资源"></a>
 ## Importing Literature Attachments into Project Resources
 
 Attachment import is not a generic directory job and does not add a literature relationship to a project.
@@ -76,7 +69,6 @@ Preflight binds the source, target, and record options; submission requires a to
 Bytes are committed first, then PDF records are processed, and finally `finish_payload` runs. A later failure returns the paths already written; this does not provide cross-domain atomic rollback and must not trigger a blind second write. Replay, target changes, record conflicts, partial success, and restart recovery still need separate verification. The old copy-to-project route remains, so do not generalize the new form's two-phase contract to every old caller. When changing an entry point, check the real call chain and [API types](../../apps/desktop/src/renderer/src/features/literature/api.ts).
 Source and structural checks do not prove that directory selection on the actual machine, replacement-history read-back, or deletion isolation of a copy has passed.
 
-<a id="修改后的验证选择"></a>
 ## Verification After Changes
 
 - For backend changes, check the [import job contract](../../apps/serve/tests/contract_resource_import_jobs.py) and affected Content/version recovery contracts; first confirm the current test class and entry point.

@@ -126,7 +126,11 @@ import { useApp } from '../../store'
 import { PREPARATION_SUPERSEDED_ERROR } from '../../preparation'
 import { UpdateAction } from './UpdateAction'
 import { PreviewUpdates } from '../../features/updates/Preview'
-import { isPreviewUpdateChannel, updateCandidateKey } from '../../../../updates'
+import {
+  isPreviewUpdateChannel,
+  UNSUPPORTED_UPDATE_ARCH,
+  updateCandidateKey,
+} from '../../../../updates'
 import {
   FILE_VERSION_MAX_SIZE_MB,
   FILE_VERSION_MIN_SIZE_MB,
@@ -144,6 +148,7 @@ import {
   updateActionOf,
   updateFailureOf,
   updateFailureText,
+  updateRestartLabelKey,
   useUpdateState,
 } from '../../features/updates/state'
 import {
@@ -842,11 +847,15 @@ function AboutPage(): React.JSX.Element {
       {failure.rolledBack && (
         <span className={ABOUT_ROW_DESCRIPTION_CLASS_NAME}>{t('update.rolledBack')}</span>
       )}
-      {candidate && phase === 'failed' && (
-        <span className={ABOUT_ROW_DESCRIPTION_CLASS_NAME} data-testid="version-resumable">
-          {update?.resumable === false ? t('update.failedDiscarded') : t('update.failedRetained')}
-        </span>
-      )}
+      {candidate &&
+        phase === 'failed' &&
+        update?.resumable !== undefined &&
+        (failure.origin === 'download' ||
+          (failure.origin === 'preparation' && update.resumable)) && (
+          <span className={ABOUT_ROW_DESCRIPTION_CLASS_NAME} data-testid="version-resumable">
+            {update.resumable ? t('update.failedRetained') : t('update.failedDiscarded')}
+          </span>
+        )}
       {phase === 'ready' && (
         <span className={ABOUT_ROW_DESCRIPTION_CLASS_NAME}>{t('update.installRetryHint')}</span>
       )}
@@ -923,7 +932,9 @@ function AboutPage(): React.JSX.Element {
     case 'unsupported':
       versionSub = (
         <span className={ABOUT_ROW_DESCRIPTION_CLASS_NAME} data-testid="version-status">
-          {t('update.unsupported')}
+          {update?.reason === UNSUPPORTED_UPDATE_ARCH
+            ? t('update.unsupportedArchitecture')
+            : t('update.unsupported')}
         </span>
       )
       break
@@ -983,6 +994,15 @@ function AboutPage(): React.JSX.Element {
   } else if (phase === 'verifying' || phase === 'installing' || phase === 'restarting') {
     versionControl = <Spinner size="sm" />
   } else if (action !== 'none') {
+    let actionLabel: string = t('update.check')
+    let actionTestId = 'version-check'
+    if (action === 'install') {
+      actionLabel = t(updateRestartLabelKey(window.scholarseed?.platform, 'update.restartInstall'))
+      actionTestId = 'version-install'
+    } else if (action === 'download') {
+      actionLabel = failure ? t('update.retryDownload') : t('update.now')
+      actionTestId = 'version-download'
+    }
     versionControl = (
       <>
         {phase === 'up-to-date' && (
@@ -994,22 +1014,10 @@ function AboutPage(): React.JSX.Element {
           type="button"
           size="sm"
           variant={action === 'check' ? 'outline' : 'primary'}
-          data-testid={
-            action === 'install'
-              ? 'version-install'
-              : action === 'download'
-                ? 'version-download'
-                : 'version-check'
-          }
+          data-testid={actionTestId}
           state={update}
         >
-          {action === 'install'
-            ? t('update.restartInstall')
-            : action === 'download'
-              ? failure
-                ? t('update.retryDownload')
-                : t('update.now')
-              : t('update.check')}
+          {actionLabel}
         </UpdateAction>
       </>
     )
@@ -5214,6 +5222,7 @@ export function SettingsContent({
   const activePage = page === 'model-settings' ? 'models' : page
   return (
     <main
+      data-account-settings-page={activePage}
       className={cx(
         SETTINGS_MAIN_CLASS_NAME,
         '[&>[data-slot=page]]:!overflow-visible [&>[data-slot=page]>[data-slot=page-body]]:mr-[calc(-1*var(--settings-scroll-inset))] [&>[data-slot=page]>[data-slot=page-body]]:pr-[var(--settings-scroll-inset)]',

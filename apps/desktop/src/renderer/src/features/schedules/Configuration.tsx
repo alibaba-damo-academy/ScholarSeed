@@ -438,7 +438,7 @@ export function Configuration({
             )}
           </DropdownMenuContent>
         </DropdownMenu>
-        <div className="ml-auto min-w-0" inert={disabled}>
+        <div className="ml-auto min-w-0 font-[var(--vds-fw-regular)]" inert={disabled}>
           <ModelMenu
             independent
             modelKey={value.model_key}

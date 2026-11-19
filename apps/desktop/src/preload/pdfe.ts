@@ -1,26 +1,28 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { PDFE_CHANNEL, type PdfeNativeBridge, type PdfeScreenshot } from '../pdfe'
-import {
-  OFFICE_FONT_CATALOG_CHANNEL,
-  OFFICE_FONT_READ_CHANNEL,
-  OFFICE_FONT_CACHE_READ_CHANNEL,
-  OFFICE_FONT_CACHE_WRITE_CHANNEL,
-} from '../fonts'
 import { WINDOW_FULLSCREEN_CHANNEL } from '../window'
 
 if (process.isMainFrame) {
   const boot = ipcRenderer.sendSync(PDFE_CHANNEL.boot) as Pick<
     PdfeNativeBridge,
-    'kind' | 'platform' | 'systemVersion' | 'version' | 'fullscreen' | 'dock'
-  > & { iterationWritable?: boolean; restartAvailable?: boolean }
+    'kind' | 'platform' | 'systemVersion' | 'version' | 'fullscreen' | 'dock' | 'workbench'
+  > & { iterationWritable?: boolean; restartAvailable?: boolean; realFeedbackEnabled?: boolean }
   if (!boot || (boot.kind !== 'product' && boot.kind !== 'controls'))
     throw new Error('PDFE native bootstrap denied')
-  const { iterationWritable, restartAvailable, ...surface } = boot
+  const { iterationWritable, restartAvailable, realFeedbackEnabled, ...surface } = boot
   const bridge: PdfeNativeBridge = {
     ...surface,
     openScenario: (target) => ipcRenderer.invoke(PDFE_CHANNEL.open, target),
     reload: () => ipcRenderer.invoke(PDFE_CHANNEL.reload),
     hideControls: () => ipcRenderer.invoke(PDFE_CHANNEL.hide),
+    showControls: () => ipcRenderer.invoke(PDFE_CHANNEL.show),
+    setWorkbenchOverlay: (open) => ipcRenderer.invoke(PDFE_CHANNEL.overlay, open),
+    onWorkbenchChange: (callback) => {
+      const receive = (_event: unknown, state: PdfeNativeBridge['workbench']): void =>
+        callback(state)
+      ipcRenderer.on(PDFE_CHANNEL.layoutChanged, receive)
+      return () => ipcRenderer.removeListener(PDFE_CHANNEL.layoutChanged, receive)
+    },
     setDock: (mode) => ipcRenderer.invoke(PDFE_CHANNEL.dock, mode),
     resizeControls: (width) => ipcRenderer.invoke(PDFE_CHANNEL.resize, width),
     recordDiagnosticEnvironment: (generation, code) =>
@@ -36,8 +38,18 @@ if (process.isMainFrame) {
           readIterations: () => ipcRenderer.invoke(PDFE_CHANNEL.iterations),
         }
       : {
+          captureFeedbackScreenshot: () =>
+            ipcRenderer.invoke(PDFE_CHANNEL.captureFeedbackScreenshot),
+          copyComponent: (text) => ipcRenderer.invoke(PDFE_CHANNEL.copyComponent, text),
           copyScreenshot: (id, bytes) => ipcRenderer.invoke(PDFE_CHANNEL.copyScreenshot, id, bytes),
           closeScreenshot: (id) => ipcRenderer.invoke(PDFE_CHANNEL.closeScreenshot, id),
+          ...(realFeedbackEnabled
+            ? {
+                submitFeedback: (
+                  request: Parameters<NonNullable<PdfeNativeBridge['submitFeedback']>>[0]
+                ) => ipcRenderer.invoke(PDFE_CHANNEL.submitFeedback, request),
+              }
+            : {}),
           onScreenshotCaptured: (callback) => {
             const receive = (_event: unknown, capture: PdfeScreenshot): void => callback(capture)
             ipcRenderer.on(PDFE_CHANNEL.screenshotCaptured, receive)
@@ -62,16 +74,6 @@ if (process.isMainFrame) {
       ipcRenderer.on(WINDOW_FULLSCREEN_CHANNEL, receive)
       return () => ipcRenderer.removeListener(WINDOW_FULLSCREEN_CHANNEL, receive)
     },
-    requestOfficeFontAccess: async () => {
-      await ipcRenderer.invoke(OFFICE_FONT_CATALOG_CHANNEL)
-      return true
-    },
-    listOfficeFonts: () => ipcRenderer.invoke(OFFICE_FONT_CATALOG_CHANNEL),
-    readOfficeFont: (id) => ipcRenderer.invoke(OFFICE_FONT_READ_CHANNEL, id),
-    readOfficeFontCache: (fingerprint) =>
-      ipcRenderer.invoke(OFFICE_FONT_CACHE_READ_CHANNEL, fingerprint),
-    writeOfficeFontCache: (fingerprint, cache) =>
-      ipcRenderer.invoke(OFFICE_FONT_CACHE_WRITE_CHANNEL, fingerprint, cache),
   }
   contextBridge.exposeInMainWorld('pdfe', bridge)
 }

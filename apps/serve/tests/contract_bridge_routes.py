@@ -8,7 +8,7 @@ import unittest
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import httpx
 from fastapi import FastAPI
@@ -39,12 +39,16 @@ from service.bootstrap import create_app  # noqa: E402  # isolated home before p
 from service.chat.api.browsersearch import SEARCH_BROWSER_DENIED  # noqa: E402
 from service.chat.api.contracts import register_contract_routes  # noqa: E402
 from service.chat.api.plan import register_plan_routes  # noqa: E402
+from service.chat.api.workbench_tools import workbench_tool_router  # noqa: E402
 from service.chat.service.adapters import ProductFeatures  # noqa: E402  # isolated product home
 from service.platform.activity import Activities, ActivityDomain  # noqa: E402
 from service.platform.bridge import (  # noqa: E402
+    BRIDGE_CALLBACK_REQUEST_HEADER,
+    BRIDGE_CALLBACK_TURN_HEADER,
     BRIDGE_REQUESTS,
     CONTRACT_DESCRIBE_ROUTE,
     PLAN_ROUTE_PREFIX,
+    WORKBENCH_TOOL_ROUTE_PREFIX,
 )
 from service.platform.local import UNIX_SOCKET_FAMILY, WINDOWS_PLATFORM  # noqa: E402
 from service.platform.vocabulary import (  # noqa: E402 - requires SCHOLARSEED_HOME isolation
@@ -63,6 +67,78 @@ class BridgeRoutesContract(unittest.TestCase):
         self.activities = Activities()
         self.lease = self.activities.enter(ActivityDomain.TURN, root=True)
         self.addCleanup(self.lease.close)
+
+    def test_workbench_forwards_only_the_authenticated_turn_and_returns_the_host_receipt(self):
+        live = SimpleNamespace(
+            id="session",
+            bridge_token="private",
+            ledger=SimpleNamespace(active_turn_id="runtime-turn"),
+            active_product_turn_id="product-turn",
+            product_turn_generation=1,
+            attachment_generation=1,
+            interrupt_generation=0,
+            turn_activity=self.lease,
+        )
+        sessions = SimpleNamespace(bridge_caller=lambda scope: live if scope == live.id else None)
+        app = FastAPI()
+        with patch.dict(
+            os.environ,
+            {
+                "SCHOLARSEED_AGENT_WORKBENCH_PORT": "12345",
+                "SCHOLARSEED_AGENT_WORKBENCH_KEY": "a" * 64,
+            },
+        ):
+            app.include_router(workbench_tool_router(sessions, self.activities))
+        backend = AsyncMock()
+        backend.post.return_value = httpx.Response(
+            200,
+            json={
+                "status": "failed",
+                "error": "preference_save_failed",
+                "visible": True,
+            },
+        )
+        host = Mock()
+        host.__aenter__ = AsyncMock(return_value=backend)
+        host.__aexit__ = AsyncMock(return_value=False)
+        headers = {
+            BRIDGE_SESSION_HEADER: live.id,
+            BRIDGE_TOKEN_HEADER: live.bridge_token,
+            BRIDGE_CALLBACK_REQUEST_HEADER: "call-one",
+            BRIDGE_CALLBACK_TURN_HEADER: "runtime-turn",
+        }
+        path = WORKBENCH_TOOL_ROUTE_PREFIX + "invoke_tool"
+        payload = {"name": "set_file_autosave", "input": {"enabled": True}}
+        with (
+            TestClient(app) as client,
+            patch("service.chat.api.workbench_tools.httpx.AsyncClient", return_value=host),
+        ):
+            stale = client.post(
+                path, headers={**headers, BRIDGE_CALLBACK_TURN_HEADER: "stale"}, json=payload
+            )
+            self.assertEqual(stale.status_code, 403)
+            result = client.post(path, headers=headers, json=payload)
+        backend.post.assert_awaited_once_with(
+            "http://127.0.0.1:12345/agent/workbench",
+            headers={"x-scholarseed-agent-key": "a" * 64},
+            json={
+                "session_id": live.id,
+                "product_turn_id": "product-turn",
+                "request_id": "call-one",
+                "operation": "invoke_tool",
+                **payload,
+            },
+        )
+        self.assertEqual(
+            result.json(),
+            {
+                "ok": False,
+                "status": "failed",
+                "error": "preference_save_failed",
+                "visible": True,
+                "request_id": "call-one",
+            },
+        )
 
     @contextmanager
     def product_client(self, app):
@@ -121,6 +197,7 @@ class BridgeRoutesContract(unittest.TestCase):
             bridge_token="private",
             publication_turn_id="turn",
             bridge_activity=self.lease,
+            plans=SimpleNamespace(enabled=lambda: True),
         )
         sessions = SimpleNamespace(
             bridge_caller=lambda session_id: live if session_id == live.id else None
@@ -156,6 +233,7 @@ class BridgeRoutesContract(unittest.TestCase):
             bridge_token="private",
             publication_turn_id="turn",
             bridge_activity=self.lease,
+            plans=SimpleNamespace(enabled=lambda: True),
         )
         sessions = SimpleNamespace(
             bridge_caller=lambda session_id: live if session_id == live.id else None
@@ -186,6 +264,7 @@ class BridgeRoutesContract(unittest.TestCase):
             bridge_token="private",
             publication_turn_id="turn",
             bridge_activity=self.lease,
+            plans=SimpleNamespace(enabled=lambda: True),
         )
         sessions = SimpleNamespace(bridge_caller=Mock(side_effect=[live, live, None]))
         app = FastAPI()
@@ -208,6 +287,7 @@ class BridgeRoutesContract(unittest.TestCase):
             bridge_token="private",
             publication_turn_id="turn",
             bridge_activity=self.lease,
+            plans=SimpleNamespace(enabled=lambda: True),
         )
         app = FastAPI()
         register_contract_routes(

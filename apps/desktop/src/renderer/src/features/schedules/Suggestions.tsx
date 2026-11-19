@@ -16,6 +16,7 @@ import {
   Alert,
   Button,
   Card,
+  EllipsisText,
   IconButton,
   PageSection,
   Spinner,
@@ -199,7 +200,7 @@ export function Suggestions({
     <PageSection
       ref={section}
       aria-label={t('examplesTitle')}
-      className="shrink-0 !gap-[var(--vds-space-4)]"
+      className="shrink-0 !gap-[var(--vds-space-3)]"
     >
       {failed ? (
         <Alert
@@ -222,69 +223,13 @@ export function Suggestions({
         </div>
       ) : (
         <>
-          <div
-            className={
-              pageSize === 1
-                ? 'grid grid-cols-1 gap-[var(--vds-space-4)]'
-                : 'grid grid-cols-3 gap-[var(--vds-space-4)]'
-            }
-          >
-            {visible.items.map((card) => (
-              <Card
-                key={card.id}
-                className="group relative flex min-w-0 flex-col gap-[var(--vds-space-3)] !rounded-[var(--vds-radius-6)] !border-dashed !border-[var(--vds-border-default)] !bg-transparent !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !shadow-none hover:!bg-[var(--vds-other-overlay-1)] focus-within:!bg-[var(--vds-other-overlay-1)]"
-                data-testid="schedule-recommendation"
-                data-recommendation-id={card.id}
-              >
-                <div className="flex min-w-0 flex-col gap-[var(--vds-space-2)]">
-                  <div className="flex h-[var(--vds-space-6)] items-center justify-between">
-                    <card.Icon
-                      aria-hidden="true"
-                      className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-text-secondary)]"
-                    />
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      icon={<Plus aria-hidden="true" />}
-                      aria-label={`${tUi('create')} · ${card.name}`}
-                      className="!gap-[calc(var(--vds-space-1)+var(--vds-space-half))] !px-[var(--vds-space-3)] !text-[length:var(--vds-font-body-lv1)] after:absolute after:inset-0 after:cursor-pointer group-[:not(:hover):not(:focus-within)]:opacity-0"
-                      onClick={() => onChoose(card.draft)}
-                    >
-                      {tUi('create')}
-                    </Button>
-                  </div>
-                  <strong className="line-clamp-1 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
-                    {card.name}
-                  </strong>
-                  <span className="line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
-                    {card.description}
-                  </span>
-                </div>
-                <div className="mt-auto flex min-h-[var(--vds-lh-body-lv2)] items-center">
-                  <Tag
-                    tone="neutral"
-                    size="small"
-                    className="!border-transparent !bg-[var(--vds-bg-gray-default-transparent)]"
-                  >
-                    <span className="flex items-center gap-[var(--vds-space-1)]">
-                      <Timer
-                        aria-hidden="true"
-                        className="size-[length:var(--vds-font-caption)] shrink-0"
-                      />
-                      {scheduleCadence(card.draft, t)}
-                    </span>
-                  </Tag>
-                </div>
-              </Card>
-            ))}
-          </div>
-          <div className="-mt-[var(--vds-space-2)] flex items-center justify-between gap-[var(--vds-space-2)]">
+          <div className="flex items-center justify-between gap-[var(--vds-space-2)]">
             <Tooltip content={t('recommendations.refresh')} side="top">
               <Button
                 variant="ghost"
                 size="sm"
                 icon={<RefreshCw />}
-                className="!px-0 !text-[length:var(--vds-font-body-lv1)] !text-[var(--vds-text-secondary)]"
+                className="!gap-[calc(var(--vds-space-3)/2)] !px-0 !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !text-[var(--vds-text-secondary)]"
                 loading={refreshing}
                 disabled={refreshing}
                 onClick={refresh}
@@ -300,7 +245,9 @@ export function Suggestions({
                 size="xs"
                 variant="ghost"
                 label={t('recommendations.previous')}
-                icon={<ChevronLeft />}
+                icon={
+                  <ChevronLeft className="size-[var(--vds-icon-8)]! [stroke-width:var(--vds-schedule-recommendation-icon-stroke)]!" />
+                }
                 disabled={visible.index === 0}
                 onClick={() => setPage(visible.index - 1)}
               />
@@ -308,11 +255,85 @@ export function Suggestions({
                 size="xs"
                 variant="ghost"
                 label={t('recommendations.next')}
-                icon={<ChevronRight />}
+                icon={
+                  <ChevronRight className="size-[var(--vds-icon-8)]! [stroke-width:var(--vds-schedule-recommendation-icon-stroke)]!" />
+                }
                 disabled={visible.index === visible.total - 1}
                 onClick={() => setPage(visible.index + 1)}
               />
             </div>
+          </div>
+          <div
+            className={
+              pageSize === 1
+                ? 'grid grid-cols-1 gap-[var(--vds-space-4)]'
+                : 'grid grid-cols-3 gap-[var(--vds-space-4)]'
+            }
+          >
+            {visible.items.map((card) => (
+              <Card
+                key={card.id}
+                className="group relative flex cursor-pointer min-w-0 flex-col gap-[var(--vds-space-3)] !rounded-[var(--vds-radius-6)] !border-dashed !border-[var(--vds-border-default)] !bg-transparent !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !shadow-none hover:!bg-[var(--vds-other-overlay-1)] focus-within:!bg-[var(--vds-other-overlay-1)]"
+                data-testid="schedule-recommendation"
+                data-recommendation-id={card.id}
+                onClick={(event) => {
+                  if (event.target instanceof Element && !event.target.closest('button')) {
+                    onChoose(card.draft)
+                  }
+                }}
+              >
+                <div className="flex min-w-0 flex-col gap-[var(--vds-space-2)]">
+                  <div className="flex h-[var(--vds-space-6)] items-center justify-between">
+                    <card.Icon
+                      aria-hidden="true"
+                      className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-icon-outline-default)] [stroke-width:var(--vds-schedule-recommendation-icon-stroke)]!"
+                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      icon={
+                        <Plus
+                          aria-hidden="true"
+                          className="text-[var(--vds-icon-outline-default)]"
+                        />
+                      }
+                      aria-label={`${tUi('create')} · ${card.name}`}
+                      className="!gap-[calc(var(--vds-space-1)+var(--vds-space-half))] !px-[var(--vds-space-3)] !text-[length:var(--vds-font-body-lv1)] group-[:not(:hover):not(:focus-within)]:opacity-0"
+                      onClick={() => onChoose(card.draft)}
+                    >
+                      {tUi('create')}
+                    </Button>
+                  </div>
+                  <strong className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
+                    <EllipsisText tooltipPortalled>{card.name}</EllipsisText>
+                  </strong>
+                  <EllipsisText
+                    multiline
+                    tooltipPortalled
+                    wrapperClassName="!w-full"
+                    className="line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] break-words text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]"
+                  >
+                    {card.description}
+                  </EllipsisText>
+                </div>
+                <div className="mt-auto flex min-h-[var(--vds-lh-body-lv2)] items-center">
+                  <Tag
+                    tone="neutral"
+                    size="small"
+                    className="!border-transparent !bg-[var(--vds-bg-gray-default-transparent)] !font-[var(--vds-fw-regular)]"
+                  >
+                    <span className="flex items-center gap-[var(--vds-space-1)]">
+                      <Timer
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                        className="size-[length:var(--vds-font-caption)] shrink-0"
+                      />
+                      <EllipsisText tooltipPortalled>{scheduleCadence(card.draft, t)}</EllipsisText>
+                    </span>
+                  </Tag>
+                </div>
+              </Card>
+            ))}
           </div>
         </>
       )}

@@ -2,6 +2,7 @@ import React from 'react'
 import { ArrowLeft, Hammer, Plug } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { skillsWorkbenchTools } from './tools'
 import type { FeatureModule } from '../../contracts/features'
 import { Skills } from '../../components/business/Skills'
 import { Button, Page, PageBody, Tabs, TabsList, TabsTrigger } from '../../components/ui'
@@ -9,7 +10,7 @@ import { useApp } from '../../store'
 import { Connectors } from './Connectors'
 
 const NAVIGATION_TRIGGER_CLASS =
-  '!h-[var(--vds-control-height-md)] !gap-[var(--vds-navigation-button-gap)] !pl-[var(--vds-space-2)] !pr-[var(--vds-space-3)] !py-[calc(var(--vds-space-1)+var(--vds-space-half))] !rounded-[var(--vds-radius-4)] !text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-medium)] !leading-[var(--vds-lh-body-lv2)] data-[state=active]:!bg-[var(--vds-brand-light-bg-default)] data-[state=active]:!text-[var(--vds-brand-text-primary)] data-[state=active]:!shadow-none'
+  '!h-[var(--vds-control-height-md)] !gap-[calc(var(--vds-space-3)/2)] !pl-[var(--vds-space-2)] !pr-[var(--vds-space-3)] !py-[calc(var(--vds-space-3)/2)] !rounded-[var(--vds-radius-4)] [font-family:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !font-[var(--vds-fw-semibold)] !leading-[var(--vds-space-5)] data-[state=active]:!bg-[var(--vds-brand-light-bg-default)] data-[state=active]:!text-[var(--vds-brand-text-primary)] data-[state=active]:!shadow-none'
 
 function SkillCenter(): React.JSX.Element {
   const { t } = useTranslation('skills')
@@ -19,6 +20,10 @@ function SkillCenter(): React.JSX.Element {
     (project) => project.id === state.workbenchReturnProjectId
   )
   const [section, setSection] = React.useState('skills')
+  const target = state.skillCenterTarget
+  React.useLayoutEffect(() => {
+    if (target) setSection('skills')
+  }, [target])
   const navigation = (
     <Tabs value={section} onValueChange={(value) => setSection(String(value))}>
       <TabsList
@@ -39,7 +44,7 @@ function SkillCenter(): React.JSX.Element {
   return (
     <Page
       padding="none"
-      className={`h-full overflow-hidden py-[var(--vds-space-4)] ${section === 'skills' ? '[--vds-skills-page-inset:var(--vds-space-6)]' : 'px-[var(--vds-space-6)]'}`}
+      className={`h-full overflow-hidden [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] py-[var(--vds-space-4)] ${section === 'skills' ? '[--vds-catalog-inset:var(--vds-space-6)]' : 'px-[var(--vds-space-6)]'}`}
       data-testid="skill-center"
     >
       {returnProject && (
@@ -58,7 +63,11 @@ function SkillCenter(): React.JSX.Element {
       )}
       <PageBody className="min-h-0 flex-1 grid-rows-[minmax(0,1fr)]">
         {section === 'skills' ? (
-          <Skills navigation={navigation} />
+          <Skills
+            navigation={navigation}
+            target={target}
+            detailContentClassName="!left-[calc(50%+var(--vds-layout-rail-width)/2)] [--vds-skills-document-viewport-width:min(var(--vds-skills-document-width),calc(100vw-var(--vds-layout-rail-width)-var(--vds-space-8)))]"
+          />
         ) : (
           <Connectors navigation={navigation} />
         )}
@@ -70,6 +79,7 @@ function SkillCenter(): React.JSX.Element {
 export function skillsFeature(): FeatureModule {
   return {
     id: 'skills',
+    workbenchTools: skillsWorkbenchTools,
     activityItems: [
       {
         key: 'skills',

@@ -1,11 +1,21 @@
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
+from typing import cast
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from service.identity.utils import request_owner_id, request_user_id
-from service.scheduling.model import Schedule
+from service.chat.api.commands import SessionCommand, register_session_commands
+from service.chat.service.scheduling import ScheduledCreation
+from service.chat.service.sessions import SessionService
+from service.identity.utils import (
+    OWNERSHIP_AXIS_DEFAULT,
+    OWNERSHIP_AXIS_STATE,
+    request_owner_id,
+    request_user_id,
+)
+from service.platform.activity import Activities
+from service.scheduling.model import CreateSchedule, Schedule
 from service.scheduling.service import Scheduler
 from service.scheduling.store import ScheduleConflict, ScheduleStore
 
@@ -23,7 +33,7 @@ def mount_schedules(
     app: FastAPI,
     store: ScheduleStore,
     scheduler: Scheduler,
-    open_conversation: Callable[[str, str, str, str], Awaitable[str]],
+    open_conversation: Callable[[str, str, str, str], Awaitable[str | None]],
 ) -> None:
     previous = app.router.lifespan_context
 
@@ -117,3 +127,24 @@ def mount_schedules(
         run["actor"] = actor
         scheduler.launch(run)
         return {"ok": True, "run_id": run["run_id"]}
+
+
+def mount_schedule_bridge(
+    app: FastAPI, store: ScheduleStore, sessions: SessionService, activities: Activities
+) -> APIRouter:
+    creation = ScheduledCreation(
+        store, sessions, getattr(app.state, OWNERSHIP_AXIS_STATE, OWNERSHIP_AXIS_DEFAULT)
+    )
+    return register_session_commands(
+        app,
+        sessions,
+        {
+            ("schedule", "create"): SessionCommand(
+                lambda context, query: creation.create(
+                    context.session_id, context.project_id, cast(CreateSchedule, query)
+                ),
+                (ValueError,),
+            )
+        },
+        activities=activities,
+    )

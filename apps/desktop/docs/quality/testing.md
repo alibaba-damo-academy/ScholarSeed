@@ -25,6 +25,16 @@ See the [repository formatting guidelines](formatting.md) for source formatting 
 The scripts in `package.json`, test recipes in `scripts/ci/`, nearby `__tests__/`, source-adjacent tests, `e2e/`, and main's shoot/drive/workbench harness are the sources of truth for execution.
 Desktop defaults to the pnpm version declared by the repository and `pnpm-lock.yaml`; `package-lock.json` is used for the explicit npm compatibility path. Both are real installation inputs and must be maintained together when dependencies change.
 
+### Experimental WebMCP navigation
+
+When the renderer exposes WebMCP, the workbench registers `open_literature` for the literature view and `open_prompt_settings` for the AI prompts settings page. Both tools reuse the existing workbench navigation actions. Normal launches leave the experimental Chromium feature disabled. To exercise the experiment after preparing the normal Desktop runtime and building the app, run from `apps/desktop`:
+
+```sh
+node node_modules/@playwright/test/cli.js test e2e/webmcp.spec.ts --project=webmcp
+```
+
+The tests launch isolated Electron instances with `--enable-blink-features=WebMCP` and verify the visible destination. The AI prompts case alternates one WebMCP execution with three Playwright clicks from the same home state and attaches raw timings and screenshots. The scripted comparison measures the action paths and page assertions. A model-driven evaluation needs a separate agent run and per-call usage records.
+
 <a id="工程脚本接口"></a>
 ### Engineering Script Interfaces
 

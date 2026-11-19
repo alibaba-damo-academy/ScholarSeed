@@ -1,6 +1,13 @@
-/* Page composition defaults. Reading width is inferred; see docs/design/vibe-coding.md. */
+/* Page composition defaults; reader width follows the paper discovery design. */
 :root {
-  --vds-discovery-width: 1240px;
+  --vds-popover-arrow-size: 8px;
+  --vds-layout-catalog-content-width: 1000px;
+  --vds-discovery-search-height: 44px;
+  --vds-discovery-preferences-width: 260px;
+  --vds-discovery-card-height: 168px;
+  --vds-discovery-wide-card-min-width: 720px;
+  --vds-discovery-figure-width: 260px;
+  --vds-discovery-figure-ratio: 26%;
   --vds-discovery-ai-bg: #edf2ee;
   --vds-discovery-ai-ink: #3c6a51;
   --vds-discovery-robot-bg: #eef1f5;
@@ -28,13 +35,12 @@
   --vds-discovery-focus-shadow: inset var(--vds-focus-brand);
   --vds-discovery-tight-gap: 10px;
   --vds-discovery-soft-inset: 14px;
-  --vds-discovery-reader-width: 1300px;
-  --vds-discovery-page-x: 40px;
+  --vds-discovery-reader-width: 1000px;
   --vds-discovery-page-y: 34px;
   --vds-discovery-page-bottom: 90px;
   --vds-discovery-card-min: 318px;
   --vds-discovery-grid-gap: 18px;
-  --vds-discovery-title: 25px;
+  --vds-discovery-schedule-min-width: 128px;
   --vds-discovery-card-title: 16.5px;
   --vds-discovery-hero-title: 23px;
   --vds-discovery-hero-inset: 30px;
@@ -90,6 +96,8 @@
   --vds-access-footer-gap: 10px;
   --vds-authorization-list-max-height: 204px;
   --vds-preview-width: min(var(--vds-layout-reading-width), 90vw);
+  /* Component overview cards share one preview stage across all categories. */
+  --vds-component-preview-height: 192px;
   --vds-preview-content-max-height: 60dvh;
   --vds-selection-reveal-duration: 1600ms;
   --vds-selection-reveal-opacity: 0.32;
@@ -98,6 +106,7 @@
   --vds-attachment-card-height: 44px;
   --vds-attachment-card-padding: 6px;
   --vds-composer-attachment-gap: 10px;
+  --vds-message-revision-spacing: 10px;
   --vds-selection-preview-width: 300px;
   --vds-answer-annotation-editor-width: 388px;
   --vds-answer-annotation-editor-max-width: calc(100vw - var(--vds-space-8));
@@ -135,14 +144,14 @@
   --vds-workbench-light-text-muted: #7c7767;
   --vds-workbench-light-border: #ded8c9;
   --vds-workbench-light-divider: #e9e4d6;
-  --vds-skills-content-width: 1000px;
   --vds-skills-card-min-width: 320px;
   --vds-skills-card-max-width: 380px;
   --vds-skills-installed-card-max-width: 520px;
   --vds-skills-detail-width: 512px;
+  --vds-skills-document-width: 1000px;
   --vds-skills-upload-height: 178px;
   --vds-skills-upload-icon-size: 42px;
-  --vds-skills-detail-height: 560px;
+  --vds-skills-detail-height: 672px;
   --vds-skills-card-height: 132px;
   --vds-skills-empty-height: 224px;
   --vds-skills-search-width: 200px;
@@ -435,8 +444,10 @@
   --vds-composer-reference-picker-max-height: calc(min(420px, 70vh) - var(--vds-space-2));
   --vds-composer-selection-max-height: min(420px, 70vh);
   --vds-composer-selection-width: 268px;
+  --vds-composer-template-field-height: 26px;
   --vds-schedule-composer-min-height: 160px;
   --vds-composer-hint-padding-bottom: 10px;
+  --vds-composer-send-icon-stroke: 1.2;
   --vds-reference-picker-max-height: calc(min(420px, 70vh) - var(--vds-space-2));
   --vds-sidebar-project-list-max-height: 60vh;
   --vds-skills-detail-viewport-width: min(
@@ -444,6 +455,10 @@
     calc(100vw - var(--vds-space-8))
   );
   --vds-skills-detail-viewport-height: min(var(--vds-skills-detail-height), 90vh);
+  --vds-skills-document-viewport-width: min(
+    var(--vds-skills-document-width),
+    calc(100vw - var(--vds-space-8))
+  );
   --vds-skills-add-dialog-max-height: 90vh;
   --vds-skills-connector-detail-max-height: 90vh;
   --vds-auth-layout-width: 774px;
@@ -534,6 +549,10 @@
   --vds-assistant-source-list-width: 340px;
   --vds-assistant-source-title-line-height: 20px;
   --vds-artifact-card-height: 64px;
+  --vds-schedule-page-width: 1040px;
+  --vds-schedule-create-menu-width: 260px;
+  --vds-schedule-filter-trigger-width: 160px;
+  --vds-schedule-recommendation-icon-stroke: 1.2;
   --vds-artifact-card-min-width: calc((650px - var(--vds-space-2)) / 2);
   --vds-assistant-citation-line-height: 1.625;
   --vds-assistant-notes-max-height: min(600px, calc(100dvh - var(--vds-space-8)));

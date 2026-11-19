@@ -1,4 +1,7 @@
 import asyncio
+import json
+import shutil
+import subprocess
 import tempfile
 import unittest
 from contextlib import asynccontextmanager
@@ -7,12 +10,24 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
-from service.chat.service.scheduling import ScheduledConversations, ScheduledExecution
+from pydantic import ValidationError
+
+from service.chat.service.scheduling import (
+    ScheduledConversations,
+    ScheduledCreation,
+    ScheduledExecution,
+)
 from service.chat.service.sessions import SessionService
 from service.persistence.project import transaction
-from service.scheduling.model import RunState, Schedule
+from service.scheduling.model import (
+    CreateSchedule,
+    RunState,
+    Schedule,
+    ScheduleExecution,
+    validate_card,
+)
 from service.scheduling.service import Scheduler
-from service.scheduling.store import ScheduleConflict, ScheduleStore
+from service.scheduling.store import HISTORY_LIMIT, RUN_TABLE, ScheduleConflict, ScheduleStore
 
 
 class Content:
@@ -58,32 +73,32 @@ class ConversationContract(unittest.IsolatedAsyncioTestCase):
         sessions.open.assert_not_awaited()
         store.bind.assert_not_called()
 
-    async def test_concurrent_empty_opens_create_one_session_without_a_turn(self):
+    async def test_empty_or_unavailable_opens_never_create_a_session(self):
         store = Mock()
-        store.conversation.side_effect = [
-            {"runs": [], "initial_session_id": "old", "task": {"name": "Scheduled task"}},
-            {"runs": [], "initial_session_id": "empty"},
-        ]
-        store.content.project.return_value = SimpleNamespace(root="/project")
-        store.bind.return_value = "empty"
         sessions = SimpleNamespace(
-            open=AsyncMock(return_value=({"session_id": "empty"}, 200)),
+            open=AsyncMock(),
             rename=AsyncMock(),
-            status=Mock(
-                side_effect=[
-                    {"sessions": [{"session_id": "old", "archived": True}]},
-                    {"sessions": [{"session_id": "empty"}]},
-                ]
-            ),
+            status=Mock(return_value={"sessions": [{"session_id": "old", "archived": True}]}),
         )
         conversations = ScheduledConversations(store, sessions)
-        results = await asyncio.gather(
-            *[conversations.open("project", "task", "owner", "actor") for _ in range(2)]
-        )
-        self.assertEqual(results, ["empty", "empty"])
-        sessions.open.assert_awaited_once()
-        sessions.rename.assert_awaited_once()
-        store.bind.assert_called_once_with("project", "task", "owner", "empty", "old")
+        for runs in (
+            [],
+            [{"session_id": None}],
+            [{"session_id": "old"}],
+            [{"session_id": "deleted"}],
+        ):
+            store.conversation.return_value = {
+                "runs": runs,
+                "initial_session_id": "legacy",
+                "task": {"name": "Scheduled task"},
+            }
+            results = await asyncio.gather(
+                *[conversations.open("project", "task", "owner", "actor") for _ in range(2)]
+            )
+            self.assertEqual(results, [None, None])
+        sessions.open.assert_not_awaited()
+        sessions.rename.assert_not_awaited()
+        store.bind.assert_not_called()
 
 
 class SchedulingContract(unittest.TestCase):
@@ -99,6 +114,53 @@ class SchedulingContract(unittest.TestCase):
             timezone="Asia/Shanghai",
             weekdays=[0],
         )
+
+    def test_conversation_creation_is_saved_once_with_server_owned_execution(self):
+        live = SimpleNamespace(
+            project_id="project",
+            user_id="actor",
+            model_id="model",
+            reasoning_effort="high",
+            catalog=SimpleNamespace(get=lambda _: SimpleNamespace(principal_id="owner")),
+        )
+        sessions = SimpleNamespace(bridge_caller=lambda _: live)
+        self.store.content.project = lambda _: SimpleNamespace(available=True, archived_at=None)
+        create = ScheduledCreation(self.store, sessions, "principal")
+        request = CreateSchedule(request_id="weather", schedule=self.schedule)
+        first = create.create("session", "project", request)
+        second = create.create("session", "project", request)
+        self.assertEqual(first, second)
+        saved = self.store.list("project", "actor")
+        self.assertEqual(len(saved["tasks"]), 1)
+        self.assertEqual(saved["runs"], [])
+        self.assertEqual(saved["tasks"][0]["execution"]["model_key"], "model")
+        self.assertEqual(saved["tasks"][0]["execution"]["reasoning_effort"], "high")
+        self.assertEqual(first.task_id, saved["tasks"][0]["id"])
+        self.assertEqual(self.store.list("project", "other")["tasks"], [])
+        machine = ScheduledCreation(self.store, sessions, "machine")
+        local = machine.create(
+            "session", "project", request.model_copy(update={"request_id": "machine"})
+        )
+        self.assertEqual(self.store.list("project", "local")["tasks"][0]["id"], local.task_id)
+        self.assertEqual(len(self.store.list("project", "actor")["tasks"]), 1)
+        self.store.content.project = lambda _: SimpleNamespace(available=False, archived_at=None)
+        with self.assertRaises(ValueError):
+            create.create("session", "project", request)
+        self.store.content.project = lambda _: SimpleNamespace(available=True, archived_at=None)
+        live.project_id = "other"
+        with self.assertRaises(ValueError):
+            create.create("session", "project", request)
+
+    def test_conversation_creation_rejects_execution_override_and_invalid_schedule(self):
+        for schedule in (
+            {**self.schedule.model_dump(), "execution": {"model_key": "forged"}},
+            {**self.schedule.model_dump(), "time": "invalid"},
+        ):
+            with self.assertRaises(ValidationError):
+                CreateSchedule(request_id="create", schedule=schedule)
+        self.assertEqual(validate_card({"task_id": "saved"}), {"task_id": "saved"})
+        with self.assertRaises(ValidationError):
+            validate_card({"task_id": "saved", "name": "invented"})
 
     def test_recurrence_and_validation(self):
         after = datetime(2026, 11, 6, tzinfo=UTC).timestamp()
@@ -129,21 +191,24 @@ class SchedulingContract(unittest.TestCase):
         self.assertEqual(len(history["runs"]), 2)
         self.assertEqual(len(self.store.groups("project", "owner")), 1)
 
-    def test_empty_conversation_anchor_is_idempotent(self):
+    def test_saved_plan_and_legacy_anchor_do_not_create_execution_entries(self):
         self.store.save("project", "task", "owner", "actor", self.schedule, None, True)
         self.assertIsNone(self.store.conversation("project", "task", "owner")["session_id"])
-        self.assertEqual(self.store.bind("project", "task", "owner", "empty"), "empty")
-        self.assertEqual(self.store.bind("project", "task", "owner", "duplicate"), "empty")
-        self.assertEqual(self.store.groups("project", "owner")[0]["sessionIds"], ["empty"])
-        self.assertEqual(
-            self.store.bind("project", "task", "owner", "replacement", "empty"), "replacement"
-        )
-        self.assertEqual(
-            self.store.bind("project", "task", "owner", "stale", "empty"), "replacement"
-        )
-        self.assertEqual(
-            self.store.conversation("project", "task", "owner")["initial_session_id"], "replacement"
-        )
+        with transaction(self.store.database("project")) as connection:
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS scheduled_conversations (task_id TEXT PRIMARY KEY, owner TEXT, session_id TEXT)"
+            )
+            connection.execute(
+                "INSERT INTO scheduled_conversations VALUES ('task','owner','legacy')"
+            )
+        self.assertEqual(self.store.groups("project", "owner"), [])
+        self.assertIsNone(self.store.conversation("project", "task", "owner")["session_id"])
+        self.assertEqual(self.store.list("project", "owner")["runs"], [])
+        with transaction(self.store.database("project")) as connection:
+            self.assertEqual(
+                connection.execute("SELECT session_id FROM scheduled_conversations").fetchone()[0],
+                "legacy",
+            )
 
     def test_extended_frequencies(self):
         after = datetime(2026, 11, 6, 1, 10, tzinfo=UTC).timestamp()
@@ -318,6 +383,140 @@ class SchedulingContract(unittest.TestCase):
         self.store.recover("unused")
         self.assertFalse(Path(self.store.content.resolve("unused", "")).exists())
 
+    def test_execution_config_round_trips_and_requires_model(self):
+        with self.assertRaises(ValidationError):
+            ScheduleExecution.model_validate({"reasoning_effort": "high"})
+        schedule = self.schedule.model_copy(
+            update={
+                "execution": ScheduleExecution.model_validate(
+                    {
+                        "model_key": "saved-model",
+                        "reasoning_effort": "high",
+                        "references": [
+                            {
+                                "type": "file",
+                                "id": "/project/notes.md",
+                                "title": "notes.md",
+                                "path": "/project/notes.md",
+                                "mediaType": "text/markdown",
+                            }
+                        ],
+                        "contexts": [
+                            {
+                                "kind": "session",
+                                "source_id": "session-1",
+                                "label": "进展讨论",
+                                "origin": "explicit",
+                                "hintKey": "wholeSession",
+                            }
+                        ],
+                    }
+                )
+            }
+        )
+        saved = self.store.save("project", "one", "owner", "actor", schedule, None, True)
+        self.assertEqual(saved["execution"]["model_key"], "saved-model")
+        self.assertEqual(saved["execution"]["references"][0]["path"], "/project/notes.md")
+        self.assertEqual(saved["execution"]["contexts"][0]["source_id"], "session-1")
+        self.assertEqual(
+            saved, self.store.save("project", "one", "owner", "actor", schedule, None, True)
+        )
+        listed = self.store.list("project", "owner")["tasks"][0]
+        self.assertEqual(listed["execution"], saved["execution"])
+
+    def test_card_and_task_omit_empty_execution(self):
+        card = validate_card(
+            {
+                "name": "Check",
+                "prompt": "Reply once",
+                "time": "09:00",
+                "timezone": "Asia/Shanghai",
+            }
+        )
+        self.assertNotIn("execution", card)
+        saved = self.store.save("project", "one", "owner", "actor", self.schedule, None, True)
+        self.assertNotIn("execution", saved)
+        self.assertNotIn("execution", self.store.list("project", "owner")["tasks"][0])
+        with_execution = validate_card(
+            {
+                "name": "Check",
+                "prompt": "Reply once",
+                "time": "09:00",
+                "timezone": "Asia/Shanghai",
+                "execution": {"model_key": "saved-model"},
+            }
+        )
+        self.assertEqual(with_execution["execution"]["model_key"], "saved-model")
+
+    @unittest.skipUnless(shutil.which("node"), "requires the Desktop TypeScript runtime")
+    def test_card_normalization_satisfies_desktop_card_validation(self):
+        model_path = (
+            Path(__file__).resolve().parents[3]
+            / "apps/desktop/src/renderer/src/features/schedules/model.ts"
+        )
+        base = {
+            "name": "Check",
+            "prompt": "Reply once",
+            "time": "09:00",
+            "timezone": "Asia/Shanghai",
+        }
+        plain = validate_card(base)
+        configured = validate_card({**base, "execution": {"model_key": "saved-model"}})
+        legacy_null = {**plain, "execution": None}
+        script = """
+const [plain, configured, legacy] = process.argv.slice(1, 4).map(JSON.parse);
+const model = await import(process.argv[4]);
+for (const value of [plain, configured, legacy]) {
+  if (!model.scheduleValid(value)) throw new Error('card rejected: ' + JSON.stringify(value));
+  const payload = model.schedulePayload(value);
+  if (payload.execution !== undefined && payload.execution === null)
+    throw new Error('payload kept null execution');
+  if (Boolean(value.execution) !== Boolean(payload.execution))
+    throw new Error('payload dropped a saved execution');
+}
+console.log('CROSS_LAYER_OK');
+"""
+        result = subprocess.run(
+            [
+                shutil.which("node"),
+                "--experimental-transform-types",
+                "--input-type=module",
+                "-e",
+                script,
+                json.dumps(plain),
+                json.dumps(configured),
+                json.dumps(legacy_null),
+                model_path.as_uri(),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("CROSS_LAYER_OK", result.stdout)
+
+    def test_history_reads_are_bounded(self):
+        self.store.save("project", "one", "owner", "actor", self.schedule, None, True)
+        with transaction(self.store.database("project")) as connection:
+            for index in range(HISTORY_LIMIT + 5):
+                connection.execute(
+                    f"INSERT INTO {RUN_TABLE} VALUES (?,?,?,?,?,?,?,?,?)",
+                    (
+                        f"run-{index}",
+                        "one",
+                        "owner",
+                        "Research",
+                        float(index),
+                        float(index),
+                        RunState.COMPLETED,
+                        None,
+                        None,
+                    ),
+                )
+        runs = self.store.list("project", "owner")["runs"]
+        self.assertEqual(len(runs), HISTORY_LIMIT)
+        self.assertEqual(runs[0]["id"], f"run-{HISTORY_LIMIT + 4}")
+
     def test_recovery_is_once_per_project(self):
         scheduler = Scheduler(self.store, AsyncMock())
         scheduler.recover("project")
@@ -337,10 +536,16 @@ class ExecutionContract(unittest.IsolatedAsyncioTestCase):
         service._sessions = {
             "session": SimpleNamespace(interrupting=False, last_interrupt_succeeded=True)
         }
-        service._access.pending_turn_settlement.return_value = None
-        service._access.pending_hil.return_value = []
-        service._access.uncertainties.return_value = []
-        service._access.queued_messages.return_value = []
+        service._access.status_records.return_value = {
+            "session": SimpleNamespace(
+                record=SimpleNamespace(status="idle", last_product_seq=0, last_turn_id=None),
+                state=SimpleNamespace(pending=None),
+                hil=[],
+                uncertainties=[],
+                queue=[],
+                acknowledged_queue_ids=[],
+            )
+        }
         service._list_row.return_value = {"last_turn_status": None, "recovery_blocked": False}
         snapshot = SessionService.status(service, ["session"], Mock(), {})["sessions"][0]
         self.assertIs(snapshot["last_interrupt_succeeded"], True)
@@ -372,7 +577,11 @@ class ExecutionContract(unittest.IsolatedAsyncioTestCase):
             yield
 
         sessions.turn_admission = admission
-        turns = Mock(post=AsyncMock(return_value=({"ok": True, "turn_id": "turn"}, 202)))
+        turns = Mock(
+            post=AsyncMock(
+                return_value=({"ok": True, "turn_id": "turn", "status": "completed"}, 202)
+            )
+        )
         schedule = Schedule(
             name="Check", prompt="Reply once", time="09:00", timezone="Asia/Shanghai"
         )
@@ -384,44 +593,193 @@ class ExecutionContract(unittest.IsolatedAsyncioTestCase):
             "run_id": "run",
         }
         with patch("service.chat.service.scheduling.asyncio.sleep", new=AsyncMock()):
-            await ScheduledExecution(store, sessions, turns)(run)
+            await ScheduledExecution(store, sessions, turns, Mock())(run)
         self.assertEqual(admitted[0]["actor_id"], "actor")
         self.assertEqual(admitted[0]["model_id"], "configured")
         self.assertEqual(
             turns.post.call_args.args[1]["input"], [{"type": "text", "text": "Reply once"}]
         )
+        self.assertNotIn("assistant_context_revision", turns.post.call_args.args[1])
         self.assertTrue(turns.post.call_args.kwargs["prepared_activity"])
+        self.assertTrue(turns.post.call_args.args[1]["wait"])
+        sessions.status.assert_not_called()
         store.finish.assert_called_once_with("project", "run", RunState.COMPLETED, None)
-        for outcome, confirmed, expected in (
-            (None, True, RunState.INTERRUPTED),
-            (None, False, RunState.FAILED),
-            (None, None, RunState.FAILED),
-            ("interrupted", None, RunState.INTERRUPTED),
-            ("failed", True, RunState.FAILED),
-            ("completed", True, RunState.COMPLETED),
+        # Resource preparation can outlast the old polling window. Only this
+        # submitted turn's terminal result may finish the execution record.
+        started = asyncio.Event()
+        completed = asyncio.Event()
+
+        async def delayed_turn(*args, **kwargs):
+            started.set()
+            await completed.wait()
+            return {"status": "completed", "ok": True}, 202
+
+        store.finish.reset_mock()
+        turns.post.side_effect = delayed_turn
+        execution_task = asyncio.create_task(
+            ScheduledExecution(store, sessions, turns, Mock())(run)
+        )
+        await started.wait()
+        store.finish.assert_not_called()
+        sessions.status.assert_not_called()
+        completed.set()
+        await execution_task
+        store.finish.assert_called_once_with("project", "run", RunState.COMPLETED, None)
+        turns.post.side_effect = None
+        for outcome, expected in (
+            ("interrupted", RunState.INTERRUPTED),
+            ("failed", RunState.FAILED),
+            ("completed", RunState.COMPLETED),
         ):
-            with self.subTest(outcome=outcome, confirmed=confirmed):
+            with self.subTest(outcome=outcome):
                 store.finish.reset_mock()
-                sessions.status.side_effect = [
-                    {"sessions": [{"running": False, "interrupting": True}]},
-                    {
-                        "sessions": [
-                            {
-                                "running": False,
-                                "last_turn_status": outcome,
-                                "last_interrupt_succeeded": confirmed,
-                            }
-                        ]
-                    },
-                ]
+                turns.post.return_value = ({"status": outcome, "ok": outcome == "completed"}, 202)
                 with patch("service.chat.service.scheduling.asyncio.sleep", new=AsyncMock()):
-                    await ScheduledExecution(store, sessions, turns)(run)
+                    await ScheduledExecution(store, sessions, turns, Mock())(run)
                 store.finish.assert_called_once_with(
                     "project",
                     "run",
                     expected,
-                    None if expected == RunState.COMPLETED else "schedule_execution_failed",
+                    (
+                        None
+                        if expected == RunState.COMPLETED
+                        else (
+                            "schedule_interrupted"
+                            if expected == RunState.INTERRUPTED
+                            else "schedule_execution_failed"
+                        )
+                    ),
                 )
+
+    async def test_execution_applies_saved_model_references_and_context(self):
+        store = Mock()
+        store.content.project.return_value = SimpleNamespace(id="project", root="/project")
+        sessions = Mock()
+        sessions.open = AsyncMock(return_value=({"session_id": "session"}, 200))
+        sessions.rename = AsyncMock()
+        sessions.model.return_value = {"model_id": "saved-model"}
+        sessions.register_local_paths.return_value = [
+            {
+                "reference_id": "ref-1",
+                # 与真实 register_local_paths 一致返回规范路径；Windows 上会解析到当前盘符。
+                "path": str(Path("/project/notes.md").expanduser().resolve()),
+                "kind": "file",
+                "media_type": "text/markdown",
+            }
+        ]
+        sessions.status.return_value = {
+            "sessions": [{"running": False, "last_turn_status": "completed"}]
+        }
+        admitted = []
+
+        @asynccontextmanager
+        async def admission(session_id, principal, *, actor_id, model_id, service_instance_id):
+            admitted.append(model_id)
+            yield
+
+        sessions.turn_admission = admission
+        turns = Mock(post=AsyncMock(return_value=({"ok": True, "status": "completed"}, 202)))
+        assistant = Mock()
+        assistant.selection.return_value = SimpleNamespace(
+            revision=0, project_policy="explicit_only", search_scope="web"
+        )
+        assistant.replace_selection.return_value = SimpleNamespace(revision=3)
+        schedule = Schedule(
+            name="Check",
+            prompt="Reply once",
+            time="09:00",
+            timezone="Asia/Shanghai",
+            execution=ScheduleExecution.model_validate(
+                {
+                    "model_key": "saved-model",
+                    "reasoning_effort": "high",
+                    "references": [
+                        {
+                            "type": "skill",
+                            "id": "deep-research",
+                            "title": "deep-research",
+                            "path": "/skills/deep-research/SKILL.md",
+                        },
+                        {
+                            "type": "file",
+                            "id": "/project/notes.md",
+                            "title": "notes.md",
+                            "path": "/project/notes.md",
+                        },
+                    ],
+                    "contexts": [
+                        {"kind": "session", "source_id": "session-1", "label": "进展讨论"}
+                    ],
+                }
+            ),
+        )
+        run = {
+            "project_id": "project",
+            "owner": "owner",
+            "actor": "actor",
+            "schedule": schedule,
+            "run_id": "run",
+        }
+        with patch("service.chat.service.scheduling.asyncio.sleep", new=AsyncMock()):
+            await ScheduledExecution(store, sessions, turns, assistant)(run)
+        open_body = sessions.open.call_args.args[0]
+        self.assertEqual(open_body["model_id"], "saved-model")
+        self.assertEqual(open_body["reasoning_effort"], "high")
+        self.assertEqual(admitted, ["saved-model"])
+        sessions.register_local_paths.assert_called_once_with("session", ("/project/notes.md",))
+        body = turns.post.call_args.args[1]
+        self.assertEqual(
+            body["input"],
+            [
+                {"type": "text", "text": "Reply once"},
+                {
+                    "type": "skill",
+                    "name": "deep-research",
+                    "path": "/skills/deep-research/SKILL.md",
+                },
+                {
+                    "type": "file",
+                    "reference_id": "ref-1",
+                    "name": "notes.md",
+                    "media_type": "text/markdown",
+                },
+            ],
+        )
+        self.assertEqual(body["assistant_context_revision"], 3)
+        self.assertEqual(turns.post.call_args.kwargs["expected_model_id"], "saved-model")
+        replace = assistant.replace_selection.call_args.kwargs
+        self.assertEqual(replace["expected_revision"], 0)
+        self.assertEqual(replace["session_id"], "session")
+        self.assertEqual(len(replace["refs"]), 1)
+        self.assertEqual(replace["refs"][0].source_id, "session-1")
+        store.finish.assert_called_once_with("project", "run", RunState.COMPLETED, None)
+
+    async def test_execution_fails_instead_of_substituting_saved_model(self):
+        store = Mock()
+        store.content.project.return_value = SimpleNamespace(id="project", root="/project")
+        sessions = Mock()
+        sessions.open = AsyncMock(return_value=({"session_id": "session"}, 200))
+        sessions.rename = AsyncMock()
+        sessions.model.return_value = {"model_id": "fallback-model"}
+        turns = Mock(post=AsyncMock())
+        schedule = Schedule(
+            name="Check",
+            prompt="Reply once",
+            time="09:00",
+            timezone="Asia/Shanghai",
+            execution=ScheduleExecution(model_key="saved-model"),
+        )
+        run = {
+            "project_id": "project",
+            "owner": "owner",
+            "actor": "actor",
+            "schedule": schedule,
+            "run_id": "run",
+        }
+        with self.assertRaises(RuntimeError):
+            await ScheduledExecution(store, sessions, turns, Mock())(run)
+        turns.post.assert_not_awaited()
+        store.finish.assert_not_called()
 
     async def test_execution_failure_is_recorded_not_reported_as_success(self):
         store = Mock()

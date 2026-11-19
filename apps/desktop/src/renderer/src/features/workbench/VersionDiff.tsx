@@ -4,8 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Alert, EllipsisText, SegmentedControl, ToggleGroupItem } from '../../components/ui'
 import { fetchResourceVersionContent } from '../../contracts/resources'
 import { Diff } from './Diff'
-import { OfficeSnapshot } from './OfficeDocument'
-import type { OfficeViewBinding } from './office/runtime'
+import { OfficeSnapshot, type OfficeViewBinding } from './OfficeDocument'
 import { parseVersionDiffTab, viewerForPath, type VersionDiffReference } from './tabs'
 
 const HISTORICAL_VIEW_SUFFIX = 'historical'
@@ -53,7 +52,7 @@ function OfficeComparison({ comparison }: { comparison: LoadedComparison }): Rea
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="version-office-diff">
-      <header className="flex min-w-0 items-center justify-between gap-[var(--vds-space-3)] border-b border-[var(--vds-border-default)] bg-[var(--vds-bg-component)] px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)]">
+      <header className="flex min-w-0 items-center justify-between gap-[var(--vds-space-3)] border-b border-[var(--vds-border-default)] bg-[var(--vds-bg-component)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)]">
         <span className="min-w-0 truncate text-[var(--vds-text-secondary)]">
           {comparison.reference.path}
         </span>
@@ -113,12 +112,12 @@ export function VersionDiff({ tabId }: { tabId: string }): React.JSX.Element {
   const office = viewer === 'office' || viewer === 'spreadsheet'
   return (
     <div
-      className="flex h-full min-h-0 flex-col bg-[var(--vds-bg-app)]"
+      className="flex h-full min-h-0 flex-col bg-[var(--vds-bg-page)]"
       data-testid="version-diff-view"
     >
       {!office && (
         <header
-          className="grid grid-cols-2 border-b border-[var(--vds-border-default)] bg-[var(--vds-bg-component)] text-[length:var(--vds-font-body-lv2)]"
+          className="grid grid-cols-2 border-b border-[var(--vds-border-default)] bg-[var(--vds-bg-component)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] text-[length:var(--vds-font-body-lv2)]"
           // Geometry comes from Monaco, including its sash position and reserved gutter.
           style={
             splitPosition === null

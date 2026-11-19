@@ -22,8 +22,8 @@ import {
 } from '../../../../menu'
 import { AccountMenuPanel } from '../../components/business/AccountMenuPanel'
 import { accountMenuText } from '../../components/business/accountview'
-import { FindPanel } from './Find'
-import type { FindState } from '../../../../browser'
+import { FindPanel } from '../../components/primitive/FindPanel'
+import { PAGE_LIMIT, type FindState } from '../../../../browser'
 import { createLocalization } from '../../../../localization/engine'
 import english from '../../../../localization/locales/en/browser.json'
 import chinese from '../../../../localization/locales/zh/browser.json'
@@ -305,6 +305,8 @@ export function Menu({ bridge }: { bridge: MenuViewBridge }): React.JSX.Element 
       <FindPanel
         key={model.sessionId}
         anchor={model.anchor}
+        testId="browser-find"
+        maxLength={PAGE_LIMIT.text}
         input={input}
         text={text}
         labels={{
@@ -361,7 +363,7 @@ export function Menu({ bridge }: { bridge: MenuViewBridge }): React.JSX.Element 
                   title={undefined}
                   icon={<Icon />}
                   size="sm"
-                  variant="outline"
+                  variant="tertiary"
                   disabled={action.disabled}
                   onClick={(event) => {
                     event.preventDefault()

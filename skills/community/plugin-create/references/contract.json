@@ -968,6 +968,33 @@
   },
   "planning": {
     "operations": {
+      "enable": {
+        "additionalProperties": false,
+        "description": "Explicit opt-in; this does not authorize work or create a task tree.",
+        "properties": {
+          "purpose": {
+            "enum": [
+              "user_requested",
+              "workflow_required"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purpose",
+          "reason"
+        ],
+        "title": "PlanEnable",
+        "type": "object",
+        "x-bridge-guidance": "Enable a persistent product task tree only for an explicit user request or a workflow that requires that tracker. Ordinary product tools, multiple steps, long tasks and reading a Skill do not require it. This grants no execution permission. Continue through plan/get, structure and action in this turn; the dedicated product tool is selected at the next turn boundary."
+      },
       "get": {
         "additionalProperties": false,
         "properties": {},
@@ -1475,6 +1502,6 @@
   },
   "identity": {
     "version": "1.1.0",
-    "sha256": "dc727ef81de0c0f8758699565b2f646ed01b1daf97bf04514e4e51b61ce14bb5"
+    "sha256": "067fb3bf3784dd44633fc22aa2baefd601b5f2b6d9c8c98f13176920f84a122f"
   }
 }
