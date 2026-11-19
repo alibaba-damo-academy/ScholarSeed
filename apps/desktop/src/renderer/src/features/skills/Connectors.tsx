@@ -86,8 +86,7 @@ import {
   useToast,
 } from '../../components/ui'
 
-const CONTENT_CLASS =
-  'mx-auto w-full max-w-[var(--vds-skills-content-width)] [@media(width>1600px)]:max-w-none'
+const CONTENT_CLASS = 'catalog-content'
 const SEARCH_EMPTY_CLASS =
   'min-h-[var(--vds-skills-empty-height)] flex-1 w-full content-center [&_.vds-empty-state\\_\\_title]:text-[length:var(--vds-font-body-lv2)] [&_.vds-empty-state\\_\\_title]:text-[var(--vds-text-secondary)]'
 const GRID_CLASS =
