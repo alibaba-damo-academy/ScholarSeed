@@ -3934,6 +3934,22 @@ def test_permission_reconfiguration() -> None:
             "rejected reconfiguration preserves active denials",
             session._permission.deny_read_roots == (),
         )
+        scoped_read_change = await session.reconfigure(
+            RuntimeConfigurationIntent(
+                revision="permission:ask:read-scope",
+                permission=PermissionIntent(
+                    mode=RuntimePermissionMode.ASK,
+                    deny_read_roots=(ROOT / "private",),
+                    read_only_roots=(ROOT / "private" / "own",),
+                ),
+                required=True,
+            )
+        )
+        check(
+            "adapter cannot hot-widen a private readable scope",
+            scoped_read_change.state is CommandState.RESTART_REQUIRED
+            and session._permission.read_only_roots == (),
+        )
         auto_review = await session.reconfigure(
             RuntimeConfigurationIntent(
                 revision="permission:safe_auto",

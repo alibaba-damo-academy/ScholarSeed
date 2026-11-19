@@ -728,13 +728,14 @@ class LiveSession:
         if origin is not None and origin.payload.get(SESSION_FORK_COPIED_FIELD):
             source = Path(origin.payload[SESSION_FORK_COPIED_FIELD])
             roots = tuple(root for root in roots if not source.is_relative_to(root))
-        return session_permission(
+        permission = session_permission(
             mode,
             revision=f"permission:{mode.value}",
             writable_roots=roots,
             local_socket=self.local_socket,
             network_domains=self.network_domains,
         )
+        return self.cli_context.restrict(permission) if self.cli_context is not None else permission
 
     def retarget_environment(self, process_environment: Mapping[str, str]) -> None:
         """换掉本会话进程要带的 env（key 被轮换后）。
@@ -1094,23 +1095,38 @@ class LiveSession:
         # 模型调用要记到它头上，而不是记到之前那一轮。
         previous_product_turn_id = self.active_product_turn_id
         self.active_product_turn_id = turn_input.client_user_message_id
-        receipt = await session.steer(
-            SteerRequest(
-                command_id=turn_input.client_user_message_id,
-                items=tuple(
-                    {
-                        "kind": item.kind.value,
-                        "text": item.text,
-                        "path": str(item.path) if item.path is not None else "",
-                        "name": item.name,
-                    }
-                    for item in turn_input.items
-                ),
-                expected_turn_id=expected_turn_id,
+        grant = self.cli_context
+        if grant is not None:
+            try:
+                grant.rebind_product_turn(self, previous_product_turn_id, expected_turn_id)
+            except ValueError:
+                self.active_product_turn_id = previous_product_turn_id
+                raise
+        try:
+            receipt = await session.steer(
+                SteerRequest(
+                    command_id=turn_input.client_user_message_id,
+                    items=tuple(
+                        {
+                            "kind": item.kind.value,
+                            "text": item.text,
+                            "path": str(item.path) if item.path is not None else "",
+                            "name": item.name,
+                        }
+                        for item in turn_input.items
+                    ),
+                    expected_turn_id=expected_turn_id,
+                )
             )
-        )
+        except BaseException:
+            # Unknown steer outcome cannot retain a bearer grant for either input.
+            if grant is not None:
+                grant.close()
+            raise
         if receipt.state is not CommandState.ACCEPTED:
             self.active_product_turn_id = previous_product_turn_id
+            if grant is not None:
+                grant.rebind_product_turn(self, turn_input.client_user_message_id, expected_turn_id)
             raise RuntimeCommandError(receipt)
         return receipt.correlation_id or expected_turn_id
 

@@ -51,6 +51,7 @@ from service.paths import ONE_SHOT_WORKSPACE_DIRNAME
 from service.platform import access, windows
 from service.platform.activity import Activities, ActivityDomain, MaintenanceActive
 from service.platform.bridge import ArtifactPublishFailure
+from service.platform.grants import read_context
 from service.platform.inference import ReasoningPolicy
 from service.platform.storage import DIRECTORY_ACL_READ_ACCESS, DirectoryHandle, open_directory
 from service.platform.vocabulary import (
@@ -116,6 +117,8 @@ class FakeSkillResolver:
 
 
 class FakeRuntime:
+    local_bridge_socket: Path | None = None
+
     def __init__(self) -> None:
         self.service: InvocationService | None = None
         self.calls: list[dict[str, Any]] = []
@@ -123,6 +126,7 @@ class FakeRuntime:
 
     async def invoke_once(self, **kwargs) -> OneShotRuntimeResult:
         self.calls.append(kwargs)
+        self.context_socket = read_context(kwargs["cli_context"].path)["socket"]
         invocation_id = str(kwargs["invocation_id"])
         observer = kwargs["observer"]
 
@@ -376,6 +380,7 @@ class InvocationContract(unittest.TestCase):
 
     def test_parent_permission_is_inherited_without_network_or_approval_expansion(self) -> None:
         async def scenario() -> None:
+            self.runtime.local_bridge_socket = self.root / "bridge.sock"
             permission = PermissionIntent(
                 mode=RuntimePermissionMode.ASK,
                 network_domains=("example.com",),
@@ -396,6 +401,7 @@ class InvocationContract(unittest.TestCase):
             self.assertEqual(call["permission"], permission)
             self.assertEqual(call["permission_mode"], RuntimePermissionMode.ASK)
             self.assertFalse(call["network_access"])
+            self.assertEqual(self.runtime.context_socket, str(permission.local_sockets[0]))
 
         asyncio.run(scenario())
 

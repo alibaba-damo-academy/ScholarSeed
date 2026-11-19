@@ -170,6 +170,7 @@ class _Live:
         self.suspensions = 0
         self.writable_roots: tuple[Path, ...] = ()
         self.local_socket = None
+        self.cli_context = None
         self.network_domains = ()
         self.lifecycle_lock = asyncio.Lock()
 

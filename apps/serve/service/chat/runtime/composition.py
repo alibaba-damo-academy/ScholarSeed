@@ -635,6 +635,10 @@ class LiveSessionService:
 
         self._local_socket = path
 
+    @property
+    def local_bridge_socket(self) -> Path | None:
+        return self._local_socket
+
     def permission_intent(
         self,
         mode: RuntimePermissionMode,
@@ -1336,14 +1340,6 @@ class LiveSessionService:
         on_wait: ResourceWaitObserver | None = None,
     ) -> None:
         self._execution_scope(live.user_id)
-        if (
-            purpose is ResourcePurpose.TURN
-            and request_id
-            and (live.cli_context is None or live.cli_context.key != request_id)
-        ):
-            if live.runtime_session is not None:
-                await self.wait_until_suspended(live, deadline=deadline)
-            live.prepare_cli_context(request_id)
         binding = self._catalog.runtime_binding(live.id)
         plan_profile_changed = (
             purpose is ResourcePurpose.TURN
@@ -2007,7 +2003,16 @@ class LiveSessionService:
                 ),
             )
             provider = self._gateway.provider(live.runtime_id)
-        return ActivationPlan(provider, request, revision, model.model_run, replaces, proof, manual)
+        return ActivationPlan(
+            provider,
+            request,
+            revision,
+            model.model_run,
+            replaces,
+            proof,
+            manual,
+            cli_context=live.cli_context,
+        )
 
     async def _attach_runtime(
         self, live: LiveSession, plan: ActivationPlan, reservation_id: str
@@ -2020,6 +2025,10 @@ class LiveSessionService:
     async def _attach_runtime_owned(
         self, live: LiveSession, plan: ActivationPlan, reservation_id: str
     ) -> None:
+        if live.cli_context is not plan.cli_context or (
+            plan.cli_context is not None and plan.cli_context.revoked
+        ):
+            raise SessionActivationError(SESSION_OPEN_UNKNOWN)
         request = replace(plan.request, reservation_id=reservation_id)
         attempt_id = ""
         replacement_claimed = False
@@ -2417,12 +2426,24 @@ class LiveSessionService:
                     credential_port=credential_port,
                     launch_secrets=launch_secrets,
                     secret_port=secret_port,
-                    permission=permission
-                    or PermissionIntent(
-                        mode=permission_mode,
-                        revision=f"permission:{permission_mode.value}",
-                        writable_roots=writable_roots,
-                        network_access=network_access,
+                    permission=(
+                        cli_context.restrict(
+                            permission
+                            or replace(
+                                self.permission_intent(
+                                    permission_mode, writable_roots=writable_roots
+                                ),
+                                network_access=network_access,
+                            )
+                        )
+                        if cli_context and not generation_only
+                        else permission
+                        or PermissionIntent(
+                            mode=permission_mode,
+                            revision=f"permission:{permission_mode.value}",
+                            writable_roots=writable_roots,
+                            network_access=network_access,
+                        )
                     ),
                     base_instructions=base_instructions,
                     developer_instructions=developer_instructions,
