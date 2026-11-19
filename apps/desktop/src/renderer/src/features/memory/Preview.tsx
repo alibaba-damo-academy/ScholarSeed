@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import {
+  Alert,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -21,13 +22,15 @@ export function MemoryPreview({
   nested?: boolean
 }): React.JSX.Element {
   const { t } = useTranslation('memory')
-  const text = file
-    ? MEMORY_DIMENSIONS.flatMap((dimension) => {
-        const entries = file.entries.filter((entry) => entry.dimension === dimension)
-        if (!entries.length) return []
-        return [`## ${t(dimension)}`, ...entries.map((entry) => `- ${entry.content}`)]
-      }).join('\n\n')
-    : ''
+  const text =
+    file?.text ??
+    (file
+      ? MEMORY_DIMENSIONS.flatMap((dimension) => {
+          const entries = file.entries.filter((entry) => entry.dimension === dimension)
+          if (!entries.length) return []
+          return [`## ${t(dimension)}`, ...entries.map((entry) => `- ${entry.content}`)]
+        }).join('\n\n')
+      : '')
   return (
     <Dialog
       open={Boolean(file)}
@@ -51,10 +54,14 @@ export function MemoryPreview({
             className="min-h-0 max-h-[var(--vds-dialog-list-max-height)] overflow-y-auto"
             data-testid="memory-document-content"
           >
-            <Markdown
-              text={text}
-              className="![font-family:var(--vds-font-main)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-regular)] [&_.md-h]:!text-[length:var(--vds-font-subhead)] [&_.md-h]:!leading-[var(--vds-lh-subhead)] [&_.md-h]:!font-[var(--vds-fw-medium)] [&_strong]:!font-[var(--vds-fw-medium)]"
-            />
+            {file?.status === 'unreadable' ? (
+              <Alert tone="warning" title={t('fileUnreadable')} />
+            ) : (
+              <Markdown
+                text={text}
+                className="![font-family:var(--vds-font-main)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-regular)] [&_.md-h]:!text-[length:var(--vds-font-subhead)] [&_.md-h]:!leading-[var(--vds-lh-subhead)] [&_.md-h]:!font-[var(--vds-fw-medium)] [&_strong]:!font-[var(--vds-fw-medium)]"
+              />
+            )}
           </div>
         </DialogContent>
       </DialogPortal>

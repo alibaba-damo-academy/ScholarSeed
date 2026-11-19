@@ -16,7 +16,7 @@ const modules: Record<string, string> = {
     const state = {projects: [{id: 'project', path: '/project'}]}
     export const activeThread = () => ({sessionId: window.probe.session, projectPath: '/project'})
     export const selectedProject = () => state.projects[0]
-    export const useApp = () => ({state, act: {}})
+    export const useApp = () => ({state, act: {openSession: id => window.probe.opened = id}})
   `,
   './api': `
     export const cachedSchedules = () => ({tasks: [], runs: []})
@@ -48,6 +48,7 @@ const modules: Record<string, string> = {
       })
     }
     export const deleteSchedule = async () => ({})
+    export const stopScheduleSession = async () => {}
   `,
   './Creation': `export const useScheduleCreation = () => ({showHistory: () => {}}); export const useScheduleExecution = () => async () => {}`,
   './Editor': `export const Editor = () => null`,
@@ -55,7 +56,7 @@ const modules: Record<string, string> = {
   './Batches': `export const Batches = () => null`,
   './Records': `export const Records = () => null`,
   './Suggestions': `export const Suggestions = () => null`,
-  '../../api': `export const interruptSession = async () => ({ok: true})`,
+  '../../api': `export const interruptSession = async () => ({ok: true}); export const deleteSession = async () => ({ok: true}); export const setSessionArchived = async () => ({ok: true})`,
   '../../components/business/SessionArtifacts': `export const OVERVIEW_CARD_CLASS = ''; export const OverviewSection = ({children}) => <section>{children}</section>`,
 }
 const names = Object.keys(modules)
@@ -69,6 +70,7 @@ const plugin: Plugin = {
       (source === 'react-i18next' ||
         importer?.endsWith('/schedules/Conversation.tsx') ||
         importer?.endsWith('/schedules/Page.tsx') ||
+        importer?.endsWith('/schedules/Batches.tsx') ||
         importer?.endsWith('/schedules/Proposal.tsx'))
     )
       return PREFIX + names.indexOf(source) + '.tsx'
@@ -84,6 +86,7 @@ const plugin: Plugin = {
       import {ScheduleOverview, ScheduleOverviewAnchor} from '/features/schedules/Conversation.tsx'
       import {SchedulesPage} from '/features/schedules/Page.tsx'
       import {Proposal} from '/features/schedules/Proposal.tsx'
+      import {Batches} from '/features/schedules/Batches.tsx'
       import {ToastProvider} from '/components/ui'
       import {SCHEDULE_CHANGED} from '/features/schedules/model.ts'
       const task = {name: 'Task A', prompt: 'Weather', frequency: 'daily', time: '11:20',
@@ -91,7 +94,8 @@ const plugin: Plugin = {
         next_at: 1800000000, created_at: 1700000000}
       const root = createRoot(document.getElementById('root'))
       const Shared = () => { const [open, setOpen] = React.useState(false); return <><ScheduleOverviewAnchor requestOverviewOpen={() => setOpen(true)}/>{open && <ScheduleOverview/>}</> }
-      const render = () => root.render(location.search.includes('receipt') ? <ToastProvider><Proposal cardId='new' content={{task_id: 'a'}}/></ToastProvider> : location.search.includes('draft') ? <ToastProvider><Proposal cardId='old' content={task}/></ToastProvider> : location.search.includes('shared') ? <Shared/> : location.search.includes('page') ? <ToastProvider><SchedulesPage/></ToastProvider> : <ScheduleOverview/>)
+      const runs = Array.from({length: 7}, (_, index) => ({id: 'run-' + index, task_id: 'a', session_id: 'session-' + index, name: 'Task A', title: 'Result title ' + index, status: index === 1 ? 'interrupted' : 'completed', started_at: Date.now() / 1000 - index * 86400, finished_at: Date.now() / 1000, error: null}))
+      const render = () => root.render(location.search.includes('batches') ? <Batches projectId='project' runs={runs} sessionId='session-0'/> : location.search.includes('receipt') ? <ToastProvider><Proposal cardId='new' content={{task_id: 'a'}}/></ToastProvider> : location.search.includes('draft') ? <ToastProvider><Proposal cardId='old' content={task}/></ToastProvider> : location.search.includes('shared') ? <Shared/> : location.search.includes('page') ? <ToastProvider><SchedulesPage/></ToastProvider> : <ScheduleOverview/>)
       window.probe = {session: 'a', tasks: {a: {...task, id: 'a'}, b: {...task, id: 'b', name: 'Task B'}},
         reads: [], attempts: [], listReads: 0, groupReads: 0, conversationReads: 0, holdReads: false, save: null,
         control(action) {
@@ -160,13 +164,43 @@ async function withOverview(
   try {
     const page = await browser.newPage()
     await page.goto(`${server.resolvedUrls!.local[0]}__schedule?view=${view}`)
-    if (!['receipt', 'draft'].includes(view)) await expect(page.getByRole('switch')).toBeVisible()
+    if (!['receipt', 'draft', 'batches'].includes(view))
+      await expect(page.getByRole('switch')).toBeVisible()
     await check(page)
   } finally {
     await browser.close()
     await server.close()
   }
 }
+
+test('overview records separate execution time from titles and keep navigation and expansion', async () => {
+  await withOverview(async (page) => {
+    const rows = page.getByTestId('schedule-overview-run')
+    await expect(rows).toHaveCount(5)
+    await expect(rows.first().getByTestId('schedule-overview-run-time')).not.toContainText(
+      'Result title'
+    )
+    await expect(rows.first().getByTestId('schedule-overview-run-description')).toHaveText(
+      'Result title 0'
+    )
+    await expect(rows.nth(1).getByTestId('schedule-overview-run-description')).toHaveText(
+      'overviewDescriptions.interrupted'
+    )
+    await expect(page.getByRole('button', { name: 'history', exact: true })).toHaveCount(0)
+    await rows
+      .first()
+      .getByRole('button', { name: /Result title 0/ })
+      .click()
+    assert.equal(
+      await page.evaluate(() => (window as unknown as { probe: { opened: string } }).probe.opened),
+      'session-0'
+    )
+    await page.getByRole('button', { name: 'showMoreHistory', exact: true }).click()
+    await expect(rows).toHaveCount(7)
+    await page.getByRole('button', { name: 'showLessHistory', exact: true }).click()
+    await expect(rows).toHaveCount(5)
+  }, 'batches')
+})
 
 test('list switches use the save response without waiting for another full list read', async () => {
   await withOverview(async (page) => {

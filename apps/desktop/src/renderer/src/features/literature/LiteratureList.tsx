@@ -436,7 +436,7 @@ function Row({
                   })}
                   className={MORE_CHIP_CLASS}
                   size="sm"
-                  tone="neutral"
+                  tone="brand"
                 >
                   +{item.projects.length - 1}
                 </Badge>
@@ -482,7 +482,7 @@ function Row({
   return (
     <LiteratureRowMenu actions={menu} item={item} projectId={projectId}>
       <div
-        className={`${ROW_CLASS} group/literature font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] [&_.vds-badge]:!text-[var(--vds-text-tertiary)] [&_.vds-badge]:!font-[var(--vds-fw-regular)] [&_.vds-tag]:!font-[var(--vds-fw-regular)] [&_.vds-tag>span]:!text-[var(--vds-text-tertiary)]${checked ? ' is-selected' : ''}${focused ? ' is-focused' : ''}`}
+        className={`${ROW_CLASS} group/literature font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] [&_.vds-tag]:!font-[var(--vds-fw-regular)] [&_.vds-tag>span]:!text-[var(--vds-text-tertiary)]${checked ? ' is-selected' : ''}${focused ? ' is-focused' : ''}`}
         style={{ gridTemplateColumns: grid }}
         data-index={entryIndex}
         ref={rowRef}
@@ -2476,6 +2476,7 @@ export function LiteratureList({
           }}
         >
           <LiteratureDetail
+            noteProjectId={scopeProjectId}
             id={focusedId ?? retainedFocus.current.id}
             attachmentId={focusedId ? focusedAttachmentId : retainedFocus.current.attachmentId}
             intent={readingRequest?.id === focusedId ? readingRequest : detailIntent}

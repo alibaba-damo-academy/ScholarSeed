@@ -454,7 +454,8 @@ export class DocumentWorkspace {
   constructor(
     private readonly loader: DocumentLoader,
     private readonly editorDelegate?: DocumentWorkspaceEditorDelegate,
-    private readonly idNamespace = ''
+    private readonly idNamespace = '',
+    readonly projectId: string | null = null
   ) {}
 
   getSnapshot = (): DocumentWorkspaceState => this.state
@@ -2696,7 +2697,8 @@ export class DocumentWorkspaceRegistry {
       workspace = new DocumentWorkspace(
         this.loader,
         { selected: this.recordSelection, changed: this.rebalance },
-        `workspace-${this.nextWorkspaceId}:`
+        `workspace-${this.nextWorkspaceId}:`,
+        scope
       )
       this.workspaces.set(scope, workspace)
     }

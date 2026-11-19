@@ -180,6 +180,13 @@
   "sections": "Scheduled task views",
   "myTasks": "My scheduled tasks",
   "history": "Run history",
+  "overviewDescriptions": {
+    "running": "Task in progress. Results will appear when available.",
+    "completed": "Task completed. Open the conversation to view the result.",
+    "failed": "Task failed. Open the conversation for details.",
+    "interrupted": "Task interrupted. Open the conversation to view any partial output.",
+    "missed": "Run missed. No result was generated."
+  },
   "date": "Run date",
   "interval": "Interval in minutes",
   "minutes": "min",
