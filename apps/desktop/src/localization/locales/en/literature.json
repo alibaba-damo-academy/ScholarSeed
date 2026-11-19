@@ -15,6 +15,7 @@
       "similar": "Recommended papers"
     },
     "subjects": {
+      "allDisciplines": "All disciplines",
       "choose": "Filter",
       "title": "Disciplines",
       "groups": {
