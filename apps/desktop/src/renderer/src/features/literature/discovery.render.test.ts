@@ -38,13 +38,16 @@ test('discovery reader keeps citations in supporting lists and discussion in the
           const [library, setLibrary] = useState(false)
           const [subject, setSubject] = useState('all')
           const [hasAbstract, setHasAbstract] = useState(true)
+          const [fulltextState, setFulltextState] = useState('idle')
           const [joined, setJoined] = useState(false)
           const [continueError, setContinueError] = useState(false)
           const [receipts, setReceipts] = useState(new Map())
           const paper = CURATED_PAPERS.find(paper => paper.id === 'psydepth')
           return <>
             <button onClick={() => { window.language = 'en'; setLanguage('en') }}>English</button>
-            <button onClick={() => setHasAbstract(false)}>Missing abstract</button>
+            <button onClick={() => { setHasAbstract(false); setContinueError(false) }}>Missing abstract</button>
+            <button onClick={() => setFulltextState('failed')}>Fulltext failed</button>
+            <button onClick={() => setFulltextState('ready')}>Fulltext ready</button>
             <button onClick={() => setJoined(true)}>Already saved</button>
             <button onClick={() => setContinueError(true)}>Failed continuation</button>
             {discussion && <output>Discussion requested</output>}
@@ -60,7 +63,9 @@ test('discovery reader keeps citations in supporting lists and discussion in the
                   }, createCollection: async () => ({id: 'fixture', name: 'Fixture'}), created: () => {}}} />
             </div></ToastProvider>
             <Reader paper={{...paper, metadata: {...paper.metadata, abstract: hasAbstract ? 'Original abstract fixture, unchanged across interface languages.' : ''}}}
-              onLibrary={() => setLibrary(true)} onFulltext={() => setLibrary(true)}
+              onLibrary={() => setLibrary(true)} onFulltext={() => setFulltextState('fetching')}
+              fetchingFulltext={fulltextState === 'fetching'} fulltextReady={fulltextState === 'ready'}
+              fulltextError={fulltextState === 'failed' ? 'Full text download failed' : undefined}
               joined={joined} continueError={continueError}
               admission={(_, iconOnly) => <button>{iconOnly ? 'Add paper' : 'Save metadata'}</button>}
               admissionReference={(_, iconOnly) => <button>{iconOnly ? 'Add reference' : 'Reference metadata'}</button>}
@@ -258,6 +263,21 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     )
     await page.getByRole('button', { name: 'Missing abstract' }).click()
     await expect(abstract).toContainText(TRANSLATIONS.en.discovery.prototype.abstractUnavailable)
+    await expect(abstract).toContainText(TRANSLATIONS.en.discovery.guide.emptyHint)
+    await expect(abstract.getByTestId('discovery-reading-guide')).toHaveCount(0)
+    await expect(
+      abstract.getByRole('button', { name: 'Fetch full text', exact: true })
+    ).toBeEnabled()
+    await expect(abstract.getByRole('button', { name: 'Save metadata' })).toHaveCount(0)
+    await abstract.getByRole('button', { name: 'Fetch full text', exact: true }).click()
+    await expect(abstract.getByRole('button')).toBeDisabled()
+    await page.getByRole('button', { name: 'Fulltext failed', exact: true }).click()
+    await expect(abstract.getByRole('alert')).toHaveText('Full text download failed')
+    await expect(abstract.getByRole('button')).toBeEnabled()
+    await page.getByRole('button', { name: 'Fulltext ready', exact: true }).click()
+    await expect(
+      abstract.getByRole('button', { name: 'Continue reading in library' })
+    ).toBeEnabled()
     await expect(page.getByRole('heading', { name: /^Similar papers\s*4$/ })).toBeVisible()
     assert.deepEqual(errors, [])
   } finally {
