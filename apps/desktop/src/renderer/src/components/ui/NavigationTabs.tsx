@@ -30,6 +30,8 @@ export interface NavigationTabItem {
   dirty?: boolean
   /** 是否允许关闭；未指定时默认允许。 */
   closable?: boolean
+  /** Content-sized tabs keep their label visible when other tabs compress. */
+  sizing?: 'content' | 'flex'
   icon?: ReactNode
   /** 拖拽排序时显示的插入位置。 */
   dropIndicator?: 'before' | 'after'
@@ -394,6 +396,7 @@ export function NavigationTabs({
             active={false}
             curvedActive={appearance === 'document' && value === tab.id}
             compressed={false}
+            sizing={tab.sizing}
             closable={tab.closable}
             dirty={tab.dirty}
             hideDivider
@@ -425,9 +428,10 @@ export function NavigationTabs({
           <NavigationTabButton
             active={value === tab.id}
             curvedActive={appearance === 'document' && value === tab.id}
-            compressed={compressed}
-            compact={compact}
-            iconOnly={iconOnly}
+            compressed={tab.sizing === 'content' ? false : compressed}
+            compact={tab.sizing === 'content' ? false : compact}
+            iconOnly={tab.sizing === 'content' ? false : iconOnly}
+            sizing={tab.sizing}
             closable={tab.closable}
             dirty={tab.dirty}
             hideDivider={
@@ -485,6 +489,7 @@ export function NavigationTabs({
 }
 
 interface NavigationTabButtonProps {
+  sizing?: NavigationTabItem['sizing']
   active: boolean
   curvedActive: boolean
   compressed?: boolean
@@ -509,6 +514,7 @@ interface NavigationTabButtonProps {
 }
 
 function NavigationTabButton({
+  sizing,
   active,
   curvedActive,
   compressed = false,
@@ -557,7 +563,7 @@ function NavigationTabButton({
           minWidth: 'var(--vds-navigation-tab-min-width)',
         } as CSSProperties)
       : ({
-          flex: '0 1 auto',
+          flex: sizing === 'content' ? '0 0 auto' : '0 1 auto',
           width: variant === 'document' ? 'max-content' : undefined,
           minWidth: variant === 'document' ? 'var(--vds-navigation-tab-min-width)' : undefined,
           maxWidth: 'var(--vds-navigation-tab-max-width)',

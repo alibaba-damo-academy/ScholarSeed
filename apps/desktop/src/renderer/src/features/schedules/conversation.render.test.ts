@@ -205,6 +205,25 @@ test('list switches retain the confirmed state after a failed save and allow ret
   }, 'page')
 })
 
+test('empty execution history explains when records appear outside the list region', async () => {
+  await withOverview(async (page) => {
+    await page.getByRole('tab', { name: 'history', exact: true }).click()
+    await expect(page.getByText('noRuns', { exact: true })).toBeVisible()
+    await expect(page.getByText('noRunsDescription', { exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'history', exact: true })).toHaveCount(0)
+    await page.getByRole('combobox', { name: 'filterStatus', exact: true }).click()
+    await page.getByRole('option', { name: 'statuses.completed', exact: true }).click()
+    await expect(page.getByText('noMatchingRuns', { exact: true })).toBeVisible()
+    await expect(page.getByText('changeFilters', { exact: true })).toBeVisible()
+    await expect(page.getByText('noRunsDescription', { exact: true })).toHaveCount(0)
+    await page.getByRole('combobox', { name: 'filterStatus', exact: true }).click()
+    await page.getByRole('option', { name: 'allStatuses', exact: true }).click()
+    await expect(page.getByText('noRunsDescription', { exact: true })).toBeVisible()
+    await page.getByRole('tab', { name: 'myTasks', exact: true }).click()
+    await expect(page.getByRole('switch')).toBeVisible()
+  }, 'page')
+})
+
 test('schedule switch adopts the saved revision before enabling another click, without waiting for history', async () => {
   await withOverview(async (page) => {
     const toggle = page.getByRole('switch')
