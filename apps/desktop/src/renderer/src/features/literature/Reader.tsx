@@ -3,11 +3,11 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  Grid2X2,
-  Layers,
+  SquareLibrary,
   ChevronDown,
   Quote,
   MessageCircle,
+  Tags,
   Play,
   ChevronLeft,
 } from 'lucide-react'
@@ -19,13 +19,12 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  EmptyState,
+  IconButton,
+  EllipsisText,
   Link,
   PageBody,
   Tooltip,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  TabsContent,
 } from '../../components/ui'
 import {
   paperIdentifier,
@@ -50,7 +49,7 @@ const MODULE =
 const HEADING =
   'm-0 flex min-h-[var(--vds-space-8)] items-center gap-[var(--vds-space-2)] !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !leading-[var(--vds-lh-subhead)] !font-[var(--vds-fw-semibold)] !text-[var(--vds-text-primary)]'
 const CITATION_ACTION =
-  'pointer-events-none shrink-0 opacity-0 group-hover/citation:pointer-events-auto group-hover/citation:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/citation:pointer-events-auto group-has-[:focus-visible]/citation:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)] [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-[var(--vds-opacity-full)]'
+  'col-start-2 row-start-1 -my-[var(--vds-space-half)] hidden shrink-0 items-start group-hover/citation:flex group-focus-within/citation:flex has-[[aria-expanded=true]]:flex [@media(hover:none)]:flex'
 
 export function CitationCount({
   statistics,
@@ -60,7 +59,7 @@ export function CitationCount({
   const { t } = useTranslation('literature')
   if (!statistics) return null
   return (
-    <p className={`pointer-events-auto relative m-0 ${META}`}>
+    <p className={`pointer-events-auto relative col-span-2 m-0 ${META}`}>
       <Tooltip
         portalled
         side="top"
@@ -74,8 +73,8 @@ export function CitationCount({
           aria-label={t('discovery.prototype.citationStatistics', { count: statistics.count })}
           className="inline-flex items-center gap-[var(--vds-space-1)]"
         >
-          <Quote className="size-[var(--vds-icon-8)]" aria-hidden="true" />
-          {statistics.count}
+          <Quote className="size-[var(--vds-icon-6)]" aria-hidden="true" />
+          {t('discovery.prototype.citationStatistics', { count: statistics.count })}
         </span>
       </Tooltip>
     </p>
@@ -176,8 +175,6 @@ export function PaperSignal({
 export function Reader({
   paper,
   admission,
-  copyAction,
-  feedback,
   onBack,
   onOriginal,
   onDiscuss,
@@ -216,7 +213,6 @@ export function Reader({
   const language = i18n.resolvedLanguage?.startsWith('zh') ? 'zh' : 'en'
   const systemText = paperText(paper, language)
   const abstractText = paperText(paper, language, true)
-  const [overviewTab, setOverviewTab] = useState('overview')
   const [referencesOpen, setReferencesOpen] = useState(true)
   const [relatedOpen, setRelatedOpen] = useState(true)
   const navigationId = useId()
@@ -289,7 +285,7 @@ export function Reader({
         updateActiveSection()
       }}
     >
-      <div className="mx-auto flex w-full max-w-[calc(var(--vds-discovery-reader-width)+var(--vds-space-8)*2)] flex-col gap-[var(--vds-space-4)] px-[var(--vds-space-5)] py-[var(--vds-space-8)] @[900px]:px-[var(--vds-space-8)] font-[var(--vds-fw-regular)]">
+      <div className="mx-auto flex w-full max-w-[calc(var(--vds-discovery-reader-width)+var(--vds-space-8)*2)] flex-col gap-[var(--vds-space-4)] px-[var(--vds-space-5)] pt-[var(--vds-space-5)] pb-[var(--vds-space-8)] @[900px]:px-[var(--vds-space-8)] font-[var(--vds-fw-regular)]">
         <header
           data-testid="discovery-reading-toolbar"
           className="flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-4)]"
@@ -304,17 +300,14 @@ export function Reader({
             {t('discovery.curated.back')}
           </Button>
           <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
-            {copyAction(paper)}
-            {admission(paper, true)}
-            <Button
-              variant="primary"
+            <IconButton
+              variant="ghost"
               size="md"
-              className="!gap-[calc(var(--vds-space-3)/2)] !px-[var(--vds-space-4)] !font-[var(--vds-fw-regular)]"
-              icon={<MessageCircle className="size-[var(--vds-icon-7)]" />}
+              label={t('discovery.discussPaper')}
+              icon={<MessageCircle className="size-[var(--vds-icon-8)]" />}
               onClick={onDiscuss}
-            >
-              {t('discovery.discussPaper')}
-            </Button>
+            />
+            {admission(paper)}
           </div>
         </header>
         <article className="flex min-w-0 w-full flex-col gap-[var(--vds-space-4)]">
@@ -325,6 +318,12 @@ export function Reader({
             <p className="m-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-brand-text-primary)]">
               {systemText.title !== paper.metadata.title ? paper.metadata.title : reading.headline}
             </p>
+            <p
+              data-testid="discovery-paper-summary"
+              className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]"
+            >
+              {reading.summary}
+            </p>
             <div className={`flex flex-wrap items-center gap-[var(--vds-space-2)] ${META}`}>
               <span>{paper.metadata.venue}</span>
               <span aria-hidden="true">|</span>
@@ -332,37 +331,38 @@ export function Reader({
               <span aria-hidden="true">|</span>
               <span className="min-w-0">{paper.metadata.authors.join(', ')}</span>
               {identifier && (
-                <Link
-                  href={identifier.url}
-                  className="max-w-full !text-[var(--vds-link)] !no-underline hover:!underline"
-                  onClick={(event) => {
-                    event.preventDefault()
-                    onOriginal(identifier.url)
-                  }}
-                >
-                  {identifier.kind === 'doi'
-                    ? t('discovery.curated.doi', { value: identifier.value })
-                    : t('discovery.curated.arxiv', { value: identifier.value })}
-                </Link>
+                <>
+                  <span aria-hidden="true">|</span>
+                  <Link
+                    href={identifier.url}
+                    className="max-w-full !text-[var(--vds-link)] !no-underline hover:!underline"
+                    onClick={(event) => {
+                      event.preventDefault()
+                      onOriginal(identifier.url)
+                    }}
+                  >
+                    {identifier.kind === 'doi'
+                      ? t('discovery.curated.doi', { value: identifier.value })
+                      : t('discovery.curated.arxiv', { value: identifier.value })}
+                  </Link>
+                </>
               )}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
               <div className="flex flex-wrap gap-[var(--vds-space-2)]">
                 {paper.topics.map((topic) => (
-                  <Badge
+                  <span
                     key={topic}
-                    className="!rounded-[var(--vds-radius-2)] !bg-[var(--vds-bg-gray-default-transparent)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-secondary)]"
+                    className={`inline-flex items-center gap-[var(--vds-space-1)] ${META}`}
                   >
+                    <Tags
+                      className="size-[var(--vds-icon-6)] text-[var(--vds-icon-outline-default)]"
+                      aria-hidden="true"
+                    />
                     {t(TOPIC_LABELS[topic])}
-                  </Badge>
+                  </span>
                 ))}
               </div>
-              {feedback && (
-                <div className={`flex items-center gap-[var(--vds-space-2)] ${META}`}>
-                  <span>{t('discovery.reader.feedback')}</span>
-                  {feedback}
-                </div>
-              )}
             </div>
           </header>
           <div
@@ -373,69 +373,137 @@ export function Reader({
             }
           >
             <div className="flex min-w-0 flex-col gap-[var(--vds-space-4)]">
-              <Tabs
+              <section
                 id={`${navigationId}-summary`}
                 data-reader-section="summary"
-                value={overviewTab}
-                onValueChange={setOverviewTab}
-                className="!gap-[var(--vds-space-3)] scroll-mt-[var(--vds-space-8)]"
+                className="flex flex-col gap-[var(--vds-space-3)] scroll-mt-[var(--vds-space-8)]"
               >
-                <TabsList
-                  aria-label={t('discovery.reader.summaryTabs')}
-                  className="!w-fit !rounded-[var(--vds-radius-4)] !bg-[var(--vds-bg-component)] !p-[var(--vds-space-half)]"
+                <div className="flex items-center justify-between gap-[var(--vds-space-3)]">
+                  <h2 className={HEADING}>
+                    <SquareLibrary
+                      className="size-[var(--vds-icon-8)] text-[var(--vds-icon-outline-default)]"
+                      aria-hidden="true"
+                    />
+                    {t('discovery.reader.paperAbstract')}
+                  </h2>
+                  {!fulltextReady && (
+                    <div className="min-w-0 shrink-0">
+                      <Button
+                        variant="link"
+                        onClick={onLibrary}
+                        loading={continuing}
+                        disabled={fetchingFulltext}
+                      >
+                        {t(
+                          continueError
+                            ? 'discovery.guide.retry'
+                            : joined
+                              ? 'discovery.guide.continue'
+                              : 'discovery.guide.joinContinue'
+                        )}
+                        <ArrowRight className="size-[var(--vds-icon-8)]" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+                <Card
+                  data-testid="discovery-original-abstract"
+                  className={`flex flex-col gap-[var(--vds-space-4)] !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-[var(--vds-bg-component)] !shadow-none ${abstractText.abstract ? '!px-[var(--vds-space-5)] !py-[var(--vds-space-4)]' : '!p-0'}`}
                 >
-                  <TabsTrigger
-                    value="overview"
-                    className="!h-[var(--vds-space-6)] !px-[var(--vds-space-3)] !text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-regular)]"
-                  >
-                    {t('discovery.reader.coreOverview')}
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="abstract"
-                    className="!h-[var(--vds-space-6)] !px-[var(--vds-space-3)] !text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-regular)]"
-                  >
-                    {t('discovery.reader.originalAbstract')}
-                  </TabsTrigger>
-                </TabsList>
-                <TabsContent value="overview" className="!mt-0 !border-0 !p-0">
-                  <Card
-                    data-testid="discovery-paper-summary"
-                    className="!rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-[var(--vds-bg-component)] !px-[var(--vds-space-5)] !py-[var(--vds-space-4)] !shadow-none"
-                  >
-                    <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]">
-                      {reading.summary}
-                    </p>
-                  </Card>
-                </TabsContent>
-                <TabsContent value="abstract" className="!mt-0 !border-0 !p-0">
-                  <Card
-                    data-testid="discovery-original-abstract"
-                    className="flex flex-col gap-[var(--vds-space-4)] !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-[var(--vds-bg-component)] !px-[var(--vds-space-5)] !py-[var(--vds-space-4)] !shadow-none"
-                  >
-                    <p
-                      lang={abstractText.language}
-                      className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
-                    >
-                      {abstractText.abstract || t('discovery.prototype.abstractUnavailable')}
-                    </p>
-                    <div
-                      data-testid="discovery-reading-guide"
-                      className="flex flex-wrap items-center justify-between gap-[var(--vds-space-3)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-4)]"
-                    >
-                      <div className="flex flex-wrap items-center gap-[var(--vds-space-3)]">
-                        <span className="flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-discovery-abstract-size)] font-[var(--vds-fw-semibold)] text-[var(--vds-brand-text-primary)]">
-                          <BookOpen
-                            className="size-[var(--vds-icon-8)] shrink-0"
-                            aria-hidden="true"
-                          />
-                          {t('discovery.guide.hint')}
+                  {abstractText.abstract ? (
+                    <>
+                      <p
+                        lang={abstractText.language}
+                        className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
+                      >
+                        {abstractText.abstract}
+                      </p>
+                      <div
+                        data-testid="discovery-reading-guide"
+                        className="flex flex-wrap items-center justify-between gap-[var(--vds-space-3)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-4)]"
+                      >
+                        <div className="flex flex-wrap items-center gap-[var(--vds-space-3)]">
+                          <span className="flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-discovery-abstract-size)] font-[var(--vds-fw-semibold)] text-[var(--vds-brand-text-primary)]">
+                            <BookOpen
+                              className="size-[var(--vds-icon-8)] shrink-0"
+                              aria-hidden="true"
+                            />
+                            {t('discovery.guide.hint')}
+                          </span>
+                          {admission(paper)}
+                          {fulltextReady ? (
+                            <Badge variant="success">{t('discovery.guide.fulltextReady')}</Badge>
+                          ) : (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={onFulltext}
+                              loading={fetchingFulltext}
+                              disabled={continuing}
+                            >
+                              {t(
+                                fetchingFulltext
+                                  ? 'detail.fetching'
+                                  : fulltextError
+                                    ? 'detail.retry'
+                                    : 'detail.fetchFulltext'
+                              )}
+                            </Button>
+                          )}
+                        </div>
+                        <Button
+                          variant="link"
+                          loading={continuing}
+                          disabled={fetchingFulltext}
+                          onClick={onLibrary}
+                        >
+                          {t(
+                            continueError
+                              ? 'discovery.guide.retry'
+                              : joined
+                                ? 'discovery.guide.continue'
+                                : 'discovery.guide.joinContinue'
+                          )}
+                          <ArrowRight className="size-[var(--vds-icon-8)]" aria-hidden="true" />
+                        </Button>
+                        {continueError && (
+                          <p role="alert" className={`m-0 w-full ${SECONDARY}`}>
+                            {t('discovery.guide.failed')}
+                          </p>
+                        )}
+                        {fulltextError && (
+                          <p role="alert" className={`m-0 w-full ${SECONDARY}`}>
+                            {fulltextError}
+                          </p>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <EmptyState
+                      variant="panel"
+                      className="!p-[var(--vds-space-5)]"
+                      title={t('discovery.prototype.abstractUnavailable')}
+                      description={
+                        <span
+                          role={fulltextError || continueError ? 'alert' : undefined}
+                          className="text-[var(--vds-text-tertiary)]"
+                        >
+                          {fulltextError ||
+                            t(
+                              continueError ? 'discovery.guide.failed' : 'discovery.guide.emptyHint'
+                            )}
                         </span>
-                        {admission(paper)}
-                        {fulltextReady ? (
-                          <Badge variant="success">{t('discovery.guide.fulltextReady')}</Badge>
+                      }
+                      action={
+                        fulltextReady ? (
+                          <Button variant="link" size="sm" onClick={onLibrary} loading={continuing}>
+                            {t(
+                              continueError ? 'discovery.guide.retry' : 'discovery.guide.continue'
+                            )}
+                          </Button>
                         ) : (
                           <Button
-                            variant="secondary"
+                            variant="outline"
                             size="sm"
                             onClick={onFulltext}
                             loading={fetchingFulltext}
@@ -449,37 +517,12 @@ export function Reader({
                                   : 'detail.fetchFulltext'
                             )}
                           </Button>
-                        )}
-                      </div>
-                      <Button
-                        variant="link"
-                        loading={continuing}
-                        disabled={fetchingFulltext}
-                        onClick={onLibrary}
-                      >
-                        {t(
-                          continueError
-                            ? 'discovery.guide.retry'
-                            : joined
-                              ? 'discovery.guide.continue'
-                              : 'discovery.guide.joinContinue'
-                        )}
-                        <ArrowRight className="size-[var(--vds-icon-8)]" aria-hidden="true" />
-                      </Button>
-                      {continueError && (
-                        <p role="alert" className={`m-0 w-full ${SECONDARY}`}>
-                          {t('discovery.guide.failed')}
-                        </p>
-                      )}
-                      {fulltextError && (
-                        <p role="alert" className={`m-0 w-full ${SECONDARY}`}>
-                          {fulltextError}
-                        </p>
-                      )}
-                    </div>
-                  </Card>
-                </TabsContent>
-              </Tabs>
+                        )
+                      }
+                    />
+                  )}
+                </Card>
+              </section>
               {SHOW_EXTENDED_READING && (
                 <section
                   id={`${navigationId}-interpretation`}
@@ -488,7 +531,10 @@ export function Reader({
                   data-testid="discovery-interpretation"
                 >
                   <h2 className={HEADING}>
-                    <BookOpen className="size-[var(--vds-icon-8)]" />
+                    <SquareLibrary
+                      className="size-[var(--vds-icon-8)] text-[var(--vds-icon-outline-default)]"
+                      aria-hidden="true"
+                    />
                     {t('discovery.prototype.overview')}
                   </h2>
                   <Card className="flex flex-col gap-[var(--vds-space-3)] !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-[var(--vds-bg-component)] !px-[var(--vds-space-5)] !py-[var(--vds-space-4)] !shadow-none">
@@ -571,7 +617,10 @@ export function Reader({
                         unstyled
                         className="flex min-h-[var(--vds-space-8)] w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] !border-0 !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !p-0 !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !font-[var(--vds-fw-semibold)] text-left"
                       >
-                        <Layers className="size-[var(--vds-icon-8)]" />
+                        <SquareLibrary
+                          className="size-[var(--vds-icon-8)] text-[var(--vds-icon-outline-default)]"
+                          aria-hidden="true"
+                        />
                         {t('discovery.prototype.references')}
                         <span
                           className={`ml-[var(--vds-space-1)] font-[var(--vds-fw-regular)] ${META}`}
@@ -592,9 +641,9 @@ export function Reader({
                           return (
                             <li
                               key={index}
-                              className="group/citation flex flex-wrap items-center gap-[var(--vds-space-3)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-default-transparent)]"
+                              className="group/citation grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-[var(--vds-space-3)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-default-transparent)]"
                             >
-                              <div className="min-w-0 flex-1">
+                              <div className="contents [&_a]:min-w-0">
                                 <Link
                                   href={metadata.url ?? ''}
                                   className="!font-[family-name:var(--vds-font-main)] !text-[length:var(--vds-font-body-lv2)] !text-[var(--vds-link)] leading-[var(--vds-lh-body-lv2)] !no-underline hover:!underline hover:!text-[var(--vds-brand-text-primary)]"
@@ -603,19 +652,23 @@ export function Reader({
                                     if (metadata.url) onOriginal(metadata.url)
                                   }}
                                 >
-                                  {reference.title}
+                                  <EllipsisText tooltipPortalled wrapperClassName="!flex !w-full">
+                                    {reference.title}
+                                  </EllipsisText>
                                 </Link>
                                 {(reference.authors || reference.year || reference.venue) && (
-                                  <p className={`mt-[var(--vds-space-1)] mb-0 ${META}`}>
-                                    {[reference.authors, reference.year, reference.venue]
-                                      .filter(Boolean)
-                                      .join(' · ')}
+                                  <p className={`col-span-2 mt-[var(--vds-space-1)] mb-0 ${META}`}>
+                                    <EllipsisText tooltipPortalled>
+                                      {[reference.authors, reference.year, reference.venue]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                    </EllipsisText>
                                   </p>
                                 )}
                                 <CitationCount statistics={reference.citations} />
                               </div>
                               <div className={CITATION_ACTION}>
-                                {admissionReference(metadata, true)}
+                                {admissionReference(metadata, false)}
                               </div>
                             </li>
                           )
@@ -646,7 +699,10 @@ export function Reader({
                         unstyled
                         className="flex min-h-[var(--vds-space-8)] w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] !border-0 !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !p-0 !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !font-[var(--vds-fw-semibold)] text-left"
                       >
-                        <Grid2X2 className="size-[var(--vds-icon-8)]" />
+                        <SquareLibrary
+                          className="size-[var(--vds-icon-8)] text-[var(--vds-icon-outline-default)]"
+                          aria-hidden="true"
+                        />
                         {t('discovery.reader.similar')}
                         <span
                           className={`ml-[var(--vds-space-1)] font-[var(--vds-fw-regular)] ${META}`}
@@ -663,13 +719,13 @@ export function Reader({
                     {related.length === 0 && (
                       <p className={`m-0 ${META}`}>{t('discovery.prototype.noRelated')}</p>
                     )}
-                    <div className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] divide-y divide-[var(--vds-border-default)]">
+                    <div className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] px-[var(--vds-space-3)] divide-y divide-[var(--vds-border-default)]">
                       {related.map((item) => (
                         <div
                           key={item.metadata.paper_id}
-                          className="group/citation flex flex-wrap items-center justify-between gap-[var(--vds-space-3)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-default-transparent)]"
+                          className="group/citation -mx-[var(--vds-space-3)] grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-[var(--vds-space-3)] gap-y-[var(--vds-space-1)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-default-transparent)]"
                         >
-                          <div className="grid min-w-0 flex-1 gap-[var(--vds-space-1)] text-left">
+                          <div className="contents text-left [&_a]:min-w-0 [&_[data-slot=ellipsis-text]]:w-full">
                             <Link
                               href={paperOriginalUrl(item.metadata) ?? ''}
                               className="!font-[family-name:var(--vds-font-main)] !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !text-[var(--vds-link)] !no-underline hover:!underline hover:!text-[var(--vds-brand-text-primary)]"
@@ -679,34 +735,35 @@ export function Reader({
                                 if (url) onOriginal(url)
                               }}
                             >
-                              {item.metadata.title}
+                              <EllipsisText tooltipPortalled wrapperClassName="!flex !w-full">
+                                {item.metadata.title}
+                              </EllipsisText>
                             </Link>
-                            <span className={`text-[length:var(--vds-font-body-lv1)] ${SECONDARY}`}>
-                              {item.curated
-                                ? item.curated.reading[language].headline
-                                : t('discovery.prototype.fromReferences')}
+                            <span
+                              className={`col-span-2 min-w-0 text-[length:var(--vds-font-body-lv1)] ${SECONDARY}`}
+                            >
+                              <EllipsisText tooltipPortalled>
+                                {item.curated
+                                  ? paperText(item.curated, language).title || item.metadata.title
+                                  : t('discovery.prototype.fromReferences')}
+                              </EllipsisText>
                             </span>
-                            <span className={META}>
-                              {[
-                                item.metadata.venue,
-                                item.curated?.published.slice(0, 4) ?? item.metadata.year,
-                                item.metadata.authors.join(', '),
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')}
+                            <span className={`col-span-2 min-w-0 ${META}`}>
+                              <EllipsisText tooltipPortalled>
+                                {[
+                                  item.metadata.venue,
+                                  item.curated?.published.slice(0, 4) ?? item.metadata.year,
+                                  item.metadata.authors.join(', '),
+                                ]
+                                  .filter(Boolean)
+                                  .join(' | ')}
+                              </EllipsisText>
                             </span>
-
-                            <CitationCount
-                              statistics={
-                                paper.relatedCitations?.[item.metadata.paper_id] ??
-                                item.curated?.citations
-                              }
-                            />
                           </div>
-                          <div className={CITATION_ACTION}>
-                            {item.curated
-                              ? admission(item.curated, true)
-                              : admissionReference(item.metadata, true)}
+                          <div
+                            className={`${CITATION_ACTION} [&_button]:!text-[length:var(--vds-font-body-lv1)] [&_button]:!leading-[var(--vds-lh-body-lv1)] [&_svg]:!size-[var(--vds-icon-6)]`}
+                          >
+                            {admissionReference(item.metadata, false)}
                           </div>
                         </div>
                       ))}

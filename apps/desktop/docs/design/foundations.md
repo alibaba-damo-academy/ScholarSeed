@@ -40,6 +40,18 @@ Effective values are defined in `src/renderer/src/design/*.css` and its entry po
 - **gap**: Some legacy variables remain defined in both root `styles.css` and `design/legacy.css`. This document records the overlap; it does not claim to have unified them.
 - **advisory**: Dynamic geometry, document coordinates, progress, and user-provided colors MAY use inline styles, but SHOULD be passed through CSS custom properties with their source documented.
 
+## Discovery Reader Without an Abstract
+
+When the original abstract is unavailable, display a centered empty-state card with a title,
+an invitation to add the paper to the library, and the existing full-text acquisition action.
+Use `EmptyState` with the panel variant, `--vds-space-5` padding, the component's
+`--vds-space-2` gaps, and the existing themed card surface, border, and radius.
+Keep library continuation outside the empty card until full text is ready; do not show the
+ordinary abstract footer or its divider in this state. Preserve acquisition progress,
+explicit errors, retry, and continuation after acquisition. Papers with an original abstract
+retain the ordinary abstract layout. Dark-theme rendering follows existing semantic tokens;
+no separate dark-theme reference was supplied.
+
 ## Ownership / Dependency
 
 `design/` owns tokens and themes; UI components consume tokens; features consume semantic variables and do not define global themes. Evaluate both light/dark themes and all component consumers when tokens change.

@@ -2859,6 +2859,7 @@ declare module 'i18next' {
             "retryPreparation": "重试准备",
             "retryDownload": "重试下载",
             "restartInstall": "重启完成更新",
+            "restartUpdate": "重启更新",
             "later": "稍后",
             "diagnose": "诊断更新链路",
             "notesEmpty": "优化用户使用体验",
@@ -4875,13 +4876,14 @@ declare module 'i18next' {
                 "overviewSummary": "概览与摘要",
                 "feedback": "本论文的推荐是否满意？",
                 "summaryTabs": "论文概览",
+                "paperAbstract": "论文摘要",
                 "coreOverview": "核心概览",
                 "originalAbstract": "摘要原文",
                 "background": "背景与动机",
                 "method": "方法与创新机制",
                 "findings": "核心发现",
                 "limitations": "局限与展望",
-                "similar": "相似论文"
+                "similar": "推荐论文"
             },
             "subjects": {
                 "choose": "筛选",
@@ -4906,6 +4908,7 @@ declare module 'i18next' {
                 "emptyHint": "可以选择其他学科，或查看全部论文。"
             },
             "guide": {
+                "emptyHint": "可加入文献库，开启书深 AI 解读",
                 "hint": "加入文献库，开启书深 AI 解读",
                 "fulltextReady": "全文已就绪",
                 "joinContinue": "加入文献库并继续",
@@ -5134,7 +5137,7 @@ declare module 'i18next' {
                 "openAccess": "开放获取",
                 "source": "出处",
                 "unsynced": "尚未同步",
-                "abstractUnavailable": "暂未取得原文摘要。",
+                "abstractUnavailable": "暂无原文摘要",
                 "translationUnavailable": "暂未提供系统语言的摘要概述。",
                 "localizedSummary": "概述",
                 "originalAbstract": "原文",
