@@ -392,6 +392,7 @@ export function AiPanel({
       suffix: suffix ?? '',
       label: t(starter.fieldLabelKey),
       placeholder: t(starter.fieldPlaceholderKey),
+      defaultValue: t(starter.fieldDefaultKey),
     })
     set((current) => ({
       composerRefs: [

@@ -40,6 +40,49 @@ test('incomplete templates cannot become ordinary drafts and reset clears templa
   assert.equal(draft.getTemplate(), null)
 })
 
+test('submission fills only empty template slots with their configured default', () => {
+  const draft = createComposerDraftStore()
+  const template = {
+    prefix: 'Research: ',
+    suffix: '. Cite sources.',
+    label: 'Topic',
+    placeholder: 'Enter a topic, e.g. ecology',
+    defaultValue: 'Ecology',
+  }
+  draft.setTemplate(template)
+  assert.equal(draft.getSnapshot(), 'Research: . Cite sources.')
+  assert.equal(draft.prepareSubmission(), 'Research: Ecology. Cite sources.')
+  assert.equal(draft.getTemplate()?.value, 'Ecology')
+  draft.setTemplate(template)
+  draft.fillTemplate('  \n ')
+  assert.equal(draft.prepareSubmission(), 'Research: Ecology. Cite sources.')
+  draft.fillTemplate('My own topic')
+  assert.equal(draft.prepareSubmission(), 'Research: My own topic. Cite sources.')
+  draft.set('Ordinary message')
+  assert.equal(draft.prepareSubmission(), 'Ordinary message')
+  draft.setTemplate({ ...template, defaultValue: undefined })
+  assert.equal(draft.prepareSubmission(), 'Research: . Cite sources.')
+})
+
+test('saved template defaults survive restoration without filling the editable draft early', () => {
+  const draft = createComposerDraftStore()
+  draft.setTemplate({
+    prefix: 'Research: ',
+    suffix: '.',
+    label: 'Topic',
+    placeholder: 'Example',
+    defaultValue: 'Ecology',
+  })
+  const saved = readComposerDrafts(
+    serializeComposerDrafts(
+      new Map([['test', { text: draft.getSnapshot(), refs: [], template: draft.getTemplate()! }]])
+    )
+  ).get('test')!
+  draft.reset(saved.text, saved.template)
+  assert.equal(draft.getSnapshot(), 'Research: .')
+  assert.equal(draft.prepareSubmission(), 'Research: Ecology.')
+})
+
 test('editing either side of a template preserves the inline field and updates the draft', () => {
   const draft = createComposerDraftStore()
   draft.setTemplate({ prefix: '研究：', suffix: '，附引用。', label: '方向', placeholder: '示例' })

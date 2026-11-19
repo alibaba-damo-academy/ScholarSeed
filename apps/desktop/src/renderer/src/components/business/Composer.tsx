@@ -2409,7 +2409,7 @@ export function Composer({
   }
 
   const submit = (
-    message = text,
+    message: string | undefined = undefined,
     references = pendingRefs,
     preserveDraft = false
   ): Promise<boolean> => {
@@ -2443,7 +2443,11 @@ export function Composer({
     }
     submissionInFlight.current = true
     setSubmittingMessage(true)
-    return submitOnce(message, references, preserveDraft).finally(() => {
+    return submitOnce(
+      message ?? composerDraft.prepareSubmission(),
+      references,
+      preserveDraft
+    ).finally(() => {
       preparationWait.current = null
       submissionInFlight.current = false
       setSubmittingMessage(false)
@@ -2481,7 +2485,7 @@ export function Composer({
       return
     draftSubmissionConsumed.current = true
     set({ composerSubmitRequested: false })
-    if (scoped) void submit(composerDraft.getSnapshot(), [])
+    if (scoped) void submit(undefined, [])
     else void submit()
   })
 

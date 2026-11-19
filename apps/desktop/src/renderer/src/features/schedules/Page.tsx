@@ -315,15 +315,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                 : undefined
           }
         >
-          <Suggestions
-            project={project}
-            excludedSessions={
-              new Set(
-                snapshot?.runs.flatMap((run) => (run.session_id ? [run.session_id] : [])) ?? []
-              )
-            }
-            onChoose={create}
-          />
+          <Suggestions onChoose={create} />
           <div className="mt-[var(--vds-space-4)] flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
             <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
               <TabsList aria-label={t('sections')}>
