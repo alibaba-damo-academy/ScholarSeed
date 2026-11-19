@@ -9,6 +9,13 @@ import {
 
 const MAX_SKILL_NAME_LENGTH = 128
 
+// Canonical descriptions sent to the model as part of the tool definition.
+const SKILL_TOOL_DESCRIPTIONS = {
+  open_skill_center: 'Open the Skill Center in ScholarSeed.',
+  locate_skill:
+    'Show an installed skill in the Skill Center and report whether it is enabled. Use the exact name from skill/list.',
+} as const
+
 interface SkillCenterActions {
   open(): Promise<boolean>
   locate(name: string, execution: WorkbenchExecution): Promise<boolean | undefined>
@@ -18,7 +25,7 @@ export function skillCenterTools(actions: SkillCenterActions): WorkbenchTool[] {
   return [
     {
       name: 'open_skill_center',
-      description: 'Open the Skill Center in ScholarSeed.',
+      description: SKILL_TOOL_DESCRIPTIONS.open_skill_center,
       capability: 'skills',
       scope: 'workspace',
       page: true,
@@ -30,8 +37,7 @@ export function skillCenterTools(actions: SkillCenterActions): WorkbenchTool[] {
     },
     {
       name: 'locate_skill',
-      description:
-        'Show an installed skill in the Skill Center and report whether it is enabled. Use the exact name from skill/list.',
+      description: SKILL_TOOL_DESCRIPTIONS.locate_skill,
       capability: 'skills',
       scope: 'workspace',
       page: true,

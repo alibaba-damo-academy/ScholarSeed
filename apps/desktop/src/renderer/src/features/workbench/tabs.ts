@@ -601,12 +601,7 @@ export function tabVisibleInCurrentView(
 ): boolean {
   if (!policy.routeAvailable(mainView) || !policy.tabAvailable({ kind, id: kind })) return false
   if (kind === 'browser') return documentTabsVisibleInView(mainView)
-  if (mainView === 'browser' && kind === 'literature_search') return false
-  if (mainView === 'browser')
-    return (
-      tabVisibleInCurrentView(kind, 'resource', policy) ||
-      tabVisibleInCurrentView(kind, 'literature', policy)
-    )
+  if (mainView === 'browser') return tabVisibleInCurrentView(kind, 'resource', policy)
   if (kind === 'overview') return false
   if (mainView === 'projects') return kind === 'projects'
   if (mainView === 'discovery') return kind === 'discovery'
@@ -714,13 +709,15 @@ export function isLiteratureResultTab(tabId: string): boolean {
 }
 
 export function mainViewForWorkbenchTab(
-  tab: WorkbenchTab | undefined
+  tab: WorkbenchTab | undefined,
+  currentView?: string
 ): 'projects' | 'browser' | 'literature' | 'discovery' | 'resource' | null {
   if (!tab || tab.kind === 'overview') return null
   if (tab.navigationView) return tab.navigationView
   if (tab.kind === 'projects') return 'projects'
   if (tab.kind === 'discovery') return 'discovery'
-  if (tab.kind === 'browser') return 'browser'
+  if (tab.kind === 'browser')
+    return currentView === 'literature' || currentView === 'discovery' ? currentView : 'resource'
   if (['literature', 'literature_search'].includes(tab.kind)) return 'literature'
   return 'resource'
 }

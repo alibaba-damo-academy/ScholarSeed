@@ -4,6 +4,14 @@ export const WORKBENCH_TOOL_CHANNEL = {
   reply: 'scholarseed:workbench-tool-reply',
 } as const
 
+export const WORKBENCH_TOOL_FAILURE = {
+  toolUnavailable: 'tool_unavailable',
+  windowUnavailable: 'window_unavailable',
+  requestIdConflict: 'request_id_conflict',
+  requestCapacityExhausted: 'request_capacity_exhausted',
+  outcomeUnconfirmed: 'outcome_unconfirmed',
+} as const
+
 export interface WorkbenchTurn {
   sessionId: string
   productTurnId: string

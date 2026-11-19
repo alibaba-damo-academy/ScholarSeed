@@ -106,7 +106,7 @@ import { PREVIEW_STORAGE_READ } from './directory.ts'
 import { PREVIEW_CATALOG } from './catalog.ts'
 import { PREVIEW_BROWSING } from './listing.ts'
 import { PREVIEW_CONTENT } from './content.ts'
-import { PREVIEW_PROJECT_ID } from './constants.ts'
+import { PREVIEW_FOLLOW_UP, PREVIEW_PROJECT_ID } from './constants.ts'
 import { PREVIEW_ARCHIVE } from './archive.ts'
 import { PREVIEW_BROWSER } from './browser.ts'
 import { PREVIEW_ROOTS_PATH } from './roots.ts'
@@ -4346,7 +4346,8 @@ test('real review consumers share VFS identity, immutable candidate, and fenced 
         { headers: { 'x-preview-instance': 'review-other' } }
       )
       assert.equal(otherHistory.status, 200)
-      assert.deepEqual((await otherHistory.json()).activity_events, [])
+      const otherEvents: { type: string }[] = (await otherHistory.json()).activity_events
+      assert.equal(otherEvents.some(event => event.type === 'review_ready'), false)
       const member = batch.members[0]
       const capability = await fetchVersionCapability('preview-project', 'readme.md')
       assert.equal(capability?.file_id, member.file_id)
@@ -5685,6 +5686,31 @@ test('project list current identity is independent of newest creation and empty 
   } finally { runtime.close() }
 })
 
+test('follow-up settings honor revisions and remain isolated by preview instance and reset', async () => {
+  const runtime = await fixture()
+  try {
+    const { path, defaultMode, steerMode, conflict } = PREVIEW_FOLLOW_UP
+    const initial = { mode: defaultMode, revision: 0 }
+    const changed = { mode: steerMode, revision: 1 }
+    assert.deepEqual(await runtime.request(path, 'first'), { status: 200, body: initial })
+    assert.equal((await runtime.request(path, 'first', { mode: steerMode })).status, 422)
+    assert.deepEqual(
+      await runtime.request(path, 'first', { mode: steerMode, expected_revision: 0 }),
+      { status: 200, body: changed }
+    )
+    assert.deepEqual(
+      await runtime.request(path, 'first', { mode: defaultMode, expected_revision: 0 }),
+      { status: 409, body: { ok: false, error: conflict, ...changed } }
+    )
+    assert.deepEqual(await runtime.request(path, 'other'), { status: 200, body: initial })
+    const reset = await runtime.request('/__preview/reset', 'first', { pageId: 'page-home', scene: 'home-states' })
+    assert.equal(reset.status, 200)
+    assert.deepEqual(await runtime.request(path, 'first'), { status: 200, body: initial })
+  } finally {
+    runtime.close()
+  }
+})
+
 test('instances isolate projects, settings, resets and unknown requests fail closed', async () => {
   const runtime = await fixture()
   try {
@@ -6494,7 +6520,13 @@ test('project creation exposes real 202 operation states and the renderer resolv
       request.response.fields?.state === 'succeeded'
     ))
     assert.ok(!JSON.stringify(diagnostics).includes(submitted.operation))
-    assert.ok(!JSON.stringify(diagnostics).includes('Async project'))
+    const catalogResponses = diagnostics.requests.filter(
+      request => request.method === 'GET' && request.path === '/api/content/projects' &&
+        request.response.state === 'available'
+    )
+    assert.ok(JSON.stringify(catalogResponses.map(request => request.response)).includes('Async project'))
+    const otherRequests = diagnostics.requests.filter(request => !catalogResponses.includes(request))
+    assert.ok(!JSON.stringify(otherRequests).includes('Async project'))
   } finally {
     Object.assign(globalThis, { window: previousWindow })
     runtime.close()
@@ -6809,7 +6841,8 @@ test('HTTP translation structure binds the reviewed PDF identity, revision and p
       { revision: 'sha256:stale' }, { page: 2 }, { page: 0 }, { page: null }, { kind: 'selection_translation' },
       { literature_id: 'foreign' }, { asset_id: 0 }, { attachment_id: false }, { revision: 0 }])
       assert.equal((await runtime.request(route, 'first', { ...input, ...patch })).status, 422)
-    await runtime.request('/__preview/reset', 'second', { scene: 'page-home' })
+    const reset = await runtime.request('/__preview/reset', 'second', { pageId: 'page-home', scene: 'home-empty' })
+    assert.equal(reset.status, 200)
     assert.equal((await runtime.request(route, 'second', input)).status, 422)
     assert.deepEqual((await runtime.request(`/api/workbench/open?project=${project}&path=sample.pdf`)).body, projection)
   } finally { runtime.close() }

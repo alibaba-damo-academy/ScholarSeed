@@ -313,9 +313,13 @@ function homeScenario(
   }
 }
 const HOME_SCENARIOS: readonly PreviewScenario[] = [
-  { ...scenario('home-memory-review', '记忆 · 三种会话状态', ['empty', 'updated', 'many'],
-    ['切换三个独立会话查看无更新、少量更新和大量更新；大量条目采用预览与分页详情。'],
-    ['仅使用隔离的记忆与会话样本，不调用真实算法。']), titleKey: 'memoryReview', simulation: { memory: 'review' } },
+  {
+    ...homeScenario('home-memory-review', zh.memoryReview, ['empty', 'updated', 'many'],
+      ['memoryReviewExpected'], ['memoryReviewLimitation']),
+    titleKey: 'memoryReview',
+    section: 'areaDaily',
+    simulation: { memory: 'review' },
+  },
   {
     ...homeScenario(
       'home-states',
@@ -535,7 +539,7 @@ const HOME_SCENARIOS: readonly PreviewScenario[] = [
     titleKey: 'homeTaskRetry',
     section: 'areaRecovery',
     capabilityKeys: ['tryTaskRetry'],
-    home: { projects: 1, tasks: 1, read: 'fail-once' },
+    home: { projects: 1, tasks: 1, read: 'failed' },
   },
   {
     ...homeScenario(

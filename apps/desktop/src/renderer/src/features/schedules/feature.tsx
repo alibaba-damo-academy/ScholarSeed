@@ -14,6 +14,7 @@ import {
   ScheduleOverviewAnchor,
   ScheduleArchiveNotice,
   ScheduleConversationTitle,
+  ScheduleConversationEdit,
   ScheduleOverview,
 } from './Conversation'
 
@@ -74,6 +75,12 @@ export function schedulesFeature(): FeatureModule {
       },
     ],
     panels: [
+      {
+        key: 'schedule-conversation-edit',
+        slot: 'conversation-actions',
+        title: (i18n) => i18n.getFixedT(null, 'schedules')('edit'),
+        render: () => <ScheduleConversationEdit />,
+      },
       {
         key: 'schedule-readonly-notice',
         slot: 'conversation-readonly-notice',

@@ -1,11 +1,11 @@
 import React, { useId, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button, IconButton, Tag } from '../../components/ui'
+import { Button, IconButton, Tag, Tooltip } from '../../components/ui'
 import { visibleInterestCount, type DiscoveryInterest } from './feed'
 
 const MORE_STYLE =
-  'shrink-0 !h-auto !gap-[var(--vds-space-1)] !rounded-[var(--vds-radius-4)] !border-0 !bg-[var(--vds-bg-gray-default-transparent)] enabled:hover:!bg-[var(--vds-bg-gray-hover)] !px-[var(--vds-space-2)] !py-[calc(var(--vds-space-5)/4)] !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-secondary)]'
+  'shrink-0 !h-auto !gap-[var(--vds-space-1)] !rounded-[var(--vds-radius-4)] !border-0 !bg-[var(--vds-bg-gray-default-transparent)] enabled:hover:![background-image:linear-gradient(var(--vds-other-overlay-2),var(--vds-other-overlay-2))] !px-[var(--vds-space-2)] !py-[calc(var(--vds-space-5)/4)] !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-secondary)]'
 
 const TAG_STYLE =
   'relative !inline-grid !h-[var(--vds-control-height-sm)] max-w-full shrink-0 grid-cols-[minmax(0,1fr)] !border-0 !rounded-[var(--vds-radius-4)] !bg-[var(--vds-bg-gray-default-transparent)] hover:![background-image:linear-gradient(var(--vds-other-overlay-2),var(--vds-other-overlay-2))] focus-within:![background-image:linear-gradient(var(--vds-other-overlay-2),var(--vds-other-overlay-2))] [--vds-tag-color:var(--vds-text-secondary)] [&>span]:w-full [&:hover>span]:!text-clip [&:focus-within>span]:!text-clip [&:hover>span]:[mask-image:linear-gradient(to_right,var(--vds-text-primary)_calc(100%_-_var(--vds-icon-7)_-_var(--vds-space-1)),transparent_calc(100%_-_var(--vds-icon-7)))] [&:focus-within>span]:[mask-image:linear-gradient(to_right,var(--vds-text-primary)_calc(100%_-_var(--vds-icon-7)_-_var(--vds-space-1)),transparent_calc(100%_-_var(--vds-icon-7)))] [&_button]:!absolute [&_button]:right-[var(--vds-space-2)] [&_button]:top-1/2 [&_button]:-translate-y-1/2 [&_button]:!m-0 [&_button]:!text-[var(--vds-tag-color)] [&_button]:!opacity-0 [&:hover_button]:!opacity-[var(--vds-opacity-full)] [&_button:focus-visible]:!opacity-[var(--vds-opacity-full)]'
@@ -103,7 +103,7 @@ export function Interests({
           data-add
           variant="ghost"
           size="sm"
-          label={t('discovery.feed.customInterest')}
+          label={t('discovery.feed.addKeywordTitle')}
           icon={<Plus />}
           className="shrink-0"
         />
@@ -130,14 +130,17 @@ export function Interests({
               {item.label[language]}
             </Tag>
           ))}
-          <IconButton
-            variant="ghost"
-            size="sm"
-            label={t('discovery.feed.customInterest')}
-            icon={<Plus />}
-            className="!bg-[var(--vds-bg-gray-default-transparent)]"
-            onClick={onAdd}
-          />
+          <Tooltip content={t('discovery.feed.addKeywordTitle')} portalled side="top">
+            <IconButton
+              variant="ghost"
+              size="sm"
+              label={t('discovery.feed.addKeywordTitle')}
+              title={undefined}
+              icon={<Plus />}
+              className="!bg-[var(--vds-bg-gray-default-transparent)] enabled:hover:![background-image:linear-gradient(var(--vds-other-overlay-2),var(--vds-other-overlay-2))]"
+              onClick={onAdd}
+            />
+          </Tooltip>
         </div>
         {overflow && (
           <Button

@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { FindPanel } from '../../components/primitive/FindPanel'
 import { conversationMatches, nextOccurrence } from './find'
@@ -9,11 +10,13 @@ const ACTIVE_HIGHLIGHT = 'conversation-find-active'
 export function ConversationFinder({
   root,
   boundaryRef,
+  headerTarget,
   focusRequest,
   onClose,
 }: {
   root: React.RefObject<HTMLDivElement | null>
   boundaryRef?: React.RefObject<HTMLElement | null>
+  headerTarget?: HTMLDivElement | null
   focusRequest: number
   onClose: () => void
 }): React.JSX.Element {
@@ -25,6 +28,46 @@ export function ConversationFinder({
   const [anchor, setAnchor] = useState({ x: 0, y: 0, height: 0, width: 0 })
   const [ranges, setRanges] = useState<Range[]>([])
   const [active, setActive] = useState(0)
+  const [inline, setInline] = useState(false)
+  const inlineRef = useRef(false)
+  const selection = useRef<{ start: number | null; end: number | null } | null>(null)
+
+  useLayoutEffect(() => {
+    if (!headerTarget) {
+      inlineRef.current = false
+      setInline(false)
+      return
+    }
+    const update = () => {
+      const required = Number.parseFloat(
+        getComputedStyle(headerTarget).getPropertyValue('--vds-conversation-find-width')
+      )
+      const nextInline = headerTarget.getBoundingClientRect().width >= required
+      if (inlineRef.current === nextInline) return
+      const input = inputRef.current
+      if (input && document.activeElement === input) {
+        selection.current = { start: input.selectionStart, end: input.selectionEnd }
+      }
+      inlineRef.current = nextInline
+      setInline(nextInline)
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(headerTarget)
+    return () => observer.disconnect()
+  }, [headerTarget])
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const input = inputRef.current
+      if (selection.current && input) {
+        input.focus({ preventScroll: true })
+        input.setSelectionRange(selection.current.start, selection.current.end)
+        selection.current = null
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [inline])
 
   useLayoutEffect(() => {
     previousFocus.current = document.activeElement as HTMLElement | null
@@ -101,8 +144,12 @@ export function ConversationFinder({
     }
   }, [ranges, active, root])
 
-  return (
+  const panel = (
     <FindPanel
+      inline={inline}
+      showClose={false}
+      actionsClassName="gap-[var(--vds-ai-header-actions-gap)]"
+      className="w-[var(--vds-conversation-find-width)] max-w-full text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
       anchor={anchor}
       input={inputRef}
       testId="conversation-find"
@@ -136,4 +183,5 @@ export function ConversationFinder({
       onClose={onClose}
     />
   )
+  return inline && headerTarget ? createPortal(panel, headerTarget) : panel
 }
