@@ -1,8 +1,9 @@
-"""Local 02:00 reflection with durable catch-up and deferred active-session release."""
+"""Half-hour conversation scans and local 02:00 reflection with durable catch-up."""
 
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from datetime import datetime, timedelta
 
@@ -12,6 +13,9 @@ from service.platform.activity import ActivityDomain
 REFLECTION_HOUR = 2
 REFLECTION_INTERVAL_SECONDS = 30
 REFLECTION_CHECKPOINT = "daily_reflection"
+SCAN_MINUTES = 30
+SCAN_CHECKPOINT = "half_hour_scan"
+SCAN_PENDING_CHECKPOINT = "half_hour_scan_pending"
 logger = logging.getLogger(__name__)
 
 
@@ -31,13 +35,18 @@ class MemoryReflection:
 
     def busy(self, row):
         session_id = row["session_id"]
-        if self.sessions.is_running(session_id, SessionPrincipal(row["owner"])):
-            return True
-        history = self.sessions.history(session_id)
-        if history.get("recovery_pending") or history.get("recovery_blocked"):
-            return True
-        queued, _ = self.sessions.queued(session_id)
-        return bool(queued.get("messages"))
+        states = self.sessions.status([session_id], SessionPrincipal(row["owner"]), {})["sessions"]
+        return not states or any(
+            state.get(field)
+            for state in states
+            for field in (
+                "running",
+                "recovery_pending",
+                "recovery_blocked",
+                "pending_hil",
+                "queued_messages",
+            )
+        )
 
     async def tick(self, now=None):
         async with self.lock:
@@ -45,10 +54,19 @@ class MemoryReflection:
                 await self._reflect(now)
 
     async def _reflect(self, now=None):
-        day = reflection_day(now or datetime.now().astimezone())
+        now = now or datetime.now().astimezone()
+        day = reflection_day(now)
         due = self.versions.checkpoint(REFLECTION_CHECKPOINT) != day
+        slot = now.replace(
+            minute=now.minute // SCAN_MINUTES * SCAN_MINUTES, second=0, microsecond=0
+        ).isoformat()
+        scan_due = self.versions.checkpoint(SCAN_CHECKPOINT) != slot
+        pending_checkpoint = self.versions.checkpoint(SCAN_PENDING_CHECKPOINT)
+        scan_pending = set(json.loads(pending_checkpoint or "[]"))
+        registered = self.versions.sessions()
+        scan_pending.intersection_update(row["session_id"] for row in registered)
         rows = []
-        for row in self.versions.sessions():
+        for row in registered:
             if self.memory.owner_for_session:
                 try:
                     self.memory.owner_for_session(row["session_id"])
@@ -57,15 +75,22 @@ class MemoryReflection:
                         raise
                     self.memory.release(row["session_id"])
                     self.versions.unregister(row["session_id"])
+                    scan_pending.discard(row["session_id"])
                     continue
             if not self.memory.access_allowed(row["session_id"]):
+                if scan_due:
+                    scan_pending.add(row["session_id"])
                 if due:
                     self.versions.defer(row["session_id"], day)
                 continue
             rows.append(row)
         for row in rows:
-            if not due and not row["pending_release"] and not row["pending_reflection"]:
+            daily = due or row["pending_release"] or row["pending_reflection"]
+            if not daily and not scan_due and row["session_id"] not in scan_pending:
                 continue
+            # Restored authentication grants one catch-up attempt, with the same busy
+            # and switch checks as a scheduled scan. It never releases session pins.
+            scan_pending.discard(row["session_id"])
             try:
                 # Sync before any model call; running conversations retain their old indexes.
                 for binding in self.memory._scopes(row["session_id"]).values():
@@ -81,8 +106,20 @@ class MemoryReflection:
                 logger.exception(
                     "memory_reflection_session_failed session_id=%s", row["session_id"]
                 )
-                self.versions.defer(row["session_id"])
+                if daily:
+                    self.versions.defer(row["session_id"])
                 continue
+        # Submissions persist their queued receipt synchronously, before yielding to another
+        # trigger. A scan records its window even when all candidates are busy or disabled.
+        # Persist deferred admission before advancing the window so a restart cannot
+        # lose work while Desktop is still restoring its authenticated requests.
+        pending_value = json.dumps(sorted(scan_pending))
+        if pending_value != pending_checkpoint:
+            self.versions.checkpoint(SCAN_PENDING_CHECKPOINT, pending_value)
+        if scan_due:
+            self.versions.checkpoint(SCAN_CHECKPOINT, slot)
+        if not due and not any(row["pending_release"] or row["pending_reflection"] for row in rows):
+            return
         # Await actual extraction/consolidation before making new versions visible on rebind.
         if self.jobs.tasks:
             await asyncio.shield(asyncio.gather(*tuple(self.jobs.tasks), return_exceptions=True))

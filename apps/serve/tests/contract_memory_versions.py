@@ -54,10 +54,6 @@ class VersionsTest(unittest.TestCase):
             self.versions.pin("evil", "other", "global", first)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class DocumentLifecycleTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.fixture = fixtures.ScopeGenerationTest()
@@ -82,9 +78,7 @@ class DocumentLifecycleTest(unittest.IsolatedAsyncioTestCase):
         memory.refresh("account-session")
         pins = memory.versions.pins("account-session")
         submissions = []
-        sessions = SimpleNamespace(
-            is_running=lambda *_: False, history=lambda _: {}, queued=lambda _: ({}, None)
-        )
+        sessions = SimpleNamespace(status=lambda *_: {"sessions": [{"running": False}]})
         jobs = SessionMemoryJobs(self.service, self.fixture.bindings, Activities())
         reflection = MemoryReflection(
             SimpleNamespace(generate=lambda *args, **kwargs: submissions.append(args)),
@@ -260,9 +254,7 @@ class DocumentLifecycleTest(unittest.IsolatedAsyncioTestCase):
         pinned = memory.revision("busy")
         running = {"busy"}
         sessions = SimpleNamespace(
-            is_running=lambda sid, _: sid in running,
-            history=lambda _: {},
-            queued=lambda _: ({}, None),
+            status=lambda ids, *_: {"sessions": [{"running": sid in running} for sid in ids]},
         )
         submissions = []
         sync = SimpleNamespace(
@@ -299,8 +291,11 @@ class DocumentLifecycleTest(unittest.IsolatedAsyncioTestCase):
             ]
         )
         count = len(submissions)
+        maintenance_calls = len(self.store.calls(self.owner, "global"))
         await reflection.tick(datetime(2026, 11, 18, 12, 0))
-        self.assertEqual(len(submissions), count)
+        self.assertEqual(len(submissions), count + 2)
+        self.assertEqual(len(self.store.calls(self.owner, "global")), maintenance_calls)
+        self.assertEqual(memory.revision("busy"), next_pin)
         memory.refresh("idle")
         restarted = MemoryReflection(sync, jobs, memory, sessions)
         await restarted.tick(datetime(2026, 11, 20, 10, 0))
@@ -339,3 +334,7 @@ class ReflectionClockTest(unittest.TestCase):
         self.assertEqual(reflection_day(datetime(2026, 11, 18, 1, 59)), "2026-11-17")
         self.assertEqual(reflection_day(datetime(2026, 11, 18, 2, 0)), "2026-11-18")
         self.assertEqual(reflection_day(datetime(2026, 11, 20, 10, 0)), "2026-11-20")
+
+
+if __name__ == "__main__":
+    unittest.main()

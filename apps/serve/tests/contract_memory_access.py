@@ -198,3 +198,7 @@ class CaptureAdmissionContract(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(service.mode_enabled("u", "project"))
         self.assertTrue(service.capture(**event))
         self.assertTrue(service.for_project("A").store.pending("u", project_id="A"))
+
+
+if __name__ == "__main__":
+    unittest.main()
