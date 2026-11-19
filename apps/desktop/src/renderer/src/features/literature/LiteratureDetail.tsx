@@ -692,10 +692,12 @@ export function LiteratureDetail({
   onIntentConsumed,
   onItemUpdated,
   presentation = 'detail',
+  noteProjectId,
   headerActionsHost,
 }: {
   headerActionsHost?: HTMLElement | null
   presentation?: 'detail' | 'reader'
+  noteProjectId?: string | null
   id: string | null
   attachmentId: string | null
   intent?: LiteratureDetailIntent | null
@@ -1626,6 +1628,7 @@ export function LiteratureDetail({
         <TabsContent className="min-h-0 overflow-hidden" value={DETAIL_TAB.notes}>
           {item ? (
             <LiteratureNotes
+              projectId={noteProjectId === undefined ? (projectId ?? '') : (noteProjectId ?? '')}
               itemId={item.id}
               notes={item.notes ?? []}
               startNew={pendingIntent?.action === 'note' ? pendingIntent.nonce : 0}
