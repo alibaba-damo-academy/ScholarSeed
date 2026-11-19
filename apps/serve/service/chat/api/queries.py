@@ -34,10 +34,17 @@ def register_project_queries(
     activities: Activities,
     owner_handlers: Mapping[tuple[str, str], Callable[[str, str, Any], BaseModel]] | None = None,
     owner_for_session: Callable[[str], str] | None = None,
+    session_handlers: Mapping[tuple[str, str], Callable[..., BaseModel]] | None = None,
 ) -> APIRouter:
     router = APIRouter(dependencies=[Depends(session_bridge_admission(sessions, activities))])
 
-    def endpoint(key: tuple[str, str], handler: Callable[..., BaseModel], *, owned: bool = False):
+    def endpoint(
+        key: tuple[str, str],
+        handler: Callable[..., BaseModel],
+        *,
+        owned: bool = False,
+        scoped: bool = False,
+    ):
         async def query(request: Request) -> JSONResponse:
             live = bridge_caller(request, sessions)
             if live is None or not live.ledger.active_turn_id:
@@ -76,7 +83,11 @@ def register_project_queries(
                 result = await activities.to_thread(
                     ActivityDomain.BRIDGE,
                     handler,
-                    *((owner, project_id, command) if owned else (project_id, command)),
+                    *(
+                        (live.id, owner, project_id, command)
+                        if scoped
+                        else (owner, project_id, command) if owned else (project_id, command)
+                    ),
                 )
             except ProjectQueryError as error:
                 return JSONResponse({"ok": False, "error": str(error)}, HTTP_400_BAD_REQUEST)
@@ -96,6 +107,12 @@ def register_project_queries(
     for key, handler in (owner_handlers or {}).items():
         router.add_api_route(
             BRIDGE_REQUESTS[key].route, endpoint(key, handler, owned=True), methods=["POST"]
+        )
+    for key, handler in (session_handlers or {}).items():
+        router.add_api_route(
+            BRIDGE_REQUESTS[key].route,
+            endpoint(key, handler, owned=True, scoped=True),
+            methods=["POST"],
         )
     app.include_router(router)
     return router

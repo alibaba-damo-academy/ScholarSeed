@@ -6,7 +6,7 @@ from jsonschema import Draft202012Validator
 
 from service.memory.domain.model import DIMENSIONS, require
 
-CONTRACT = "overview-parent-dimension-lists-v12"
+CONTRACT = "overview-parent-dimension-lists-v13"
 PROJECTION = "parent-title-sources-dimension-lists-to-flat-v2"
 CLASSIFICATION = "schema-dimension-restricted-primary-record-v1"
 TITLE_MAXIMUM = 80
@@ -36,7 +36,7 @@ def schema(revision, record_dimensions):
         "title_support_ids": {
             "type": "array",
             "items": {"type": "string", "enum": ids},
-            "description": "Records supporting the shared task identity in title; at least one for a named task, empty for null title. These do not replace evidence for each content statement.",
+            "description": "Unique record IDs supporting the shared task identity in title; at least one for a named task, empty for null title. These do not replace evidence for each content statement.",
         },
     }
     for dimension in DIMENSIONS:
@@ -50,6 +50,7 @@ def schema(revision, record_dimensions):
                 "support_record_ids": {
                     "type": "array",
                     "items": {"type": "string", "enum": ids},
+                    "description": "Unique IDs of records supporting this statement.",
                 },
                 "summary": {
                     "type": "string",
@@ -127,6 +128,9 @@ def _checked(output, revision, record_dimensions, record_texts, *, partition_uni
     items, seen = [], set()
     for work in _content_works(output):
         title, title_refs = work["title"], work["title_support_ids"]
+        # Providers can reject JSON Schema's uniqueItems keyword. Enforce it
+        # here, before alias restoration or projection can deduplicate evidence.
+        require(len(title_refs) == len(set(title_refs)), "duplicate_title_sources")
         if title is None:
             require(not title_refs, "unscoped_title_sources_must_be_empty")
         else:
@@ -134,6 +138,8 @@ def _checked(output, revision, record_dimensions, record_texts, *, partition_uni
             require(bool(title_refs), "named_title_sources_required")
         for dimension in DIMENSIONS:
             for content in work[dimension]:
+                support_refs = content["support_record_ids"]
+                require(len(support_refs) == len(set(support_refs)), "duplicate_summary_sources")
                 require(content["summary"].strip(), "empty_summary")
                 require(
                     record_dimensions[content["primary_record_id"]] == dimension,

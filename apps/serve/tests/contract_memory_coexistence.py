@@ -56,6 +56,15 @@ class CoexistenceContracts(unittest.TestCase):
         self.publish("Updated conversation projection\n")
         self.assertEqual(self.path.read_text(), result)
 
+    def test_crlf_projection_replaces_owned_block_without_duplication(self):
+        self.publish("First conversation projection\n")
+        self.path.write_bytes(self.path.read_bytes().replace(b"\n", b"\r\n"))
+        self.publish("Updated conversation projection\n")
+        result = self.path.read_bytes()
+        self.assertEqual(result.count(b"<!-- MemoryProjection -->"), 1)
+        self.assertNotIn(b"First conversation projection", result)
+        self.assertIn(self.foreign.replace("\n", "\r\n").encode(), result)
+
     def test_clear_retains_foreign_blocks_and_manual_text(self):
         self.publish("Conversation projection\n")
         remove_documents(self.database, "user", "global", [], directory=self.directory)

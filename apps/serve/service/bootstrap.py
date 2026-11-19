@@ -120,6 +120,7 @@ from service.content.persistence.catalog import (
     ExternalRootRow,
     ProjectCreation,
 )
+from service.content.service.builtins import BuiltinProjects
 from service.content.service.context import ContentContextProvider
 from service.content.service.operations import (
     AdoptProject,
@@ -261,6 +262,8 @@ from service.paths import (
 )
 from service.perception.api import register_memory_routes as register_perception_routes
 from service.perception.files import DIRECTORY_NAME as MEMORY_DIRECTORY_NAME
+from service.perception.files import FILE_NAMES as PERCEPTION_FILE_NAMES
+from service.perception.files import publish_directory as publish_perception_directory
 from service.perception.policy import MAX_CONTEXT_CHARS, SOURCE_FILE_MISSING, TURN_EXTRACTION_BUDGET
 from service.perception.queries import MemoryQueries
 from service.perception.store import MemorySchema as PerceptionSchema
@@ -311,7 +314,11 @@ from service.platform.domains import (
 from service.platform.excerpts import ExcerptSourceKind
 from service.platform.guardian import from_environment as native_guardian
 from service.platform.local import local_listener
-from service.platform.memory import MEMORY_GLOBAL_NAMESPACE, MEMORY_PROJECT_PREFIX
+from service.platform.memory import (
+    MEMORY_GLOBAL_NAMESPACE,
+    MEMORY_PROJECT_PREFIX,
+    project_memory_namespace,
+)
 from service.platform.notifications import ChangeHub
 from service.platform.reclamation import reclaim_coordination
 from service.platform.records import RecordOwner
@@ -3736,6 +3743,8 @@ def create_app(
         recovery_state=app.state.content.set_recovery_state if snapshot.isolated_projects else None,
     )
     app.state.content_operations = operations
+    builtin_projects = BuiltinProjects(app.state.content_catalog, app.state.content, operations)
+    app.state.session_service.bind_default_project(builtin_projects.literature)
 
     async def link_import(job: ImportJob) -> None:
         await operations.execute(
@@ -3745,6 +3754,7 @@ def create_app(
     app.state.resource_imports.bind_linker(link_import)
 
     async def close_storage_and_operations() -> None:
+        await builtin_projects.aclose()
         failures: list[BaseException] = []
         if default_project_task is not None:
             default_project_task.cancel()
@@ -4339,9 +4349,48 @@ def _compose_app(
             raise ValueError("memory_project_unavailable")
         return Path(content.resolve(project_id, MEMORY_DIRECTORY_NAME))
 
+    def projection_namespace(path, owner):
+        namespace = MEMORY_GLOBAL_NAMESPACE
+        if Path(path) != memory_service.documents.directory(owner, namespace):
+            project = next(
+                (
+                    project
+                    for project in content.projects()
+                    if perception_memory_directory(project.id) == Path(path)
+                ),
+                None,
+            )
+            if project is None:
+                raise ValueError("memory_project_required")
+            namespace = project_memory_namespace(project.id)
+        return namespace
+
+    def publish_perception(path, owner, sections):
+        namespace = projection_namespace(path, owner)
+        project_id = (
+            namespace.removeprefix(MEMORY_PROJECT_PREFIX)
+            if namespace != MEMORY_GLOBAL_NAMESPACE
+            else ""
+        )
+        categories = perception_service.files.categories(owner, project_id)
+        records = {
+            PERCEPTION_FILE_NAMES[dimension]: {row["public_id"]: row for row in rows}
+            for dimension, rows in categories.items()
+        }
+        return memory_service.documents.publish_projection(
+            owner, namespace, sections, publish_perception_directory, records
+        )
+
+    def clear_perception(path, owner, sections):
+        return memory_service.documents.clear_projection(
+            owner, projection_namespace(path, owner), sections, publish_perception_directory
+        )
+
     perception_service = WorkspaceMemory(
         perception_store,
         InferenceProvider(app.state.model_service),
+        publisher=publish_perception,
+        clearer=clear_perception,
         context=memory_context,
         resolve=resolve_memory_object,
         metadata=memory_metadata,
@@ -4383,19 +4432,7 @@ def _compose_app(
         return objects
 
     def memory_summary(session_id, project_id, question, literature_ids):
-        try:
-            record = app.state.session_catalog.get(session_id)
-            if record is None:
-                return ""
-            return perception_service.summary(
-                perception_owner(record.principal_id),
-                project_id or "",
-                question,
-                [],
-            )
-        except Exception:
-            _log.exception("memory_summary_unavailable")
-            return ""
+        return session_memory.file_evidence(session_id)
 
     async def prepare_memory(session_id, body, user_id, model_key):
         record = app.state.session_catalog.get(session_id)
@@ -4658,7 +4695,7 @@ def _compose_app(
     resource_import_router = register_resource_import_bridge(
         app, app.state.session_service, app.state.assistant_resources, activities=activities
     )
-    memory_queries = MemoryQueries(perception_service)
+    memory_queries = MemoryQueries(perception_service, snapshot=session_memory.file_records)
 
     def memory_query_owner(session_id: str) -> str:
         record = app.state.session_catalog.get(session_id)
@@ -4684,10 +4721,10 @@ def _compose_app(
             ("literature", "detail"): literature_queries.detail,
         },
         activities=activities,
-        owner_handlers={
-            ("perception", "search"): memory_queries.search,
-            ("perception", "detail"): memory_queries.detail,
-            ("perception", "evidence"): memory_queries.evidence,
+        session_handlers={
+            ("perception", "search"): memory_queries.session_search,
+            ("perception", "detail"): memory_queries.session_detail,
+            ("perception", "evidence"): memory_queries.session_evidence,
         },
         owner_for_session=memory_query_owner,
     )

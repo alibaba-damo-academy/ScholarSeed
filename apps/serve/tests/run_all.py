@@ -253,6 +253,8 @@ SUITES = [
     "contract_spreadsheet_processors",
     "contract_csv",
     "contract_memory_scope_generation",
+    "contract_memory_versions",
+    "contract_builtin_projects",
     "contract_model_profiles",
     "contract_model_capabilities",
     "contract_session_model",

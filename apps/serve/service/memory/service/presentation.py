@@ -1,23 +1,16 @@
 """Real memory documents and per-session changes for the Desktop settings surface."""
 
 from datetime import UTC, datetime
-from pathlib import Path
 
+from service.memory.service.documents import DIMENSION_FILES
 from service.platform.memory import MEMORY_GLOBAL_NAMESPACE, project_memory_namespace
-
-DIMENSION_FILES = {
-    "personal_background": ("background", "background.md"),
-    "collaboration_process": ("collaboration", "collaboration.md"),
-    "output_requirements": ("expression", "expression.md"),
-    "research_focus": ("focus", "research-focus.md"),
-    "research_arrangements_and_progress": ("progress", "research-progress.md"),
-}
 
 
 def library_group(service, owner, project=None):
     namespace = project_memory_namespace(project.id) if project else MEMORY_GLOBAL_NAMESPACE
-    revision = service.store.published_revision(owner, namespace)
-    rows = service.store.consolidated(owner, namespace, revision)
+    snapshot = service.documents.synchronize(owner, namespace)
+    revision = snapshot["revision"]
+    rows = service.documents.entries(snapshot)
     batches = [
         b
         for b in service.store.batches(owner, namespace)
@@ -48,46 +41,38 @@ def library_group(service, owner, project=None):
                 ).isoformat(),
             }
         )
-    overview = service.store.overview_document(owner, namespace, revision)
+    directory = service.documents.directory(owner, namespace)
     documents = []
-    if entries:
-        updated = max(e["updatedAt"] for e in entries)
+    for name, document in sorted(snapshot["files"].items()):
+        selected = (
+            [
+                entry
+                for entry in entries
+                if any(row["id"] == entry["id"] for row in document.get("entries", []))
+            ]
+            if name != "MEMORY.md"
+            else entries
+        )
         documents.append(
             {
-                "name": "MEMORY.md",
-                "path": overview["path"],
-                "text": overview["text"],
-                "updatedAt": updated,
-                "entries": entries,
+                "name": name,
+                "path": str(directory / name),
+                "text": document["text"] if document["status"] != "unreadable" else "",
+                "status": document["status"],
+                **(
+                    {"dimension": DIMENSION_FILES[document["dimension"]][0]}
+                    if document.get("dimension")
+                    else {}
+                ),
+                "updatedAt": document["updated_at"],
+                "entries": selected,
             }
         )
-        for dimension, filename in DIMENSION_FILES.values():
-            selected = [entry for entry in entries if entry["dimension"] == dimension]
-            if not selected:
-                continue
-            text = (
-                "\n\n".join(
-                    f"## {entry['id']}\n\n{entry['content']}\n\nSources: {entry['source']}"
-                    for entry in selected
-                )
-                + "\n"
-            )
-            path = service.store.detail_document(owner, namespace, revision, text, filename)
-            documents.append(
-                {
-                    "name": filename,
-                    "path": path,
-                    "text": service.store.document_text(path),
-                    "dimension": dimension,
-                    "updatedAt": max(e["updatedAt"] for e in selected),
-                    "entries": selected,
-                }
-            )
     return {
         "id": project.id if project else MEMORY_GLOBAL_NAMESPACE,
         "scope": "project" if project else "global",
         "name": project.name if project else "",
-        "path": str(Path(overview["path"]).parent) + "/" if overview["path"] else "",
+        "path": str(directory) + "/",
         "entries": entries,
         "files": documents,
     }

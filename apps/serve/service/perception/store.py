@@ -1206,7 +1206,7 @@ class MemoryStore:
             row["truncated"] = bool(row["truncated"])
         return rows
 
-    def evidence(self, owner: str, memory_id: int) -> list[dict] | None:
+    def evidence(self, owner: str, memory_id: int, *, record=None) -> list[dict] | None:
         with reader(self.database) as db:
             memory = event_rows(
                 db,
@@ -1215,6 +1215,17 @@ class MemoryStore:
             ).fetchone()
             if memory is None:
                 return None
+            if record is not None:
+                if record["id"] != memory_id or tuple(
+                    record[key] for key in ("kind", "object_id", "project_id")
+                ) != tuple(memory[1:]):
+                    raise ValueError("memory_source_mismatch")
+                memory = (
+                    json.dumps(record["evidence"]),
+                    record["kind"],
+                    record["object_id"],
+                    record["project_id"],
+                )
             ids = list(dict.fromkeys(json.loads(memory[0])))
             placeholders = ",".join("?" for _ in ids)
             rows = [

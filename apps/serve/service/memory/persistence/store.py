@@ -20,11 +20,9 @@ from service.memory.domain.model import (
     require,
     string,
 )
-from service.memory.domain.utils import render_overview
 from service.memory.persistence.artifacts import (
     DocumentDirectory,
-    publish_document,
-    read_published_document,
+    prepare_document_directory,
 )
 from service.memory.persistence.bindings import MEMORY_JOBS_TABLE
 from service.memory.persistence.consolidation import (
@@ -34,6 +32,7 @@ from service.memory.persistence.consolidation import (
     visible_items,
 )
 from service.memory.persistence.schema import SchemaOwner
+from service.memory.persistence.versions import VERSION_DDL
 from service.persistence.project import reader, transaction
 
 SOURCE_METADATA_QUERY_SIZE = 400
@@ -43,6 +42,7 @@ GENERATION_USAGE_TRACKING = "generation_usage_v1"
 
 DDL = (
     *CONSOLIDATION_DDL,
+    *VERSION_DDL,
     "CREATE TABLE IF NOT EXISTS memory_scope_extractions(owner TEXT NOT NULL,namespace TEXT NOT NULL,checkpoint TEXT NOT NULL,partitions TEXT NOT NULL,PRIMARY KEY(owner,namespace,checkpoint))",
     "CREATE TABLE IF NOT EXISTS memory_generations(owner TEXT NOT NULL,namespace TEXT NOT NULL,generation INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(owner,namespace))",
     "CREATE TABLE IF NOT EXISTS memory_libraries(owner TEXT,namespace TEXT,revision INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(owner,namespace))",
@@ -78,30 +78,6 @@ class MemoryStore(ConsolidationStore, SchemaOwner):
 
     def document_root(self, owner: str, namespace: str) -> Path | None:
         return self.document_directory(owner, namespace) if self.document_directory else None
-
-    def detail_document(
-        self, owner: str, namespace: str, revision: int, text: str, filename: str
-    ) -> str:
-        """Serialize detail publication with scope clearing and overview updates."""
-        with transaction(self.path, immediate=True, private=True) as connection:
-            newest = connection.execute(
-                "SELECT MAX(revision) FROM memory_overviews WHERE owner=? AND namespace=?",
-                (owner, namespace),
-            ).fetchone()[0]
-            require(newest == revision, "overview_revision_changed")
-            return publish_document(
-                self.path,
-                owner,
-                namespace,
-                revision,
-                text,
-                filename=filename,
-                directory=self.document_root(owner, namespace),
-            )
-
-    def document_text(self, path: str) -> str:
-        """Return the published artifact, including other producers' retained text."""
-        return read_published_document(Path(path))
 
     def scoped_extraction(self, owner, namespace, checkpoint):
         with reader(self.path) as db:
@@ -668,6 +644,7 @@ class MemoryStore(ConsolidationStore, SchemaOwner):
         *,
         generation_key: str = "",
     ) -> None:
+        prepare_document_directory(self.document_root(owner, namespace))
         with transaction(self.path, immediate=True, private=True) as connection:
             row = connection.execute(
                 "SELECT revision FROM memory_libraries WHERE owner=? AND namespace=?",
@@ -720,14 +697,6 @@ class MemoryStore(ConsolidationStore, SchemaOwner):
                     "ON CONFLICT(owner,namespace,revision) DO UPDATE SET generation_key=excluded.generation_key,items_hash=excluded.items_hash",
                     (owner, namespace, revision, generation_key, fingerprint(items)),
                 )
-            publish_document(
-                self.path,
-                owner,
-                namespace,
-                revision,
-                render_overview(revision, items, namespace=namespace),
-                directory=self.document_root(owner, namespace),
-            )
 
     def overview_generated(
         self, owner: str, namespace: str, revision: int, generation_key: str
@@ -772,35 +741,6 @@ class MemoryStore(ConsolidationStore, SchemaOwner):
         with reader(self.path) as connection:
             connection.execute("BEGIN")
             return self._overview(connection, owner, namespace, revision)
-
-    def overview_document(self, owner: str, namespace: str, revision: int) -> dict[str, str]:
-        """Materialize the selected published revision, never trust a stale file.
-
-        A missing overview has no artifact. This covers initial empty libraries and
-        removed revisions without recreating cleared content. The lock serializes
-        materialization, explicit regeneration, and library clear across processes.
-        """
-        with transaction(self.path, immediate=True, private=True) as connection:
-            items = self._overview(connection, owner, namespace, revision)
-            text = render_overview(revision, items or [], namespace=namespace)
-            newest = connection.execute(
-                "SELECT MAX(revision) FROM memory_overviews WHERE owner=? AND namespace=?",
-                (owner, namespace),
-            ).fetchone()[0]
-            path = (
-                publish_document(
-                    self.path,
-                    owner,
-                    namespace,
-                    revision,
-                    text,
-                    latest=revision == newest,
-                    directory=self.document_root(owner, namespace) if revision == newest else None,
-                )
-                if items is not None
-                else ""
-            )
-            return {"text": text, "path": path}
 
     @staticmethod
     def _claim(connection: Any, batch: dict, *, allow_extracting: bool = False) -> None:

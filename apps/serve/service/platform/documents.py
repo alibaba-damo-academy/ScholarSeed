@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -29,3 +30,23 @@ def projection_lock(directory: Path) -> Iterator[None]:
             _directory_locks[key] = lock
     with lock:
         yield
+
+
+PERCEPTION_MARKER = re.compile(r"(?m)^\[Perception#([^\]\r\n]+)\][ \t]?")
+
+
+def perception_blocks(text: str):
+    ranges = []
+    for match in PERCEPTION_MARKER.finditer(text):
+        end_marker = f"<!-- /Perception#{match[1]} -->"
+        end = text.find(end_marker, match.end())
+        if end >= 0:
+            end += len(end_marker)
+        else:
+            blank = text.find("\n\n", match.end())
+            end = len(text) if blank < 0 else blank
+            next_marker = PERCEPTION_MARKER.search(text, match.end())
+            if next_marker:
+                end = min(end, next_marker.start())
+        ranges.append((match[1], match.start(), end))
+    return ranges
