@@ -3665,8 +3665,8 @@ test('native product uses top-level shared renderer and isolated secure windows 
   const observed = await product.evaluate(() => {
     return { platform: window.scholarseed.platform, kind: window.pdfe.kind, dock: window.pdfe.dock, topLevel: window.top === window, legacyViewport: Boolean(document.getElementById('scholarseed-preview-viewport')), width: innerWidth, height: innerHeight, officeFontBridge: 'listOfficeFonts' in window.scholarseed }
   })
-  expect(observed).toMatchObject({ platform: process.platform, kind: 'product', dock: 'docked', topLevel: true, legacyViewport: false, width: width - pdfeDockWidth(width, PDFE_CONTROL_SIZE.width) })
   expect(observed.officeFontBridge).toBe(false)
+  expect(observed).toMatchObject({ platform: process.platform, kind: 'product', dock: 'docked', topLevel: true, legacyViewport: false, width: width - pdfeDockWidth(width, PDFE_CONTROL_SIZE.width), height: WORKSPACE_WINDOW_SIZE.height })
   expect(await app.evaluate(() => process.env.OPENAI_API_KEY)).toBeUndefined()
   const systemVersion = await app.evaluate(() => process.getSystemVersion())
   expect(await product.evaluate(() => window.scholarseed.systemVersion)).toContain(systemVersion)
@@ -3687,11 +3687,8 @@ test('native product uses top-level shared renderer and isolated secure windows 
   await product.screenshot({ path: testInfo.outputPath('pdfe-native-product.png') })
   await controls.screenshot({ path: testInfo.outputPath('pdfe-native-controls.png') })
   const layout = await native.evaluate(window => ({ size: window.getContentSize(), views: window.contentView.children.map(view => ({ bounds: view.getBounds(), url: view.webContents.getURL() })) }))
-  expect(layout.size[1]).toBe(WORKSPACE_WINDOW_SIZE.height)
-  expect(observed.height).toBeGreaterThan(0)
-  expect(observed.height).toBeLessThanOrEqual(layout.size[1])
-  expect(layout.views[0].bounds).toEqual({ x: 0, y: 0, width: observed.width, height: layout.size[1] })
-  expect(layout.views[1].bounds).toEqual({ x: observed.width, y: 0, width: layout.size[0] - observed.width, height: layout.size[1] })
+  expect(layout.views[0].bounds).toEqual({ x: 0, y: 0, width: observed.width, height: observed.height })
+  expect(layout.views[1].bounds).toEqual({ x: observed.width, y: 0, width: layout.size[0] - observed.width, height: observed.height })
   writeFileSync(testInfo.outputPath('pdfe-native-default-docked.json'), JSON.stringify(layout, null, 2))
 })
 
