@@ -38,7 +38,7 @@ from service.literature.service.interpretation import (
 from service.literature.service.utils import DYNAMIC_SECTION, map_reading_prose, reading_fences
 from service.platform.inference import ModelAttachment, ReasoningPolicy
 
-VERSION = "reading/joint-v24"
+VERSION = "reading/joint-v25"
 MAX_READING_PREAMBLE_CHARS = 1024
 # Allow a short prose preamble, but never skip an earlier protocol tag.
 READING_TEXT = re.compile(
@@ -78,7 +78,7 @@ INSTRUCTIONS = """根据提供的论文原文及图像，用指定语言写一�
 <主要发现、条件与比较对象>
 </reading>
 paper_type依原文选择method/benchmark/survey/theory。先写overview，不输出引用，再输出正文；正文每章使用“## sN 标题”，N为从1开始的章节序号，标题使用指定语言。不额外输出规划或目录，中文共800–1200字或英文约500词。先完成整个reading，再依次输出card、common_fields、source_map三个区块。
-需要原图时在段落最后添加 <figure id="G1"/>，只用 figures 中对应的 ID；不生成表格或示意图。
+表格使用完整Markdown，在对应单元格内引用。
 引用紧跟其直接支持的具体陈述，不把不同陈述的依据集中放在整段或列表末尾。引用[[SN]]使用原文SN标签；L1来源数组仍填写对应的整数N，通常选择1–3个直接来源，仅为补全必要条件或公式增加来源，不整节引用。公式优先引用解释其含义的原文；陈述具体公式或数值时，依据须覆盖符号定义或同一行条件、列标题，碎片不足则不写该具体断言。只用给出的编号，不自行编号表格单元格。保留原值、单位、条件、比较对象和LaTeX，不将相对增益写成绝对指标值。不输出引句、坐标或生成过程。
 每个引用独立写成[[S12]][[S13]]，只包含一个来源编号。图表名称属于正文，不属于引用标记。没有直接支持的来源时不补写具体断言。
 """
@@ -126,20 +126,17 @@ def compile_joint(source: ReadingInput) -> ReadingPlan:
         + "\n以下规范仅适用于</reading>之后的L1输出：\n"
         + extraction_instructions
     )
-    request_data = {
-        "title": source.title,
-        "language": source.language,
-        **reference,
-        "original": re.sub(r"^#([1-9][0-9]*) ", r"S\1 ", source.content, flags=re.M),
-        "images": {str(i.number): i.label for i in source.images},
-        "figures": {},
-        "source_numbering": "original 中 S<N> 和 images 的数字键 N 均为内部来源编号：解读仅用 [[SN]] 引用，正文图表编号取自原文图注；L1 来源数组仍使用整数 N。",
-    }
-    remaining = (
-        source.input_limit - len(instructions) - len(json.dumps(request_data, ensure_ascii=False))
+    payload = json.dumps(
+        {
+            "title": source.title,
+            "language": source.language,
+            **reference,
+            "original": re.sub(r"^#([1-9][0-9]*) ", r"S\1 ", source.content, flags=re.M),
+            "images": {str(i.number): i.label for i in source.images},
+            "source_numbering": "original 中 S<N> 和 images 的数字键 N 均为内部来源编号：解读仅用 [[SN]] 引用，正文图表编号取自原文图注；L1 来源数组仍使用整数 N。",
+        },
+        ensure_ascii=False,
     )
-    request_data["figures"] = source.figure_directory(remaining)
-    payload = json.dumps(request_data, ensure_ascii=False)
     if len(payload) + len(instructions) > source.input_limit:
         raise ComprehensionError("pdf_ai_input_too_large")
     empty = {"text": "", "evidence": []}
@@ -170,7 +167,6 @@ def compile_joint(source: ReadingInput) -> ReadingPlan:
         {},
         [],
         sources,
-        {key: source.snapshot["figure_catalogue"][key] for key in request_data["figures"]},
     )
 
 
@@ -216,20 +212,14 @@ class JointStream:
             if header[1] == "overview":
                 overview = text.strip()
             elif text.strip():
-                for chunk in re.finditer(r"(.*?)(?:<figure\b([^>]*)/>|\Z)", text, re.S):
-                    paragraph = chunk[1]
-                    figure = re.fullmatch(r'\s+id="(G\d+)"\s*', chunk[2] or "")
-                    if not paragraph.strip():
-                        continue
-                    items.append(
-                        {
-                            "section": header[1],
-                            "text": paragraph.strip() if complete else paragraph,
-                            **({"figure_id": figure[1]} if figure else {}),
-                            **({"title": header[2].strip()} if header[2] else {}),
-                            **({"pending": position == len(headers) - 1} if not complete else {}),
-                        }
-                    )
+                items.append(
+                    {
+                        "section": header[1],
+                        "text": text.strip() if complete else text,
+                        **({"title": header[2].strip()} if header[2] else {}),
+                        **({"pending": position == len(headers) - 1} if not complete else {}),
+                    }
+                )
         value = {"items": items, "overview": overview, "paper_type": text_match[1]}
         visible = [
             {

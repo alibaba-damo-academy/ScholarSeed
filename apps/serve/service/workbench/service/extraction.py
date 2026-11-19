@@ -496,7 +496,7 @@ def decode_index(payload: dict) -> PdfIndex:
             )
             for item in payload.get("regions", [])
         ),
-        payload.get("reading_figures"),
+        payload.get("reading_visuals"),
     )
 
 

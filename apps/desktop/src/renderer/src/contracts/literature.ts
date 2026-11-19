@@ -483,7 +483,6 @@ export interface ReadingEvidence {
 }
 export interface PdfAiContent {
   text: string
-  figure?: { region_id: string; page: number; label: string }
   pending?: boolean
   uncertain?: boolean
   evidence?: ReadingEvidence[]
