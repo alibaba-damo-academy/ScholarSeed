@@ -9,7 +9,6 @@ import {
   type ScheduleConversation,
 } from './model'
 import type { SessionGroup } from '../../contracts/features'
-import type { ScheduleToggleTiming } from './toggleTiming'
 
 const REQUEST_TIMEOUT = 20000
 const STOP_POLL_INTERVAL = 500
@@ -74,39 +73,20 @@ export async function stopScheduleSession(
 const route = (project: string): string =>
   `/api/serve/projects/${encodeURIComponent(project)}/schedules`
 
-async function request<Value>(
-  path: string,
-  method = 'GET',
-  body?: unknown,
-  timing?: ScheduleToggleTiming
-): Promise<Value> {
-  timing?.mark('request_started')
-  try {
-    const response = await apiFetch(path, {
-      method,
-      cache: 'no-store',
-      timeoutMs: REQUEST_TIMEOUT,
-      ...(body
-        ? {
-            headers: { 'content-type': 'application/json', ...timing?.headers },
-            body: JSON.stringify(body),
-          }
-        : {}),
-    })
-    timing?.mark('headers_received', { status: response.status })
-    if (!response.ok) {
-      const result = await response.json().catch(() => null)
-      throw new Error(
-        typeof result?.detail === 'string' ? result.detail : 'schedule_request_failed'
-      )
-    }
-    const value = (await response.json()) as Value
-    timing?.mark('body_decoded')
-    return value
-  } catch (error) {
-    timing?.mark('request_failed', { error_type: error instanceof Error ? error.name : 'unknown' })
-    throw error
+async function request<Value>(path: string, method = 'GET', body?: unknown): Promise<Value> {
+  const response = await apiFetch(path, {
+    method,
+    cache: 'no-store',
+    timeoutMs: REQUEST_TIMEOUT,
+    ...(body
+      ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
+      : {}),
+  })
+  if (!response.ok) {
+    const result = await response.json().catch(() => null)
+    throw new Error(typeof result?.detail === 'string' ? result.detail : 'schedule_request_failed')
   }
+  return response.json() as Promise<Value>
 }
 async function projectSnapshot<Value extends Pick<ScheduleSnapshot, 'runs'>>(
   project: string,
@@ -164,21 +144,15 @@ export const saveSchedule = (
   id: string,
   schedule: Schedule,
   revision?: number,
-  enabled = true,
-  timing?: ScheduleToggleTiming
+  enabled = true
 ): Promise<ScheduledTask> =>
   write(
     project,
-    request(
-      `${route(project)}/${encodeURIComponent(id)}`,
-      'PUT',
-      {
-        schedule: schedulePayload(schedule),
-        revision: revision ?? null,
-        enabled,
-      },
-      timing
-    )
+    request(`${route(project)}/${encodeURIComponent(id)}`, 'PUT', {
+      schedule: schedulePayload(schedule),
+      revision: revision ?? null,
+      enabled,
+    })
   )
 export const deleteSchedule = (project: string, task: ScheduledTask): Promise<unknown> =>
   write(
