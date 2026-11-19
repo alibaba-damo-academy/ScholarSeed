@@ -603,7 +603,6 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-neuro-bg` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-neuro-ink` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-page-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-page-x` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-page-y` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-preferences-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-quantum-bg` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
@@ -630,7 +629,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-stat-value` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-term-min` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-tight-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-discovery-wide-card-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-divider-color` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-divider-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
@@ -871,6 +870,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-language-menu-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-language-menu-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-language-menu-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-layout-catalog-content-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-compact-control-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-control-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-home-content-padding-top` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -1481,7 +1481,6 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-skills-card-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-skills-card-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-skills-connector-detail-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-content-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-skills-danger` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-skills-detail-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-skills-detail-viewport-height` | `src/renderer/src/design/layout.css` · `:root` | single |
