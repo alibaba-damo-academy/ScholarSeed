@@ -541,16 +541,21 @@ export function Discovery(): React.JSX.Element {
               </Tabs>
               <div className="flex items-center gap-[var(--vds-space-2)]">
                 {mode === 'personal' && (
-                  <IconButton
-                    variant="ghost"
-                    label={t('discovery.feed.refresh')}
-                    icon={<RefreshCw className={ICON} />}
-                    disabled={!personalBatch.canRefresh}
-                    onClick={() => {
-                      setBatch((current) => current + 1)
-                      toast({ title: t('discovery.feed.refreshed') })
-                    }}
-                  />
+                  <Tooltip content={t('discovery.feed.refresh')} portalled side="top">
+                    <span className="inline-flex">
+                      <IconButton
+                        variant="ghost"
+                        label={t('discovery.feed.refresh')}
+                        title={undefined}
+                        icon={<RefreshCw className={ICON} />}
+                        disabled={!personalBatch.canRefresh}
+                        onClick={() => {
+                          setBatch((current) => current + 1)
+                          toast({ title: t('discovery.feed.refreshed') })
+                        }}
+                      />
+                    </span>
+                  </Tooltip>
                 )}
                 {mode === 'personal' && (
                   <Popover
@@ -560,13 +565,18 @@ export function Discovery(): React.JSX.Element {
                       else setPreferencesOpen(false)
                     }}
                   >
-                    <PopoverTrigger asChild>
-                      <IconButton
-                        variant="ghost"
-                        label={t('discovery.feed.interests')}
-                        icon={<SlidersHorizontal className={ICON} />}
-                      />
-                    </PopoverTrigger>
+                    <Tooltip content={t('discovery.feed.interests')} portalled side="top">
+                      <span className="inline-flex">
+                        <PopoverTrigger asChild>
+                          <IconButton
+                            variant="ghost"
+                            label={t('discovery.feed.interests')}
+                            title={undefined}
+                            icon={<SlidersHorizontal className={ICON} />}
+                          />
+                        </PopoverTrigger>
+                      </span>
+                    </Tooltip>
                     <PopoverContent
                       arrow
                       align="end"
