@@ -228,6 +228,7 @@ from service.platform.files import (
     read_file_raw,
     resolve_child,
 )
+from service.platform.memory import MemoryBindingRequest
 from service.platform.vocabulary import (
     COMPONENT_ANSWER_CAPABILITY,
 )
@@ -344,6 +345,7 @@ SESSION_OPEN_FIELDS = frozenset(
     {
         "model_id",
         "reasoning_effort",
+        "memory",
         "permission_mode",
         "project_path",
         "resume_session_id",
@@ -563,11 +565,20 @@ class SessionService:
         self._update_shutdown_sessions: tuple[LiveSession, ...] = ()
         self._update_shutdown_prepared = False
         self._turn_confirmation: Callable[[str, str], Awaitable[None]] | None = None
+        self._preparation_cancellation: Callable[[str], Awaitable[bool]] | None = None
         self._queue_cancellation: Callable[[str], Awaitable[None]] | None = None
         self._settlement_resume: Callable[[LiveSession], None] | None = None
         self._deletion: Callable[[SessionCatalogRecord], None] | None = None
         self._storage_check: Callable[[], None] | None = None
         self._task_documents: Callable[[str, str], tuple[dict, ...]] = lambda _session, _project: ()
+        self._memory_binding: Callable[[str, str, object, str], None] | None = None
+        self._default_project: Callable[[str], Awaitable[Path]] | None = None
+
+    def bind_default_project(self, callback: Callable[[str], Awaitable[Path]]) -> None:
+        self._default_project = callback
+
+    def bind_memory(self, callback: Callable[[str, str, object, str], None]) -> None:
+        self._memory_binding = callback
 
     def bind_task_documents(self, provider: Callable[[str, str], tuple[dict, ...]]) -> None:
         self._task_documents = provider
@@ -582,6 +593,9 @@ class SessionService:
 
     def bind_deletion(self, callback: Callable[[SessionCatalogRecord], None]) -> None:
         self._deletion = callback
+
+    def bind_preparation_cancellation(self, callback: Callable[[str], Awaitable[bool]]) -> None:
+        self._preparation_cancellation = callback
 
     def bind_storage_check(self, callback: Callable[[], None]) -> None:
         self._storage_check = callback
@@ -740,6 +754,23 @@ class SessionService:
     def require_access(self, session_id: str, principal: SessionPrincipal) -> None:
         self._access.require(session_id, principal)
 
+    def memory_project_path(self, session_id: str, owner: str) -> Path | None:
+        principal = SessionPrincipal(owner)
+        self.require_access(session_id, principal)
+        record = self._access.get(session_id)
+        if record is None or not record.project_path:
+            return None
+        project = Path(record.project_path).expanduser().resolve()
+        self.require_memory_project(project, owner)
+        return project
+
+    def require_memory_project(self, project: Path, owner: str) -> None:
+        self._require_registered_project(project)
+        if not self._workspaces.allows(
+            principal_id=owner, active_workspace=self._cwd, requested_workspace=project
+        ):
+            raise SessionAccessError(SESSION_PROJECT_NOT_AUTHORIZED_ERROR)
+
     def is_readonly(self, session_id: str) -> bool:
         record = self._access.get(session_id)
         live = self._sessions.get(session_id)
@@ -850,6 +881,11 @@ class SessionService:
             )
         except ValueError as error:
             return {"ok": False, "error": str(error)}, HTTP_BAD_REQUEST
+        if "memory" in body and body["memory"] is not None:
+            try:
+                MemoryBindingRequest.model_validate(body["memory"])
+            except ValueError:
+                return {"ok": False, "error": "invalid_memory_binding"}, HTTP_BAD_REQUEST
         resume_id = str(body.get("resume_session_id") or "").strip()
         if SESSION_FORK_FIELDS.intersection(body) and (
             "fork_session_id" not in body
@@ -870,10 +906,14 @@ class SessionService:
             return {"ok": False, "error": SESSION_FORK_INVALID}, HTTP_BAD_REQUEST
         if resume_id:
             mutable_resume_fields = sorted(
-                name for name in ("model_id", "permission_mode", "project_path") if body.get(name)
+                name
+                for name in ("model_id", "permission_mode", "project_path", "memory")
+                if body.get(name)
             )
             if SESSION_REQUIRED_CAPABILITIES_FIELD in body:
                 mutable_resume_fields.append(SESSION_REQUIRED_CAPABILITIES_FIELD)
+            if "memory" in body and "memory" not in mutable_resume_fields:
+                mutable_resume_fields.append("memory")
             if mutable_resume_fields:
                 return {
                     "ok": False,
@@ -1190,6 +1230,8 @@ class SessionService:
                 "capabilities": list(missing),
             }, HTTP_UNAVAILABLE
         try:
+            if not body.get("project_path") and self._default_project is not None:
+                body = {**body, "project_path": str(await self._default_project(principal.user_id))}
             runtime_workdir, project_path, output_root = await self._activities.finish(
                 ActivityDomain.RESOURCE,
                 lambda: self._activities.to_thread(
@@ -1222,6 +1264,11 @@ class SessionService:
                 self._logger.exception(SESSION_FORK_COPY_FAILED)
                 return {"ok": False, "error": SESSION_FORK_COPY_FAILED}, HTTP_CONFLICT
         if project_path is None:
+            if (
+                body.get("memory")
+                and MemoryBindingRequest.model_validate(body["memory"]).project_switch
+            ):
+                return {"ok": False, "error": "memory_project_required"}, HTTP_BAD_REQUEST
             runtime_workdir.mkdir(parents=True, exist_ok=True)
             output_root.mkdir(parents=True, exist_ok=True)
         live: LiveSession | None = None
@@ -1283,6 +1330,15 @@ class SessionService:
                 thinking=thinking,
             )
             self._events.bind_workspace(allocated, initial=True)
+            if self._memory_binding is not None:
+                self._memory_binding(
+                    session_id,
+                    principal.user_id,
+                    body.get("memory"),
+                    fork_origin.session_id if fork_origin is not None else "",
+                )
+            elif body.get("memory") is not None:
+                raise ValueError("memory_service_unavailable")
             if fork_origin is not None:
                 self._events.append(
                     session_id=session_id,
@@ -2235,12 +2291,22 @@ class SessionService:
         live = self._sessions.get(session_id)
         if live is None:
             return {"ok": True, "idle": True, "interrupting": False}
+        cancelled_preparation = (
+            await self._preparation_cancellation(session_id)
+            if self._preparation_cancellation is not None
+            else False
+        )
         if live.resource_task is not None and not live.resource_task.done():
             if await live.cancel_resource_wait():
                 return {"ok": True, "idle": True, "interrupting": False, "cancelled_waiting": True}
         if not live.running:
             if live.runtime_session is None:
-                return {"ok": True, "idle": True, "interrupting": False}
+                return {
+                    "ok": True,
+                    "idle": True,
+                    "interrupting": False,
+                    **({"cancelled_waiting": True} if cancelled_preparation else {}),
+                }
             try:
                 activity = await live.runtime_session.activity()
             except Exception:
@@ -2252,7 +2318,12 @@ class SessionService:
             if activity.idle and not (
                 live.runtime_driver is not None and live.runtime_driver.projection_failed
             ):
-                return {"ok": True, "idle": True, "interrupting": False}
+                return {
+                    "ok": True,
+                    "idle": True,
+                    "interrupting": False,
+                    **({"cancelled_waiting": True} if cancelled_preparation else {}),
+                }
         try:
             await live.interrupt(cleanup_background_processes=True, user_requested=True)
             if not live.running:
@@ -4488,6 +4559,7 @@ class SessionService:
                 live.user_id,
             )
             environment_changed = dict(desired) != dict(live.process_environment)
+            memory_changed = purpose is ResourcePurpose.TURN and self._runtime.memory_changed(live)
             if live.runtime_session is not None:
                 binding = self._runtime.held_binding_state(live.id)
                 bridge_missing = (
@@ -4506,6 +4578,7 @@ class SessionService:
                     )
                 restart = (
                     environment_changed
+                    or memory_changed
                     or roots != live.writable_roots
                     or skill_configurations != live.skill_configurations
                     or bool(live.runtime_driver and live.runtime_driver.suspending)

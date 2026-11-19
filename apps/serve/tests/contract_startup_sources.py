@@ -387,7 +387,21 @@ def exercise_sources(inspector) -> None:
         assert len(document_checks) == len(documents)
         assert not (home / "config.json").exists()
         layouts = preview_startup_sqlite(held.inspection_view(), initial)
-        assert len(layouts) == 8, "six user databases and both registered/legacy project databases"
+        expected_user_names = {
+            "sessions",
+            "imports",
+            "content",
+            "handoff",
+            "credentials",
+            "literature",
+            "memory",
+        }
+        user_layouts = {
+            layout.name: layout for layout in layouts if not layout.name.startswith("project.")
+        }
+        assert set(user_layouts) == expected_user_names
+        assert len({layout.name for layout in layouts}) == len(layouts)
+        assert user_layouts["memory"].owners == ("memory-records", "memory-bindings")
         project_layouts = [layout for layout in layouts if layout.name.startswith("project.")]
         assert len(project_layouts) == 2 and len({layout.name for layout in project_layouts}) == 2
         assert all(not layout.present for layout in project_layouts)
@@ -411,9 +425,7 @@ def exercise_sources(inspector) -> None:
                 preview_startup_sqlite(held.inspection_view(), snapshots[0])
         else:
             partial = preview_startup_sqlite(held.inspection_view(), snapshots[0])
-            assert len(partial) == 6 and all(
-                not layout.name.startswith("project.") for layout in partial
-            )
+            assert sorted(layout.name for layout in partial) == sorted(expected_user_names)
         with patch("service.bootstrap.MAX_LAYOUT_BYTES", 1):
             with unittest.TestCase().assertRaisesRegex(ValueError, "aggregate SQLite preview"):
                 preview_startup_sqlite(held.inspection_view(), initial)

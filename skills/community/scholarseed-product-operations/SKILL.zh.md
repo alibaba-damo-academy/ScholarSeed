@@ -13,6 +13,7 @@
 | 读取或管理项目资源 | [资源](references/scholarseed-bridge/guides/resources.md) |
 | 解读 PDF 或检索证据 | [证据](references/scholarseed-bridge/guides/retrieval.zh.md) |
 | 读取历史或附加会话 | [历史](references/scholarseed-bridge/guides/history.md) |
+| 检索相关记忆或明确要求记住偏好 | [记忆](references/scholarseed-bridge/guides/memory.md) |
 | 传输、处理、发布文件或目录 | [产物](references/scholarseed-bridge/guides/artifacts.zh.md) |
 | 明确要求入库 | [入库](references/scholarseed-bridge/guides/imports.zh.md) |
 | 管理产品计划 | [计划](references/scholarseed-bridge/guides/plans.zh.md) |
