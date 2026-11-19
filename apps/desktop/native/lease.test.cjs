@@ -29,6 +29,68 @@ const holder = path.join(__dirname, 'holder.cjs')
 const PROCESS_TIMEOUT = 20000
 assert.equal(process.versions.node, policy.node, 'run native contracts with the reviewed Node')
 
+test('Darwin identity inspection retains file type, access and binding rejection', {
+  skip: process.platform !== 'darwin',
+}, (t) => {
+  const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ss-identity-policy-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const target = path.join(root, 'target')
+  fs.writeFileSync(target, 'preserve', { mode: 0o600 })
+  const pin = api.pin(root, false)
+  try {
+    const original = api.fileIdentityAt(pin, 'target', null)
+    for (const mode of [0o000, 0o400, 0o666]) {
+      fs.chmodSync(target, mode)
+      assert.throws(() => api.fileIdentityAt(pin, 'target', null))
+    }
+    fs.chmodSync(target, 0o600)
+    fs.symlinkSync(target, path.join(root, 'link'))
+    assert.throws(() => api.fileIdentityAt(pin, 'link', null))
+    fs.linkSync(target, path.join(root, 'hard'))
+    assert.throws(() => api.fileIdentityAt(pin, 'target', null))
+    fs.unlinkSync(path.join(root, 'hard'))
+    assert.throws(() => api.fileIdentityAt(pin, 'target', 'posix:wrong'))
+    assert.equal(api.fileIdentityAt(pin, 'target', null), original)
+    assert.equal(fs.readFileSync(target, 'utf8'), 'preserve')
+  } finally {
+    fs.chmodSync(target, 0o600)
+    api.release(pin)
+  }
+})
+
+test('Darwin file identity inspection preserves a live SQLite writer lock', {
+  skip: process.platform !== 'darwin',
+}, (t) => {
+  const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ss-identity-lock-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const file = path.join(root, 'registry.sqlite')
+  const database = new DatabaseSync(file)
+  const pin = api.pin(root, false)
+  try {
+    database.exec('CREATE TABLE item(value); BEGIN IMMEDIATE')
+    for (const persistent of [false, true]) {
+      if (persistent) api.fileIdentityAt(pin, 'registry.sqlite', null)
+      else api.fileIdentityAt(pin, 'registry.sqlite')
+      const output = execFileSync(process.execPath, ['-e', `
+        const { DatabaseSync } = require('node:sqlite')
+        const database = new DatabaseSync(process.argv[1], { timeout: 0 })
+        try {
+          database.exec('BEGIN IMMEDIATE')
+          console.log('acquired')
+        } catch (error) {
+          if (error.errcode !== 5) throw error
+          console.log('busy')
+        } finally { database.close() }
+      `, file], { encoding: 'utf8', timeout: PROCESS_TIMEOUT })
+      assert.equal(output.trim(), 'busy')
+      assert.equal(database.isTransaction, true)
+    }
+  } finally {
+    database.close()
+    api.release(pin)
+  }
+})
+
 test('startup removes only the legacy coordination path', (t) => {
   const account = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ss-registry-'))
   t.after(() => fs.rmSync(account, { recursive: true, force: true }))

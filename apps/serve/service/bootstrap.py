@@ -285,7 +285,12 @@ from service.platform.local import local_listener
 from service.platform.notifications import ChangeHub
 from service.platform.reclamation import reclaim_coordination
 from service.platform.records import RecordOwner
-from service.platform.registry import REGISTRY_DIRECTORY, RegistryNative, remove_legacy_coordination
+from service.platform.registry import (
+    REGISTRY_DIRECTORY,
+    RegistryBusyError,
+    RegistryNative,
+    remove_legacy_coordination,
+)
 from service.platform.search import register_search_routes
 from service.platform.shutdown import ShutdownStage
 from service.platform.startup import (
@@ -3488,21 +3493,27 @@ def create_app(
                 if scan_project is not None:
                     app.state.resource_version_supervisor.schedule_scan(scan_project)
 
-    def maintain_storage_exclusively(generation: str) -> bool:
+    def maintain_storage_exclusively(generation: str) -> bool | None:
         # The worker owns the whole transition, including restoring qualification.
         # Its future is awaited by SessionMaintenanceService even during shutdown.
         released = False
         try:
             owner.close()
             released = True
-            _, exclusive = acquire_startup_domains(
-                native,
-                coordinator,
-                discovery_roots,
-                read_current,
-                maintenance=True,
-                busy_timeout=0.0,
-            )
+            try:
+                _, exclusive = acquire_startup_domains(
+                    native,
+                    coordinator,
+                    discovery_roots,
+                    read_current,
+                    maintenance=True,
+                    busy_timeout=0.0,
+                )
+            except LeaseError as error:
+                if not isinstance(error, RegistryBusyError) and error.code != "ERR_LEASE_BUSY":
+                    raise
+                _log.info("session_storage_maintenance_deferred reason=directory_busy")
+                return None
             try:
                 with exclusive.mutation():
                     return activities.run_maintenance(

@@ -1747,6 +1747,7 @@ _DARWIN_ACL_FIRST = 0
 _DARWIN_ACL_NEXT = -1
 _DARWIN_ACL_INHERIT_ONLY = 1 << 8
 _DARWIN_ACL_WRITES = tuple(1 << bit for bit in (2, 4, 5, 6, 8, 10, 12, 13))
+_DARWIN_AT_SYMLINK_NOFOLLOW = 0x0020
 _DARWIN_GETPATH = 50
 _DARWIN_GETPATH_NOFIRMLINK = 102
 _MAX_LEASE_OFFSET = (1 << 32) - 1
@@ -1819,6 +1820,14 @@ class _DarwinSecurity:
         stat_function.argtypes = [integer, ctypes.POINTER(_DarwinStat), pointer]
         stat_function.restype = integer
         self.stat = stat_function
+        named_stat = getattr(self.lib, "lstatx_np" + suffix)
+        named_stat.argtypes = [ctypes.c_char_p, ctypes.POINTER(_DarwinStat), pointer]
+        named_stat.restype = integer
+        self.named_stat = named_stat
+        relative_stat = getattr(self.lib, "fstatat" + suffix)
+        relative_stat.argtypes = [integer, ctypes.c_char_p, ctypes.POINTER(_DarwinStat), integer]
+        relative_stat.restype = integer
+        self.relative_stat = relative_stat
         mount_function = getattr(self.lib, "fstatfs" + suffix)
         mount_function.argtypes = [integer, ctypes.POINTER(_DarwinMount)]
         mount_function.restype = integer
@@ -1891,13 +1900,23 @@ class _DarwinSecurity:
                 ):
                     raise LeaseError("ERR_LEASE_PERMISSION")
 
-    def persistent_identity(self, descriptor: int) -> str:
+    def metadata_at(self, descriptor: int, name: str) -> _DarwinStat:
+        info = _DarwinStat()
+        self._check(
+            self.relative_stat(
+                descriptor, os.fsencode(name), ctypes.byref(info), _DARWIN_AT_SYMLINK_NOFOLLOW
+            )
+        )
+        return info
+
+    def persistent_identity(self, descriptor: int, info: _DarwinStat | None = None) -> str:
         # attrlist: five attribute groups, with volume info and UUID requested.
         attributes = (ctypes.c_uint32 * 6)(5, 0, 0x80040000, 0, 0, 0)
         volume = ctypes.create_string_buffer(20)
-        info = _DarwinStat()
         self._check(self.lib.fgetattrlist(descriptor, attributes, volume, ctypes.sizeof(volume), 0))
-        self._check(self.stat(descriptor, ctypes.byref(info), None))
+        if info is None:
+            info = _DarwinStat()
+            self._check(self.stat(descriptor, ctypes.byref(info), None))
         length = ctypes.c_uint32.from_buffer(volume).value
         uuid = volume.raw[4:]
         seconds, nanoseconds = info.birthtime
@@ -1911,9 +1930,14 @@ class _DarwinSecurity:
             raise LeaseError("ERR_LEASE_UNSUPPORTED")
         return f"darwin:{uuid.hex()}:{info.st_ino:016x}:{seconds:016x}:{nanoseconds:08x}"
 
-    def validate(
-        self, descriptor: int, ancestor: bool, role: DirectoryRole = DirectoryRole.PRIVATE
-    ) -> _PosixMetadata:
+    def inspect(
+        self,
+        descriptor: int,
+        ancestor: bool,
+        role: DirectoryRole = DirectoryRole.PRIVATE,
+        *,
+        path: bytes | None = None,
+    ) -> _DarwinStat:
         volume = _DarwinMount()
         self._check(self.mount(descriptor, ctypes.byref(volume)))
         if not volume.flags & _DARWIN_MNT_LOCAL:
@@ -1923,7 +1947,11 @@ class _DarwinSecurity:
             raise LeaseError("ERR_LEASE_ALLOCATION")
         info, acl, present = _DarwinStat(), ctypes.c_void_p(), ctypes.c_int()
         try:
-            self._check(self.stat(descriptor, ctypes.byref(info), security))
+            self._check(
+                self.stat(descriptor, ctypes.byref(info), security)
+                if path is None
+                else self.named_stat(path, ctypes.byref(info), security)
+            )
             self._check(
                 self.lib.filesec_query_property(
                     security, _DARWIN_FILESEC_ACL, ctypes.byref(present)
@@ -1944,20 +1972,26 @@ class _DarwinSecurity:
                 if not acl:
                     raise LeaseError("ERR_LEASE_PERMISSION")
                 self._acl(acl)
-            return _PosixMetadata(
-                info.st_dev,
-                info.st_ino,
-                info.st_mode,
-                info.st_nlink,
-                info.st_uid,
-                info.st_gid,
-                info.st_size,
-                info.mtime[0] * _NANOSECONDS + info.mtime[1],
-                info.ctime[0] * _NANOSECONDS + info.ctime[1],
-            )
+            return info
         finally:
             if acl:
                 self.lib.acl_free(acl)
+
+    def validate(
+        self, descriptor: int, ancestor: bool, role: DirectoryRole = DirectoryRole.PRIVATE
+    ) -> _PosixMetadata:
+        info = self.inspect(descriptor, ancestor, role)
+        return _PosixMetadata(
+            info.st_dev,
+            info.st_ino,
+            info.st_mode,
+            info.st_nlink,
+            info.st_uid,
+            info.st_gid,
+            info.st_size,
+            info.mtime[0] * _NANOSECONDS + info.mtime[1],
+            info.ctime[0] * _NANOSECONDS + info.ctime[1],
+        )
 
 
 @dataclass(eq=False)
@@ -1980,7 +2014,7 @@ class _LeaseLock:
     parent: _LeasePin
 
 
-def _lease_identity(info: _PosixMetadata) -> str:
+def _lease_identity(info: _PosixMetadata | _DarwinStat) -> str:
     return f"posix:{info.st_dev & ((1 << 64) - 1):016x}:{info.st_ino:016x}"
 
 
@@ -2601,24 +2635,58 @@ class _PosixDirectoryNative(_LeaseOwner):
 class DarwinDirectoryNative(_PosixDirectoryNative):
     """Process-owned strict directory capabilities for Darwin domain admission."""
 
-    def file_identity_at(self, pin: object, name: str) -> str:
+    def _file_identity_at(
+        self, pin: object, name: str, expected: str | None, *, persistent: bool
+    ) -> str:
+        # Opening and closing a database descriptor cancels other connections'
+        # POSIX locks. Observe metadata/ACLs without opening the database, and
+        # bind the named observation to the already pinned directory at both ends.
         with self._operation():
             parent = self._pin(pin)
-            descriptor = self._file(parent, name, os.O_RDWR)
-            with self._temporary([descriptor]):
-                return _lease_identity(self._regular(descriptor))
+            self._name(name)
+            before = self._darwin_security.metadata_at(parent.leaf, name)
+            if not os.access(
+                name,
+                os.R_OK | os.W_OK,
+                dir_fd=parent.leaf,
+                effective_ids=True,
+                follow_symlinks=False,
+            ):
+                raise LeaseError("ERR_LEASE_PERMISSION")
+            path = os.fsencode(os.path.join(self._descriptor_path(parent.leaf), name))
+            info = self._darwin_security.inspect(parent.leaf, False, path=path)
+            after = self._darwin_security.metadata_at(parent.leaf, name)
+            fields = ("st_dev", "st_ino", "st_mode", "st_nlink", "st_uid", "st_gid")
+            if any(
+                getattr(before, key) != getattr(info, key)
+                or getattr(after, key) != getattr(info, key)
+                for key in fields
+            ):
+                raise LeaseError("ERR_LEASE_CHANGED")
+            if tuple(before.birthtime) != tuple(info.birthtime) or tuple(after.birthtime) != tuple(
+                info.birthtime
+            ):
+                raise LeaseError("ERR_LEASE_CHANGED")
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise LeaseError("ERR_LEASE_FILE")
+            if info.st_dev != os.fstat(parent.leaf).st_dev:
+                raise LeaseError("ERR_LEASE_CHANGED")
+            observed = _lease_identity(info)
+            if expected is not None and observed != expected:
+                raise LeaseError("ERR_LEASE_CHANGED")
+            return (
+                self._darwin_security.persistent_identity(parent.leaf, info)
+                if persistent
+                else observed
+            )
+
+    def file_identity_at(self, pin: object, name: str) -> str:
+        return self._file_identity_at(pin, name, None, persistent=False)
 
     def persistent_file_identity_at(
         self, pin: object, name: str, expected: str | None = None
     ) -> str:
-        with self._operation():
-            parent = self._pin(pin)
-            descriptor = self._file(parent, name, os.O_RDWR)
-            with self._temporary([descriptor]):
-                info = self._regular(descriptor)
-                if expected is not None and _lease_identity(info) != expected:
-                    raise LeaseError("ERR_LEASE_CHANGED")
-                return self._darwin_security.persistent_identity(descriptor)
+        return self._file_identity_at(pin, name, expected, persistent=True)
 
     def publish_registry_binding(self, pin: object, name: str, data: bytes) -> None:
         """Publish under the registry write transaction shared with Desktop."""

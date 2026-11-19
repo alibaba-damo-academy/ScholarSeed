@@ -946,7 +946,8 @@ from service.content.domain.model import ContentError
 from service.content.service.operations import AdoptProject, AuthorizeRoot, CreateProject, ForgetProject, ReconcileProjectRemoval, RevokeRoot
 from service.platform.activity import ActivityDomain, ActivityPhase, MaintenanceActive, MaintenanceIncomplete
 from service.platform.domains import Domains
-from service.platform.storage import DarwinDirectoryNative, WindowsDirectoryNative
+from service.platform.storage import DarwinDirectoryNative, WindowsDirectoryNative, LeaseError
+from service.platform.registry import RegistryBusyError
 SERVE_SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
 SERVE_SETTINGS_FILE.write_text(json.dumps({"codex_executable":"legacy", "codex_model":"keep"}))
 app = create_app(auth=False, auth_mode="off", ownership_axis="machine")
@@ -961,6 +962,27 @@ async def execute(command):
     assert catalog.accept_operation(identity, "contract", command_json, limit=128, retention=3600)
     catalog.start_operation(identity)
     return await app.state.content_operations._execute(identity, command)
+async def verify_session_maintenance_contention():
+    owner = app.state.storage_domains
+    for error in (LeaseError("ERR_LEASE_BUSY"), RegistryBusyError(), LeaseError("ERR_LEASE_CHANGED")):
+        with (
+            patch("service.bootstrap.acquire_startup_domains", side_effect=error),
+            patch("service.bootstrap.maintain_session_storage",
+                  side_effect=AssertionError("busy directory must not mutate storage")) as mutate,
+            patch.object(owner, "install", wraps=owner.install) as install,
+        ):
+            try:
+                result = await app.state.session_maintenance._maintain()
+            except LeaseError as raised:
+                assert raised is error and error.code == "ERR_LEASE_CHANGED"
+            else:
+                assert result is None and error.code != "ERR_LEASE_CHANGED"
+            mutate.assert_not_called()
+            install.assert_called_once()
+        assert app.state.activities.snapshot().phase is ActivityPhase.OPEN
+        assert not startup_storage_needs_write(app.state.startup_sources)
+asyncio.run(verify_session_maintenance_contention())
+
 async def verify_owner_refusal():
     created = await execute(CreateProject("Prepared"))
     created_root = Path(created.root)

@@ -63,21 +63,19 @@ static void failure(struct directory_error *error, const char *code, uint32_t sy
 }
 
 #ifndef _WIN32
-bool directory_persistent_file_identity(file_handle descriptor,
+static bool persistent_stat_identity(file_handle descriptor, const struct stat *info,
                                         char identity[DIRECTORY_IDENTITY_BYTES],
                                         struct directory_error *error) {
   struct attrlist attributes = { .bitmapcount = ATTR_BIT_MAP_COUNT,
     .volattr = ATTR_VOL_INFO | ATTR_VOL_UUID };
   struct { uint32_t length; uuid_t uuid; } volume = {0};
-  struct stat info;
-  if (fgetattrlist(descriptor, &attributes, &volume, sizeof(volume), 0) ||
-      fstat(descriptor, &info)) {
+  if (fgetattrlist(descriptor, &attributes, &volume, sizeof(volume), 0)) {
     failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno);
     return false;
   }
   if (volume.length != sizeof(volume) || uuid_is_null(volume.uuid) ||
-      !info.st_ino || info.st_birthtimespec.tv_sec <= 0 ||
-      info.st_birthtimespec.tv_nsec < 0 || info.st_birthtimespec.tv_nsec >= 1000000000) {
+      !info->st_ino || info->st_birthtimespec.tv_sec <= 0 ||
+      info->st_birthtimespec.tv_nsec < 0 || info->st_birthtimespec.tv_nsec >= 1000000000) {
     failure(error, "ERR_LEASE_UNSUPPORTED", 0);
     return false;
   }
@@ -87,9 +85,19 @@ bool directory_persistent_file_identity(file_handle descriptor,
   /* st_dev is a mount/session identity. Do not persist it across boots.
      Birth time also fences reuse of an inode on the same persistent volume. */
   snprintf(identity, DIRECTORY_IDENTITY_BYTES, "darwin:%s:%016" PRIx64 ":%016" PRIx64 ":%08" PRIx32,
-           uuid, (uint64_t)info.st_ino, (uint64_t)info.st_birthtimespec.tv_sec,
-           (uint32_t)info.st_birthtimespec.tv_nsec);
+           uuid, (uint64_t)info->st_ino, (uint64_t)info->st_birthtimespec.tv_sec,
+           (uint32_t)info->st_birthtimespec.tv_nsec);
   return true;
+}
+
+bool directory_persistent_file_identity(file_handle descriptor,
+                                        char identity[DIRECTORY_IDENTITY_BYTES],
+                                        struct directory_error *error) {
+  struct stat info;
+  if (fstat(descriptor, &info)) {
+    failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); return false;
+  }
+  return persistent_stat_identity(descriptor, &info, identity, error);
 }
 
 bool directory_persistent_identity(struct directory *directory,
@@ -912,7 +920,8 @@ done:
   return valid;
 }
 #else
-static bool permissions(int descriptor, bool ancestor, struct directory_error *error) {
+static bool inspect_permissions(int descriptor, const char *path, bool ancestor,
+                                struct stat *observed, struct directory_error *error) {
   struct stat info;
   struct statfs volume;
   if (fstatfs(descriptor, &volume)) { failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); return false; }
@@ -921,7 +930,8 @@ static bool permissions(int descriptor, bool ancestor, struct directory_error *e
   acl_t acl = NULL;
   int present = 0;
   if (!security) { failure(error, "ERR_LEASE_ALLOCATION", 0); return false; }
-  if (fstatx_np(descriptor, &info, security) || filesec_query_property(security, FILESEC_ACL, &present) ||
+  if ((path ? lstatx_np(path, &info, security) : fstatx_np(descriptor, &info, security)) ||
+      filesec_query_property(security, FILESEC_ACL, &present) ||
       (present && filesec_get_property(security, FILESEC_ACL, &acl))) {
     uint32_t status = (uint32_t)errno;
     filesec_free(security);
@@ -932,6 +942,7 @@ static bool permissions(int descriptor, bool ancestor, struct directory_error *e
     if (acl) acl_free(acl);
     failure(error, "ERR_LEASE_PERMISSION", 0); return false;
   }
+  if (observed) *observed = info;
   // No extended ACL is a positive filesec property observation, not an ignored
   // errno from a failed lookup (acl_get_fd_np conflates absence with failure).
   if (!present) return true;
@@ -965,6 +976,62 @@ static bool permissions(int descriptor, bool ancestor, struct directory_error *e
   acl_free(acl);
   if (!valid) failure(error, "ERR_LEASE_PERMISSION", 0);
   return valid;
+}
+
+static bool permissions(int descriptor, bool ancestor, struct directory_error *error) {
+  return inspect_permissions(descriptor, NULL, ancestor, NULL, error);
+}
+
+/* Identity inspection must not open/close a database: close(2) would cancel
+   SQLite's POSIX locks held by other connections in this process. */
+bool directory_named_file_identity(struct directory *directory, const char *name,
+                                   const char *expected, bool persistent,
+                                   char identity[DIRECTORY_IDENTITY_BYTES],
+                                   struct directory_error *error) {
+  if (!leaf_name(name)) { failure(error, "ERR_LEASE_ARGUMENT", 0); return false; }
+  int parent = directory->handles[directory->count - 1];
+  char path[PATH_UNITS];
+  struct stat before, observed, after, parent_info;
+  if (fcntl(parent, F_GETPATH_NOFIRMLINK, path) < 0 ||
+      fstatat(parent, name, &before, AT_SYMLINK_NOFOLLOW) || fstat(parent, &parent_info)) {
+    failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); return false;
+  }
+  if (faccessat(parent, name, R_OK | W_OK, AT_EACCESS | AT_SYMLINK_NOFOLLOW)) {
+    failure(error, "ERR_LEASE_PERMISSION", (uint32_t)errno); return false;
+  }
+  size_t length = strlen(path);
+  if (length + strlen(name) + 2 > sizeof(path)) {
+    failure(error, "ERR_LEASE_ARGUMENT", 0); return false;
+  }
+  path[length++] = '/';
+  strcpy(path + length, name);
+  if (!inspect_permissions(parent, path, false, &observed, error)) return false;
+  if (fstatat(parent, name, &after, AT_SYMLINK_NOFOLLOW)) {
+    failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); return false;
+  }
+  const struct stat *snapshots[] = {&before, &after};
+  for (size_t i = 0; i < sizeof(snapshots) / sizeof(snapshots[0]); i++) {
+    const struct stat *other = snapshots[i];
+    if (other->st_dev != observed.st_dev || other->st_ino != observed.st_ino ||
+        other->st_mode != observed.st_mode || other->st_nlink != observed.st_nlink ||
+        other->st_uid != observed.st_uid || other->st_gid != observed.st_gid ||
+        other->st_birthtimespec.tv_sec != observed.st_birthtimespec.tv_sec ||
+        other->st_birthtimespec.tv_nsec != observed.st_birthtimespec.tv_nsec) {
+      failure(error, "ERR_LEASE_CHANGED", 0); return false;
+    }
+  }
+  if (!S_ISREG(observed.st_mode) || observed.st_nlink != 1) {
+    failure(error, "ERR_LEASE_FILE", 0); return false;
+  }
+  if (observed.st_dev != parent_info.st_dev) {
+    failure(error, "ERR_LEASE_CHANGED", 0); return false;
+  }
+  snprintf(identity, DIRECTORY_IDENTITY_BYTES, "posix:%016" PRIx64 ":%016" PRIx64,
+           (uint64_t)observed.st_dev, (uint64_t)observed.st_ino);
+  if (expected && strcmp(identity, expected)) {
+    failure(error, "ERR_LEASE_CHANGED", 0); return false;
+  }
+  return !persistent || persistent_stat_identity(parent, &observed, identity, error);
 }
 
 // Project ACLs describe access, not an application-private trust boundary.
