@@ -216,6 +216,7 @@
     "actionFailed": "File operation failed. Check that the source exists and is readable, and check system permissions. The reference is kept."
   },
   "artifactEntry": {
+    "viewDetails": "View details",
     "directorySnapshot": "Read-only directory snapshot captured at publication. Later source changes or deletion do not change this version. Open a file in the workbench to inspect it.",
     "directoryLabel": "Read-only directory snapshot",
     "directoryReadOnly": "Read-only snapshot",

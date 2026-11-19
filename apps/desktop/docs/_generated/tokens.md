@@ -1119,6 +1119,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-model-menu-viewport-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-native-scrollbar-size` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--vds-navigation-button-disclosure-stroke` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-navigation-button-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-navigation-button-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-navigation-button-width` | `src/renderer/src/design/layout.css` · `:root` | single |

@@ -10,7 +10,7 @@ import { useApp } from '../../store'
 import { Connectors } from './Connectors'
 
 const NAVIGATION_TRIGGER_CLASS =
-  '!h-[var(--vds-control-height-md)] !gap-[calc(var(--vds-space-3)/2)] !pl-[var(--vds-space-2)] !pr-[var(--vds-space-3)] !py-[calc(var(--vds-space-3)/2)] !rounded-[var(--vds-radius-4)] [font-family:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !font-[var(--vds-fw-semibold)] !leading-[var(--vds-space-5)] data-[state=active]:!bg-[var(--vds-brand-light-bg-default)] data-[state=active]:!text-[var(--vds-brand-text-primary)] data-[state=active]:!shadow-none'
+  '!h-[var(--vds-control-height-md)] !gap-[calc(var(--vds-space-3)/2)] !pl-[var(--vds-space-2)] !pr-[var(--vds-space-3)] !py-[calc(var(--vds-space-3)/2)] !rounded-[var(--vds-radius-4)] [font-family:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !font-[var(--vds-fw-medium)] !leading-[var(--vds-space-5)] data-[state=active]:!bg-[var(--vds-brand-light-bg-default)] data-[state=active]:!text-[var(--vds-brand-text-primary)] data-[state=active]:!shadow-none'
 
 function SkillCenter(): React.JSX.Element {
   const { t } = useTranslation('skills')

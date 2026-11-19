@@ -401,7 +401,7 @@ test('tag variant contract maps badge-style tones to semantic colors', () => {
     tagVariants({ variant: 'secondary' }),
     /--vds-tag-background:var\(--vds-bg-gray-default\)/
   )
-  assert.match(tagVariants({ variant: 'outline' }), /--vds-tag-border:var\(--vds-border-default\)/)
+  assert.match(tagVariants({ variant: 'outline' }), /--vds-tag-border:var\(--vds-divider-default\)/)
   assert.match(
     tagVariants({ variant: 'destructive' }),
     /--vds-tag-background:var\(--vds-error-light-bg-default\)/

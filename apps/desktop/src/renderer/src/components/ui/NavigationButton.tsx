@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react'
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { IconFont } from '../primitive/Iconfont'
 
@@ -12,7 +13,7 @@ export type NavigationButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>
 const ICON_CLASS_NAME =
   'flex size-[var(--vds-navigation-button-icon-size)] shrink-0 items-center justify-center text-[var(--vds-text-tertiary)] [&_.iconfont]:!text-[length:var(--vds-navigation-button-icon-size)] [&_.iconfont]:!leading-none [&_svg]:!size-[var(--vds-navigation-button-icon-size)]'
 const SURFACE_CLASS_NAME =
-  'flex h-[var(--vds-control-height-md)] w-[var(--vds-navigation-button-width)] min-w-0 shrink-0 items-center rounded-[var(--vds-radius-4)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-control-label-line-height)] font-[var(--vds-fw-semibold)] text-[var(--vds-text-primary)]'
+  'flex h-[var(--vds-control-height-md)] w-[var(--vds-navigation-button-width)] min-w-0 shrink-0 items-center rounded-[var(--vds-radius-4)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-control-label-line-height)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]'
 const INTERACTION_CLASS_NAME =
   'rounded-[var(--vds-radius-4)] hover:bg-[var(--vds-bg-gray-hover-transparent)] focus-visible:shadow-[var(--vds-focus-brand)] disabled:text-[var(--vds-text-disabled)] disabled:hover:bg-transparent'
 
@@ -56,7 +57,7 @@ export const NavigationButton = forwardRef<HTMLButtonElement, NavigationButtonPr
           {label}
         </span>
         <span aria-hidden="true" className={ICON_CLASS_NAME}>
-          <IconFont type="a-line-switch-arrow-down-s" />
+          <ChevronDown className="![stroke-width:var(--vds-navigation-button-disclosure-stroke)] [&_path]:[vector-effect:non-scaling-stroke]" />
         </span>
       </Button>
     )
