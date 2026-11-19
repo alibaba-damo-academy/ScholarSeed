@@ -199,7 +199,7 @@ export function Reader({
   fetchingFulltext?: boolean
   fulltextReady?: boolean
   fulltextError?: string | null
-  admission: (paper: CuratedPaper, iconOnly?: boolean) => React.ReactNode
+  admission: (paper: CuratedPaper, iconOnly?: boolean, primary?: boolean) => React.ReactNode
   copyAction: (paper: CuratedPaper) => React.ReactNode
   feedback?: React.ReactNode
   onBack: () => void
@@ -301,13 +301,13 @@ export function Reader({
           </Button>
           <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
             <IconButton
-              variant="ghost"
+              variant="icon"
               size="md"
               label={t('discovery.discussPaper')}
               icon={<MessageCircle className="size-[var(--vds-icon-8)]" />}
               onClick={onDiscuss}
             />
-            {admission(paper)}
+            {admission(paper, false, true)}
           </div>
         </header>
         <article className="flex min-w-0 w-full flex-col gap-[var(--vds-space-4)]">

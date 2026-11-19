@@ -257,7 +257,8 @@ export function Discovery(): React.JSX.Element {
   const admissionMetadata = (
     metadata: LiteratureSearchPaper,
     iconOnly = false,
-    inline = false
+    inline = false,
+    primary = false
   ): React.JSX.Element =>
     saved.includes(metadata.paper_id) ? (
       iconOnly ? (
@@ -270,21 +271,25 @@ export function Discovery(): React.JSX.Element {
         papers={[metadata]}
         label={t('discovery.prototype.joinLibrary')}
         icon={<Plus className={ICON} />}
-        variant={inline ? 'ghost' : 'secondary'}
+        variant={primary ? 'primary' : inline ? 'ghost' : 'secondary'}
+        size={primary ? 'md' : 'sm'}
+        align={primary ? 'end' : 'start'}
         iconOnly={iconOnly}
         showChevron={false}
         className={
-          inline
-            ? '!h-auto !min-h-0 !gap-[var(--vds-space-1)] !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !text-[var(--vds-brand-text-primary)] !border-0 !px-[var(--vds-space-2)] !py-[var(--vds-space-half)] !leading-[var(--vds-lh-body-lv2)]'
-            : iconOnly
-              ? '!size-[var(--vds-control-height-md)] !min-w-[var(--vds-control-height-md)] !p-0 [&_svg]:!size-[var(--vds-icon-8)] !border !border-[var(--vds-divider-default)] !rounded-[var(--vds-radius-4)] !text-[var(--vds-text-tertiary)] !bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-hover)]'
-              : '!bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-default)]'
+          primary
+            ? undefined
+            : inline
+              ? '!h-auto !min-h-0 !gap-[var(--vds-space-1)] !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !text-[var(--vds-brand-text-primary)] !border-0 !px-[var(--vds-space-2)] !py-[var(--vds-space-half)] !leading-[var(--vds-lh-body-lv2)]'
+              : iconOnly
+                ? '!size-[var(--vds-control-height-md)] !min-w-[var(--vds-control-height-md)] !p-0 [&_svg]:!size-[var(--vds-icon-8)] !border !border-[var(--vds-divider-default)] !rounded-[var(--vds-radius-4)] !text-[var(--vds-text-tertiary)] !bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-hover)]'
+                : '!bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-default)]'
         }
         onJoined={() => setSaved((current) => [...current, metadata.paper_id])}
       />
     )
-  const admission = (item: CuratedPaper, iconOnly = false): React.JSX.Element =>
-    admissionMetadata(item.metadata, iconOnly)
+  const admission = (item: CuratedPaper, iconOnly = false, primary = false): React.JSX.Element =>
+    admissionMetadata(item.metadata, iconOnly, false, primary)
   const openOriginal = async (url: string): Promise<void> => {
     try {
       navigateWeb(url)
@@ -645,7 +650,7 @@ export function Discovery(): React.JSX.Element {
                         </p>
                       </div>
                       <p
-                        className={`m-0 line-clamp-2 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] ${SECONDARY}`}
+                        className={`m-0 h-[calc(var(--vds-lh-body-lv1)*2)] shrink-0 line-clamp-2 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] ${SECONDARY}`}
                       >
                         {copy.summary}
                       </p>
