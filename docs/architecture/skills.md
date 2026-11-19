@@ -35,6 +35,9 @@ Before updating or integrating an external Skill, compare its capabilities and a
 against the [adaptation guide](../../skills/ADAPTATION.md). The [registry](../../skills/registry.json)
 owns product dependency policy. Review the Skill source, dependency declarations, and packaging rules.
 Builds generate the per-file inventory; do not commit it to Git or edit generated packs by hand.
+Pack validation rejects invalid plugin descriptors and any mismatch between the plugin ID/version
+and the compiled Skill identity before replacing the previous pack. Runtime admission remains
+independent: an incompatible plugin is unavailable, never silently enabled to repair discovery.
 Versions, inventories, dependencies, and actual script capabilities must agree. Do not describe a
 capability required by documentation as already implemented, or remove product-supported metadata
 to satisfy a generic check.
@@ -229,10 +232,12 @@ preserve user drafts, attachments, and selections. Real verification is required
 entry point, new invocations after login/pause/exit in the same old session, and the actual model
 configuration. This knowledge handoff did not perform that acceptance.
 
-When product Skills need history, artifacts, business cards, or task-identity capabilities, they send
-`capability`, `operation`, and `request` through the model tool `scholarseed_bridge`. The registered
-[contract](../../apps/serve/service/platform/bridge.py) and [tool Owner](../../apps/serve/service/chat/runtime/tools.py)
-define payloads and return shapes; do not duplicate the full command table in this document.
+When product Skills need history, artifacts, business cards, or task-identity capabilities, they use
+the stateless `scholarseed-bridge <capability> <operation>` CLI with a business request supplied by
+`--json`, `--request-file` or `--stdin`. The registered [contract](../../apps/serve/service/platform/bridge.py)
+and [CLI Owner](../../apps/serve/service/cli/bridge.py) define payloads and return shapes. The CLI reads
+its private context locator afresh; it does not read a Token from environment variables or recover
+credentials from another session. Do not duplicate the full command table in this document.
 
 The built-in `find-skill` adapts the deployed SkillHub Registry guide into product bridge calls; its
 source and adaptation scope are recorded in its package registration and NOTICE. Marketplace HTTP

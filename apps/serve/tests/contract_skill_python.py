@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import tomllib
 import unittest
 from contextlib import asynccontextmanager, redirect_stderr, redirect_stdout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -349,10 +350,16 @@ class SkillPythonContracts(unittest.TestCase):
                 self.assertEqual(environment["PYTHONDONTWRITEBYTECODE"], "1")
 
     def test_reviewed_skill_uses_installed_l1_without_loading_model_providers(self) -> None:
+        project = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())
+        expected = next(
+            item.split("==", 1)[1]
+            for item in project["project"]["dependencies"]
+            if item.startswith("deep-rnd-l1==")
+        )
         source = (
             "import sys\nfrom importlib.metadata import version\n"
             "from knowledge_layer.comprehend import process_single_doc\n"
-            "assert version('deep-rnd-l1') == '0.2.8'\n"
+            f"assert version('deep-rnd-l1') == {expected!r}\n"
             "assert 'openai' not in sys.modules and 'anthropic' not in sys.modules\n"
             "print('l1-ready')\n"
         )

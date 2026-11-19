@@ -188,16 +188,18 @@ class SkillBoundaryContract(unittest.TestCase):
                     offenders.append(str(path.relative_to(REPO_ROOT)))
         self.assertEqual(offenders, [])
 
-    def test_no_skill_script_invokes_the_bridge_command(self) -> None:
-        # serve keeps the session bridge identity out of the sandbox environment, so a
-        # script-side CLI call can only fail; the model tool is the single channel.
-        offenders = [
+    def test_only_scoped_adapters_invoke_the_stateless_bridge_cli(self) -> None:
+        clients = [
             str(path.relative_to(SKILL))
             for path in sorted(SKILL.rglob("*.py"))
             if path.is_file()
             and BRIDGE_COMMAND in path.read_text(encoding="utf-8", errors="ignore")
         ]
-        self.assertEqual(offenders, [])
+        self.assertEqual(clients, ["scripts/acquire_result.py", "scripts/task_binding.py"])
+        for relative in clients:
+            source = (SKILL / relative).read_text(encoding="utf-8")
+            self.assertNotIn("SCHOLARSEED_BRIDGE_TOKEN", source)
+            self.assertNotIn("shell=True", source)
 
     def test_open_download_adapter_never_fetches_bytes(self) -> None:
         source = OPEN_DOWNLOAD_ADAPTER.read_text(encoding="utf-8")
@@ -236,7 +238,7 @@ class AcquireResultContract(unittest.TestCase):
             load_acquire_result(self.run)
         message = str(caught.exception)
         self.assertIn(ACQUIRE_RESULT_RELATIVE, message)
-        self.assertIn("scholarseed_bridge", message)
+        self.assertIn("scholarseed-bridge", message)
         self.assertIn("acquire", message)
 
     def test_unsuccessful_or_non_managed_records_are_refused(self) -> None:

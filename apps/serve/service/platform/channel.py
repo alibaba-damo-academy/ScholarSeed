@@ -30,6 +30,10 @@ BRIDGE_CONTEXT_RECOVERY = (
 )
 
 
+class BridgeContextError(ValueError):
+    """The caller has no readable current execution context."""
+
+
 class BridgeResponseError(ValueError):
     def __init__(self, payload: dict) -> None:
         super().__init__(str(payload.get("error") or "bridge_query_failed"))
@@ -43,11 +47,11 @@ def decode(raw: str, request_type: type[BaseModel]) -> dict:
 def context() -> dict:
     location = os.environ.get(BRIDGE_CONTEXT_ENV, "")
     if not location:
-        raise ValueError(BRIDGE_CONTEXT_UNAVAILABLE)
+        raise BridgeContextError(BRIDGE_CONTEXT_UNAVAILABLE)
     try:
         return read_context(Path(location))
     except (OSError, ValueError, TypeError) as from_error:
-        raise ValueError(BRIDGE_CONTEXT_UNAVAILABLE) from from_error
+        raise BridgeContextError(BRIDGE_CONTEXT_UNAVAILABLE) from from_error
 
 
 def request(

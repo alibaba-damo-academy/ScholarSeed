@@ -1236,7 +1236,7 @@ class PlanContract(unittest.TestCase):
         self.assertFalse(self.plans.enabled())
         tools = session_service_tools(product_plan=self.plans.enabled())
         names = frozenset(tool.name for tool in tools)
-        self.assertEqual(names, {"scholarseed_bridge", "publish_artifacts"})
+        self.assertEqual(names, {"publish_artifacts"})
         self.assertTrue(session_thread_config(frozenset(), names)["tools.update_plan.enabled"])
         self.plans.native(
             [{"content": "Check result", "status": "in_progress"}],

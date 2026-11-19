@@ -2085,7 +2085,7 @@ finally:
             self.assertTrue(missing_lease.json()["recoverable"])
             recovery = missing_lease.json()["next_action"]
             self.assertEqual(recovery, missing_lease.json()["action"])
-            self.assertIn("scholarseed_bridge model tool", recovery)
+            self.assertIn("scholarseed-bridge task activate --json", recovery)
             self.assertIn("only after activation succeeds", recovery)
             self.assertIn("does not itself renew", recovery)
             self.assertNotIn("every stage command returns", recovery)

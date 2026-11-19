@@ -24,6 +24,7 @@ from service.platform.bridge import (
 from service.platform.channel import (
     BRIDGE_CONTEXT_RECOVERY,
     BRIDGE_CONTEXT_UNAVAILABLE,
+    BridgeContextError,
     BridgeResponseError,
     context,
     decode,
@@ -31,6 +32,8 @@ from service.platform.channel import (
 )
 
 EXIT_FAILURE = 1
+COMMAND_FAILED = "bridge_request_failed"
+ERROR_CODE_PREFIX = "bridge_"
 
 
 def parser() -> argparse.ArgumentParser:
@@ -116,11 +119,21 @@ def main(argv: list[str] | None = None) -> int:
         result = {"ok": False, "error": "bridge_invalid_parameters"}
     except BridgeResponseError as error:
         result = error.payload
-    except (OSError, ValueError, TypeError):
+    except BridgeContextError:
         result = {
             "ok": False,
             "error": BRIDGE_CONTEXT_UNAVAILABLE,
             "next_action": BRIDGE_CONTEXT_RECOVERY,
+        }
+    except (OSError, ValueError, TypeError) as error:
+        code = str(error)
+        result = {
+            "ok": False,
+            "error": (
+                code
+                if code.startswith(ERROR_CODE_PREFIX) and code.isascii() and code.isidentifier()
+                else COMMAND_FAILED
+            ),
         }
     print(json.dumps(result, ensure_ascii=False))
     return 0 if result.get("ok") else EXIT_FAILURE
