@@ -138,21 +138,16 @@ test('discovery reader keeps citations in supporting lists and discussion in the
         .getByRole('navigation', { name: '论文内容导航', exact: true })
         .getByRole('button', { name: '书深解读', exact: true })
     ).toHaveCount(0)
-    await expect(page.getByRole('tab', { name: '核心概览', exact: true })).toHaveAttribute(
-      'aria-selected',
-      'true'
-    )
     await expect(page.getByTestId('discovery-paper-summary')).toBeVisible()
-    await expect(page.getByTestId('discovery-original-abstract')).not.toBeVisible()
-    await page.getByRole('tab', { name: '摘要原文', exact: true }).click()
+    await expect(page.getByTestId('discovery-original-abstract')).toBeVisible()
     const guide = page.getByTestId('discovery-reading-guide')
     await expect(guide.getByRole('list')).toHaveCount(0)
     await expect(guide.getByRole('button')).toHaveCount(3)
     await expect(guide.getByRole('button', { name: '获取全文', exact: true })).toBeEnabled()
     await expect(guide.getByRole('button', { name: 'Save metadata' })).toBeVisible()
-    await expect(page.locator('header').getByRole('button', { name: 'Save metadata' })).toHaveCount(
-      0
-    )
+    await expect(
+      page.getByTestId('discovery-reading-toolbar').getByRole('button', { name: 'Save metadata' })
+    ).toHaveCount(0)
     const toolbar = page.getByTestId('discovery-reading-toolbar')
     assert.deepEqual(await toolbar.getByRole('button').allTextContents(), [
       '返回论文发现',
@@ -209,14 +204,12 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     await page.getByRole('menuitem', { name: '全部', exact: true }).click()
     await expect(page.getByTestId('selected-subject')).toHaveText('all')
     await expect(subjectsTrigger).toHaveText('全部')
-    await expect(page.getByRole('tab')).toHaveCount(2)
+    await expect(page.getByRole('tab')).toHaveCount(0)
     const summary = page.getByTestId('discovery-paper-summary')
     const abstract = page.getByTestId('discovery-original-abstract')
-    await page.getByRole('tab', { name: '核心概览', exact: true }).click()
     await expect(summary).toBeVisible()
     await expect(summary).toContainText('发现推理能力并不会普遍带来更好的创作')
-    await expect(abstract).not.toBeVisible()
-    await page.getByRole('tab', { name: '摘要原文', exact: true }).click()
+    await expect(abstract).toBeVisible()
     await expect(abstract).toContainText(
       'Original abstract fixture, unchanged across interface languages.'
     )
@@ -253,11 +246,7 @@ test('discovery reader keeps citations in supporting lists and discussion in the
       0
     )
     await expect(page.getByRole('link', { name: 'arXiv:2611.09061' })).toBeVisible()
-    await expect(page.getByRole('tab')).toHaveCount(2)
-    await expect(page.getByRole('tab', { name: 'Original abstract', exact: true })).toHaveAttribute(
-      'aria-selected',
-      'true'
-    )
+    await expect(page.getByRole('tab')).toHaveCount(0)
     await expect(abstract).toContainText(
       'Original abstract fixture, unchanged across interface languages.'
     )
