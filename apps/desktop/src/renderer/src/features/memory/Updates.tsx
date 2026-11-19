@@ -1,7 +1,7 @@
 import React from 'react'
-import { FileText, UserRound, Handshake, ClipboardPen, Focus, CalendarClock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Alert, Button } from '../../components/ui'
+import { Alert, Button, EllipsisText } from '../../components/ui'
+import { FileFormatIcon } from '../../components/primitive/FileIcon'
 import {
   OverviewGroup,
   OverviewSection,
@@ -12,14 +12,6 @@ import { MEMORY_DIMENSIONS, useMemory, type MemoryGroup } from './context'
 import { memoryFiles } from './files'
 import { MemoryPreview } from './Preview'
 import { MEMORY_POLL_INTERVAL_MS } from './memories'
-
-const DIMENSION_ICONS = {
-  background: UserRound,
-  collaboration: Handshake,
-  expression: ClipboardPen,
-  focus: Focus,
-  progress: CalendarClock,
-}
 
 function SessionMemory({ sessionId }: { sessionId?: string | null }): React.JSX.Element | null {
   const memory = useMemory()
@@ -65,7 +57,7 @@ function SessionMemory({ sessionId }: { sessionId?: string | null }): React.JSX.
   return (
     <>
       <section className={OVERVIEW_CARD_CLASS} data-testid="task-overview-memory">
-        <OverviewSection title={t('title')} testId="session-memory">
+        <OverviewSection title={t('title')} testId="session-memory" sectionGap="roomy">
           {error && (
             <Alert
               tone="warning"
@@ -82,24 +74,24 @@ function SessionMemory({ sessionId }: { sessionId?: string | null }): React.JSX.
             {MEMORY_DIMENSIONS.map((dimension) => {
               const updatedFiles = files.filter((file) => file.dimension === dimension)
               if (!updatedFiles.length) return null
-              const Icon = DIMENSION_ICONS[dimension]
               return (
                 <OverviewGroup
                   key={dimension}
                   title={t(dimension)}
-                  icon={<Icon aria-hidden />}
                   testId={`memory-dimension-${dimension}`}
+                  showCount
                   items={updatedFiles.map((file) => (
                     <Button
                       key={file.path}
                       unstyled
                       className={OVERVIEW_ROW_CLASS}
                       onClick={() => setSelectedPath(file.path)}
-                      title={file.name}
                       data-testid={`memory-session-file-${dimension}`}
                     >
-                      <FileText aria-hidden />
-                      <span className="min-w-0 truncate">{file.name}</span>
+                      <FileFormatIcon name={file.name} />
+                      <EllipsisText wrapperClassName="min-w-0 flex-1" tooltipPortalled>
+                        {file.name}
+                      </EllipsisText>
                     </Button>
                   ))}
                 />
