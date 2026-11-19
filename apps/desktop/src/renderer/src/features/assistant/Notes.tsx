@@ -10,6 +10,7 @@ import { PencilLine, Trash, Trash2 } from 'lucide-react'
 
 import type { AnswerAnnotation } from '../../contracts/assistant'
 import { ReferenceAttachment, SentReferenceAttachment } from '../../components/primitive'
+import { NumericRadicals } from '../../components/primitive/Formula'
 import {
   Alert,
   AlertDialog,
@@ -359,11 +360,11 @@ export function AnnotationDetails({
                     onClick={() => onOpenOriginal(annotation.id)}
                     unstyled
                   >
-                    {annotation.previewText}
+                    <NumericRadicals text={annotation.previewText} />
                   </Button>
                 ) : (
                   <div className="whitespace-pre-wrap text-[var(--vds-text-primary)]">
-                    {annotation.previewText}
+                    <NumericRadicals text={annotation.previewText} />
                   </div>
                 ))}
               {annotation.comment ? (
@@ -493,7 +494,7 @@ export function AnnotationSummary({
         data-testid={testId}
         className={className}
         variant="annotation"
-        description={description}
+        description={description === undefined ? undefined : <NumericRadicals text={description} />}
         label={summaryLabel}
         details={
           details ?? (
@@ -514,7 +515,7 @@ export function AnnotationSummary({
         closeLabel={t('remaining.removeAll')}
         data-testid={testId}
         variant="annotation"
-        description={description}
+        description={description === undefined ? undefined : <NumericRadicals text={description} />}
         label={summaryLabel}
         previewTrigger
         onClose={onClear}

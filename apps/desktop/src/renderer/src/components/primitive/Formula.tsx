@@ -18,7 +18,7 @@ import {
   cx,
 } from '../ui'
 import { Copy, Check, TriangleAlert } from 'lucide-react'
-import { remarkAnswerMath } from '../../../../markdown/math.ts'
+import { NUMERIC_RADICAL, remarkAnswerMath } from '../../../../markdown/math.ts'
 import { prepareMathSource } from '../../../../markdown/source.ts'
 import { writeClipboard, writeClipboardContent } from './clipboard'
 import { CARD_HEADER, CARD_ACTIONS, CARD_TABS, CARD_TAB } from './utils'
@@ -49,6 +49,31 @@ function copyFormulaSelection(event: ClipboardEvent<HTMLElement>): void {
   if (!text || text === selected) return
   event.clipboardData.setData('text/plain', text)
   event.preventDefault()
+}
+
+/** Project numeric radicals in literal excerpts without interpreting Markdown. */
+export function NumericRadicals({ text }: { text: string }): JSX.Element {
+  const children: ReactNode[] = []
+  let cursor = 0
+  for (const match of text.matchAll(NUMERIC_RADICAL)) {
+    if (match.index > cursor) children.push(text.slice(cursor, match.index))
+    children.push(
+      <span className="inline-grid align-baseline items-baseline" key={match.index}>
+        <span className="col-start-1 row-start-1 text-transparent selection:text-transparent">
+          {match[0]}
+        </span>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none col-start-1 row-start-1 select-none [&_.katex]:![font-size:inherit]"
+        >
+          <InlineFormula source={`\\sqrt{${match[1]}}`} />
+        </span>
+      </span>
+    )
+    cursor = match.index + match[0].length
+  }
+  children.push(text.slice(cursor))
+  return <span>{children}</span>
 }
 
 export function InlineFormula({
