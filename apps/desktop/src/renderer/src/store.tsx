@@ -6313,7 +6313,7 @@ export function StoreProvider({
             const tab =
               current.tabs.find((entry) => entry.id === id) ??
               Object.values(FIXED_TAB_BY_VIEW).find((entry) => entry.id === id)
-            const mainView = mainViewForWorkbenchTab(tab)
+            const mainView = mainViewForWorkbenchTab(tab, current.mainView)
             // A fullscreen (cover) assistant hides the main column that shows this tab.
             return {
               ...current,
