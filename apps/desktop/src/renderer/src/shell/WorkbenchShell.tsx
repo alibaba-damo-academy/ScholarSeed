@@ -255,6 +255,9 @@ export function WorkbenchShell(): React.JSX.Element {
   const discoveryOverview =
     state.mainView === 'discovery' && state.activeTab === FIXED_TAB_BY_VIEW.discovery.id
   const assistantAvailable = !discoveryOverview || state.aiPanel.open
+  const discoverySearch =
+    state.mainView === 'discovery' &&
+    state.tabs.some((tab) => tab.id === state.activeTab && tab.kind === 'literature_search')
   const assistantOpen = assistantAvailable && state.aiPanel.open
   const assistantExpanded = assistantOpen && state.aiPanel.cover
   const modulePanelWidthValue = modulePanelVisible
@@ -350,7 +353,10 @@ export function WorkbenchShell(): React.JSX.Element {
           renderMainSurface(
             t('panels.resizeAssistant'),
             assistantExpanded ? null : (
-              <TopBar leftWidth={modulePanelWidthValue} assistantAvailable={assistantAvailable} />
+              <TopBar
+                leftWidth={modulePanelWidthValue}
+                assistantAvailable={assistantAvailable && !discoverySearch}
+              />
             ),
             <div className="vds-workbench-body [.vds-ai-panel-resizable>.vds-resizable-split__panel--left_&]:overflow-x-auto [.vds-ai-panel-resizable>.vds-resizable-split__panel--left_&]:overflow-y-hidden">
               {assistantExpanded && modulePanelVisible ? (

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import aclosing
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
@@ -38,6 +39,7 @@ class LiteratureSearchCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     query: str = Field(min_length=1, max_length=SEARCH_QUERY_MAX_CHARS)
+    origin: Literal["discovery"] | None = None
 
 
 def _service(request: Request) -> LiteratureSearchService:
@@ -64,6 +66,7 @@ def register_literature_search_routes(app: FastAPI) -> None:
                 command.query,
                 owner_id=request_owner_id(request),
                 user_id=request_user_id(request),
+                origin=command.origin,
             )
         except LiteratureSearchError as error:
             raise HTTPException(HTTP_422_UNPROCESSABLE_CONTENT, error.code) from error
