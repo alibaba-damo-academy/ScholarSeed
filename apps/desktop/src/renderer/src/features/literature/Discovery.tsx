@@ -430,14 +430,18 @@ export function Discovery(): React.JSX.Element {
               {scheduleEntry()}
             </header>
             <section
-              className="flex h-[var(--vds-discovery-search-height)] items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-2)]"
+              className="flex h-[var(--vds-discovery-search-height)] items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] pe-[calc(var(--vds-space-3)-1px)] ps-[calc(var(--vds-space-2)-1px)] focus-within:shadow-[var(--vds-focus-brand)]"
               aria-label={t('discovery.searchLabel')}
             >
               <IconButton
-                label={t('discovery.feed.attach')}
+                label={t('discovery.searchLabel')}
+                icon={<Search aria-hidden />}
+                size="mini"
                 variant="ghost"
-                disabled
-                icon={<Plus className={ICON} />}
+                className="!size-[var(--vds-space-6)] !min-w-[var(--vds-space-6)] ![--vds-icon-button-glyph:var(--vds-icon-8)] !text-[var(--vds-icon-outline-default)]"
+                disabled={!query.trim() || searching}
+                loading={searching}
+                onClick={() => void search()}
               />
               <div className="min-w-0 flex-1">
                 <Input
@@ -455,15 +459,6 @@ export function Discovery(): React.JSX.Element {
                   }}
                 />
               </div>
-              <IconButton
-                label={t('discovery.searchLabel')}
-                icon={<Search aria-hidden />}
-                variant="ghost"
-                className="!text-[var(--vds-icon-outline-default)]"
-                disabled={!query.trim() || searching}
-                loading={searching}
-                onClick={() => void search()}
-              />
             </section>
             <div className="-mb-[var(--vds-space-4)] flex flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
               <Tabs value={mode} onValueChange={setMode}>
