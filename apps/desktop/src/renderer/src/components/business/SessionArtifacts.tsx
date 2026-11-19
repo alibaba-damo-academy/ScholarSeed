@@ -455,7 +455,7 @@ export function OverviewSection({
   headerPadding,
   count,
 }: {
-  title: string
+  title: React.ReactNode
   children: React.ReactNode
   testId?: string
   collapsible?: boolean

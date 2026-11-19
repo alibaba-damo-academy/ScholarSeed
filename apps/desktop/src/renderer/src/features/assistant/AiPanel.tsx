@@ -199,7 +199,12 @@ export function AiPanel({
   workspaceActions,
   headerContent,
   titlePrefix,
-  renderTitle = (title) => title,
+  renderTitle = (title, actions) => (
+    <>
+      {title}
+      {actions}
+    </>
+  ),
   renderReadonlyNotice = (notice) => notice,
   onToggleContent,
   floatingContent,
@@ -216,7 +221,7 @@ export function AiPanel({
   workspaceActions?: (openFind: () => void) => React.ReactNode
   headerContent?: React.ReactNode
   titlePrefix?: React.ReactNode
-  renderTitle?: (title: React.ReactNode) => React.ReactNode
+  renderTitle?: (title: React.ReactNode, actions?: React.ReactNode) => React.ReactNode
   renderReadonlyNotice?: (notice: React.ReactNode) => React.ReactNode
   onToggleContent?: () => void
   floatingContent?: {
@@ -1053,22 +1058,22 @@ export function AiPanel({
                 <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[var(--vds-text-primary)]">
                   {sessionTitle}
                 </span>
+              ),
+              !inlineComposer && window.scholarseed.developerToolsEnabled && thread.sessionId && (
+                <Tooltip content={t('panel.copyId')} side="bottom" portalled className="shrink-0">
+                  <IconButton
+                    data-testid="ai-copy-session-id"
+                    icon={<Copy strokeWidth={1.7} />}
+                    label={t('panel.copyId')}
+                    title={undefined}
+                    onClick={() => void window.scholarseed.writeClipboard(thread.sessionId ?? '')}
+                    size="md"
+                    variant="ghostIcon"
+                  />
+                </Tooltip>
               )
             )}
             {headerContent}
-            {!inlineComposer && window.scholarseed.developerToolsEnabled && thread.sessionId && (
-              <Tooltip content={t('panel.copyId')} side="bottom" portalled className="shrink-0">
-                <IconButton
-                  data-testid="ai-copy-session-id"
-                  icon={<Copy strokeWidth={1.7} />}
-                  label={t('panel.copyId')}
-                  title={undefined}
-                  onClick={() => void window.scholarseed.writeClipboard(thread.sessionId ?? '')}
-                  size="md"
-                  variant="ghostIcon"
-                />
-              </Tooltip>
-            )}
             {onToggleContent && (
               <Button
                 unstyled

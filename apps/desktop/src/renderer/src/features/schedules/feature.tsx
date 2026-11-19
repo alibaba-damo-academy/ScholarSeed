@@ -84,7 +84,11 @@ export function schedulesFeature(): FeatureModule {
         key: 'schedule-conversation-title',
         slot: 'conversation-title',
         title: (i18n) => i18n.getFixedT(null, 'schedules')('title'),
-        render: (props) => <ScheduleConversationTitle>{props?.children}</ScheduleConversationTitle>,
+        render: (props) => (
+          <ScheduleConversationTitle actions={props?.actions}>
+            {props?.children}
+          </ScheduleConversationTitle>
+        ),
       },
       {
         key: 'schedule-overview-icon',
