@@ -143,6 +143,10 @@ Real navigation regressions must show both that dragging is disabled when archiv
 <a id="scrollarea-高度契约"></a>
 ## ScrollArea Height Contract
 
+`verticalControls={{ previous, next }}` adds top/bottom arrow buttons only where content
+remains in that direction. Buttons scroll one viewport height and respect reduced motion;
+labels are supplied by the consumer. Task overview uses these controls for overflowing content.
+
 **current**: The optional `overlay` mode hides the native scrollbar and draws an absolutely positioned scrollbar at the viewport edge without taking content width. It retains native wheel and trackpad scrolling and supports dragging, track clicks, arrow keys, PageUp/PageDown, and Home/End.
 ResizeObserver synchronizes size and content changes; the default mode retains the native scrollbar. Callers provide an accessible name for the viewport.
 The overlay viewport's content wrapper uses a grid with minimum full height: direct children can stretch to fill a short-content viewport, while long lists grow naturally. Avoid relying only on nested `min-height: 100%` to propagate height, which can make loading or empty states jump to the top.

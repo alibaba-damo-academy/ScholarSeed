@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react'
 
 import { IconButton } from './IconButton'
 import {
@@ -36,6 +36,10 @@ export interface ScrollAreaProps extends HTMLAttributes<HTMLDivElement> {
   viewportClassName?: string
   viewportProps?: ScrollAreaViewportProps
   viewportRef?: Ref<HTMLDivElement>
+  verticalControls?: {
+    previous: string
+    next: string
+  }
   horizontalControls?: {
     previous: string
     next: string
@@ -66,6 +70,7 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
       viewportProps,
       viewportRef,
       horizontalControls,
+      verticalControls,
       ...props
     },
     ref
@@ -138,10 +143,11 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
       })
     }
     useEffect(() => {
-      if (shadow !== 'auto' || !viewport) return
+      if ((shadow !== 'auto' && !verticalControls) || !viewport) return
       const update = (): void => {
-        const top = viewport.scrollTop > 0
-        const bottom = Math.ceil(viewport.scrollTop + viewport.clientHeight) < viewport.scrollHeight
+        const top = viewport.scrollTop > SCROLL_EDGE_TOLERANCE
+        const bottom =
+          viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop > SCROLL_EDGE_TOLERANCE
         setEdges((previous) =>
           previous.top === top && previous.bottom === bottom ? previous : { top, bottom }
         )
@@ -154,7 +160,7 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
         update()
       }
       const mutation = new MutationObserver(observe)
-      mutation.observe(viewport, { childList: true })
+      mutation.observe(viewport, { childList: true, subtree: true })
       viewport.addEventListener('scroll', update, { passive: true })
       observe()
       return () => {
@@ -162,7 +168,15 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
         mutation.disconnect()
         viewport.removeEventListener('scroll', update)
       }
-    }, [shadow, viewport])
+    }, [shadow, Boolean(verticalControls), viewport])
+    const scrollVertical = (direction: number): void => {
+      viewport?.scrollBy({
+        top: direction * viewport.clientHeight,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'instant'
+          : 'smooth',
+      })
+    }
     const { className: viewportPropsClassName, ...restViewportProps } = viewportProps ?? {}
     const viewportClasses = scrollAreaViewportClassName({
       className: cx(viewportClassName, viewportPropsClassName),
@@ -196,6 +210,26 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
         ) : (
           <div className={viewportClasses} ref={setViewport} {...restViewportProps}>
             {children}
+          </div>
+        )}
+        {verticalControls && orientation !== 'horizontal' && edges.top && (
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-[var(--vds-z-local-control)] flex justify-center">
+            <IconButton
+              label={verticalControls.previous}
+              icon={<ChevronUp />}
+              className={HORIZONTAL_CONTROL_CLASS}
+              onClick={() => scrollVertical(-1)}
+            />
+          </div>
+        )}
+        {verticalControls && orientation !== 'horizontal' && edges.bottom && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[var(--vds-z-local-control)] flex justify-center">
+            <IconButton
+              label={verticalControls.next}
+              icon={<ChevronDown />}
+              className={HORIZONTAL_CONTROL_CLASS}
+              onClick={() => scrollVertical(1)}
+            />
           </div>
         )}
         {horizontalControls && orientation !== 'vertical' && horizontalEdges.left && (
