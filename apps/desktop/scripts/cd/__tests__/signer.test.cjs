@@ -9,7 +9,7 @@ function fixture(failures, guardFailure = false) {
   const module = { exports: {} }
   const source = fs.readFileSync(path.join(__dirname, '../signer.cjs'), 'utf8')
   runInNewContext(source, { module, console: { warn() {} }, require(name) {
-    if (name === '@electron/osx-sign') return { async signAsync(options) {
+    if (name === './osx-sign.cjs') return { async signAsync(options) {
       calls.options.push(options)
       const failure = failures.shift()
       if (failure) throw failure

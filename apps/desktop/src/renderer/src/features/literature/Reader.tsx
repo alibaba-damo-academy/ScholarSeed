@@ -300,13 +300,16 @@ export function Reader({
             {t('discovery.curated.back')}
           </Button>
           <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
-            <IconButton
-              variant="icon"
-              size="md"
-              label={t('discovery.discussPaper')}
-              icon={<MessageCircle className="size-[var(--vds-icon-8)]" />}
-              onClick={onDiscuss}
-            />
+            <Tooltip content={t('discovery.discussPaper')} portalled side="top">
+              <IconButton
+                variant="icon"
+                size="md"
+                label={t('discovery.discussPaper')}
+                title={undefined}
+                icon={<MessageCircle className="size-[var(--vds-icon-8)]" />}
+                onClick={onDiscuss}
+              />
+            </Tooltip>
             {admission(paper, false, true)}
           </div>
         </header>

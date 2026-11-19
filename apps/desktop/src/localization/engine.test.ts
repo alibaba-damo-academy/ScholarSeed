@@ -110,9 +110,19 @@ test('expanded PDF panels use concise shrink labels across languages', async () 
 test('English interface messages consistently use resource terminology', () => {
   const directory = new URL('./locales/en/', import.meta.url)
   const inconsistent: string[] = []
+  const materialsScience = new Set([
+    'assistant.json.panel.reviewDefault',
+    'assistant.json.panel.reviewExample',
+    'literature.json.discovery.subjects.groups.chemistry',
+    'literature.json.discovery.topics.materials',
+    'literature.json.discovery.topics.chem',
+    'literature.json.discovery.papers.materials.title',
+    'literature.json.discovery.papers.materials.subtitle',
+    'literature.json.discovery.papers.materials.reason',
+  ])
   const inspect = (value: unknown, path: string): void => {
     if (typeof value === 'string') {
-      if (/\bmaterials?\b/i.test(value)) inconsistent.push(path)
+      if (/\bmaterials?\b/i.test(value) && !materialsScience.has(path)) inconsistent.push(path)
     } else if (value && typeof value === 'object') {
       for (const [key, message] of Object.entries(value)) inspect(message, `${path}.${key}`)
     }

@@ -102,7 +102,7 @@ test('preview host tools have an explicit mixed tools project while browser entr
     assert.ok(tools.roots.has(filename), filename)
     assert.equal(web.roots.has(filename), false, filename)
   }
-  for (const filename of ['preview/entry.tsx', 'preview/host.tsx', 'preview/office.ts']) {
+  for (const filename of ['preview/entry.tsx', 'preview/host.tsx', 'preview/Navigation.tsx']) {
     assert.ok(web.roots.has(filename), filename)
     assert.equal(node.roots.has(filename), false, filename)
   }

@@ -603,6 +603,9 @@ export function Workspace({
   const conversationHeader = featureRegistry.panels
     .filter((panel) => panel.slot === 'conversation-header')
     .map((panel) => <React.Fragment key={panel.key}>{panel.render()}</React.Fragment>)
+  const conversationActions = featureRegistry.panels
+    .filter((panel) => panel.slot === 'conversation-actions')
+    .map((panel) => <React.Fragment key={panel.key}>{panel.render()}</React.Fragment>)
   const conversationTitlePrefix = featureRegistry.panels
     .filter((panel) => panel.slot === 'conversation-title-prefix')
     .map((panel) => <React.Fragment key={panel.key}>{panel.render()}</React.Fragment>)
@@ -694,6 +697,7 @@ export function Workspace({
   )
   const workspaceControls = (openFind?: () => void) => (
     <span className="contents">
+      {conversationActions}
       {!floating && state.activeSession && (
         <TaskOverview icon={conversationOverviewIcon} openForSessionId={overviewSessionId}>
           {conversationOverview}

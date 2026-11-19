@@ -734,6 +734,7 @@ function Fixture(): React.JSX.Element {
       />
       <Alert
         data-testid="render-alert-persistent"
+        actionLayout="responsive"
         layout="stacked"
         title="请求失败"
         description="请检查网络连接，然后重试。"

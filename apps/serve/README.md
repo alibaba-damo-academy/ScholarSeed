@@ -60,7 +60,9 @@ Cross-domain protocols live in `platform/`, and implementations are injected by 
 
 Serve owns project-scoped scheduled tasks under `/api/serve/projects/{project_id}/schedules`. The API lists, saves, deletes, and manually runs schedules, and exposes their conversation groups and history. Requests are scoped to the authenticated owner and an available, non-archived project. Schedule revisions prevent stale updates; a task cannot be deleted while it is running.
 
-Schedules support one-time, interval, hourly, daily, weekly, monthly, and custom cron frequencies in an explicit IANA time zone. The lifespan-owned scheduler persists task and run state, prevents overlapping runs of the same task, and records completed, failed, interrupted, or missed runs. Each run opens a product session and submits the configured prompt through the normal session and turn services; the conversation endpoint can reopen a task's existing session or create one when none remains. Scheduled execution does not bypass normal model, credential, or turn admission.
+Schedules support one-time, interval, hourly, daily, weekly, monthly, and custom cron frequencies in an explicit IANA time zone. The lifespan-owned scheduler persists task and run state, allows overlapping automatic batches while atomically claiming each scheduled deadline once, and records completed, failed, interrupted, or missed runs. Each run opens a product session and submits the configured prompt through the normal session and turn services; the conversation endpoint only reopens an available execution session and never creates one. Scheduled execution does not bypass normal model, credential, or turn admission. Manual runs remain blocked while another batch of that task is running. Existing databases drop the former single-running-batch index without removing history.
+
+At scheduler startup, recovery records overdue deadlines before the fixed startup boundary as missed, without creating sessions or replaying them, even within the online 300-second lateness allowance. The next deadline retains the original cadence; a deadline at the startup boundary remains eligible. Recovery is atomic and runs once per project per scheduler instance. Missed records expose their reason in the execution history.
 
 <a id="thread-completion-accounting--线程完成计数"></a>
 ## Editable Memory and Daily Reflection
@@ -77,6 +79,13 @@ indexes. New sessions use the latest synchronized files. Local Markdown edits ta
 precedence over automatic changes; confirmed deletions leave the current index, while
 unreadable files retain their last readable revision and show an unreadable preview.
 Settings and conversation previews show current files, independently of session pins.
+The task overview ends with a separate Memory card for the current conversation's
+committed additions and text modifications. Its session-authorized changes endpoint
+reads immutable consolidation snapshots, including the exact before/after content;
+it does not reconstruct history from the latest file or the last contributing session.
+Repeated edits remain separate changes under one dimension file. Evidence-only
+updates are omitted, and clearing a library also removes its historical changes.
+Settings continue to preview current documents; the task card previews saved changes.
 Structured entry headings preserve per-entry edits and deletions; free-form Markdown
 is retained as user-authored content. Automatic independent additions can still append.
 

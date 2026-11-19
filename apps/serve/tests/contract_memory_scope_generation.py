@@ -18,7 +18,7 @@ from service.memory.persistence.store import GENERATION_USAGE_TRACKING, MemorySt
 from service.memory.service.binding import SessionMemory
 from service.memory.service.generation import partition_snapshot
 from service.memory.service.identifiers import RequestIdentifiers
-from service.memory.service.presentation import library_group
+from service.memory.service.presentation import library_group, session_group
 from service.memory.service.reading import MemoryLibrary
 from service.platform.activity import Activities
 from service.platform.memory import (
@@ -221,6 +221,55 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
             else self.projects[namespace.removeprefix("project-v3:")]
         )
         return root / "memory"
+
+    async def test_session_changes_keep_exact_before_after_and_exclude_support_only_updates(self):
+        async def ingest(session, text):
+            snapshot = self.snapshot("A")
+            snapshot["id"] = "session_" + session
+            snapshot["messages"][0]["text"] = "I study acoustics. | " + text
+            return await self.service.ingest(self.owner, self.a, snapshot)
+
+        await ingest("one", "Evaluate the first baseline.")
+        complete = self.model.complete
+
+        async def correct(system, payload, schema, purpose):
+            if purpose == "maintenance" and payload["existing_memories"]:
+                item = deepcopy(payload["existing_memories"][0])
+                item["memory"] = payload["new_memories"][-1]["memory"]
+                item["support_memory_ids"] = list(
+                    dict.fromkeys(
+                        item["support_memory_ids"] + [x["id"] for x in payload["new_memories"]]
+                    )
+                )
+                return {"output": {"items": [item]}}
+            return await complete(system, payload, schema, purpose)
+
+        with patch.object(self.model, "complete", side_effect=correct):
+            await ingest("two", "Evaluate the corrected baseline.")
+            await ingest("three", "Evaluate the corrected baseline.")
+
+        one = session_group(self.service, self.owner, "one", "A")
+        two = session_group(self.service, self.owner, "two", "A")
+        self.assertEqual(len(one["entries"]), 1)
+        self.assertEqual(one["entries"][0]["change"], "added")
+        self.assertIsNone(one["entries"][0]["previous"])
+        self.assertEqual(one["entries"][0]["content"], "Evaluate the first baseline.")
+        self.assertEqual(len(two["entries"]), 1)
+        self.assertEqual(two["entries"][0]["change"], "updated")
+        self.assertEqual(two["entries"][0]["previous"], "Evaluate the first baseline.")
+        self.assertEqual(two["entries"][0]["content"], "Evaluate the corrected baseline.")
+        self.assertFalse(session_group(self.service, self.owner, "three", "A")["entries"])
+        with patch.object(self.model, "complete", side_effect=correct):
+            await ingest("two", "Evaluate the final baseline.")
+        repeated = session_group(self.service, self.owner, "two", "A")["entries"]
+        self.assertEqual(len(repeated), 2)
+        self.assertEqual(repeated[0], two["entries"][0])
+        self.assertEqual(repeated[1]["previous"], "Evaluate the corrected baseline.")
+        self.assertEqual(repeated[1]["content"], "Evaluate the final baseline.")
+        self.assertFalse(session_group(self.service, "other", "two", "A")["entries"])
+        self.assertFalse(session_group(self.service, self.owner, "two", "B")["entries"])
+        self.administration().clear(self.owner, self.a)
+        self.assertFalse(session_group(self.service, self.owner, "one", "A")["entries"])
 
     def administration(self):
         return LibraryAdministration(self.path, document_directory=self.document_directory)

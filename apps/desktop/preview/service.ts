@@ -54,6 +54,7 @@ import {
 import {
   PREVIEW_PROJECT_ID,
   PREVIEW_SCHEDULE_RECOVERY,
+  PREVIEW_FOLLOW_UP,
   PREVIEW_INSTANCE_PATTERN,
   PREVIEW_RUNTIME_RECONFIGURATION,
 } from './constants.ts'
@@ -371,6 +372,7 @@ interface Instance {
   sessions: Map<string, Session>
   preparations: Map<string, { receipt: RuntimePreparation; persistDefault: boolean }>
   preferences: RendererPreferences
+  followUp: { mode: typeof PREVIEW_FOLLOW_UP.defaultMode | typeof PREVIEW_FOLLOW_UP.steerMode; revision: number }
   settings: Record<string, unknown>
   fileEvents: FileEvent[]
   fileStreams: Map<ServerResponse, string>
@@ -408,6 +410,7 @@ interface Instance {
 const PREVIEW_RECOVERY = new Map<string, (instance: Instance) => void | boolean>([
   [PREVIEW_SCHEDULE_RECOVERY, instance => instance.schedules.recoverRead()],
   [PREVIEW_HOME.recoveryPath, (instance) => instance.homeProjectRead.recover()],
+  [PREVIEW_HOME.taskRecoveryPath, (instance) => instance.homeRead.recover()],
   [
     PREVIEW_CONTENT.recoveryPath,
     (instance) => {
@@ -1063,6 +1066,7 @@ function createInstance(
     account: new PreviewAccount(id, scenario?.simulation?.account ?? globals?.login ?? 'ready'),
     sessions,
     preferences,
+    followUp: { mode: PREVIEW_FOLLOW_UP.defaultMode, revision: 0 },
     settings: {
       'permission-mode': { mode: 'safe_auto', modes: ['ask', 'safe_auto', 'bypassPermissions'] },
       workflow: { enabled: true },
@@ -3097,10 +3101,7 @@ export function createPreviewService(authorizeDiagnostics?: PreviewDiagnosticAut
       }
       const archived = !taskFiles && url.searchParams.get('archived') === 'true'
       await archiveResponse(response, async (signal) => {
-        if (
-          url.searchParams.get('scope') === 'all' &&
-          url.searchParams.get('include_last_agent_reply') === 'true'
-        ) {
+        if (scopeKind === 'all' && !archived && url.searchParams.get('limit') === String(PREVIEW_HOME.sessionPage)) {
           const outcome = await instance.homeRead.read(signal)
           if (instances.get(id) !== instance || outcome === 'cancelled') {
             send({ detail: 'preview_instance_reset' }, 409)
@@ -3739,6 +3740,25 @@ export function createPreviewService(authorizeDiagnostics?: PreviewDiagnosticAut
       } finally {
         response.off('close', abort)
       }
+      return
+    }
+    if (exact(PREVIEW_FOLLOW_UP.path) && (method === 'GET' || method === 'POST')) {
+      if (method === 'POST') {
+        const { mode, expected_revision: revision } = body
+        if (
+          (mode !== PREVIEW_FOLLOW_UP.defaultMode && mode !== PREVIEW_FOLLOW_UP.steerMode) ||
+          typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0
+        ) {
+          send({ detail: PREVIEW_FOLLOW_UP.invalid }, 422)
+          return
+        }
+        if (revision !== instance.followUp.revision) {
+          send({ ok: false, error: PREVIEW_FOLLOW_UP.conflict, ...instance.followUp }, 409)
+          return
+        }
+        instance.followUp = { mode, revision: revision + 1 }
+      }
+      send(instance.followUp)
       return
     }
     const setting = path.match(/^\/api\/serve\/settings\/([^/]+)$/)?.[1]

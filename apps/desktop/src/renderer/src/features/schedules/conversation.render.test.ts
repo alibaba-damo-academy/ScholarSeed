@@ -83,9 +83,10 @@ const plugin: Plugin = {
       import React from 'react'
       import {createRoot} from 'react-dom/client'
       import {flushSync} from 'react-dom'
-      import {ScheduleOverview, ScheduleOverviewAnchor} from '/features/schedules/Conversation.tsx'
+      import {ScheduleOverview, ScheduleOverviewAnchor, ScheduleConversationTitle, ScheduleConversationEdit} from '/features/schedules/Conversation.tsx'
       import {SchedulesPage} from '/features/schedules/Page.tsx'
       import {Proposal} from '/features/schedules/Proposal.tsx'
+      import {Records} from '/features/schedules/Records.tsx'
       import {Batches} from '/features/schedules/Batches.tsx'
       import {ToastProvider} from '/components/ui'
       import {SCHEDULE_CHANGED} from '/features/schedules/model.ts'
@@ -95,7 +96,7 @@ const plugin: Plugin = {
       const root = createRoot(document.getElementById('root'))
       const Shared = () => { const [open, setOpen] = React.useState(false); return <><ScheduleOverviewAnchor requestOverviewOpen={() => setOpen(true)}/>{open && <ScheduleOverview/>}</> }
       const runs = Array.from({length: 7}, (_, index) => ({id: 'run-' + index, task_id: 'a', session_id: 'session-' + index, name: 'Task A', title: 'Result title ' + index, status: index === 1 ? 'interrupted' : 'completed', started_at: Date.now() / 1000 - index * 86400, finished_at: Date.now() / 1000, error: null}))
-      const render = () => root.render(location.search.includes('batches') ? <Batches projectId='project' runs={runs} sessionId='session-0'/> : location.search.includes('receipt') ? <ToastProvider><Proposal cardId='new' content={{task_id: 'a'}}/></ToastProvider> : location.search.includes('draft') ? <ToastProvider><Proposal cardId='old' content={task}/></ToastProvider> : location.search.includes('shared') ? <Shared/> : location.search.includes('page') ? <ToastProvider><SchedulesPage/></ToastProvider> : <ScheduleOverview/>)
+      const render = () => root.render(location.search.includes('toolbar') ? <><ScheduleConversationTitle>Conversation title</ScheduleConversationTitle><ScheduleConversationEdit/></> : location.search.includes('records') ? <Records runs={[{...runs[0], status:'missed', error:'schedule_missed_offline', session_id:null}]} tasks={[task]} busy={false} isTaskRunning={()=>false} onOpen={()=>{window.probe.opened='unexpected'}} onRetry={()=>{}} onStop={()=>{}}/> : location.search.includes('batches') ? <Batches projectId='project' runs={runs} sessionId='session-0'/> : location.search.includes('receipt') ? <ToastProvider><Proposal cardId='new' content={{task_id: 'a'}}/></ToastProvider> : location.search.includes('draft') ? <ToastProvider><Proposal cardId='old' content={task}/></ToastProvider> : location.search.includes('shared') ? <Shared/> : location.search.includes('page') ? <ToastProvider><SchedulesPage/></ToastProvider> : <ScheduleOverview/>)
       window.probe = {session: 'a', tasks: {a: {...task, id: 'a'}, b: {...task, id: 'b', name: 'Task B'}},
         reads: [], attempts: [], listReads: 0, groupReads: 0, conversationReads: 0, holdReads: false, save: null,
         control(action) {
@@ -164,7 +165,7 @@ async function withOverview(
   try {
     const page = await browser.newPage()
     await page.goto(`${server.resolvedUrls!.local[0]}__schedule?view=${view}`)
-    if (!['receipt', 'draft', 'batches'].includes(view))
+    if (!['receipt', 'draft', 'batches', 'records', 'toolbar'].includes(view))
       await expect(page.getByRole('switch')).toBeVisible()
     await check(page)
   } finally {
@@ -357,4 +358,39 @@ test('creation receipts load saved tasks while old drafts never write or show co
     await expect(page.getByTestId('schedule-proposal')).toHaveCount(0)
     assert.deepEqual(await attempts(page), [])
   }, 'draft')
+})
+
+test('execution history has five columns and exposes offline failure without a conversation link', async () => {
+  await withOverview(async (page) => {
+    await expect(page.getByRole('columnheader')).toHaveText([
+      'name',
+      'statusColumn',
+      'runTime',
+      'duration',
+      'actions',
+    ])
+    await expect(page.getByText('failureReasons.offline')).toBeVisible()
+    const row = page.getByTestId('schedule-run-row')
+    await row.click()
+    assert.equal(
+      await page.evaluate(() => (window as unknown as { probe: { opened?: string } }).probe.opened),
+      undefined
+    )
+    await expect(row).not.toHaveAttribute('tabindex', '0')
+  }, 'records')
+})
+
+test('scheduled execution exposes a standalone edit action without a clickable title', async () => {
+  await withOverview(async (page) => {
+    await expect(page.getByTestId('schedule-toolbar-edit')).toBeVisible()
+    await expect(page.getByTestId('schedule-title-edit-icon')).toHaveCount(0)
+    await expect(page.getByRole('button')).toHaveCount(1)
+    assert.equal(
+      await page.evaluate(
+        () =>
+          (window as unknown as { probe: { conversationReads: number } }).probe.conversationReads
+      ),
+      1
+    )
+  }, 'toolbar')
 })
