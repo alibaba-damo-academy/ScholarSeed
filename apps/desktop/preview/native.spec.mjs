@@ -15,7 +15,7 @@ import { exampleMenuItems, primitiveMenuItems } from '../src/renderer/src/compon
 import { API_DIAGNOSTIC_PREFIX, SESSION_CATALOG_PATH } from '../src/requests.ts'
 import { NOTIFICATION_PATH } from '../src/notifications.ts'
 import { previewConsumption } from './coverage.ts'
-import { parsePdfeManifest, PDFE_CONTROL_SIZE, PDFE_DIAGNOSTIC_PATH, PDFE_DOCK_STEP, pdfeDockWidth, pdfeWindowWidth, PREVIEW_INSTANCE_PARAMETER, PREVIEW_PAGE_PARAMETER, PREVIEW_SCENE_PARAMETER } from '../src/pdfe.ts'
+import { parsePdfeManifest, PDFE_CONTROL_SIZE, PDFE_DIAGNOSTIC_PATH, PDFE_DOCK_STEP, PDFE_REAL_FEEDBACK_ENV, pdfeDockWidth, pdfeWindowWidth, PREVIEW_INSTANCE_PARAMETER, PREVIEW_PAGE_PARAMETER, PREVIEW_SCENE_PARAMETER } from '../src/pdfe.ts'
 import { WORKSPACE_WINDOW_SIZE, WORKSPACE_WINDOW_MINIMUM } from '../src/window.ts'
 import zh from './locales/zh.json' with { type: 'json' }
 import en from './locales/en.json' with { type: 'json' }
@@ -29,7 +29,6 @@ import { PREVIEW_DIAGNOSTIC_EVENT } from './bridge.ts'
 import { defaultSelectionPrompts } from '../src/prompts.ts'
 import { PREVIEW_DOCUMENTS } from './documents.ts'
 import { PREVIEW_SEARCH } from './searches.ts'
-import { PREVIEW_OFFICE_FRAME_PATH, previewOfficeFrameParameters } from './frames.ts'
 import { PREVIEW_CONTENT } from './content.ts'
 import { PREVIEW_ARTIFACTS } from './publications.ts'
 import { PREVIEW_CONVERSATION } from './conversation.ts'
@@ -73,6 +72,7 @@ const desktop = fileURLToPath(new URL('..', import.meta.url))
 const INITIAL_TARGET_ANNOTATION = 'pdfe-initial-target'
 const MISSING_ITERATION_ANNOTATION = 'pdfe-missing-iteration-manifest'
 const EDIT_ITERATION_ANNOTATION = 'pdfe-edit-iteration-manifest'
+const REAL_FEEDBACK_ANNOTATION = 'pdfe-real-feedback'
 const MATERIALS_INITIAL_TARGET = { type: INITIAL_TARGET_ANNOTATION, description: JSON.stringify({ pageId: 'development-components', sceneId: 'components-states' }) }
 const NATIVE_EVIDENCE_ROLES = ['product', 'controls']
 const NATIVE_EVIDENCE_STATUS = { captured: 'captured', hidden: 'hidden', unavailable: 'unavailable', failed: 'failed' }
@@ -149,6 +149,9 @@ test.beforeEach(async ({}, testInfo) => {
   iterationFixture = undefined
   const editing = testInfo.annotations.some(annotation => annotation.type === EDIT_ITERATION_ANNOTATION)
   const env = pdfeLaunchEnvironment(diagnosticGrant, { ...process.env, OPENAI_API_KEY: 'pdfe-test-must-not-forward' }, editing)
+  if (testInfo.annotations.some(annotation => annotation.type === REAL_FEEDBACK_ANNOTATION)) {
+    env[PDFE_REAL_FEEDBACK_ENV] = '1'
+  }
   if (editing || testInfo.annotations.some(annotation => annotation.type === MISSING_ITERATION_ANNOTATION)) {
     const root = testInfo.outputPath('iteration-worktree')
     mkdirSync(root, { recursive: true })
@@ -3656,16 +3659,14 @@ test('native fulltext authorization scenes show pending authorized rejected and 
   await product.screenshot({ path: testInfo.outputPath('authorization-results.png') })
 })
 
-test('native product uses top-level shared renderer, real OS fonts and isolated secure windows', async ({}, testInfo) => {
+test('native product uses top-level shared renderer and isolated secure windows without the Office font bridge', async ({}, testInfo) => {
   const available = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().workAreaSize.width)
   const width = pdfeWindowWidth(available)
-  const observed = await product.evaluate(async () => {
-    const fonts = await window.scholarseed.listOfficeFonts()
-    return { platform: window.scholarseed.platform, kind: window.pdfe.kind, dock: window.pdfe.dock, topLevel: window.top === window, legacyViewport: Boolean(document.getElementById('scholarseed-preview-viewport')), width: innerWidth, height: innerHeight, faceCount: fonts.faceCount, fontFiles: fonts.fonts.length }
+  const observed = await product.evaluate(() => {
+    return { platform: window.scholarseed.platform, kind: window.pdfe.kind, dock: window.pdfe.dock, topLevel: window.top === window, legacyViewport: Boolean(document.getElementById('scholarseed-preview-viewport')), width: innerWidth, height: innerHeight, officeFontBridge: 'listOfficeFonts' in window.scholarseed }
   })
+  expect(observed.officeFontBridge).toBe(false)
   expect(observed).toMatchObject({ platform: process.platform, kind: 'product', dock: 'docked', topLevel: true, legacyViewport: false, width: width - pdfeDockWidth(width, PDFE_CONTROL_SIZE.width), height: WORKSPACE_WINDOW_SIZE.height })
-  expect(observed.faceCount).toBeGreaterThan(1)
-  expect(observed.fontFiles).toBeGreaterThan(1)
   expect(await app.evaluate(() => process.env.OPENAI_API_KEY)).toBeUndefined()
   const systemVersion = await app.evaluate(() => process.getSystemVersion())
   expect(await product.evaluate(() => window.scholarseed.systemVersion)).toContain(systemVersion)
@@ -5071,7 +5072,8 @@ for (const feedback of [
       const submit = product.getByTestId('feedback-submit')
       await expect(dialog).toBeVisible()
       await expect(submit).toBeDisabled()
-      await expect(product.getByTestId('feedback-auto-screenshot')).toHaveCount(0)
+      await expect(product.getByTestId('feedback-auto-screenshot-thumb')).toBeVisible()
+      await expect(dialog.getByTestId('feedback-record')).toBeVisible()
       if (feedback.status === 200) {
         await product.keyboard.press('Escape')
         await expect(dialog).not.toBeVisible()
@@ -5079,6 +5081,7 @@ for (const feedback of [
         await entry.click()
         await expect(dialog).toBeVisible()
       }
+      await dialog.getByTestId('feedback-auto-screenshot-remove').click()
       await product.getByTestId('feedback-include-logs').uncheck()
       await expect(product.getByTestId('feedback-include-logs')).not.toBeChecked()
       await expect(product.getByTestId('feedback-include-trace')).not.toBeChecked()
@@ -5142,6 +5145,29 @@ for (const feedback of [
     }, feedback.status === 200 ? [] : [{ path: FEEDBACK_SUBMISSION_PATH, method: 'POST', status: feedback.status }])
   })
 }
+
+test('native feedback captures and records from the real-submission entry', { annotation: { type: REAL_FEEDBACK_ANNOTATION } }, async ({}, testInfo) => {
+  await normalUi(testInfo, async () => {
+    await product.getByTestId('feedback-recorder-entry').click()
+    const dialog = product.getByTestId('feedback-dialog')
+    await expect(dialog.getByTestId('feedback-auto-screenshot-thumb')).toBeVisible()
+    await expect(dialog.getByTestId('feedback-include-logs')).toBeHidden()
+    const formScreenshot = testInfo.outputPath('feedback-form.png')
+    await product.screenshot({ path: formScreenshot, animations: 'disabled' })
+    await dialog.getByTestId('feedback-images').setInputFiles(formScreenshot)
+    await expect(dialog.getByTestId('feedback-image-preview')).toBeVisible()
+    await dialog.getByTestId('feedback-record').click()
+    await expect(dialog).toBeHidden()
+    await expect(product.getByTestId('feedback-recorder-controls')).toBeVisible()
+    await product.getByPlaceholder('搜索项目', { exact: true }).fill('设计协作')
+    await product.getByTestId('feedback-recorder-stop').click()
+    const review = product.getByTestId('feedback-recorder-review')
+    await expect(review.getByTestId('feedback-review-screenshot').first()).toBeVisible()
+    await expect(review.getByTestId('feedback-review-step-title').nth(1)).toBeVisible()
+    await expect(review.getByTestId('feedback-recorder-diagnostics-notice')).toHaveCount(0)
+    await product.screenshot({ path: testInfo.outputPath('feedback-recording-review.png'), animations: 'disabled' })
+  })
+})
 
 test('native embedded render failure recovers locally without changing project or session state', { annotation: previewConsumption('surface-error', 'surface-error-states', ['closed', 'open', 'error']) }, async ({}, testInfo) => {
   const observations = { failures: [], externalOrigins: [], productErrors: [], controlErrors: [], caughtErrors: [] }
@@ -5652,78 +5678,15 @@ test('native version comparison preserves one file and both immutable Monaco rev
   })
 })
 
-test('native legacy XLS uses its bounded Office child runtime and dedicated compilation policy', async ({}, testInfo) => {
+test('native legacy XLS exposes its external-open fallback without an Office engine', async ({}, testInfo) => {
   await normalUi(testInfo, async () => {
     await scenario('page-resource', 'resource-browse')
     await product.getByTestId('project-library').click()
     await selectNativeLibraryCategory(layoutZh.materials)
-    const sample = PREVIEW_DOCUMENTS.find(document => document.path === 'sample.xls')
-    const opening = product.waitForResponse(response => new URL(response.url()).pathname === '/api/workbench/open' && new URL(response.url()).searchParams.get('path') === sample.path && response.request().method() === 'GET')
-    await product.getByTestId('material-' + sample.path).getByRole('button', { name: sample.path, exact: true }).click()
-    const opened = await opening
-    expect(opened.status()).toBe(200)
-    const projection = await opened.json()
-    expect(projection.viewer).toBe('office')
-    expect(projection.processor).toBe('xls')
-    expect(projection.revision).toBe('sha256:' + sample.sha256)
-    const document = product.locator('iframe[data-testid="office-editor"][title="sample.xls"]')
-    await expect(document).toHaveAttribute('data-runtime-ready', 'true')
-    await expect(document).toHaveAttribute('data-document-ready', 'true')
-    await expect(document).toBeVisible()
-    const child = document.contentFrame()
-    await expect(child.locator('#qtcanvas')).toBeVisible()
-    const bounds = await document.evaluate(element => {
-      const rectangle = element.getBoundingClientRect()
-      return { left: rectangle.left, top: rectangle.top, right: rectangle.right, bottom: rectangle.bottom, width: rectangle.width, height: rectangle.height, viewportWidth: innerWidth, viewportHeight: innerHeight }
-    })
-    expect(bounds.width).toBeGreaterThan(0)
-    expect(bounds.height).toBeGreaterThan(0)
-    expect(bounds.left).toBeGreaterThanOrEqual(-FRAME_GEOMETRY_ROUNDING_PX)
-    expect(bounds.top).toBeGreaterThanOrEqual(-FRAME_GEOMETRY_ROUNDING_PX)
-    expect(bounds.right).toBeLessThanOrEqual(bounds.viewportWidth + FRAME_GEOMETRY_ROUNDING_PX)
-    expect(bounds.bottom).toBeLessThanOrEqual(bounds.viewportHeight + FRAME_GEOMETRY_ROUNDING_PX)
-    const childUrl = new URL(await document.getAttribute('src'))
-    expect(childUrl.origin).toBe(manifest.origin)
-    expect(childUrl.pathname).toBe(PREVIEW_OFFICE_FRAME_PATH)
-    expect(previewOfficeFrameParameters(childUrl).locale).toBe('zh')
-    const childResponse = await product.request.get(childUrl.href)
-    expect(childResponse.status()).toBe(200)
-    const policy = childResponse.headers()['content-security-policy']
-    expect(policy).toContain("'unsafe-eval'")
-    await child.locator('html').evaluate(element => {
-      element.dataset.pdfeOfficeViolations = '[]'
-      const violations = []
-      document.addEventListener('securitypolicyviolation', event => {
-        violations.push({ directive: event.effectiveDirective, blockedURI: event.blockedURI, policy: event.originalPolicy })
-        element.dataset.pdfeOfficeViolations = JSON.stringify(violations)
-      })
-      document.addEventListener('click', () => {
-        const script = document.createElement('script')
-        script.textContent = "try { document.documentElement.dataset.pdfeOfficeCompilation = String(Function('return 7')()) } catch (error) { document.documentElement.dataset.pdfeOfficeCompilation = error.name }"
-        document.body.appendChild(script)
-        script.remove()
-      }, { once: true, capture: true })
-    })
-    await child.locator('#qtcanvas').click()
-    await expect(child.locator('html')).toHaveAttribute('data-pdfe-office-compilation', '7')
-    await expect(child.locator('html')).toHaveAttribute('data-pdfe-office-violations', '[]')
-    await child.locator('html').evaluate(() => {
-      document.addEventListener('click', () => {
-        const object = document.createElement('object')
-        object.id = 'pdfe-office-csp-object'
-        object.data = 'data:text/html,<p>PDFE blocked object probe</p>'
-        document.body.appendChild(object)
-      }, { once: true, capture: true })
-    })
-    await child.locator('#qtcanvas').click()
-    await expect.poll(() => child.locator('html').getAttribute('data-pdfe-office-violations').then(value => JSON.parse(value).some(violation => violation.directive === 'object-src'))).toBe(true)
-    const violations = JSON.parse(await child.locator('html').getAttribute('data-pdfe-office-violations'))
-    expect(violations).toHaveLength(1)
-    expect(violations[0]).toEqual({ directive: 'object-src', blockedURI: 'data', policy })
-    await child.locator('#pdfe-office-csp-object').evaluate(element => element.remove())
-    await expect(product.getByText('无法解析文件路径。', { exact: false })).toHaveCount(0)
-    writeFileSync(testInfo.outputPath('office-child-policy.json'), JSON.stringify({ projection, bounds, childUrl: childUrl.href, policy, compilation: '7', violations }, null, 2))
-    await product.screenshot({ path: testInfo.outputPath('xls-child-runtime.png'), animations: 'disabled' })
+    await product.getByTestId('material-sample.xls').getByRole('button', { name: 'sample.xls', exact: true }).click()
+    await expect(product.getByTestId('office-unavailable')).toBeVisible()
+    await expect(product.locator('iframe[data-testid="office-editor"]')).toHaveCount(0)
+    await product.screenshot({ path: testInfo.outputPath('xls-external-open.png') })
   })
 })
 

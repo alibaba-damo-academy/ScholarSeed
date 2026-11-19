@@ -121,8 +121,6 @@ const SKILL_TABS = [
 ] as const
 const UPLOAD_ACCEPT = '.zip,.md'
 const PAGE_CLASS = 'relative flex h-full min-h-0 w-full min-w-0 flex-col'
-const CONTENT_CLASS =
-  'mx-auto w-full max-w-[calc(var(--vds-skills-content-width)+var(--vds-skills-page-inset,var(--vds-space-0))*2)] [@media(width>1600px)]:max-w-none px-[var(--vds-skills-page-inset,var(--vds-space-0))]'
 const LIST_SCROLL_CLASS = 'h-full min-h-0 flex-1 overflow-y-auto'
 const LOADING_TEXT_CLASS =
   'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
@@ -301,9 +299,11 @@ function SkillLoading(): React.JSX.Element {
 
 export function Skills({
   navigation,
+  target,
   detailContentClassName = '',
 }: {
   navigation?: React.ReactNode
+  target?: { name?: string } | null
   detailContentClassName?: string
 } = {}): React.JSX.Element {
   const { state, act } = useApp()
@@ -564,6 +564,17 @@ export function Skills({
                 .toLocaleLowerCase()
                 .includes(keyword))
         )
+  const appliedTarget = React.useRef<typeof target>(null)
+  React.useLayoutEffect(() => {
+    if (!target?.name || appliedTarget.current === target) return
+    const skill = skills.find((entry) => entry.name === target.name)
+    if (!skill) return
+    appliedTarget.current = target
+    const targetTab = skill.group === TAB_SYSTEM ? TAB_SYSTEM : skill.hub ? TAB_HUB : TAB_USER
+    setDetail(null)
+    setQueries((current) => ({ ...current, [targetTab]: skill.name }))
+    setTab(targetTab)
+  }, [target, skills])
   const detailSkill = market.selected
     ? (market.installed(market.selected) ?? null)
     : detail
@@ -685,9 +696,7 @@ export function Skills({
   return (
     <section className={PAGE_CLASS} data-testid="skills-page">
       <div className="shrink-0">
-        <div
-          className={`${CONTENT_CLASS} mb-[var(--vds-space-4)] flex shrink-0 flex-wrap items-center gap-[var(--vds-space-2)]`}
-        >
+        <div className="catalog-content mb-[var(--vds-space-4)] flex shrink-0 flex-wrap items-center gap-[var(--vds-space-2)]">
           {tab === TAB_MARKETPLACE && navigation}
           {tab !== TAB_MARKETPLACE && (
             <Button
@@ -745,9 +754,7 @@ export function Skills({
           {actions}
         </div>
         {tab === TAB_MARKETPLACE && (
-          <div
-            className={`${CONTENT_CLASS} mb-[var(--vds-space-4)] flex shrink-0 flex-col gap-[var(--vds-space-2)]`}
-          >
+          <div className="catalog-content mb-[var(--vds-space-4)] flex shrink-0 flex-col gap-[var(--vds-space-2)]">
             <div className="flex min-w-0 items-center gap-[var(--vds-space-3)]">
               <div className="min-w-0 flex-1">
                 <Classification
@@ -786,7 +793,7 @@ export function Skills({
         viewportClassName={LIST_SCROLL_CLASS}
         viewportProps={{ 'data-testid': 'skills-list', 'aria-label': t('groups.label') }}
       >
-        <div className={`${CONTENT_CLASS} flex min-h-full flex-1 flex-col`}>
+        <div className="catalog-content flex min-h-full flex-1 flex-col">
           {tab === TAB_MARKETPLACE ? (
             market.loading && !market.catalogue ? (
               <SkillLoading />
@@ -965,6 +972,7 @@ export function Skills({
                             className={CARD_CLASS}
                             data-testid={`skill-card-${skill.name}`}
                             data-skill-group={skill.group}
+                            data-skill-enabled={skill.enabled}
                             data-toggleable={skill.toggleable}
                           >
                             <Tooltip content={description} className="!absolute inset-0 !w-full">

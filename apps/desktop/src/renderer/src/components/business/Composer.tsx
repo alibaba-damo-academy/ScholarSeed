@@ -1,3 +1,4 @@
+import { captureWorkbenchTurn } from '../../workbench-turn'
 import { draftSessionTitle } from '../../session'
 import { assistantContextFailure } from '../../features/assistant/state'
 import {
@@ -1817,6 +1818,7 @@ export function Composer({
       activeThread(state).queuedMessages ?? []
     )
     const clientUserMessageId = crypto.randomUUID()
+    const workbenchBinding = captureWorkbenchTurn()
     const activeDocument = activeDocumentForTurn(state)
     const selectedLiteratureIds = selectedLiteratureForTurn(state)
     const interruptedTurn = [...thread.conversation]
@@ -2297,6 +2299,7 @@ export function Composer({
     set({ composerTaskType: '' })
     const delivered = await postTurn(targetSessionId, input, state.collaborationMode, {
       ...targetAdmission,
+      workbenchBinding,
       expectedModelId: selectedModelKey,
       serviceInstanceId: preparationInstanceId,
       followUpMode: submittedFollowUpMode,
@@ -2783,6 +2786,7 @@ export function Composer({
     if (queued.serverPresent === false) {
       const result = await postTurn(sessionId, queued.input, state.collaborationMode, {
         clientUserMessageId: queuedMessageId,
+        workbenchBinding: captureWorkbenchTurn(),
         assistantContextRevision: queued.assistantContextRevision,
         activeDocument: queued.activeDocument,
         selectedLiteratureIds: queued.selectedLiteratureIds,
@@ -3523,11 +3527,11 @@ export function Composer({
                       disabled={modeChanging}
                       aria-busy={modeChanging}
                       aria-haspopup="menu"
-                      className={`min-h-[var(--vds-control-height-md)] min-w-[var(--vds-control-height-md)] overflow-hidden gap-[var(--vds-space-2)] px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] ${inline ? 'order-2 !size-[var(--vds-space-8)] !p-0' : ''} ${activeModeMeta.tone === 'danger' ? '!text-[var(--vds-warning-text-primary)]' : ''}`}
+                      className={`min-h-[var(--vds-control-height-md)] min-w-[var(--vds-control-height-md)] overflow-hidden gap-[var(--vds-space-2)] px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] ${inline ? 'order-2 !size-[var(--vds-space-8)] !p-0' : ''} ${activeModeMeta.tone === 'danger' ? '!text-[var(--vds-error-text-primary)]' : ''}`}
                       icon={
                         <IconFont
                           type={modeControlIcon}
-                          className={`text-[length:var(--vds-font-body-lv2)] leading-none ${activeModeMeta.tone === 'danger' ? 'text-[var(--vds-warning-text-primary)]' : 'text-[var(--vds-icon-outline-default)]'}`}
+                          className={`text-[length:var(--vds-font-body-lv2)] leading-none ${activeModeMeta.tone === 'danger' ? 'text-[var(--vds-error-text-primary)]' : 'text-[var(--vds-icon-outline-default)]'}`}
                         />
                       }
                     >
@@ -3548,12 +3552,9 @@ export function Composer({
                   </PopoverTrigger>
                   {/* 权限模式菜单: 内容照设计稿, 图标 + 档位名 + 描述; 位置由 Popover 自动上翻。 */}
                   <PopoverContent
-                    className="no-drag z-[var(--vds-z-popover)] !max-w-[var(--vds-composer-mode-menu-viewport-max-width)] gap-0 rounded-[var(--vds-radius-4)]"
+                    className="no-drag z-[var(--vds-z-popover)] !max-w-[var(--vds-composer-mode-menu-viewport-max-width)] !gap-[var(--vds-space-1)] rounded-[var(--vds-radius-4)]"
                     data-testid="mode-menu"
                   >
-                    <div className="mb-[var(--vds-space-2)] pt-[10px] px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-6)]">
-                      {t('composer.modeMenuTitle')}
-                    </div>
                     {currentModeInfo?.switch_warning && (
                       <p className="px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-warning-text-primary)] [contain:inline-size]">
                         {t('composer.modeUnconfirmed')}
@@ -3578,7 +3579,7 @@ export function Composer({
                           onClick={() => requestMode(m)}
                         >
                           <span
-                            className={`grid size-[var(--vds-space-8)] flex-none place-items-center rounded-[var(--vds-radius-4)] border-[length:var(--vds-border-width-1)] bg-[var(--vds-bg-white-default)] ${meta.tone === 'danger' ? 'border-[var(--vds-warning-light-border)] text-[var(--vds-warning-text-primary)]' : 'border-[var(--vds-border-default)] text-[var(--vds-icon-outline-default)]'}`}
+                            className={`grid size-[var(--vds-space-8)] flex-none place-items-center rounded-[var(--vds-radius-4)] border-[length:var(--vds-border-width-1)] bg-[var(--vds-bg-white-default)] ${meta.tone === 'danger' ? 'border-[var(--vds-error-light-border)] text-[var(--vds-error-text-primary)]' : 'border-[var(--vds-border-default)] text-[var(--vds-icon-outline-default)]'}`}
                           >
                             <IconFont
                               type={PERMISSION_MODE_ICON_TYPES[m] ?? 'icon-qingqiupizhun'}
@@ -3587,7 +3588,7 @@ export function Composer({
                           </span>
                           <span className="min-w-0 flex-1">
                             <span
-                              className={`flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] ${meta.tone === 'danger' ? 'text-[var(--vds-warning-text-primary)]' : 'text-[var(--vds-text-primary)]'}`}
+                              className={`flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] ${meta.tone === 'danger' ? 'text-[var(--vds-error-text-primary)]' : 'text-[var(--vds-text-primary)]'}`}
                             >
                               {meta.label}
                               {active &&
@@ -3598,11 +3599,15 @@ export function Composer({
                                       : t('composer.modePendingConfirmation')}
                                   </span>
                                 ) : (
-                                  <span className="text-[12.5px] text-[var(--accent-ink)]">✓</span>
+                                  <span
+                                    className={`text-[12.5px] ${meta.tone === 'danger' ? 'text-[var(--vds-error-text-primary)]' : 'text-[var(--accent-ink)]'}`}
+                                  >
+                                    ✓
+                                  </span>
                                 ))}
                             </span>
                             <span
-                              className={`block min-w-0 whitespace-normal break-words text-left text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] ${meta.tone === 'danger' ? 'text-[var(--vds-warning-text-primary)]' : 'text-[var(--vds-text-6)]'}`}
+                              className={`block min-w-0 whitespace-normal break-words text-left text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] ${meta.tone === 'danger' ? 'text-[var(--vds-error-text-primary)]' : 'text-[var(--vds-text-6)]'}`}
                             >
                               {meta.hint}
                             </span>
@@ -3612,9 +3617,9 @@ export function Composer({
                     })}
                     {fullAccessConfirmOpen && (
                       /* 上边框去掉: 确认区仅靠警告底色与圆角与菜单项区分, 不再加分割线。 */
-                      <div className="mx-[var(--vds-space-1)] mb-[var(--vds-space-1)] mt-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] bg-[var(--vds-warning-light-bg-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] [contain:inline-size]">
+                      <div className="mx-[var(--vds-space-1)] mb-[var(--vds-space-1)] mt-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] bg-[var(--vds-error-light-bg-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] [contain:inline-size]">
                         {/* 标题前不再加 shield icon; 按钮统一用 Button 组件 variant/size, 不手写样式。 */}
-                        <div className="text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] text-[var(--vds-warning-text-primary)]">
+                        <div className="text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] text-[var(--vds-error-text-primary)]">
                           <span>{MODE_FULL_ACCESS_CONFIRM_TITLE}</span>
                         </div>
                         <p className="mb-[var(--vds-space-2)] mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
@@ -3632,7 +3637,7 @@ export function Composer({
                           <Button
                             type="button"
                             data-testid="mode-bypassPermissions-confirm"
-                            variant="warning"
+                            variant="danger"
                             size="md"
                             onClick={() => requestMode('bypassPermissions')}
                           >
@@ -3700,7 +3705,7 @@ export function Composer({
                         <AlertDialogAction
                           data-testid="mode-application-now"
                           variant={
-                            modeConfirmation?.mode === 'bypassPermissions' ? 'warning' : 'primary'
+                            modeConfirmation?.mode === 'bypassPermissions' ? 'danger' : 'primary'
                           }
                           onClick={() => confirmMode('interrupt_continue')}
                         >

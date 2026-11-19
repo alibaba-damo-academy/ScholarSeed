@@ -854,7 +854,7 @@ export function MonacoDocument({
       <>
         <section className="grid size-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--vds-bg-page)]">
           <div
-            className="flex min-h-[var(--vds-workbench-header-height)] min-w-0 flex-nowrap items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-2)] py-[var(--vds-space-1)]"
+            className="flex min-h-[var(--vds-workbench-header-height)] min-w-0 flex-nowrap items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] px-[var(--vds-space-2)] py-[var(--vds-space-1)]"
             data-save-state={session.saveState}
             data-testid="source-document-toolbar"
           >
