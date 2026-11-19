@@ -210,7 +210,7 @@ export function Editor({
                     onChange={(event) => update({ once_date: event.target.value })}
                     required
                     disabled={busy}
-                    className="!w-auto [&::-webkit-datetime-edit]:[font-weight:var(--vds-fw-regular)] [&::-webkit-datetime-edit]:tabular-nums [&::-webkit-calendar-picker-indicator]:opacity-60"
+                    className="!w-auto [&::-webkit-datetime-edit]:[font-weight:var(--vds-fw-regular)] [&::-webkit-datetime-edit]:tabular-nums [&::-webkit-calendar-picker-indicator]:opacity-[var(--vds-opacity-calendar-picker)]"
                   />
                 )}
                 {value.frequency === 'interval' && (

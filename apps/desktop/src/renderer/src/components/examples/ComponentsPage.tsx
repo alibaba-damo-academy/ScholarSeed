@@ -4744,9 +4744,8 @@ export function ComponentsPage({
                       <DropdownMenuLabel>{t('menus.myAccount')}</DropdownMenuLabel>
                       <DropdownMenuSeparator />
                       <DropdownMenuGroup>
-                        <DropdownMenuItem>
-                          <span>{t('menus.profile')}</span>
-                          <DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut>
+                        <DropdownMenuItem icon={<File />} description={t('menus.myAccount')}>
+                          {t('menus.profile')}
                         </DropdownMenuItem>
                         <DropdownMenuItem>
                           <span>{t('disclosure.account')}</span>

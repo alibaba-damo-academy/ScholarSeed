@@ -295,7 +295,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
     avoid: '不要自己写 button + clipboard + 定时器重置这一套',
   },
   portal: {
-    exports: ['PortalProvider', 'usePortalDocument'],
+    exports: ['Portal', 'PortalProvider', 'usePortalDocument'],
     intents: ['跨文档浮层', '原生宿主', 'portal document', 'portal scope'],
     use: '为复用浮层提供所属 Document；默认保持当前文档，不包含业务或原生能力',
     replaces: [],
@@ -364,7 +364,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
       'DropdownMenuTrigger',
     ],
     intents: ['下拉菜单', '更多操作', '三点菜单', '模型切换', 'dropdown', 'menu', 'more actions'],
-    use: '按钮唤起的操作菜单, 支持子菜单/勾选项/单选组；CheckboxItem 的 indicatorAlign="end" 保留文字左对齐；Content 默认非模态，trapFocus 可显式约束键盘焦点；coordinateNavigation 可协调鼠标实际移动与键盘单项高亮',
+    use: '按钮唤起的操作菜单, 支持子菜单/勾选项/单选组；Item 的 icon/description 提供图标底块和双行描述布局；CheckboxItem 的 indicatorAlign="end" 保留文字左对齐；Content 默认非模态，trapFocus 可显式约束键盘焦点；coordinateNavigation 可协调鼠标实际移动与键盘单项高亮',
     replaces: ['button', 'div', 'ul'],
     avoid: '表单取值用 Select(菜单不是表单控件); 右键唤起用 ContextMenu',
   },

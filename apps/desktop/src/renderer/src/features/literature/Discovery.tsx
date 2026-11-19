@@ -493,7 +493,7 @@ export function Discovery(): React.JSX.Element {
               {scheduleEntry()}
             </header>
             <section
-              className="flex h-[var(--vds-discovery-search-height)] items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] pe-[calc(var(--vds-space-3)-1px)] ps-[calc(var(--vds-space-2)-1px)] focus-within:border-[var(--vds-border-brand)]"
+              className="flex h-[var(--vds-discovery-search-height)] items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] pe-[calc(var(--vds-space-3)-var(--vds-border-width-1))] ps-[calc(var(--vds-space-2)-var(--vds-border-width-1))] focus-within:border-[var(--vds-border-brand)]"
               aria-label={t('discovery.searchLabel')}
             >
               <IconButton

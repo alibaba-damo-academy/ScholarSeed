@@ -12,6 +12,41 @@ const FIXTURE_URL = '/components/ui.render.fixture.html'
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 const MOTION_OBSERVATION_MS = 350
+test('off switches retain their track outline in explicit and system dark themes', async () => {
+  await withFixture(async (page) => {
+    const control = page.getByTestId('render-switch')
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+    for (const theme of ['light', 'dark', 'system']) {
+      await page.locator('html').evaluate((element, value) => {
+        if (value === 'system') delete element.dataset.theme
+        else element.dataset.theme = value
+      }, theme)
+      await page.mouse.click(0, 0)
+      const outline = await control.evaluate((element) => getComputedStyle(element).boxShadow)
+      assert.match(outline, /inset/)
+      assert.equal(outline.includes('rgba(0, 0, 0, 0)'), theme === 'light')
+      const bounds = await control.boundingBox()
+      assert.equal(bounds?.width, 32)
+      assert.equal(bounds?.height, 18)
+      await control.evaluate((element: HTMLButtonElement) => {
+        element.disabled = true
+      })
+      await expect(control).toBeDisabled()
+      await expect(control).toHaveCSS('box-shadow', outline)
+      await control.evaluate((element: HTMLButtonElement) => {
+        element.disabled = false
+      })
+      await control.click()
+      await expect(control).toHaveAttribute('aria-checked', 'true')
+      await expect(control).toHaveCSS('--vds-switch-off-border', 'transparent')
+      await control.click()
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Shift+Tab')
+      await expect(control).toBeFocused()
+      await expect(control).not.toHaveCSS('box-shadow', outline)
+    }
+  })
+})
 test('danger buttons retain white foreground when disabled or loading in both themes', async () => {
   await withFixture(async (page) => {
     for (const theme of ['light', 'dark']) {

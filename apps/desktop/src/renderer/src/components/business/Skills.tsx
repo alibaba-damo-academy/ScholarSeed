@@ -225,28 +225,21 @@ function AddSkillButton({
           <ChevronDown aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" sideOffset="--vds-space-2">
         <DropdownMenuItem
-          className="h-auto"
+          icon={<IconFont type="icon-shushen" />}
+          description={t('createWithScholarSeedDescription')}
           data-testid={compact ? 'skills-create-empty' : 'skills-create'}
           onSelect={onCreate}
         >
-          <IconFont type="icon-shushen" />
-          <span className="flex flex-col">
-            <span>{t('createWithScholarSeed')}</span>
-            <span className="text-[var(--vds-text-tertiary)] text-[length:var(--vds-font-caption)]">
-              {t('createWithScholarSeedDescription')}
-            </span>
-          </span>
+          {t('createWithScholarSeed')}
         </DropdownMenuItem>
-        <DropdownMenuItem className="h-auto" onSelect={onUpload}>
-          <Upload aria-hidden="true" style={{ strokeWidth: ADD_SKILL_UPLOAD_STROKE }} />
-          <span className="flex flex-col">
-            <span>{t('uploadSkill')}</span>
-            <span className="text-[var(--vds-text-tertiary)] text-[length:var(--vds-font-caption)]">
-              {t('uploadSkillDescription')}
-            </span>
-          </span>
+        <DropdownMenuItem
+          icon={<Upload aria-hidden="true" style={{ strokeWidth: ADD_SKILL_UPLOAD_STROKE }} />}
+          description={t('uploadSkillDescription')}
+          onSelect={onUpload}
+        >
+          {t('uploadSkill')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
