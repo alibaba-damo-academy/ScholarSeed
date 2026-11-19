@@ -11,11 +11,11 @@ test('saved display formulas keep boundaries with and without citations', () => 
   }))
   for (const pending of [true, false]) {
     const block = readingBlocks(text, pending)[0]
-    assert.equal(block.text, 'First:\n\n$$P(U)=1$$\n\n[[S1]]\n\nSecond:\n\n$$L=2$$\n\n[[S2]]')
+    assert.equal(block.text, 'First[[S1]]:\n\n$$P(U)=1$$\n\nSecond[[S2]]:\n\n$$L=2$$')
     for (const show of [true, false]) {
       const rendered = readingCitations({ text: block.text, citations }, new Map(), show)
       assert.match(rendered.text, /\$\$P\(U\)=1\$\$\n/)
-      assert.match(rendered.text, /\n\nSecond:/)
+      assert.match(rendered.text, /\n\nSecond/)
       assert.match(rendered.text, /\$\$L=2\$\$(?:\n|$)/)
       assert.equal(rendered.citations.length, show ? 2 : 0)
     }
@@ -35,6 +35,11 @@ test('formula layout preserves inline math, explanations, code and incomplete st
     readingBlocks('Intro:\n$$x=1$$\nwhere x is a value[[S1]].')[0].text,
     'Intro:\n$$x=1$$\n\nwhere x is a value[[S1]].'
   )
+  assert.equal(
+    readingBlocks('归一化处理：\n\n$$x=1$$[[S7]][[S8]]')[0].text,
+    '归一化处理[[S7]][[S8]]：\n\n$$x=1$$'
+  )
+  assert.equal(readingBlocks('Formula.\n$$x$$[[S1]]')[0].text, 'Formula.\n$$x$$\n\n[[S1]]')
   assert.equal(readingBlocks('$$x=1$$\n\n$$y=2$$')[0].text, '$$x=1$$\n\n$$y=2$$')
 })
 

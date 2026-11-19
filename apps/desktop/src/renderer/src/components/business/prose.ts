@@ -7,16 +7,25 @@ const FENCE = /^ {0,3}(`{3,}|~{3,})[^\n]*(?:\n|$)/
 const TABLE_END = /^\r?\n[ \t]*\r?\n/
 const TABLE_START = /^ {0,3}\|/m
 const DISPLAY_FORMULA =
-  /^ {0,3}(\$\$(?!\$)[\s\S]*?\$\$(?!\$))([ \t]*(?:\[\[[FS]\d+\]\][ \t]*)*)[ \t\r\n]*/gm
+  /([:：](?:[ \t]*\r?\n)+)?^ {0,3}(\$\$(?!\$)[\s\S]*?\$\$(?!\$))([ \t]*(?:\[\[[FS]\d+\]\][ \t]*)*)[ \t\r\n]*/gm
 
 /** Keep display math independent of citation visibility and adjacent segments. */
 function formulaLayout(text: string): string {
-  return text.replace(
+  // Saved segments can join the introductory colon and the opening delimiter.
+  const layout = text.replace(
+    /([:：])[ \t]*(?=\$\$(?:(?!\$\$)[\s\S])*\$\$[ \t]*\[\[[FS]\d+\]\])/g,
+    '$1\n\n'
+  )
+  return layout.replace(
     DISPLAY_FORMULA,
-    (match, formula: string, sources: string, offset: number) =>
-      formula +
-      (sources.trim() ? '\n\n' + sources.trim() : '') +
-      (offset + match.length < text.length ? '\n\n' : '')
+    (match, intro: string | undefined, formula: string, sources: string, offset: number) => {
+      const markers = sources.trim()
+      const prefix = intro && markers ? markers + intro : intro || ''
+      const trailingSources = !intro && markers ? '\n\n' + markers : ''
+      return (
+        prefix + formula + trailingSources + (offset + match.length < layout.length ? '\n\n' : '')
+      )
+    }
   )
 }
 
