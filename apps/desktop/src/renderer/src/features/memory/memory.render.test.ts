@@ -60,7 +60,7 @@ test('memory settings use saved switches, real documents and scoped confirmation
     source: 'source',
     updatedAt: '2026-11-17T00:00:00Z',
   }
-  let authenticated = false
+  let authenticated = true
   let memoryReads = 0
   let unreadable = false
   const files = [
@@ -139,6 +139,34 @@ test('memory settings use saved switches, real documents and scoped confirmation
       if ('project_enabled' in body) enabled.project = body.project_enabled
       return route.fulfill({ json: { ok: true, enabled } })
     }
+    if (path.endsWith('/changes')) {
+      return route.fulfill({
+        json: {
+          ok: true,
+          groups: [
+            {
+              id: 'global',
+              scope: 'global',
+              name: '',
+              path: '/memory/',
+              entries:
+                cleared || !path.includes('/sessions/one/')
+                  ? []
+                  : [
+                      { ...entry, id: 'first', content: 'A student' },
+                      {
+                        ...entry,
+                        id: 'second',
+                        change: 'updated',
+                        previous: 'A student',
+                        content: 'A researcher',
+                      },
+                    ],
+            },
+          ],
+        },
+      })
+    }
     if (request.method() === 'DELETE') {
       if (rejectClear) {
         rejectClear = false
@@ -168,7 +196,13 @@ test('memory settings use saved switches, real documents and scoped confirmation
   })
   await page.goto(origin)
   await page.addScriptTag({ path: bundle })
+  // Initial signed-in access has identity revision zero, which is still valid.
+  await expect(page.getByTestId('session-memory')).toBeVisible()
+  authenticated = false
+  await page.evaluate(() => window.dispatchEvent(new Event('scholarseed:auth-required')))
   await expect(page.getByTestId('memory-login-required')).toBeVisible()
+  await expect(page.getByTestId('session-memory')).toHaveCount(0)
+  memoryReads = 0
   assert.equal(memoryReads, 0)
   authenticated = true
   await page.evaluate(() => window.dispatchEvent(new Event('scholarseed:auth-restored')))
@@ -179,6 +213,13 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await expect(global).not.toBeChecked()
   await expect(page.getByTestId('memory-project-switch')).toBeChecked()
   await expect(page.getByTestId('session-memory')).toBeVisible()
+  await expect(page.getByTestId('task-overview-memory')).toBeVisible()
+  await page.getByTestId('memory-session-file-background').click()
+  await expect(page.getByTestId('memory-change')).toHaveCount(2)
+  await expect(page.getByTestId('memory-change-before')).toHaveText(/A student/)
+  await expect(page.getByTestId('memory-change-after').last()).toHaveText(/A researcher/)
+  await expect(page.getByTestId('memory-document-content')).not.toContainText('Manual text')
+  await page.keyboard.press('Escape')
   await page.evaluate(() =>
     (window as unknown as { selectSession: (id: string) => void }).selectSession('two')
   )

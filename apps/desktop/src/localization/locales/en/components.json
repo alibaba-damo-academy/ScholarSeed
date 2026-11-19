@@ -49,6 +49,8 @@
     "sourceWeb": "Web",
     "title": "Task overview",
     "panel": "Task overview panel",
+    "scrollUp": "Scroll up",
+    "scrollDown": "Scroll down",
     "artifacts": "Artifacts",
     "outputs": "Output artifacts",
     "process": "Process artifacts",

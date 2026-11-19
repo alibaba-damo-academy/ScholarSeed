@@ -20,7 +20,8 @@ export interface MemoryEntry {
   id: string
   dimension: MemoryDimension
   content: string
-  previous?: string
+  previous?: string | null
+  revision?: number
   change: 'added' | 'updated'
   sessionId: string
   sessionIds?: readonly string[]
@@ -53,6 +54,7 @@ export interface MemoryDocument {
 }
 export interface MemoryState {
   authenticated: boolean
+  accountRevision?: number
   enabled: Record<MemoryScope, boolean>
   groups: readonly MemoryGroup[]
   setEnabled(scope: MemoryScope, enabled: boolean): void | Promise<void>
@@ -62,6 +64,7 @@ export interface MemoryState {
   busy?: boolean
   error?: boolean
   refresh?(): void
+  sessionChanges?(sessionId: string, signal?: AbortSignal): Promise<MemoryGroup[]>
 }
 // A missing provider keeps unconnected production surfaces hidden.
 export const MemoryContext = createContext<MemoryState | null>(null)
