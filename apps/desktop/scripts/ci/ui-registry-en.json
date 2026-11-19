@@ -281,9 +281,9 @@
       "kebab menu",
       "model switcher"
     ],
-    "use": "Action menu opened by a button, supporting submenus, checkable items, and radio groups. CheckboxItem with indicatorAlign=\"end\" keeps text left-aligned. Content is non-modal by default; trapFocus can explicitly constrain keyboard focus. coordinateNavigation can coordinate actual pointer movement with single-item keyboard highlighting.",
+    "use": "Action menu opened by a button, supporting submenus, checkable items, and radio groups. Item icon/description props provide an icon tile and two-line description layout. CheckboxItem with indicatorAlign=\"end\" keeps text left-aligned. Content is non-modal by default; trapFocus can explicitly constrain keyboard focus. coordinateNavigation can coordinate actual pointer movement with single-item keyboard highlighting.",
     "avoid": "Use Select for form values (a menu is not a form control); use ContextMenu for right-click.",
-    "sourceHash": "0094a90535e1f49e861441b3bfba721d1af5344e2604d9ce0b1da409c007cdfb"
+    "sourceHash": "b21388b5b9b1627480234fa9463fa7cddd6e85771ead7e1772072c8b19801e38"
   },
   "EmptyState": {
     "intents": [

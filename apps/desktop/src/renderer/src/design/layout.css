@@ -99,6 +99,9 @@
   /* Component overview cards share one preview stage across all categories. */
   --vds-component-preview-height: 192px;
   --vds-preview-content-max-height: 60dvh;
+  --vds-pdfe-copy-action-opacity: 1;
+  --vds-pdfe-principles-width: 80rem;
+  --vds-pdfe-principles-editor-height: 16rem;
   --vds-selection-reveal-duration: 1600ms;
   --vds-selection-reveal-opacity: 0.32;
   --vds-attachment-max-width: 360px;
@@ -279,6 +282,7 @@
   --vds-library-header-background: var(--vds-bg-gray-hover);
   --vds-library-tab-shadow: inset 0 -4px 0 var(--vds-brand-text-primary);
   --vds-task-overview-width: 240px;
+  --vds-conversation-find-width: 360px;
   --vds-task-overview-row-height: 30px;
   --vds-task-overview-directory-height: 28px;
   --vds-task-overview-icon-gap: 6px;
@@ -302,7 +306,7 @@
   --vds-project-selector-width: var(--vds-navigation-button-width);
   --vds-navigation-button-gap: 6px;
   --vds-navigation-button-icon-size: 14px;
-  --vds-layout-rail-width: 50px;
+  --vds-layout-rail-width: 68px;
   --vds-layout-window-controls-end: 74px;
   --vds-layout-overview-title-inset: calc(
     var(--vds-layout-window-controls-end) + var(--vds-space-3) - var(--vds-layout-rail-width)
@@ -310,6 +314,9 @@
   --vds-layout-rail-button-width: 34px;
   --vds-layout-rail-button-height: 36px;
   --vds-layout-rail-icon-size: 19px;
+  --vds-layout-rail-labeled-button-width: 56px;
+  --vds-layout-rail-labeled-button-height: 60px;
+  --vds-layout-rail-labeled-icon-size: 21px;
   --vds-project-header-icon-stroke: 1.6;
   --vds-layout-overview-header-height: var(--vds-workbench-header-height);
   --vds-layout-overview-column-gap: 18px;
@@ -447,7 +454,7 @@
   --vds-composer-template-field-height: 26px;
   --vds-schedule-composer-min-height: 160px;
   --vds-composer-hint-padding-bottom: 10px;
-  --vds-composer-send-icon-stroke: 1.2;
+  --vds-composer-send-icon-stroke: 1.8;
   --vds-reference-picker-max-height: calc(min(420px, 70vh) - var(--vds-space-2));
   --vds-sidebar-project-list-max-height: 60vh;
   --vds-skills-detail-viewport-width: min(

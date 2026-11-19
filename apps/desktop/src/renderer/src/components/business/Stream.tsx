@@ -577,6 +577,7 @@ export function Stream({
   home = false,
   onOpenDelivery,
   findBoundaryRef,
+  findHeaderTarget,
   findOpen = false,
   findRequest = 0,
   onFindClose,
@@ -586,6 +587,7 @@ export function Stream({
   scrollControlTarget?: HTMLDivElement | null
   onOpenDelivery?: (member: DeliveryCardMember) => void
   findBoundaryRef?: React.RefObject<HTMLElement | null>
+  findHeaderTarget?: HTMLDivElement | null
   findOpen?: boolean
   findRequest?: number
   onFindClose?: () => void
@@ -1392,6 +1394,7 @@ export function Stream({
           key={threadKey}
           root={streamRef}
           boundaryRef={findBoundaryRef}
+          headerTarget={findHeaderTarget}
           focusRequest={findRequest}
           onClose={onFindClose}
         />

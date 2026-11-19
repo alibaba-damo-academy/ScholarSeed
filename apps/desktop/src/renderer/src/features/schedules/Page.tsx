@@ -254,24 +254,15 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                 className="!w-[var(--vds-schedule-create-menu-width)] max-w-[var(--vds-popover-available-width)] !min-w-0"
               >
                 <DropdownMenuItem
-                  className="h-auto gap-[var(--vds-space-2)] px-[var(--vds-space-2)] py-[calc(var(--vds-space-3)/2)]"
+                  icon={<PencilLine />}
+                  description={t('manualCreateDescription')}
                   onSelect={() => create()}
                 >
-                  <span
-                    aria-hidden="true"
-                    className="grid size-[var(--vds-space-8)] shrink-0 place-items-center rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-raised)]"
-                  >
-                    <PencilLine className="size-[var(--vds-icon-8)] !text-[var(--vds-icon-outline-default)]" />
-                  </span>
-                  <span className="flex min-w-0 flex-col text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-space-5)]">
-                    <span>{t('manualCreate')}</span>
-                    <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
-                      {t('manualCreateDescription')}
-                    </span>
-                  </span>
+                  {t('manualCreate')}
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  className="h-auto gap-[var(--vds-space-2)] px-[var(--vds-space-2)] py-[calc(var(--vds-space-3)/2)]"
+                  icon={<IconFont type="icon-shushen" />}
+                  description={t('throughChatDescription')}
                   onSelect={() =>
                     act.startDraft({
                       projectId,
@@ -280,21 +271,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     })
                   }
                 >
-                  <span
-                    aria-hidden="true"
-                    className="grid size-[var(--vds-space-8)] shrink-0 place-items-center rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-raised)]"
-                  >
-                    <IconFont
-                      type="icon-shushen"
-                      className="text-[length:var(--vds-icon-8)] leading-none text-[var(--vds-icon-outline-default)]"
-                    />
-                  </span>
-                  <span className="flex min-w-0 flex-col text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-space-5)]">
-                    <span>{t('throughChat')}</span>
-                    <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
-                      {t('throughChatDescription')}
-                    </span>
-                  </span>
+                  {t('throughChat')}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
