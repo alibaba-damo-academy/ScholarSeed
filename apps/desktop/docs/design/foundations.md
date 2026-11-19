@@ -33,6 +33,8 @@ Effective values are defined in `src/renderer/src/design/*.css` and its entry po
 
 ## Current / Required / Gap / Advisory
 
+- **required (model configuration layout)**: Keep the model name, reasoning, visibility, and context-window columns visible in the Settings content area without initial horizontal scrolling. The compact column allocation and 600px minimum table width are responsive layout derivations, not fixed artboard measurements. Reasoning selectors and context sliders fill their columns; longer model names truncate, and smaller containers retain horizontal scrolling.
+
 - **required (off switches on selected rows, 2026-11-19 user reference)**: Shared Switch controls reuse the popover outline token `--vds-pophover-default` for their thin inset outline when off, including disabled controls. Do not add a Switch-specific token. Light-theme and checked tracks retain their existing appearance. Preserve dimensions, disabled behavior, and the keyboard focus ring.
 
 - **required (labeled activity navigation, 2026-11-19 user reference)**: Main activity entries show their existing localized names below their icons. Increase the rendered main-navigation icons from 19px to 21px. Use an 80px rail and 60×60px main buttons with 4px horizontal padding. At the existing 12px body size, four-character Chinese labels fit. Use regular weight for unselected labels and medium weight for the selected label. Use `--vds-text-primary` for selected labels and icons and `--vds-text-tertiary` for unselected labels and icons, including on hover. Longer localized names truncate and retain their complete tooltip and accessible name.
