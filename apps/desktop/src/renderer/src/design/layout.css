@@ -306,7 +306,7 @@
   --vds-project-selector-width: var(--vds-navigation-button-width);
   --vds-navigation-button-gap: 6px;
   --vds-navigation-button-icon-size: 14px;
-  --vds-layout-rail-width: 68px;
+  --vds-layout-rail-width: 80px;
   --vds-layout-window-controls-end: 74px;
   --vds-layout-overview-title-inset: calc(
     var(--vds-layout-window-controls-end) + var(--vds-space-3) - var(--vds-layout-rail-width)
@@ -314,7 +314,7 @@
   --vds-layout-rail-button-width: 34px;
   --vds-layout-rail-button-height: 36px;
   --vds-layout-rail-icon-size: 19px;
-  --vds-layout-rail-labeled-button-width: 56px;
+  --vds-layout-rail-labeled-button-width: 60px;
   --vds-layout-rail-labeled-button-height: 60px;
   --vds-layout-rail-labeled-icon-size: 21px;
   --vds-project-header-icon-stroke: 1.6;

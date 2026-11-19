@@ -132,7 +132,6 @@
   --vds-assistant-source-tag-stroke: inset 0 0 0 var(--vds-border-width-1) var(--vds-border-default);
   --vds-badge-height-md: 24px;
   --vds-switch-width: 34px;
-  --vds-switch-off-border: transparent;
   --vds-switch-height: 20px;
   --vds-switch-padding: 2px;
   --vds-switch-thumb-size: 16px;
@@ -431,7 +430,6 @@
   --vds-tabs-active-bg: #141414;
   --vds-tabs-active-shadow: 0 0 0 0 transparent;
   --vds-icon-tile-background: var(--vds-surface-muted);
-  --vds-switch-off-border: var(--vds-line-6);
   --vds-control-border-hover: #585858;
   --vds-card-border: #383838;
   --vds-button-outline-bg-default: var(--vds-other-overlay-1);
@@ -450,7 +448,6 @@
     --vds-tabs-active-bg: #141414;
     --vds-tabs-active-shadow: 0 0 0 0 transparent;
     --vds-icon-tile-background: var(--vds-surface-muted);
-    --vds-switch-off-border: var(--vds-line-6);
     --vds-control-border: #464646;
     --vds-control-border-hover: #585858;
     --vds-card-border: #383838;
