@@ -4,6 +4,70 @@ import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import { renderFixture } from '../../../../test-helpers/render.ts'
 
+test('template drafts support whole-editor selection and removal at the inline field boundary', async (context) => {
+  const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL('/components/business/editor.render.fixture.html', fixture.url).href)
+  const prefix = page.getByTestId('composer-template-prefix')
+  const field = page.getByRole('textbox', { name: 'Topic' })
+  const suffix = page.getByTestId('composer-template-suffix')
+  const plain = page.getByTestId('editor')
+  const openTemplate = async (): Promise<void> => {
+    await page.evaluate(() =>
+      Reflect.get(window, 'editorDraft').setTemplate({
+        prefix: 'Study: ',
+        suffix: ', with citations.',
+        label: 'Topic',
+        placeholder: 'Enter a topic',
+      })
+    )
+    await field.click()
+    await page.keyboard.insertText('Forests')
+    await expect(field).toHaveText('Forests')
+  }
+
+  await openTemplate()
+  const blank = await suffix.evaluate((element) => {
+    const lastLine = Array.from(element.getClientRects()).at(-1)!
+    return { x: lastLine.right + 12, y: lastLine.top + lastLine.height / 2 }
+  })
+  await page.mouse.click(blank.x, blank.y)
+  await page.keyboard.insertText('!')
+  await expect(suffix).toHaveText(', with citations.!')
+  await page.keyboard.press('Backspace')
+  await suffix.click()
+  await page.keyboard.press('Meta+a')
+  await expect
+    .poll(() => page.evaluate(() => getSelection()?.toString()))
+    .toBe('Study: Forests, with citations.')
+  await page.keyboard.press('Backspace')
+  await expect(plain).toBeFocused()
+  await expect(plain).toHaveValue('')
+
+  await openTemplate()
+  const start = await prefix.boundingBox()
+  const end = await suffix.boundingBox()
+  assert.ok(start && end)
+  await page.mouse.move(start.x + 0.5, start.y + start.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(end.x + end.width - 0.5, end.y + end.height / 2, { steps: 12 })
+  await page.mouse.up()
+  await expect
+    .poll(() => page.evaluate(() => getSelection()?.toString()))
+    .toBe('Study: Forests, with citations.')
+  await page.keyboard.press('Delete')
+  await expect(plain).toBeFocused()
+  await expect(plain).toHaveValue('')
+
+  await openTemplate()
+  await suffix.click({ position: { x: 0.5, y: end.height / 2 } })
+  await page.keyboard.press('Backspace')
+  await expect(plain).toBeFocused()
+  await expect(plain).toHaveValue('Study: , with citations.')
+  assert.equal(await plain.evaluate((el: HTMLTextAreaElement) => el.selectionStart), 7)
+})
+
 test('empty composer hints do not resize the editor or move its toolbar', async (context) => {
   const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
   context.after(() => fixture.close())

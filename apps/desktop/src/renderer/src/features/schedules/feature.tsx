@@ -1,5 +1,5 @@
 import React from 'react'
-import { AlarmClock } from 'lucide-react'
+import { Timer } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { FeatureModule } from '../../contracts/features'
 import { Button } from '../../components/ui'
@@ -11,11 +11,10 @@ import { loadScheduleGroups, loadSchedules, openScheduleConversation } from './a
 import { ExecutionDeleteDescription } from './Archive'
 import { GroupActions } from './Group'
 import {
-  ScheduleConversationIcon,
+  ScheduleOverviewAnchor,
   ScheduleArchiveNotice,
   ScheduleConversationTitle,
   ScheduleOverview,
-  ScheduleRunSelector,
 } from './Conversation'
 
 function Entry(): React.JSX.Element {
@@ -26,10 +25,10 @@ function Entry(): React.JSX.Element {
       variant="ghost"
       data-testid="project-schedules"
       aria-pressed={state.mainView === SCHEDULE_ROUTE}
-      className="w-full !h-[var(--vds-project-navigation-action-height)] !justify-start !gap-[var(--vds-navigation-button-gap)] !px-[var(--vds-space-2)] !font-[var(--vds-fw-regular)] aria-pressed:!bg-[var(--vds-brand-light-bg-default)] aria-pressed:!text-[var(--vds-brand-text-primary)]"
+      className="w-full !h-[var(--vds-project-navigation-action-height)] !justify-start !gap-[var(--vds-navigation-button-gap)] !px-[var(--vds-space-2)] !font-[var(--vds-fw-regular)] aria-pressed:!bg-[var(--vds-surface-hover)]"
       onClick={() => act.openWorkbenchView(SCHEDULE_ROUTE, { preserveProject: true })}
     >
-      <AlarmClock className="text-[var(--vds-text-7)]" />
+      <Timer strokeWidth={1.5} className="text-[var(--vds-icon-outline-default)]" />
       {t('title')}
     </Button>
   )
@@ -64,7 +63,8 @@ export function schedulesFeature(): FeatureModule {
               <ExecutionDeleteDescription name={session.title} />
             ),
             icon: (
-              <AlarmClock
+              <Timer
+                strokeWidth={1.5}
                 aria-hidden
                 className="size-[var(--vds-icon-7)] shrink-0 text-[var(--vds-text-tertiary)]"
               />
@@ -87,25 +87,13 @@ export function schedulesFeature(): FeatureModule {
         render: (props) => <ScheduleConversationTitle>{props?.children}</ScheduleConversationTitle>,
       },
       {
-        key: 'schedule-conversation-icon',
-        slot: 'conversation-title-prefix',
-        title: (i18n) => i18n.getFixedT(null, 'schedules')('title'),
-        render: () => <ScheduleConversationIcon />,
-      },
-      {
-        key: 'schedule-run-selector',
-        slot: 'conversation-header',
-        title: (i18n) => i18n.getFixedT(null, 'schedules')('title'),
-        render: () => <ScheduleRunSelector />,
-      },
-      {
         key: 'schedule-overview-icon',
         slot: 'conversation-overview-icon',
         title: (i18n) => i18n.getFixedT(null, 'schedules')('title'),
         render: (props) => (
-          <ScheduleConversationIcon overview requestOverviewOpen={props?.requestOverviewOpen}>
+          <ScheduleOverviewAnchor requestOverviewOpen={props?.requestOverviewOpen}>
             {props?.children}
-          </ScheduleConversationIcon>
+          </ScheduleOverviewAnchor>
         ),
       },
       {

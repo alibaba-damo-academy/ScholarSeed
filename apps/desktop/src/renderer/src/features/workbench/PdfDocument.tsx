@@ -13,6 +13,7 @@ import {
   Undo2,
 } from 'lucide-react'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import {
   getDocument,
@@ -151,6 +152,7 @@ import {
   type PdfDestinationResolver,
   type PdfOutlineItem,
 } from './pdf/navigation'
+import { registerPdfWorkbenchControl } from './pdf/operationtools'
 import { PdfOutline } from './pdf/Outline'
 import { PdfPanel } from './pdf/Panel'
 import {
@@ -810,6 +812,28 @@ export function PdfDocument({
     },
     [pageCount, update]
   )
+
+  useLayoutEffect(() => {
+    if (!active || !pageCount) return
+    return registerPdfWorkbenchControl(tabId, {
+      pageCount,
+      page: currentPage,
+      navigate,
+      isPageVisible(page) {
+        const viewport = viewportRef.current
+        const element = viewport?.querySelector<HTMLElement>(`[data-testid="pdf-page-${page}"]`)
+        if (!viewport || !element) return false
+        const area = viewport.getBoundingClientRect()
+        const bounds = element.getBoundingClientRect()
+        return (
+          area.height > 0 &&
+          bounds.height > 0 &&
+          bounds.top < area.bottom &&
+          bounds.bottom > area.top
+        )
+      },
+    })
+  }, [active, tabId, pageCount, currentPage, navigate])
 
   const navigateInternalLink = useCallback(
     async (destination: PdfDestination): Promise<void> => {
@@ -2156,7 +2180,7 @@ export function PdfDocument({
   return (
     <div
       ref={documentRef}
-      className="vds-pdf-document flex h-full min-h-0 flex-col bg-[var(--bg-2)] text-[var(--text-1)]"
+      className="vds-pdf-document flex h-full min-h-0 flex-col bg-[var(--bg-2)] [[data-theme=dark]_&]:!bg-[var(--vds-bg-page)] text-[var(--text-1)]"
       data-pdf-active={active}
       data-shortcut-scope="pdf"
       data-testid="pdf-document"
@@ -2171,7 +2195,7 @@ export function PdfDocument({
         />
       ) : (
         <>
-          {analysis.floating}
+          {active && analysis.floating && createPortal(analysis.floating, document.body)}
           {cropBox && (
             <div
               aria-label={t('figureRegion')}
@@ -2180,7 +2204,7 @@ export function PdfDocument({
             />
           )}
           <div
-            className="vds-pdf-tools [&_.vds-icon-button]:!size-[var(--vds-control-height-md)] [&_.vds-icon-button]:!min-w-[var(--vds-control-height-md)] [&_.vds-icon-button>span]:!text-[var(--vds-icon-outline-default)] [&_svg]:!text-[var(--vds-icon-outline-default)] [&_.iconfont]:!text-[var(--vds-icon-outline-default)] relative flex min-h-[var(--vds-library-toolbar-height)] flex-wrap items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-light-default)] px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-pdf-selection-font-size)]"
+            className="vds-pdf-tools [&_.vds-icon-button]:!size-[var(--vds-control-height-md)] [&_.vds-icon-button]:!min-w-[var(--vds-control-height-md)] [&_.vds-icon-button>span]:!text-[var(--vds-icon-outline-default)] [&_svg]:!text-[var(--vds-icon-outline-default)] [&_.iconfont]:!text-[var(--vds-icon-outline-default)] relative flex min-h-[var(--vds-library-toolbar-height)] flex-wrap items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-light-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-pdf-selection-font-size)]"
             role="toolbar"
             aria-label={t('pdfToolbar.toolbar')}
           >
@@ -2442,7 +2466,7 @@ export function PdfDocument({
               <ResizablePanel
                 minSize={readingPanelOpen && !readingPanelExpanded ? READING_SPLIT_MINIMUM : 0}
                 maxSize={100}
-                className="relative flex min-h-0 min-w-0 overflow-hidden !p-0 bg-[var(--vds-bg-gray-light-default)]"
+                className="relative flex min-h-0 min-w-0 overflow-hidden !p-0 bg-[var(--vds-bg-gray-light-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)]"
               >
                 {sidebar && (
                   <ResizablePanel
@@ -2450,7 +2474,7 @@ export function PdfDocument({
                     data-testid="pdf-navigation-resizable"
                     leftPanel={
                       <aside
-                        className="vds-pdf-sidebar box-border h-full w-full min-w-0 overflow-x-hidden! overflow-y-auto! p-0! bg-[var(--vds-bg-gray-light-default)]! [&_nav]:flex [&_nav]:flex-col [&_nav]:items-center [&_nav]:gap-[var(--vds-space-2)] [&_nav]:pt-[var(--vds-space-3)]"
+                        className="vds-pdf-sidebar box-border h-full w-full min-w-0 overflow-x-hidden! overflow-y-auto! p-0! bg-[var(--vds-bg-gray-light-default)]! [[data-theme=dark]_&]:bg-[var(--vds-bg-page)]! [&_nav]:flex [&_nav]:flex-col [&_nav]:items-center [&_nav]:gap-[var(--vds-space-2)] [&_nav]:pt-[var(--vds-space-3)]"
                         aria-label={t('navigation')}
                       >
                         <Tabs
@@ -3023,7 +3047,7 @@ export function PdfDocument({
               <nav
                 aria-label={t('pdfToolbar.toolbar')}
                 data-ob="pdf-tools"
-                className={`flex w-[var(--vds-layout-pdf-rail-width)] flex-none flex-col items-center gap-[var(--vds-space-2)] border-l border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-light-default)] px-[var(--vds-space-4)] py-[var(--vds-space-4)] [&_button]:!size-[var(--vds-control-height-md)] [&_button]:!shrink-0 [&_button]:!p-0 ${analysis.expandedSelectionResult ? 'invisible' : ''}`}
+                className={`flex w-[var(--vds-layout-pdf-rail-width)] flex-none flex-col items-center gap-[var(--vds-space-2)] border-l border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-light-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] px-[var(--vds-space-4)] py-[var(--vds-space-4)] [&_button]:!size-[var(--vds-control-height-md)] [&_button]:!shrink-0 [&_button]:!p-0 ${analysis.expandedSelectionResult ? 'invisible' : ''}`}
               >
                 {documentPanelActions('start')}
                 {analysis.railActions}
@@ -3063,7 +3087,7 @@ export function PdfDocument({
             }}
           />
           <DialogFooter>
-            <Button variant="outline" onClick={() => setGoToPageOpen(false)}>
+            <Button variant="ghost" onClick={() => setGoToPageOpen(false)}>
               {t('goToPageDialog.cancel')}
             </Button>
             <Button disabled={!canGoToPage} onClick={goToPage}>

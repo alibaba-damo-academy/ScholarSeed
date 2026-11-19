@@ -312,7 +312,7 @@ description: Compare selected project papers using the lab's reading criteria.
 5. Draft a summary for review; ask before changing library records.
 ```
 
-This file supplies instructions. Installing a plugin or adding a dedicated card also requires the descriptor, packaging, validation, and installation steps in the [plugin creation guide](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/doc/plugins/create.md). A `SKILL.md` file alone does not create a custom UI.
+This file supplies instructions. Installing a plugin or adding a dedicated card also requires the descriptor, packaging, validation, and installation steps in the [plugin creation guide](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/developer-docs/plugins/create.md). A `SKILL.md` file alone does not create a custom UI.
 
 ### Add cards and application actions
 
@@ -325,7 +325,7 @@ Skills use **`scholarseed-bridge`** to read authorized materials, manage literat
 
 For example, a lab workflow could compare 30 papers, present a selection card, then produce a report and save reading notes or organize papers within the granted permissions. The method, card implementation, and application actions must each be connected and tested.
 
-See the [plugin overview](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/doc/plugins.md), [API guide](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/doc/plugins/api.md), [public cards](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/doc/plugins/cards.md), and [testing guide](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/doc/plugins/testing.md). Interfaces are in developer preview and may introduce breaking changes. Inspect the contract for your matching backend with:
+See the [plugin overview](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/developer-docs/plugins.md), [API guide](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/developer-docs/plugins/api.md), [public cards](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/developer-docs/plugins/cards.md), and [testing guide](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/developer-docs/plugins/testing.md). Interfaces are in developer preview and may introduce breaking changes. Inspect the contract for your matching backend with:
 
 ```bash
 python -m service.cli.plugins describe
@@ -435,7 +435,7 @@ ScholarSeed stands on a lot of other people's work. Thank you to:
 | Agent runtime | [OpenAI Codex](https://github.com/openai/codex) App Server 0.165.0 · [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) |
 | Literature | [Zotero](https://www.zotero.org) · [zotero-mcp](https://github.com/54yyyu/zotero-mcp) · [OpenAlex](https://openalex.org) · [arXiv](https://arxiv.org) · [Brave Search](https://brave.com/search/api/) |
 | PDF & documents | [PDFium](https://pdfium.googlesource.com/pdfium/) via [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) · [pypdf](https://github.com/py-pdf/pypdf) · [pdfplumber](https://github.com/jsvine/pdfplumber) · [python-docx](https://github.com/python-openxml/python-docx) · [python-pptx](https://github.com/scanny/python-pptx) · [openpyxl](https://foss.heptapod.net/openpyxl/openpyxl) |
-| Office preview | [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) · [ExcelJS](https://github.com/exceljs/exceljs) · [pptx-renderer](https://github.com/aiden0z/pptx-renderer) · [emf-converter](https://github.com/ChristopherVR/emf-converter) · [ZetaOffice](apps/desktop/src/renderer/public/office/THIRD_PARTY_NOTICES.md) (wasm) with [Fontconfig](https://www.freedesktop.org/wiki/Software/fontconfig/) and [FreeType](https://freetype.org) |
+| Office preview | [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) · [ExcelJS](https://github.com/exceljs/exceljs) · [pptx-renderer](https://github.com/aiden0z/pptx-renderer) · [emf-converter](https://github.com/ChristopherVR/emf-converter) |
 | Writing | [TeX Live](https://tug.org/texlive/) 2026 · [Milkdown](https://milkdown.dev) · [CodeMirror](https://codemirror.net) |
 | Desktop | [Electron](https://www.electronjs.org) 44 · [React](https://react.dev) · [Vite](https://vite.dev) / [electron-vite](https://electron-vite.org) · [electron-builder](https://www.electron.build) · [Velopack](https://velopack.io) (Windows updates) · [Tailwind CSS](https://tailwindcss.com) · [i18next](https://www.i18next.com) · [Playwright](https://playwright.dev) |
 | Backend | [FastAPI](https://fastapi.tiangolo.com) · [python-build-standalone](https://github.com/astral-sh/python-build-standalone) CPython 3.14 · [uv](https://github.com/astral-sh/uv) · [DuckDB](https://duckdb.org) · [httpx](https://www.python-httpx.org) · [Pydantic](https://pydantic.dev) · [truststore](https://github.com/sethmlarson/truststore) |
@@ -450,5 +450,4 @@ ScholarSeed's original source code is licensed under the [Apache License 2.0](LI
 Third-party software, assets, and bundled runtimes remain under their respective licenses. Their licenses are not replaced by Apache-2.0. Available notices include:
 
 - [Desktop dependencies and corresponding source notices](apps/desktop/resources/notices/README.md)
-- [Office viewer third-party notices](apps/desktop/src/renderer/public/office/THIRD_PARTY_NOTICES.md)
 - [`paper-fulltext-dl` third-party notices](skills/community/precise-literature-search/vendor/THIRD_PARTY_NOTICES.md)

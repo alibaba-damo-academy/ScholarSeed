@@ -26,16 +26,12 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
 | `--auth-card-border` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
-| `--auth-carousel-idle` | `src/renderer/src/design/legacy.css` · `:root` | single |
 | `--auth-field-bg` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
 | `--auth-field-border` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
-| `--auth-hero-copy` | `src/renderer/src/design/legacy.css` · `:root` | single |
-| `--auth-illustration-border` | `src/renderer/src/design/legacy.css` · `:root` | single |
 | `--auth-link` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
-| `--auth-login-card-border` | `src/renderer/src/design/legacy.css` · `:root` | single |
 | `--auth-muted` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
 | `--auth-on-accent` | `src/renderer/src/design/legacy.css` · `:root,
@@ -50,7 +46,6 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
 | `--auth-track-bg` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
-| `--auth-window-bg` | `src/renderer/src/design/legacy.css` · `:root` | single |
 | `--bg` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--bg-2` | `src/renderer/src/design/legacy.css` · `:root,
@@ -58,9 +53,9 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--bg-3` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
 | `--border` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (3) |
 | `--border-soft` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='dark']`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (4) |
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/styles.css` · `:root[data-theme='light']` | variants (3) |
 | `--brand-ink` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--brand-ink-hover` | `src/renderer/src/design/theme.css` · `:root,
@@ -315,16 +310,16 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-border-width-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
 | `--vds-border-width-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
 | `--vds-border-width-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-brand-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-brand-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-brand-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-brand-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-brand-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-brand-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-brand-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-brand-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-brand-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-brand-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--vds-brand-1` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-brand-10` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-brand-2` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-brand-3` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-brand-4` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-brand-5` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-brand-6` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-brand-7` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-brand-8` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-brand-9` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-brand-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-brand-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-brand-bg-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
@@ -346,8 +341,16 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 :root[data-theme='light']` | single |
 | `--vds-browser-find-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--vds-button-outline-bg-active` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-button-outline-bg-default` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-button-outline-bg-hover` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-canvas-preview-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--vds-card-border` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-card-padding-lg` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-card-padding-md` | `src/renderer/src/design/theme.css` · `:root,
@@ -466,18 +469,21 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 :root[data-theme='light']` | single |
 | `--vds-command-separator-margin` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--vds-component-preview-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-composer-attachment-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-composer-hint-padding-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-composer-mode-menu-viewport-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-composer-reference-picker-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-composer-selection-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-composer-selection-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-composer-send-icon-stroke` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-composer-suggestion-list-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-composer-template-field-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-connector-oauth-background` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-control-border` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-control-border-hover` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-control-height-lg` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-control-height-md` | `src/renderer/src/design/theme.css` · `:root,
@@ -505,6 +511,8 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-conversation-answer-line-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-conversation-block-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--vds-conversation-block-max-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-conversation-content-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-conversation-details-height` | `src/renderer/src/design/theme.css` · `:root,
@@ -540,8 +548,6 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 :root[data-theme='light']` | single |
 | `--vds-conversation-table-divider-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-conversation-table-max-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
 | `--vds-diagram-viewer-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-dialog-list-max-height` | `src/renderer/src/design/theme.css` · `:root,
@@ -559,6 +565,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-caption` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-card-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-discovery-card-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-card-line` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-card-min` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-card-title` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -572,6 +579,8 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-eco-ink` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-energy-bg` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-energy-ink` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
+| `--vds-discovery-figure-ratio` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-discovery-figure-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-flow-min` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-focus-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-grid-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -594,8 +603,8 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-neuro-bg` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-neuro-ink` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-page-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-page-x` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-page-y` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-discovery-preferences-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-quantum-bg` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-quantum-ink` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-question-min` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -608,6 +617,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-robot-ink` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-rule-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-schedule-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-discovery-search-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-section-title` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-section-x` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-section-y` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -619,7 +629,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-stat-value` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-term-min` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-tight-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-discovery-wide-card-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-divider-color` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-divider-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
@@ -860,6 +870,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-language-menu-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-language-menu-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-language-menu-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-layout-catalog-content-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-compact-control-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-control-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-home-content-padding-top` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -1079,10 +1090,12 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-markdown-slash-menu-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-markdown-slash-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-material-tree-indent` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-menu-separator-color` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-message-actions-margin-top` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-message-center-content-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-message-center-list-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-message-center-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-message-revision-spacing` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-model-controls-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-model-menu-disabled-opacity` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -1187,6 +1200,8 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-pdf-translation-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-plan-list-max-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--vds-pophover-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-popover-arrow-size` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-popover-available-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-popover-width-md` | `src/renderer/src/design/theme.css` · `:root,
@@ -1368,6 +1383,10 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-retrieval-site-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-schedule-composer-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-schedule-create-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-schedule-filter-trigger-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-schedule-page-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-schedule-recommendation-icon-stroke` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-schedule-task-filter-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-scroll-area-radius` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
@@ -1463,13 +1482,14 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-skills-card-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-skills-card-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-skills-connector-detail-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-content-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-skills-danger` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-skills-detail-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-skills-detail-viewport-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-skills-detail-viewport-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-skills-detail-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-skills-divider` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-skills-document-viewport-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-skills-document-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-skills-empty-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-skills-gold` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-skills-gold-tint` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |

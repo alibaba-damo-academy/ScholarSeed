@@ -790,7 +790,7 @@ export function ReviewBatch({ tabId }: { tabId: string }): React.JSX.Element {
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>{t('reviewBatch.undoCancel')}</AlertDialogCancel>
+                <AlertDialogCancel variant="ghost">{t('reviewBatch.undoCancel')}</AlertDialogCancel>
                 <AlertDialogAction
                   onClick={() => {
                     void undoMembers()
@@ -810,7 +810,7 @@ export function ReviewBatch({ tabId }: { tabId: string }): React.JSX.Element {
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>{t('reviewBatch.undoCancel')}</AlertDialogCancel>
+                <AlertDialogCancel variant="ghost">{t('reviewBatch.undoCancel')}</AlertDialogCancel>
                 <AlertDialogAction
                   onClick={() => {
                     setSubmitConfirmOpen(false)

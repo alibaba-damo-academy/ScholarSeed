@@ -27,6 +27,7 @@ import { browserFeature } from '../features/browser/feature'
 import { feedbackRecorderFeature } from '../features/feedback-recorder/feature'
 import { literatureFeature } from '../features/literature/feature'
 import { projectFeature } from '../features/project/feature'
+import { settingsWorkbenchTools } from '../features/settings/tools'
 import { skillsFeature } from '../features/skills/feature'
 import { schedulesFeature } from '../features/schedules/feature'
 import { resourcesFeature } from '../features/resources/feature'
@@ -42,6 +43,7 @@ import { workbenchFeature } from '../features/workbench/feature'
 const MODULES: readonly FeatureModule[] = [
   projectFeature(),
   skillsFeature(),
+  { id: 'settings', workbenchTools: settingsWorkbenchTools },
   schedulesFeature(),
   resourcesFeature(),
   literatureFeature(),

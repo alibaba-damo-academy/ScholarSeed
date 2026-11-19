@@ -654,7 +654,7 @@ function RelationDialog({
             )}
           </ScrollArea>
           <DialogFooter>
-            <Button variant="outline" onClick={onClose}>
+            <Button variant="ghost" onClick={onClose}>
               {ui('cancel')}
             </Button>
             <Button
@@ -1338,7 +1338,7 @@ export function LiteratureDetail({
             </div>
           ) : null}
           <DialogFooter>
-            <Button variant="outline" disabled={syncing} onClick={() => setSyncMatch(null)}>
+            <Button variant="ghost" disabled={syncing} onClick={() => setSyncMatch(null)}>
               {ui('cancel')}
             </Button>
             <Button

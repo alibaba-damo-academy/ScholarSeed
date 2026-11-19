@@ -271,7 +271,7 @@ export function ProjectForm({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="!h-[var(--vds-control-height-md)] shrink-0 !gap-[calc(var(--vds-space-1)+var(--vds-space-half))] !border-[var(--vds-divider-default)] !leading-[var(--vds-control-label-line-height)] !font-[var(--vds-fw-regular)]"
+                  className="!h-[var(--vds-control-height-md)] shrink-0 !gap-[calc(var(--vds-space-1)+var(--vds-space-half))] !leading-[var(--vds-control-label-line-height)] !font-[var(--vds-fw-regular)]"
                   disabled={busy || Boolean(createdProject.current)}
                   onClick={() => {
                     void window.scholarseed
@@ -303,7 +303,7 @@ export function ProjectForm({
               </AlertDialogHeader>
               <p className="break-all">{folder}</p>
               <AlertDialogFooter>
-                <AlertDialogCancel>{t('project.cancel')}</AlertDialogCancel>
+                <AlertDialogCancel variant="ghost">{t('project.cancel')}</AlertDialogCancel>
                 <AlertDialogAction
                   onClick={() => {
                     setConfirmFolder(false)
@@ -330,7 +330,7 @@ export function ProjectForm({
               {typeof footerLeading === 'function' ? footerLeading(busy) : footerLeading}
             </div>
           )}
-          <Button type="button" onClick={onCancel ?? onClose} disabled={busy} variant="outline">
+          <Button type="button" onClick={onCancel ?? onClose} disabled={busy} variant="ghost">
             {t('project.cancel')}
           </Button>
           <Button

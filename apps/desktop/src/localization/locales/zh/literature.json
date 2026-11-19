@@ -1,5 +1,19 @@
 {
   "discovery": {
+    "reader": {
+      "navigation": "论文内容导航",
+      "overviewSummary": "概览与摘要",
+      "feedback": "本论文的推荐是否满意？",
+      "summaryTabs": "论文概览",
+      "paperAbstract": "论文摘要",
+      "coreOverview": "核心概览",
+      "originalAbstract": "摘要原文",
+      "background": "背景与动机",
+      "method": "方法与创新机制",
+      "findings": "核心发现",
+      "limitations": "局限与展望",
+      "similar": "相似论文"
+    },
     "subjects": {
       "choose": "筛选",
       "title": "学科",
@@ -23,6 +37,7 @@
       "emptyHint": "可以选择其他学科，或查看全部论文。"
     },
     "guide": {
+      "emptyHint": "可加入文献库，开启书深 AI 解读",
       "hint": "加入文献库，开启书深 AI 解读",
       "fulltextReady": "全文已就绪",
       "joinContinue": "加入文献库并继续",
@@ -31,12 +46,21 @@
       "failed": "暂时无法打开这篇文献，请重试。"
     },
     "feed": {
+      "attach": "添加搜索附件（暂不可用）",
       "interests": "感兴趣的研究主题",
-      "coldStart": "填写感兴趣的研究领域或关键词，用于完善推荐偏好",
+      "coldStart": "添加感兴趣的研究领域或关键词，用于完善推荐偏好，不会筛选论文。",
+      "preferencesTitle": "论文推荐偏好",
+      "addKeywordTitle": "添加关键词",
+      "keywordName": "名称",
+      "dismiss": "我知道了",
+      "addNow": "立即添加",
+      "cancel": "取消",
       "customInterest": "自填研究领域",
       "customPlaceholder": "填入研究领域或关键词，如：深度强化学习",
       "addInterest": "添加",
       "removeInterest": "移除{{topic}}",
+      "moreKeywords": "更多",
+      "collapseKeywords": "收起",
       "interestEmptyHint": "当前样本中没有匹配的论文，可以调整兴趣或看看热门推荐。",
       "selectedReason": "根据你选择的{{topics}}",
       "refresh": "换一换",
@@ -44,7 +68,7 @@
       "empty": "暂时没有新的个性化推荐",
       "emptyHint": "可以先看看热门论文。",
       "label": "推荐方式",
-      "hot": "热门推荐",
+      "hot": "热门主题",
       "personal": "为你推荐",
       "description": "从你关注的研究方向出发，也发现值得探索的新领域。",
       "preferenceSaved": "已记录你的偏好"
@@ -53,7 +77,7 @@
     "searchPlaceholder": "搜索相关论文，输入研究问题、方向或关键词",
     "searchHint": "仅搜索文献；查看结果后，可选择论文在书深 AI 中继续。",
     "continueAI": "在书深 AI 中继续",
-    "discussPaper": "与书深 AI 对话",
+    "discussPaper": "与书深对话",
     "discussPrompt": "请结合下面这篇论文，帮我理解这个问题：{{question}}\n请说明核心方法、关键发现与局限，并标明依据；若无法获取全文，请明确说明。\n\n论文：{{title}}\n作者：{{authors}}\n原文：{{url}}",
     "continuePrompt": "请围绕「{{query}}」继续分析；如有附上的论文，请优先参考，并说明信息来源与局限。",
     "figureAlt": "《{{title}}》原论文图 1",
@@ -76,7 +100,7 @@
       "subtitle": "从 AI 到生命与气候，发现值得读懂的研究。",
       "all": "跨领域精选",
       "read": "查看要点",
-      "back": "返回论文推荐",
+      "back": "返回论文发现",
       "question": "01 · 它在解决什么问题？",
       "method": "02 · 方法，一眼看懂",
       "diagram": "编辑整理的方法示意，非论文原图",
@@ -242,7 +266,7 @@
       "openAccess": "开放获取",
       "source": "出处",
       "unsynced": "尚未同步",
-      "abstractUnavailable": "暂未取得原文摘要。",
+      "abstractUnavailable": "暂无原文摘要",
       "translationUnavailable": "暂未提供系统语言的摘要概述。",
       "localizedSummary": "概述",
       "originalAbstract": "原文",

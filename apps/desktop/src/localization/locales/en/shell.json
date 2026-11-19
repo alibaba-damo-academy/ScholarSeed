@@ -87,7 +87,7 @@
       "title": "Recently opened",
       "openedAt": "Opened {{time}}",
       "path": "{{project}}/Resources/{{path}}",
-      "empty": "No recently opened files."
+      "empty": "No recently opened files"
     },
     "noHits": "No results",
     "more": "Show more",

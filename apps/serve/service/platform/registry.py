@@ -35,11 +35,12 @@ _DOMAIN_SLOT = re.compile(r"^(posix-[0-9a-f]{16}-[0-9a-f]{16}|windows-[0-9a-f]{1
 _SLOT_FILE = re.compile(r"slot-([1-9][0-9]{0,9})")
 
 
-class RegistryBusyError(LeaseError):
-    """The registry transaction never began; no native acquisition was attempted."""
+class RegistryBusyError(sqlite3.OperationalError):
+    """Transient SQLite contention after this registry transaction settled."""
 
-    def __init__(self) -> None:
-        super().__init__("ERR_REGISTRY_BUSY")
+    def __init__(self, *args: object, transaction_started: bool = False) -> None:
+        super().__init__(*args)
+        self.transaction_started = transaction_started
 
 
 def remove_legacy_coordination(coordinator: Path) -> None:
@@ -68,18 +69,23 @@ def _ignore_removed_entry(_function: Callable[..., Any], _path: str, error: Base
 def _write_transaction(database: sqlite3.Connection) -> Iterator[None]:
     if database.in_transaction:
         raise ValueError("Registry operation requires its own transaction")
+    started = False
     try:
         database.execute("BEGIN IMMEDIATE")
-    except sqlite3.OperationalError as error:
-        if getattr(error, "sqlite_errorcode", None) == sqlite3.SQLITE_BUSY:
-            raise RegistryBusyError() from error
-        raise
-    try:
+        started = True
         yield
         database.execute("COMMIT")
-    except BaseException:
+    except BaseException as error:
         if database.in_transaction:
-            database.execute("ROLLBACK")
+            try:
+                database.execute("ROLLBACK")
+            except BaseException as cleanup:
+                raise BaseExceptionGroup("registry transaction rollback failed", [error, cleanup])
+        if (
+            isinstance(error, sqlite3.OperationalError)
+            and getattr(error, "sqlite_errorcode", None) == sqlite3.SQLITE_BUSY
+        ):
+            raise RegistryBusyError(*error.args, transaction_started=started) from error
         raise
 
 

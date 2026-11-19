@@ -59,12 +59,9 @@ file_handle directory_bound_file(struct directory *directory, const char *name,
 bool directory_file_identity(file_handle file, char *identity, struct directory_error *error);
 #ifndef _WIN32
 bool directory_named_file_identity(struct directory *directory, const char *name,
-                                   const char *expected, bool persistent,
-                                   char identity[DIRECTORY_IDENTITY_BYTES],
-                                   struct directory_error *error);
-bool directory_persistent_file_identity(file_handle file,
-                                        char identity[DIRECTORY_IDENTITY_BYTES],
-                                        struct directory_error *error);
+                                           const char *expected, bool persistent,
+                                           char identity[DIRECTORY_IDENTITY_BYTES],
+                                           struct directory_error *error);
 #endif
 /* Exclusive lock on the pinned directory itself, for legacy-writer compatibility.
    Darwin only; Windows has no legacy directory-flock writer to exclude. */

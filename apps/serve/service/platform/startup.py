@@ -152,7 +152,7 @@ def acquire_startup_domains(
             if (
                 maintenance
                 or not (
-                    isinstance(error, RegistryBusyError)
+                    (isinstance(error, RegistryBusyError) and not error.transaction_started)
                     or isinstance(error.__cause__, DatabaseSidecarChangedError)
                 )
                 or attempt + 1 == attempts

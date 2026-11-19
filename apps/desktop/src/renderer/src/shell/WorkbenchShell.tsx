@@ -1,4 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import scholarseedLogoMark from '../assets/logo.svg'
@@ -20,13 +28,18 @@ import { searchIsBlocked, searchShortcut } from '../features/search/keyboard'
 import { HomeOverview } from '../features/home/HomeOverview'
 import { Workbench } from '../features/workbench/Workbench'
 import { DocumentDragProvider } from '../features/workbench/Dragging'
-import { FIXED_TAB_BY_VIEW } from '../features/workbench/tabs'
+import { documentWorkspaces } from '../features/workbench/workspace'
 import { hasProjectScope, useApp } from '../store'
 import { ActivityRail } from './ActivityRail'
 import { HomeHeader } from './Header'
 import { ModulePanel } from './ModulePanel'
 import { modulePanelForView } from './panels'
 import { TopBar, TopBarLeft } from './TopBar'
+import type { WorkbenchContext } from '../contracts/operationtools'
+import { workbenchPageTools, composeWorkbenchTools } from './tools'
+import { usePresentedModalDocument } from './Modal'
+import { connectWorkbenchToolBridge } from './workbench-tools'
+import { pageToolRegistry } from './webmcp'
 import { Workspace } from './Workspace'
 import {
   MODULE_PANEL_DEFAULT_WIDTH,
@@ -70,7 +83,7 @@ function parseAiPanelWidth(width: string): number {
 function renderMainWorkbench(): React.JSX.Element {
   return (
     <main className="vds-workbench-main h-full min-h-0" id="main-content">
-      <div className="vds-workbench-pane flex-1 min-h-0 overflow-hidden bg-[var(--vds-bg-gray-default)]">
+      <div className="vds-workbench-pane flex-1 min-h-0 overflow-hidden bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)]">
         <ErrorBoundary embedded>
           <Workbench />
         </ErrorBoundary>
@@ -126,8 +139,75 @@ function renderMainSurface(
  * features/<domain>/ 下由各自负责人维护。
  */
 export function WorkbenchShell(): React.JSX.Element {
-  const { state, act, set } = useApp()
+  const { state, act, set, getSnapshot } = useApp()
   const { t, i18n } = useTranslation('shell')
+  const presentedSettingsDocument = usePresentedModalDocument()
+  const viewContext = useRef<WorkbenchContext>({
+    projectId: state.homeSelectedProjectId,
+    projectRevision: 0,
+    documentId: state.activeTab,
+    documentRevision: 0,
+  })
+  const currentContext = useCallback((): WorkbenchContext => {
+    const current = viewContext.current
+    const { tabs, sessions } = documentWorkspaces.forProject(current.projectId).getSnapshot()
+    const tab = current.documentId ? tabs[current.documentId] : undefined
+    const session = tab && sessions[tab.sessionId]
+    return {
+      ...current,
+      documentVersion: session?.revision,
+      pdf: session?.viewer === 'pdf' && session.loadState === 'ready',
+    }
+  }, [])
+  const documentWorkspace = documentWorkspaces.forProject(state.homeSelectedProjectId)
+  const currentPdfIsReady = useSyncExternalStore(documentWorkspace.subscribe, () => {
+    const { tabs, sessions } = documentWorkspace.getSnapshot()
+    const tab = tabs[state.activeTab]
+    const session = tab && sessions[tab.sessionId]
+    return session?.viewer === 'pdf' && session.loadState === 'ready'
+  })
+  const workbenchTools = useMemo(
+    () =>
+      composeWorkbenchTools({
+        getSnapshot,
+        actions: act,
+        set,
+        currentContext,
+        presentedSettingsDocument,
+      }),
+    [act, getSnapshot, set, currentContext, presentedSettingsDocument]
+  )
+  const toolActions = useRef(workbenchTools)
+  const registeredPageTools = useMemo(() => pageToolRegistry(document), [])
+  useLayoutEffect(() => {
+    const current = viewContext.current
+    const projectChanged = current.projectId !== state.homeSelectedProjectId
+    const documentChanged = projectChanged || current.documentId !== state.activeTab
+    viewContext.current = {
+      projectId: state.homeSelectedProjectId,
+      projectRevision: current.projectRevision + Number(projectChanged),
+      documentId: state.activeTab,
+      documentRevision: (current.documentRevision ?? 0) + Number(documentChanged),
+    }
+  }, [state.homeSelectedProjectId, state.activeTab])
+  useLayoutEffect(() => {
+    toolActions.current = workbenchTools
+  }, [workbenchTools])
+  useEffect(() => {
+    const bridge = window.scholarseed?.workbenchTools
+    if (bridge) return connectWorkbenchToolBridge(bridge, () => toolActions.current)
+  }, [])
+  useLayoutEffect(() => () => registeredPageTools.dispose(), [registeredPageTools])
+  useLayoutEffect(() => {
+    registeredPageTools.update(workbenchPageTools(workbenchTools))
+  }, [
+    registeredPageTools,
+    workbenchTools,
+    state.homeSelectedProjectId,
+    state.activeTab,
+    state.mainView,
+    currentPdfIsReady,
+  ])
   useEffect(() => {
     const handleSearch = (event: KeyboardEvent) => {
       if (searchShortcut(event) !== 'project' || !hasProjectScope(state) || searchIsBlocked())
@@ -171,10 +251,10 @@ export function WorkbenchShell(): React.JSX.Element {
     !modulePanelForView(state.mainView) ||
     (viewRequiresProject(state.mainView) && !hasProjectScope(state))
   const modulePanelVisible = state.modulePanelOpen && !panelBlocked
-  const discoveryOverview =
-    state.mainView === 'discovery' && state.activeTab === FIXED_TAB_BY_VIEW.discovery.id
-  const assistantAvailable = !discoveryOverview || state.aiPanel.open
-  const assistantOpen = assistantAvailable && state.aiPanel.open
+  const discoverySearch =
+    state.mainView === 'discovery' &&
+    state.tabs.some((tab) => tab.id === state.activeTab && tab.kind === 'literature_search')
+  const assistantOpen = state.aiPanel.open
   const assistantExpanded = assistantOpen && state.aiPanel.cover
   const modulePanelWidthValue = modulePanelVisible
     ? `calc(var(${MODULE_PANEL_WIDTH_PROPERTY}) + var(--vds-layout-rail-width) + var(--vds-resizable-handle-size) / 2 + var(--vds-border-width-1))`
@@ -268,13 +348,8 @@ export function WorkbenchShell(): React.JSX.Element {
         ) : (
           renderMainSurface(
             t('panels.resizeAssistant'),
-            assistantExpanded ? null : discoveryOverview ? (
-              <HomeHeader
-                title={i18n.getFixedT(null, 'literature')('discovery.title')}
-                avoidWindowControls={window.scholarseed?.platform === 'darwin' && !macFullscreen}
-              />
-            ) : (
-              <TopBar leftWidth={modulePanelWidthValue} assistantAvailable={assistantAvailable} />
+            assistantExpanded ? null : (
+              <TopBar leftWidth={modulePanelWidthValue} assistantAvailable={!discoverySearch} />
             ),
             <div className="vds-workbench-body [.vds-ai-panel-resizable>.vds-resizable-split__panel--left_&]:overflow-x-auto [.vds-ai-panel-resizable>.vds-resizable-split__panel--left_&]:overflow-y-hidden">
               {assistantExpanded && modulePanelVisible ? (
@@ -311,7 +386,9 @@ export function WorkbenchShell(): React.JSX.Element {
                 onWidthChange={previewModulePanelWidth}
                 onWidthChangeEnd={updateModulePanelWidth}
                 rightPanel={
-                  <div className="flex min-h-0 min-w-0 flex-1">
+                  <div
+                    className={`flex min-h-0 min-w-0 flex-1${assistantExpanded && !modulePanelVisible && window.scholarseed?.platform === 'darwin' && !macFullscreen ? ' [&_.vds-ai-head]:!pl-[var(--vds-layout-overview-title-inset)]' : ''}`}
+                  >
                     <div className={assistantExpanded ? 'hidden' : 'min-h-0 min-w-0 flex-1'}>
                       {renderMainWorkbench()}
                     </div>
@@ -323,7 +400,7 @@ export function WorkbenchShell(): React.JSX.Element {
               />
             </div>,
             assistantOpen,
-            assistantAvailable && state.aiPanel.docked,
+            state.aiPanel.docked,
             state.aiPanel.cover,
             aiPanelWidthRef.current,
             persistAiPanelWidth,

@@ -62,6 +62,7 @@ from service.chat.api.routes import DEFAULT_STORAGE_PROFILE, create_chat_app
 from service.chat.api.search import register_conversation_search_routes
 from service.chat.api.sessions import ARTIFACT_EDITABLE_HEADER
 from service.chat.api.tasks import register_task_routes
+from service.chat.api.workbench_tools import workbench_tool_router
 from service.chat.constants import SESSION_PROJECT_NOT_REGISTERED_ERROR
 from service.chat.persistence import journal
 from service.chat.persistence.artifacts import ArtifactSchema, SessionArtifactStore
@@ -90,10 +91,10 @@ from service.chat.service.coverage import CitationCoverage
 from service.chat.service.deletion import SessionDeletion
 from service.chat.service.history import HistoryService
 from service.chat.service.maintenance import (
-    SessionMaintenanceService,
-    await_storage_maintenance,
+    SessionStorageCheck,
     inspect_session_storage,
     maintain_session_storage,
+    session_storage_phase,
 )
 from service.chat.service.publication import PublicationService, SessionArtifactStorage
 from service.chat.service.scheduling import ScheduledConversations, ScheduledExecution
@@ -287,7 +288,6 @@ from service.platform.reclamation import reclaim_coordination
 from service.platform.records import RecordOwner
 from service.platform.registry import (
     REGISTRY_DIRECTORY,
-    RegistryBusyError,
     RegistryNative,
     remove_legacy_coordination,
 )
@@ -509,6 +509,45 @@ def _windows_directory_native(guardian: object | None) -> WindowsDirectoryNative
     return WindowsDirectoryNative(installation=installation)
 
 
+def _storage_native(
+    guardian: object | None,
+) -> DarwinDirectoryNative | LinuxDirectoryNative | WindowsDirectoryNative:
+    if sys.platform == "darwin":
+        return DarwinDirectoryNative()
+    if sys.platform == "win32":
+        return _windows_directory_native(guardian)
+    if sys.platform == "linux":
+        return LinuxDirectoryNative()
+    raise LeaseError("ERR_LEASE_UNSUPPORTED")
+
+
+def maintain_session_storage_offline() -> bool | None:
+    """Run one bounded batch under the normal cross-process directory authority."""
+    with session_storage_phase("directory_qualification"):
+        coordination_path = coordination_root()
+        coordinator = str(coordination_path)
+        native: (
+            DarwinDirectoryNative | LinuxDirectoryNative | WindowsDirectoryNative | RegistryNative
+        ) = _storage_native(native_guardian())
+        if coordination_path.name == REGISTRY_DIRECTORY:
+            native = RegistryNative(native, coordination_path)
+        pin = native.pin(coordinator, True)
+        native.release(pin)
+        domains = Domains(native, coordinator, (str(SERVICE_DIR.absolute()),), maintenance=True)
+    try:
+        with session_storage_phase("directory_occupancy"):
+            domains.occupy()
+        with domains.mutation():
+            with session_storage_phase("offline_probe"):
+                required = inspect_session_storage(SESSION_CATALOG_DB)
+            if required is not True:
+                return required
+            return maintain_session_storage(SESSION_CATALOG_DB)
+    finally:
+        with session_storage_phase("directory_release"):
+            domains.close()
+
+
 def _product_enabled(product: str, domain: str) -> bool:
     return domain in PRODUCT_DOMAIN_COMPOSITION.get(product, DEFAULT_PRODUCT_DOMAINS)
 
@@ -545,7 +584,6 @@ def resolve_workspace_root(
 
 DIRECTORY_DRAIN_TIMEOUT_SECONDS = 60.0
 DIRECTORY_DRAIN_POLL_SECONDS = 0.05
-SCHEDULED_DRAIN_TIMEOUT_SECONDS = 0.25
 # Electron may still be synchronously appending the provider exit log.
 DIRECTORY_LEASE_WAIT_SECONDS = 2.0
 DIRECTORY_PREPARATION_ATTEMPTS = 8
@@ -2504,7 +2542,6 @@ def create_app(
     cases_root: Optional[Path] = None,
     product: str = PRODUCT_ALL,
     renderer_dist: str = "",
-    office_root: str = "",
     cors_origins: Optional[list[str]] = None,
     auth: Optional[bool] = None,
     auth_mode: str | None = None,
@@ -2530,15 +2567,7 @@ def create_app(
     with startup_phase("storage.native"):
         native: (
             DarwinDirectoryNative | LinuxDirectoryNative | WindowsDirectoryNative | RegistryNative
-        )
-        if sys.platform == "darwin":
-            native = DarwinDirectoryNative()
-        elif sys.platform == "win32":
-            native = _windows_directory_native(guardian)
-        elif sys.platform == "linux":
-            native = LinuxDirectoryNative()
-        else:
-            raise LeaseError("ERR_LEASE_UNSUPPORTED")
+        ) = _storage_native(guardian)
     with startup_phase("storage.coordinator"):
         coordination_path = coordination_root()
         coordinator = str(coordination_path)
@@ -2695,7 +2724,6 @@ def create_app(
             admission=admission,
             product=product,
             renderer_dist=renderer_dist,
-            office_root=office_root,
             cors_origins=cors_origins,
             auth=auth,
             auth_mode=auth_mode,
@@ -3493,119 +3521,6 @@ def create_app(
                 if scan_project is not None:
                     app.state.resource_version_supervisor.schedule_scan(scan_project)
 
-    def maintain_storage_exclusively(generation: str) -> bool | None:
-        # The worker owns the whole transition, including restoring qualification.
-        # Its future is awaited by SessionMaintenanceService even during shutdown.
-        released = False
-        try:
-            owner.close()
-            released = True
-            try:
-                _, exclusive = acquire_startup_domains(
-                    native,
-                    coordinator,
-                    discovery_roots,
-                    read_current,
-                    maintenance=True,
-                    busy_timeout=0.0,
-                )
-            except LeaseError as error:
-                if not isinstance(error, RegistryBusyError) and error.code != "ERR_LEASE_BUSY":
-                    raise
-                _log.info("session_storage_maintenance_deferred reason=directory_busy")
-                return None
-            try:
-                with exclusive.mutation():
-                    return activities.run_maintenance(
-                        generation, lambda: maintain_session_storage(SESSION_CATALOG_DB)
-                    )
-            except MaintenanceIncomplete:
-                owner.install(exclusive)
-                released = False
-                raise
-            finally:
-                if released:
-                    exclusive.close()
-        except (DomainReleaseError, BaseExceptionGroup):
-            released = False
-            raise
-        finally:
-            # A failed release/reacquisition must leave admission sealed.
-            if released:
-                current, occupied = prepare_startup_domains(
-                    native,
-                    coordinator,
-                    discovery_roots,
-                    read_current,
-                    startup_storage_needs_write,
-                    lambda state: initialize_startup_storage(
-                        state,
-                        project_failed=seed.project_failures.__setitem__,
-                    ),
-                    qualification_failure=qualification_failure,
-                    removed_roots=removed_project_roots,
-                    busy_timeout=DIRECTORY_LEASE_WAIT_SECONDS,
-                )
-                owner.install(occupied)
-                app.state.startup_sources = current
-                for project in current.unavailable_projects:
-                    if project.project_id:
-                        app.state.content.block_project(project.project_id, project.reason)
-                activities.resume(generation)
-
-    async def maintain_storage() -> bool | None:
-        generation = activities.begin_if_idle()
-        if generation is None:
-            return None
-        started = time.monotonic()
-        sealed_at: float | None = None
-        transitioned = False
-        try:
-            deadline = asyncio.get_running_loop().time() + SCHEDULED_DRAIN_TIMEOUT_SECONDS
-            while True:
-                attachments = await app.state.runtime_service.activation.drain_attachments(
-                    generation
-                )
-                resources = await app.state.runtime_service.drain_resources(generation)
-                connectors = (
-                    await app.state.connector_broker.drain_resources(generation)
-                    if not attachments and not resources
-                    else ()
-                )
-                if (
-                    not attachments
-                    and not resources
-                    and not connectors
-                    and activities.seal(generation)
-                ):
-                    break
-                if asyncio.get_running_loop().time() >= deadline:
-                    _log.info("session_storage_maintenance_deferred reason=busy")
-                    return None
-                await asyncio.sleep(DIRECTORY_DRAIN_POLL_SECONDS)
-            transitioned = True
-            sealed_at = time.monotonic()
-            # This is not an untracked detached writer: the scheduler shields and
-            # joins its callback before any application owner is shut down.
-            return await await_storage_maintenance(lambda: maintain_storage_exclusively(generation))
-        finally:
-            if not transitioned:
-                activities.resume(generation)
-            finished = time.monotonic()
-            _log.info(
-                "session_storage_maintenance_admission elapsed_seconds=%s drain_seconds=%s "
-                "sealed_seconds=%s phase=%s",
-                finished - started,
-                (sealed_at or finished) - started,
-                finished - sealed_at if sealed_at is not None else None,
-                activities.snapshot().phase.value,
-            )
-
-    session_maintenance = SessionMaintenanceService(
-        activities, maintain_storage, probe=lambda: inspect_session_storage(SESSION_CATALOG_DB)
-    )
-    app.state.session_maintenance = session_maintenance
-
     def recovery_admission(command: ContentCommand) -> RecoveryAdmission:
         catalog = app.state.content_catalog
         if isinstance(command, (ReconcileProjectCreation, ReconcileProjectRemoval)):
@@ -3693,11 +3608,6 @@ def create_app(
             if isinstance(result[0], Exception):
                 failures.append(result[0])
         try:
-            with app.state.shutdown.stage(SessionMaintenanceService.aclose.__qualname__):
-                await session_maintenance.aclose()
-        except BaseException as error:
-            failures.append(error)
-        try:
             with app.state.shutdown.stage(ShutdownStage.OPERATIONS):
                 await operations.aclose()
         except BaseException as error:
@@ -3705,9 +3615,11 @@ def create_app(
         if len(failures) == 1:
             raise failures[0]
         if failures:
-            raise BaseExceptionGroup("session storage and operations shutdown failed", failures)
+            raise BaseExceptionGroup("operations shutdown failed", failures)
 
     previous_lifespan = app.router.lifespan_context
+    storage_check = SessionStorageCheck(activities, SESSION_CATALOG_DB)
+    app.state.session_service.bind_storage_check(storage_check.request)
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
@@ -3715,10 +3627,13 @@ def create_app(
         try:
             admission.start(activities.workbench_changed)
             async with previous_lifespan(application):
-                await session_maintenance.start()
+                probe = asyncio.create_task(storage_check.run())
+                storage_check.request()
                 try:
                     yield
                 finally:
+                    storage_check.stop()
+                    await probe
                     await close_storage_and_operations()
         finally:
             try:
@@ -3741,7 +3656,6 @@ def _compose_app(
     admission: WorkbenchAdmission | None = None,
     product: str,
     renderer_dist: str,
-    office_root: str,
     cors_origins: list[str] | None,
     auth: bool | None,
     auth_mode: str | None,
@@ -4334,6 +4248,8 @@ def _compose_app(
     schedule_router = mount_schedule_bridge(
         app, schedule_store, app.state.session_service, activities
     )
+    workbench_tools_router = workbench_tool_router(app.state.session_service, activities)
+    app.include_router(workbench_tools_router)
     if local_bridge_root is not None:
         bridge_router = APIRouter()
         bridge_router.include_router(schedule_router)
@@ -4363,6 +4279,7 @@ def _compose_app(
         bridge_router.include_router(taxonomy_router)
         bridge_router.include_router(browser_router)
         bridge_router.include_router(browser_history_router)
+        bridge_router.include_router(workbench_tools_router)
         original_lifespan = app.router.lifespan_context
 
         @asynccontextmanager
@@ -4564,7 +4481,7 @@ def _compose_app(
         expose_headers=list(CORS_EXPOSE_HEADERS),
     )
 
-    mount_renderer(app, renderer_dist, office_root)
+    mount_renderer(app, renderer_dist)
     return app
 
 

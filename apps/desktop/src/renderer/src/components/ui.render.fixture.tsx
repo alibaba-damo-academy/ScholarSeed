@@ -1931,7 +1931,9 @@ function Fixture(): React.JSX.Element {
             </Button>
           </DialogClose>
           <p>验证 asChild 合并属性。</p>
-          <DialogClose data-testid="render-dialog-cancel">取消</DialogClose>
+          <DialogClose variant="ghost" data-testid="render-dialog-cancel">
+            取消
+          </DialogClose>
           <Button
             data-testid="dialog-disable-focused-action"
             disabled={dialogActionDisabled}
@@ -2031,7 +2033,7 @@ function Fixture(): React.JSX.Element {
         <PopoverTrigger asChild>
           <Button data-testid="focus-popover-trigger">焦点弹出层</Button>
         </PopoverTrigger>
-        <PopoverContent data-testid="focus-popover-content">
+        <PopoverContent arrow data-testid="focus-popover-content">
           <Checkbox data-testid="focus-popover-checkbox" label="启用选项" />
           <HoverCard>
             <HoverCardTrigger asChild>

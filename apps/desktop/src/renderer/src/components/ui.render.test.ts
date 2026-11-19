@@ -2351,21 +2351,22 @@ test('NavigationTabs joins active curved feet to the bottom seam without clippin
   })
 })
 
-test('NavigationTabs trailing action leaves clearance beyond the curved tab foot', async () => {
+test('NavigationTabs trailing action clears the curved foot and aligns with the tab label', async () => {
   await withFixture(async (page) => {
     const navigation = page.getByTestId('render-navigation-tabs-trailing')
     const distances = await navigation.evaluate((element) => {
       const action = element.parentElement!.querySelector('button[aria-label="New tab"]')!
       const tabs = element.lastElementChild!.querySelectorAll('[role="tab"]')
-      const tab = tabs[tabs.length - 1].getBoundingClientRect()
+      const tab = tabs[tabs.length - 1]
+      const label = tab.querySelector('[data-slot="ellipsis-text"]')!.getBoundingClientRect()
       const button = action.getBoundingClientRect()
       return {
-        left: button.left - tab.right,
-        bottom: element.getBoundingClientRect().bottom - button.bottom,
+        left: button.left - tab.getBoundingClientRect().right,
+        centerOffset: button.top + button.height / 2 - (label.top + label.height / 2),
       }
     })
     assert.equal(distances.left, 12)
-    assert.equal(distances.bottom, 6)
+    assert.equal(distances.centerOffset, 0)
   })
 })
 
@@ -4462,7 +4463,11 @@ test('modal dialog contains keyboard focus, dismisses only the nested layer and 
     const trigger = page.getByTestId('render-dialog-open')
     const outer = page.getByTestId('render-dialog-content')
     await trigger.click()
-    await expect(outer.getByTestId('render-dialog-cancel')).toHaveClass(/vds-button--outline/)
+    await expect(outer.getByTestId('render-dialog-cancel')).toHaveClass(/vds-button--ghost/)
+    await expect(outer.getByTestId('render-dialog-cancel')).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)'
+    )
     await outer.getByTestId('render-dialog-cancel').click()
     await trigger.click()
     assert.equal(await outer.evaluate((el) => el.contains(document.activeElement)), true)
@@ -4564,6 +4569,32 @@ test('popover focuses content after positioning, restores on Escape and permits 
     await outside.click()
     await content.waitFor({ state: 'hidden' })
     assert.equal(await outside.evaluate((el) => el === document.activeElement), true)
+  })
+})
+
+test('popover arrow follows its trigger when the panel flips vertically', async () => {
+  await withFixture(async (page) => {
+    await page.setViewportSize({ width: 1000, height: 720 })
+    const trigger = page.getByTestId('focus-popover-trigger')
+    const content = page.getByTestId('focus-popover-content')
+    for (const [top, side] of [
+      [16, 'bottom'],
+      [660, 'top'],
+    ] as const) {
+      await trigger.evaluate(
+        (element, top) =>
+          Object.assign(element.style, { position: 'fixed', left: '250px', top: `${top}px` }),
+        top
+      )
+      await trigger.click()
+      const arrow = content.locator('[data-slot="popover-arrow"]')
+      await expect(arrow).toHaveAttribute('data-side', side)
+      const target = (await trigger.boundingBox())!
+      const tip = (await arrow.boundingBox())!
+      assert.ok(Math.abs(tip.x + tip.width / 2 - target.x - target.width / 2) < 1)
+      await page.keyboard.press('Escape')
+      await expect(content).toHaveCount(0)
+    }
   })
 })
 

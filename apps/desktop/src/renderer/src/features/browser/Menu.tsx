@@ -363,7 +363,7 @@ export function Menu({ bridge }: { bridge: MenuViewBridge }): React.JSX.Element 
                   title={undefined}
                   icon={<Icon />}
                   size="sm"
-                  variant="outline"
+                  variant="tertiary"
                   disabled={action.disabled}
                   onClick={(event) => {
                     event.preventDefault()
