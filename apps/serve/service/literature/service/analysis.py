@@ -752,6 +752,23 @@ def prepare(
         l1_seconds = time.monotonic() - l1_started
         if saved is not None and reading_state(saved, revision) is ReadingState.READY:
             reading = saved_source(saved, request.response_language.value, max_interpretation_chars)
+            if (
+                indexes is not None
+                and "figure_catalogue" not in reading.snapshot
+                and any(
+                    fragment.get("kind") == "caption"
+                    for fragment in reading.snapshot.get("fragments", {}).values()
+                )
+            ):
+                document = visual_region_document(
+                    request, data, title, f"{REVISION_PREFIX}{revision}", pdf
+                )
+                ready = indexes.index(document)
+                if ready is not None:
+                    figures = ready.reading_figures or {}
+                    reading = replace(
+                        reading, snapshot={**reading.snapshot, "figure_catalogue": figures}
+                    )
             return PreparedAnalysis(
                 request=request,
                 revision=revision,
@@ -780,7 +797,8 @@ def prepare(
             language=request.response_language.value,
             input_limit=max_interpretation_chars,
             payload=data,
-            image_input=image_input,
+            indexed_materials=True,
+            image_input=False,
             include_images=request.include_images,
         )
         indexed_pages: list[list[str]] = [[] for _ in range(index.page_count)]

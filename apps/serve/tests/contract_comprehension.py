@@ -3001,6 +3001,28 @@ class ReadingBindingContracts(unittest.TestCase):
         stream.feed("\n<card>unfinished L1")
         self.assertIsNotNone(stream.summary)
 
+    def test_joint_paragraph_figure_selection_is_bounded_and_independent_of_citations(self):
+        self.joint_plan.figures = {
+            f"G{i}": {"region_id": str(i), "page": i, "label": f"Fig. {i}"} for i in range(1, 5)
+        }
+        stream = JointStream(self.joint_plan)
+        preview = stream.feed('<reading paper_type="method">\n## overview\nFirst words.')
+        self.assertEqual(preview["overview"]["text"], "First words.")
+        stream.feed('\n## s1 Method\nFirst[[S1]]. <figure id="')
+        self.assertNotIn("<figure", str(stream.preview))
+        stream.feed(
+            'G2"/>\n\nNext[[S1]]. <figure id="G2"/>\nThird[[S1]]. <figure id="G9"/>'
+            '\nFourth[[S1]]. <figure id="G1"/>\nFifth[[S1]]. <figure id="G3"/>'
+            '\nSixth[[S1]]. <figure id="G4"/>\n</reading>'
+        )
+        self.assertIsNone(stream.error)
+        items = stream.summary["sections"][0]["items"]
+        self.assertEqual(
+            [item["figure"]["label"] for item in items if "figure" in item],
+            ["Fig. 2", "Fig. 1", "Fig. 3"],
+        )
+        self.assertTrue(all(item["citations"][0]["marker"] == "S1" for item in items))
+
     def test_adaptive_validation_rejects_missing_titles_and_open_fences(self):
         for item in (
             {"section": "s1", "text": "Missing title[[S1]]."},

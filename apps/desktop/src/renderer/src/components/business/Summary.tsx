@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { apiFetch } from '../../api'
 import { useTranslation } from 'react-i18next'
 import { Markdown } from '../primitive/Markdown'
 import { CitationMarker } from '../primitive/Citation'
@@ -157,14 +158,45 @@ function Evidence({
   )
 }
 
+function PaperFigure({ url, label }: { url: string; label: string }) {
+  const [image, setImage] = useState('')
+  React.useEffect(() => {
+    const controller = new AbortController()
+    let objectUrl = ''
+    setImage('')
+    void apiFetch(url, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return
+        const blob = await response.blob()
+        if (!controller.signal.aborted) {
+          objectUrl = URL.createObjectURL(blob)
+          setImage(objectUrl)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      controller.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [url])
+  return image ? (
+    <figure>
+      <img src={image} alt={label} className="max-w-full" />
+      <figcaption>{label}</figcaption>
+    </figure>
+  ) : null
+}
+
 export function Summary({
   value,
   result,
   onSource,
+  figureBase,
   showSources = true,
 }: {
   value: ReadingSummary
   result?: ReadingAsset
+  figureBase?: { path: string; revision: string }
   onSource: (source: ReadingEvidence) => void
   showSources?: boolean
 }): React.JSX.Element {
@@ -203,6 +235,12 @@ export function Summary({
             />
           )
         })}
+        {item.figure && figureBase && (
+          <PaperFigure
+            label={item.figure.label}
+            url={`${figureBase.path}/${encodeURIComponent(item.figure.region_id)}/image?${new URLSearchParams({ revision: figureBase.revision, page: String(item.figure.page) })}`}
+          />
+        )}
         {item.origin === 'l1' && <p className="text-inherit">{t('summary.fromL1')}</p>}
         {showSources && item.source_warning && (
           <p className="text-inherit">{t('summary.sourceUnavailable')}</p>

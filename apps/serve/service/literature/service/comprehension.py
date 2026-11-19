@@ -81,6 +81,17 @@ class ReadingInput:
     input_limit: int
     images: tuple[SourceImage, ...] = ()
 
+    def figure_directory(self, budget: int) -> dict:
+        directory = {}
+        for key, figure in self.snapshot.get("figure_catalogue", {}).items():
+            entry = " ".join(filter(None, (figure["caption"], figure.get("mention"))))
+            size = len(json.dumps({key: entry}, ensure_ascii=False)) + 2
+            if size > budget:
+                continue
+            directory[key] = entry
+            budget -= size
+        return directory
+
 
 def prepare_reading(
     index: PdfIndex,
@@ -93,12 +104,16 @@ def prepare_reading(
     payload: bytes = b"",
     image_input: bool = False,
     include_images: bool = True,
+    indexed_materials: bool = False,
 ) -> ReadingInput:
     """Number the exact indexed fragments once; retain their original geometry."""
     preparation_started = time.monotonic()
     deadline = preparation_started + MAX_PREPARATION_SECONDS
     preparation_diagnostic = {}
-    index = with_table_text(index, payload, deadline=deadline, diagnostics=preparation_diagnostic)
+    if not indexed_materials:
+        index = with_table_text(
+            index, payload, deadline=deadline, diagnostics=preparation_diagnostic
+        )
     table_seconds = time.monotonic() - preparation_started
     assembly_started = time.monotonic()
     fragments = {
@@ -147,6 +162,7 @@ def prepare_reading(
             "source_revision": index.revision,
             "input_sha256": hashlib.sha256(content.encode()).hexdigest(),
             "fragments": fragments,
+            "figure_catalogue": index.reading_figures or {},
             "images": manifest,
             "image_policy": image_policy,
             "preparation_diagnostic": preparation_diagnostic,
