@@ -49,6 +49,8 @@
     "sourceWeb": "网页",
     "title": "任务概览",
     "panel": "任务概览面板",
+    "scrollUp": "向上滚动",
+    "scrollDown": "向下滚动",
     "artifacts": "产物",
     "outputs": "输出产物",
     "process": "过程产物",

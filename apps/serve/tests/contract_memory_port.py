@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from service.memory.persistence.artifacts import publish_document, read_published_document
 from service.perception.files import merge_section
 from service.perception.store import MemoryStore
 from service.perception.workspace import WorkspaceMemory
@@ -88,6 +89,23 @@ class PortContracts(unittest.IsolatedAsyncioTestCase):
             metadata=lambda *_: {"title": "Paper", "path": str(self.root / "paper.pdf")},
             resolve=lambda *_: "A",
         )
+
+    def test_project_store_and_conversation_publication_share_a_private_directory(self):
+        directory = self.projects["A"] / "memory"
+        directory.mkdir()
+        unrelated = directory / "user-notes.txt"
+        unrelated.write_text("Keep this document.")
+        self.service.for_project("A")
+        publish_document(
+            self.root / "conversation.sqlite3",
+            "u",
+            "project-v3:A",
+            1,
+            "Saved preference",
+            directory=directory,
+        )
+        self.assertEqual(read_published_document(directory / "MEMORY.md"), "Saved preference")
+        self.assertEqual(unrelated.read_text(), "Keep this document.")
 
     def memory(self, project="A", key="paper", text="关注强降水评价。", now=None):
         service = self.service.for_project(project)
