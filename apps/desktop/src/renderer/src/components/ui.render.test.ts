@@ -2362,7 +2362,7 @@ test('NavigationTabs keeps content tabs stable while search tabs resize', async 
   })
 })
 
-test('NavigationTabs preserves allocated widths while active labels use four pixels tighter padding', async () => {
+test('NavigationTabs reserves close-button width only for active tabs and keeps hover widths stable', async () => {
   await withFixture(async (page) => {
     for (const fixture of ['render-navigation-tabs', 'render-navigation-tabs-scroll']) {
       const navigation = page.getByTestId(fixture)
@@ -2375,8 +2375,12 @@ test('NavigationTabs preserves allocated widths while active labels use four pix
           })
         )
       await navigation.scrollIntoViewIfNeeded()
+      await page.mouse.move(0, 0)
       const before = await geometry()
-      await navigation.getByRole('tab').nth(1).click()
+      const tab = navigation.getByRole('tab').nth(2)
+      await expect(tab).toHaveAttribute('aria-selected', 'false')
+      await expect(tab.locator('[data-slot="ellipsis-text"]')).toHaveCSS('padding-right', '0px')
+      await tab.hover()
       const after = await geometry()
       after.forEach((position, index) => {
         assert.ok(
@@ -4742,24 +4746,26 @@ test('NavigationTabs sizes default tabs to their labels and progressively compre
     const initial = await widths()
     const alpha = tabs.getByRole('tab', { name: 'Alpha.md' })
     const beta = tabs.getByRole('tab', { name: 'Beta.md' })
-    await expect(alpha.getByRole('button')).toBeVisible()
+    await expect(alpha.getByRole('button')).toHaveCount(0)
+    await expect(beta.getByRole('button')).toHaveCount(0)
+    await beta.hover()
     await expect(beta.getByRole('button')).toBeVisible()
+    await alpha.hover()
+    await expect(alpha.getByRole('button')).toBeVisible()
+    await expect(beta.getByRole('button')).toHaveCount(0)
     assert.ok((await alpha.boundingBox())!.width < 200)
     assert.ok((await alpha.boundingBox())!.width > 60)
     assert.ok(
       (await tabs.getByRole('tab', { name: 'Gamma.md' }).boundingBox())!.width >
         (await alpha.boundingBox())!.width
     )
-    const textRight = await alpha.locator('[data-slot="ellipsis-text"]').evaluate((element) => {
-      const range = element.ownerDocument.createRange()
-      range.selectNodeContents(element)
-      return range.getBoundingClientRect().right
-    })
-    assert.ok(textRight < (await alpha.getByRole('button').boundingBox())!.x)
+    await expect(alpha.locator('[data-slot="ellipsis-text"]')).toHaveCSS('padding-right', '0px')
     await expect(tabs.locator('..').getByTestId('navigation-tabs-overflow')).toHaveCount(0)
     await alpha.click()
     await expect(alpha.getByRole('button')).toBeVisible()
-    assert.deepEqual(await widths(), initial)
+    const activated = await widths()
+    assert.ok(activated[1] > initial[1])
+    assert.equal(activated[2], initial[2])
     const label = await alpha.locator('[data-slot="ellipsis-text"]').boundingBox()
     const close = await alpha.getByRole('button').boundingBox()
     assert.ok(label!.x + label!.width > close!.x)
@@ -4778,7 +4784,7 @@ test('NavigationTabs sizes default tabs to their labels and progressively compre
     await expect(beta.getByRole('button')).toHaveCount(0)
     await expect(tabs.locator('..').getByTestId('navigation-tabs-overflow')).toHaveCount(0)
     await beta.hover()
-    await expect(beta.getByRole('button')).toHaveCount(0)
+    await expect(beta.getByRole('button')).toBeVisible()
     await beta.click()
     await expect(alpha.getByRole('button')).toHaveCount(0)
     await expect(beta.getByRole('button')).toBeVisible()
