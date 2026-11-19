@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BookOpenCheck, FolderArchive, NotebookPen, Plus, Timer } from 'lucide-react'
-import { Button, Card, EllipsisText, PageSection, Tag } from '../../components/ui'
+import { Card, EllipsisText, IconButton, PageSection, Tag, Tooltip } from '../../components/ui'
 import { scheduleCadence, scheduleLabels } from './labels'
 import type { Schedule } from './model'
 import {
@@ -16,7 +16,6 @@ export function Suggestions({
   onChoose: (draft: Schedule) => void
 }): React.JSX.Element {
   const { t } = useTranslation('schedules')
-  const { t: tUi } = useTranslation('ui')
   const section = useRef<HTMLElement>(null)
   const [wide, setWide] = useState(false)
   useEffect(() => {
@@ -62,23 +61,22 @@ export function Suggestions({
             }}
           >
             <div className="flex min-w-0 flex-col gap-[var(--vds-space-2)]">
-              <div className="flex h-[var(--vds-space-6)] items-center justify-between">
+              <div className="flex h-[var(--vds-control-height-md)] items-center justify-between">
                 <card.Icon
                   aria-hidden="true"
                   className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-icon-outline-default)] [stroke-width:var(--vds-schedule-recommendation-icon-stroke)]!"
                 />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  icon={
-                    <Plus aria-hidden="true" className="text-[var(--vds-icon-outline-default)]" />
-                  }
-                  aria-label={`${tUi('create')} · ${card.name}`}
-                  className="!gap-[calc(var(--vds-space-1)+var(--vds-space-half))] !px-[var(--vds-space-3)] !text-[length:var(--vds-font-body-lv1)] group-[:not(:hover):not(:focus-within)]:opacity-0"
-                  onClick={() => onChoose(card.draft)}
-                >
-                  {tUi('create')}
-                </Button>
+                <Tooltip content={t('createTooltip')} portalled side="top">
+                  <IconButton
+                    variant="outline"
+                    size="md"
+                    icon={<Plus aria-hidden="true" />}
+                    label={`${t('createTooltip')} · ${card.name}`}
+                    title={undefined}
+                    className="!text-[var(--vds-icon-outline-default)] group-[:not(:hover):not(:focus-within)]:opacity-0"
+                    onClick={() => onChoose(card.draft)}
+                  />
+                </Tooltip>
               </div>
               <strong className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
                 <EllipsisText tooltipPortalled>{card.name}</EllipsisText>

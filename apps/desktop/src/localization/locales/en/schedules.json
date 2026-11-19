@@ -107,6 +107,7 @@
   "manualCreate": "Create manually",
   "manualCreateDescription": "Enter the task details and set the schedule",
   "create": "New scheduled task",
+  "createTooltip": "Create scheduled task",
   "createTask": "Create task",
   "edit": "Edit task",
   "save": "Save",
