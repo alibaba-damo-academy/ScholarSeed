@@ -36,7 +36,7 @@ import {
   type MarkdownCitationReference,
 } from '../markdown/citations'
 import { relativeSessionFilePath } from '../markdown/links'
-import { sourceLeaf } from '../markdown/source'
+import { selectedRadicalSource, sourceLeaf } from '../markdown/source'
 import {
   prepareMarkdownSource,
   prepareMathSource,
@@ -874,6 +874,7 @@ export function MarkdownContent({
       rehypeScholarSeedDecorations({
         source,
         sourceMapped,
+        math: renderMath && sourceMapped,
         evidence,
         answers: answerAnnotations,
         citationUrls: citationUrlSet,
@@ -895,11 +896,32 @@ export function MarkdownContent({
       source,
       sourceMapped,
       renderSourceLink,
+      renderMath,
     ]
   )
   return (
     <MarkdownRenderContext.Provider value={renderOptions}>
-      <div className={`${MARKDOWN_CLASS_NAME} ${className ?? ''}`}>
+      <div
+        className={`${MARKDOWN_CLASS_NAME} ${className ?? ''}`}
+        onCopy={(event) => {
+          const selection = event.currentTarget.ownerDocument.getSelection()
+          if (
+            event.defaultPrevented ||
+            !selection ||
+            selection.isCollapsed ||
+            selection.rangeCount !== 1
+          )
+            return
+          const selected = selectedRadicalSource(
+            event.currentTarget,
+            selection.getRangeAt(0),
+            source
+          )
+          if (selected === null) return
+          event.clipboardData.setData('text/plain', selected)
+          event.preventDefault()
+        }}
+      >
         <SourceBoundary
           source={visibleMarkdownText(source)}
           message={t('markdown.renderFailed')}

@@ -78,6 +78,7 @@ export function Joining({
   icon,
   showChevron = true,
   iconOnly = false,
+  align = 'start',
 }: {
   ports: JoinPorts
   papers: LiteratureSearchPaper[]
@@ -90,6 +91,7 @@ export function Joining({
   icon?: React.ReactNode
   showChevron?: boolean
   iconOnly?: boolean
+  align?: 'start' | 'center' | 'end'
 }): React.JSX.Element {
   const projectId = ports.projectId
   const { t } = useTranslation('literature')
@@ -272,6 +274,7 @@ export function Joining({
           </DropdownMenuTrigger>
         )}
         <DropdownMenuContent
+          align={align}
           className={MENU_BOUNDS}
           onClick={(event) => event.stopPropagation()}
           onKeyDownCapture={(event) => {
