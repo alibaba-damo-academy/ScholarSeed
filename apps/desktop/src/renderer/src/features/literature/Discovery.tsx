@@ -16,6 +16,7 @@ import {
   Badge,
   Button,
   Card,
+  Divider,
   EmptyState,
   Page,
   ScrollArea,
@@ -655,12 +656,24 @@ export function Discovery(): React.JSX.Element {
                         {copy.summary}
                       </p>
                       <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
-                        <span>{item.metadata.venue}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{item.published.slice(0, 4)}</span>
+                        {item.metadata.venue && (
+                          <>
+                            <span>{item.metadata.venue}</span>
+                            <Divider
+                              aria-hidden="true"
+                              orientation="vertical"
+                              className="!m-0 !min-h-0 !h-[var(--vds-font-body-lv1)] !self-center"
+                            />
+                          </>
+                        )}
+                        <span>{item.published.replaceAll('-', '.')}</span>
                         {item.metadata.authors.length > 0 && (
                           <>
-                            <span aria-hidden="true">·</span>
+                            <Divider
+                              aria-hidden="true"
+                              orientation="vertical"
+                              className="!m-0 !min-h-0 !h-[var(--vds-font-body-lv1)] !self-center"
+                            />
                             <span className="min-w-0 truncate">
                               {item.metadata.authors.join(', ')}
                             </span>
