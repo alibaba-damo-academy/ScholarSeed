@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
   Button,
   EllipsisText,
+  IconButton,
   Switch,
   Tooltip,
 } from '../../components/ui'
@@ -185,26 +186,26 @@ export function ScheduleConversationTitle({
 }: {
   children?: React.ReactNode
 }): React.JSX.Element {
+  const { result } = useConversation()
+  return <>{result?.value.task?.name ?? children}</>
+}
+
+export function ScheduleConversationEdit(): React.JSX.Element | null {
   const { result, project, acceptTask } = useConversation()
   const { t } = useTranslation('schedules')
   const [editing, setEditing] = useState(false)
   const task = result?.value.task
-  if (!task || !project) return <>{children}</>
+  if (!task || !project) return null
   return (
     <>
-      <Button
-        variant="ghost"
-        className="group/schedule-title !min-w-0 !px-[var(--vds-space-2)] !font-[var(--vds-fw-medium)] [-webkit-app-region:no-drag]"
-        aria-label={t('editTaskTitle', { name: task.name })}
+      <IconButton
+        variant="ghostIcon"
+        size="md"
+        label={t('editTaskTitle', { name: task.name })}
+        icon={<Pencil />}
+        data-testid="schedule-toolbar-edit"
         onClick={() => setEditing(true)}
-      >
-        <span className="truncate">{task.name}</span>
-        <Pencil
-          aria-hidden="true"
-          data-testid="schedule-title-edit-icon"
-          className="size-[var(--vds-icon-7)] shrink-0 text-[var(--vds-icon-outline-default)] opacity-0 group-hover/schedule-title:opacity-[var(--vds-opacity-full)] group-focus-visible/schedule-title:opacity-[var(--vds-opacity-full)]"
-        />
-      </Button>
+      />
       {editing && (
         <Editor
           editing

@@ -8231,6 +8231,9 @@ declare module 'i18next' {
         "notExecuted": "尚无可查看的执行批次，可编辑计划或立即执行。",
         "resultsHint": "首次执行后，可在“定时任务 → 执行记录”查看进度和结果，也可从项目对话列表进入执行批次。",
         "failureReasons": {
+            "offline": "应用未运行期间错过计划时间，本次未补执行。",
+            "unknown": "执行失败：{{reason}}",
+            "unavailable": "执行失败，暂无详细原因。",
             "missed": "已错过计划执行时间，本次未补跑。",
             "interrupted": "本次执行已停止，已有内容保留。",
             "session": "无法创建执行会话，请检查服务状态后重试。",
