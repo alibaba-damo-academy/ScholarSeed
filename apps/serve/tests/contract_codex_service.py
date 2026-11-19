@@ -3123,6 +3123,20 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(current.profile, service_tool_profile(SESSION_SERVICE_TOOLS))
         self.assertEqual(self.live.runtime_binding, current)
 
+    async def test_memory_context_uses_shared_tools_when_replacing_a_runtime_profile(self) -> None:
+        await self._legacy_service_tool_binding()
+        runtime, provider = self.runtime_service()
+        overview = "Remembered research context for this conversation."
+        runtime.bind_memory(lambda _: overview, lambda _: ("global", 1), lambda _: ("global", 1))
+        await runtime.ensure_active(self.live)
+        request = provider.opened[0]
+        self.assertIn(overview, request.developer_instructions)
+        self.assertEqual(request.service_tools, SESSION_SERVICE_TOOLS)
+        names = {tool.name for tool in request.service_tools}
+        self.assertIn("scholarseed_bridge", names)
+        self.assertFalse(names & {"remember_memory", "search_memory", "read_memory", "read_source"})
+        self.assertFalse(runtime.memory_changed(self.live))
+
     async def test_legacy_profile_replacement_cannot_reuse_previous_native_identity(self) -> None:
         legacy = await self._legacy_service_tool_binding()
 
@@ -3324,6 +3338,8 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
             return session
 
         runtime, provider = self.runtime_service(factory)
+        overview = "Project memory remains available when the product plan is enabled."
+        runtime.bind_memory(lambda _: overview, lambda _: ("global", 1), lambda _: ("global", 1))
         await runtime.ensure_active(self.live)
         previous = self.live.runtime_session
         previous_thread = self.live.vendor_thread_id
@@ -3340,6 +3356,8 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.assertIsNot(self.live.runtime_session, previous)
         self.assertNotEqual(self.live.vendor_thread_id, previous_thread)
         self.assertIn("update_plan", {tool.name for tool in provider.opened[-1].service_tools})
+        self.assertIn(overview, provider.opened[-1].developer_instructions)
+        self.assertFalse(runtime.memory_changed(self.live))
         self.assertTrue(self.live.plans.enabled())
 
     async def test_turn_refresh_replaces_dormant_runtime_without_retained_turn(self) -> None:

@@ -46,6 +46,7 @@ const NOTE_CARD_TRAILING_CLASS = 'mt-[var(--vds-space-2)] mr-[var(--vds-space-2)
 
 interface LiteratureNotesProps {
   itemId: string
+  projectId?: string
   notes: LiteratureNote[]
   onReload: () => Promise<void>
   reader?: DocumentPanelPresentation
@@ -60,11 +61,17 @@ interface LiteratureNotesProps {
 }
 
 export function LiteratureNotes(props: LiteratureNotesProps): React.JSX.Element {
-  return <LiteratureNotesContent key={props.itemId} {...props} />
+  return (
+    <LiteratureNotesContent
+      key={JSON.stringify([props.itemId, props.projectId ?? ''])}
+      {...props}
+    />
+  )
 }
 
 function LiteratureNotesContent({
   itemId,
+  projectId = '',
   notes,
   onReload,
   startNew = 0,
@@ -105,6 +112,7 @@ function LiteratureNotesContent({
     removingId,
   } = useNoteAutoSave({
     itemId,
+    projectId,
     notes,
   })
   const closeRef = useRef(close)

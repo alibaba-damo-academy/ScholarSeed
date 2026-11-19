@@ -384,6 +384,29 @@ class AssistantContextContract(unittest.TestCase):
         assert failed.failure is not None
         self.assertEqual(failed.failure.issues[0].label_fallback, ContextLabelFallback.NEW_SESSION)
 
+    def test_memory_summary_is_frozen_without_fake_user_attachment(self) -> None:
+        text = ["Compare 4-bit and 8-bit"]
+        service = AssistantService(self.store, memory_summary=lambda *_args: text[0])
+        first = service.freeze(
+            session_id=SESSION_A,
+            client_turn_id="memory-turn",
+            expected_revision=0,
+            question="Continue comparison",
+        )
+        self.assertIsNone(first.failure)
+        assert first.context is not None
+        self.assertIn("Compare 4-bit and 8-bit", first.context.model_context)
+        self.assertFalse(first.context.surface_refs)
+        text[0] = "Changed after submission"
+        replay = service.freeze(
+            session_id=SESSION_A,
+            client_turn_id="memory-turn",
+            expected_revision=0,
+            question="Continue comparison",
+        )
+        assert replay.context is not None
+        self.assertEqual(replay.context.model_context, first.context.model_context)
+
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory(prefix="assistant-context-")
         self.database = Path(self.temporary.name) / "sessions.sqlite3"
