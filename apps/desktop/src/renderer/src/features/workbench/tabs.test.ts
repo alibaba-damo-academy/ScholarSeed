@@ -37,10 +37,15 @@ import {
 
 test('discovery owns its search tabs and returns to its feed when closing', () => {
   const feed = FIXED_TAB_BY_VIEW.discovery
-  const search: WorkbenchTab = {
-    ...literatureSearchTab('query', 'reasoning'),
-    navigationView: 'discovery',
-  }
+  const tabs = openLiteratureSearchTabs(
+    [],
+    [{ id: 'query', query: 'reasoning', origin: 'discovery' }]
+  )
+  assert.deepEqual(
+    tabs.map((tab) => tab.id),
+    [feed.id, 'literature-search:query']
+  )
+  const search = tabs[1]
   assert.equal(workbenchTabVisible(feed, 'discovery'), true)
   assert.equal(workbenchTabVisible(feed, 'literature'), false)
   assert.equal(workbenchTabVisible(search, 'discovery'), true)
