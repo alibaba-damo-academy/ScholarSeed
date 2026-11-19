@@ -343,6 +343,48 @@ class ConsolidationStore:
             ).fetchone()
             return json.loads(row[0]) if row is not None else None
 
+    def session_changes(self, owner: str, namespace: str, session_id: str) -> list[dict]:
+        """Read immutable, committed text changes, never the current document projection."""
+        string(session_id, "session_required")
+        with reader(self.path) as db:
+            db.execute("BEGIN")
+            rows = db.execute(
+                "SELECT c.* FROM memory_consolidations c JOIN memory_batches b "
+                "ON b.id=c.batch_id AND b.owner=c.owner AND b.namespace=c.namespace "
+                "WHERE c.owner=? AND c.namespace=? AND b.snapshot_id=? AND b.status=? "
+                "ORDER BY c.revision",
+                (owner, namespace, "session_" + session_id, COMMITTED),
+            ).fetchall()
+            result = []
+            for row in rows:
+                if _cleared(db, owner, namespace, row["revision"]):
+                    continue
+                before = {
+                    item["id"]: item
+                    for item in _snapshot(db, owner, namespace, row["revision"] - 1)
+                }
+                changes = json.loads(row["changes"])
+                changed = set(changes["added_ids"] + changes["updated_ids"])
+                for item in _items(json.loads(row["items"])):
+                    if item["id"] not in changed:
+                        continue
+                    previous = before.get(item["id"])
+                    # Additional evidence alone is not a user-visible text modification.
+                    if previous is not None and previous["memory"] == item["memory"]:
+                        continue
+                    result.append(
+                        {
+                            "id": row["batch_id"] + ":" + item["id"],
+                            "dimension": item["dimension"],
+                            "content": item["memory"],
+                            "previous": previous["memory"] if previous is not None else None,
+                            "change": "updated" if previous is not None else "added",
+                            "revision": row["revision"],
+                            "created_at": row["created_at"],
+                        }
+                    )
+            return result
+
     def raw_evidence(
         self,
         owner: str,

@@ -379,6 +379,23 @@ class SessionIntegrationContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["error"], "memory_model_unconfigured")
 
+    async def test_session_change_query_checks_session_and_project_access(self):
+        path = "/api/serve/memory/sessions/s1/changes"
+        result = await self.client.get(path)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(
+            [group["scope"] for group in result.json()["groups"]], ["global", "project"]
+        )
+        with patch.object(
+            self.sessions, "require_access", side_effect=PermissionError("forbidden")
+        ):
+            self.assertEqual((await self.client.get(path)).status_code, 403)
+        self.sessions.projects["s1"] = "unauthorized"
+        self.assertEqual((await self.client.get(path)).status_code, 403)
+        self.sessions.projects["s1"] = None
+        result = await self.client.get(path)
+        self.assertEqual([group["scope"] for group in result.json()["groups"]], ["global"])
+
     async def test_project_overview_requires_authorization(self):
         response = await self.client.get("/api/serve/memory/projects/unknown/overview")
         self.assertEqual(response.status_code, 403)
