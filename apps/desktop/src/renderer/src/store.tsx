@@ -6354,20 +6354,16 @@ export function StoreProvider({
       openLiteratureSearch: (task) =>
         setState(
           (current) => {
-            const tab = literatureSearchTab(task.id, task.query, current.homeSelectedProjectId)
-            const view = current.mainView === 'discovery' ? 'discovery' : 'literature'
-            const tabs = openLiteratureSearchTabs(current.tabs, [
-              { ...task, projectId: current.homeSelectedProjectId },
-            ]).map((entry) =>
-              entry.id === tab.id
-                ? { ...entry, navigationView: view as 'discovery' | 'literature' }
-                : entry
-            )
+            const view = task.origin === 'discovery' ? 'discovery' : 'literature'
+            const projectId = view === 'discovery' ? null : current.homeSelectedProjectId
+            const tab = literatureSearchTab(task.id, task.query, projectId, task.origin)
+            const tabs = openLiteratureSearchTabs(current.tabs, [{ ...task, projectId }])
             return {
               ...current,
               homeProjectLocked: false,
               workbenchReturnProjectId: null,
               mainView: view,
+              homeSelectedProjectId: projectId,
               tabs,
               activeTab: tab.id,
               // A fullscreen (cover) assistant hides the main column that shows this tab.

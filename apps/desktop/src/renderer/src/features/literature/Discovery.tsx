@@ -124,7 +124,7 @@ export function Discovery(): React.JSX.Element {
     searchPending.current = true
     setSearching(true)
     try {
-      act.openLiteratureSearch(await createLiteratureSearch(query.trim()))
+      act.openLiteratureSearch(await createLiteratureSearch(query.trim(), 'discovery'))
     } catch {
       toast({ title: t('panel.error.searchFailed'), tone: 'error' })
     } finally {

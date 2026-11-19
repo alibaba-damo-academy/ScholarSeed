@@ -65,6 +65,7 @@ import {
 import { scheduleCadence, scheduleLabels } from './labels'
 import {
   REFRESH_INTERVAL,
+  SCHEDULE_CHANGED,
   newSchedule,
   type Schedule,
   type ScheduledTask,
@@ -168,7 +169,11 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
       ...(zone ? { timeZone: zone } : {}),
     }).format(timestamp * 1000)
   const cadence = (task: Schedule): string => scheduleCadence(task, t)
-  const mutate = async (id: string, operation: () => Promise<unknown>): Promise<boolean> => {
+  const mutate = async (
+    id: string,
+    operation: () => Promise<unknown>,
+    refreshAfter = true
+  ): Promise<boolean> => {
     if (pending.current) return false
     pending.current = true
     setBusy(id)
@@ -176,7 +181,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
     generation.current++
     try {
       await operation()
-      await refresh()
+      if (refreshAfter) await refresh()
       return true
     } catch {
       if (mounted.current) setError(true)
@@ -310,15 +315,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                 : undefined
           }
         >
-          <Suggestions
-            project={project}
-            excludedSessions={
-              new Set(
-                snapshot?.runs.flatMap((run) => (run.session_id ? [run.session_id] : [])) ?? []
-              )
-            }
-            onChoose={create}
-          />
+          <Suggestions onChoose={create} />
           <div className="mt-[var(--vds-space-4)] flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
             <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
               <TabsList aria-label={t('sections')}>
@@ -470,8 +467,33 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                                   busy !== null || (task.frequency === 'once' && task.next_at === 0)
                                 }
                                 onCheckedChange={(enabled) =>
-                                  void mutate(task.id, () =>
-                                    saveSchedule(projectId, task.id, task, task.revision, enabled)
+                                  void mutate(
+                                    task.id,
+                                    async () => {
+                                      const saved = await saveSchedule(
+                                        projectId,
+                                        task.id,
+                                        task,
+                                        task.revision,
+                                        enabled
+                                      )
+                                      if (mounted.current)
+                                        setSnapshot((current) =>
+                                          current
+                                            ? {
+                                                ...current,
+                                                tasks: current.tasks.map((entry) =>
+                                                  entry.id === saved.id &&
+                                                  entry.revision <= saved.revision
+                                                    ? saved
+                                                    : entry
+                                                ),
+                                              }
+                                            : current
+                                        )
+                                      window.dispatchEvent(new Event(SCHEDULE_CHANGED))
+                                    },
+                                    false
                                   )
                                 }
                               />

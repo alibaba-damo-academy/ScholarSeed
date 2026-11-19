@@ -2012,7 +2012,9 @@ class _DarwinSecurity:
         finally:
             self.lib.acl_free(acl)
 
-    def persistent_identity_at(self, parent: int, name: str, expected: str | None) -> str:
+    def named_file_identity(
+        self, parent: int, name: str, expected: str | None, *, persistent: bool
+    ) -> str:
         # A raw close on the SQLite inode would release this process's POSIX locks.
         volume = _DarwinMount()
         self._check(self.mount(parent, ctypes.byref(volume)))
@@ -2077,7 +2079,7 @@ class _DarwinSecurity:
             name, os.R_OK | os.W_OK, dir_fd=parent, effective_ids=True, follow_symlinks=False
         ):
             raise LeaseError("ERR_LEASE_NATIVE", errno.EACCES)
-        return self.persistent_identity(parent, info)
+        return self.persistent_identity(parent, info) if persistent else _lease_identity(info)
 
 
 @dataclass(eq=False)
@@ -2724,9 +2726,10 @@ class DarwinDirectoryNative(_PosixDirectoryNative):
     def file_identity_at(self, pin: object, name: str) -> str:
         with self._operation():
             parent = self._pin(pin)
-            descriptor = self._file(parent, name, os.O_RDWR)
-            with self._temporary([descriptor]):
-                return _lease_identity(self._regular(descriptor))
+            self._name(name)
+            return self._darwin_security.named_file_identity(
+                parent.leaf, name, None, persistent=False
+            )
 
     def persistent_file_identity_at(
         self, pin: object, name: str, expected: str | None = None
@@ -2734,7 +2737,9 @@ class DarwinDirectoryNative(_PosixDirectoryNative):
         with self._operation():
             parent = self._pin(pin)
             self._name(name)
-            return self._darwin_security.persistent_identity_at(parent.leaf, name, expected)
+            return self._darwin_security.named_file_identity(
+                parent.leaf, name, expected, persistent=True
+            )
 
     def publish_registry_binding(self, pin: object, name: str, data: bytes) -> None:
         """Publish under the registry write transaction shared with Desktop."""

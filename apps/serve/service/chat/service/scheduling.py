@@ -1,4 +1,5 @@
 import asyncio
+from hashlib import sha256
 from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import uuid4
@@ -7,8 +8,11 @@ from service.chat.constants import PRODUCT_TURN_OUTCOME_COMPLETED, PRODUCT_TURN_
 from service.chat.persistence.catalog import SessionPrincipal
 from service.chat.service.sessions import SessionService
 from service.chat.service.turns import HTTP_ACCEPTED, HTTP_OK, TurnService
+from service.identity.utils import owner_id_for
 from service.platform.context import ContextRef
 from service.scheduling.model import (
+    CreatedSchedule,
+    CreateSchedule,
     ExecutionContext,
     RunFailure,
     RunState,
@@ -20,6 +24,42 @@ from service.scheduling.store import ScheduleConflict, ScheduleStore
 
 if TYPE_CHECKING:
     from service.assistant.service.context import AssistantService
+
+
+class ScheduledCreation:
+    def __init__(self, store: ScheduleStore, sessions: SessionService, ownership_axis: str) -> None:
+        self.store = store
+        self.sessions = sessions
+        self.ownership_axis = ownership_axis
+
+    def create(self, session_id: str, project_id: str, request: CreateSchedule) -> CreatedSchedule:
+        live = self.sessions.bridge_caller(session_id)
+        if live is None or not project_id or live.project_id != project_id:
+            raise ValueError("schedule_project_unavailable")
+        project = self.store.content.project(project_id)
+        if project is None or not project.available or project.archived_at is not None:
+            raise ValueError("schedule_project_unavailable")
+        record = live.catalog.get(session_id)
+        if record is None:
+            raise ValueError("schedule_session_unavailable")
+        identity = sha256(f"{session_id}\0{request.request_id}".encode()).hexdigest()
+        schedule = request.schedule.model_copy(
+            update={
+                "execution": ScheduleExecution(
+                    model_key=live.model_id, reasoning_effort=live.reasoning_effort
+                )
+            }
+        )
+        saved = self.store.save(
+            project_id,
+            identity,
+            owner_id_for(live.user_id, self.ownership_axis),
+            live.user_id,
+            schedule,
+            None,
+            True,
+        )
+        return CreatedSchedule(task_id=saved["id"])
 
 
 class ScheduledConversations:
