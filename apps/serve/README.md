@@ -80,6 +80,20 @@ Settings and conversation previews show current files, independently of session 
 Structured entry headings preserve per-entry edits and deletions; free-form Markdown
 is retained as user-authored content. Automatic independent additions can still append.
 
+At each local half-hour boundary (`:00` and `:30`), Serve scans registered memory
+sessions and submits their unprocessed completed turns, even below five turns.
+This is a global schedule, not a per-session inactivity timer. Running, queued,
+confirmation-blocked, recovering, read-only and unauthorized sessions are skipped.
+The five-turn and explicit-remember triggers remain enabled. All triggers deduplicate
+completed, queued and running work per memory scope; enabling project memory does
+not repeat already processed global turns. The durable scan checkpoint catches up
+once on startup and avoids rescanning the same window after restart. Half-hour scans
+update libraries without releasing session pins and do not wait for model completion.
+Sessions deferred because authentication is unavailable are persisted separately from
+the scan window. Once authentication is restored, the next scheduler check retries
+only those sessions, including after another restart within the same window. Busy,
+read-only and disabled sessions still follow the normal scan admission rules.
+
 At local 02:00, Serve flushes completed conversations below the five-turn threshold,
 consolidates each enabled library through the session's selected model and existing
 usage-accounting path, then releases idle session pins. Active tasks keep their old
