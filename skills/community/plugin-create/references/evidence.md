@@ -16,6 +16,12 @@ For each decisive claim, keep one fact record: stable ID, source version and loc
 
 Check version, experimental setting, comparison direction, denominator and unit before comparing. Preserve qualifications: recommended is not required, slower is not impossible, and unreported is not absent. Show calculations for derived values and state which observation would falsify which claim. Do not attribute a successor's result to the original, infer a threshold from a nearby number, or label different settings as a contradiction. Keep conflicting sources side by side with their citations. When a revision explicitly restates an earlier value, retain it with that source and mark original verification as pending.
 
+### Check aggregation eligibility
+
+Before calculating a total, count, rate or pooled estimate, define the measure, scope and unit of analysis. Check which units each input represents and whether the inputs duplicate, contain or overlap one another. Apply this eligibility check in the generated workflow before calculation. A record can match its source and still be ineligible for an aggregate.
+
+When units overlap, apply a method supported by the measure and evidence, such as deduplicating at the analysis unit, selecting one level of a hierarchy, or accounting for dependence where justified. If the overlap cannot be resolved, preserve the separate results and their sources and explain why the aggregate is unavailable. Use the same checked results in all displays and exports.
+
 ## Use the latest decision to produce one result
 
 Do not offer excluded topics or let withdrawn dimensions drive rejection or recommendation. If recommendation is disallowed, report comparisons and gaps without choosing a route. For a revision limited to one item, replace it by stable ID and preserve all other items and their order. A revision submission is not final confirmation; when final confirmation is required, cancellation or its absence must not produce a final artifact.

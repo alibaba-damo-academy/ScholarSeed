@@ -12,6 +12,8 @@ Start with what the user needs to see, compare and do. Show the result or decisi
 
 Use the host's theme and typography. Keep the first view readable at narrow widths; do not add another shell, vertical scrollbar or a redundant heading. For actual interactions, keep focus and edits on failure, distinguish saving from submitting, and show artifacts only after successful creation. Keep the submitted result and evidence readable after confirmation.
 
+Use realistically long labels when checking dense layouts at the available widths. Preserve the words that distinguish entries, along with key values and units. Let labels wrap or move supporting text into details when space is limited. When labels, values and graphics are shown in separate columns, align them to the same row boundaries as content wraps. If labels are shortened, keep the distinguishing text visible and provide the full name in the corresponding detail.
+
 Use the same checked records for conversation, workbench, copy and exported results. Preserve stable IDs and source locators. See [testing](testing.md) for observable checks.
 
 For a fixed display component, design labels and hierarchy once in `layout.openui`. Bind changing values from the schema; keep source citations and business decisions in the workflow, not in layout expressions. Check a second realistic data set before treating the layout as reusable.
