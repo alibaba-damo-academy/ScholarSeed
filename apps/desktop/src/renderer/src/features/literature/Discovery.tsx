@@ -733,7 +733,7 @@ export function Discovery(): React.JSX.Element {
                                 }
                               </p>
                             )}
-                            <div className="flex flex-col gap-[var(--vds-space-half)] pr-[calc(var(--vds-space-8)*2+var(--vds-space-1))] text-[var(--vds-brand-text-primary)] group-has-[figure]/discovery-card:pr-0">
+                            <div className="flex flex-col gap-[var(--vds-space-half)] text-[var(--vds-brand-text-primary)] group-hover/discovery-card:pr-[calc(var(--vds-space-8)*2+var(--vds-space-1))] group-has-[:focus-visible]/discovery-card:pr-[calc(var(--vds-space-8)*2+var(--vds-space-1))] group-has-[[aria-expanded=true]]/discovery-card:pr-[calc(var(--vds-space-8)*2+var(--vds-space-1))] group-has-[figure]/discovery-card:!pr-0">
                               <h2 className="m-0 !text-[var(--vds-brand-text-primary)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)]">
                                 <EllipsisText
                                   tooltipPortalled
