@@ -648,7 +648,11 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         prompt_root = Path(__file__).parents[1] / "service" / "memory" / "prompts"
         for prompt in ("singlepassuser.txt", "dimensions.txt"):
             content = (prompt_root / prompt).read_text()
-            for dimension, heading in MEMORY_DIMENSION_HEADINGS.items():
+            prompt_headings = {
+                **MEMORY_DIMENSION_HEADINGS,
+                "collaboration_process": "Collaboration with the AI Assistant",
+            }
+            for dimension, heading in prompt_headings.items():
                 self.assertIn(f"{dimension} — {heading}", content)
         for dimension in MEMORY_DIMENSIONS:
             self.assertEqual(MemorySearch(query="", dimensions=[dimension]).dimensions, [dimension])

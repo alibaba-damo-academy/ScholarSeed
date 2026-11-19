@@ -1,6 +1,6 @@
 ---
 name: scholarseed-product-operations
-version: "2026.11.19+3"
+version: "2026.11.19+4"
 description: >-
   Use ScholarSeed product operations, conversation components, local code execution
   and project edits. Covers resources/PDFs, retrieval, history, delivery/imports,
@@ -9,7 +9,7 @@ description: >-
   operate the workbench, or for choosing displayed rows even if no card was requested.
   Skip for self-contained text answers unrelated to product usage.
 metadata:
-  version: "2026.11.19+3"
+  version: "2026.11.19+4"
 ---
 
 # ScholarSeed Product Operations
