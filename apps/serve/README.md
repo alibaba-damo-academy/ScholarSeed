@@ -435,13 +435,19 @@ Historical unassigned sessions continue to use Home/service/sessions/session-ID;
 Bridge CLI additionally needs to cross the ancestors of `Home/bridge-contexts`.
 The composition root declares this store separately; Windows resource preparation
 resolves the actual sandbox-group SID, checks any installation principal binding,
-and adds only non-inheritable `FILE_TRAVERSE | SYNCHRONIZE` where needed on the
+and adds only non-inheritable `FILE_TRAVERSE` where needed on the
 existing chain, including the account directory when it is an ancestor. The
 volume root is excluded. Existing Everyone grants satisfying this exact access
 need no mutation. Reparse paths and applicable denials remain failures; the full
 chain is pinned and checked before any grant, and ACL updates preserve unrelated
 entries, owner and control bits. A missing store is not created by preparation
 and is rechecked on later Thread admission.
+
+Search-only ancestor handles omit synchronous I/O options and `SYNCHRONIZE`:
+the store's native read-denial ACL includes synchronization rights, even though
+it allows traversal. These handles only anchor relative opens and perform no
+data I/O. Ordinary readable directories and context files retain their existing
+synchronous opens. No denial is removed or bypassed during grant preparation.
 
 This shared traversal grant does not list the store, read its files, or authorize
 individual context directories. The native per-execution filesystem profile must

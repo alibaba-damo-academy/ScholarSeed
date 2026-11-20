@@ -119,12 +119,12 @@ class StorageContract(unittest.TestCase):
             ):
                 actual = ctypes.cast(attributes, ctypes.POINTER(windows.ObjectAttributes)).contents
                 self.assertEqual(actual.root, DEVICE)
-                self.assertEqual(access, windows.TRAVERSE | windows.SYNCHRONIZE)
+                self.assertEqual(access, windows.TRAVERSE)
                 self.assertEqual(disposition, windows.OPEN)
                 self.assertEqual(
                     actual.attributes, windows.OBJECT_CASE_INSENSITIVE | windows.OBJECT_DONT_REPARSE
                 )
-                self.assertEqual(options, windows.DIRECTORY | windows.SYNCHRONOUS)
+                self.assertEqual(options, windows.DIRECTORY)
                 self.assertEqual(share, windows.SHARE_READ | windows.SHARE_WRITE)
                 ctypes.cast(handle, ctypes.POINTER(wintypes.HANDLE))[0] = INODE
                 return 0
@@ -159,6 +159,7 @@ class StorageContract(unittest.TestCase):
                 {"disposition": windows.CREATE},
                 {"inherit_acl": True},
                 {"access": windows.READ},
+                {"access": windows.TRAVERSE | windows.SYNCHRONIZE},
             ):
                 with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                     windows.open_relative(DEVICE, "ancestor", **{**valid, **invalid})

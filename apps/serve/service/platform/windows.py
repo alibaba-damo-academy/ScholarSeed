@@ -26,7 +26,7 @@ WRITE_OWNER = 0x00080000
 PROTECTED_DACL_INFORMATION = 0x80000000
 SECURITY_ACCESS = READ_ATTRIBUTES | READ_CONTROL | WRITE_DAC | WRITE_OWNER
 SYNCHRONIZE = 0x00100000
-DIRECTORY_SEARCH_ACCESS = TRAVERSE | SYNCHRONIZE
+DIRECTORY_SEARCH_ACCESS = TRAVERSE
 SHARE_READ = 1
 SHARE_WRITE = 2
 OPEN = 1
@@ -844,7 +844,8 @@ def open_relative(
     descriptor. Inherited directory creation adds host access without excluding
     parent grants. Explicit protection and sandbox admission retain their checks.
 
-    Search-only ancestor pins request no listing or attribute access. NtCreateFile
+    Search-only ancestor pins request no listing, attribute or synchronization
+    access and perform no I/O through the handle. NtCreateFile
     must enforce directory type and reject reparses during name resolution; these
     handles cannot run the attribute queries used by ordinary readable entries.
     """
@@ -902,8 +903,7 @@ def open_relative(
             0,
             share,
             disposition,
-            SYNCHRONOUS
-            | (0 if search_only else OPEN_REPARSE)
+            (0 if search_only else SYNCHRONOUS | OPEN_REPARSE)
             | (0 if directory is None else DIRECTORY if directory else NON_DIRECTORY),
             None,
             0,
