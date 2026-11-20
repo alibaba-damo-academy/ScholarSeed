@@ -58,6 +58,62 @@ TEST_BRIDGE_READ_DENY = 0x00120089
 
 
 class ToolResourceContracts(unittest.TestCase):
+    def test_shared_context_admission_rejects_foreign_owners_and_writers(self) -> None:
+        valid = access.AccessSnapshot(
+            OWNER,
+            TEST_DACL_PROTECTED,
+            (
+                (windows.ALLOW_ACE, 0, OWNER, access.FILE_ALL_ACCESS),
+                (windows.ALLOW_ACE, 0, PRINCIPAL, access.FILE_GENERIC_READ),
+            ),
+        )
+        with (
+            patch.object(access.windows, "current_sid", return_value=OWNER),
+            patch.object(access.windows, "current_groups", return_value=frozenset()),
+            patch.object(access, "security_snapshot") as snapshot,
+        ):
+            snapshot.return_value.__enter__.return_value = (valid, None)
+            access._validate_context_owner(1)
+            for invalid in (
+                replace(valid, owner=PRINCIPAL),
+                replace(
+                    valid,
+                    entries=(
+                        *valid.entries,
+                        (windows.ALLOW_ACE, 0, PRINCIPAL, access.FILE_GENERIC_WRITE),
+                    ),
+                ),
+            ):
+                snapshot.return_value.__enter__.return_value = (invalid, None)
+                with self.assertRaises(PermissionError):
+                    access._validate_context_owner(1)
+
+    def test_context_leaf_denial_prevents_all_ancestor_grants(self) -> None:
+        root = PureWindowsPath(r"C:\ProgramData\ScholarSeed-Bridge-fixture\profile\bridge-contexts")
+        denied = access.AccessSnapshot(
+            OWNER, 0, ((access.DENY_ACE, 0, PRINCIPAL, access.FILE_GENERIC_READ),)
+        )
+        clear = replace(denied, entries=())
+        leaf = root / "scope" / "context.json"
+        with (
+            patch.object(access, "open_directory") as opened,
+            patch.object(access, "resource_mutex"),
+            patch.object(access.windows, "sid_text", return_value=PRINCIPAL),
+            patch.object(access, "_context_tree", return_value=[(leaf, access.FILE_GENERIC_READ)]),
+            patch.object(
+                access,
+                "security_snapshot",
+                side_effect=lambda handle: MagicMock(
+                    __enter__=lambda _: (denied if handle == leaf else clear, None)
+                ),
+            ),
+            patch.object(access, "grant_access") as grant,
+        ):
+            opened.return_value.native_handles = [root]
+            with self.assertRaises(PermissionError):
+                access._prepare_bridge_access(root, object())
+            grant.assert_not_called()
+
     def test_bridge_read_deny_keeps_content_private_without_blocking_traversal(self) -> None:
         # Captured store policy: generic read denial includes SYNCHRONIZE but
         # does not deny FILE_TRAVERSE. Keep every original deny bit unchanged.
@@ -91,12 +147,11 @@ class ToolResourceContracts(unittest.TestCase):
         with self.assertRaises(PermissionError):
             access.needs_access(denied, PRINCIPAL, required)
 
-    def test_bridge_ancestors_are_pinned_before_bounded_non_content_grants(self) -> None:
-        root = PureWindowsPath(r"C:\Users\Administrator\.scholarseed\bridge-contexts")
+    def test_bridge_preflights_ancestors_and_contexts_before_read_grants(self) -> None:
+        root = PureWindowsPath(r"C:\ProgramData\ScholarSeed-Bridge-fixture\profile\bridge-contexts")
         expected = (
-            PureWindowsPath("C:/Users"),
-            PureWindowsPath("C:/Users/Administrator"),
-            PureWindowsPath("C:/Users/Administrator/.scholarseed"),
+            PureWindowsPath("C:/ProgramData/ScholarSeed-Bridge-fixture"),
+            PureWindowsPath("C:/ProgramData/ScholarSeed-Bridge-fixture/profile"),
             root,
         )
         events = []
@@ -110,9 +165,7 @@ class ToolResourceContracts(unittest.TestCase):
             return directory
 
         def snapshot(handle):
-            entries = (
-                ((access.DENY_ACE, 0, PRINCIPAL, TEST_BRIDGE_READ_DENY),) if handle == root else ()
-            )
+            entries = ()
             return MagicMock(__enter__=lambda _: (access.AccessSnapshot(OWNER, 0, entries), None))
 
         with (
@@ -120,6 +173,14 @@ class ToolResourceContracts(unittest.TestCase):
             patch.object(access, "local_group_sid", return_value=object()),
             patch.object(access.windows, "sid_text", return_value=PRINCIPAL),
             patch.object(access, "resource_mutex"),
+            patch.object(
+                access,
+                "_context_tree",
+                return_value=[
+                    (root, access.READ_EXECUTE),
+                    (root / "scope" / "context.json", access.FILE_GENERIC_READ),
+                ],
+            ),
             patch.object(access, "security_snapshot", side_effect=snapshot),
             patch.object(
                 access,
@@ -133,7 +194,12 @@ class ToolResourceContracts(unittest.TestCase):
         grants = [event for event in events if event[0] == "grant"]
         self.assertEqual(pins, [root, *expected])
         self.assertEqual(
-            grants, [("grant", path, windows.DIRECTORY_SEARCH_ACCESS) for path in expected]
+            grants,
+            [("grant", path, windows.DIRECTORY_SEARCH_ACCESS) for path in expected]
+            + [
+                ("grant", root, access.READ_EXECUTE),
+                ("grant", root / "scope" / "context.json", access.FILE_GENERIC_READ),
+            ],
         )
         self.assertLess(
             max(i for i, event in enumerate(events) if event[0] == "pin"),
@@ -195,7 +261,7 @@ class ToolResourceContracts(unittest.TestCase):
             grant.assert_not_called()
 
     def test_bridge_denied_ancestor_prevents_all_grants(self) -> None:
-        root = PureWindowsPath("C:/owner/store")
+        root = PureWindowsPath("C:/ProgramData/namespace/profile/bridge-contexts")
         snapshot = access.AccessSnapshot(
             OWNER, 0, ((access.DENY_ACE, 0, PRINCIPAL, windows.DIRECTORY_SEARCH_ACCESS),)
         )
@@ -1083,6 +1149,46 @@ class NativeCompilerCache(unittest.TestCase):
 
 @unittest.skipUnless(os.name == "nt", "requires native Windows and initialized Codex sandbox group")
 class NativeToolAccess(unittest.TestCase):
+    def test_native_shared_contexts_are_read_only_and_preparation_is_idempotent(self) -> None:
+        sid = access.local_group_sid("CodexSandboxUsers")
+        principal = windows.sid_text(sid)
+        with tempfile.TemporaryDirectory() as temporary:
+            store = Path(temporary) / "namespace" / "profile" / "bridge-contexts"
+            for scope in ("own", "peer"):
+                with access.open_shared_context_directory(store, scope) as directory:
+                    with os.fdopen(
+                        directory.open_private(
+                            "context.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                        ),
+                        "wb",
+                    ) as stream:
+                        stream.write(b'{"fixture":true}')
+            access._prepare_bridge_access(store, sid)
+            with (
+                closing(
+                    open_directory(
+                        store,
+                        (),
+                        final_access=windows.READ | windows.READ_CONTROL | windows.SYNCHRONIZE,
+                    )
+                ) as directory,
+                ExitStack() as stack,
+            ):
+                entries = access._context_tree(directory.native_handles[-1], store, stack)
+                for handle, required in entries:
+                    with access.security_snapshot(handle) as (snapshot, _):
+                        self.assertFalse(access.needs_access(snapshot, principal, required))
+                        masks = [
+                            mask
+                            for kind, flags, who, mask in snapshot.entries
+                            if who == principal and kind == windows.ALLOW_ACE
+                        ]
+                        self.assertTrue(masks)
+                        self.assertTrue(all(not mask & ~access.READ_EXECUTE for mask in masks))
+                with patch.object(access, "grant_access", wraps=access.grant_access) as grant:
+                    access._prepare_bridge_access(store, sid)
+                    self.assertTrue(grant.called)
+
     def test_native_bridge_traversal_is_non_inheriting_and_idempotent(self) -> None:
         sid = access.local_group_sid("CodexSandboxUsers")
         principal = windows.sid_text(sid)

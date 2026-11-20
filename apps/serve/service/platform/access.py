@@ -14,12 +14,15 @@ from typing import Iterator, Protocol
 
 from service.platform import security, windows
 from service.platform.storage import (
+    DirectoryHandle,
     ExplicitAccessW,
     TrusteeW,
     account_directory,
     canonical_root,
     open_directory,
+    open_private_directory,
 )
+from service.platform.vocabulary import BRIDGE_CONTEXT_FILENAME, BRIDGE_SHARED_STORE_LEVELS
 
 FILE_GENERIC_READ = 0x00120089
 FILE_GENERIC_EXECUTE = 0x001200A0
@@ -37,7 +40,13 @@ READ_EXECUTE = FILE_GENERIC_READ | FILE_GENERIC_EXECUTE
 DIRECTORY_ATTRIBUTES = 0x80
 DIRECTORY_LOOKUP = 0x1 | DIRECTORY_ATTRIBUTES | windows.SYNCHRONIZE
 GRANT_MASKS = frozenset(
-    {READ_EXECUTE, DIRECTORY_ATTRIBUTES, DIRECTORY_LOOKUP, windows.DIRECTORY_SEARCH_ACCESS}
+    {
+        READ_EXECUTE,
+        FILE_GENERIC_READ,
+        DIRECTORY_ATTRIBUTES,
+        DIRECTORY_LOOKUP,
+        windows.DIRECTORY_SEARCH_ACCESS,
+    }
 )
 INHERIT_ONLY = 0x08
 DENY_ACE = 1
@@ -439,6 +448,75 @@ def _asset_tree(root: int, path: Path, stack: ExitStack) -> list[tuple[int, Path
     return assets
 
 
+def _validate_context_owner(handle: int) -> None:
+    """Sandbox tasks may read shared grants, but only trusted host authorities may write."""
+    user = windows.current_sid()
+    with security_snapshot(handle) as (snapshot, _):
+        if not security.private_owner(
+            snapshot.owner, user, snapshot.owner in windows.current_groups()
+        ):
+            raise PermissionError("shared context directory owner is untrusted")
+        for kind, flags, principal, mask in snapshot.entries:
+            if kind != windows.ALLOW_ACE:
+                raise PermissionError("shared context directory has an unsupported ACL")
+            if (
+                not security.tool_writer(principal, user, snapshot.owner)
+                and security.mask(mask) & ~READ_EXECUTE
+            ):
+                raise PermissionError("shared context directory has an untrusted writer")
+
+
+@contextmanager
+def shared_context_lock(store: Path) -> Iterator[None]:
+    with closing(open_directory(store, ())) as directory:
+        with resource_mutex(directory.identity()):
+            yield
+
+
+@contextmanager
+def open_shared_context_directory(store: Path, scope: str) -> Iterator[DirectoryHandle]:
+    """Create a host-owned namespace under ProgramData, never inheriting public writes.
+
+    The three store components come only from paths.bridge_context_directory.
+    Sandbox read ACLs are applied by normal resource preparation, after publication.
+    """
+    base = store.parents[BRIDGE_SHARED_STORE_LEVELS - 1]
+    current = open_directory(base, ())
+    try:
+        for name in store.relative_to(base).parts:
+            following = open_private_directory(current.path, (name,))
+            current.close()
+            current = following
+            _validate_context_owner(current.native_handles[-1])
+        with resource_mutex(current.identity()):
+            with closing(open_private_directory(current.path, (scope,))) as directory:
+                _validate_context_owner(directory.native_handles[-1])
+                yield directory
+    finally:
+        current.close()
+
+
+def _context_tree(root: int, path: Path, stack: ExitStack) -> list[tuple[int, int]]:
+    entries = []
+    for handle, member in _asset_tree(root, path, stack):
+        parts = member.relative_to(path).parts
+        tag = windows.TagInfo()
+        windows.check(
+            windows._native(windows.KERNEL).GetFileInformationByHandleEx(
+                handle, windows.TAG_INFO, ctypes.byref(tag), ctypes.sizeof(tag)
+            )
+        )
+        directory = bool(tag.attributes & windows.DIRECTORY_ATTRIBUTE)
+        if not (
+            (directory and len(parts) <= 1)
+            or (not directory and len(parts) == 2 and parts[-1] == BRIDGE_CONTEXT_FILENAME)
+        ):
+            raise PermissionError("unexpected object in shared context store")
+        _validate_context_owner(handle)
+        entries.append((handle, READ_EXECUTE if directory else FILE_GENERIC_READ))
+    return entries
+
+
 def cwd_ancestors(cwd: Path, account: Path) -> tuple[Path, ...]:
     """Select only necessary metadata below the OS account, without resolving links."""
     if not cwd.is_absolute() or ".." in cwd.parts:
@@ -484,16 +562,11 @@ def _prepare_cwd_access(cwd: Path, sid) -> None:
 
 
 def _prepare_bridge_access(root: Path, sid) -> None:
-    """Permit traversal to the host-declared store, never grant its credential leaves.
-
-    The native per-execution filesystem profile still owns the read exception for
-    one context directory. A shared sandbox group must never receive that read
-    exception through this persistent ACL preparation.
-    """
+    """Grant the real sandbox group shared reads, bounded to the host context store."""
     if (
         not root.is_absolute()
         or ".." in root.parts
-        or len(root.parts) == 1
+        or len(root.parts) <= BRIDGE_SHARED_STORE_LEVELS
         or root.drive.startswith("\\\\")
     ):
         raise ValueError("bridge traversal requires a local absolute directory below a volume")
@@ -503,12 +576,14 @@ def _prepare_bridge_access(root: Path, sid) -> None:
             # Validate and pin the complete existing chain before any mutation.
             # A fresh installation has no store until the first grant is created;
             # resource preparation runs again before opening its native Thread.
-            current = open_directory(root, ())
+            current = open_directory(
+                root, (), final_access=windows.READ | windows.READ_CONTROL | windows.SYNCHRONIZE
+            )
         except FileNotFoundError:
             return
         stack.callback(current.close)
         pinned = []
-        for path in reversed((root, *root.parents[:-1])):
+        for path in reversed((root, *root.parents[: BRIDGE_SHARED_STORE_LEVELS - 1])):
             directory = open_directory(
                 path, (), final_access=windows.READ | windows.READ_CONTROL | windows.SYNCHRONIZE
             )
@@ -518,11 +593,21 @@ def _prepare_bridge_access(root: Path, sid) -> None:
             with security_snapshot(handle) as (snapshot, _):
                 needs_access(snapshot, principal, windows.DIRECTORY_SEARCH_ACCESS)
             pinned.append(handle)
+        # The store mutex also covers publication/removal of every scope. Pin and
+        # preflight all leaves before granting anything; preserve every existing deny.
+        entries = _context_tree(current.native_handles[-1], root, stack)
+        for handle, required in entries:
+            with security_snapshot(handle) as (snapshot, _):
+                needs_access(snapshot, principal, required)
         changed = sum(
             grant_access(handle, sid, windows.DIRECTORY_SEARCH_ACCESS) for handle in pinned
         )
+        changed += sum(grant_access(handle, sid, required) for handle, required in entries)
     LOGGER.info(
-        "Bridge ancestor traversal prepared: directories=%s changed=%s", len(pinned), changed
+        "Bridge shared reads prepared: directories=%s objects=%s changed=%s",
+        len(pinned),
+        len(entries),
+        changed,
     )
 
 
