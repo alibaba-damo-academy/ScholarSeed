@@ -26,13 +26,14 @@ import { useApp } from '../../store'
 import { WebNavigationContext } from '../../contracts/navigation'
 import type { LiteratureErrorMessage } from './error'
 import { JoinLibraryMenu } from './JoinMenu'
-import { JoinedIcon } from './Joining'
+import { JoinedIcon, JoinedLabel } from './Joining'
 import {
   HOT_ALL,
   categoryLabel,
   hotPaperDate,
   hotSearchPaper,
   paperCategories,
+  relatedSearchPaper,
   useHotDetail,
   type HotLanguage,
   type HotPaper,
@@ -256,6 +257,7 @@ export function HotDetail({
   const { act } = useApp()
   const navigateWeb = useContext(WebNavigationContext)
   const { detail, loading } = useHotDetail(paper.id)
+  const [joinedRelated, setJoinedRelated] = useState<string[]>([])
   const categories = paperCategories(paper, language)
   const metadata = hotSearchPaper(paper)
   const date = hotPaperDate(paper.pubdate)
@@ -381,35 +383,60 @@ export function HotDetail({
               <p className={`m-0 ${META}`}>{t('discovery.hot.relatedEmpty')}</p>
             )}
             <div className="flex flex-col gap-[var(--vds-space-2)]">
-              {related.map((item) => (
-                <Card
-                  key={item.url || item.title}
-                  className="flex flex-col gap-[var(--vds-space-1)] !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-transparent !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !shadow-none"
-                >
-                  <div className="flex items-start justify-between gap-[var(--vds-space-2)]">
-                    <h3 className="m-0 min-w-0 flex-1 !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)]">
-                      {item.title}
-                    </h3>
-                    {item.url && (
-                      <IconButton
-                        variant="ghost"
-                        size="xs"
-                        label={t('discovery.hot.original')}
-                        icon={<ArrowUpRight className="size-[var(--vds-icon-6)]" />}
-                        onClick={() => openOriginal(item.url)}
-                      />
-                    )}
-                  </div>
-                  <p className={`m-0 line-clamp-2 ${META}`}>{item.abstract}</p>
-                  <div className={`flex flex-wrap items-center gap-[var(--vds-space-2)] ${META}`}>
-                    {item.venue_name && <span>{item.venue_name}</span>}
-                    {item.pubdate && <span>{hotPaperDate(item.pubdate)}</span>}
-                    {typeof item.citations === 'number' && (
-                      <span>{t('discovery.hot.citations', { count: item.citations })}</span>
-                    )}
-                  </div>
-                </Card>
-              ))}
+              {related.map((item) => {
+                const relatedKey = item.url || item.title
+                const joined = joinedRelated.includes(relatedKey)
+                return (
+                  <Card
+                    key={relatedKey}
+                    className="group/related-card flex flex-col gap-[var(--vds-space-1)] !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-transparent !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !shadow-none"
+                  >
+                    <div className="flex items-start justify-between gap-[var(--vds-space-2)]">
+                      <h3 className="m-0 min-w-0 flex-1 !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)]">
+                        {item.title}
+                      </h3>
+                      <div className="flex shrink-0 items-center gap-[var(--vds-space-1)]">
+                        <div className="pointer-events-none opacity-0 group-hover/related-card:pointer-events-auto group-hover/related-card:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/related-card:pointer-events-auto group-has-[:focus-visible]/related-card:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)]">
+                          {joined ? (
+                            <JoinedLabel />
+                          ) : (
+                            <JoinLibraryMenu
+                              papers={[relatedSearchPaper(item)]}
+                              label={t('discovery.prototype.joinLibrary')}
+                              variant="secondary"
+                              size="sm"
+                              align="end"
+                              showChevron={false}
+                              onJoined={() =>
+                                setJoinedRelated((current) => [
+                                  ...new Set([...current, relatedKey]),
+                                ])
+                              }
+                            />
+                          )}
+                        </div>
+                        {item.url && (
+                          <IconButton
+                            variant="ghost"
+                            size="xs"
+                            label={t('discovery.hot.original')}
+                            icon={<ArrowUpRight className="size-[var(--vds-icon-6)]" />}
+                            onClick={() => openOriginal(item.url)}
+                          />
+                        )}
+                      </div>
+                    </div>
+                    <p className={`m-0 line-clamp-2 ${META}`}>{item.abstract}</p>
+                    <div className={`flex flex-wrap items-center gap-[var(--vds-space-2)] ${META}`}>
+                      {item.venue_name && <span>{item.venue_name}</span>}
+                      {item.pubdate && <span>{hotPaperDate(item.pubdate)}</span>}
+                      {typeof item.citations === 'number' && (
+                        <span>{t('discovery.hot.citations', { count: item.citations })}</span>
+                      )}
+                    </div>
+                  </Card>
+                )
+              })}
             </div>
           </section>
         </article>
