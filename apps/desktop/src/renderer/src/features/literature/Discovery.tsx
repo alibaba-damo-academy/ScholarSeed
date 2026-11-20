@@ -757,21 +757,19 @@ export function Discovery(): React.JSX.Element {
                               </p>
                             </div>
                             <p
-                              className={`m-0 h-[calc(var(--vds-lh-body-lv1)*2)] shrink-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] ${SECONDARY}`}
+                              className={`m-0 h-[var(--vds-lh-body-lv1)] shrink-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] ${SECONDARY}`}
                             >
                               <EllipsisText
-                                multiline
                                 tooltipPortalled
                                 wrapperClassName="pointer-events-auto !block !w-full"
-                                className="line-clamp-2"
                               >
                                 {copy.summary}
                               </EllipsisText>
                             </p>
-                            <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                            <div className="flex min-w-0 items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
                               {item.metadata.venue && (
                                 <>
-                                  <span>{item.metadata.venue}</span>
+                                  <span className="shrink-0">{item.metadata.venue}</span>
                                   <Divider
                                     aria-hidden="true"
                                     orientation="vertical"
@@ -779,7 +777,9 @@ export function Discovery(): React.JSX.Element {
                                   />
                                 </>
                               )}
-                              <span>{item.published.replaceAll('-', '.')}</span>
+                              <span className="shrink-0">
+                                {item.published.replaceAll('-', '.')}
+                              </span>
                               {item.metadata.authors.length > 0 && (
                                 <>
                                   <Divider
