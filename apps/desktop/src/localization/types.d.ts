@@ -5742,7 +5742,7 @@ declare module 'i18next' {
             "pending_other": "本次待授权使用 {{count}} 篇文献",
             "tabTitle": "检索：{{title}}",
             "untitledSearch": "文献检索",
-            "aiSearchTitle": "文献搜索：{{query}}",
+            "aiSearchTitle": "检索：{{query}}",
             "statusUnavailable": "检索结果已保留；部分文献是否已入库暂无法确认，请稍后重新打开重试。",
             "libraryAmbiguous": "文献库中存在多个匹配",
             "libraryUnavailable": "入库状态暂不可查",
