@@ -23,6 +23,7 @@ import {
   IconButton,
   EllipsisText,
   Link,
+  Divider,
   PageBody,
   Tooltip,
 } from '../../components/ui'
@@ -314,11 +315,11 @@ export function Reader({
           </div>
         </header>
         <article className="flex min-w-0 w-full flex-col gap-[var(--vds-space-4)]">
-          <header className="flex flex-col gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] pb-[var(--vds-space-4)]">
+          <header className="flex flex-col gap-[var(--vds-space-2)] border-b border-[var(--vds-border-default)] pb-[var(--vds-space-4)]">
             <h1 className="m-0 break-words !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-display-lv1)] !leading-[var(--vds-lh-display-lv1)] !font-[var(--vds-fw-medium)] !text-[var(--vds-brand-text-primary)]">
               {systemText.title || paper.metadata.title}
             </h1>
-            <p className="m-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-brand-text-primary)]">
+            <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-brand-text-primary)]">
               {systemText.title !== paper.metadata.title ? paper.metadata.title : reading.headline}
             </p>
             <p
@@ -338,6 +339,7 @@ export function Reader({
                   <span aria-hidden="true">|</span>
                   <Link
                     href={identifier.url}
+                    icon={identifier.kind === 'doi'}
                     className="max-w-full !text-[var(--vds-link)] !no-underline hover:!underline"
                     onClick={(event) => {
                       event.preventDefault()
@@ -345,7 +347,7 @@ export function Reader({
                     }}
                   >
                     {identifier.kind === 'doi'
-                      ? t('discovery.curated.doi', { value: identifier.value })
+                      ? t('columns.doi')
                       : t('discovery.curated.arxiv', { value: identifier.value })}
                   </Link>
                 </>
@@ -353,18 +355,15 @@ export function Reader({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
               <div className="flex flex-wrap gap-[var(--vds-space-2)]">
-                {paper.topics.map((topic) => (
-                  <span
-                    key={topic}
-                    className={`inline-flex items-center gap-[var(--vds-space-1)] ${META}`}
-                  >
+                {paper.topics.length > 0 && (
+                  <span className={`inline-flex items-center gap-[var(--vds-space-1)] ${META}`}>
                     <Tags
                       className="size-[var(--vds-icon-6)] text-[var(--vds-icon-outline-default)]"
                       aria-hidden="true"
                     />
-                    {t(TOPIC_LABELS[topic])}
+                    {paper.topics.map((topic) => t(TOPIC_LABELS[topic])).join(', ')}
                   </span>
-                ))}
+                )}
               </div>
             </div>
           </header>
@@ -393,6 +392,7 @@ export function Reader({
                     <div className="min-w-0 shrink-0">
                       <Button
                         variant="link"
+                        className="!no-underline"
                         onClick={onLibrary}
                         loading={continuing}
                         disabled={fetchingFulltext}
@@ -731,7 +731,7 @@ export function Reader({
                           <div className="contents text-left [&_a]:min-w-0 [&_[data-slot=ellipsis-text]]:w-full">
                             <Link
                               href={paperOriginalUrl(item.metadata) ?? ''}
-                              className="!font-[family-name:var(--vds-font-main)] !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !text-[var(--vds-link)] !no-underline hover:!underline hover:!text-[var(--vds-brand-text-primary)]"
+                              className="!font-[family-name:var(--vds-font-main)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-link)] !no-underline hover:!underline hover:!text-[var(--vds-brand-text-primary)]"
                               onClick={(event) => {
                                 event.preventDefault()
                                 const url = paperOriginalUrl(item.metadata)
@@ -751,21 +751,35 @@ export function Reader({
                                   : t('discovery.prototype.fromReferences')}
                               </EllipsisText>
                             </span>
-                            <span className={`col-span-2 min-w-0 ${META}`}>
-                              <EllipsisText tooltipPortalled>
-                                {[
-                                  item.metadata.venue,
-                                  item.curated?.published.slice(0, 4) ?? item.metadata.year,
-                                  item.metadata.authors.join(', '),
-                                ]
-                                  .filter(Boolean)
-                                  .join(' | ')}
-                              </EllipsisText>
+                            <span
+                              className={`col-span-2 flex min-w-0 items-center gap-[var(--vds-space-2)] ${META}`}
+                            >
+                              {[
+                                item.metadata.venue,
+                                item.curated?.published.slice(0, 4) ?? item.metadata.year,
+                                item.metadata.authors.join(', '),
+                              ]
+                                .filter(Boolean)
+                                .map((value, index) => (
+                                  <React.Fragment key={index}>
+                                    {index > 0 && (
+                                      <Divider
+                                        aria-hidden="true"
+                                        orientation="vertical"
+                                        className="!m-0 !min-h-0 !h-[var(--vds-font-body-lv1)] !self-center !border-[var(--vds-border-default)]"
+                                      />
+                                    )}
+                                    <EllipsisText
+                                      tooltipPortalled
+                                      wrapperClassName={index < 2 ? 'shrink-0' : 'min-w-0'}
+                                    >
+                                      {value}
+                                    </EllipsisText>
+                                  </React.Fragment>
+                                ))}
                             </span>
                           </div>
-                          <div
-                            className={`${CITATION_ACTION} [&_button]:!text-[length:var(--vds-font-body-lv1)] [&_button]:!leading-[var(--vds-lh-body-lv1)] [&_svg]:!size-[var(--vds-icon-6)]`}
-                          >
+                          <div className={CITATION_ACTION}>
                             {admissionReference(item.metadata, false)}
                           </div>
                         </div>
