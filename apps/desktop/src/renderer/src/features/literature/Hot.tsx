@@ -194,7 +194,10 @@ function HotCard({
           />
         )}
       </div>
-      <div className="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] font-[var(--vds-fw-regular)]">
+      <div
+        onClick={() => onOpen(paper)}
+        className="relative flex min-w-0 flex-1 cursor-pointer flex-col gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] font-[var(--vds-fw-regular)]"
+      >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-[var(--vds-z-local-raised)] bg-[var(--vds-bg-white-hover-transparent)] opacity-0 group-hover/hot-card:opacity-[var(--vds-opacity-full)]"
