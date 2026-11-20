@@ -8,7 +8,13 @@ Run `scholarseed-bridge <capability> <operation> --json '<request JSON>'`.
 Guides may describe an operation as `{"capability":"…","operation":"…","request":{…}}`:
 the first two fields become command arguments; pass only the request object to
 `--json`. For a large or multiline request, use `--request-file ./request.json`
-inside the authorized working directory, or `--stdin` for business JSON.
+or `--stdin` for business JSON. The request file must be UTF-8 JSON. Relative
+request-file paths use the command's current directory, including after `cd`;
+absolute paths are also accepted. The file must remain inside the authorized
+working directory; parent traversal (`..`), symbolic links and reparse points
+are rejected. This does not change path fields inside the business request.
+File failures return a specific `bridge_request_file_*` error and `next_action`;
+check the path, readability or encoding as directed, without recovering credentials.
 The host supplies execution context; never read, print, copy or supply credentials.
 Keep a blocking command alive and wait for that same process; do not restart it.
 For an operation that may need an identical retry, choose a UUID with `--call-id`

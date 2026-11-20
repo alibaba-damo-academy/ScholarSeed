@@ -256,22 +256,18 @@ class MemoryToolExposureContract(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(result["error"], "bridge_access_denied")
 
-    async def test_invalid_memory_request_returns_shared_contract_guidance(self):
-        for operation, request in (("search", {"query": 3}), ("remember", {"text": "remember me"})):
-            result = await execute_service_tool(
-                {"capability": "memory", "operation": operation, "request": request},
-                session_id="s",
-                token="t",
-                local_socket=None,
-            )
+    async def test_invalid_cli_memory_request_reports_field_without_input(self):
+        for operation, request, error in (
+            ("search", {"query": 3}, {"path": ["query"], "type": "string_type"}),
+            ("remember", {"text": "remember me"}, {"path": ["text"], "type": "extra_forbidden"}),
+        ):
+            with redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(
+                    bridge_main(["memory", operation, "--json", json.dumps(request)]), 1
+                )
+            result = json.loads(output.getvalue())
             self.assertEqual(result["error"], "bridge_invalid_parameters")
-            self.assertEqual(result["describe"]["request"]["target_capability"], "memory")
-            self.assertEqual(result["describe"]["request"]["target_operation"], operation)
-            self.assertEqual(
-                result["contract_version"],
-                describe_contract("memory", operation)["contract_version"],
-            )
-            self.assertEqual(result["validation_errors"][0]["path"][0], "request")
+            self.assertEqual(result["validation_errors"], [error])
             self.assertNotIn("tool_schema", result)
 
     async def test_disabled_session_rejects_direct_memory_endpoint_without_reading(self):

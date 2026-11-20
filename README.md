@@ -184,7 +184,7 @@ Switch models per conversation. Keys stay on your machine.
 
 ### Research memory
 
-The model accesses memory through `scholarseed_bridge` with capability `memory` and operations `search`, `read`, `source`, and `remember`. Their contracts are discoverable through the shared Bridge registry. `remember` schedules synchronization after the current turn; its acknowledgement does not confirm that memory has been saved.
+The model accesses memory through `scholarseed-bridge memory <operation>` in the current session shell. The operations are `search`, `read`, `source`, and `remember`. Their contracts are discoverable through the shared Bridge registry. `remember` schedules synchronization after the current turn. Its acknowledgement confirms scheduling.
 
 Memory uses the existing model connections in Settings, including the official model service when signed in. Global and project memory are enabled by default. A completed conversation synchronizes its new messages every five turns; an explicit request to remember something schedules synchronization after that turn. Conversations without a project maintain only personal background; the other four dimensions require a project. Existing entries retain their original scope and are not automatically migrated. Pause-based synchronization is deferred.
 

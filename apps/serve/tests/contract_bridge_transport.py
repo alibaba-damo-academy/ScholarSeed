@@ -12,7 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
-from contextlib import contextmanager, redirect_stderr, redirect_stdout
+from contextlib import chdir, contextmanager, redirect_stderr, redirect_stdout
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -184,6 +184,7 @@ class BridgeTransportContract(unittest.TestCase):
             source.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
             for path in (source.name, str(source)):
                 with (
+                    chdir(workdir),
                     slow_backend(received_requests=received_requests),
                     transport_timeout(1),
                 ):
@@ -204,6 +205,113 @@ class BridgeTransportContract(unittest.TestCase):
                     )
                 self.assertTrue(result["ok"], result)
             self.assertEqual(received_requests, [payload, payload])
+
+    def test_cli_request_file_uses_shell_cwd_without_changing_business_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            nested = root / "子目录 with spaces"
+            nested.mkdir()
+            payload = {"path": "output/report.md"}
+            (nested / "请求.json").write_text(json.dumps(payload), encoding="utf-8")
+            # A same-named file at the grant root must not win over the shell cwd.
+            (root / "请求.json").write_text('{"path":"wrong.md"}', encoding="utf-8")
+            for value in ("./请求.json", str(nested / "请求.json")):
+                with (
+                    chdir(nested),
+                    bridge_environment(
+                        {
+                            INTERNAL_BASE_URL_ENV: "http://127.0.0.1",
+                            BRIDGE_SESSION_ENV: "session",
+                            BRIDGE_TOKEN_ENV: "fixture",
+                        },
+                        workdir=root,
+                    ),
+                    patch("service.cli.bridge.execute", return_value={"ok": True}) as execute,
+                    redirect_stdout(io.StringIO()),
+                ):
+                    self.assertEqual(cli_main(["artifact", "publish", "--request-file", value]), 0)
+                    self.assertEqual(json.loads(execute.call_args.args[2]), payload)
+
+    def test_cli_request_file_errors_are_actionable_and_never_dispatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            workdir = root / "authorized"
+            workdir.mkdir()
+            (root / "outside.json").write_text("{}", encoding="utf-8")
+            (workdir / "encoding.json").write_bytes(b"\xff")
+            (workdir / "invalid.json").write_text("not JSON", encoding="utf-8")
+            cases = (
+                ("missing.json", "bridge_request_file_unavailable"),
+                (str(workdir), "bridge_request_file_invalid"),
+                ("", "bridge_request_file_invalid"),
+                ("../outside.json", "bridge_request_file_invalid"),
+                (str(root / "outside.json"), "bridge_request_file_invalid"),
+                ("encoding.json", "bridge_request_file_invalid_encoding"),
+                ("invalid.json", "bridge_invalid_parameters"),
+            )
+            with (
+                chdir(workdir),
+                bridge_environment(
+                    {
+                        INTERNAL_BASE_URL_ENV: "http://127.0.0.1",
+                        BRIDGE_SESSION_ENV: "session",
+                        BRIDGE_TOKEN_ENV: "fixture",
+                    },
+                    workdir=workdir,
+                ),
+                patch("service.cli.bridge.request") as dispatch,
+            ):
+                for value, error in cases:
+                    with self.subTest(path=value), redirect_stdout(io.StringIO()) as output:
+                        self.assertEqual(cli_main(["history", "list", "--request-file", value]), 1)
+                        result = json.loads(output.getvalue())
+                        self.assertEqual(result["error"], error)
+                        if error.startswith("bridge_request_file_"):
+                            self.assertTrue(result["next_action"])
+                        self.assertNotIn(str(root), output.getvalue())
+                        self.assertNotIn("fixture", output.getvalue())
+                dispatch.assert_not_called()
+
+    def test_cli_request_file_rejects_links_and_cwd_outside_grant(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            workdir = root / "authorized"
+            workdir.mkdir()
+            (workdir / "request.json").write_text("{}", encoding="utf-8")
+            (root / "outside.json").write_text("{}", encoding="utf-8")
+            link = workdir / "linked.json"
+            link.symlink_to(workdir / "request.json")
+            directory_link = workdir / "linked-directory"
+            directory_link.symlink_to(workdir, target_is_directory=True)
+            cases = (
+                (workdir, "linked.json", "bridge_request_file_unavailable"),
+                (workdir, "linked-directory/request.json", "bridge_request_file_unavailable"),
+                (root, "outside.json", "bridge_request_file_invalid"),
+                (root, str(workdir / "request.json"), None),
+            )
+            with bridge_environment(
+                {
+                    INTERNAL_BASE_URL_ENV: "http://127.0.0.1",
+                    BRIDGE_SESSION_ENV: "session",
+                    BRIDGE_TOKEN_ENV: "fixture",
+                },
+                workdir=workdir,
+            ):
+                for cwd, value, error in cases:
+                    with (
+                        self.subTest(cwd=cwd, path=value),
+                        chdir(cwd),
+                        patch("service.cli.bridge.execute", return_value={"ok": True}) as execute,
+                        redirect_stdout(io.StringIO()) as output,
+                    ):
+                        status = cli_main(["history", "list", "--request-file", value])
+                        if error:
+                            self.assertEqual(status, 1)
+                            self.assertEqual(json.loads(output.getvalue())["error"], error)
+                            execute.assert_not_called()
+                        else:
+                            self.assertEqual(status, 0)
+                            execute.assert_called_once()
 
     def test_request_file_rejects_ambiguous_inputs_and_invalid_or_outside_files(self):
         with tempfile.TemporaryDirectory() as directory:
