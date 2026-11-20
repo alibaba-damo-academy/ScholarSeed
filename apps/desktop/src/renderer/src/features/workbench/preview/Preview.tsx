@@ -164,7 +164,7 @@ export function Preview({ bytes, title, revision, tabId }: Props): React.JSX.Ele
   }, [onSelection, format, publishText])
   return (
     <div
-      className="flex h-full min-h-0 flex-1 flex-col bg-[var(--vds-bg-app)]"
+      className="flex h-full min-h-0 flex-1 flex-col bg-[var(--vds-bg-gray-default)]"
       data-testid="office-preview"
       data-office-format={format}
       data-office-title={title}

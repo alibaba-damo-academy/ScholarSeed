@@ -1,5 +1,5 @@
 import React from 'react'
-import { Ellipsis, History, Pencil, Play, Trash2 } from 'lucide-react'
+import { EllipsisVertical, History, Pencil, Play, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   DropdownMenu,
@@ -40,7 +40,7 @@ export function ScheduleMenu({
           variant="ghostIcon"
           size="mini"
           label={t('actions')}
-          icon={<Ellipsis />}
+          icon={<EllipsisVertical />}
           disabled={busy}
         />
       </DropdownMenuTrigger>
