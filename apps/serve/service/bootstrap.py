@@ -359,7 +359,7 @@ from service.platform.storage import (
     restrict_private_directory,
 )
 from service.platform.toolchain import COMPILER_VERSION_PATTERN
-from service.platform.vocabulary import BRIDGE_ROUTE_PREFIX
+from service.platform.vocabulary import BRIDGE_CONTEXT_DIRECTORY, BRIDGE_ROUTE_PREFIX
 from service.platform.web import mount_renderer, register_cross_origin_isolation
 from service.resources.api.ai import register_resource_ai_routes
 from service.resources.api.bridge import register_resource_bridge
@@ -3758,7 +3758,9 @@ def _compose_app(
         runtime_discovery = replace(
             runtime_discovery,
             sandbox_resources=runtime_discovery.sandbox_resources.with_workspace(
-                workspace, metadata_directories=(SCHOLARSEED_HOME, SERVICE_DIR, SESSION_RUNTIME_DIR)
+                workspace,
+                metadata_directories=(SCHOLARSEED_HOME, SERVICE_DIR, SESSION_RUNTIME_DIR),
+                bridge_directory=SCHOLARSEED_HOME / BRIDGE_CONTEXT_DIRECTORY,
             ),
         )
     selected_product = (product or PRODUCT_ALL).strip().lower()

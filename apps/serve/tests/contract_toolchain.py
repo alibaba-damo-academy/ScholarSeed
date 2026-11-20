@@ -15,7 +15,7 @@ from contextlib import ExitStack, closing
 from ctypes import wintypes
 from dataclasses import replace
 from io import BytesIO
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from unittest.mock import MagicMock, patch
 from xml.etree.ElementTree import fromstring
 
@@ -57,6 +57,157 @@ TEST_INHERITED_ACE = 0x10
 
 
 class ToolResourceContracts(unittest.TestCase):
+    def test_bridge_traversal_accepts_existing_public_access_and_preserves_writers(self) -> None:
+        required = windows.DIRECTORY_SEARCH_ACCESS
+        for principal, mask in (
+            (access.security.SID_EVERYONE, access.READ_EXECUTE),
+            (PRINCIPAL, access.GENERIC_ALL),
+        ):
+            snapshot = access.AccessSnapshot(OWNER, 0, ((windows.ALLOW_ACE, 0, principal, mask),))
+            self.assertFalse(access.needs_access(snapshot, PRINCIPAL, required))
+        unrelated = access.AccessSnapshot(OWNER, 0, ((windows.ALLOW_ACE, 0, OWNER, required),))
+        self.assertTrue(access.needs_access(unrelated, PRINCIPAL, required))
+        denied = replace(unrelated, entries=((access.DENY_ACE, 0, PRINCIPAL, required),))
+        with self.assertRaises(PermissionError):
+            access.needs_access(denied, PRINCIPAL, required)
+
+    def test_bridge_ancestors_are_pinned_before_bounded_non_content_grants(self) -> None:
+        root = PureWindowsPath(r"C:\Users\Administrator\.scholarseed\bridge-contexts")
+        expected = (
+            PureWindowsPath("C:/Users"),
+            PureWindowsPath("C:/Users/Administrator"),
+            PureWindowsPath("C:/Users/Administrator/.scholarseed"),
+            root,
+        )
+        events = []
+        directories = {}
+
+        def pin(path, parts, **kwargs):
+            events.append(("pin", path))
+            directory = MagicMock()
+            directory.native_handles = [path]
+            directories[path] = directory
+            return directory
+
+        def snapshot(handle):
+            return MagicMock(__enter__=lambda _: (access.AccessSnapshot(OWNER, 0, ()), None))
+
+        with (
+            patch.object(access, "open_directory", side_effect=pin),
+            patch.object(access, "local_group_sid", return_value=object()),
+            patch.object(access.windows, "sid_text", return_value=PRINCIPAL),
+            patch.object(access, "resource_mutex"),
+            patch.object(access, "security_snapshot", side_effect=snapshot),
+            patch.object(
+                access,
+                "grant_access",
+                side_effect=lambda handle, sid, mask: events.append(("grant", handle, mask))
+                or True,
+            ),
+        ):
+            access.prepare_tool_access((), "sandbox", bridge_directory=root)
+        pins = [event[1] for event in events if event[0] == "pin"]
+        grants = [event for event in events if event[0] == "grant"]
+        self.assertEqual(pins, [root, *expected])
+        self.assertEqual(
+            grants, [("grant", path, windows.DIRECTORY_SEARCH_ACCESS) for path in expected]
+        )
+        self.assertLess(
+            max(i for i, event in enumerate(events) if event[0] == "pin"),
+            next(i for i, event in enumerate(events) if event[0] == "grant"),
+        )
+        self.assertNotIn(PureWindowsPath("C:/"), [event[1] for event in grants])
+        self.assertTrue(all(directory.close.called for directory in directories.values()))
+
+    def test_bridge_missing_store_is_rechecked_but_access_denial_is_fatal(self) -> None:
+        root = PureWindowsPath(r"C:\Users\owner\.scholarseed\bridge-contexts")
+        with (
+            patch.object(access, "local_group_sid", return_value=object()),
+            patch.object(access.windows, "sid_text", return_value=PRINCIPAL),
+            patch.object(access, "open_directory", side_effect=FileNotFoundError()) as opened,
+            patch.object(access, "grant_access") as grant,
+        ):
+            for _ in range(2):
+                access.prepare_tool_access((), "sandbox", bridge_directory=root)
+            self.assertEqual(opened.call_count, 2)
+            grant.assert_not_called()
+            opened.side_effect = PermissionError("denied")
+            with self.assertRaises(PermissionError):
+                access.prepare_tool_access((), "sandbox", bridge_directory=root)
+            grant.assert_not_called()
+
+    def test_bridge_resource_binding_reaches_windows_preparation_only(self) -> None:
+        root = Path("C:/Users/owner/.scholarseed/bridge-contexts")
+        resources = ToolResources(()).with_workspace(Path("C:/work"), bridge_directory=root)
+        with patch(
+            "service.platform.toolchain.prepare_tool_access", return_value=PRINCIPAL
+        ) as prepare:
+            with patch("service.platform.toolchain.sys.platform", "darwin"):
+                asyncio.run(resources.prepare("sandbox", cwd=Path("C:/work/session")))
+                prepare.assert_not_called()
+            with patch("service.platform.toolchain.sys.platform", "win32"):
+                asyncio.run(resources.prepare("sandbox", cwd=Path("C:/work/session")))
+            self.assertEqual(prepare.call_args.kwargs["bridge_directory"], root)
+
+    def test_bridge_rejects_unsafe_roots_and_principal_mismatch_before_grants(self) -> None:
+        with (
+            patch.object(access, "local_group_sid", return_value=object()),
+            patch.object(access.windows, "sid_text", return_value=PRINCIPAL),
+            patch.object(access, "open_directory") as opened,
+            patch.object(access, "grant_access") as grant,
+        ):
+            for root in ("C:/", "relative", "C:/owner/../other", r"\\server\share\store"):
+                with self.subTest(root=root), self.assertRaises(ValueError):
+                    access.prepare_tool_access(
+                        (), "sandbox", bridge_directory=PureWindowsPath(root)
+                    )
+            with self.assertRaisesRegex(PermissionError, "bundled_tool_principal_changed"):
+                access.prepare_tool_access(
+                    (),
+                    "sandbox",
+                    expected_principal=OWNER,
+                    bridge_directory=PureWindowsPath("C:/owner/store"),
+                )
+            opened.assert_not_called()
+            grant.assert_not_called()
+
+    def test_bridge_denied_ancestor_prevents_all_grants(self) -> None:
+        root = PureWindowsPath("C:/owner/store")
+        snapshot = access.AccessSnapshot(
+            OWNER, 0, ((access.DENY_ACE, 0, PRINCIPAL, windows.DIRECTORY_SEARCH_ACCESS),)
+        )
+        with (
+            patch.object(access, "local_group_sid", return_value=object()),
+            patch.object(access.windows, "sid_text", return_value=PRINCIPAL),
+            patch.object(access, "open_directory") as opened,
+            patch.object(access, "resource_mutex"),
+            patch.object(access, "security_snapshot") as inspect,
+            patch.object(access, "grant_access") as grant,
+        ):
+            inspect.return_value.__enter__.return_value = (snapshot, None)
+            with self.assertRaises(PermissionError):
+                access.prepare_tool_access((), "sandbox", bridge_directory=root)
+            grant.assert_not_called()
+            self.assertTrue(opened.return_value.close.called)
+
+    def test_bridge_traversal_increment_never_accepts_inherited_or_content_grants(self) -> None:
+        before = access.AccessSnapshot(OWNER, TEST_DACL_PROTECTED, ())
+        required = windows.DIRECTORY_SEARCH_ACCESS
+        after = replace(before, entries=((windows.ALLOW_ACE, 0, PRINCIPAL, required),))
+        access.verify_increment(before, after, PRINCIPAL, required)
+        for flags, mask in (
+            (3, required),
+            (0, required | access.DIRECTORY_ATTRIBUTES),
+            (0, access.READ_EXECUTE),
+        ):
+            with self.subTest(flags=flags, mask=mask), self.assertRaises(PermissionError):
+                access.verify_increment(
+                    before,
+                    replace(after, entries=((windows.ALLOW_ACE, flags, PRINCIPAL, mask),)),
+                    PRINCIPAL,
+                    required,
+                )
+
     def test_execution_component_roots_are_closed_and_disjoint(self) -> None:
         extra = [
             {"kind": "powershell", "path": r"C:\Runtime\powershell\reviewed\powershell"},
@@ -909,6 +1060,38 @@ class NativeCompilerCache(unittest.TestCase):
 
 @unittest.skipUnless(os.name == "nt", "requires native Windows and initialized Codex sandbox group")
 class NativeToolAccess(unittest.TestCase):
+    def test_native_bridge_traversal_is_non_inheriting_and_idempotent(self) -> None:
+        sid = access.local_group_sid("CodexSandboxUsers")
+        principal = windows.sid_text(sid)
+        with tempfile.TemporaryDirectory() as temporary, ExitStack() as stack:
+            root = Path(temporary) / "store"
+            root.mkdir()
+            for name in ("own", "peer"):
+                scope = root / name
+                scope.mkdir()
+                (scope / "context.json").write_text("fixture", encoding="utf-8")
+            directory = open_directory(
+                root, (), final_access=windows.READ | windows.SECURITY_ACCESS | windows.SYNCHRONIZE
+            )
+            stack.callback(directory.close)
+            handle = directory.native_handles[-1]
+            windows.protect_private(handle)
+            entries = access._asset_tree(handle, root, stack)
+            before = {}
+            for entry, path in entries:
+                with access.security_snapshot(entry) as (snapshot, _):
+                    before[path] = snapshot
+            self.assertTrue(access.grant_access(handle, sid, windows.DIRECTORY_SEARCH_ACCESS))
+            for entry, path in entries:
+                with access.security_snapshot(entry) as (after, _):
+                    if path == root:
+                        access.verify_increment(
+                            before[path], after, principal, windows.DIRECTORY_SEARCH_ACCESS
+                        )
+                    else:
+                        self.assertEqual(before[path], after)
+            self.assertFalse(access.grant_access(handle, sid, windows.DIRECTORY_SEARCH_ACCESS))
+
     def test_unc_cwd_and_account_are_never_repaired(self) -> None:
         account = Path(r"\\server\share\user")
         self.assertEqual(access.cwd_ancestors(account / "Documents" / "project", account), ())

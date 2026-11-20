@@ -36,7 +36,9 @@ GENERIC_MAPPING = {
 READ_EXECUTE = FILE_GENERIC_READ | FILE_GENERIC_EXECUTE
 DIRECTORY_ATTRIBUTES = 0x80
 DIRECTORY_LOOKUP = 0x1 | DIRECTORY_ATTRIBUTES | windows.SYNCHRONIZE
-GRANT_MASKS = frozenset({READ_EXECUTE, DIRECTORY_ATTRIBUTES, DIRECTORY_LOOKUP})
+GRANT_MASKS = frozenset(
+    {READ_EXECUTE, DIRECTORY_ATTRIBUTES, DIRECTORY_LOOKUP, windows.DIRECTORY_SEARCH_ACCESS}
+)
 INHERIT_ONLY = 0x08
 DENY_ACE = 1
 GRANT_ACCESS = 1
@@ -314,11 +316,17 @@ def needs_access(snapshot: AccessSnapshot, principal: str, required: int = READ_
             continue
         if security.blocked(entries, index, 0) & required:
             raise PermissionError("tool resource has a read/execute deny; automatic grant refused")
-        if kind == windows.ALLOW_ACE and sid == principal:
+        if kind == windows.ALLOW_ACE and (
+            sid == principal
+            or (required == windows.DIRECTORY_SEARCH_ACCESS and sid == security.SID_EVERYONE)
+        ):
             allowed |= security.mask(mask)
     # Workspace metadata may already belong to a native writable root. Keep
     # those existing grants; only fixed tools/installation lookup require RX.
-    if required != DIRECTORY_ATTRIBUTES and allowed & ~READ_EXECUTE:
+    if (
+        required not in {DIRECTORY_ATTRIBUTES, windows.DIRECTORY_SEARCH_ACCESS}
+        and allowed & ~READ_EXECUTE
+    ):
         raise PermissionError(
             "sandbox group already has broader tool access; automatic grant refused"
         )
@@ -475,6 +483,49 @@ def _prepare_cwd_access(cwd: Path, sid) -> None:
     )
 
 
+def _prepare_bridge_access(root: Path, sid) -> None:
+    """Permit traversal to the host-declared store, never grant its credential leaves.
+
+    The native per-execution filesystem profile still owns the read exception for
+    one context directory. A shared sandbox group must never receive that read
+    exception through this persistent ACL preparation.
+    """
+    if (
+        not root.is_absolute()
+        or ".." in root.parts
+        or len(root.parts) == 1
+        or root.drive.startswith("\\\\")
+    ):
+        raise ValueError("bridge traversal requires a local absolute directory below a volume")
+    principal = windows.sid_text(sid)
+    with ExitStack() as stack:
+        try:
+            # Validate and pin the complete existing chain before any mutation.
+            # A fresh installation has no store until the first grant is created;
+            # resource preparation runs again before opening its native Thread.
+            current = open_directory(root, ())
+        except FileNotFoundError:
+            return
+        stack.callback(current.close)
+        pinned = []
+        for path in reversed((root, *root.parents[:-1])):
+            directory = open_directory(
+                path, (), final_access=windows.READ | windows.READ_CONTROL | windows.SYNCHRONIZE
+            )
+            stack.callback(directory.close)
+            stack.enter_context(resource_mutex(directory.identity()))
+            handle = directory.native_handles[-1]
+            with security_snapshot(handle) as (snapshot, _):
+                needs_access(snapshot, principal, windows.DIRECTORY_SEARCH_ACCESS)
+            pinned.append(handle)
+        changed = sum(
+            grant_access(handle, sid, windows.DIRECTORY_SEARCH_ACCESS) for handle in pinned
+        )
+    LOGGER.info(
+        "Bridge ancestor traversal prepared: directories=%s changed=%s", len(pinned), changed
+    )
+
+
 def prepare_tool_access(
     resources: tuple[ToolAsset, ...],
     local_group: str,
@@ -484,11 +535,14 @@ def prepare_tool_access(
     expected_principal: str | None = None,
     metadata_directories: tuple[Path, ...] = (),
     cwd: Path | None = None,
+    bridge_directory: Path | None = None,
 ) -> str:
     sid = local_group_sid(local_group)
     principal = windows.sid_text(sid)
     if expected_principal is not None and principal != expected_principal:
         raise PermissionError(RESOURCE_PRINCIPAL_CHANGED)
+    if bridge_directory is not None:
+        _prepare_bridge_access(bridge_directory, sid)
     if cwd is not None:
         _prepare_cwd_access(cwd, sid)
     metadata = [(path, DIRECTORY_LOOKUP) for path in directories]
