@@ -89,24 +89,41 @@ Settings continue to preview current documents; the task card previews saved cha
 Structured entry headings preserve per-entry edits and deletions; free-form Markdown
 is retained as user-authored content. Automatic independent additions can still append.
 
-At each local half-hour boundary (`:00` and `:30`), Serve scans registered memory
-sessions and submits their unprocessed completed turns, even below five turns.
-This is a global schedule, not a per-session inactivity timer. Running, queued,
+Serve checks registered memory sessions every 30 seconds. Each session becomes
+eligible after 30 minutes without conversation activity and submits its unprocessed
+completed turns, even below five turns. The idle clock uses durable user-message,
+turn-terminal (including failure/interruption), and confirmation-response events.
+Sending another message or finishing a turn restarts that session's clock; viewing
+history, renaming a session and switching tabs do not. Running, queued,
 confirmation-blocked, recovering, read-only and unauthorized sessions are skipped.
 The five-turn and explicit-remember triggers remain enabled. All triggers deduplicate
 completed, queued and running work per memory scope; enabling project memory does
-not repeat already processed global turns. The durable scan checkpoint catches up
-once on startup and avoids rescanning the same window after restart. Half-hour scans
-update libraries without releasing session pins and do not wait for model completion.
-Sessions deferred because authentication is unavailable are persisted separately from
-the scan window. Once authentication is restored, the next scheduler check retries
-only those sessions, including after another restart within the same window. Busy,
-read-only and disabled sessions still follow the normal scan admission rules.
+not repeat already processed global turns. Restart and restored authentication use
+the same persisted activity clock and job receipts, so eligible work catches up
+without resetting the 30-minute wait or duplicating processed turns. Idle updates
+preserve session pins and do not wait for model completion. Failed attempts are not
+resubmitted by idle polling until at least 30 minutes after their recorded finish.
+The retired fixed-window checkpoints are no longer read or written.
 
 Each extraction receives the same session's completed conversation history through
 the trigger, with `new_message_ids` identifying the unprocessed messages for that
 batch. The prompt uses earlier messages as context and extracts new information
 from the marked messages. Processing progress records only the batch's new turns.
+
+When global memory is enabled, every batch also checks Personal Background with a
+separate maintenance prompt, even without new background entries. Existing background
+queries the current batch's other extracted dimensions using lexical BM25. Matched raw
+evidence can revise existing background, but cannot independently create background
+entries or import project details. Only evidence cited by the maintenance result and its
+full source messages are retained in the global library for independent provenance;
+project maintenance still follows its own switch. In both libraries, unchanged consolidated
+results complete the batch without increasing the library revision. Overview reuse continues
+to follow the existing generation-input comparison. Global and project overviews
+remain separate. After extraction, the enabled global and project maintenance/overview
+chains run concurrently under their existing per-library writer locks. All child work
+settles before the batch returns; successful scopes are reused on retry. Database
+transactions and file publication retain their existing serialization. The other
+dimensions retain their existing maintenance behavior.
 
 At local 02:00, Serve flushes completed conversations below the five-turn threshold,
 consolidates each enabled library through the session's selected model and existing

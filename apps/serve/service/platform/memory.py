@@ -10,6 +10,7 @@ from service.platform.vocabulary import BRIDGE_ROUTE_PREFIX
 
 MEMORY_CAPABILITY = "memory"
 MEMORY_SYNC_TURNS = 5
+MEMORY_IDLE_SECONDS = 30 * 60
 MEMORY_SETTINGS_KEY = "memory"
 MEMORY_GLOBAL_DIMENSIONS = frozenset(("personal_background",))
 MEMORY_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "memory/"
@@ -39,7 +40,7 @@ MemoryDimension = Literal[
 MEMORY_DIMENSIONS = get_args(MemoryDimension)
 MEMORY_DIMENSION_HEADINGS = {
     "personal_background": "Personal Background",
-    "collaboration_process": "Collaboration with the AI Assistant",
+    "collaboration_process": "Collaboration process",
     "research_focus": "Research Focus",
     "research_arrangements_and_progress": "Research Arrangements and Progress",
     "output_requirements": "Output Requirements",

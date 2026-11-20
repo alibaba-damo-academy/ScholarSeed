@@ -12,7 +12,12 @@ MAX_CALLS = 32
 
 
 def draft_schema(
-    dimension: str, support_ids: list[str], existing_ids: list[str], *, require_items: bool = False
+    dimension: str,
+    support_ids: list[str],
+    existing_ids: list[str],
+    *,
+    require_items: bool = False,
+    allow_new: bool = True,
 ) -> dict:
     schema = {
         "type": "object",
@@ -28,7 +33,8 @@ def draft_schema(
                     "properties": {
                         "id": {
                             "type": "string",
-                            "enum": sorted(set(existing_ids)) + [NEW_ENTRY_ID],
+                            "enum": sorted(set(existing_ids))
+                            + ([NEW_ENTRY_ID] if allow_new else []),
                         },
                         "dimension": {"type": "string", "enum": [dimension]},
                         "memory": {"type": "string"},
@@ -44,6 +50,9 @@ def draft_schema(
     }
     if require_items:
         schema["properties"]["items"]["minItems"] = 1
+    if not existing_ids and not allow_new:
+        # No anchor or direct background input can create an entry. Avoid empty enums.
+        schema["properties"]["items"].update(maxItems=0, items={"type": "string"})
     return schema
 
 
