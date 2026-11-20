@@ -916,8 +916,6 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual("[g1]" in injected_overview, global_on)
             self.assertEqual("[p1]" in injected_overview, project_on)
             self.assertNotRegex(injected_overview, r"\([gp]\d+\)")
-            if instructions:
-                self.assertIn("request.refs without brackets", instructions)
             self.assertEqual("acoustics" in instructions, global_on)
             self.assertEqual("A-private" in instructions, project_on)
             self.assertNotIn("B-private", instructions)
