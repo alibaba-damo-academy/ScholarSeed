@@ -1,8 +1,7 @@
 import React, { useContext, useMemo, useState } from 'react'
-import { ArrowLeft, MessageCircle, Plus, SquareLibrary, Tags } from 'lucide-react'
+import { ArrowLeft, Check, MessageCircle, Plus, SquareLibrary, Tags } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
-  Badge,
   Button,
   Card,
   Divider,
@@ -316,7 +315,9 @@ export function HotDetail({
               />
             </Tooltip>
             {saved ? (
-              <Badge tone="success">{t('join.added')}</Badge>
+              <Button variant="primary" size="md" disabled icon={<Check />}>
+                {t('discovery.prototype.joinedLibrary')}
+              </Button>
             ) : (
               <JoinLibraryMenu
                 papers={[metadata]}
