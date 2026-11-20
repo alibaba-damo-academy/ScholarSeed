@@ -428,7 +428,7 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
             document = self.service.documents.synchronize(self.owner, target)["files"]["MEMORY.md"]
             self.assertIn(expected, document["text"])
             self.assertNotIn(hidden, document["text"])
-            self.assertIn("(g1)" if target == "global" else "(p1)", document["text"])
+            self.assertIn("[g1]" if target == "global" else "[p1]", document["text"])
             sources = self.store.sources(self.owner, target)
             if target != "global":
                 self.assertTrue(all(hidden not in row["text"] for row in sources))
@@ -906,6 +906,18 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
                 MemoryBindingRequest(global_enabled=global_on, project_enabled=project_on),
             )
             instructions = agent.instructions("session")
+            injected_overview = (
+                instructions.split("<user_memory_markdown>", 1)[1].split(
+                    "</user_memory_markdown>", 1
+                )[0]
+                if instructions
+                else ""
+            )
+            self.assertEqual("[g1]" in injected_overview, global_on)
+            self.assertEqual("[p1]" in injected_overview, project_on)
+            self.assertNotRegex(injected_overview, r"\([gp]\d+\)")
+            if instructions:
+                self.assertIn("request.refs without brackets", instructions)
             self.assertEqual("acoustics" in instructions, global_on)
             self.assertEqual("A-private" in instructions, project_on)
             self.assertNotIn("B-private", instructions)
