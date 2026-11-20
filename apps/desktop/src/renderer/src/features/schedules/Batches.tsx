@@ -213,7 +213,7 @@ export function Batches({
               </span>
               <span className="sr-only">{scheduleLabels(t).statuses[runStatus(run)]}</span>
               <span
-                className="block min-w-0 truncate text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] font-[var(--vds-fw-regular)] text-[var(--vds-text-placeholder)]"
+                className="block min-w-0 truncate text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-placeholder)]"
                 data-testid="schedule-overview-run-description"
               >
                 {run.status === 'completed' && run.title?.trim()
@@ -228,7 +228,7 @@ export function Batches({
                     icon={<EllipsisVertical />}
                     size="xs"
                     variant="ghostIcon"
-                    className="absolute top-[calc((var(--vds-lh-body-lv1)-var(--vds-icon-6))/2)] right-0 opacity-0 group-hover/batch:opacity-[var(--vds-opacity-full)] group-focus-within/batch:opacity-[var(--vds-opacity-full)] data-[state=open]:opacity-[var(--vds-opacity-full)] [&_svg]:!size-[var(--vds-icon-6)]"
+                    className="absolute top-[calc((var(--vds-lh-body-lv1)-var(--vds-icon-6))/2)] right-[var(--vds-space-1)] opacity-0 group-hover/batch:opacity-[var(--vds-opacity-full)] group-focus-within/batch:opacity-[var(--vds-opacity-full)] data-[state=open]:opacity-[var(--vds-opacity-full)] [&_svg]:!size-[var(--vds-icon-6)]"
                     label={t('batchActions', { name: label(run) })}
                   />
                 </DropdownMenuTrigger>
