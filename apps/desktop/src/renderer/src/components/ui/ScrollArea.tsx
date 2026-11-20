@@ -39,6 +39,7 @@ export interface ScrollAreaProps extends HTMLAttributes<HTMLDivElement> {
   verticalControls?: {
     previous: string
     next: string
+    variant?: 'default' | 'image'
   }
   horizontalControls?: {
     previous: string
@@ -217,7 +218,11 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
             <IconButton
               label={verticalControls.previous}
               icon={<ChevronUp />}
-              className={HORIZONTAL_CONTROL_CLASS}
+              className={
+                verticalControls.variant === 'image'
+                  ? IMAGE_CONTROL_CLASS
+                  : HORIZONTAL_CONTROL_CLASS
+              }
               onClick={() => scrollVertical(-1)}
             />
           </div>
@@ -227,7 +232,11 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
             <IconButton
               label={verticalControls.next}
               icon={<ChevronDown />}
-              className={HORIZONTAL_CONTROL_CLASS}
+              className={
+                verticalControls.variant === 'image'
+                  ? IMAGE_CONTROL_CLASS
+                  : HORIZONTAL_CONTROL_CLASS
+              }
               onClick={() => scrollVertical(1)}
             />
           </div>

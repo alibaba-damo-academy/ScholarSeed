@@ -4265,6 +4265,7 @@ export function ComponentsPage({
                   verticalControls={{
                     previous: t('overview.scrollUp', { ns: 'components' }),
                     next: t('overview.scrollDown', { ns: 'components' }),
+                    variant: 'image',
                   }}
                   horizontalControls={{
                     previous: t('controls.scrollPrevious'),
