@@ -77,7 +77,7 @@ export function Subjects({
         className="w-[var(--vds-popover-width-md)]"
         aria-label={t('discovery.subjects.choose')}
       >
-        <div className="border-b border-[var(--vds-border-default)] p-[var(--vds-space-2)]">
+        <div className="border-b border-[var(--vds-divider-default)] p-[var(--vds-space-2)]">
           <SearchBox
             autoFocus
             size="sm"
@@ -140,7 +140,7 @@ export function Subjects({
                 className="w-[var(--vds-popover-width-md)]"
                 aria-label={t(item.labelKey)}
               >
-                <div className="border-b border-[var(--vds-border-default)] p-[var(--vds-space-2)]">
+                <div className="border-b border-[var(--vds-divider-default)] p-[var(--vds-space-2)]">
                   <SearchBox
                     size="sm"
                     aria-label={t('discovery.subjects.search')}

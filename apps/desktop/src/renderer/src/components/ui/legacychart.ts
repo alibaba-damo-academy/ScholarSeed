@@ -89,7 +89,7 @@ export function renderLegacyChartSVG(
   const { model, width, height } = request
   const fontSize = parseFloat(theme.getPropertyValue('--vds-chart-font-size')) || EXPORT_FONT_SIZE
   const color = theme.getPropertyValue('--vds-chart-text').trim() || theme.color
-  const border = theme.getPropertyValue('--vds-border-default').trim() || color
+  const border = theme.getPropertyValue('--vds-divider-default').trim() || color
   const fontFamily = theme.fontFamily
   const fontWeight =
     parseFloat(theme.getPropertyValue('--vds-chart-font-weight')) || EXPORT_FONT_WEIGHT

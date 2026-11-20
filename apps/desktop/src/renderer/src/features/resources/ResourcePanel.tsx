@@ -634,7 +634,7 @@ export function ResourcePanel(): React.JSX.Element {
           {hits.map((hit) => (
             <div
               key={`${hit.path}:${hit.matched}`}
-              className="cursor-pointer border-b border-[var(--vds-border-default)] p-[var(--vds-resource-search-hit-padding)] hover:bg-[var(--vds-bg-gray-light-default)]"
+              className="cursor-pointer border-b border-[var(--vds-divider-default)] p-[var(--vds-resource-search-hit-padding)] hover:bg-[var(--vds-bg-gray-light-default)]"
               data-testid={`hit-${hit.path}`}
               onClick={() => {
                 if (hit.reveal) act.revealResourceFile(hit.path, hit.reveal)
@@ -733,7 +733,7 @@ export function ResourcePanel(): React.JSX.Element {
       data-ob="resources"
     >
       <div className="vds-panel-head">
-        <h2 className="m-0 px-1 font-['Source_Han_Serif_CN','Noto_Serif_SC','Noto_Serif_CJK_SC','Songti_SC',serif] text-[16px] font-semibold leading-[24px] tracking-normal text-[color-mix(in_srgb,var(--vds-text-8)_59%,var(--vds-text-9))] dark:text-[var(--vds-text-primary)]">
+        <h2 className="m-0 px-1 font-['Source_Han_Serif_CN','Noto_Serif_SC','Noto_Serif_CJK_SC','Songti_SC',serif] text-[16px] font-[var(--vds-fw-medium)] leading-[24px] tracking-normal text-[color-mix(in_srgb,var(--vds-text-8)_59%,var(--vds-text-9))] dark:text-[var(--vds-text-primary)]">
           {t('panel.title')}
         </h2>
       </div>

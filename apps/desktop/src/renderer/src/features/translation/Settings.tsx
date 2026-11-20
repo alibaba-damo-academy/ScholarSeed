@@ -184,7 +184,7 @@ function OfflineLanguages(): React.JSX.Element {
           </CollapsibleTrigger>
         </div>
         <CollapsibleContent>
-          <div className="grid gap-[var(--vds-space-3)] border-t border-[var(--vds-border-default)] p-[var(--vds-space-4)]">
+          <div className="grid gap-[var(--vds-space-3)] border-t border-[var(--vds-divider-default)] p-[var(--vds-space-4)]">
             <div className="flex flex-wrap gap-[var(--vds-space-2)]">
               <Input
                 className="min-w-0 flex-1"
@@ -210,13 +210,13 @@ function OfflineLanguages(): React.JSX.Element {
               {text('installedCount')} {installed} / {TRANSLATION_LANGUAGES.length}
             </span>
             <div
-              className="max-h-[var(--vds-layout-pdf-panel-width)] overflow-y-auto rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] px-[var(--vds-space-3)]"
+              className="max-h-[var(--vds-layout-pdf-panel-width)] overflow-y-auto rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] px-[var(--vds-space-3)]"
               data-testid="translation-language-list"
             >
               {languages.map((language) => (
                 <div
                   key={language}
-                  className="flex items-center justify-between gap-[var(--vds-space-3)] border-b border-[var(--vds-border-default)] py-[var(--vds-space-3)]"
+                  className="flex items-center justify-between gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] py-[var(--vds-space-3)]"
                 >
                   <span>{text(`languages.${language}`)}</span>
                   {packages[language] === 'installed' ? (

@@ -231,7 +231,7 @@ export function TagPicker({
             </small>
           )}
         </div>
-        <div className="mt-[var(--vds-space-2)] border-t border-[var(--vds-border-default)] pt-[var(--vds-space-2)]">
+        <div className="mt-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-2)]">
           {creating ? (
             <div className="relative">
               <Input
