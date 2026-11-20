@@ -41,7 +41,7 @@ func describe(op catalog.Operation) string {
 	}
 	var fields schemaOutline
 	_ = json.Unmarshal(op.Schema, &fields)
-	fmt.Fprintln(&out, "\nRequest")
+	fmt.Fprintln(&out, "\nRequest\n  Send business fields only. The product supplies turn authorization.")
 	if len(fields.Required) > 0 {
 		fmt.Fprintf(&out, "  Required: %s.\n", strings.Join(fields.Required, ", "))
 	}

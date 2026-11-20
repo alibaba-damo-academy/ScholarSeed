@@ -35,7 +35,7 @@ func TestOfflineHelpForEveryOperation(t *testing.T) {
 			if exit != 0 || secondExit != 0 || first != second || stderr != "" {
 				t.Fatalf("operation help must work offline and match --help, got %d / %d: %s", exit, secondExit, stderr)
 			}
-			for _, expected := range []string{operation.Summary, operation.Result, string(operation.Example), "Request JSON Schema", "Before running", "--request-file", "--stdin"} {
+			for _, expected := range []string{operation.Summary, operation.Result, string(operation.Example), "Request JSON Schema", "Before running", "The product supplies turn authorization.", "--request-file", "--stdin"} {
 				if !strings.Contains(first, expected) {
 					t.Errorf("operation help omitted %q", expected)
 				}

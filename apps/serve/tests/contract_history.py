@@ -430,7 +430,7 @@ class HistoryContract(unittest.TestCase):
         with redirect_stdout(output), self.assertRaises(SystemExit) as result:
             main(["artifact", "publish", "--help"])
         self.assertEqual(result.exception.code, 0)
-        self.assertIn("scholarseed-cli artifact publish", output.getvalue())
+        self.assertIn("scholarseed-bridge artifact publish", output.getvalue())
         self.assertIn("never credentials", output.getvalue())
 
     def test_unrelated_cli_value_error_does_not_offer_context_recovery(self) -> None:
