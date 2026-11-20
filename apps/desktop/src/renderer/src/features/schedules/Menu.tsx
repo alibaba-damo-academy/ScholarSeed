@@ -1,5 +1,5 @@
 import React from 'react'
-import { Ellipsis, History, Pencil, Play, Trash2 } from 'lucide-react'
+import { EllipsisVertical, History, Pencil, Play, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   DropdownMenu,
@@ -20,6 +20,7 @@ export function ScheduleMenu({
   onEdit,
   onDelete,
   onOpenChange,
+  className,
 }: {
   busy: boolean
   running: boolean
@@ -28,6 +29,7 @@ export function ScheduleMenu({
   onEdit: () => void
   onDelete: () => void
   onOpenChange?: (open: boolean) => void
+  className?: string
 }): React.JSX.Element {
   const { t } = useTranslation('schedules')
   return (
@@ -37,7 +39,8 @@ export function ScheduleMenu({
           variant="ghostIcon"
           size="mini"
           label={t('actions')}
-          icon={<Ellipsis />}
+          icon={<EllipsisVertical />}
+          className={className}
           disabled={busy}
         />
       </DropdownMenuTrigger>
