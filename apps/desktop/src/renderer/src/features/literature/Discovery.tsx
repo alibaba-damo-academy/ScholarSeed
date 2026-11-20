@@ -9,7 +9,7 @@ import {
   Search,
   RefreshCw,
   HandHelping,
-  Newspaper,
+  Compass,
   SlidersHorizontal,
   Plus,
 } from 'lucide-react'
@@ -565,7 +565,7 @@ export function Discovery(): React.JSX.Element {
                     {t('discovery.feed.personal')}
                   </TabsTrigger>
                   <TabsTrigger value="hot" className={FEED_TAB}>
-                    <Newspaper className={ICON} />
+                    <Compass className={ICON} />
                     {t('discovery.feed.hot')}
                   </TabsTrigger>
                 </TabsList>

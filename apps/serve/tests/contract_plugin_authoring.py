@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import hashlib
 import io
@@ -13,7 +14,9 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
+from service.capabilities.service.candidates import Candidates
 from service.capabilities.service.descriptor import (
     PLUGIN_DESCRIPTOR,
     PluginComponent,
@@ -141,6 +144,16 @@ class AuthoringContract(unittest.TestCase):
         ]
         generated = subprocess.run(command, capture_output=True, text=True, check=True)
         self.assertFalse(json.loads(generated.stdout)["ready_for_delivery"])
+        component_root = source / "components/comparison"
+        declaration = json.loads((source / PLUGIN_DESCRIPTOR).read_text(encoding="utf-8"))
+        self.assertEqual(declaration["schema"], 3)
+        self.assertEqual(declaration["components"], ["components/comparison/component.json"])
+        layout = {"component": "Conversation", "args": [{"field": "current"}]}
+        compiler = patch(
+            "service.capabilities.service.descriptor.compile_layout", return_value=layout
+        )
+        checked = compiler.start()
+        self.addCleanup(compiler.stop)
         archive = self.root / "comparison.zip"
         status, result = self.call(
             "pack",
@@ -154,6 +167,7 @@ class AuthoringContract(unittest.TestCase):
         )
         self.assertEqual(status, 0, result)
         self.assertFalse(result["runtime_verified"])
+        self.assertEqual(result["package_schema"], 3)
         descriptor = result["descriptor"]
         self.assertIsNone(descriptor.get("ui"))
         (component,) = descriptor["components"]
@@ -161,7 +175,29 @@ class AuthoringContract(unittest.TestCase):
         self.assertEqual(component["openui"]["component"], "Conversation")
         with zipfile.ZipFile(archive) as package:
             self.assertFalse(any(path.endswith(".js") for path in package.namelist()))
-        request_path = source / "requests/display.json"
+            self.assertEqual(json.loads(package.read(PLUGIN_DESCRIPTOR)), declaration)
+            for filename in (
+                "component.json",
+                "layout.openui",
+                "input.schema.json",
+                "example.json",
+                "requests/display.json",
+            ):
+                self.assertEqual(
+                    package.read(f"components/comparison/{filename}"),
+                    (component_root / filename).read_bytes(),
+                )
+        checked.assert_called_once()
+        self.assertEqual(component["preview"], "components/comparison/example.json")
+        checked.reset_mock()
+        candidates = Candidates(host_version="0.2.0", capabilities=())
+        candidate = candidates.check(archive.read_bytes())
+        checked.assert_called_once()
+        self.assertTrue(candidate["capabilities_verified"])
+        preview = candidates.preview(candidate["candidate"], candidate["sha256"])
+        self.assertEqual(preview["descriptor"], result["descriptor"])
+        self.assertEqual(preview["scenarios"], result["scenarios"])
+        request_path = component_root / "requests/display.json"
         request = json.loads(request_path.read_text(encoding="utf-8"))
         self.assertEqual(request["slot"], component["slot"])
         for current, valid in ((["15 days"], True), (["21 days"], True), (21, False)):
@@ -175,13 +211,116 @@ class AuthoringContract(unittest.TestCase):
         self.assertNotEqual(duplicate.returncode, 0)
         self.assertEqual(before, (source / "SKILL.md").read_bytes())
 
+    def test_interactive_scaffold_packages_a_private_request_with_answer_examples(self):
+        script = (
+            Path(__file__).resolve().parents[3]
+            / "skills/community/plugin-create/scripts/scaffold.py"
+        )
+        source = self.root / "selection"
+        generated = subprocess.run(
+            [
+                sys.executable,
+                str(script),
+                "interaction",
+                str(source),
+                "--name",
+                "test-selection",
+                "--host",
+                "==0.2.0",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(generated.returncode, 0, generated.stderr)
+        report = json.loads(generated.stdout)
+        self.assertFalse(report["ready_for_delivery"])
+        component_root = source / "components/interaction"
+        descriptor = source / PLUGIN_DESCRIPTOR
+        request = component_root / "requests/request.json"
+        status, validation = self.call("validate", descriptor, request)
+        self.assertEqual(status, 0, validation)
+        self.assertFalse((component_root / "entry.js").exists())
+        (component_root / "entry.js").write_text("(() => {})();", encoding="utf-8")
+        archive = self.root / "selection.zip"
+        status, checked = self.call(
+            "pack",
+            source,
+            "--name",
+            "test-selection",
+            "--version",
+            "0.1.0",
+            "--output",
+            archive,
+            "--check-entries",
+        )
+        self.assertEqual(status, 0, checked)
+        self.assertEqual(checked["descriptor"]["schema"], 2)
+        (component,) = checked["descriptor"]["components"]
+        self.assertEqual(component["slot"], "test-selection.interaction")
+        self.assertTrue(component["workbench"])
+        validate_component_submission(component, "apply", {"selected": False})
+        with self.assertRaises(ValueError):
+            validate_component_submission(component, "apply", {"selected": "false"})
+        scenario = checked["scenarios"]["interaction"]
+        self.assertEqual(
+            {item["selected"] for item in scenario["submissions"]["apply"]}, {True, False}
+        )
+        self.assertFalse(checked["runtime_verified"])
+        with zipfile.ZipFile(archive) as package:
+            for name in ("view.jsx", "entry.js", "example.json", "requests/request.json"):
+                self.assertIn(f"components/interaction/{name}", package.namelist())
+
+    def test_external_paths_are_rejected_and_missing_compiler_fails_closed(self):
+        declaration = {
+            **self.descriptor,
+            "schema": 3,
+            "components": ["components/../component.json"],
+        }
+        request = self.root / "request.json"
+        request.write_text("{}", encoding="utf-8")
+        self.descriptor = declaration
+        self.save_descriptor()
+        status, result = self.call("validate", self.source / PLUGIN_DESCRIPTOR, request)
+        self.assertEqual(status, 1)
+        self.assertEqual(result["issues"][0]["code"], "component_path_invalid")
+        component = self.source / "components/comparison"
+        component.mkdir(parents=True)
+        declaration["components"] = ["components/comparison/component.json"]
+        self.save_descriptor()
+        registration = {
+            "id": "comparison",
+            "slot": "sample.comparison",
+            "layout": {"format": "openui-lang", "version": 1, "path": "layout.openui"},
+            "input_schema": "input.schema.json",
+            "preview": "../comparison.json",
+            "bindings": {},
+        }
+        (component / "input.schema.json").write_text('{"type":"object"}', encoding="utf-8")
+        (component / "layout.openui").write_text("root = Conversation([])", encoding="utf-8")
+        (component / "component.json").write_text(json.dumps(registration), encoding="utf-8")
+        status, result = self.call("validate", self.source / PLUGIN_DESCRIPTOR, request)
+        self.assertEqual(status, 1)
+        self.assertEqual(result["issues"][0]["code"], "component_resource_path_invalid")
+        registration["preview"] = "comparison.json"
+        (component / "component.json").write_text(json.dumps(registration), encoding="utf-8")
+        status, result = self.call("validate", self.source / PLUGIN_DESCRIPTOR, request)
+        self.assertEqual(status, 1)
+        self.assertEqual(result["issues"][0]["code"], "resource_missing")
+        (component / "comparison.json").write_text('{"data":{},"responses":{}}', encoding="utf-8")
+        with patch(
+            "service.capabilities.service.layout.SERVICE_BUNDLED_UI", self.root / "absent.zip"
+        ):
+            status, result = self.call("validate", self.source / PLUGIN_DESCRIPTOR, request)
+        self.assertEqual(status, 1)
+        self.assertEqual(result["issues"][0]["code"], "openui_template_compiler_unavailable")
+
     def test_contract_identity_matches_full_contract_and_is_compact(self):
         status, full = self.call("describe")
         self.assertEqual(status, 0)
         identity = full.pop("identity")
         canonical = json.dumps(full, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         self.assertEqual(identity["sha256"], hashlib.sha256(canonical.encode()).hexdigest())
-        self.assertEqual(identity["version"], "1.0.0")
+        self.assertEqual(identity["version"], "1.1.0")
         status, compact = self.call("describe", "--identity")
         self.assertEqual(status, 0)
         self.assertEqual(compact, identity)
@@ -398,6 +537,44 @@ class AuthoringContract(unittest.TestCase):
         self.assertEqual(checked["validation_stage"], "offline")
         self.assertFalse(checked["authorized"])
         self.assertFalse(checked["runtime_verified"])
+
+    def test_render_input_binds_the_executable_and_checks_sample_data(self):
+        self.descriptor["components"] = [
+            {
+                "id": "card",
+                "slot": "sample-plugin.card",
+                "entry": "card.js",
+                "preview": "card.json",
+                "input_schema": {
+                    "type": "object",
+                    "properties": {"label": {"type": "string"}},
+                    "required": ["label"],
+                },
+            }
+        ]
+        self.save_descriptor()
+        entry = b"window.plugin.onState(() => {});"
+        (self.source / "card.js").write_bytes(entry)
+        (self.source / "card.json").write_text(
+            '{"data": {"label": "example"}, "responses": {}}', encoding="utf-8"
+        )
+        archive = self.root / "sample.zip"
+        status, package = self.pack(archive)
+        self.assertEqual(status, 0, package)
+        for sample in ({"label": "样例"}, {"label": False}):
+            request = {"package": str(archive), "component": "card", "data": sample}
+            with (
+                self.subTest(sample=sample),
+                patch("sys.stdin", io.TextIOWrapper(io.BytesIO(json.dumps(request).encode()))),
+            ):
+                status, result = self.call("render-input")
+            if isinstance(sample["label"], str):
+                self.assertEqual(status, 0, result)
+                self.assertEqual(result["sha256"], package["sha256"])
+                self.assertEqual(base64.b64decode(result["snapshot"]["files"]["card.js"]), entry)
+            else:
+                self.assertEqual(status, 1, result)
+                self.assertNotIn("snapshot", result)
 
     def test_invalid_plugin_does_not_publish_archive(self):
         self.descriptor["ui"] = {"entry": "missing.html", "preview": "preview.json"}
