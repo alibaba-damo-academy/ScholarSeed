@@ -37,6 +37,24 @@
       "empty": "No recommended papers in {{topic}}",
       "emptyHint": "Choose another discipline or view all papers."
     },
+    "hot": {
+      "filter": "Filter categories",
+      "allCategories": "All categories",
+      "search": "Search categories…",
+      "noMatches": "No matching categories",
+      "openPaper": "Open {{name}}",
+      "abstract": "Abstract",
+      "related": "Related papers",
+      "relatedLoading": "Loading related papers…",
+      "relatedEmpty": "No related papers",
+      "citations": "{{count}} citations",
+      "original": "Original",
+      "loadFailed": "Failed to load hot papers",
+      "retry": "Retry",
+      "empty": "No hot papers",
+      "emptyHint": "Try another category, or view all categories.",
+      "discussPrompt": "Using the paper below, help me understand its core method, key findings, and limitations, citing evidence; if the full text is unavailable, say so explicitly.\n\nPaper: {{title}}\nAuthors: {{authors}}\nOriginal: {{url}}"
+    },
     "guide": {
       "emptyHint": "Add to your library for ScholarSeed AI insights",
       "hint": "Add to your library for ScholarSeed AI insights",
