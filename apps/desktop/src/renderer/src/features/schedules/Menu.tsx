@@ -13,6 +13,7 @@ import {
 const ICON = 'size-[var(--vds-icon-8)] shrink-0'
 
 export function ScheduleMenu({
+  className,
   busy,
   running,
   onHistory,
@@ -21,6 +22,7 @@ export function ScheduleMenu({
   onDelete,
   onOpenChange,
 }: {
+  className?: string
   busy: boolean
   running: boolean
   onHistory: () => void
@@ -34,6 +36,7 @@ export function ScheduleMenu({
     <DropdownMenu onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
         <IconButton
+          className={className}
           variant="ghostIcon"
           size="mini"
           label={t('actions')}

@@ -226,9 +226,11 @@ test('overview previews five artifacts, expands inline and fades only overflowin
           height: element.getBoundingClientRect().height,
           border: style.borderTopWidth,
           font: style.fontSize,
+          weight: style.fontWeight,
+          color: style.color,
         }
       }),
-      { height: 30, border: '0px', font: '12px' }
+      { height: 30, border: '0px', font: '14px', weight: '500', color: 'rgb(39, 39, 39)' }
     )
     await section.click()
     await expect(page.getByText('Section content')).not.toBeVisible()
@@ -241,10 +243,7 @@ test('overview previews five artifacts, expands inline and fades only overflowin
     await expect(page.getByTestId('group-6-more')).toHaveText('查看更多（1）')
     assert.equal(
       await page.getByTestId('group-6-more').evaluate((element) => getComputedStyle(element).color),
-      await page
-        .getByTestId('group-0')
-        .locator('p')
-        .evaluate((element) => getComputedStyle(element).color)
+      'rgb(109, 109, 109)'
     )
     await expect(page.getByTestId('sources').getByRole('button')).toHaveCount(1)
     await expect(page.getByTestId('empty-sources')).toHaveCount(0)
