@@ -235,7 +235,7 @@ test('overview previews five artifacts, expands inline and fades only overflowin
           color: style.color,
         }
       }),
-      { height: 30, border: '0px', font: '14px', weight: '500', color: 'rgb(39, 39, 39)' }
+      { height: 30, border: '0px', font: '14px', weight: '400', color: 'rgb(39, 39, 39)' }
     )
     await section.click()
     await expect(page.getByText('Section content')).not.toBeVisible()
