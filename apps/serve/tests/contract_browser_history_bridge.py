@@ -22,7 +22,7 @@ from service.chat.persistence.catalog import SessionCatalogStore, SessionPrincip
 from service.chat.persistence.events import ProductEventStore
 from service.chat.runtime.interaction import SessionInteractions
 from service.chat.runtime.live import LiveSession
-from service.chat.runtime.tools import execute_service_tool
+from service.chat.runtime.tools import invoke_bridge_operation
 from service.platform.activity import Activities, ActivityDomain
 from service.platform.bridge import (
     BRIDGE_CALLBACK_REQUEST_HEADER,
@@ -54,7 +54,7 @@ class BrowserHistoryBridgeContracts(unittest.TestCase):
             patch("service.chat.runtime.tools.httpx.AsyncClient", side_effect=local_client),
         ):
             result = asyncio.run(
-                execute_service_tool(
+                invoke_bridge_operation(
                     {
                         "capability": "browser-history",
                         "operation": "search",

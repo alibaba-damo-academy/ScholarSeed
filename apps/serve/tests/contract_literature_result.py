@@ -228,8 +228,12 @@ class LiteratureResultContract(unittest.TestCase):
         self.assertIn("ends the current turn immediately", skill)
         phase_four = skill.index("## Phase 4: authorize and download")
         skill_stage = skill.index('stage.py" authorize-download', phase_four)
-        skill_publication = skill.index("`scholarseed_bridge` model tool", skill_stage)
+        skill_publication = skill.index(
+            '`scholarseed-bridge` CLI with `{"capability":"literature","operation":"result",',
+            skill_stage,
+        )
         skill_download = skill.index('stage.py" download', skill_publication)
+        self.assertIn('"checkpoint":"selection"', skill[skill_publication:skill_download])
         self.assertLess(skill_stage, skill_publication)
         self.assertLess(skill_publication, skill_download)
 

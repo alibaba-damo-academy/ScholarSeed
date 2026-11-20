@@ -703,9 +703,9 @@ Code 和 Diagram 不再作为官方独立导出或预览入口；改用 Markdown
 
 ### Script-generated request data / 脚本生成请求数据
 
-The model-facing `scholarseed_bridge` accepts exactly one of `request` (an object)
-or `request_file` (a JSON file inside the session working directory). Existing
-inline requests remain supported. A file contains the complete operation request,
+The `scholarseed-bridge` CLI accepts an inline request with `--json`, a JSON file
+inside the session working directory with `--request-file`, or JSON via `--stdin`.
+A file contains the complete operation request,
 not the outer capability/operation envelope and not a bare Dataset. Relative paths
 start at the session working directory; absolute paths must remain inside it.
 Links and non-regular files are not accepted. The same operation validation and
@@ -715,12 +715,8 @@ For Plot, have Python/Bash calculate the values and serialize the complete reque
 using the current component contract. Print only the output path and a small
 summary, then call, for example:
 
-```json
-{
-  "capability": "component",
-  "operation": "display",
-  "request_file": "output/plot-request.json"
-}
+```sh
+scholarseed-bridge component display --request-file output/plot-request.json
 ```
 
 The file contains `{request_id,title,slot:"plot.view",data:{model:{kind,dataset,x,y}}}`.
@@ -734,7 +730,7 @@ capacity and card-publication byte ceilings are removed; structural and mathemat
 validation, authorization and response-size policies remain. This does not promise
 unlimited browser memory or rendering performance.
 
-`scholarseed_bridge` 支持内联 `request` 或文件 `request_file`，两者二选一。文件需位于
+`scholarseed-bridge` CLI 通过 `--json`、`--request-file` 或 `--stdin` 接收业务请求。文件需位于
 当前会话工作目录，包含完整业务请求，不是外层 capability/operation，也不只是 Dataset。
 相对路径以会话工作目录为基准；绝对路径也必须位于该目录。拒绝链接和非普通文件，读取后
 沿用相同操作校验和授权。Python/Bash 计算并序列化数值，只输出路径和简短摘要；Agent
