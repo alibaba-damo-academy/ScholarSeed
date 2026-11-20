@@ -663,13 +663,17 @@ function SearchContents({
           {!running && papers.length === 0 ? (
             <EmptyState
               data-testid="search-empty-state"
-              className="min-h-0 flex-1 content-center font-[number:var(--vds-fw-regular)]"
-              icon={<Search aria-hidden="true" className="size-[var(--vds-icon-9)]" />}
+              className="min-h-0 flex-1"
+              variant="compact"
+              iconTone="subtle"
+              icon={<Search aria-hidden="true" strokeWidth={1.5} />}
               title={t('search.noResults')}
               description={
-                status === 'completed' || status === 'empty'
-                  ? t('search.noMetadata')
-                  : t('search.searchFailed')
+                <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
+                  {status === 'completed' || status === 'empty'
+                    ? t('search.noMetadata')
+                    : t('search.searchFailed')}
+                </span>
               }
             />
           ) : !running ? (
