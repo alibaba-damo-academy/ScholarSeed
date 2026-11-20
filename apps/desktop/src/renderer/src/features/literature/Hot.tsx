@@ -174,7 +174,7 @@ function HotCard({
       <div
         data-testid="hot-card-actions"
         data-joined={saved}
-        className="data-[joined=true]:opacity-[var(--vds-opacity-full)] pointer-events-none absolute right-[var(--vds-space-4)] top-[var(--vds-space-3)] z-[var(--vds-z-local-control)] flex gap-[var(--vds-space-1)] opacity-0 group-hover/hot-card:pointer-events-auto group-hover/hot-card:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/hot-card:pointer-events-auto group-has-[:focus-visible]/hot-card:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)]"
+        className="data-[joined=true]:opacity-[var(--vds-opacity-full)] pointer-events-none absolute right-[var(--vds-space-4)] top-[calc(var(--vds-space-3)+(var(--vds-lh-body-lv2)-var(--vds-control-height-md))/2)] z-[var(--vds-z-local-control)] flex gap-[var(--vds-space-1)] opacity-0 group-hover/hot-card:pointer-events-auto group-hover/hot-card:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/hot-card:pointer-events-auto group-has-[:focus-visible]/hot-card:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)]"
       >
         {saved ? (
           <JoinedIcon />
