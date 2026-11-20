@@ -11,20 +11,23 @@ from unittest.mock import patch
 from jsonschema import Draft202012Validator
 
 from service.chat.runtime import tools as service_tools
-from service.chat.runtime.tools import SERVICE_BRIDGE_TOOL, SERVICE_PLAN_TOOL, execute_service_tool
+from service.chat.runtime.tools import (
+    SERVICE_PLAN_TOOL,
+    execute_service_tool,
+    invoke_bridge_operation,
+)
 from service.chat.service.contracts import describe_contract
 from service.platform.bridge import (
     ARTIFACT_BATCH_TOOL_NAME,
     BRIDGE_REQUESTS,
     CONTRACT_GUIDANCE_KEY,
     CONTRACT_PREREQUISITES_KEY,
+    ContractDescribe,
     PdfQuery,
     PlanAction,
     PlanRead,
     PlanStructure,
 )
-
-TOOL_BYTES_LIMIT = 5000
 
 
 class BridgeToolContracts(unittest.TestCase):
@@ -90,7 +93,7 @@ class BridgeToolContracts(unittest.TestCase):
                     service_tools.artifact_tool_missing_parameters(ARTIFACT_BATCH_TOOL_NAME, result)
                 )
                 self.assertFalse(
-                    service_tools.artifact_tool_missing_parameters(SERVICE_BRIDGE_TOOL.name, result)
+                    service_tools.artifact_tool_missing_parameters("update_plan", result)
                 )
         self.assertFalse(
             service_tools.artifact_tool_missing_parameters(
@@ -98,35 +101,6 @@ class BridgeToolContracts(unittest.TestCase):
                 {"ok": False, "status": "partial", "retry_files": [{"path": "missing.md"}]},
             )
         )
-
-    def test_bridge_request_sources_are_exclusive_and_preserve_inline_contracts(self):
-        schema = SERVICE_BRIDGE_TOOL.input_schema
-        self.assertNotIn("allOf", schema)
-        self.assertEqual(
-            set(schema["properties"]), {"capability", "operation", "request", "request_file"}
-        )
-        self.assertEqual(schema["minProperties"], len(schema["required"]) + 1)
-        self.assertEqual(schema["maxProperties"], schema["minProperties"])
-        validator = Draft202012Validator(schema)
-        for capability, operation in sorted(set(BRIDGE_REQUESTS) | {("contract", "describe")}):
-            with self.subTest(capability=capability, operation=operation):
-                base = {"capability": capability, "operation": operation}
-                request = (
-                    {"target_capability": "history", "target_operation": "list"}
-                    if (capability, operation) == ("contract", "describe")
-                    else {}
-                )
-                self.assertTrue(validator.is_valid({**base, "request": request}))
-                self.assertTrue(validator.is_valid({**base, "request_file": "output/plot.json"}))
-                for invalid in (
-                    base,
-                    {**base, "request": request, "request_file": "output/plot.json"},
-                    {**base, "request_file": ""},
-                    {**base, "request_file": None},
-                    {**base, "request": []},
-                    {**base, "request": request, "extra": True},
-                ):
-                    self.assertFalse(validator.is_valid(invalid), invalid)
 
     def test_artifact_contract_distinguishes_explicit_stage_delivery_from_working_files(self):
         contract = describe_contract("artifact", "publish")
@@ -176,8 +150,6 @@ class BridgeToolContracts(unittest.TestCase):
         self.assertIn("Invocation", self.guidance(internal))
         self.assertIn("search/run", self.guidance(internal))
         self.assertIn("managed embedded browser", guidance)
-        self.assertIn("search/run", SERVICE_BRIDGE_TOOL.description)
-        self.assertNotIn("search/browser", SERVICE_BRIDGE_TOOL.description)
         self.assertIn("response_path", self.guidance(internal))
         request = BRIDGE_REQUESTS[("search", "run")].request_type.model_validate(
             {"query": "A2UI 最近研究", "profile": "browser", "limit": 20}
@@ -355,7 +327,7 @@ class BridgeToolContracts(unittest.TestCase):
 
     def invalid(self, capability, operation, request):
         return asyncio.run(
-            execute_service_tool(
+            invoke_bridge_operation(
                 {"capability": capability, "operation": operation, "request": request},
                 session_id="session",
                 token="token",
@@ -367,73 +339,16 @@ class BridgeToolContracts(unittest.TestCase):
         guidance = contract["guidance"]
         return " ".join(guidance) if isinstance(guidance, list) else guidance
 
-    def test_compact_schema_covers_every_operation_and_preserves_pairs(self):
-        schema = SERVICE_BRIDGE_TOOL.input_schema
-        Draft202012Validator.check_schema(schema)
-        validator = Draft202012Validator(schema)
-        pairs = set()
-        for branch in schema["oneOf"]:
-            fields = branch["properties"]
-            operation = fields["operation"]
-            for name in operation.get("enum", [operation.get("const")]):
-                pairs.add((fields["capability"]["const"], name))
-        self.assertEqual(pairs, set(BRIDGE_REQUESTS) | {("contract", "describe")})
-        self.assertNotIn("TaskActivate", schema.get("$defs", {}))
-        for request in (self.activation(), self.activation(workspace=42), {}):
-            validator.validate({"capability": "task", "operation": "activate", "request": request})
-        self.assertFalse(
-            validator.is_valid(
-                {
-                    "capability": "history",
-                    "operation": "activate",
-                    "request": {},
-                }
-            )
-        )
-
-    def test_whole_tool_has_bounded_size_and_no_eager_contracts(self):
-        tool = {
-            "name": SERVICE_BRIDGE_TOOL.name,
-            "type": "function",
-            "description": SERVICE_BRIDGE_TOOL.description,
-            "parameters": SERVICE_BRIDGE_TOOL.input_schema,
-        }
-        self.assertLessEqual(
-            len(json.dumps(tool, separators=(",", ":")).encode()), TOOL_BYTES_LIMIT
-        )
-        for entry in BRIDGE_REQUESTS.values():
-            self.assertNotIn(
-                json.dumps(entry.request_type.model_json_schema(), separators=(",", ":")),
-                SERVICE_BRIDGE_TOOL.description,
-            )
-
     def test_describe_request_is_fully_declared(self):
-        validator = Draft202012Validator(SERVICE_BRIDGE_TOOL.input_schema)
-        validator.validate(
-            {
-                "capability": "contract",
-                "operation": "describe",
-                "request": {
-                    "target_capability": "task",
-                    "target_operation": "activate",
-                },
-            }
-        )
+        validator = Draft202012Validator(ContractDescribe.model_json_schema())
+        validator.validate({"target_capability": "task", "target_operation": "activate"})
         for request in (
             {},
             {"target_capability": "task"},
             {"target_capability": "task", "target_operation": 42},
             {"target_capability": "task", "target_operation": "activate", "extra": True},
         ):
-            self.assertFalse(
-                validator.is_valid(
-                    {
-                        "capability": "contract",
-                        "operation": "describe",
-                        "request": request,
-                    }
-                )
-            )
+            self.assertFalse(validator.is_valid(request))
 
     def test_every_operation_has_a_complete_discoverable_contract(self):
         for (capability, operation), entry in BRIDGE_REQUESTS.items():
@@ -732,9 +647,6 @@ class BridgeToolContracts(unittest.TestCase):
         for field in PdfQuery.model_fields:
             self.assertIn(field, contract["request_schema"]["properties"])
         self.assertIn("not PDF page numbers", self.guidance(contract))
-        self.assertNotIn(
-            "PDF", SERVICE_BRIDGE_TOOL.input_schema["properties"]["request"]["description"]
-        )
 
     def test_managed_fulltext_contract_keeps_acquired_refs_out_of_catalogue_admission(self):
         acquire = describe_contract("literature", "acquire")
