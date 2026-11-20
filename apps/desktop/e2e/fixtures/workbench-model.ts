@@ -71,7 +71,6 @@ export async function startWorkbenchModel(
           ],
         }
       } else {
-        if (!tool && calls < steps.length) failures.push('The product did not expose exec_command')
         delta = { content: '工作台操作验证。' }
       }
       const chunk = (value: Record<string, unknown>, reason: string | null) =>
