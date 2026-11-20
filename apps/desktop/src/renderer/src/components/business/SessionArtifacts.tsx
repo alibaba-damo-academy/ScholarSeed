@@ -334,7 +334,7 @@ export function OverviewGroup({
               </span>
               <Chevron
                 aria-hidden
-                className="hidden group-hover/overview-heading:block group-focus-visible/overview-heading:block"
+                className="hidden text-[var(--vds-icon-outline-default)] group-hover/overview-heading:block group-focus-visible/overview-heading:block"
               />
             </>
           ) : (
@@ -343,7 +343,10 @@ export function OverviewGroup({
         </span>
       ) : (
         collapsible && (
-          <Chevron aria-hidden className="invisible group-hover/overview-heading:visible" />
+          <Chevron
+            aria-hidden
+            className="invisible text-[var(--vds-icon-outline-default)] group-hover/overview-heading:visible"
+          />
         )
       )}
       {sourceGroup && items.length > 0 && (
@@ -508,9 +511,9 @@ export function OverviewSection({
             </EllipsisText>
             {count === undefined ? (
               open ? (
-                <ChevronDown aria-hidden />
+                <ChevronDown aria-hidden className="text-[var(--vds-icon-outline-default)]" />
               ) : (
-                <ChevronRight aria-hidden />
+                <ChevronRight aria-hidden className="text-[var(--vds-icon-outline-default)]" />
               )
             ) : (
               <>
@@ -520,12 +523,12 @@ export function OverviewSection({
                 {open ? (
                   <ChevronDown
                     aria-hidden
-                    className="hidden group-hover/overview-heading:block group-focus-visible/overview-heading:block"
+                    className="hidden text-[var(--vds-icon-outline-default)] group-hover/overview-heading:block group-focus-visible/overview-heading:block"
                   />
                 ) : (
                   <ChevronRight
                     aria-hidden
-                    className="hidden group-hover/overview-heading:block group-focus-visible/overview-heading:block"
+                    className="hidden text-[var(--vds-icon-outline-default)] group-hover/overview-heading:block group-focus-visible/overview-heading:block"
                   />
                 )}
               </>
