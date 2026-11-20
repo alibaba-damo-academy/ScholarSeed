@@ -330,13 +330,25 @@ export function Reader({
             </p>
             <div className={`flex flex-wrap items-center gap-[var(--vds-space-2)] ${META}`}>
               <span>{paper.metadata.venue}</span>
-              <span aria-hidden="true">|</span>
+              <Divider
+                aria-hidden="true"
+                orientation="vertical"
+                className="!m-0 !min-h-0 !h-[var(--vds-space-2)] !self-center [--vds-divider-color:var(--vds-border-default)]"
+              />
               <span>{paper.published.slice(0, 4)}</span>
-              <span aria-hidden="true">|</span>
+              <Divider
+                aria-hidden="true"
+                orientation="vertical"
+                className="!m-0 !min-h-0 !h-[var(--vds-space-2)] !self-center [--vds-divider-color:var(--vds-border-default)]"
+              />
               <span className="min-w-0">{paper.metadata.authors.join(', ')}</span>
               {identifier && (
                 <>
-                  <span aria-hidden="true">|</span>
+                  <Divider
+                    aria-hidden="true"
+                    orientation="vertical"
+                    className="!m-0 !min-h-0 !h-[var(--vds-space-2)] !self-center [--vds-divider-color:var(--vds-border-default)]"
+                  />
                   <Link
                     href={identifier.url}
                     icon={identifier.kind === 'doi'}
@@ -766,7 +778,7 @@ export function Reader({
                                       <Divider
                                         aria-hidden="true"
                                         orientation="vertical"
-                                        className="!m-0 !min-h-0 !h-[var(--vds-font-body-lv1)] !self-center !border-[var(--vds-border-default)]"
+                                        className="!m-0 !min-h-0 !h-[var(--vds-space-2)] !self-center [--vds-divider-color:var(--vds-border-default)]"
                                       />
                                     )}
                                     <EllipsisText
