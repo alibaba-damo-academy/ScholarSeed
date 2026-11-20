@@ -166,6 +166,9 @@ test('overview opens only the server directory for the current task and ignores 
     await page.goto(`${server.resolvedUrls!.local[0]}__directory`)
     const button = page.getByTestId('task-overview-directory')
     await expect(button).toBeDisabled()
+    await button.locator('..').hover()
+    await expect(page.getByRole('tooltip', { name: '在访达打开', exact: true })).toBeVisible()
+    await page.mouse.move(0, 0)
     await page.evaluate(() =>
       (window as unknown as DirectoryProbe).listings['task-a']({
         root: '/project',
@@ -176,6 +179,8 @@ test('overview opens only the server directory for the current task and ignores 
       })
     )
     await expect(button).toBeEnabled()
+    await button.hover()
+    await expect(page.getByRole('tooltip', { name: '在访达打开', exact: true })).toBeVisible()
     await button.click()
     assert.deepEqual(await page.evaluate(() => (window as unknown as DirectoryProbe).opened), [
       '/project/output/a',
