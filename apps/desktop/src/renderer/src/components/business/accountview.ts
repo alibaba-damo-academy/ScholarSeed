@@ -1,6 +1,8 @@
 import { createLocalization } from '../../../../localization/engine.ts'
 import english from '../../../../localization/locales/en/components.json' with { type: 'json' }
 import chinese from '../../../../localization/locales/zh/components.json' with { type: 'json' }
+import englishShell from '../../../../localization/locales/en/shell.json' with { type: 'json' }
+import chineseShell from '../../../../localization/locales/zh/shell.json' with { type: 'json' }
 import { LOCALES } from '../../../../localization/catalog.ts'
 import {
   SYSTEM_LANGUAGE_MODE,
@@ -15,11 +17,29 @@ import {
 } from '../../../../menu.ts'
 
 const localizations = {
-  en: createLocalization('en', { en: { components: english }, zh: { components: chinese } }),
-  'zh-CN': createLocalization('zh', { en: { components: english }, zh: { components: chinese } }),
+  en: createLocalization('en', {
+    en: { components: english, shell: englishShell },
+    zh: { components: chinese, shell: chineseShell },
+  }),
+  'zh-CN': createLocalization('zh', {
+    en: { components: english, shell: englishShell },
+    zh: { components: chinese, shell: chineseShell },
+  }),
 }
 export const accountMenuText = (locale: AccountMenuView['locale']) =>
   localizations[locale].getFixedT(null, 'components')
+
+export function accountAppearanceText(
+  view: AccountMenuView,
+  appliedTheme: 'light' | 'dark'
+): string {
+  const translate = accountMenuText(view.locale)
+  const theme = view.theme ?? DEFAULT_RENDERER_PREFERENCES.theme
+  if (theme !== 'system') return translate(`preferences.${theme}`)
+  return localizations[view.locale].getFixedT(null, 'shell')('accountMenu.systemAppearance', {
+    appearance: translate(`preferences.${appliedTheme}`),
+  })
+}
 export interface AccountMenuLease {
   identityRevision: number
   menuRevision: number

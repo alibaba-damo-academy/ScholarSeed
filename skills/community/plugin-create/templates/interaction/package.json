@@ -1,0 +1,14 @@
+{
+  "name": "scholarseed-interaction-example",
+  "private": true,
+  "scripts": {
+    "build": "esbuild view.jsx --bundle --platform=browser --format=iife --minify --outfile=entry.js"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

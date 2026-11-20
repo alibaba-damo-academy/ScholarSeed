@@ -1,7 +1,6 @@
-"""Global half-hour scanning and cross-trigger, per-scope deduplication."""
+"""Per-session idle scanning and cross-trigger, per-scope deduplication."""
 
 import asyncio
-import json
 import tempfile
 import unittest
 from datetime import datetime
@@ -26,11 +25,11 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
         self.store = MemoryStore(Path(temporary.name).resolve() / "memory.sqlite3")
         self.versions = MemoryVersions(self.store.path)
         self.versions.checkpoint("daily_reflection", "2026-11-19")
-        self.versions.checkpoint("half_hour_scan", "2026-11-19T10:00:00")
         self.data = {}
         self.jobs = []
         self.explicit = set()
         self.released = []
+        self.now = datetime(2026, 11, 19, 10, 0)
         self.memory = SimpleNamespace(
             versions=self.versions,
             owner_for_session=lambda _: "owner",
@@ -52,6 +51,7 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
             status=lambda ids, *_: {"sessions": [self.data[sid]["status"] for sid in ids]},
         )
         events = SimpleNamespace(
+            last_conversation_activity_at=lambda sid: self.data[sid]["last_activity"],
             turn_activity_snapshot=lambda sid: self.data[sid]["turns"],
             decorate_history=lambda _, rows: rows,
             activity_snapshot=lambda _: [],
@@ -74,6 +74,7 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
         job = {
             "session": sid,
             "state": "queued",
+            "created_at": self.now.timestamp(),
             "input": {"snapshot": snapshot, "maintenance_scopes": scopes},
         }
         self.jobs.append(job)
@@ -86,6 +87,7 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
             "readonly": False,
             "status": {},
             "switches": {"global_enabled": True, "project_enabled": True},
+            "last_activity": None,
             "turns": [],
             "messages": [],
         }
@@ -94,31 +96,73 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
 
     def turn(self, sid):
         data = self.data[sid]
+        data["last_activity"] = self.now.timestamp()
         tid = str(len(data["turns"]) + 1)
         data["turns"].append({"turn_id": tid, "outcome": "completed"})
         for role in ("user", "assistant"):
             data["messages"].append({"turn_id": tid, "role": role, "text": role + tid})
 
     async def tick(self, hour, minute):
-        await self.scanner.tick(datetime(2026, 11, 19, hour, minute))
+        self.now = datetime(2026, 11, 19, hour, minute)
+        await self.scanner.tick(self.now)
 
-    async def test_global_boundary_flushes_all_sessions_and_retains_pins(self):
+    async def test_each_session_waits_thirty_minutes_without_releasing_pins(self):
         self.session("a", 3)
+        await self.tick(10, 20)
         self.session("b", 1)
         await self.tick(10, 29)
         self.assertFalse(self.jobs)
         await self.tick(10, 30)
-        self.assertEqual([job["session"] for job in self.jobs], ["a", "b"])
-        self.assertEqual(
-            [len(job["input"]["snapshot"]["completed_turn_ids"]) for job in self.jobs], [3, 1]
-        )
+        self.assertEqual([job["session"] for job in self.jobs], ["a"])
+        self.assertEqual(self.jobs[0]["input"]["snapshot"]["completed_turn_ids"], ["1", "2", "3"])
         self.assertFalse(self.released)
+        await self.tick(10, 49)
+        self.assertEqual(len(self.jobs), 1)
+        await self.tick(10, 50)
+        self.assertEqual([job["session"] for job in self.jobs], ["a", "b"])
+
+    async def test_new_activity_resets_idle_even_when_latest_turn_failed(self):
+        self.session("a", 2)
+        await self.tick(10, 20)
         self.turn("a")
-        await self.tick(10, 31)
-        self.assertEqual(len(self.jobs), 2)
+        self.data["a"]["turns"][-1]["outcome"] = "failed"
+        await self.tick(10, 30)
+        self.assertFalse(self.jobs)
+        await self.tick(10, 49)
+        self.assertFalse(self.jobs)
+        await self.tick(10, 50)
+        self.assertEqual(self.jobs[0]["input"]["snapshot"]["completed_turn_ids"], ["1", "2"])
+
+    async def test_unknown_or_future_activity_does_not_trigger(self):
+        self.session("unknown")
+        self.data["unknown"]["last_activity"] = None
+        self.session("future")
+        self.data["future"]["last_activity"] = datetime(2026, 11, 19, 12, 0).timestamp()
+        await self.tick(10, 30)
+        self.assertFalse(self.jobs)
+
+    async def test_failed_idle_attempt_does_not_retry_on_every_poll(self):
+        self.session("a")
+        await self.tick(10, 30)
+        self.jobs[0]["state"] = "failed"
+        self.jobs[0]["finished_at"] = datetime(2026, 11, 19, 10, 31).timestamp()
+        await self.tick(10, 32)
+        self.assertEqual(len(self.jobs), 1)
+        self.scanner = MemoryReflection(self.sync, self.worker, self.memory, self.sessions)
         await self.tick(11, 0)
-        self.assertEqual(self.jobs[-1]["input"]["snapshot"]["completed_turn_ids"], ["4"])
-        self.assertEqual(len(self.jobs), 3)
+        self.assertEqual(len(self.jobs), 1)
+        await self.tick(11, 1)
+        self.assertEqual(len(self.jobs), 2)
+
+    async def test_login_does_not_bypass_recent_conversation_activity(self):
+        self.session("a")
+        self.data["a"]["access"] = False
+        await self.tick(10, 20)
+        self.data["a"]["access"] = True
+        await self.tick(10, 21)
+        self.assertFalse(self.jobs)
+        await self.tick(10, 30)
+        self.assertEqual(len(self.jobs), 1)
 
     async def test_five_turn_and_explicit_triggers_deduplicate_with_scans(self):
         self.session("five", 5)
@@ -137,7 +181,7 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.jobs), 3)
         self.assertEqual(self.jobs[-1]["input"]["snapshot"]["completed_turn_ids"], ["6"])
 
-    async def test_restarts_catch_up_once_and_reuse_durable_checkpoint(self):
+    async def test_restarts_preserve_activity_time_and_skip_processed_turns(self):
         self.session("a")
         await self.tick(12, 7)
         self.assertEqual(len(self.jobs), 1)
@@ -145,7 +189,9 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
         self.scanner = MemoryReflection(self.sync, self.worker, self.memory, self.sessions)
         await self.tick(12, 8)
         self.assertEqual(len(self.jobs), 1)
-        await self.tick(12, 30)
+        await self.tick(12, 36)
+        self.assertEqual(len(self.jobs), 1)
+        await self.tick(12, 37)
         self.assertEqual(len(self.jobs), 2)
 
     async def test_login_restoration_catches_up_only_deferred_sessions(self):
@@ -163,7 +209,7 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.jobs), 2)
         self.assertFalse(self.released)
 
-    async def test_login_catch_up_survives_restart_in_the_same_window(self):
+    async def test_login_catch_up_survives_restart(self):
         self.session("restoring")
         self.data["restoring"]["access"] = False
         await self.tick(12, 7)
@@ -175,7 +221,7 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
         await self.tick(12, 9)
         self.assertEqual(len(self.jobs), 1)
 
-    async def test_login_catch_up_still_skips_busy_sessions_until_next_boundary(self):
+    async def test_login_catch_up_waits_thirty_minutes_after_busy_session_finishes(self):
         self.session("restoring")
         self.data["restoring"]["access"] = False
         await self.tick(12, 7)
@@ -184,21 +230,20 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
         await self.tick(12, 8)
         self.assertFalse(self.jobs)
         self.data["restoring"]["status"] = {}
+        self.turn("restoring")
         await self.tick(12, 9)
         self.assertFalse(self.jobs)
-        await self.tick(12, 30)
+        await self.tick(12, 37)
+        self.assertFalse(self.jobs)
+        await self.tick(12, 38)
         self.assertEqual(len(self.jobs), 1)
 
-    async def test_deleted_sessions_are_removed_from_deferred_scans(self):
+    async def test_deleted_sessions_are_not_scanned(self):
         self.session("deleted")
         self.data["deleted"]["access"] = False
         await self.tick(12, 7)
-        self.assertEqual(
-            json.loads(self.versions.checkpoint("half_hour_scan_pending")), ["deleted"]
-        )
         self.versions.unregister("deleted")
         await self.tick(12, 8)
-        self.assertEqual(json.loads(self.versions.checkpoint("half_hour_scan_pending")), [])
         self.assertFalse(self.jobs)
 
     async def test_busy_readonly_disabled_and_unauthorized_sessions_are_skipped(self):
@@ -221,6 +266,7 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
         await self.tick(10, 30)
         self.assertFalse(self.jobs)
         self.data["running"]["status"] = {}
+        self.turn("running")
         await self.tick(10, 31)
         self.assertFalse(self.jobs)
         await self.tick(11, 0)
@@ -282,7 +328,7 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
 
-    async def test_daily_and_half_hour_boundary_submit_conversation_once(self):
+    async def test_daily_and_idle_triggers_submit_conversation_once(self):
         self.session("a", 2)
         self.versions.checkpoint("daily_reflection", "2026-11-18")
         await self.tick(2, 0)
@@ -312,7 +358,6 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
         memory.refresh("a")
         pins = memory.versions.pins("a")
         memory.versions.checkpoint("daily_reflection", "2026-11-19")
-        memory.versions.checkpoint("half_hour_scan", "2026-11-19T10:00:00")
         jobs = SessionMemoryJobs(fixture.service, fixture.bindings, Activities())
         self.addAsyncCleanup(jobs.aclose)
         sync = MemorySynchronization(

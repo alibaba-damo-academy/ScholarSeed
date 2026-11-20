@@ -3597,6 +3597,11 @@ export function ComponentsPage({
                     labelVariant="display"
                     placeholder={t('form.placeholder')}
                   />
+                  <Input
+                    label={t('form.simpleLabel')}
+                    placeholder={t('form.placeholder')}
+                    startContent={<Tag>{t('form.displayValue')}</Tag>}
+                  />
                   <FormField>
                     <FormLabel required>{t('form.name')}</FormLabel>
                     <FormControl invalid>

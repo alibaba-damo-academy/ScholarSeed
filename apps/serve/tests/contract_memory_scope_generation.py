@@ -274,6 +274,83 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
     def administration(self):
         return LibraryAdministration(self.path, document_directory=self.document_directory)
 
+    async def test_global_and_project_revisions_change_only_with_consolidated_results(self):
+        calls = []
+        complete = self.model.complete
+
+        async def recorded(system, payload, schema, purpose):
+            calls.append(purpose)
+            return await complete(system, payload, schema, purpose)
+
+        self.model.complete = recorded
+        for namespace, dimension in (("global", "personal_background"), (self.a, "research_focus")):
+            with self.subTest(namespace=namespace):
+
+                async def ingest(name, text):
+                    result = await self.service.ingest_records(
+                        self.owner,
+                        namespace,
+                        {
+                            "id": name,
+                            "messages": [
+                                {
+                                    "id": "user",
+                                    "role": "user",
+                                    "text": text,
+                                    "time": "2026-11-19T12:00:00Z",
+                                }
+                            ],
+                        },
+                        [
+                            {
+                                "id": "fact",
+                                "dimension": dimension,
+                                "memory": text,
+                                "source_ids": ["user"],
+                            }
+                        ],
+                        name,
+                    )
+                    self.service.documents.synchronize(self.owner, namespace)
+                    return result
+
+                await ingest("initial", "Initial information.")
+                old = self.store.consolidated(self.owner, namespace)
+                overview = self.store.overview(self.owner, namespace, 1)
+                path = self.document_directory(self.owner, namespace) / "MEMORY.md"
+                content, modified = path.read_bytes(), path.stat().st_mtime_ns
+                summaries, maintenance = calls.count("overview"), calls.count("maintenance")
+
+                unchanged = await self.service.reflect(self.owner, namespace, "2026-11-19")
+                self.assertEqual(unchanged["status"], "committed")
+                self.assertEqual(unchanged["revision"], 1)
+                self.assertGreater(calls.count("maintenance"), maintenance)
+                self.assertEqual(calls.count("overview"), summaries)
+                self.assertEqual(self.store.revision(self.owner, namespace), 1)
+                self.assertEqual(self.store.consolidated(self.owner, namespace), old)
+                self.assertEqual(self.store.overview(self.owner, namespace, 1), overview)
+                self.assertEqual((path.read_bytes(), path.stat().st_mtime_ns), (content, modified))
+
+                changed = await ingest("additional", "Additional supported information.")
+                self.assertEqual(changed["revision"], 2)
+                self.assertEqual(self.store.revision(self.owner, namespace), 2)
+                self.assertEqual(len(self.store.consolidated(self.owner, namespace)), 2)
+                self.assertEqual(calls.count("overview"), summaries + 1)
+                self.assertNotEqual(path.read_bytes(), content)
+
+                # A new citation changes the result even when prose and source time match;
+                # the existing overview-input comparison can still reuse the overview.
+                repeated = await ingest("extra-citation", "Additional supported information.")
+                self.assertEqual(repeated["revision"], 3)
+                current = self.store.consolidated(self.owner, namespace)
+                entry = next(
+                    item
+                    for item in current
+                    if item["memory"] == "Additional supported information."
+                )
+                self.assertEqual(len(entry["support_memory_ids"]), 2)
+                self.assertEqual(calls.count("overview"), summaries + 1)
+
     async def test_empty_overview_groups_do_not_block_publication(self):
         complete = self.model.complete
 
@@ -351,7 +428,7 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
             document = self.service.documents.synchronize(self.owner, target)["files"]["MEMORY.md"]
             self.assertIn(expected, document["text"])
             self.assertNotIn(hidden, document["text"])
-            self.assertIn("(g1)" if target == "global" else "(p1)", document["text"])
+            self.assertIn("[g1]" if target == "global" else "[p1]", document["text"])
             sources = self.store.sources(self.owner, target)
             if target != "global":
                 self.assertTrue(all(hidden not in row["text"] for row in sources))
@@ -384,6 +461,95 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         result = await self.service.ingest(self.owner, self.a, self.snapshot("A"))
         self.assertEqual(1, self.model.extractions)
         self.assertEqual(result["scope_revisions"], {"global": 1, "project": 1})
+
+    async def test_project_overview_can_finish_while_global_overview_waits(self):
+        global_started = asyncio.Event()
+        project_finished = asyncio.Event()
+        complete = self.model.complete
+
+        async def overlapping(system, payload, schema, purpose):
+            if purpose == "overview":
+                personal = payload["entries"][0]["dimension"] == "personal_background"
+                if personal:
+                    global_started.set()
+                    await asyncio.wait_for(project_finished.wait(), 5)
+                else:
+                    await asyncio.wait_for(global_started.wait(), 5)
+                    result = await complete(system, payload, schema, purpose)
+                    project_finished.set()
+                    return result
+            return await complete(system, payload, schema, purpose)
+
+        with patch.object(self.model, "complete", side_effect=overlapping):
+            result = await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+        self.assertTrue(project_finished.is_set())
+        self.assertTrue(result["overview_published"])
+        self.assertEqual(result["scope_revisions"], {"global": 1, "project": 1})
+        for namespace in ("global", self.a):
+            path = self.document_directory(self.owner, namespace)
+            self.assertTrue((path / "MEMORY.md").is_file())
+            self.assertFalse(list(path.glob("*.pending")))
+
+    async def test_global_failure_joins_project_and_retry_reuses_project(self):
+        complete = self.model.complete
+        failed = asyncio.Event()
+
+        async def fail_global(system, payload, schema, purpose):
+            if purpose == "maintenance":
+                if payload["dimension"] == "personal_background":
+                    failed.set()
+                    raise ValueError("global failed")
+                await failed.wait()
+                await asyncio.sleep(0)
+            return await complete(system, payload, schema, purpose)
+
+        with patch.object(self.model, "complete", side_effect=fail_global):
+            with self.assertRaisesRegex(ValueError, "global failed"):
+                await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+        self.assertEqual(self.store.revision(self.owner, "global"), 0)
+        self.assertEqual(self.store.revision(self.owner, self.a), 1)
+        project_calls = len(self.store.calls(self.owner, self.a))
+        result = await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+        self.assertTrue(result["overview_published"])
+        self.assertEqual(self.model.extractions, 1)
+        self.assertEqual(len(self.store.calls(self.owner, self.a)), project_calls)
+
+    async def test_cancellation_joins_both_scopes_before_releasing_locks(self):
+        entered = set()
+        exited = set()
+        both_started = asyncio.Event()
+        complete = self.model.complete
+
+        async def blocked(system, payload, schema, purpose):
+            if purpose != "maintenance":
+                return await complete(system, payload, schema, purpose)
+            dimension = payload["dimension"]
+            entered.add(dimension)
+            if len(entered) == 2:
+                both_started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                await asyncio.sleep(0)
+                exited.add(dimension)
+
+        with patch.object(self.model, "complete", side_effect=blocked):
+            task = asyncio.create_task(self.service.ingest(self.owner, self.a, self.snapshot("A")))
+            try:
+                await asyncio.wait_for(both_started.wait(), 5)
+            finally:
+                task.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await task
+        self.assertEqual(exited, {"personal_background", "research_focus"})
+        for namespace in ("global", self.a):
+            self.assertFalse(self.service.scope_writers[self.owner, namespace].locked())
+            self.assertFalse(
+                any(
+                    batch["status"] == "running"
+                    for batch in self.store.batches(self.owner, namespace)
+                )
+            )
 
     async def test_overview_dates_follow_latest_new_evidence_not_all_historical_support(self):
         calls = []
@@ -596,7 +762,7 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         await self.service.ingest(self.owner, "global", self.snapshot("unscoped"))
         self.assertEqual(self.store.revision(self.owner, "global"), 0)
         self.assertEqual(self.store.consolidated(self.owner, "global"), [])
-        self.assertFalse((self.home / "memory").exists())
+        self.assertFalse((self.home / "memory" / "background.md").exists())
 
     def test_project_reads_original_message_independently_of_extraction_quotes(self):
         snap = self.snapshot("A")
@@ -697,7 +863,11 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         prompt_root = Path(__file__).parents[1] / "service" / "memory" / "prompts"
         for prompt in ("singlepassuser.txt", "dimensions.txt"):
             content = (prompt_root / prompt).read_text()
-            for dimension, heading in MEMORY_DIMENSION_HEADINGS.items():
+            prompt_headings = {
+                **MEMORY_DIMENSION_HEADINGS,
+                "collaboration_process": "Collaboration with the AI Assistant",
+            }
+            for dimension, heading in prompt_headings.items():
                 self.assertIn(f"{dimension} — {heading}", content)
         for dimension in MEMORY_DIMENSIONS:
             self.assertEqual(MemorySearch(query="", dimensions=[dimension]).dimensions, [dimension])
@@ -736,6 +906,16 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
                 MemoryBindingRequest(global_enabled=global_on, project_enabled=project_on),
             )
             instructions = agent.instructions("session")
+            injected_overview = (
+                instructions.split("<user_memory_markdown>", 1)[1].split(
+                    "</user_memory_markdown>", 1
+                )[0]
+                if instructions
+                else ""
+            )
+            self.assertEqual("[g1]" in injected_overview, global_on)
+            self.assertEqual("[p1]" in injected_overview, project_on)
+            self.assertNotRegex(injected_overview, r"\([gp]\d+\)")
             self.assertEqual("acoustics" in instructions, global_on)
             self.assertEqual("A-private" in instructions, project_on)
             self.assertNotIn("B-private", instructions)

@@ -33,8 +33,8 @@ MEMORY_CONTEXT_NOTICE = (
 )
 MEMORY_READ_POLICY = (
     "When the user explicitly asks you to remember, correct a memory, or apply a preference in "
-    "future conversations, call scholarseed_bridge during this turn with "
-    '{"capability":"memory","operation":"remember","request":{}}. It schedules synchronization '
+    "future conversations, run `scholarseed-bridge memory remember --json '{}'` in the current "
+    "session shell during this turn. It schedules synchronization "
     "after your response completes; do not claim it is already saved. Ordinary conversations "
     "are synchronized automatically after five completed turns.\n\n"
     "First judge whether each memory applies to the current request. If a memory concerns a specific "
@@ -53,10 +53,11 @@ MEMORY_READ_POLICY = (
     "preference, or use memory to suggest a next step the user did not ask about."
     "\n\n"
     "If you use memory, briefly explain its relevance in the opening sentence. Use the overview when "
-    "sufficient. Call scholarseed_bridge with capability=memory and operation=read to expand a "
-    "reference such as `(g1)` or `(p1)`, operation=search to find a relevant entry, and "
-    "operation=source to check the original wording. Put operation arguments inside request; "
-    "use the bundled memory contract or contract/describe for its schema. If you do not use memory, "
+    "sufficient. Use `scholarseed-bridge memory read` to expand a reference such as `[g1]` or `[p1]`, "
+    "`scholarseed-bridge memory search` to find a relevant entry, and `scholarseed-bridge memory source` "
+    "to check the original wording. Run these commands in the current session shell. Pass business "
+    "arguments with `--json`; use the bundled memory contract or `scholarseed-bridge contract describe` "
+    "for the schema. If you do not use memory, "
     "answer directly without mentioning it."
 )
 

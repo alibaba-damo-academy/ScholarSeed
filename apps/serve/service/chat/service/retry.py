@@ -16,7 +16,6 @@ from service.chat.constants import (
 from service.chat.persistence.events import ProductEventRecord, ProductEventStore
 from service.chat.runtime.live import LiveSession
 from service.chat.runtime.projection import EXECUTION_BATCH_FIELD
-from service.chat.runtime.tools import SERVICE_BRIDGE_TOOL_NAME
 from service.chat.service.search import SearchError, SearchService
 from service.invocation.service.artifacts import InvocationArtifactError
 from service.invocation.service.runtime import InvocationError
@@ -30,6 +29,7 @@ RECOVERY_PREFIX = "tool-retry"
 RECOVERY_TARGET_FIELD = "retry_of"
 RECOVERY_EVENT_KINDS = (PRODUCT_EVENT_TOOL_STARTED, PRODUCT_EVENT_TOOL_COMPLETED)
 RECOVERY_IDENTIFIER_LIMIT = 256
+LEGACY_SEARCH_TOOL_NAME = "scholarseed_bridge"
 SEARCH_RECOVERY_OPERATION = ("search", "run")
 
 
@@ -57,7 +57,7 @@ def search_recovery_command(
     if source.get(RECOVERY_TARGET_FIELD):
         raise ValueError(RECOVERY_UNSUPPORTED)
     arguments = source.get("input")
-    if source.get("name") != SERVICE_BRIDGE_TOOL_NAME or not isinstance(arguments, Mapping):
+    if source.get("name") != LEGACY_SEARCH_TOOL_NAME or not isinstance(arguments, Mapping):
         raise ValueError(RECOVERY_UNSUPPORTED)
     if (arguments.get("capability"), arguments.get("operation")) != SEARCH_RECOVERY_OPERATION:
         raise ValueError(RECOVERY_UNSUPPORTED)

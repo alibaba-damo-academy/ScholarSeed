@@ -56,6 +56,7 @@ class ConsolidatedMemoryService(MemoryService):
     def __init__(self, store, model=None, config=None) -> None:
         super().__init__(store, model, config)
         self.maintenance_prompt = (PROMPTS / "consolidation.txt").read_text(encoding="utf-8")
+        self.background_prompt = (PROMPTS / "background.txt").read_text(encoding="utf-8")
         self.overview_prompt = (PROMPTS / "summary.txt").read_text(encoding="utf-8")
         self.prompt_hash = fingerprint(
             (
@@ -66,6 +67,7 @@ class ConsolidatedMemoryService(MemoryService):
                 sorted(MEMORY_GLOBAL_DIMENSIONS),
                 {attribution.BRANCH: self.extraction_prompt},
                 self.maintenance_prompt,
+                self.background_prompt,
                 self.definitions,
             )
         )
@@ -224,6 +226,12 @@ class ConsolidatedMemoryService(MemoryService):
             "existing_memories": existing,
             "supporting_memories": [model_evidence(raw[rid]) for rid in sorted(support)],
         }
+        background = dimension in MEMORY_GLOBAL_DIMENSIONS
+        if background:
+            payload.pop("context_entries")
+            payload["related_new_memories"] = [
+                model_evidence(raw[ref]) for ref in sorted(context_support)
+            ]
         return (
             payload,
             draft_schema(
@@ -231,8 +239,16 @@ class ConsolidatedMemoryService(MemoryService):
                 sorted(evidence.keys() | context_support),
                 [item["id"] for item in existing],
                 require_items=bool(evidence),
+                allow_new=not background or bool(new),
             ),
             list(evidence.values()),
+        )
+
+    def _maintenance_prompt(self, dimension):
+        return (
+            self.background_prompt
+            if dimension in MEMORY_GLOBAL_DIMENSIONS
+            else self.maintenance_prompt
         )
 
     def _draft_characters(self, request: tuple) -> int:
@@ -240,7 +256,7 @@ class ConsolidatedMemoryService(MemoryService):
         identifiers = RequestIdentifiers("maintenance", payload, schema)
         return character_count(
             {
-                "system": self.maintenance_prompt,
+                "system": self._maintenance_prompt(payload["dimension"]),
                 "payload": identifiers.payload,
                 "schema": identifiers.schema,
             }
@@ -429,7 +445,7 @@ class ConsolidatedMemoryService(MemoryService):
                 batch["namespace"],
                 batch["id"],
                 "maintenance",
-                self.maintenance_prompt,
+                self._maintenance_prompt(dimension),
                 payload,
                 schema,
             )
@@ -438,8 +454,13 @@ class ConsolidatedMemoryService(MemoryService):
                 dimension,
                 entries,
                 evidence,
-                payload["context_entries"],
+                list(context_entries),
             )
+            if dimension in MEMORY_GLOBAL_DIMENSIONS and not new_input:
+                require(
+                    all(item["id"] != NEW_ENTRY_ID for item in validated),
+                    "background_new_entry_without_evidence",
+                )
             restored = restored_supports(output["items"], validated)
             if restored:
                 coverage.setdefault("restored_support_ids", []).extend(restored)
@@ -495,8 +516,28 @@ class ConsolidatedMemoryService(MemoryService):
         )
         raw = {item["id"]: item for item in evidence}
         coverage = {"complete": False, "dimensions": [], "model_calls": 0}
-        plans = None if reflect else self._parallel_plan(batch, new, before, raw)
-        if plans is None:
+        background = namespace == MEMORY_GLOBAL_NAMESPACE
+        plans = None if reflect or background else self._parallel_plan(batch, new, before, raw)
+        if background:
+            dimension = next(iter(MEMORY_GLOBAL_DIMENSIONS))
+            incoming = [raw[item["id"]] for item in new if item["dimension"] == dimension]
+            related = [raw[item["id"]] for item in new if item["dimension"] != dimension]
+            context = [{**item, "support_memory_ids": [item["id"]]} for item in related]
+            items = await self._dimension(
+                batch,
+                dimension,
+                incoming,
+                before,
+                raw,
+                coverage,
+                context_entries=context,
+                context_entry_selection={
+                    "method": "bm25",
+                    "selected_ids": [item["id"] for item in related],
+                },
+            )
+            optional = {item["id"] for item in related}
+        elif plans is None:
             items = []
             for dimension in DIMENSIONS:
                 incoming = [raw[item["id"]] for item in new if item["dimension"] == dimension]
@@ -578,10 +619,9 @@ class ConsolidatedMemoryService(MemoryService):
             if item["id"] not in old_ids:
                 item["id"] = identity("con", batch["id"], item["id"])
         require(len({x["id"] for x in items}) == len(items), "consolidation_duplicate_id")
-        require(
-            {rid for x in items for rid in x["support_memory_ids"]} == support,
-            "consolidation_coverage_incomplete",
-        )
+        used = {rid for x in items for rid in x["support_memory_ids"]}
+        required = support - (optional if background else set())
+        require(required <= used <= support, "consolidation_coverage_incomplete")
         coverage["complete"] = True
         changes = snapshot_changes(before, items, coverage)
         revision = self.store.commit_consolidation(batch, items, changes)

@@ -4970,6 +4970,24 @@ declare module 'i18next' {
                 "empty": "「{{topic}}」暂无推荐论文",
                 "emptyHint": "可以选择其他学科，或查看全部论文。"
             },
+            "hot": {
+                "filter": "筛选类目",
+                "allCategories": "全部类目",
+                "search": "搜索类目…",
+                "noMatches": "未找到匹配的类目",
+                "openPaper": "打开《{{name}}》",
+                "abstract": "摘要",
+                "related": "相关文献",
+                "relatedLoading": "正在加载相关文献…",
+                "relatedEmpty": "暂无相关文献",
+                "citations": "{{count}} 引用",
+                "original": "原文",
+                "loadFailed": "热门论文加载失败",
+                "retry": "重试",
+                "empty": "暂无热门论文",
+                "emptyHint": "换个类目试试，或查看全部类目。",
+                "discussPrompt": "请结合下面这篇论文，帮我理解它的核心方法、关键发现与局限，并标明依据；若无法获取全文，请明确说明。\n\n论文：{{title}}\n作者：{{authors}}\n原文：{{url}}"
+            },
             "guide": {
                 "emptyHint": "可加入文献库，开启书深 AI 解读",
                 "hint": "加入文献库，开启书深 AI 解读",
@@ -4984,8 +5002,10 @@ declare module 'i18next' {
                 "interests": "感兴趣的研究主题",
                 "coldStart": "添加感兴趣的研究领域或关键词，用于完善推荐偏好，不会筛选论文。",
                 "preferencesTitle": "论文推荐偏好",
-                "addKeywordTitle": "添加关键词",
-                "keywordName": "名称",
+                "addKeywordTitle": "论文推荐偏好",
+                "keywordName": "输入关键词",
+                "keywordHint": "输入后按 Enter 生成标签，可连续输入多个关键词。",
+                "keywordInvalid": "每个关键词请输入 1–{{count}} 个字符。",
                 "dismiss": "我知道了",
                 "addNow": "立即添加",
                 "cancel": "取消",
@@ -8232,6 +8252,7 @@ declare module 'i18next' {
         }
     },
     "schedules": {
+        "overviewTitle": "定时任务：{{name}}",
         "enabled": "已启用",
         "noNextRun": "暂无下一次执行",
         "notExecuted": "尚无可查看的执行批次，可编辑计划或立即执行。",
@@ -8498,7 +8519,16 @@ declare module 'i18next' {
         "invalidCard": "任务信息不完整，请在对话中补充执行时间和任务内容。"
     },
     "shell": {
+        "accountMenu": {
+            "systemAppearance": "系统（{{appearance}}）"
+        },
         "navigation": {
+            "activity": {
+                "home": "项目中心",
+                "discovery": "论文发现",
+                "literature": "文献中心",
+                "skills": "扩展"
+            },
             "projects": "首页",
             "returnHome": "返回项目中心",
             "skipToContent": "跳转到主要内容"

@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  SquareLibrary,
   ChevronDown,
   Quote,
   MessageCircle,
@@ -330,13 +329,25 @@ export function Reader({
             </p>
             <div className={`flex flex-wrap items-center gap-[var(--vds-space-2)] ${META}`}>
               <span>{paper.metadata.venue}</span>
-              <span aria-hidden="true">|</span>
+              <Divider
+                aria-hidden="true"
+                orientation="vertical"
+                className="!m-0 !min-h-0 !h-[var(--vds-space-2)] !self-center [--vds-divider-color:var(--vds-border-default)]"
+              />
               <span>{paper.published.slice(0, 4)}</span>
-              <span aria-hidden="true">|</span>
+              <Divider
+                aria-hidden="true"
+                orientation="vertical"
+                className="!m-0 !min-h-0 !h-[var(--vds-space-2)] !self-center [--vds-divider-color:var(--vds-border-default)]"
+              />
               <span className="min-w-0">{paper.metadata.authors.join(', ')}</span>
               {identifier && (
                 <>
-                  <span aria-hidden="true">|</span>
+                  <Divider
+                    aria-hidden="true"
+                    orientation="vertical"
+                    className="!m-0 !min-h-0 !h-[var(--vds-space-2)] !self-center [--vds-divider-color:var(--vds-border-default)]"
+                  />
                   <Link
                     href={identifier.url}
                     icon={identifier.kind === 'doi'}
@@ -381,13 +392,7 @@ export function Reader({
                 className="flex flex-col gap-[var(--vds-space-3)] scroll-mt-[var(--vds-space-8)]"
               >
                 <div className="flex items-center justify-between gap-[var(--vds-space-3)]">
-                  <h2 className={HEADING}>
-                    <SquareLibrary
-                      className="size-[var(--vds-icon-8)] text-[var(--vds-icon-outline-default)]"
-                      aria-hidden="true"
-                    />
-                    {t('discovery.reader.paperAbstract')}
-                  </h2>
+                  <h2 className={HEADING}>{t('discovery.reader.paperAbstract')}</h2>
                   {!fulltextReady && (
                     <div className="min-w-0 shrink-0">
                       <Button
@@ -533,13 +538,7 @@ export function Reader({
                   className="flex scroll-mt-[var(--vds-space-8)] flex-col gap-[var(--vds-space-3)]"
                   data-testid="discovery-interpretation"
                 >
-                  <h2 className={HEADING}>
-                    <SquareLibrary
-                      className="size-[var(--vds-icon-8)] text-[var(--vds-icon-outline-default)]"
-                      aria-hidden="true"
-                    />
-                    {t('discovery.prototype.overview')}
-                  </h2>
+                  <h2 className={HEADING}>{t('discovery.prototype.overview')}</h2>
                   <Card className="flex flex-col gap-[var(--vds-space-3)] !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-[var(--vds-bg-component)] !px-[var(--vds-space-5)] !py-[var(--vds-space-4)] !shadow-none">
                     {[
                       {
@@ -618,20 +617,17 @@ export function Reader({
                     <CollapsibleTrigger asChild>
                       <Button
                         unstyled
-                        className="flex min-h-[var(--vds-space-8)] w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] !border-0 !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !p-0 !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !font-[var(--vds-fw-medium)] text-left"
+                        className="group/heading flex min-h-[var(--vds-space-8)] w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] !border-0 !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !p-0 !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !font-[var(--vds-fw-medium)] text-left"
                       >
-                        <SquareLibrary
-                          className="size-[var(--vds-icon-8)] text-[var(--vds-icon-outline-default)]"
-                          aria-hidden="true"
-                        />
-                        {t('discovery.prototype.references')}
-                        <span
-                          className={`ml-[var(--vds-space-1)] font-[var(--vds-fw-regular)] ${META}`}
-                        >
-                          {paper.references.length}
+                        <span className="inline-flex items-baseline gap-[var(--vds-space-1)]">
+                          {t('discovery.prototype.references')}
+                          <span className={`relative -top-[calc(var(--vds-space-half)/2)] ${META}`}>
+                            {paper.references.length}
+                          </span>
                         </span>
                         <ChevronDown
-                          className={`ml-auto size-[var(--vds-icon-8)] ${referencesOpen ? '' : '-rotate-90'}`}
+                          aria-hidden="true"
+                          className={`invisible ml-auto size-[var(--vds-icon-8)] shrink-0 group-hover/heading:visible group-focus-visible/heading:visible ${referencesOpen ? '' : '-rotate-90'}`}
                         />
                       </Button>
                     </CollapsibleTrigger>
@@ -700,20 +696,17 @@ export function Reader({
                     <CollapsibleTrigger asChild>
                       <Button
                         unstyled
-                        className="flex min-h-[var(--vds-space-8)] w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] !border-0 !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !p-0 !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !font-[var(--vds-fw-medium)] text-left"
+                        className="group/heading flex min-h-[var(--vds-space-8)] w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] !border-0 !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !p-0 !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !font-[var(--vds-fw-medium)] text-left"
                       >
-                        <SquareLibrary
-                          className="size-[var(--vds-icon-8)] text-[var(--vds-icon-outline-default)]"
-                          aria-hidden="true"
-                        />
-                        {t('discovery.reader.similar')}
-                        <span
-                          className={`ml-[var(--vds-space-1)] font-[var(--vds-fw-regular)] ${META}`}
-                        >
-                          {related.length}
+                        <span className="inline-flex items-baseline gap-[var(--vds-space-1)]">
+                          {t('discovery.reader.similar')}
+                          <span className={`relative -top-[calc(var(--vds-space-half)/2)] ${META}`}>
+                            {related.length}
+                          </span>
                         </span>
                         <ChevronDown
-                          className={`ml-auto size-[var(--vds-icon-8)] ${relatedOpen ? '' : '-rotate-90'}`}
+                          aria-hidden="true"
+                          className={`invisible ml-auto size-[var(--vds-icon-8)] shrink-0 group-hover/heading:visible group-focus-visible/heading:visible ${relatedOpen ? '' : '-rotate-90'}`}
                         />
                       </Button>
                     </CollapsibleTrigger>
@@ -766,7 +759,7 @@ export function Reader({
                                       <Divider
                                         aria-hidden="true"
                                         orientation="vertical"
-                                        className="!m-0 !min-h-0 !h-[var(--vds-font-body-lv1)] !self-center !border-[var(--vds-border-default)]"
+                                        className="!m-0 !min-h-0 !h-[var(--vds-space-2)] !self-center [--vds-divider-color:var(--vds-border-default)]"
                                       />
                                     )}
                                     <EllipsisText
