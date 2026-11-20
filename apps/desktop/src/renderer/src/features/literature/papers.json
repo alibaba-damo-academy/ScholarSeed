@@ -992,215 +992,374 @@
     "metrics": [],
     "references": [
       {
-        "title": "Burger, B. et al. A mobile robotic chemist. Nature 583 , 237–241 (2020).",
+        "title": "A mobile robotic chemist",
+        "authors": "Burger, B. et al.",
+        "year": 2020,
+        "venue": "Nature 583 , 237–241",
         "citation": "Burger, B. et al. A mobile robotic chemist. Nature 583 , 237–241 (2020)."
       },
       {
-        "title": "Boiko, D. A., MacKnight, R., Kline, B. & Gomes, G. Autonomous chemical research with large language models. Nature 624 , 570–578 (2023).",
+        "title": "Autonomous chemical research with large language models",
+        "authors": "Boiko, D. A., MacKnight, R., Kline, B. & Gomes, G.",
+        "year": 2023,
+        "venue": "Nature 624 , 570–578",
         "citation": "Boiko, D. A., MacKnight, R., Kline, B. & Gomes, G. Autonomous chemical research with large language models. Nature 624 , 570–578 (2023)."
       },
       {
-        "title": "Dai, T. et al. Autonomous mobile robots for exploratory synthetic chemistry. Nature 635 , 890–897 (2024).",
+        "title": "Autonomous mobile robots for exploratory synthetic chemistry",
+        "authors": "Dai, T. et al.",
+        "year": 2024,
+        "venue": "Nature 635 , 890–897",
         "citation": "Dai, T. et al. Autonomous mobile robots for exploratory synthetic chemistry. Nature 635 , 890–897 (2024)."
       },
       {
-        "title": "Ha, T. et al. AI-driven robotic chemist for autonomous synthesis of organic molecules. Sci. Adv. 9 , eadj0461 (2023).",
+        "title": "AI-driven robotic chemist for autonomous synthesis of organic molecules",
+        "authors": "Ha, T. et al.",
+        "year": 2023,
+        "venue": "Sci. Adv. 9 , eadj0461",
         "citation": "Ha, T. et al. AI-driven robotic chemist for autonomous synthesis of organic molecules. Sci. Adv. 9 , eadj0461 (2023)."
       },
       {
-        "title": "Zhang, Z. et al. A multimodal robotic platform for multi-element electrocatalyst discovery. Nature 647 , 390–396 (2025).",
+        "title": "A multimodal robotic platform for multi-element electrocatalyst discovery",
+        "authors": "Zhang, Z. et al.",
+        "year": 2025,
+        "venue": "Nature 647 , 390–396",
         "citation": "Zhang, Z. et al. A multimodal robotic platform for multi-element electrocatalyst discovery. Nature 647 , 390–396 (2025)."
       },
       {
-        "title": "Jia, Y. et al. Robot-assisted mapping of chemical reaction hyperspaces and networks. Nature 645 , 922–931 (2025).",
+        "title": "Robot-assisted mapping of chemical reaction hyperspaces and networks",
+        "authors": "Jia, Y. et al.",
+        "year": 2025,
+        "venue": "Nature 645 , 922–931",
         "citation": "Jia, Y. et al. Robot-assisted mapping of chemical reaction hyperspaces and networks. Nature 645 , 922–931 (2025)."
       },
       {
-        "title": "Steiner, S. et al. Organic synthesis in a modular robotic system driven by a chemical programming language. Science 363 , eaav2211 (2019).",
+        "title": "Organic synthesis in a modular robotic system driven by a chemical programming language",
+        "authors": "Steiner, S. et al.",
+        "year": 2019,
+        "venue": "Science 363 , eaav2211",
         "citation": "Steiner, S. et al. Organic synthesis in a modular robotic system driven by a chemical programming language. Science 363 , eaav2211 (2019)."
       },
       {
-        "title": "Mehr, S. H. M., Craven, M., Leonov, A. I., Keenan, G. & Cronin, L. A universal system for digitization and automatic execution of the chemical synthesis literature. Science 370 , 101–108 (2020).",
+        "title": "A universal system for digitization and automatic execution of the chemical synthesis literature",
+        "authors": "Mehr, S. H. M., Craven, M., Leonov, A. I., Keenan, G. & Cronin, L.",
+        "year": 2020,
+        "venue": "Science 370 , 101–108",
         "citation": "Mehr, S. H. M., Craven, M., Leonov, A. I., Keenan, G. & Cronin, L. A universal system for digitization and automatic execution of the chemical synthesis literature. Science 370 , 101–108 (2020)."
       },
       {
-        "title": "Abolhasani, M. & Kumacheva, E. The rise of self-driving labs in chemical and materials sciences. Nat. Synth. 2 , 483–492 (2023).",
+        "title": "The rise of self-driving labs in chemical and materials sciences",
+        "authors": "Abolhasani, M. & Kumacheva, E.",
+        "year": 2023,
+        "venue": "Nat. Synth. 2 , 483–492",
         "citation": "Abolhasani, M. & Kumacheva, E. The rise of self-driving labs in chemical and materials sciences. Nat. Synth. 2 , 483–492 (2023)."
       },
       {
-        "title": "Seifrid, M. et al. Autonomous chemical experiments: challenges and perspectives on establishing a self-driving lab. Acc. Chem. Res. 55 , 2454–2466 (2022).",
+        "title": "Autonomous chemical experiments: challenges and perspectives on establishing a self-driving lab",
+        "authors": "Seifrid, M. et al.",
+        "year": 2022,
+        "venue": "Acc. Chem. Res. 55 , 2454–2466",
         "citation": "Seifrid, M. et al. Autonomous chemical experiments: challenges and perspectives on establishing a self-driving lab. Acc. Chem. Res. 55 , 2454–2466 (2022)."
       },
       {
-        "title": "Darvish, K. et al. ORGANA: a robotic assistant for automated chemistry experimentation and characterization. Matter 8 , 101897 (2025).",
+        "title": "ORGANA: a robotic assistant for automated chemistry experimentation and characterization",
+        "authors": "Darvish, K. et al.",
+        "year": 2025,
+        "venue": "Matter 8 , 101897",
         "citation": "Darvish, K. et al. ORGANA: a robotic assistant for automated chemistry experimentation and characterization. Matter 8 , 101897 (2025)."
       },
       {
-        "title": "Song, T. et al. A multiagent-driven robotic AI chemist enabling autonomous chemical research on demand. J. Am. Chem. Soc. 147 , 12534–12545 (2025).",
+        "title": "A multiagent-driven robotic AI chemist enabling autonomous chemical research on demand",
+        "authors": "Song, T. et al.",
+        "year": 2025,
+        "venue": "J. Am. Chem. Soc. 147 , 12534–12545",
         "citation": "Song, T. et al. A multiagent-driven robotic AI chemist enabling autonomous chemical research on demand. J. Am. Chem. Soc. 147 , 12534–12545 (2025)."
       },
       {
-        "title": "Touvron, H. et al. LLaMA: open and efficient foundation language models. Preprint at (2023).",
+        "title": "LLaMA: open and efficient foundation language models",
+        "authors": "Touvron, H. et al.",
+        "year": 2023,
+        "venue": "Preprint at",
         "citation": "Touvron, H. et al. LLaMA: open and efficient foundation language models. Preprint at (2023)."
       },
       {
-        "title": "Introducing ChatGPT. OpenAI (2022).",
+        "title": "Introducing ChatGPT",
+        "authors": "",
+        "year": 2022,
+        "venue": "OpenAI",
         "citation": "Introducing ChatGPT. OpenAI (2022)."
       },
       {
-        "title": "Guo, D. et al. DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning. Nature 645 , 633–638 (2025).",
+        "title": "DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning",
+        "authors": "Guo, D. et al.",
+        "year": 2025,
+        "venue": "Nature 645 , 633–638",
         "citation": "Guo, D. et al. DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning. Nature 645 , 633–638 (2025)."
       },
       {
-        "title": "Introducing Claude 3.5 Sonnet. Anthropic (2024).",
+        "title": "Introducing Claude 3.5 Sonnet",
+        "authors": "",
+        "year": 2024,
+        "venue": "Anthropic",
         "citation": "Introducing Claude 3.5 Sonnet. Anthropic (2024)."
       },
       {
-        "title": "Brown, T. B. et al. Language models are few-shot learners. In Proc. Advances in Neural Information Processing Systems , Vol. 33 (eds Larochelle, H. et al.) 1877–1901 (Curran Associates, 2020).",
+        "title": "Language models are few-shot learners",
+        "authors": "Brown, T. B. et al.",
+        "year": 2020,
+        "venue": "In Proc. Advances in Neural Information Processing Systems , Vol. 33 (eds Larochelle, H. et al.) 1877–1901 (Curran Associates)",
         "citation": "Brown, T. B. et al. Language models are few-shot learners. In Proc. Advances in Neural Information Processing Systems , Vol. 33 (eds Larochelle, H. et al.) 1877–1901 (Curran Associates, 2020)."
       },
       {
-        "title": "Swanson, K., Wu, W., Bulaong, N. L., Pak, J. E. & Zou, J. The virtual lab of AI agents designs new SARS-CoV-2 nanobodies. Nature 646 , 716–723 (2025).",
+        "title": "The virtual lab of AI agents designs new SARS-CoV-2 nanobodies",
+        "authors": "Swanson, K., Wu, W., Bulaong, N. L., Pak, J. E. & Zou, J.",
+        "year": 2025,
+        "venue": "Nature 646 , 716–723",
         "citation": "Swanson, K., Wu, W., Bulaong, N. L., Pak, J. E. & Zou, J. The virtual lab of AI agents designs new SARS-CoV-2 nanobodies. Nature 646 , 716–723 (2025)."
       },
       {
-        "title": "Yu, B., Baker, F. N., Chen, Z., Ning, X. & Sun, H. LlaSMol: advancing large language models for chemistry with a large-scale, comprehensive, high-quality instruction tuning dataset. In Proc. First Conference on Language Modeling (2024).",
+        "title": "LlaSMol: advancing large language models for chemistry with a large-scale, comprehensive, high-quality instruction tuning dataset",
+        "authors": "Yu, B., Baker, F. N., Chen, Z., Ning, X. & Sun, H.",
+        "year": 2024,
+        "venue": "In Proc. First Conference on Language Modeling",
         "citation": "Yu, B., Baker, F. N., Chen, Z., Ning, X. & Sun, H. LlaSMol: advancing large language models for chemistry with a large-scale, comprehensive, high-quality instruction tuning dataset. In Proc. First Conference on Language Modeling (2024)."
       },
       {
-        "title": "Jablonka, K. M., Schwaller, P., Ortega-Guerrero, A. & Smit, B. Leveraging large language models for predictive chemistry. Nat. Mach. Intell. 6 , 161–169 (2024).",
+        "title": "Leveraging large language models for predictive chemistry",
+        "authors": "Jablonka, K. M., Schwaller, P., Ortega-Guerrero, A. & Smit, B.",
+        "year": 2024,
+        "venue": "Nat. Mach. Intell. 6 , 161–169",
         "citation": "Jablonka, K. M., Schwaller, P., Ortega-Guerrero, A. & Smit, B. Leveraging large language models for predictive chemistry. Nat. Mach. Intell. 6 , 161–169 (2024)."
       },
       {
-        "title": "Antunes, L. M., Butler, K. T. & Grau-Crespo, R. Crystal structure generation with autoregressive large language modeling. Nat. Commun. 15 , 10570 (2024).",
+        "title": "Crystal structure generation with autoregressive large language modeling",
+        "authors": "Antunes, L. M., Butler, K. T. & Grau-Crespo, R.",
+        "year": 2024,
+        "venue": "Nat. Commun. 15 , 10570",
         "citation": "Antunes, L. M., Butler, K. T. & Grau-Crespo, R. Crystal structure generation with autoregressive large language modeling. Nat. Commun. 15 , 10570 (2024)."
       },
       {
-        "title": "Frey, N. C. et al. Neural scaling of deep chemical models. Nat. Mach. Intell. 5 , 1297–1305 (2023).",
+        "title": "Neural scaling of deep chemical models",
+        "authors": "Frey, N. C. et al.",
+        "year": 2023,
+        "venue": "Nat. Mach. Intell. 5 , 1297–1305",
         "citation": "Frey, N. C. et al. Neural scaling of deep chemical models. Nat. Mach. Intell. 5 , 1297–1305 (2023)."
       },
       {
-        "title": "Charting the Future of Biotechnology (National Security Commission of Emerging Biotechnology, 2025).",
+        "title": "Charting the Future of Biotechnology",
+        "authors": "",
+        "year": 2025,
+        "venue": "National Security Commission of Emerging Biotechnology",
         "citation": "Charting the Future of Biotechnology (National Security Commission of Emerging Biotechnology, 2025)."
       },
       {
-        "title": "Lu, X. et al. Enzymatic DNA synthesis by engineering terminal deoxynucleotidyl transferase. ACS Catal. 12 , 2988–2997 (2022).",
+        "title": "Enzymatic DNA synthesis by engineering terminal deoxynucleotidyl transferase",
+        "authors": "Lu, X. et al.",
+        "year": 2022,
+        "venue": "ACS Catal. 12 , 2988–2997",
         "citation": "Lu, X. et al. Enzymatic DNA synthesis by engineering terminal deoxynucleotidyl transferase. ACS Catal. 12 , 2988–2997 (2022)."
       },
       {
-        "title": "Meiser, L. C. et al. Reading and writing digital data in DNA. Nat. Protoc. 15 , 86–101 (2020).",
+        "title": "Reading and writing digital data in DNA",
+        "authors": "Meiser, L. C. et al.",
+        "year": 2020,
+        "venue": "Nat. Protoc. 15 , 86–101",
         "citation": "Meiser, L. C. et al. Reading and writing digital data in DNA. Nat. Protoc. 15 , 86–101 (2020)."
       },
       {
-        "title": "Daher, R. K., Stewart, G., Boissinot, M. & Bergeron, M. G. Recombinase polymerase amplification for diagnostic applications. Clin. Chem. 62 , 947–958 (2016).",
+        "title": "Recombinase polymerase amplification for diagnostic applications",
+        "authors": "Daher, R. K., Stewart, G., Boissinot, M. & Bergeron, M. G.",
+        "year": 2016,
+        "venue": "Clin. Chem. 62 , 947–958",
         "citation": "Daher, R. K., Stewart, G., Boissinot, M. & Bergeron, M. G. Recombinase polymerase amplification for diagnostic applications. Clin. Chem. 62 , 947–958 (2016)."
       },
       {
-        "title": "Wang, D. Prizes must recognize machine contributions to discovery. Nature 646 , 261 (2025).",
+        "title": "Prizes must recognize machine contributions to discovery",
+        "authors": "Wang, D.",
+        "year": 2025,
+        "venue": "Nature 646 , 261",
         "citation": "Wang, D. Prizes must recognize machine contributions to discovery. Nature 646 , 261 (2025)."
       },
       {
-        "title": "Gao, S. et al. Empowering biomedical discovery with AI agents. Cell 187 , 6125–6151 (2024).",
+        "title": "Empowering biomedical discovery with AI agents",
+        "authors": "Gao, S. et al.",
+        "year": 2024,
+        "venue": "Cell 187 , 6125–6151",
         "citation": "Gao, S. et al. Empowering biomedical discovery with AI agents. Cell 187 , 6125–6151 (2024)."
       },
       {
-        "title": "Ramos, M. C., Collison, C. J. & White, A. D. A review of large language models and autonomous agents in chemistry. Chem. Sci. 16 , 2514–2572 (2025).",
+        "title": "A review of large language models and autonomous agents in chemistry",
+        "authors": "Ramos, M. C., Collison, C. J. & White, A. D.",
+        "year": 2025,
+        "venue": "Chem. Sci. 16 , 2514–2572",
         "citation": "Ramos, M. C., Collison, C. J. & White, A. D. A review of large language models and autonomous agents in chemistry. Chem. Sci. 16 , 2514–2572 (2025)."
       },
       {
-        "title": "Learning to Reason with LLMs . OpenAI (2024).",
+        "title": "Learning to Reason with LLMs",
+        "authors": "",
+        "year": 2024,
+        "venue": "OpenAI",
         "citation": "Learning to Reason with LLMs . OpenAI (2024)."
       },
       {
-        "title": "Ouyang, L. et al. Training language models to follow instructions with human feedback. In Proc. Advances in Neural Information Processing Systems , Vol. 35 (eds Koyejo, S. et al.) 27730–27744 (Curran Associates, 2022).",
+        "title": "Training language models to follow instructions with human feedback",
+        "authors": "Ouyang, L. et al.",
+        "year": 2022,
+        "venue": "In Proc. Advances in Neural Information Processing Systems , Vol. 35 (eds Koyejo, S. et al.) 27730–27744 (Curran Associates)",
         "citation": "Ouyang, L. et al. Training language models to follow instructions with human feedback. In Proc. Advances in Neural Information Processing Systems , Vol. 35 (eds Koyejo, S. et al.) 27730–27744 (Curran Associates, 2022)."
       },
       {
-        "title": "Wang, L., Zhang, X., Su, H. & Zhu, J. A comprehensive survey of continual learning: theory, method and application. IEEE Trans. Pattern Anal. Mach. Intell. 46 , 5362–5383 (2024).",
+        "title": "A comprehensive survey of continual learning: theory, method and application",
+        "authors": "Wang, L., Zhang, X., Su, H. & Zhu, J.",
+        "year": 2024,
+        "venue": "IEEE Trans. Pattern Anal. Mach. Intell. 46 , 5362–5383",
         "citation": "Wang, L., Zhang, X., Su, H. & Zhu, J. A comprehensive survey of continual learning: theory, method and application. IEEE Trans. Pattern Anal. Mach. Intell. 46 , 5362–5383 (2024)."
       },
       {
-        "title": "Tanaka, T. & Letsinger, R. L. Syringe method for stepwise chemical synthesis of oligonucleotides. Nucleic Acids Res. 10 , 3249–3259 (1982).",
+        "title": "Syringe method for stepwise chemical synthesis of oligonucleotides",
+        "authors": "Tanaka, T. & Letsinger, R. L.",
+        "year": 1982,
+        "venue": "Nucleic Acids Res. 10 , 3249–3259",
         "citation": "Tanaka, T. & Letsinger, R. L. Syringe method for stepwise chemical synthesis of oligonucleotides. Nucleic Acids Res. 10 , 3249–3259 (1982)."
       },
       {
-        "title": "Hoose, A., Vellacott, R., Storch, M., Freemont, P. S. & Ryadnov, M. G. DNA synthesis technologies to close the gene writing gap. Nat. Rev. Chem. 7 , 144–161 (2023).",
+        "title": "DNA synthesis technologies to close the gene writing gap",
+        "authors": "Hoose, A., Vellacott, R., Storch, M., Freemont, P. S. & Ryadnov, M. G.",
+        "year": 2023,
+        "venue": "Nat. Rev. Chem. 7 , 144–161",
         "citation": "Hoose, A., Vellacott, R., Storch, M., Freemont, P. S. & Ryadnov, M. G. DNA synthesis technologies to close the gene writing gap. Nat. Rev. Chem. 7 , 144–161 (2023)."
       },
       {
-        "title": "Lee, H. et al. Photon-directed multiplexed enzymatic DNA synthesis for molecular digital data storage. Nat. Commun. 11 , 5246 (2020).",
+        "title": "Photon-directed multiplexed enzymatic DNA synthesis for molecular digital data storage",
+        "authors": "Lee, H. et al.",
+        "year": 2020,
+        "venue": "Nat. Commun. 11 , 5246",
         "citation": "Lee, H. et al. Photon-directed multiplexed enzymatic DNA synthesis for molecular digital data storage. Nat. Commun. 11 , 5246 (2020)."
       },
       {
-        "title": "Lewis, P. et al. Retrieval-augmented generation for knowledge-intensive NLP tasks. In Proc. Advances in Neural Information Processing Systems , Vol. 33 (eds Larochelle, H. et al.) 9459–9474 (Curran Associates, 2020).",
+        "title": "Retrieval-augmented generation for knowledge-intensive NLP tasks",
+        "authors": "Lewis, P. et al.",
+        "year": 2020,
+        "venue": "In Proc. Advances in Neural Information Processing Systems , Vol. 33 (eds Larochelle, H. et al.) 9459–9474 (Curran Associates)",
         "citation": "Lewis, P. et al. Retrieval-augmented generation for knowledge-intensive NLP tasks. In Proc. Advances in Neural Information Processing Systems , Vol. 33 (eds Larochelle, H. et al.) 9459–9474 (Curran Associates, 2020)."
       },
       {
-        "title": "Bayley, O., Savino, E., Slattery, A. & Noël, T. Autonomous chemistry: navigating self-driving labs in chemical and material sciences. Matter 7 , 2382–2398 (2024).",
+        "title": "Autonomous chemistry: navigating self-driving labs in chemical and material sciences",
+        "authors": "Bayley, O., Savino, E., Slattery, A. & Noël, T.",
+        "year": 2024,
+        "venue": "Matter 7 , 2382–2398",
         "citation": "Bayley, O., Savino, E., Slattery, A. & Noël, T. Autonomous chemistry: navigating self-driving labs in chemical and material sciences. Matter 7 , 2382–2398 (2024)."
       },
       {
-        "title": "Bran, A. M. et al. Augmenting large language models with chemistry tools. Nat. Mach. Intell. 6 , 525–535 (2024).",
+        "title": "Augmenting large language models with chemistry tools",
+        "authors": "Bran, A. M. et al.",
+        "year": 2024,
+        "venue": "Nat. Mach. Intell. 6 , 525–535",
         "citation": "Bran, A. M. et al. Augmenting large language models with chemistry tools. Nat. Mach. Intell. 6 , 525–535 (2024)."
       },
       {
-        "title": "Ruan, Y. et al. An automatic end-to-end chemical synthesis development platform powered by large language models. Nat. Commun. 15 , 10160 (2024).",
+        "title": "An automatic end-to-end chemical synthesis development platform powered by large language models",
+        "authors": "Ruan, Y. et al.",
+        "year": 2024,
+        "venue": "Nat. Commun. 15 , 10160",
         "citation": "Ruan, Y. et al. An automatic end-to-end chemical synthesis development platform powered by large language models. Nat. Commun. 15 , 10160 (2024)."
       },
       {
-        "title": "Balandat, M. et al. BoTorch: a framework for efficient Monte-Carlo Bayesian optimization. In Proc. Advances in Neural Information Processing Systems , Vol. 33 (eds Larochelle, H. et al.) 21524–21538 (Curran Associates, 2020).",
+        "title": "BoTorch: a framework for efficient Monte-Carlo Bayesian optimization",
+        "authors": "Balandat, M. et al.",
+        "year": 2020,
+        "venue": "In Proc. Advances in Neural Information Processing Systems , Vol. 33 (eds Larochelle, H. et al.) 21524–21538 (Curran Associates)",
         "citation": "Balandat, M. et al. BoTorch: a framework for efficient Monte-Carlo Bayesian optimization. In Proc. Advances in Neural Information Processing Systems , Vol. 33 (eds Larochelle, H. et al.) 21524–21538 (Curran Associates, 2020)."
       },
       {
-        "title": "Li, K. et al. Highly ordered DNA framework interface enables efficient enzymatic oligonucleotide synthesis. Adv. Sci. 12 , e05868 (2025).",
+        "title": "Highly ordered DNA framework interface enables efficient enzymatic oligonucleotide synthesis",
+        "authors": "Li, K. et al.",
+        "year": 2025,
+        "venue": "Adv. Sci. 12 , e05868",
         "citation": "Li, K. et al. Highly ordered DNA framework interface enables efficient enzymatic oligonucleotide synthesis. Adv. Sci. 12 , e05868 (2025)."
       },
       {
-        "title": "Li, K. et al. DNA-DISK: automated end-to-end data storage via enzymatic single-nucleotide DNA synthesis and sequencing on digital microfluidics. Proc. Natl Acad. Sci. USA 121 , e2410164121 (2024).",
+        "title": "DNA-DISK: automated end-to-end data storage via enzymatic single-nucleotide DNA synthesis and sequencing on digital microfluidics",
+        "authors": "Li, K. et al.",
+        "year": 2024,
+        "venue": "Proc. Natl Acad. Sci. USA 121 , e2410164121",
         "citation": "Li, K. et al. DNA-DISK: automated end-to-end data storage via enzymatic single-nucleotide DNA synthesis and sequencing on digital microfluidics. Proc. Natl Acad. Sci. USA 121 , e2410164121 (2024)."
       },
       {
-        "title": "Takahashi, C. N., Nguyen, B. H., Strauss, K. & Ceze, L. Demonstration of end-to-end automation of DNA data storage. Sci. Rep. 9 , 4998 (2019).",
+        "title": "Demonstration of end-to-end automation of DNA data storage",
+        "authors": "Takahashi, C. N., Nguyen, B. H., Strauss, K. & Ceze, L.",
+        "year": 2019,
+        "venue": "Sci. Rep. 9 , 4998",
         "citation": "Takahashi, C. N., Nguyen, B. H., Strauss, K. & Ceze, L. Demonstration of end-to-end automation of DNA data storage. Sci. Rep. 9 , 4998 (2019)."
       },
       {
-        "title": "Zhirnov, V., Zadegan, R. M., Sandhu, G. S., Church, G. M. & Hughes, W. L. Nucleic acid memory. Nat. Mater. 15 , 366–370 (2016).",
+        "title": "Nucleic acid memory",
+        "authors": "Zhirnov, V., Zadegan, R. M., Sandhu, G. S., Church, G. M. & Hughes, W. L.",
+        "year": 2016,
+        "venue": "Nat. Mater. 15 , 366–370",
         "citation": "Zhirnov, V., Zadegan, R. M., Sandhu, G. S., Church, G. M. & Hughes, W. L. Nucleic acid memory. Nat. Mater. 15 , 366–370 (2016)."
       },
       {
-        "title": "Church, G. M., Gao, Y. & Kosuri, S. Next-generation digital information storage in DNA. Science 337 , 1628 (2012).",
+        "title": "Next-generation digital information storage in DNA",
+        "authors": "Church, G. M., Gao, Y. & Kosuri, S.",
+        "year": 2012,
+        "venue": "Science 337 , 1628",
         "citation": "Church, G. M., Gao, Y. & Kosuri, S. Next-generation digital information storage in DNA. Science 337 , 1628 (2012)."
       },
       {
-        "title": "Cherry, K. M. & Qian, L. Supervised learning in DNA neural networks. Nature 645 , 639–647 (2025).",
+        "title": "Supervised learning in DNA neural networks",
+        "authors": "Cherry, K. M. & Qian, L.",
+        "year": 2025,
+        "venue": "Nature 645 , 639–647",
         "citation": "Cherry, K. M. & Qian, L. Supervised learning in DNA neural networks. Nature 645 , 639–647 (2025)."
       },
       {
-        "title": "Zhang, C. et al. Parallel molecular data storage by printing epigenetic bits on DNA. Nature 634 , 824–832 (2024).",
+        "title": "Parallel molecular data storage by printing epigenetic bits on DNA",
+        "authors": "Zhang, C. et al.",
+        "year": 2024,
+        "venue": "Nature 634 , 824–832",
         "citation": "Zhang, C. et al. Parallel molecular data storage by printing epigenetic bits on DNA. Nature 634 , 824–832 (2024)."
       },
       {
-        "title": "Yang, S. et al. DNA as a universal chemical substrate for computing and data storage. Nat. Rev. Chem. 8 , 179–194 (2024).",
+        "title": "DNA as a universal chemical substrate for computing and data storage",
+        "authors": "Yang, S. et al.",
+        "year": 2024,
+        "venue": "Nat. Rev. Chem. 8 , 179–194",
         "citation": "Yang, S. et al. DNA as a universal chemical substrate for computing and data storage. Nat. Rev. Chem. 8 , 179–194 (2024)."
       },
       {
-        "title": "Gottweis, J. et al. Accelerating scientific discovery with Co-Scientist. Nature 655 , 487–496 (2026).",
+        "title": "Accelerating scientific discovery with Co-Scientist",
+        "authors": "Gottweis, J. et al.",
+        "year": 2026,
+        "venue": "Nature 655 , 487–496",
         "citation": "Gottweis, J. et al. Accelerating scientific discovery with Co-Scientist. Nature 655 , 487–496 (2026)."
       },
       {
-        "title": "Ghareeb, A. E. et al. A multi-agent system for automating scientific discovery. Nature 655 , 497–505 (2026).",
+        "title": "A multi-agent system for automating scientific discovery",
+        "authors": "Ghareeb, A. E. et al.",
+        "year": 2026,
+        "venue": "Nature 655 , 497–505",
         "citation": "Ghareeb, A. E. et al. A multi-agent system for automating scientific discovery. Nature 655 , 497–505 (2026)."
       },
       {
-        "title": "Yao, S. et al. ReAct: synergizing reasoning and acting in language models. In Proc. 11th International Conference on Learning Representations (2023).",
+        "title": "ReAct: synergizing reasoning and acting in language models",
+        "authors": "Yao, S. et al.",
+        "year": 2023,
+        "venue": "In Proc. 11th International Conference on Learning Representations",
         "citation": "Yao, S. et al. ReAct: synergizing reasoning and acting in language models. In Proc. 11th International Conference on Learning Representations (2023)."
       },
       {
-        "title": "Skarlinski, M. D. et al. Language agents achieve superhuman synthesis of scientific knowledge. Preprint at (2024).",
+        "title": "Language agents achieve superhuman synthesis of scientific knowledge",
+        "authors": "Skarlinski, M. D. et al.",
+        "year": 2024,
+        "venue": "Preprint at",
         "citation": "Skarlinski, M. D. et al. Language agents achieve superhuman synthesis of scientific knowledge. Preprint at (2024)."
       },
       {
-        "title": "Wu, M. et al. AutoDNA code and data for autonomous biomolecular operations. Zenodo (2026).",
+        "title": "AutoDNA code and data for autonomous biomolecular operations",
+        "authors": "Wu, M. et al.",
+        "year": 2026,
+        "venue": "Zenodo",
         "citation": "Wu, M. et al. AutoDNA code and data for autonomous biomolecular operations. Zenodo (2026)."
       }
     ],

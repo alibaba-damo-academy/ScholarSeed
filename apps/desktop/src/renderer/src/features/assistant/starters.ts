@@ -27,7 +27,7 @@ export const AI_TASK_STARTERS = Object.freeze([
     titleKey: 'panel.reviewTitle',
     descriptionKey: 'panel.reviewDescription',
     promptKey: 'panel.reviewPrompt',
-    fieldLabelKey: 'panel.directionField',
+    fieldLabelKey: 'panel.searchField',
     fieldPlaceholderKey: 'panel.reviewExample',
     fieldDefaultKey: 'panel.reviewDefault',
     skillName: 'literature-review',
