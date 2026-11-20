@@ -1212,7 +1212,7 @@ declare module 'i18next' {
             "sourceUnavailable": "无法打开来源，来源可能已删除或不可用。",
             "empty": "暂无",
             "directory": "在文件夹中打开",
-            "directoryMac": "访达中打开",
+            "directoryMac": "在访达打开",
             "directoryFailed": "无法打开产物工作目录，请重试。"
         },
         "loginPrompt": {
@@ -1268,6 +1268,7 @@ declare module 'i18next' {
         "project": {
             "required": "请填写项目名",
             "createFailed": "无法创建项目，请重试。",
+            "folderBusy": "所选文件夹或其上级、下级目录可能已被其他项目占用。请选择其他文件夹，或移除占用目录的项目后重试。",
             "saveFailed": "保存失败",
             "removeFailed": "移除失败",
             "created": "已创建项目 {{name}}",
@@ -7479,6 +7480,7 @@ declare module 'i18next' {
         },
         "notices": {
             "removeFailed": "未能移除项目（{{code}}），请确认原因后重试。",
+            "removeBusy": "书深正在处理任务或文件，请等待完成后重试移除。",
             "archivesReadFailed": "无法读取已归档的项目，请重试。",
             "renamed": "已改名（本地目录名不变）",
             "archived": "已归档，项目从默认列表收起，可随时在归档区恢复",
@@ -8464,8 +8466,10 @@ declare module 'i18next' {
         "retry": "重试",
         "actionFailed": "操作未完成，请刷新后重试。任务正在运行时不能重复运行或删除。",
         "pauseTask": "暂停{{name}}",
-        "turnOffTask": "关闭定时任务",
-        "turnOnTask": "打开定时任务",
+        "turnOffTask": "停用定时任务",
+        "turnOnTask": "启用定时任务",
+        "taskEnabled": "定时任务已启用",
+        "taskDisabled": "定时任务已停用",
         "enableTask": "启用{{name}}",
         "next": "下次执行：{{time}}",
         "paused": "已暂停",

@@ -45,7 +45,7 @@ function OfficeSnapshotExport({ binding }: { binding: OfficeViewBinding }): Reac
   }
   return (
     <div
-      className="grid h-full min-h-0 place-items-center overflow-auto bg-[var(--vds-bg-page)] p-[var(--vds-space-6)]"
+      className="grid h-full min-h-0 place-items-center overflow-auto bg-[var(--vds-bg-gray-default)] p-[var(--vds-space-6)]"
       data-testid="office-unavailable"
     >
       <div className="flex max-w-[var(--vds-modal-width-sm)] flex-col items-center gap-[var(--vds-space-3)] text-center">
@@ -98,7 +98,7 @@ function UnavailableOfficeDocument({ session }: { session: DocumentSession }): R
   const { t } = useTranslation('workbench')
   return (
     <div
-      className="grid h-full min-h-0 place-items-center overflow-auto bg-[var(--vds-bg-page)] p-[var(--vds-space-6)]"
+      className="grid h-full min-h-0 place-items-center overflow-auto bg-[var(--vds-bg-gray-default)] p-[var(--vds-space-6)]"
       data-testid="office-unavailable"
     >
       <div className="flex max-w-[var(--vds-modal-width-sm)] flex-col items-center gap-[var(--vds-space-3)] text-center">

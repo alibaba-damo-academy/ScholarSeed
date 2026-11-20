@@ -49,7 +49,25 @@ export function FindPanel({
   const [position, setPosition] = useState<{ kind: 'point'; x: number; y: number } | null>(null)
   const drag = useRef<{ pointerId: number; offsetX: number; offsetY: number } | null>(null)
   const controls = (
-    <div className="flex items-center gap-[var(--vds-space-2)]">
+    <div
+      className="flex items-center gap-[var(--vds-space-2)]"
+      onKeyDown={(event) => {
+        if (
+          !canNavigate ||
+          event.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')
+        )
+          return
+        event.preventDefault()
+        event.stopPropagation()
+        onSubmit(event.key === 'ArrowUp' ? 'backward' : 'forward')
+      }}
+    >
       {!inline && (
         <IconButton
           variant="ghost"
