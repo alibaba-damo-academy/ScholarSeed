@@ -30,8 +30,10 @@ class Scheduler:
 
     def recover(self, project_id: str) -> None:
         if project_id not in self.recovered:
-            self.store.recover(project_id, before=self.started_at)
+            runs = self.store.recover(project_id, before=self.started_at)
             self.recovered.add(project_id)
+            for run in runs:
+                self.launch(run)
 
     async def close(self) -> None:
         if self.loop is not None:
