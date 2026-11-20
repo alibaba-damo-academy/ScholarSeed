@@ -230,6 +230,12 @@ export function WorkbenchShell(): React.JSX.Element {
   }, [])
   const [modulePanelWidth, setModulePanelWidth] = useState(readStoredModulePanelWidth)
   const shellRef = useRef<HTMLDivElement | null>(null)
+  useLayoutEffect(() => {
+    // Primary navigation commits its destination layout without animating the page switch.
+    shellRef.current?.getAnimations({ subtree: true }).forEach((animation) => {
+      if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish()
+    })
+  }, [state.mainView])
   const aiPanelWidthRef = useRef(readStoredAiPanelWidth())
 
   const modulePanelUserOverride = useRef(false)
