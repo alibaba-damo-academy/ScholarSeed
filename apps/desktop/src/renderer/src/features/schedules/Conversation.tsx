@@ -263,7 +263,10 @@ export function ScheduleOverview(): React.JSX.Element | null {
     }
   }
   return (
-    <div data-testid="schedule-overview" className={OVERVIEW_CARD_CLASS}>
+    <div
+      data-testid="schedule-overview"
+      className={`group/schedule-overview ${OVERVIEW_CARD_CLASS}`}
+    >
       <div className="grid min-w-0 gap-[var(--vds-space-1)]">
         {task ? (
           <div
@@ -283,6 +286,7 @@ export function ScheduleOverview(): React.JSX.Element | null {
                 {t('overviewTitle', { name: task.name })}
               </EllipsisText>
               <ScheduleMenu
+                className="pointer-events-none opacity-0 group-hover/schedule-overview:pointer-events-auto group-hover/schedule-overview:opacity-[var(--vds-opacity-full)] group-focus-within/schedule-overview:pointer-events-auto group-focus-within/schedule-overview:opacity-[var(--vds-opacity-full)] aria-expanded:pointer-events-auto aria-expanded:opacity-[var(--vds-opacity-full)]"
                 onOpenChange={setMenuOpen}
                 busy={busy}
                 running={running}
