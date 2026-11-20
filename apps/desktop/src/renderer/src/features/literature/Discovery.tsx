@@ -374,7 +374,7 @@ export function Discovery(): React.JSX.Element {
       <Tooltip content={t('discovery.prototype.similar')} portalled side="top">
         <IconButton
           variant="ghost"
-          className="aria-[pressed=true]:!text-[var(--vds-brand-text-primary)] aria-[pressed=true]:!bg-transparent aria-[pressed=true]:hover:!bg-[var(--vds-surface-hover)] aria-[pressed=true]:!border-transparent"
+          className="!text-[var(--vds-icon-outline-default)] aria-[pressed=true]:!text-[var(--vds-brand-text-primary)] aria-[pressed=true]:!bg-transparent aria-[pressed=true]:hover:!bg-[var(--vds-surface-hover)] aria-[pressed=true]:!border-transparent"
           size="xs"
           label={t('discovery.prototype.similar')}
           aria-pressed={votes[item.id] === 'like'}
@@ -414,6 +414,7 @@ export function Discovery(): React.JSX.Element {
           variant="ghost"
           size="xs"
           label={t('discovery.prototype.more')}
+          className="!text-[var(--vds-icon-outline-default)]"
           icon={<MoreVertical />}
           disabled={!!dismissals[item.id]}
         />
@@ -718,12 +719,6 @@ export function Discovery(): React.JSX.Element {
                             data-testid="discovery-card-hover-mask"
                             className="pointer-events-none absolute inset-0 z-[var(--vds-z-local-raised)] bg-[var(--vds-bg-white-hover-transparent)] opacity-0 group-hover/discovery-card:opacity-[var(--vds-opacity-full)]"
                           />
-                          <div
-                            data-testid="discovery-card-actions"
-                            className="pointer-events-none absolute right-[var(--vds-space-4)] top-[var(--vds-space-3)] z-[var(--vds-z-local-control)] flex gap-[var(--vds-space-1)] opacity-0 group-hover/discovery-card:pointer-events-auto group-hover/discovery-card:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/discovery-card:pointer-events-auto group-has-[:focus-visible]/discovery-card:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)]"
-                          >
-                            {admissionMetadata(item.metadata, true)}
-                          </div>
                           <div className="pointer-events-none flex min-w-0 flex-1 flex-col gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] font-[var(--vds-fw-regular)]">
                             {mode === 'personal' && (
                               <p className={`m-0 ${META} !text-[var(--vds-brand-text-primary)]`}>
@@ -733,7 +728,17 @@ export function Discovery(): React.JSX.Element {
                                 }
                               </p>
                             )}
-                            <div className="flex flex-col gap-[var(--vds-space-half)] text-[var(--vds-brand-text-primary)] group-hover/discovery-card:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] group-has-[:focus-visible]/discovery-card:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] group-has-[[aria-expanded=true]]/discovery-card:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] group-has-[figure]/discovery-card:!pr-0">
+                            <div
+                              data-joined={saved.includes(item.metadata.paper_id)}
+                              className="relative flex flex-col gap-[var(--vds-space-half)] text-[var(--vds-brand-text-primary)] group-hover/discovery-card:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] group-has-[:focus-visible]/discovery-card:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] group-has-[[aria-expanded=true]]/discovery-card:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] data-[joined=true]:pr-[calc(var(--vds-space-8)+var(--vds-space-4))]"
+                            >
+                              <div
+                                data-testid="discovery-card-actions"
+                                data-joined={saved.includes(item.metadata.paper_id)}
+                                className="pointer-events-none absolute right-0 top-0 z-[var(--vds-z-local-control)] flex gap-[var(--vds-space-1)] opacity-0 data-[joined=true]:opacity-[var(--vds-opacity-full)] group-hover/discovery-card:pointer-events-auto group-hover/discovery-card:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/discovery-card:pointer-events-auto group-has-[:focus-visible]/discovery-card:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)]"
+                              >
+                                {admissionMetadata(item.metadata, true)}
+                              </div>
                               <h2 className="m-0 !text-[var(--vds-brand-text-primary)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)]">
                                 <EllipsisText
                                   tooltipPortalled
@@ -752,35 +757,35 @@ export function Discovery(): React.JSX.Element {
                               </p>
                             </div>
                             <p
-                              className={`m-0 h-[calc(var(--vds-lh-body-lv1)*2)] shrink-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] ${SECONDARY}`}
+                              className={`m-0 h-[var(--vds-lh-body-lv1)] shrink-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] ${SECONDARY}`}
                             >
                               <EllipsisText
-                                multiline
                                 tooltipPortalled
                                 wrapperClassName="pointer-events-auto !block !w-full"
-                                className="line-clamp-2"
                               >
                                 {copy.summary}
                               </EllipsisText>
                             </p>
-                            <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                            <div className="flex min-w-0 items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
                               {item.metadata.venue && (
                                 <>
-                                  <span>{item.metadata.venue}</span>
+                                  <span className="shrink-0">{item.metadata.venue}</span>
                                   <Divider
                                     aria-hidden="true"
                                     orientation="vertical"
-                                    className="!m-0 !min-h-0 !h-[var(--vds-font-body-lv1)] !self-center"
+                                    className="!m-0 !min-h-0 !h-[calc(var(--vds-font-body-lv1)-var(--vds-space-1))] !self-center"
                                   />
                                 </>
                               )}
-                              <span>{item.published.replaceAll('-', '.')}</span>
+                              <span className="shrink-0">
+                                {item.published.replaceAll('-', '.')}
+                              </span>
                               {item.metadata.authors.length > 0 && (
                                 <>
                                   <Divider
                                     aria-hidden="true"
                                     orientation="vertical"
-                                    className="!m-0 !min-h-0 !h-[var(--vds-font-body-lv1)] !self-center"
+                                    className="!m-0 !min-h-0 !h-[calc(var(--vds-font-body-lv1)-var(--vds-space-1))] !self-center"
                                   />
                                   <EllipsisText
                                     tooltipPortalled
@@ -792,7 +797,7 @@ export function Discovery(): React.JSX.Element {
                               )}
                             </div>
                             <div className="pointer-events-auto relative mt-auto flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
-                              <span className="flex min-w-0 items-center gap-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                              <span className="flex min-w-0 items-center gap-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
                                 <Tags className="size-[var(--vds-icon-6)] shrink-0" aria-hidden />
                                 {t(TOPIC_LABELS[item.topic])}
                               </span>
