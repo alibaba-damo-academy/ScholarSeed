@@ -12,13 +12,12 @@ interface ModelInput {
 }
 
 export interface WorkbenchModelStep {
-  args: Record<string, unknown>
+  args: { capability: string; operation: string; request: Record<string, unknown> }
   expectedResult: string
   beforeCall?: () => Promise<void>
 }
 
-// Script only provider output. The product runtime still discovers and calls the
-// native Bridge operation and returns its actual result to this provider.
+// Script provider output while the product shell runs the real Bridge CLI.
 export async function startWorkbenchModel(
   runtime: RuntimePaths,
   steps: WorkbenchModelStep[]
@@ -42,7 +41,7 @@ export async function startWorkbenchModel(
       for await (const chunk of request) chunks.push(Buffer.from(chunk))
       const payload: ModelInput = JSON.parse(Buffer.concat(chunks).toString())
       const tool = payload.tools?.find(({ function: descriptor }) =>
-        descriptor?.name?.endsWith('scholarseed_bridge')
+        descriptor?.name === 'exec_command'
       )?.function?.name
       let delta: Record<string, unknown>
       let finish = 'stop'
@@ -57,6 +56,9 @@ export async function startWorkbenchModel(
         const step = steps[calls++]
         await step.beforeCall?.()
         awaitingResult = step
+        const { capability, operation, request: input } = step.args
+        const json = JSON.stringify(input).replaceAll("'", process.platform === 'win32' ? "''" : "'\"'\"'")
+        const cmd = `scholarseed-bridge ${capability} ${operation} --json '${json}'`
         finish = 'tool_calls'
         delta = {
           tool_calls: [
@@ -64,7 +66,7 @@ export async function startWorkbenchModel(
               index: 0,
               id: `workbench-call-${calls}`,
               type: 'function',
-              function: { name: tool, arguments: JSON.stringify(step.args) },
+              function: { name: tool, arguments: JSON.stringify({ cmd }) },
             },
           ],
         }

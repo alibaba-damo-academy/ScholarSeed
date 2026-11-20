@@ -258,9 +258,9 @@ the [Serve Owner](../../apps/serve/README.md#匿名技能广场).
 The [composition root](../../apps/serve/service/chat/runtime/composition.py) filters session-level
 bridge identity. The [secrets contract](../../apps/serve/service/chat/runtime/secrets.py) declares
 that these environment keys are removed: a shared App Server cannot carry per-session credentials.
-The normal product sandbox has no bridge context. Do not require the model to run `scholarseed-bridge`
-in a shell or declare it as a Skill executable; when identity is missing, the [internal CLI](../../apps/serve/service/cli/bridge.py)
-explicitly rejects the request. Do not copy credentials just to make a Skill work. If a Skill script
+The admitted Thread receives `SCHOLARSEED_BRIDGE_CONTEXT`, a locator for its private, turn-scoped context.
+Run `scholarseed-bridge` from that Thread's shell. The [CLI](../../apps/serve/service/cli/bridge.py)
+rejects operation requests when the context is missing. If a Skill script
 consumes a bridge response saved verbatim by the model, it must still validate it as untrusted input
 and only narrow the scope. Serve provides the actual authorization; script validation, `ok: true`,
 content quality, and business acceptance are distinct guarantees.

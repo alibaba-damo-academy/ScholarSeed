@@ -176,7 +176,7 @@ from service.chat.runtime.projection import (
     readiness_payload,
 )
 from service.chat.runtime.secrets import _launch_secret_contract
-from service.chat.runtime.tools import SERVICE_BRIDGE_TOOL, SESSION_SERVICE_TOOLS
+from service.chat.runtime.tools import SESSION_SERVICE_TOOLS
 from service.chat.service.artifacts import ArtifactService
 from service.chat.service.completions import CHAT_COMPLETIONS_SUFFIX, CompletionBridge
 from service.chat.service.events import EventService
@@ -3091,7 +3091,7 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         legacy = replace(
             previous,
             opaque_session_ref="legacy-service-tools-thread",
-            profile=service_tool_profile((SERVICE_BRIDGE_TOOL,)),
+            profile="legacy-generic-bridge-tool-profile",
         )
         self.catalog.replace_runtime_binding(previous, legacy)
         self.live.runtime_binding = legacy
