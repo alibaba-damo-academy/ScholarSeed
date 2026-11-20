@@ -276,7 +276,7 @@ export function ScheduleOverview(): React.JSX.Element | null {
             className={`group/schedule-card grid min-w-0 rounded-[var(--vds-radius-4)] px-[var(--vds-space-2)] py-[calc(var(--vds-space-1)+var(--vds-space-half))] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-within:bg-[var(--vds-bg-white-hover-transparent)] ${menuOpen ? 'bg-[var(--vds-bg-white-hover-transparent)]' : ''}`}
             data-menu-open={menuOpen}
           >
-            <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
+            <div className="flex min-h-[var(--vds-control-height-mini)] min-w-0 items-center gap-[var(--vds-space-2)]">
               <EllipsisText
                 tabIndex={0}
                 tooltipPortalled
