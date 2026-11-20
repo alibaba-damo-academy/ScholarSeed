@@ -718,12 +718,6 @@ export function Discovery(): React.JSX.Element {
                             data-testid="discovery-card-hover-mask"
                             className="pointer-events-none absolute inset-0 z-[var(--vds-z-local-raised)] bg-[var(--vds-bg-white-hover-transparent)] opacity-0 group-hover/discovery-card:opacity-[var(--vds-opacity-full)]"
                           />
-                          <div
-                            data-testid="discovery-card-actions"
-                            className="pointer-events-none absolute right-[var(--vds-space-4)] top-[var(--vds-space-3)] z-[var(--vds-z-local-control)] flex gap-[var(--vds-space-1)] opacity-0 group-hover/discovery-card:pointer-events-auto group-hover/discovery-card:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/discovery-card:pointer-events-auto group-has-[:focus-visible]/discovery-card:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)]"
-                          >
-                            {admissionMetadata(item.metadata, true)}
-                          </div>
                           <div className="pointer-events-none flex min-w-0 flex-1 flex-col gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] font-[var(--vds-fw-regular)]">
                             {mode === 'personal' && (
                               <p className={`m-0 ${META} !text-[var(--vds-brand-text-primary)]`}>
@@ -733,7 +727,17 @@ export function Discovery(): React.JSX.Element {
                                 }
                               </p>
                             )}
-                            <div className="flex flex-col gap-[var(--vds-space-half)] text-[var(--vds-brand-text-primary)] group-hover/discovery-card:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] group-has-[:focus-visible]/discovery-card:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] group-has-[[aria-expanded=true]]/discovery-card:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] group-has-[figure]/discovery-card:!pr-0">
+                            <div
+                              data-joined={saved.includes(item.metadata.paper_id)}
+                              className="relative flex flex-col gap-[var(--vds-space-half)] text-[var(--vds-brand-text-primary)] group-hover/discovery-card:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] group-has-[:focus-visible]/discovery-card:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] group-has-[[aria-expanded=true]]/discovery-card:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] data-[joined=true]:pr-[calc(var(--vds-space-8)+var(--vds-space-4))]"
+                            >
+                              <div
+                                data-testid="discovery-card-actions"
+                                data-joined={saved.includes(item.metadata.paper_id)}
+                                className="pointer-events-none absolute right-0 top-0 z-[var(--vds-z-local-control)] flex gap-[var(--vds-space-1)] opacity-0 data-[joined=true]:opacity-[var(--vds-opacity-full)] group-hover/discovery-card:pointer-events-auto group-hover/discovery-card:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/discovery-card:pointer-events-auto group-has-[:focus-visible]/discovery-card:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)]"
+                              >
+                                {admissionMetadata(item.metadata, true)}
+                              </div>
                               <h2 className="m-0 !text-[var(--vds-brand-text-primary)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)]">
                                 <EllipsisText
                                   tooltipPortalled
