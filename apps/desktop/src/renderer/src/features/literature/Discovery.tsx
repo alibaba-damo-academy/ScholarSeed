@@ -374,7 +374,7 @@ export function Discovery(): React.JSX.Element {
       <Tooltip content={t('discovery.prototype.similar')} portalled side="top">
         <IconButton
           variant="ghost"
-          className="aria-[pressed=true]:!text-[var(--vds-brand-text-primary)] aria-[pressed=true]:!bg-transparent aria-[pressed=true]:hover:!bg-[var(--vds-surface-hover)] aria-[pressed=true]:!border-transparent"
+          className="!text-[var(--vds-icon-outline-default)] aria-[pressed=true]:!text-[var(--vds-brand-text-primary)] aria-[pressed=true]:!bg-transparent aria-[pressed=true]:hover:!bg-[var(--vds-surface-hover)] aria-[pressed=true]:!border-transparent"
           size="xs"
           label={t('discovery.prototype.similar')}
           aria-pressed={votes[item.id] === 'like'}
@@ -414,6 +414,7 @@ export function Discovery(): React.JSX.Element {
           variant="ghost"
           size="xs"
           label={t('discovery.prototype.more')}
+          className="!text-[var(--vds-icon-outline-default)]"
           icon={<MoreVertical />}
           disabled={!!dismissals[item.id]}
         />
@@ -796,7 +797,7 @@ export function Discovery(): React.JSX.Element {
                               )}
                             </div>
                             <div className="pointer-events-auto relative mt-auto flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
-                              <span className="flex min-w-0 items-center gap-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                              <span className="flex min-w-0 items-center gap-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
                                 <Tags className="size-[var(--vds-icon-6)] shrink-0" aria-hidden />
                                 {t(TOPIC_LABELS[item.topic])}
                               </span>
