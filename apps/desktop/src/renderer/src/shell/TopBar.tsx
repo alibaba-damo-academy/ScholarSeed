@@ -57,6 +57,10 @@ export function TopBarLeft({
     selectedProject(state)?.name ??
     t('chrome.selectProject')
   const showGlobalSearch = !isLiteratureOverview
+  const projectNavigationLabel =
+    state.mainView !== 'home' && selectedProject(state)
+      ? `${layoutText('projects')} / ${projectLabel}`
+      : projectLabel
 
   return (
     <div
@@ -77,11 +81,13 @@ export function TopBarLeft({
           open={state.homeProjectMenuOpen}
           onOpenChange={(open) => set({ homeProjectMenuOpen: open })}
         >
-          <div className="vds-project-switch shrink-0">
+          <div className="vds-project-switch min-w-0 flex-1">
             <PopoverTrigger asChild>
               <NavigationButton
-                label={projectLabel}
-                className="w-[var(--vds-project-selector-width)]"
+                label={projectNavigationLabel}
+                icon={null}
+                contentSized
+                disclosureOnHover
                 data-testid="topbar-project"
                 data-ob="project-switcher"
                 aria-haspopup="menu"

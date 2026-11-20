@@ -108,7 +108,7 @@ function ImageResource({
       onValueChange={(mode) => saveView(mode === 'fit' ? fitImage(natural, viewport) : ACTUAL_SIZE)}
     >
       <div
-        className="flex shrink-0 flex-wrap items-center justify-center gap-[var(--vds-space-2)] border-b border-[var(--vds-line-2)] bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[var(--vds-text-7)] [font-variant-numeric:tabular-nums]"
+        className="flex shrink-0 flex-wrap items-center justify-center gap-[var(--vds-space-2)] border-b border-[var(--vds-line-2)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[var(--vds-text-7)] [font-variant-numeric:tabular-nums]"
         role="toolbar"
         aria-label={imageText('image.toolbar')}
       >
@@ -159,7 +159,7 @@ function ImageResource({
       <TabsContent
         value={displayMode}
         ref={viewportRef}
-        className="relative flex min-h-0 min-w-0 flex-1 cursor-grab items-center justify-center overflow-hidden !bg-[var(--vds-fill-3)] [[data-theme=dark]_&]:!bg-[var(--vds-bg-page)] [touch-action:none] [user-select:none] data-[dragging=true]:cursor-grabbing [&>img]:pointer-events-none [&>img]:absolute [&>img]:left-1/2 [&>img]:top-1/2 [&>img]:max-h-none [&>img]:max-w-none [&>img]:[transform-origin:center]"
+        className="relative flex min-h-0 min-w-0 flex-1 cursor-grab items-center justify-center overflow-hidden !bg-[var(--vds-bg-gray-default)] [touch-action:none] [user-select:none] data-[dragging=true]:cursor-grabbing [&>img]:pointer-events-none [&>img]:absolute [&>img]:left-1/2 [&>img]:top-1/2 [&>img]:max-h-none [&>img]:max-w-none [&>img]:[transform-origin:center]"
         data-testid="image-viewport"
         data-scale={view.scale}
         data-pan-x={view.x}
