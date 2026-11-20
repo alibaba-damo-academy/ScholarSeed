@@ -4781,6 +4781,7 @@ def _compose_app(
                 app.state.session_service,
                 app.state.turn_service,
                 app.state.assistant,
+                app.state.runtime_service.toolchain,
             ),
         ),
         ScheduledConversations(schedule_store, app.state.session_service).open,

@@ -10,6 +10,7 @@ from service.chat.service.sessions import SessionService
 from service.chat.service.turns import HTTP_ACCEPTED, HTTP_OK, TurnService
 from service.identity.utils import owner_id_for
 from service.platform.context import ContextRef
+from service.platform.toolchain import ToolchainReadiness
 from service.scheduling.model import (
     CreatedSchedule,
     CreateSchedule,
@@ -90,13 +91,19 @@ class ScheduledExecution:
         sessions: SessionService,
         turns: TurnService,
         assistant: "AssistantService",
+        toolchain: ToolchainReadiness,
     ) -> None:
         self.store = store
         self.sessions = sessions
         self.turns = turns
         self.assistant = assistant
+        self.toolchain = toolchain
 
     async def __call__(self, run: dict) -> None:
+        try:
+            await self.toolchain.wait()
+        except RuntimeError as error:
+            raise ScheduleExecutionError(RunFailure.SESSION) from error
         project = self.store.content.project(run["project_id"])
         principal = SessionPrincipal(run["owner"])
         schedule = run["schedule"]
