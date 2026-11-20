@@ -7,7 +7,7 @@ this turn, or when the legacy product schema requires Bridge reconciliation.
 Native lightweight steps alone do not require this path or a product tree.
 
 Keep an existing product tree in its product service. Use the bundled
-scholarseed-bridge plan/get, plan/structure and plan/action contracts; discover
+scholarseed-cli plan/get, plan/structure and plan/action contracts; discover
 them only when missing or stale. Bridge uses capability/operation/request;
 do not mix it with either native plan arguments or the dedicated flat product
 tool. Do not invoke product operations through shell scripts or inspect/inject Bridge credentials.

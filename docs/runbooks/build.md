@@ -533,6 +533,13 @@ The default cache paths are `~/.cache/scholarseed/artifacts` on macOS/Linux and
 archives use publicly readable OSS artifacts and require no download credentials:
 `https://deep-rd.oss-cn-hangzhou.aliyuncs.com/scholarseed-vendor/vendor`。
 The vendor manifests and `url` in `apps/desktop/updater/toolchain.json` own default download URLs.
+The same verified Go SDK builds the native ScholarSeed CLI for each Desktop
+target. The binary is staged in `backend/bin/` before Skill verification and
+included in the normal App or Velopack payload. The frozen build checks the
+executable at its packaged path and probes offline help. On signed Windows
+builds the CLI receives and verifies the product publisher's signature.
+The Linux SDK archive from Go's release service supports source and headless CI
+checks. Desktop installers still build on the target macOS or Windows host.
 macOS and Windows no longer deliver or download Office WASM. DOCX, PPTX and XLSX use local read-only previews; CSV retains its local editor. Legacy DOC, XLS and PPT use external applications or exported copies. New Windows component manifests exclude Office. Existing signed manifests, archives and caches remain intact for older versions.
 
 Desktop native modules are declared in `apps/desktop/native/libraries.cjs`. They

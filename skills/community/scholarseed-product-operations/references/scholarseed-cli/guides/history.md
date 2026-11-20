@@ -1,10 +1,10 @@
 ## Referenced Conversation History
 
-Use the `scholarseed-bridge` CLI with `capability=history`; use `operation=list`,
+Use the `scholarseed-cli` CLI with `capability=history`; use `operation=list`,
 `search`, or `read` and pass the matching request fields. For past-conversation content,
 search then read relevant messages and context: a reference
 or title is not message content. For vague recent-conversation questions, use
-`scholarseed-bridge` with `capability=history`, `operation=list` then read the discovered sessions; do not
+`scholarseed-cli` with `capability=history`, `operation=list` then read the discovered sessions; do not
 substitute guessed generic search keywords. Follow `next_cursor`
 with unchanged query parameters, including for long messages.
 

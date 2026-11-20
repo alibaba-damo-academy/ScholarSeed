@@ -89,7 +89,7 @@ directly or within that recorded delegation.
 ## Managed full-text acquisition
 
 In a ScholarSeed conversation the full-text bytes are acquired by serve, not by
-the skill sandbox. The bridge exists only as the `scholarseed-bridge` CLI
+the skill sandbox. The bridge exists only as the `scholarseed-cli` CLI
 inside the serve process; the skill scripts never invoke a bridge command line
 and never fetch anything from the network. The host model performs the tool
 calls and relays their results into the run:

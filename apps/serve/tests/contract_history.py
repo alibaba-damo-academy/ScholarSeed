@@ -35,7 +35,6 @@ from service.chat.persistence.events import ProductEventStore
 from service.chat.runtime.composition import LiveSessionService
 from service.chat.service.context import SessionContextProvider
 from service.chat.service.history import HistoryError, HistoryService
-from service.cli.bridge import main
 from service.platform.activity import Activities, ActivityDomain
 from service.platform.bridge import (
     ARTIFACT_PUBLISH_ROUTE,
@@ -70,6 +69,8 @@ from service.platform.vocabulary import (
     BRIDGE_TOKEN_HEADER,
     INTERNAL_BASE_URL_ENV,
 )
+
+from .bridge_baseline import main
 
 SOURCE = "history-source"
 CALLER = "history-caller"
@@ -158,7 +159,7 @@ class HistoryContract(unittest.TestCase):
         )
 
     def test_context_is_reference_not_truncated_transcript(self) -> None:
-        self.assertIn("scholarseed-bridge", self.context.model_context)
+        self.assertIn("scholarseed-cli", self.context.model_context)
         self.assertNotIn("统一 CLI", self.context.model_context)
 
     def test_search_excerpts_keep_original_offsets_and_mark_omissions(self) -> None:
@@ -342,7 +343,7 @@ class HistoryContract(unittest.TestCase):
                 grant = fixture_context(live, self.root, base_url)
                 self.addCleanup(grant.close)
                 environment = {**os.environ, **grant.environment}
-                command = [sys.executable, "-m", "service.cli.bridge", "history"]
+                command = [sys.executable, "-m", f"{__package__}.bridge_baseline", "history"]
                 search = subprocess.run(
                     [*command, "search", "--json", '{"query":"卡片方案"}'],
                     env=environment,
@@ -429,12 +430,15 @@ class HistoryContract(unittest.TestCase):
         with redirect_stdout(output), self.assertRaises(SystemExit) as result:
             main(["artifact", "publish", "--help"])
         self.assertEqual(result.exception.code, 0)
-        self.assertIn("scholarseed-bridge artifact publish", output.getvalue())
+        self.assertIn("scholarseed-cli artifact publish", output.getvalue())
         self.assertIn("never credentials", output.getvalue())
 
     def test_unrelated_cli_value_error_does_not_offer_context_recovery(self) -> None:
         output = io.StringIO()
-        with patch("service.cli.bridge.execute", side_effect=ValueError("bridge_address_invalid")):
+        with patch(
+            f"{__package__}.bridge_baseline.execute",
+            side_effect=ValueError("bridge_address_invalid"),
+        ):
             with redirect_stdout(output):
                 status = main(["history", "list", "--json", "{}"])
         self.assertEqual(status, 1)
@@ -460,7 +464,10 @@ class HistoryContract(unittest.TestCase):
     def test_unstructured_cli_failures_do_not_expose_details_or_offer_credential_recovery(self):
         for error in (OSError("private/path credential"), ValueError("bridge_private data")):
             output = io.StringIO()
-            with patch("service.cli.bridge.execute", side_effect=error), redirect_stdout(output):
+            with (
+                patch(f"{__package__}.bridge_baseline.execute", side_effect=error),
+                redirect_stdout(output),
+            ):
                 status = main(["history", "list", "--json", "{}"])
             self.assertEqual(status, 1)
             self.assertEqual(
@@ -550,7 +557,7 @@ class HistoryContract(unittest.TestCase):
                             [
                                 sys.executable,
                                 "-m",
-                                "service.cli.bridge",
+                                f"{__package__}.bridge_baseline",
                                 "history",
                                 operation,
                                 "--json",
@@ -658,7 +665,7 @@ class ArtifactPublishContract(unittest.TestCase):
                         [
                             sys.executable,
                             "-m",
-                            "service.cli.bridge",
+                            f"{__package__}.bridge_baseline",
                             "artifact",
                             "publish",
                             "--json",

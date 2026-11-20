@@ -184,7 +184,7 @@ Switch models per conversation. Keys stay on your machine.
 
 ### Research memory
 
-The model accesses memory through `scholarseed-bridge memory <operation>` in the current session shell. The operations are `search`, `read`, `source`, and `remember`. Their contracts are discoverable through the shared Bridge registry. `remember` schedules synchronization after the current turn. Its acknowledgement confirms scheduling.
+The model accesses memory through `scholarseed-cli memory <operation>` in the current session shell. The operations are `search`, `read`, `source`, and `remember`. Their contracts are discoverable through the shared Bridge registry. `remember` schedules synchronization after the current turn. Its acknowledgement confirms scheduling.
 
 Memory uses the existing model connections in Settings, including the official model service when signed in. Global and project memory are enabled by default. A completed conversation synchronizes its new messages every five turns; an explicit request to remember something schedules synchronization after that turn. Conversations without a project maintain only personal background; the other four dimensions require a project. Existing entries retain their original scope and are not automatically migrated. Pause-based synchronization is deferred.
 
@@ -333,7 +333,7 @@ The two frontend interfaces have different roles:
 - **`window.scholarseedUI`** mounts React components and provides ScholarSeed's UI and conversation components.
 - **`window.plugin`** handles card state and interactions through methods including `onState`, `save`, `submit`, and `request`.
 
-Skills use **`scholarseed-bridge`** to read authorized materials, manage literature, present cards, and organize results within the current project and permissions. A card's buttons do not inherit every backend operation.
+Skills use **`scholarseed-cli`** to read authorized materials, manage literature, present cards, and organize results within the current project and permissions. A card's buttons do not inherit every backend operation.
 
 For example, a lab workflow could compare 30 papers, present a selection card, then produce a report and save reading notes or organize papers within the granted permissions. The method, card implementation, and application actions must each be connected and tested.
 

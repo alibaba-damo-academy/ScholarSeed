@@ -7,7 +7,9 @@ import argparse
 import json
 import os
 import re
+import shutil
 import stat
+import subprocess
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -16,7 +18,6 @@ from time import monotonic
 from typing import Any, Mapping, Sequence
 from urllib.parse import urlsplit
 
-import httpx
 from capture import CaptureTimeout, ResultPolicy, capture, remaining_ms
 from playwright.sync_api import (
     Browser,
@@ -41,9 +42,6 @@ from providers import (
     get_provider,
     provider_names,
 )
-
-from service.cli.bridge import execute
-from service.platform.channel import BridgeResponseError
 
 SCHEMA = "scholarseed.web_search.v1"
 PROVIDER = "visible-browser"
@@ -88,8 +86,8 @@ HTML_DEBUG_ENVIRONMENT = "WEB_SEARCH_HTML_DEBUG"
 SCREENSHOT_DEBUG_ENVIRONMENT = "WEB_SEARCH_SCREENSHOT_DEBUG"
 RESOURCE_SEARCH_PROFILE_ENV = "SCHOLARSEED_RESOURCE_SEARCH_PROFILE"
 EMBEDDED_BROWSER = "embedded"
-EMBEDDED_CAPABILITY = "search"
-EMBEDDED_OPERATION = "browser"
+PRODUCT_CLI = "scholarseed-cli"
+EMBEDDED_OPERATION = ("search", "browser", "--stdin")
 EMBEDDED_MAX_CARDS = 60
 EMBEDDED_CARD_FIELDS = frozenset({"title", "href", "description"})
 EMBEDDED_FIELD_LIMIT = 8192
@@ -485,28 +483,42 @@ def embedded_search(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
     code = None
     status = STATUS_FAILED
     try:
-        try:
-            if args.bridge_response:
-                response_path = Path(args.bridge_response)
-                if (
-                    not EMBEDDED_RESPONSE_PATTERN.fullmatch(args.bridge_response)
-                    or response_path.is_symlink()
-                    or response_path.is_junction()
-                ):
-                    raise ValueError(ERROR_BROWSER)
-                with response_path.open("rb") as response_file:
-                    raw = response_file.read(EMBEDDED_RESPONSE_LIMIT + 1)
-                if len(raw) > EMBEDDED_RESPONSE_LIMIT:
-                    raise ValueError(ERROR_BROWSER)
-                response = json.loads(raw)
-            else:
-                response = execute(
-                    EMBEDDED_CAPABILITY,
-                    EMBEDDED_OPERATION,
-                    json.dumps({"query": query, "engine": args.engine, "limit": args.limit}),
-                )
-        except BridgeResponseError as error:
-            response = error.payload
+        if args.bridge_response:
+            response_path = Path(args.bridge_response)
+            if (
+                not EMBEDDED_RESPONSE_PATTERN.fullmatch(args.bridge_response)
+                or response_path.is_symlink()
+                or response_path.is_junction()
+            ):
+                raise ValueError(ERROR_BROWSER)
+            with response_path.open("rb") as response_file:
+                raw = response_file.read(EMBEDDED_RESPONSE_LIMIT + 1)
+        else:
+            executable = next(
+                (
+                    path
+                    for directory in os.get_exec_path()
+                    if Path(directory).is_absolute()
+                    and (path := shutil.which(str(Path(directory) / PRODUCT_CLI)))
+                ),
+                None,
+            )
+            if executable is None:
+                raise OSError("ScholarSeed CLI is unavailable")
+            invocation = subprocess.run(
+                (executable, *EMBEDDED_OPERATION),
+                input=json.dumps(
+                    {"query": query, "engine": args.engine, "limit": args.limit}
+                ).encode(),
+                capture_output=True,
+                check=False,
+            )
+            if invocation.returncode not in {0, 1}:
+                raise ValueError(ERROR_BROWSER)
+            raw = invocation.stdout
+        if len(raw) > EMBEDDED_RESPONSE_LIMIT:
+            raise ValueError(ERROR_BROWSER)
+        response = json.loads(raw)
         if not isinstance(response, dict) or not isinstance(response.get("ok"), bool):
             raise ValueError(ERROR_BROWSER)
         if not response["ok"]:
@@ -551,7 +563,7 @@ def embedded_search(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
                     if len(candidates) < args.limit:
                         candidates.append(candidate.to_dict())
             status = STATUS_COMPLETED if candidates else STATUS_EMPTY
-    except (OSError, ValueError, TypeError, httpx.HTTPError) as error:
+    except (OSError, ValueError, TypeError) as error:
         print(
             json.dumps(
                 {

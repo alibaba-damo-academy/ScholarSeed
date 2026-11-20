@@ -246,7 +246,7 @@ entry point, new invocations after login/pause/exit in the same old session, and
 configuration. This knowledge handoff did not perform that acceptance.
 
 When product Skills need history, artifacts, business cards, or task-identity capabilities, they use
-the stateless `scholarseed-bridge <capability> <operation>` CLI with a business request supplied by
+the stateless `scholarseed-cli <capability> <operation>` CLI with a business request supplied by
 `--json`, `--request-file` or `--stdin`. The registered [contract](../../apps/serve/service/platform/bridge.py)
 and [CLI Owner](../../apps/serve/service/cli/bridge.py) define payloads and return shapes. The CLI reads
 its private context locator afresh; it does not read a Token from environment variables or recover
@@ -267,7 +267,7 @@ The [composition root](../../apps/serve/service/chat/runtime/composition.py) fil
 bridge identity. The [secrets contract](../../apps/serve/service/chat/runtime/secrets.py) declares
 that these environment keys are removed: a shared App Server cannot carry per-session credentials.
 The admitted Thread receives `SCHOLARSEED_BRIDGE_CONTEXT`, a locator for its private, turn-scoped context.
-Run `scholarseed-bridge` from that Thread's shell. The [CLI](../../apps/serve/service/cli/bridge.py)
+Run `scholarseed-cli` from that Thread's shell. The [CLI](../../apps/serve/service/cli/bridge.py)
 rejects operation requests when the context is missing. If a Skill script
 consumes a bridge response saved verbatim by the model, it must still validate it as untrusted input
 and only narrow the scope. Serve provides the actual authorization; script validation, `ok: true`,
