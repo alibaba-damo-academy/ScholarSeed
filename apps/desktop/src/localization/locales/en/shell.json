@@ -1,5 +1,14 @@
 {
+  "accountMenu": {
+    "systemAppearance": "System ({{appearance}})"
+  },
   "navigation": {
+    "activity": {
+      "home": "Project",
+      "discovery": "Paper",
+      "literature": "Literature",
+      "skills": "Extensions"
+    },
     "projects": "Home",
     "returnHome": "Back to Project Center",
     "skipToContent": "Skip to main content"

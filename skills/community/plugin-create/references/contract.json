@@ -226,12 +226,6 @@
     },
     "additionalProperties": false,
     "properties": {
-      "schema": {
-        "maximum": 2,
-        "minimum": 2,
-        "title": "Schema",
-        "type": "integer"
-      },
       "id": {
         "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
         "title": "Id",
@@ -251,6 +245,30 @@
         "title": "Skill",
         "type": "string"
       },
+      "capabilities": {
+        "items": {
+          "maxLength": 128,
+          "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$",
+          "type": "string"
+        },
+        "maxItems": 64,
+        "title": "Capabilities",
+        "type": "array"
+      },
+      "configuration": {
+        "items": {
+          "$ref": "#/$defs/PluginConfiguration"
+        },
+        "maxItems": 64,
+        "title": "Configuration",
+        "type": "array"
+      },
+      "schema": {
+        "maximum": 2,
+        "minimum": 2,
+        "title": "Schema",
+        "type": "integer"
+      },
       "ui": {
         "anyOf": [
           {
@@ -262,6 +280,105 @@
         ],
         "default": null
       },
+      "components": {
+        "items": {
+          "$ref": "#/$defs/PluginComponent"
+        },
+        "maxItems": 64,
+        "title": "Components",
+        "type": "array"
+      }
+    },
+    "required": [
+      "id",
+      "version",
+      "host",
+      "skill",
+      "capabilities",
+      "schema"
+    ],
+    "title": "PluginDescriptor",
+    "type": "object"
+  },
+  "external_schema": {
+    "$defs": {
+      "PluginConfiguration": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "string",
+              "integer",
+              "boolean"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "default": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Default"
+          }
+        },
+        "required": [
+          "key",
+          "type",
+          "label"
+        ],
+        "title": "PluginConfiguration",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+        "title": "Id",
+        "type": "string"
+      },
+      "version": {
+        "title": "Version",
+        "type": "string"
+      },
+      "host": {
+        "description": "Explicit PEP 440 host version range, for example >=0.2.0,<0.3.0",
+        "title": "Host",
+        "type": "string"
+      },
+      "skill": {
+        "const": "SKILL.md",
+        "title": "Skill",
+        "type": "string"
+      },
       "capabilities": {
         "items": {
           "maxLength": 128,
@@ -272,14 +389,6 @@
         "title": "Capabilities",
         "type": "array"
       },
-      "components": {
-        "items": {
-          "$ref": "#/$defs/PluginComponent"
-        },
-        "maxItems": 64,
-        "title": "Components",
-        "type": "array"
-      },
       "configuration": {
         "items": {
           "$ref": "#/$defs/PluginConfiguration"
@@ -287,17 +396,113 @@
         "maxItems": 64,
         "title": "Configuration",
         "type": "array"
+      },
+      "schema": {
+        "const": 3,
+        "title": "Schema",
+        "type": "integer"
+      },
+      "components": {
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 64,
+        "minItems": 1,
+        "title": "Components",
+        "type": "array"
       }
     },
     "required": [
-      "schema",
       "id",
       "version",
       "host",
       "skill",
-      "capabilities"
+      "capabilities",
+      "schema",
+      "components"
     ],
-    "title": "PluginDescriptor",
+    "title": "ExternalPluginDescriptor",
+    "type": "object"
+  },
+  "external_component_schema": {
+    "$defs": {
+      "LayoutReference": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "const": "openui-lang",
+            "title": "Format",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format",
+          "version",
+          "path"
+        ],
+        "title": "LayoutReference",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+        "title": "Id",
+        "type": "string"
+      },
+      "slot": {
+        "maxLength": 128,
+        "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$",
+        "title": "Slot",
+        "type": "string"
+      },
+      "layout": {
+        "$ref": "#/$defs/LayoutReference"
+      },
+      "input_schema": {
+        "title": "Input Schema",
+        "type": "string"
+      },
+      "preview": {
+        "title": "Preview",
+        "type": "string"
+      },
+      "requests": {
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 64,
+        "title": "Requests",
+        "type": "array"
+      },
+      "bindings": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "maxProperties": 64,
+        "title": "Bindings",
+        "type": "object"
+      }
+    },
+    "required": [
+      "id",
+      "slot",
+      "layout",
+      "input_schema",
+      "preview",
+      "bindings"
+    ],
+    "title": "ComponentFile",
     "type": "object"
   },
   "scenario_schema": {
@@ -1296,7 +1501,7 @@
     "revision": "immutable workspace-relative ZIP path and SHA256 per request_id"
   },
   "identity": {
-    "version": "1.0.0",
-    "sha256": "eecb8fcf5ada50043aa9b197b46467a63779a222527c8dbe55d105d4ab2c6135"
+    "version": "1.1.0",
+    "sha256": "067fb3bf3784dd44633fc22aa2baefd601b5f2b6d9c8c98f13176920f84a122f"
   }
 }

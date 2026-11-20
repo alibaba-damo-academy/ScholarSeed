@@ -12,7 +12,6 @@ from typing import Any
 from service.capabilities.service.authoring import inspect_package
 from service.capabilities.service.components import ComponentRegistry
 from service.capabilities.service.delivery import read_delivery
-from service.capabilities.service.descriptor import inspect_plugin
 from service.capabilities.service.install import ORIGIN_FILE_NAME
 from service.capabilities.service.package import digest, read_archive
 from service.capabilities.service.ui import UI_MANIFEST, read_ui
@@ -85,15 +84,8 @@ class Candidates:
                 "ui": ui,
             }
         else:
-            report = inspect_package(payload, host_version=self.host_version)
-            report.update(
-                inspect_plugin(
-                    {name: item.data for name, item in package.files.items()},
-                    skill_name=package.name,
-                    skill_version=package.version,
-                    host_version=self.host_version,
-                    available_capabilities=self.capabilities,
-                )
+            report = inspect_package(
+                payload, host_version=self.host_version, available_capabilities=self.capabilities
             )
             snapshot = {
                 "descriptor": report["descriptor"],

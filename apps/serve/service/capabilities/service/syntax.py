@@ -30,10 +30,7 @@ try {
 """
 
 
-def check_entry_syntax(entries: dict[str, bytes]) -> dict[str, Any]:
-    """Return issues against ZIP member paths, independent of source files."""
-    checked: list[str] = []
-    issues: list[dict[str, Any]] = []
+def parser_process() -> tuple[str | None, dict[str, str]]:
     environment = {
         key: value for key, value in os.environ.items() if key.upper() in {"SYSTEMROOT", "WINDIR"}
     }
@@ -43,6 +40,14 @@ def check_entry_syntax(entries: dict[str, bytes]) -> dict[str, Any]:
         environment["ELECTRON_RUN_AS_NODE"] = "1"
     else:
         executable = shutil.which("node.exe" if os.name == "nt" else "node")
+    return executable, environment
+
+
+def check_entry_syntax(entries: dict[str, bytes]) -> dict[str, Any]:
+    """Return issues against ZIP member paths, independent of source files."""
+    checked: list[str] = []
+    issues: list[dict[str, Any]] = []
+    executable, environment = parser_process()
     for path, contents in entries.items():
         try:
             if not executable:
