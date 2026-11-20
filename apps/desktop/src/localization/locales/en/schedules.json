@@ -4,6 +4,9 @@
   "notExecuted": "No execution is available yet. Edit the schedule or run it now.",
   "resultsHint": "After the first run, view progress and results in Scheduled tasks → Execution history, or open a run from the project's conversation list.",
   "failureReasons": {
+    "offline": "The scheduled time passed while the app was not running. This run was not replayed.",
+    "unknown": "Execution failed: {{reason}}",
+    "unavailable": "Execution failed. No further details are available.",
     "missed": "The scheduled time was missed. This run was not replayed.",
     "interrupted": "This run was stopped. Existing content is retained.",
     "session": "The execution conversation could not be created. Check the service and retry.",

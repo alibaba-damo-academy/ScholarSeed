@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+import sqlite3
 import time
 from pathlib import Path
 from uuid import uuid4
@@ -7,11 +9,12 @@ from uuid import uuid4
 from service.paths import PROJECT_DB_RELATIVE
 from service.persistence.project import transaction
 from service.platform.content import ContentPort
-from service.scheduling.model import MISFIRE_SECONDS, NO_NEXT_RUN, RunState, Schedule
+from service.scheduling.model import MISFIRE_SECONDS, NO_NEXT_RUN, RunFailure, RunState, Schedule
 
 TASK_TABLE = "scheduled_tasks"
 RUN_TABLE = "scheduled_runs"
 HISTORY_LIMIT = 200
+SINGLE_RUN_INDEX = "scheduled_single_run"
 
 
 class ScheduleConflict(ValueError):
@@ -35,9 +38,7 @@ class ScheduleStore:
                 name TEXT NOT NULL, started_at REAL NOT NULL, finished_at REAL,
                 status TEXT NOT NULL, session_id TEXT, error TEXT
             )""")
-            connection.execute(
-                f"CREATE UNIQUE INDEX IF NOT EXISTS scheduled_single_run ON {RUN_TABLE}(task_id) WHERE status = '{RunState.RUNNING}'"
-            )
+            connection.execute(f"DROP INDEX IF EXISTS {SINGLE_RUN_INDEX}")
         return database
 
     def exists(self, project_id: str) -> bool:
@@ -192,46 +193,70 @@ class ScheduleStore:
             manual = owner is not None
             if not manual and (not row["enabled"] or row["next_at"] > now):
                 return None
-            if connection.execute(
-                f"SELECT 1 FROM {RUN_TABLE} WHERE task_id=? AND status=?",
-                (identity, RunState.RUNNING),
-            ).fetchone():
-                if manual:
-                    raise ScheduleConflict("schedule_running")
-                return None
-            schedule = Schedule.model_validate_json(row["body"])
-            missed = not manual and now - row["next_at"] > MISFIRE_SECONDS
-            status = RunState.MISSED if missed else RunState.RUNNING
-            run_id = str(uuid4())
-            connection.execute(
-                f"INSERT INTO {RUN_TABLE} VALUES (?,?,?,?,?,?,?,?,?)",
+            if (
+                manual
+                and connection.execute(
+                    f"SELECT 1 FROM {RUN_TABLE} WHERE task_id=? AND status=?",
+                    (identity, RunState.RUNNING),
+                ).fetchone()
+            ):
+                raise ScheduleConflict("schedule_running")
+            return self._record(connection, row, project_id, manual=manual, now=now)
+
+    def _record(
+        self,
+        connection: sqlite3.Connection,
+        row: sqlite3.Row,
+        project_id: str,
+        *,
+        manual: bool,
+        now: float,
+        offline_before: float | None = None,
+    ) -> dict:
+        schedule = Schedule.model_validate_json(row["body"])
+        missed = (
+            offline_before - row["next_at"] >= MISFIRE_SECONDS
+            if offline_before is not None
+            else not manual and now - row["next_at"] > MISFIRE_SECONDS
+        )
+        status = RunState.MISSED if missed else RunState.RUNNING
+        run_id = str(uuid4())
+        connection.execute(
+            f"INSERT INTO {RUN_TABLE} VALUES (?,?,?,?,?,?,?,?,?)",
+            (
+                run_id,
+                row["id"],
+                row["owner"],
+                schedule.name,
+                now,
+                now if missed else None,
+                status,
+                None,
                 (
-                    run_id,
-                    identity,
-                    row["owner"],
-                    schedule.name,
-                    now,
-                    now if missed else None,
-                    status,
-                    None,
-                    "schedule_missed" if missed else None,
+                    (RunFailure.OFFLINE if offline_before is not None else RunFailure.MISSED)
+                    if missed
+                    else None
                 ),
+            ),
+        )
+        if not manual:
+            next_at = schedule.next_after(
+                math.nextafter(offline_before, -math.inf) if offline_before is not None else now,
+                anchor=row["next_at"],
             )
-            if not manual:
-                next_at = schedule.next_after(now, anchor=row["next_at"])
-                enabled = next_at != NO_NEXT_RUN
-                connection.execute(
-                    f"UPDATE {TASK_TABLE} SET next_at=?, enabled=?, revision=revision+? WHERE id=?",
-                    (next_at, enabled, int(not enabled), identity),
-                )
-            return {
-                "run_id": run_id,
-                "project_id": project_id,
-                "owner": row["owner"],
-                "actor": row["actor"],
-                "schedule": schedule,
-                "status": status,
-            }
+            enabled = next_at != NO_NEXT_RUN
+            connection.execute(
+                f"UPDATE {TASK_TABLE} SET next_at=?, enabled=?, revision=revision+? WHERE id=?",
+                (next_at, enabled, int(not enabled), row["id"]),
+            )
+        return {
+            "run_id": run_id,
+            "project_id": project_id,
+            "owner": row["owner"],
+            "actor": row["actor"],
+            "schedule": schedule,
+            "status": status,
+        }
 
     def due(self, project_id: str, now: float) -> list[str]:
         if not self.exists(project_id):
@@ -259,11 +284,23 @@ class ScheduleStore:
                 (status, error, time.time(), run_id),
             )
 
-    def recover(self, project_id: str) -> None:
+    def recover(self, project_id: str, *, before: float | None = None) -> list[dict]:
         if not self.exists(project_id):
-            return
-        with transaction(self.database(project_id)) as connection:
+            return []
+        now = time.time()
+        cutoff = now if before is None else before
+        with transaction(self.database(project_id), immediate=True) as connection:
             connection.execute(
                 f"UPDATE {RUN_TABLE} SET status=?, error=?, finished_at=? WHERE status=?",
-                (RunState.INTERRUPTED, "schedule_interrupted", time.time(), RunState.RUNNING),
+                (RunState.INTERRUPTED, RunFailure.INTERRUPTED, now, RunState.RUNNING),
             )
+            rows = connection.execute(
+                f"SELECT * FROM {TASK_TABLE} WHERE enabled=1 AND next_at<?", (cutoff,)
+            ).fetchall()
+            runs = [
+                self._record(
+                    connection, row, project_id, manual=False, now=now, offline_before=cutoff
+                )
+                for row in rows
+            ]
+        return runs

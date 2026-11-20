@@ -256,7 +256,7 @@ export function NoteEditor({
         aria-label={t('notes.title')}
         className={
           mode === 'preview'
-            ? '!h-auto !rounded-none !border-0 !bg-transparent !px-0 !py-[var(--vds-space-2)] !text-[length:var(--vds-font-display-lv2)] !font-[var(--vds-fw-semibold)] !leading-[var(--vds-lh-display-lv2)] ![font-family:var(--vds-font-serif)]'
+            ? '!h-auto !rounded-none !border-0 !bg-transparent !px-0 !py-[var(--vds-space-2)] !text-[length:var(--vds-font-display-lv2)] !font-[var(--vds-fw-medium)] !leading-[var(--vds-lh-display-lv2)] ![font-family:var(--vds-font-serif)]'
             : undefined
         }
         placeholder={titlePlaceholder}
@@ -279,7 +279,7 @@ export function NoteEditor({
           ))}
           <span
             aria-hidden="true"
-            className="mx-[var(--vds-space-1)] h-[var(--vds-library-note-toolbar-divider-height)] w-[var(--vds-library-note-toolbar-divider-width)] bg-[var(--vds-border-default)]"
+            className="mx-[var(--vds-space-1)] h-[var(--vds-library-note-toolbar-divider-height)] w-[var(--vds-library-note-toolbar-divider-width)] bg-[var(--vds-divider-default)]"
           />
           {inlineTools.map((tool) => (
             <IconButton

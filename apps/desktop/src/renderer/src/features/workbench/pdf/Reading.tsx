@@ -211,14 +211,14 @@ function FigureGuide({ t }: { t: (key: string) => string }): React.JSX.Element {
           {t('reading.figureGuide.caption')}
         </span>
       </div>
-      <div className="min-w-0 border-l border-[var(--vds-border-default)] pl-[var(--vds-space-6)]">
-        <h3 className="m-0 text-[length:var(--vds-font-display-lv2)] font-[var(--vds-fw-semibold)] leading-[var(--vds-pdf-reading-header-line-height)]">
+      <div className="min-w-0 border-l border-[var(--vds-divider-default)] pl-[var(--vds-space-6)]">
+        <h3 className="m-0 text-[length:var(--vds-font-display-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-pdf-reading-header-line-height)]">
           {t('reading.figureGuide.title')}
         </h3>
         <p className="mb-0 mt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
           {t('reading.figureGuide.description')}
         </p>
-        <h4 className="mb-[var(--vds-space-3)] mt-[var(--vds-space-5)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-subhead)]">
+        <h4 className="mb-[var(--vds-space-3)] mt-[var(--vds-space-5)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)]">
           {t('reading.figureGuide.method')}
         </h4>
         <ol className="m-0 grid list-none gap-[var(--vds-space-2)] p-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-secondary)]">
@@ -1675,9 +1675,9 @@ export function usePdfAnalysis({
       </div>
     )
   }
-  const toggleInterpretation = (): void => {
+  const changeInterpretation = (open: boolean): void => {
     onReadingLayoutChange()
-    const next = panel === 'interpretation' ? null : 'interpretation'
+    const next = open ? 'interpretation' : null
     if (next) {
       onReadingOpen()
       exitFigureSelection()
@@ -1829,7 +1829,7 @@ export function usePdfAnalysis({
           className="box-border flex flex-col overflow-hidden rounded-none! ![border:0] bg-[var(--vds-bg-white-default)] ![box-shadow:none]"
           style={{ width: pageSize.width, height: pageSize.height, zoom: pageScale }}
         >
-          <CardHeader className="relative mb-0 flex! flex-wrap items-center justify-between border-b border-[var(--vds-border-default)] bg-transparent px-[var(--vds-space-4)] py-[var(--vds-space-2)]">
+          <CardHeader className="relative mb-0 flex! flex-wrap items-center justify-between border-b border-[var(--vds-divider-default)] bg-transparent px-[var(--vds-space-4)] py-[var(--vds-space-2)]">
             <CardTitle
               aria-label={t('reading.pageTranslation', { page: sourcePage, total: pageCount })}
               className="text-[length:var(--vds-font-body-lv1)]! leading-[var(--vds-lh-body-lv1)]!"
@@ -2034,6 +2034,7 @@ export function usePdfAnalysis({
     figure,
     exitFigureSelection,
     setFigureGuideOpen,
+    openInterpretation: () => changeInterpretation(true),
     setPanel: selectPanel,
     translationOpen: panel === 'document_translation',
     translationPage,
@@ -2196,7 +2197,7 @@ export function usePdfAnalysis({
               aria-label={t('reading.documentTranslationSettings')}
               className="p-[var(--vds-space-3)]"
             >
-              <div className="flex items-center justify-between gap-[var(--vds-space-2)] border-b border-[var(--vds-border-default)] pb-[var(--vds-space-2)] text-sm font-[var(--vds-fw-semibold)]">
+              <div className="flex items-center justify-between gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] pb-[var(--vds-space-2)] text-sm font-[var(--vds-fw-medium)]">
                 {t('reading.documentTranslationSettings')}
                 <IconButton
                   label={t('ui:close')}
@@ -2246,7 +2247,7 @@ export function usePdfAnalysis({
                 icon={<Sparkles className="size-[var(--vds-icon-10)]" />}
                 variant="ghostIcon"
                 aria-pressed={panel === 'interpretation'}
-                onClick={toggleInterpretation}
+                onClick={() => changeInterpretation(panel !== 'interpretation')}
               />
             </Tooltip>
           )}

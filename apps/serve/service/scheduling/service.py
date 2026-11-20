@@ -16,8 +16,10 @@ class Scheduler:
         self.loop: asyncio.Task | None = None
         self.running: set[asyncio.Task] = set()
         self.recovered: set[str] = set()
+        self.started_at = time.time()
 
     async def start(self) -> None:
+        self.started_at = time.time()
         for project in self.store.content.projects():
             if project.available and project.archived_at is None:
                 try:
@@ -28,8 +30,10 @@ class Scheduler:
 
     def recover(self, project_id: str) -> None:
         if project_id not in self.recovered:
-            self.store.recover(project_id)
+            runs = self.store.recover(project_id, before=self.started_at)
             self.recovered.add(project_id)
+            for run in runs:
+                self.launch(run)
 
     async def close(self) -> None:
         if self.loop is not None:

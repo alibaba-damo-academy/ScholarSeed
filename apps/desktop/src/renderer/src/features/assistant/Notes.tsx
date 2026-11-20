@@ -38,7 +38,7 @@ import { ANSWER_ANNOTATION_LOCATION, type AnswerAnnotationLocation } from './anc
 const COMMENT_MAX_LENGTH = 600
 
 const ANNOTATION_BADGE_CLASS =
-  'inline-grid size-[var(--vds-badge-height-sm)] shrink-0 place-items-center rounded-[var(--vds-radius-8)] rounded-bl-[var(--vds-radius-1)] border-0 bg-[var(--vds-text-primary)] p-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-surface-raised)] shadow-none focus-visible:shadow-[var(--vds-focus-brand)]'
+  'inline-grid size-[var(--vds-badge-height-sm)] shrink-0 place-items-center rounded-[var(--vds-radius-8)] rounded-bl-[var(--vds-radius-1)] border-0 bg-[var(--vds-text-primary)] p-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-surface-raised)] shadow-none focus-visible:shadow-[var(--vds-focus-brand)]'
 
 const NOTE_EDITOR_POPOVER_CLASS =
   '!w-[var(--vds-answer-annotation-editor-width)] !max-w-[var(--vds-answer-annotation-editor-max-width)] !gap-0 overflow-hidden !rounded-[var(--vds-radius-6)] !border !border-solid !border-[var(--vds-border-default)] !bg-[var(--vds-surface-raised)] !p-0 !shadow-[var(--vds-shadow-aidialog-2)]'

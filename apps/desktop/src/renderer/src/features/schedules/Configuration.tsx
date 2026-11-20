@@ -258,7 +258,7 @@ export function Configuration({
   )
   return (
     <div
-      className="grid min-w-0 gap-[var(--vds-space-3)] rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-3)]"
+      className="grid min-w-0 gap-[var(--vds-space-3)] rounded-[var(--vds-radius-6)] border border-[var(--vds-card-border)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-3)]"
       data-testid="schedule-composer"
       onCompositionStartCapture={() => {
         composing.current = true
@@ -309,6 +309,42 @@ export function Configuration({
           />
         </div>
       )}
+      {value.contexts.some((entry) => entry.kind === 'file' && !entry.anchor) && (
+        <div
+          className="flex min-w-0 flex-wrap gap-[var(--vds-space-2)]"
+          data-testid="schedule-context-files"
+        >
+          {value.contexts
+            .filter((entry) => entry.kind === 'file' && !entry.anchor)
+            .map((entry) => (
+              <DraftAttachments
+                key={`${entry.kind}:${entry.source_id}`}
+                refs={[
+                  {
+                    type: 'file',
+                    id: entry.source_id,
+                    path: entry.source_id,
+                    title: entry.label,
+                    previewSource: {
+                      kind: 'project',
+                      project: entry.project_id ?? project.id,
+                      path: entry.source_id,
+                    },
+                  },
+                ]}
+                onRemove={
+                  disabled
+                    ? undefined
+                    : () =>
+                        onChange({
+                          ...value,
+                          contexts: value.contexts.filter((item) => item !== entry),
+                        })
+                }
+              />
+            ))}
+        </div>
+      )}
       <ComposerEditor
         inputRef={input}
         draft={draft}
@@ -342,28 +378,42 @@ export function Configuration({
                 onRemove: remove,
               }
             }),
-          ...value.contexts.map((entry) => {
-            const remove = disabled
-              ? undefined
-              : () =>
-                  onChange({ ...value, contexts: value.contexts.filter((item) => item !== entry) })
-            return {
-              key: `${entry.kind}:${entry.source_id}`,
-              content: (
-                <ReferenceAttachment
-                  variant="text"
-                  label={entry.label}
-                  title={entry.label}
-                  closeLabel={scheduleText('removeReference', { name: entry.label })}
-                  onClose={remove}
-                />
-              ),
-              onRemove: remove,
-            }
-          }),
+          ...value.contexts
+            .filter((entry) => entry.kind !== 'file' || entry.anchor)
+            .map((entry) => {
+              const remove = disabled
+                ? undefined
+                : () =>
+                    onChange({
+                      ...value,
+                      contexts: value.contexts.filter((item) => item !== entry),
+                    })
+              return {
+                key: `${entry.kind}:${entry.source_id}`,
+                content: (
+                  <ReferenceAttachment
+                    variant="text"
+                    label={entry.label}
+                    title={entry.label}
+                    closeLabel={scheduleText('removeReference', { name: entry.label })}
+                    onClose={remove}
+                  />
+                ),
+                onRemove: remove,
+              }
+            }),
         ]}
         onRemoveAllReferences={
-          disabled ? undefined : () => onChange({ ...value, references: [], contexts: [] })
+          disabled
+            ? undefined
+            : () =>
+                onChange({
+                  ...value,
+                  references: value.references.filter((entry) => entry.type !== 'skill'),
+                  contexts: value.contexts.filter(
+                    (entry) => entry.kind === 'file' && !entry.anchor
+                  ),
+                })
         }
       />
       <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">

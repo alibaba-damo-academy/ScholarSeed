@@ -113,7 +113,7 @@ export function PlotFrame({
         }}
         className={
           framed
-            ? 'group/conversation-card !block min-w-0 overflow-hidden rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-chart-surface)]'
+            ? 'group/conversation-card !block min-w-0 overflow-hidden rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-chart-surface)]'
             : 'group/conversation-card !block min-w-0 bg-[var(--vds-chart-surface)]'
         }
       >
@@ -202,7 +202,7 @@ export function PlotFrame({
         {notes ? (
           <p
             data-testid="plot-notes"
-            className="m-0 whitespace-pre-wrap border-t border-solid border-[var(--vds-border-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-chart-font-size)] font-[var(--vds-chart-font-weight)] text-[var(--vds-chart-text)]"
+            className="m-0 whitespace-pre-wrap border-t border-solid border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-chart-font-size)] font-[var(--vds-chart-font-weight)] text-[var(--vds-chart-text)]"
           >
             {notes}
           </p>

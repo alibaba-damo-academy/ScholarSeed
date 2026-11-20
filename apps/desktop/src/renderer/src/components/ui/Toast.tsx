@@ -88,7 +88,7 @@ const TOAST_ICON_TONE_CLASS_NAMES: Record<ToastTone, string> = {
 }
 const TOAST_BODY_CLASS_NAME = 'vds-toast__body grid min-w-0 gap-[var(--vds-toast-text-gap)]'
 const TOAST_TITLE_CLASS_NAME =
-  'vds-toast__title text-[length:var(--vds-font-body-lv1)] font-semibold leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]'
+  'vds-toast__title text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]'
 const TOAST_TEXT_CLASS_NAME =
   'line-clamp-2 overflow-hidden text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]'
 const TOAST_ACTION_CLASS_NAME =
@@ -128,7 +128,10 @@ export function useToast(): ToastContextValue {
   return context
 }
 
-export function ToastProvider({ children, defaultToasts = [] }: ToastProviderProps): React.JSX.Element {
+export function ToastProvider({
+  children,
+  defaultToasts = [],
+}: ToastProviderProps): React.JSX.Element {
   const [toasts, setToasts] = useState<ToastData[]>(defaultToasts)
   const toastsRef = useRef(toasts)
 
