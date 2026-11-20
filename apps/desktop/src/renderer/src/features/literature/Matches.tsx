@@ -705,7 +705,7 @@ function SearchContents({
                           key={paper.paper_id}
                           data-testid={`search-paper-${paper.paper_id}`}
                           data-active={detailOpen && focusedId === paper.paper_id}
-                          className={`grid cursor-pointer ${columns.grid} items-start gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-hover)] active:bg-[var(--vds-bg-gray-hover)] data-[active=true]:bg-[var(--vds-bg-gray-hover)]`}
+                          className={`grid cursor-pointer ${columns.grid} items-start gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] font-[number:var(--vds-fw-regular)] hover:bg-[var(--vds-bg-gray-hover)] active:bg-[var(--vds-bg-gray-hover)] data-[active=true]:bg-[var(--vds-bg-gray-hover)]`}
                           onClick={() => {
                             setFocusedId(paper.paper_id)
                             setDetailOpen(true)
@@ -736,7 +736,7 @@ function SearchContents({
                                 : 'min-h-0 min-w-0 max-h-full overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
                             }
                           >
-                            <strong className="line-clamp-2 text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)]">
+                            <strong className="line-clamp-2 text-[length:var(--vds-font-body-lv2)] font-[number:var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
                               <PaperSourceLink paper={paper}>{paper.title}</PaperSourceLink>
                             </strong>
                             <PaperMetadata paper={paper} />
