@@ -314,7 +314,7 @@ export function Reader({
           </div>
         </header>
         <article className="flex min-w-0 w-full flex-col gap-[var(--vds-space-4)]">
-          <header className="flex flex-col gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] pb-[var(--vds-space-4)]">
+          <header className="flex flex-col gap-[var(--vds-space-2)] border-b border-[var(--vds-border-default)] pb-[var(--vds-space-4)]">
             <h1 className="m-0 break-words !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-display-lv1)] !leading-[var(--vds-lh-display-lv1)] !font-[var(--vds-fw-semibold)] !text-[var(--vds-brand-text-primary)]">
               {systemText.title || paper.metadata.title}
             </h1>
@@ -338,6 +338,7 @@ export function Reader({
                   <span aria-hidden="true">|</span>
                   <Link
                     href={identifier.url}
+                    icon={identifier.kind === 'doi'}
                     className="max-w-full !text-[var(--vds-link)] !no-underline hover:!underline"
                     onClick={(event) => {
                       event.preventDefault()
@@ -345,7 +346,7 @@ export function Reader({
                     }}
                   >
                     {identifier.kind === 'doi'
-                      ? t('discovery.curated.doi', { value: identifier.value })
+                      ? t('columns.doi')
                       : t('discovery.curated.arxiv', { value: identifier.value })}
                   </Link>
                 </>
@@ -353,18 +354,15 @@ export function Reader({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
               <div className="flex flex-wrap gap-[var(--vds-space-2)]">
-                {paper.topics.map((topic) => (
-                  <span
-                    key={topic}
-                    className={`inline-flex items-center gap-[var(--vds-space-1)] ${META}`}
-                  >
+                {paper.topics.length > 0 && (
+                  <span className={`inline-flex items-center gap-[var(--vds-space-1)] ${META}`}>
                     <Tags
                       className="size-[var(--vds-icon-6)] text-[var(--vds-icon-outline-default)]"
                       aria-hidden="true"
                     />
-                    {t(TOPIC_LABELS[topic])}
+                    {paper.topics.map((topic) => t(TOPIC_LABELS[topic])).join(', ')}
                   </span>
-                ))}
+                )}
               </div>
             </div>
           </header>
