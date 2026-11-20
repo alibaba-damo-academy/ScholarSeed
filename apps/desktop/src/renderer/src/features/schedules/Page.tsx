@@ -298,7 +298,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                   placeholder={t('search')}
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  className="!w-auto max-w-full !ps-[var(--vds-space-8)] !text-[length:var(--vds-font-body-lv1)]"
+                  className="!w-auto max-w-full !ps-[var(--vds-space-8)] !text-[length:var(--vds-font-body-lv2)]"
                 />
               </div>
             ) : (
