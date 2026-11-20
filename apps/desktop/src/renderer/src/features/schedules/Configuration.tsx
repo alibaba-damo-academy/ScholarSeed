@@ -258,7 +258,7 @@ export function Configuration({
   )
   return (
     <div
-      className="grid min-w-0 gap-[var(--vds-space-3)] rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-3)]"
+      className="grid min-w-0 gap-[var(--vds-space-3)] rounded-[var(--vds-radius-6)] border border-[var(--vds-card-border)] bg-[var(--vds-bg-white-default)] px-[var(--vds-space-3)] py-[var(--vds-schedule-composer-padding-block)]"
       data-testid="schedule-composer"
       onCompositionStartCapture={() => {
         composing.current = true

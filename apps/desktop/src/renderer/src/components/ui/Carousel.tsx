@@ -81,7 +81,7 @@ const CAROUSEL_CONTENT_CLASS_NAME =
 const CAROUSEL_CONTENT_VERTICAL_CLASS_NAME =
   'vds-carousel__content--vertical flex-col h-[calc(96px*var(--vds-carousel-visible-items,1)+var(--vds-space-4)*(var(--vds-carousel-visible-items,1)-1))]'
 const CAROUSEL_ITEM_CLASS_NAME =
-  'vds-carousel__item grid min-h-60 min-w-0 flex-[0_0_calc((100%-var(--vds-space-4)*(var(--vds-carousel-visible-items,1)-1))/var(--vds-carousel-visible-items,1))] place-items-center rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)]'
+  'vds-carousel__item grid min-h-60 min-w-0 flex-[0_0_calc((100%-var(--vds-space-4)*(var(--vds-carousel-visible-items,1)-1))/var(--vds-carousel-visible-items,1))] place-items-center rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)]'
 const CAROUSEL_ITEM_VERTICAL_CLASS_NAME = 'vds-carousel__item--vertical h-24 min-h-0 basis-[96px]'
 const CAROUSEL_CONTROL_CLASS_NAME =
   'vds-carousel__control absolute z-[var(--vds-z-local-raised)] rounded-full'

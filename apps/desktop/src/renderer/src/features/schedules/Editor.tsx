@@ -276,11 +276,17 @@ export function Editor({
                     disabled={busy}
                     aria-describedby={`${id}-cron-help`}
                   />
-                  <p id={`${id}-cron-help`} className="text-[var(--vds-text-secondary)]">
+                  <p
+                    id={`${id}-cron-help`}
+                    className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]"
+                  >
                     {t('cronHelp')}
                   </p>
-                  {!validCron(value.cron) && (
-                    <p role="alert" className="text-[var(--vds-error-text-primary)]">
+                  {Boolean(value.cron?.trim()) && !validCron(value.cron) && (
+                    <p
+                      role="alert"
+                      className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-error-text-primary)]"
+                    >
                       {t('invalidCron')}
                     </p>
                   )}

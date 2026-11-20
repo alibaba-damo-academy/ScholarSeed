@@ -63,7 +63,7 @@ export function LiteratureCollections({
       </div>
       {collections === null ? (
         <div
-          className="flex items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] p-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
+          className="flex items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] border border-[var(--vds-divider-default)] p-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
           role="status"
         >
           {failed ? (

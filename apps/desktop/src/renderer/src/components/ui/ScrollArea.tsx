@@ -39,6 +39,7 @@ export interface ScrollAreaProps extends HTMLAttributes<HTMLDivElement> {
   verticalControls?: {
     previous: string
     next: string
+    variant?: 'default' | 'image'
   }
   horizontalControls?: {
     previous: string
@@ -217,7 +218,11 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
             <IconButton
               label={verticalControls.previous}
               icon={<ChevronUp />}
-              className={HORIZONTAL_CONTROL_CLASS}
+              className={
+                verticalControls.variant === 'image'
+                  ? IMAGE_CONTROL_CLASS
+                  : HORIZONTAL_CONTROL_CLASS
+              }
               onClick={() => scrollVertical(-1)}
             />
           </div>
@@ -227,7 +232,11 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
             <IconButton
               label={verticalControls.next}
               icon={<ChevronDown />}
-              className={HORIZONTAL_CONTROL_CLASS}
+              className={
+                verticalControls.variant === 'image'
+                  ? IMAGE_CONTROL_CLASS
+                  : HORIZONTAL_CONTROL_CLASS
+              }
               onClick={() => scrollVertical(1)}
             />
           </div>
@@ -235,7 +244,7 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
         {horizontalControls && orientation !== 'vertical' && horizontalEdges.left && (
           <div
             className={cx(
-              'pointer-events-none absolute inset-y-0 left-0 z-[var(--vds-z-local-control)] flex w-[var(--vds-space-8)] items-center justify-start bg-gradient-to-r from-[var(--vds-scroll-area-horizontal-fade,var(--vds-fill-2))] to-transparent'
+              'pointer-events-none absolute inset-y-0 left-0 z-[var(--vds-z-local-control)] flex w-[var(--vds-space-8)] items-center justify-start bg-gradient-to-r from-[var(--vds-scroll-area-horizontal-fade,var(--vds-bg-gray-default))] to-transparent'
             )}
           >
             <IconButton
@@ -255,7 +264,7 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
         {horizontalControls && orientation !== 'vertical' && horizontalEdges.right && (
           <div
             className={cx(
-              'pointer-events-none absolute inset-y-0 right-0 z-[var(--vds-z-local-control)] flex w-[var(--vds-space-8)] items-center justify-end bg-gradient-to-l from-[var(--vds-scroll-area-horizontal-fade,var(--vds-fill-2))] to-transparent'
+              'pointer-events-none absolute inset-y-0 right-0 z-[var(--vds-z-local-control)] flex w-[var(--vds-space-8)] items-center justify-end bg-gradient-to-l from-[var(--vds-scroll-area-horizontal-fade,var(--vds-bg-gray-default))] to-transparent'
             )}
           >
             <IconButton

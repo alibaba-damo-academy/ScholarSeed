@@ -397,7 +397,8 @@ export function wrappedCellHeight(
   const verticalBorders = borderWidth(style.borderTop) + borderWidth(style.borderBottom)
   const indent = (cell.alignment.indent ?? 0) * INDENT_EM * size
   const available = Math.max(MEASUREMENT_EPSILON, width - horizontalBorders - indent)
-  const fits = (value: string) => canvasContext.measureText(value).width <= available + MEASUREMENT_EPSILON
+  const fits = (value: string) =>
+    canvasContext.measureText(value).width <= available + MEASUREMENT_EPSILON
   let lines = 0
   for (const paragraph of text.split(/\r\n|\r|\n/)) {
     lines++
@@ -513,7 +514,7 @@ export function cellStyle(
     ),
     fontSize: `${(font.size || DEFAULT_FONT_SIZE) * POINTS_TO_PIXELS * scale}px`,
     lineHeight: 'normal',
-    fontWeight: font.bold ? 'bold' : 'normal',
+    fontWeight: font.bold ? 500 : 400,
     fontStyle: font.italic ? 'italic' : 'normal',
     textDecorationLine: decorations || 'none',
     textDecorationStyle:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import secrets
 import tempfile
 import time
@@ -63,15 +64,18 @@ from service.paths import ONE_SHOT_DIR, ONE_SHOT_WORKSPACE_DIRNAME
 from service.platform.activity import Activities, ActivityDomain, ActivityLease
 from service.platform.bridge import BRIDGE_TOKEN_BYTES, ArtifactPublishFailure
 from service.platform.generation import GenerationScope
+from service.platform.grants import BridgeGrant
 from service.platform.storage import DIRECTORY_ACL_READ_ACCESS, canonical_root, open_directory
+from service.platform.vocabulary import INTERNAL_BASE_URL_ENV
 
 INVOCATION_PURPOSE = "isolated_one_shot"
 INVOCATION_RUNTIME_INSTRUCTIONS = (
     "Execute exactly one isolated task. The current working directory is this invocation's "
     "persistent workspace. You may create deliverable files there. Publish every user-facing "
-    "deliverable after its final write through the scholarseed_bridge model tool with "
-    '{"capability":"artifact","operation":"publish","request":{"path":"<relative path>",'
-    '"role":"final"}}. Use the actual workspace-relative file path.'
+    "deliverable after its final write through the scholarseed-bridge CLI: "
+    "scholarseed-bridge artifact publish --json "
+    '\'{"path":"<relative path>","role":"final"}\'. '
+    "Use the actual workspace-relative file path."
 )
 INVOCATION_INTERRUPT_WAIT_SECONDS = 10
 INVOCATION_QUEUE_SIZE = 256
@@ -143,6 +147,7 @@ class OneShotExecution:
         self.id = record.invocation_id
         self.user_id = user_id
         self.bridge_token = secrets.token_urlsafe(BRIDGE_TOKEN_BYTES)
+        self.cli_context: BridgeGrant | None = None
         self.workspace = Path(record.workspace).resolve()
         self.projector = projector
         self.queue = queue
@@ -428,6 +433,14 @@ class InvocationService:
     async def _execute(self, prepared: PreparedInvocation, execution: OneShotExecution) -> None:
         record = execution.record
         try:
+            execution.cli_context = BridgeGrant.create(
+                execution.id,
+                execution.id,
+                os.environ.get(INTERNAL_BASE_URL_ENV, ""),
+                self._runtime.local_bridge_socket,
+                workdir=execution.runtime_workdir,
+            )
+            execution.cli_context.activate(execution)
             self._metadata.write(record)
             instructions = (
                 f"{developer_instructions()}\n\n"
@@ -465,6 +478,7 @@ class InvocationService:
                 items=self._turn_items(prepared),
                 observer=execution.observe,
                 bridge_token=execution.bridge_token,
+                cli_context=execution.cli_context,
                 skill_identity=record.skill,
             )
             status = {
@@ -557,6 +571,9 @@ class InvocationService:
                 ),
             )
         finally:
+            if execution.cli_context is not None:
+                execution.cli_context.close()
+                execution.cli_context = None
             if execution.result_stop is not None:
                 await asyncio.gather(execution.result_stop, return_exceptions=True)
         async with execution.artifact_lock:

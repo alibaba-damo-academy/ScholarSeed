@@ -19,6 +19,17 @@ import {
 } from './recommendations.ts'
 import { searchPapersBibtex } from './result.ts'
 
+test('AutoDNA references separate titles from publication metadata without losing citation identity', () => {
+  const paper = CURATED_PAPERS.find((paper) => paper.metadata.doi === '10.1038/s41586-026-11228-6')!
+  assert.equal(paper.references.length, 53)
+  for (const [index, reference] of paper.references.entries()) {
+    assert.ok(reference.year, `Missing publication year for reference ${index}`)
+    assert.ok(reference.venue, `Missing publication information for reference ${index}`)
+    assert.notEqual(reference.title, reference.citation)
+    assert.equal(referencePaper(paper, index).title, reference.title)
+  }
+})
+
 test('first reading example supplies structured references and explicitly simulated citation provenance', () => {
   const paper = CURATED_PAPERS.find((paper) => paper.id === 'psydepth')!
   assert.deepEqual(

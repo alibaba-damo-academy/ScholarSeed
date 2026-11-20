@@ -1,6 +1,6 @@
 # Host surfaces and workflow state
 
-Discover the active contract with `scholarseed_bridge` → `component/catalog`. Pass a specific `slot` for its full contract. Catalog entries describe a surface; they do not create authorization or establish that a business handler is available.
+Discover the active contract with `scholarseed-bridge` → `component/catalog`. Pass a specific `slot` for its full contract. Catalog entries describe a surface; they do not create authorization or establish that a business handler is available.
 
 | Requirement | Current host route |
 | --- | --- |

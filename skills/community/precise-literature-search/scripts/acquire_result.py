@@ -19,7 +19,7 @@ ACQUIRE_RESULT_RELATIVE = "downloads/acquire-result.json"
 MANAGED_STORAGE = "managed"
 PAPER_REF_PREFIX = "paper:"
 MISSING_HINT = (
-    f"{ACQUIRE_RESULT_RELATIVE} is missing: call the scholarseed_bridge tool with "
+    f"{ACQUIRE_RESULT_RELATIVE} is missing: call the scholarseed-bridge CLI with "
     '{{"capability":"literature","operation":"acquire","request":{{"run":"<run directory relative '
     'to the session workdir>","papers":[{{"paper_id":"<id>","identifier":"<arxiv id or doi>",'
     '"identifier_kind":"arxiv","title":"<title>"}}]}}}} for every paper the product authorization '

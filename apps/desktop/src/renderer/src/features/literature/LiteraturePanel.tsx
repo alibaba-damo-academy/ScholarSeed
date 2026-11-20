@@ -129,7 +129,7 @@ const PANEL_COLLAPSIBLE_TRIGGER_CLASS_NAME =
 const PANEL_COLLAPSIBLE_ICON_CLASS_NAME =
   'inline-grid size-4 shrink-0 place-items-center text-[var(--vds-text-tertiary)] transition-transform duration-150 data-[state=closed]:-rotate-90'
 const LITERATURE_NAV_ROW_CLASS_NAME =
-  'lit-nav-row !h-[var(--vds-control-height-standard)] !min-h-[var(--vds-control-height-standard)] !w-full !justify-start !rounded-[var(--vds-radius-4)] !pr-[calc(var(--vds-space-2)+var(--vds-border-width-1))] !pl-[var(--vds-space-2)] !text-[length:var(--vds-font-body-lv2)] !text-[var(--vds-text-secondary)] [&.is-active]:!rounded-[var(--vds-radius-5)] [&.is-active]:!bg-[var(--vds-bg-gray-hover)] [&.is-active]:!font-[var(--vds-fw-semibold)] [&.is-active]:!text-[var(--vds-brand-text-primary)] [&.is-active_.lit-nav-name]:!font-[var(--vds-fw-medium)] [&.is-active_.lit-count]:!text-[var(--vds-brand-text-primary)]'
+  'lit-nav-row !h-[var(--vds-control-height-standard)] !min-h-[var(--vds-control-height-standard)] !w-full !justify-start !rounded-[var(--vds-radius-4)] !pr-[calc(var(--vds-space-2)+var(--vds-border-width-1))] !pl-[var(--vds-space-2)] !text-[length:var(--vds-font-body-lv2)] !text-[var(--vds-text-secondary)] [&.is-active]:!rounded-[var(--vds-radius-5)] [&.is-active]:!bg-[var(--vds-bg-gray-hover)] [&.is-active]:!font-[var(--vds-fw-medium)] [&.is-active]:!text-[var(--vds-brand-text-primary)] [&.is-active_.lit-nav-name]:!font-[var(--vds-fw-medium)] [&.is-active_.lit-count]:!text-[var(--vds-brand-text-primary)]'
 const LITERATURE_TREE_NAV_ROW_CLASS_NAME = `${LITERATURE_NAV_ROW_CLASS_NAME} !flex-1 !min-w-0 !pl-[var(--vds-space-half)]`
 const LITERATURE_NAV_NAME_CLASS_NAME =
   'lit-nav-name min-w-0 flex-1 text-left font-[var(--vds-fw-regular)]'
@@ -722,7 +722,7 @@ export function LiteraturePanel(): React.JSX.Element {
   }
   return (
     <aside
-      className="lit-side box-border w-full h-full flex flex-none flex-col overflow-hidden px-[var(--vds-space-4)] pt-[var(--vds-space-5)] bg-[var(--vds-bg-gray-default)] text-[var(--vds-text-primary)] gap-[var(--vds-space-4)] [--lit-muted:var(--vds-text-tertiary)] [--lit-green:var(--vds-brand-bg-default)] [--lit-muted-bg:var(--vds-bg-gray-default)] [--lit-text:var(--vds-text-primary)] [--lit-line:var(--vds-border-default)]"
+      className="lit-side box-border w-full h-full flex flex-none flex-col overflow-hidden px-[var(--vds-space-4)] pt-[var(--vds-space-5)] bg-[var(--vds-bg-gray-default)] text-[var(--vds-text-primary)] gap-[var(--vds-space-4)] [--lit-muted:var(--vds-text-tertiary)] [--lit-green:var(--vds-brand-bg-default)] [--lit-muted-bg:var(--vds-bg-gray-default)] [--lit-text:var(--vds-text-primary)] [--lit-line:var(--vds-divider-default)]"
       data-testid="literature-panel"
       data-ob="literature"
     >
@@ -731,7 +731,7 @@ export function LiteraturePanel(): React.JSX.Element {
       ) : null}
       {/* 后续版本仍要使用，请不要删除 */}
       <div className="hidden" data-testid="literature-discovery-reserved">
-        <h2 className="lit-library-title font-[var(--vds-font-serif)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+        <h2 className="lit-library-title font-[var(--vds-font-serif)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
           {t(projectId ? 'navigation.project' : 'navigation.overview')}
         </h2>
         <Collapsible
@@ -1261,7 +1261,7 @@ export function LiteraturePanel(): React.JSX.Element {
                       <IconButton
                         label={t('panel.newTag')}
                         size="xs"
-                        variant="outline"
+                        variant="tertiary"
                         icon={
                           <IconFont
                             type="icon-line-operation-add"
@@ -1275,9 +1275,6 @@ export function LiteraturePanel(): React.JSX.Element {
                         }}
                       />
                     )}
-                    <span className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-tertiary)]">
-                      {t('panel.noTags')}
-                    </span>
                   </div>
                 ) : (
                   <>
@@ -1285,7 +1282,7 @@ export function LiteraturePanel(): React.JSX.Element {
                       <IconButton
                         label={t('panel.newTag')}
                         size="xs"
-                        variant="outline"
+                        variant="tertiary"
                         icon={
                           <IconFont
                             type="icon-line-operation-add"

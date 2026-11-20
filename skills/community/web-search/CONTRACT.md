@@ -62,7 +62,7 @@ scholarseed-skill-python <SKILL_DIR>/scripts/invoke.py --provider visible-browse
 - `--provider` is required and restricted to `official-api` | `visible-browser`.
 - The product `invoke.py` entrypoint defaults to and only accepts `resource-session`.
   This policy consumes the bounded response file returned by the native
-  `scholarseed_bridge` search/browser operation, passed through `--bridge-response`.
+  `scholarseed-bridge` search/browser operation, passed through `--bridge-response`.
   The file must be a non-linked relative web-search-browser-response UUID JSON file.
   The script validates URL/query, challenge state and card shape, normalizes URLs,
   deduplicates candidates and preserves the result/receipt contract. The product host
@@ -132,7 +132,7 @@ the product tool; resource fallback with declared host completion uses Serve pub
    directory; inside a ScholarSeed Invocation this is the one-shot workspace) as sorted-key,
    `ensure_ascii=False`, UTF-8 JSON with a trailing newline.
 3. Unless the resource host explicitly owns completion, after the script returns call
-   the `scholarseed_bridge` model tool with
+   the `scholarseed-bridge` CLI with
    `{"capability":"artifact","operation":"publish","request":{"path":"<actual artifact filename>","role":"final"}}`.
 4. **`invoke.py`'s process exit code is the file-write status, not the search status or publication status.**
 

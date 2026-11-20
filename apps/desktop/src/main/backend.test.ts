@@ -522,7 +522,10 @@ test('backend preserves the default project seed and independently decodes UTF-8
       '../../../../scripts/shared/python.cjs',
       `export const verifyDevelopmentPythonAsync = async () => ({ python: '3.12', sqlite: '3', base_prefix: ${JSON.stringify(directory)}, scripts: ${JSON.stringify(directory)} });`,
     ],
-    ['../../runtime/python.cjs', 'export const writeSkillPythonLauncher = () => {};'],
+    [
+      '../../runtime/python.cjs',
+      'export const writeSkillPythonLauncher = () => {}; export const writeBridgeLauncher = () => {};',
+    ],
     [
       '../../runtime/codex.cjs',
       `export const resolveVendoredCodex = async () => ({ path: ${JSON.stringify(process.execPath)} });`,

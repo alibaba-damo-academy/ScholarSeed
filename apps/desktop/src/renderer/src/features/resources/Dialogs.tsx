@@ -357,10 +357,10 @@ export function LinkSupersedeConfirm(): React.JSX.Element | null {
           <AlertDialogDescription>{t('linkSupersede.description')}</AlertDialogDescription>
         </AlertDialogHeader>
         <div
-          className="mt-[var(--vds-resource-dialog-content-margin-top)] rounded-[var(--vds-resource-dialog-content-radius)] border border-[var(--vds-border-default)] p-[var(--vds-resource-dialog-content-padding)]"
+          className="mt-[var(--vds-resource-dialog-content-margin-top)] rounded-[var(--vds-resource-dialog-content-radius)] border border-[var(--vds-divider-default)] p-[var(--vds-resource-dialog-content-padding)]"
           data-testid="resource-link-supersede-covered-box"
         >
-          <div className="text-[length:var(--vds-resource-dialog-title-font-size)] font-[var(--vds-fw-semibold)] text-[var(--vds-text-primary)]">
+          <div className="text-[length:var(--vds-resource-dialog-title-font-size)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
             {t('linkSupersede.coveredLabel', { count: pending.covered.length })}
           </div>
           <ul

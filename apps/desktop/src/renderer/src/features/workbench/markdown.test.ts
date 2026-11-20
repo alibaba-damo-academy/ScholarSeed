@@ -94,7 +94,7 @@ test('visual Markdown uses one body font with distinct heading and body weights'
   assert.ok(markdownSource.includes('[&>.ProseMirror]:![font-weight:var(--vds-fw-regular)]'))
   assert.ok(
     markdownSource.includes(
-      '[&>.ProseMirror_:is(h1,h2,h3,h4,h5,h6)]:![font-weight:var(--vds-fw-semibold)]'
+      '[&>.ProseMirror_:is(h1,h2,h3,h4,h5,h6)]:![font-weight:var(--vds-fw-medium)]'
     )
   )
 })

@@ -3,9 +3,24 @@ import { useTranslation } from 'react-i18next'
 import { FileText, Plus } from 'lucide-react'
 import type { MessageReference } from '../../model'
 import { createComposerDraftStore } from '../../draft'
+import type { SessionDeparture } from '../../departure'
 import { ComposerEditor } from './Editor'
 import { ReferenceAttachment } from '../primitive'
-import { Alert, Button, IconButton, Input } from '../ui'
+import {
+  Alert,
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPortal,
+  AlertDialogTitle,
+  Button,
+  IconButton,
+  Input,
+} from '../ui'
 
 const REVISION_EDITOR_MAX_HEIGHT = 320
 const REVISION_EDITOR_MAX_ROWS = 5
@@ -14,13 +29,20 @@ const COMPOSITION_KEY_CODE = 229
 export function MessageRevisionEditor({
   text,
   references,
+  departure,
   onCancel,
   onSubmit,
 }: {
   text: string
   references?: MessageReference[]
+  departure?: { guard: SessionDeparture; owner: string }
   onCancel: () => void
-  onSubmit: (text: string, references: MessageReference[], requestId: string) => Promise<void>
+  onSubmit: (
+    text: string,
+    references: MessageReference[],
+    requestId: string,
+    releaseNavigation: () => void
+  ) => Promise<void>
 }): React.JSX.Element {
   const { t } = useTranslation('conversation')
   const { t: componentText } = useTranslation('components')
@@ -30,10 +52,24 @@ export function MessageRevisionEditor({
   const [attachments, setAttachments] = useState(() => [...(references ?? [])])
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [pendingNavigation, setPendingNavigation] = useState<(() => void) | null>(null)
+  const departureGuard = departure?.guard
+  const departureOwner = departure?.owner
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const submitting = useRef(false)
   const receipt = useRef({ signature: '', id: '' })
+  const releaseDeparture = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    if (!departureGuard || !departureOwner) return
+    const release = departureGuard.register((proceed) => setPendingNavigation(() => proceed))
+    releaseDeparture.current = release
+    return () => {
+      release()
+      if (releaseDeparture.current === release) releaseDeparture.current = null
+    }
+  }, [departureGuard, departureOwner])
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -42,6 +78,7 @@ export function MessageRevisionEditor({
 
   const submit = async (): Promise<void> => {
     if (submitting.current || !draft.getSnapshot().trim()) return
+    const release = releaseDeparture.current
     submitting.current = true
     setPending(true)
     setFailed(false)
@@ -49,7 +86,8 @@ export function MessageRevisionEditor({
     if (receipt.current.signature !== signature)
       receipt.current = { signature, id: crypto.randomUUID() }
     try {
-      await onSubmit(draft.getSnapshot(), attachments, receipt.current.id)
+      await onSubmit(draft.getSnapshot(), attachments, receipt.current.id, () => release?.())
+      release?.()
     } catch {
       setFailed(true)
     } finally {
@@ -63,6 +101,7 @@ export function MessageRevisionEditor({
       className="mb-[var(--vds-space-6)] rounded-[var(--vds-radius-4)] bg-[var(--vds-other-overlay-1)] p-[var(--vds-message-revision-spacing)]"
       data-testid="message-revision-editor"
       onKeyDown={(event) => {
+        if (pendingNavigation) return
         if (event.key === 'Escape' && !event.nativeEvent.isComposing && !submitting.current) {
           event.preventDefault()
           event.stopPropagation()
@@ -70,6 +109,38 @@ export function MessageRevisionEditor({
         }
       }}
     >
+      <AlertDialog
+        open={pendingNavigation !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingNavigation(null)
+            requestAnimationFrame(() => inputRef.current?.focus())
+          }
+        }}
+      >
+        <AlertDialogPortal>
+          <AlertDialogContent data-testid="message-edit-discard-confirm">
+            <AlertDialogHeader>
+              <AlertDialogTitle>{componentText('stream.editDiscardTitle')}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {componentText('stream.editDiscardDescription')}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{componentText('stream.editDiscardCancel')}</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={pending}
+                onClick={() => {
+                  pendingNavigation?.()
+                  onCancel()
+                }}
+              >
+                {componentText('stream.editDiscardConfirm')}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialogPortal>
+      </AlertDialog>
       <ComposerEditor
         draft={draft}
         inputRef={inputRef}

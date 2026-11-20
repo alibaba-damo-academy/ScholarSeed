@@ -95,7 +95,7 @@ export function HomeOverview(): React.JSX.Element {
             <Button
               variant="ghost"
               size="sm"
-              className="mr-auto"
+              className="mr-auto !font-[var(--vds-fw-medium)]"
               data-testid="home-project-selector"
             >
               {t('projects')}
@@ -113,7 +113,7 @@ export function HomeOverview(): React.JSX.Element {
       >
         <div className="mx-auto grid w-full min-w-0 gap-[var(--vds-space-6)] max-w-[var(--vds-layout-home-content-width)] [@media(width>1600px)]:max-w-none">
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
-            <h1 className="flex items-center gap-[var(--vds-space-3)] font-[family-name:var(--vds-font-serif)] text-[length:var(--vds-font-display-lv4)] leading-[var(--vds-lh-display-lv4)] font-[var(--vds-fw-semibold)]">
+            <h1 className="flex items-center gap-[var(--vds-space-3)] font-[family-name:var(--vds-font-serif)] text-[length:var(--vds-font-display-lv4)] leading-[var(--vds-lh-display-lv4)] font-[var(--vds-fw-medium)]">
               <img src={brandMark} alt="" className="size-[var(--vds-space-10)] shrink-0" />
               {t('welcome')}
             </h1>
@@ -235,7 +235,7 @@ export function HomeOverview(): React.JSX.Element {
                       <Card
                         key={project.id}
                         padding="md"
-                        className="group relative flex min-h-[var(--vds-layout-home-project-card-height)] min-w-0 items-start gap-[var(--vds-space-2)] !border-[var(--vds-border-default)] !bg-transparent !shadow-none [--vds-card-radius:var(--vds-radius-6)] [--vds-card-padding-md:var(--vds-layout-home-project-card-padding)] hover:!bg-[var(--vds-bg-gray-default-transparent)]"
+                        className="group relative flex min-h-[var(--vds-layout-home-project-card-height)] min-w-0 items-start gap-[var(--vds-space-2)] !bg-transparent !shadow-none [--vds-card-radius:var(--vds-radius-6)] [--vds-card-padding-md:var(--vds-layout-home-project-card-padding)] hover:!bg-[var(--vds-bg-gray-default-transparent)]"
                       >
                         <Button
                           variant="ghost"
@@ -372,7 +372,7 @@ export function HomeOverview(): React.JSX.Element {
                             act.openSession(session.session_id)
                           }}
                         >
-                          <span className="inline-flex h-[var(--vds-layout-home-task-title-line-height)] shrink-0 items-center">
+                          <span className="inline-flex h-[var(--vds-layout-home-task-title-line-height)] w-[var(--vds-icon-8)] shrink-0 items-center justify-center">
                             <TaskStatus
                               node={node}
                               unread={sessionNeedsAttention(reminders.by_session[node.id] ?? 0)}
@@ -380,7 +380,7 @@ export function HomeOverview(): React.JSX.Element {
                                 <MessageCircle
                                   aria-hidden="true"
                                   strokeWidth={1.5}
-                                  className="size-[var(--vds-icon-8)] text-[var(--vds-text-tertiary)]"
+                                  className="size-[var(--vds-icon-7)] text-[var(--vds-text-tertiary)]"
                                 />
                               }
                             />

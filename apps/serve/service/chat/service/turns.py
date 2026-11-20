@@ -2470,6 +2470,7 @@ class TurnService:
                 return await self._execute_turn(live, turn_input)
             finally:
                 if live.turn_activity is activity:
+                    live.close_cli_context()
                     live.turn_activity = None
 
     async def _execute_turn(

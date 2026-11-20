@@ -268,7 +268,15 @@ export function ScheduleOverview(): React.JSX.Element | null {
   }
   return (
     <div data-testid="schedule-overview" className={OVERVIEW_CARD_CLASS}>
-      <OverviewSection title={t('title')} headerPadding="schedule">
+      <OverviewSection
+        title={
+          <span className="inline-flex items-center gap-[var(--vds-space-2)]">
+            <Timer aria-hidden className="size-[var(--vds-icon-7)] shrink-0" />
+            {t('title')}
+          </span>
+        }
+        headerPadding="schedule"
+      >
         <div className="grid min-w-0 gap-[var(--vds-space-1)]">
           {task ? (
             <div
