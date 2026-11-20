@@ -481,7 +481,7 @@ export function OverviewSection({
     return (
       <div className="grid gap-[var(--vds-space-1)]" data-testid={testId}>
         <div
-          className={`${HEADING_CLASS} !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)]`}
+          className={`${HEADING_CLASS} !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-primary)]`}
         >
           {title}
         </div>
@@ -498,7 +498,7 @@ export function OverviewSection({
       <div className="relative flex min-w-0 items-center">
         <CollapsibleTrigger
           asChild
-          className={`!min-h-0 !justify-start !border-0 !px-[var(--vds-space-2)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)] hover:!bg-[var(--vds-bg-white-hover-transparent)] ${headerPadding === 'schedule' ? '!h-auto !py-[calc(var(--vds-space-1)+var(--vds-space-half))]' : '!py-0'}`}
+          className={`!min-h-0 !justify-start !border-0 !px-[var(--vds-space-2)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-primary)] hover:!bg-[var(--vds-bg-white-hover-transparent)] ${headerPadding === 'schedule' ? '!h-auto !py-[calc(var(--vds-space-1)+var(--vds-space-half))]' : '!py-0'}`}
         >
           <Button unstyled className={`${HEADING_CLASS} group/overview-heading flex-1`}>
             <EllipsisText
