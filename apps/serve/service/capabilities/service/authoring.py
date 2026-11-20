@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, Mapping
 
 from pydantic import ValidationError
 
 from service.capabilities.service.descriptor import (
     ComponentValidationError,
-    PluginDescriptor,
+    PluginResourceError,
     inspect_plugin,
+    load_plugin_descriptor,
     plugin_contract,
     validate_component_value,
 )
@@ -27,7 +28,7 @@ from service.platform.bridge import (
 )
 
 OFFLINE_VALIDATION_STAGE = "offline"
-AUTHORING_CONTRACT_VERSION = "1.0.0"
+AUTHORING_CONTRACT_VERSION = "1.1.0"
 COMPONENT_SDK_CONTRACT = {
     "global": "window.plugin",
     "state": {
@@ -47,10 +48,12 @@ COMPONENT_SDK_CONTRACT = {
 }
 
 
-def validate_request(descriptor: dict[str, Any], request: dict[str, Any]) -> dict[str, Any]:
+def validate_request(
+    descriptor: dict[str, Any], request: dict[str, Any], files: Mapping[str, bytes]
+) -> dict[str, Any]:
     issues: list[dict[str, Any]] = []
     try:
-        plugin = PluginDescriptor.model_validate(descriptor)
+        plugin = load_plugin_descriptor(descriptor, files)
         invocation = ComponentInvocation.model_validate(request)
         component = next((item for item in plugin.components if item.slot == invocation.slot), None)
         if component is None:
@@ -58,6 +61,8 @@ def validate_request(descriptor: dict[str, Any], request: dict[str, Any]) -> dic
         if component.public:
             raise ValueError("component_public_requires_domain_tool")
         validate_component_value(component.input_schema, invocation.data)
+    except PluginResourceError as error:
+        issues.append({"code": str(error), "severity": "error", "path": error.path})
     except ComponentValidationError as error:
         issues.append({"code": str(error), "severity": "error", "detail": error.detail})
     except ValidationError as error:
@@ -116,7 +121,11 @@ def describe_contract() -> dict[str, Any]:
 
 
 def inspect_package(
-    payload: bytes, *, host_version: str, check_entries: bool = False
+    payload: bytes,
+    *,
+    host_version: str,
+    check_entries: bool = False,
+    available_capabilities: tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     package = read_package(payload)
     dependencies = declaration(package.manifest["dependencies"])
@@ -125,6 +134,7 @@ def inspect_package(
         skill_name=package.name,
         skill_version=package.version,
         host_version=host_version,
+        available_capabilities=available_capabilities,
     )
     if check_entries and result["valid"]:
         entries = {

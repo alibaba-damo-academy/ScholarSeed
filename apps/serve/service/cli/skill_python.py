@@ -19,7 +19,9 @@ UTF8_ENVIRONMENT = {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
 
 VERSION_ARGUMENTS = (["--version"], ["-V"])
 MODULE_ARGUMENT = "-m"
-PRODUCT_COMMANDS = {"service.cli.plugins": ("describe", "prepare", "validate", "check", "pack")}
+PRODUCT_COMMANDS = {
+    "service.cli.plugins": ("describe", "prepare", "validate", "check", "pack", "render-input")
+}
 
 
 EXECUTION_MODULE = "service.cli.skill"

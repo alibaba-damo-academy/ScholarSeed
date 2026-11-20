@@ -278,6 +278,7 @@ import { runPackageCheck } from './packagecheck'
 import { installContentSecurityPolicy, mainWindowContentSecurityPolicy } from './csp'
 import { installNetworkDiagnostics } from './latency'
 import { finishHeadlessCheck } from './headless'
+import { COMPONENT_CHECK_ARGUMENT, runComponentCheck } from './componentcheck'
 import {
   loadRendererPreferences,
   commitRendererPreferences,
@@ -6121,22 +6122,32 @@ async function startDesktop(): Promise<void> {
   })
 }
 
-void startDesktop().catch((error) => {
-  if (!startupAdmissionResolved) {
-    void recoverStartupAdmission(
-      error,
-      headless,
-      pushLog,
-      pendingUpdateLaunch !== null,
-      offerStartupRepair
-    )
-    return
-  }
-  reportStartupFailure(
-    startupFailureTitle(),
-    error instanceof StorageConfigError ? storageFailureMessage(error.path) : String(error)
+const componentCheckIndex = process.argv.indexOf(COMPONENT_CHECK_ARGUMENT)
+if (componentCheckIndex >= 0) {
+  void runComponentCheck(process.argv[componentCheckIndex + 1] ?? '').then(
+    (ok) => app.exit(ok ? 0 : 1),
+    (error) => {
+      console.error(String(error))
+      app.exit(2)
+    }
   )
-})
+} else
+  void startDesktop().catch((error) => {
+    if (!startupAdmissionResolved) {
+      void recoverStartupAdmission(
+        error,
+        headless,
+        pushLog,
+        pendingUpdateLaunch !== null,
+        offerStartupRepair
+      )
+      return
+    }
+    reportStartupFailure(
+      startupFailureTitle(),
+      error instanceof StorageConfigError ? storageFailureMessage(error.path) : String(error)
+    )
+  })
 
 app.on('ready', (_event, launchInfo) => {
   if (process.platform === MACOS_PLATFORM) {

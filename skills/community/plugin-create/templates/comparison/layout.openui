@@ -1,0 +1,18 @@
+root = Conversation([comparisonTable])
+
+comparisonTable = Table([
+  itemColumn,
+  previousColumn,
+  currentColumn,
+  evidenceColumn
+])
+
+itemColumn = Col("Item", items)
+previousColumn = Col("Previous", previous)
+currentColumn = Col("Current", current)
+evidenceColumn = Col("Evidence", evidence)
+
+items = []
+previous = []
+current = []
+evidence = []

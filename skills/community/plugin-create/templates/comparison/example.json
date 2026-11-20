@@ -1,0 +1,9 @@
+{
+  "data": {
+    "items": ["Review period"],
+    "previous": ["10 days"],
+    "current": ["15 days"],
+    "evidence": ["Revision §2.1"]
+  },
+  "responses": {}
+}
