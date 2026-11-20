@@ -11,16 +11,14 @@ just to transfer bytes or verify file format; load them only if the requested ou
 needs source discovery, content interpretation or library operations. Preserve all
 current-turn search, network and write restrictions; a direct link never bypasses them.
 
-Use the typed `publish_artifacts` tool for delivery; no preliminary contract read or
-describe call is needed. If this tool is unavailable in an older host, use the bundled
-[artifact contract](../contracts/artifact.jsonl) for `artifact/publish` and the
-[Bridge fallback](../README.md) only if the contract is missing or stale.
-The legacy `scholarseed-cli` entry uses `capability=artifact`, `operation=publish`,
-and `request={"path":"relative/path","role":"final"}` for one file.
-Never invoke the Bridge through shell or inspect its credentials. After the requested
-operation and necessary verification, publish the deliverables, inspect each successful
-publication receipt and finish. A failed stage is not permission to repeat successful
-stages or expand the task.
+Prefer the typed `publish_artifacts` tool for delivery. If the user requests the CLI or
+the typed tool is unavailable, use `scholarseed-cli artifact publish-many` through the
+authorized shell. Use `scholarseed-cli help artifact publish-many` for the request format
+and receipt. For a single file, `scholarseed-cli artifact publish` is also available.
+Follow the [CLI protocol](../README.md) for authorization and error recovery.
+After the requested operation and necessary verification, publish the deliverables,
+inspect each successful publication receipt and finish. A failed stage is not permission
+to repeat successful stages or expand the task.
 
 ### File delivery
 
