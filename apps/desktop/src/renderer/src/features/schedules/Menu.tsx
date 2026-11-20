@@ -13,6 +13,7 @@ import {
 const ICON = 'size-[var(--vds-icon-8)] shrink-0'
 
 export function ScheduleMenu({
+  className,
   busy,
   running,
   onHistory,
@@ -20,8 +21,8 @@ export function ScheduleMenu({
   onEdit,
   onDelete,
   onOpenChange,
-  className,
 }: {
+  className?: string
   busy: boolean
   running: boolean
   onHistory: () => void
@@ -29,18 +30,17 @@ export function ScheduleMenu({
   onEdit: () => void
   onDelete: () => void
   onOpenChange?: (open: boolean) => void
-  className?: string
 }): React.JSX.Element {
   const { t } = useTranslation('schedules')
   return (
     <DropdownMenu onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
         <IconButton
+          className={className}
           variant="ghostIcon"
           size="mini"
           label={t('actions')}
           icon={<EllipsisVertical />}
-          className={className}
           disabled={busy}
         />
       </DropdownMenuTrigger>
