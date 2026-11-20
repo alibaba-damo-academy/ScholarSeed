@@ -2239,7 +2239,7 @@ export function PdfDocument({
             />
           )}
           <div
-            className="vds-pdf-tools [&_.vds-icon-button]:!size-[var(--vds-control-height-md)] [&_.vds-icon-button]:!min-w-[var(--vds-control-height-md)] [&_.vds-icon-button>span]:!text-[var(--vds-icon-outline-default)] [&_svg]:!text-[var(--vds-icon-outline-default)] [&_.iconfont]:!text-[var(--vds-icon-outline-default)] relative flex min-h-[var(--vds-library-toolbar-height)] flex-wrap items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-light-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-pdf-selection-font-size)]"
+            className="vds-pdf-tools [&_.vds-icon-button]:!size-[var(--vds-control-height-md)] [&_.vds-icon-button]:!min-w-[var(--vds-control-height-md)] [&_.vds-icon-button>span]:!text-[var(--vds-icon-outline-default)] [&_svg]:!text-[var(--vds-icon-outline-default)] [&_.iconfont]:!text-[var(--vds-icon-outline-default)] relative flex min-h-[var(--vds-library-toolbar-height)] flex-wrap items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-light-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-pdf-selection-font-size)]"
             role="toolbar"
             aria-label={t('pdfToolbar.toolbar')}
           >
@@ -3016,7 +3016,7 @@ export function PdfDocument({
                       )
                       return analysis.translationOpen ? (
                         <div
-                          className="relative mx-auto mb-[var(--vds-space-4)] grid w-max items-start shadow-[var(--vds-shadow-2-center)] before:pointer-events-none before:absolute before:inset-y-0 before:left-[var(--pdf-source-page-width)] before:z-[var(--vds-z-content)] before:w-[var(--vds-border-width-1)] before:bg-[var(--vds-border-default)] before:content-[''] [&>.vds-pdf-page-frame]:m-0 [&_.vds-pdf-page]:![box-shadow:none]"
+                          className="relative mx-auto mb-[var(--vds-space-4)] grid w-max items-start shadow-[var(--vds-shadow-2-center)] before:pointer-events-none before:absolute before:inset-y-0 before:left-[var(--pdf-source-page-width)] before:z-[var(--vds-z-content)] before:w-[var(--vds-border-width-1)] before:bg-[var(--vds-divider-default)] before:content-[''] [&>.vds-pdf-page-frame]:m-0 [&_.vds-pdf-page]:![box-shadow:none]"
                           data-page-pair={number}
                           data-testid={`pdf-page-pair-${number}`}
                           key={number}
@@ -3079,7 +3079,7 @@ export function PdfDocument({
                 aria-label={t('reading.resize')}
                 className={
                   readingPanelOpen && !readingPanelExpanded
-                    ? '[&:not(:hover):not(:focus-visible):not([data-resizing=true])]:!bg-transparent [&:not(:hover):not(:focus-visible):not([data-resizing=true])]:[background:linear-gradient(var(--vds-border-default),var(--vds-border-default))_center/var(--vds-border-width-1)_100%_no-repeat]'
+                    ? '[&:not(:hover):not(:focus-visible):not([data-resizing=true])]:!bg-transparent [&:not(:hover):not(:focus-visible):not([data-resizing=true])]:[background:linear-gradient(var(--vds-divider-default),var(--vds-divider-default))_center/var(--vds-border-width-1)_100%_no-repeat]'
                     : 'hidden'
                 }
               />
@@ -3096,7 +3096,7 @@ export function PdfDocument({
               <nav
                 aria-label={t('pdfToolbar.toolbar')}
                 data-ob="pdf-tools"
-                className={`flex w-[var(--vds-layout-pdf-rail-width)] flex-none flex-col items-center gap-[var(--vds-space-2)] border-l border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-light-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] px-[var(--vds-space-4)] py-[var(--vds-space-4)] [&_button]:!size-[var(--vds-control-height-md)] [&_button]:!shrink-0 [&_button]:!p-0 ${analysis.expandedSelectionResult ? 'invisible' : ''}`}
+                className={`flex w-[var(--vds-layout-pdf-rail-width)] flex-none flex-col items-center gap-[var(--vds-space-2)] border-l border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-light-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] px-[var(--vds-space-4)] py-[var(--vds-space-4)] [&_button]:!size-[var(--vds-control-height-md)] [&_button]:!shrink-0 [&_button]:!p-0 ${analysis.expandedSelectionResult ? 'invisible' : ''}`}
               >
                 {documentPanelActions('start')}
                 {analysis.railActions}

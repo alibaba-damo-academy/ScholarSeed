@@ -107,7 +107,7 @@ export function SelectionReference({
               <div
                 key={item.id}
                 data-testid={`selection-reference-${item.id}`}
-                className="grid min-w-0 gap-[var(--vds-space-2)] border-t border-[var(--vds-border-default)] pt-[var(--vds-space-2)]"
+                className="grid min-w-0 gap-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-2)]"
               >
                 <Button
                   variant="link"
@@ -189,7 +189,7 @@ export function ConversationReference({
           className={
             onNavigate
               ? 'inline-flex max-w-full items-center gap-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-brand-text-primary)]'
-              : 'inline-flex min-h-[var(--vds-control-height-md)] max-w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] px-[var(--vds-space-2)] py-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]'
+              : 'inline-flex min-h-[var(--vds-control-height-md)] max-w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)] px-[var(--vds-space-2)] py-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]'
           }
           onClick={
             onNavigate

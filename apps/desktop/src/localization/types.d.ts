@@ -459,6 +459,7 @@ declare module 'i18next' {
             "actionFailed": "文件操作失败，请检查源文件是否存在、可读，以及系统权限。原引用仍然保留。"
         },
         "artifactEntry": {
+            "viewDetails": "查看详情",
             "directorySnapshot": "发布时的只读目录快照；源目录后续修改或删除不会改变此版本。点击文件在工作台查看。",
             "directoryLabel": "只读目录快照",
             "directoryReadOnly": "只读快照",

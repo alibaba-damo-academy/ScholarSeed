@@ -27,7 +27,7 @@ const PRESET_KEYS = {
 const HOME_GUTTER_CLASS = 'px-[var(--conversation-inline-gutter)]'
 const QUICKSTART_CARD_CLASS = [
   'flex min-h-[108px] w-full min-w-0 flex-col gap-[9px] rounded-[var(--card-radius)]',
-  'border border-[var(--border-soft)] bg-[var(--bg-2)] px-[var(--vds-space-4)] py-[15px] text-left shadow-none',
+  'border border-[var(--vds-card-border)] bg-[var(--bg-2)] px-[var(--vds-space-4)] py-[15px] text-left shadow-none',
   'transition-[background,box-shadow,border-color] duration-150 ease-in-out hover:bg-[var(--bg-2)] hover:shadow-[var(--shadow-card)]',
 ].join(' ')
 
@@ -79,7 +79,7 @@ function QuickStartCard({ preset }: { preset: QuickStartPreset }): React.JSX.Ele
     >
       <span className="flex w-full min-w-0 items-center gap-[var(--vds-space-2)] overflow-hidden text-[var(--text)] [&_svg]:w-[15px] [&_svg]:min-w-[15px] [&_svg]:basis-[15px]">
         <Icon name={preset.icon} size={15} />
-        <span className="block min-w-0 flex-1 basis-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold">
+        <span className="block min-w-0 flex-1 basis-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-[var(--vds-fw-medium)]">
           {messages ? t(messages.titleKey) : preset.title}
         </span>
       </span>
@@ -148,10 +148,10 @@ export function Home(): React.JSX.Element {
         <header className={`flex items-center gap-[22px] pb-[26px] ${HOME_GUTTER_CLASS}`}>
           <BrandMark />
           <div className="min-w-0">
-            <h2 className="mt-[var(--vds-space-0)] mb-[var(--vds-space-0)] font-[var(--serif-display)] text-[clamp(22px,2.8vw,28px)] leading-[1.2] font-bold tracking-[0.01em] text-[var(--text)]">
+            <h2 className="mt-[var(--vds-space-0)] mb-[var(--vds-space-0)] font-[var(--serif-display)] text-[clamp(22px,2.8vw,28px)] leading-[1.2] font-[var(--vds-fw-medium)] tracking-[0.01em] text-[var(--text)]">
               {greeting}
             </h2>
-            <h2 className="mt-[2px] mb-[var(--vds-space-0)] font-[var(--serif-display)] text-[clamp(22px,2.8vw,28px)] leading-[1.2] font-bold tracking-[0.01em] text-[var(--text)]">
+            <h2 className="mt-[2px] mb-[var(--vds-space-0)] font-[var(--serif-display)] text-[clamp(22px,2.8vw,28px)] leading-[1.2] font-[var(--vds-fw-medium)] tracking-[0.01em] text-[var(--text)]">
               {t('home.question')}
             </h2>
             <p className="mt-[9px] mb-[var(--vds-space-0)] text-sm leading-normal text-[var(--text-3)]">

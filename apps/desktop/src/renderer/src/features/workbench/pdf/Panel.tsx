@@ -55,12 +55,12 @@ export function PdfPanel({
       className={
         inline
           ? 'vds-pdf-panel flex h-full min-w-0 flex-col overflow-hidden bg-[var(--vds-bg-white-default)] text-[var(--vds-text-primary)]'
-          : `vds-pdf-panel absolute inset-y-0 right-[var(--vds-layout-pdf-rail-width)] z-[var(--vds-z-surface-panel)] flex h-full min-w-0 flex-col overflow-hidden border-l border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-2-left)]${expanded ? ' left-0 max-w-none' : ' w-[var(--vds-layout-pdf-panel-width)] max-w-[calc(100%-var(--vds-layout-pdf-rail-width))]'}`
+          : `vds-pdf-panel absolute inset-y-0 right-[var(--vds-layout-pdf-rail-width)] z-[var(--vds-z-surface-panel)] flex h-full min-w-0 flex-col overflow-hidden border-l border-[var(--vds-divider-default)] bg-[var(--vds-bg-white-default)] text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-2-left)]${expanded ? ' left-0 max-w-none' : ' w-[var(--vds-layout-pdf-panel-width)] max-w-[calc(100%-var(--vds-layout-pdf-rail-width))]'}`
       }
       data-testid={testId}
     >
       <header
-        className={`flex min-h-[var(--vds-workbench-header-height)] items-center justify-between gap-[var(--vds-space-2)] ${headerSeparator ? 'px-[var(--vds-space-3)]' : 'px-[var(--vds-space-4)]'} bg-[var(--vds-surface-muted)] py-[var(--vds-space-2)]${headerDivider && headerSeparator ? ' border-b border-[var(--vds-border-default)]' : ''}`}
+        className={`flex min-h-[var(--vds-workbench-header-height)] items-center justify-between gap-[var(--vds-space-2)] ${headerSeparator ? 'px-[var(--vds-space-3)]' : 'px-[var(--vds-space-4)]'} bg-[var(--vds-surface-muted)] py-[var(--vds-space-2)]${headerDivider && headerSeparator ? ' border-b border-[var(--vds-divider-default)]' : ''}`}
       >
         <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
           <span aria-hidden="true" className="shrink-0">

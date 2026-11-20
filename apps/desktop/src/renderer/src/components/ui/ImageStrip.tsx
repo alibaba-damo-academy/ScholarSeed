@@ -66,7 +66,7 @@ export function ImageStrip({
                 <Button
                   unstyled
                   data-slot="image-strip-item"
-                  className="relative grid size-[var(--vds-image-strip-size)] shrink-0 place-items-center overflow-hidden rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)]"
+                  className="relative grid size-[var(--vds-image-strip-size)] shrink-0 place-items-center overflow-hidden rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)]"
                   aria-label={t('imageAttachments.open', {
                     name: image.name,
                     index: index + 1,

@@ -253,7 +253,7 @@ export function Formula({
       {notes ? (
         <div
           data-testid="formula-notes"
-          className="min-w-0 border-t border-dashed border-[var(--vds-border-default)] px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv3)] text-[var(--vds-text-secondary)] [&_p]:my-[var(--vds-space-1)] [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_.katex-display]:max-w-full [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden"
+          className="min-w-0 border-t border-dashed border-[var(--vds-divider-default)] px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv3)] text-[var(--vds-text-secondary)] [&_p]:my-[var(--vds-space-1)] [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_.katex-display]:max-w-full [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden"
         >
           <ReactMarkdown
             skipHtml
@@ -316,7 +316,7 @@ export function AnswerFormula({
   const raw = sourceView || !rendered
   return (
     <figure className="group/conversation-card relative m-0 min-w-0" data-testid="answer-formula">
-      <div className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)]">
+      <div className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)]">
         <div className={CARD_HEADER}>
           {title && (
             <figcaption
