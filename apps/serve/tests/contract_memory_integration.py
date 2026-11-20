@@ -25,7 +25,7 @@ from service.chat.runtime.tools import (
     execute_service_tool,
 )
 from service.chat.service.contracts import bundled_contracts, describe_contract, list_contracts
-from service.cli.bridge import execute, main
+from service.cli.bridge import main as bridge_main
 from service.memory.api.bridge import register_memory_bridge
 from service.memory.api.routes import register_memory_routes
 from service.memory.domain.attribution import payload_for
@@ -202,7 +202,12 @@ class MemoryToolExposureContract(unittest.IsolatedAsyncioTestCase):
 
         def transport(request):
             calls.append(request.url.path)
+            self.assertEqual(request.headers[BRIDGE_SESSION_HEADER], "s")
+            self.assertEqual(request.headers[BRIDGE_TOKEN_HEADER], "t")
             self.assertTrue(request.headers[BRIDGE_INVOCATION_HEADER])
+            self.assertEqual(
+                json.loads(request.content), arguments[request.url.path.rsplit("/", 1)[-1]]
+            )
             return Response(200, json={"ok": True})
 
         def client(**options):
@@ -211,7 +216,7 @@ class MemoryToolExposureContract(unittest.IsolatedAsyncioTestCase):
         arguments = {
             "remember": {},
             "search": {"query": "currents"},
-            "read": {"refs": ["m1"]},
+            "read": {"refs": ["p2"]},
             "source": {"source_ids": ["src1"]},
         }
         entries = list_contracts(ContractList(capability="memory"), project_id="")["entries"]
@@ -234,7 +239,11 @@ class MemoryToolExposureContract(unittest.IsolatedAsyncioTestCase):
                 contract = describe_contract("memory", operation)
                 self.assertTrue(contract["ok"])
                 Draft202012Validator(contract["request_schema"]).validate(request)
-                result = execute("memory", operation, json.dumps(request))
+                with redirect_stdout(io.StringIO()) as output:
+                    self.assertEqual(
+                        bridge_main(["memory", operation, "--json", json.dumps(request)]), 0
+                    )
+                result = json.loads(output.getvalue())
                 self.assertTrue(result["ok"])
         self.assertEqual(calls, [MEMORY_ROUTE_PREFIX + op for op in arguments])
 
@@ -253,7 +262,9 @@ class MemoryToolExposureContract(unittest.IsolatedAsyncioTestCase):
             ("remember", {"text": "remember me"}, {"path": ["text"], "type": "extra_forbidden"}),
         ):
             with redirect_stdout(io.StringIO()) as output:
-                self.assertEqual(main(["memory", operation, "--json", json.dumps(request)]), 1)
+                self.assertEqual(
+                    bridge_main(["memory", operation, "--json", json.dumps(request)]), 1
+                )
             result = json.loads(output.getvalue())
             self.assertEqual(result["error"], "bridge_invalid_parameters")
             self.assertEqual(result["validation_errors"], [error])

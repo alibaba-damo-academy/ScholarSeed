@@ -74,7 +74,7 @@ def render_overview(
                         ref = "g" + ref[1:]
                     elif namespace.startswith("project-v3:"):
                         ref = "p" + ref[1:]
-                prose += " (" + _markdown_text(ref) + ")"
+                prose += " [" + _markdown_text(ref) + "]"
             elif item.get("support_record_ids"):
                 refs = ", ".join(
                     _markdown_text(("g:" if namespace == "global" else "") + key)
