@@ -207,6 +207,12 @@ export function ScheduleConversationTitle({
         aria-label={t('editTaskTitle', { name: task.name })}
         onClick={() => setEditing(true)}
       >
+        <Timer
+          aria-hidden="true"
+          data-testid="schedule-conversation-title-icon"
+          strokeWidth={1.5}
+          className="size-[var(--vds-icon-7)] shrink-0 text-[var(--vds-text-tertiary)]"
+        />
         <span className="truncate">{task.name}</span>
       </Button>
       <div className="flex shrink-0 items-center gap-[var(--vds-ai-session-gap)] opacity-0 pointer-events-none group-hover/schedule-title:opacity-[var(--vds-opacity-full)] group-hover/schedule-title:pointer-events-auto group-focus-within/schedule-title:opacity-[var(--vds-opacity-full)] group-focus-within/schedule-title:pointer-events-auto">
