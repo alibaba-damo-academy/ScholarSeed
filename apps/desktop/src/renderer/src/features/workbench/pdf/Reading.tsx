@@ -1675,9 +1675,9 @@ export function usePdfAnalysis({
       </div>
     )
   }
-  const toggleInterpretation = (): void => {
+  const changeInterpretation = (open: boolean): void => {
     onReadingLayoutChange()
-    const next = panel === 'interpretation' ? null : 'interpretation'
+    const next = open ? 'interpretation' : null
     if (next) {
       onReadingOpen()
       exitFigureSelection()
@@ -2034,6 +2034,7 @@ export function usePdfAnalysis({
     figure,
     exitFigureSelection,
     setFigureGuideOpen,
+    openInterpretation: () => changeInterpretation(true),
     setPanel: selectPanel,
     translationOpen: panel === 'document_translation',
     translationPage,
@@ -2246,7 +2247,7 @@ export function usePdfAnalysis({
                 icon={<Sparkles className="size-[var(--vds-icon-10)]" />}
                 variant="ghostIcon"
                 aria-pressed={panel === 'interpretation'}
-                onClick={toggleInterpretation}
+                onClick={() => changeInterpretation(panel !== 'interpretation')}
               />
             </Tooltip>
           )}
