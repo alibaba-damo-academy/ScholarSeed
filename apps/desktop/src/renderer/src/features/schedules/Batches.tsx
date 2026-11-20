@@ -30,6 +30,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   IconButton,
+  Tooltip,
 } from '../../components/ui'
 import {
   ALL_FILTER,
@@ -299,25 +300,31 @@ export function Batches({
             <span className="flex-1 text-[var(--vds-text-tertiary)]">
               {t('selectedBatches', { count: chosen.length })}
             </span>
-            <IconButton
-              icon={<X />}
-              size="xs"
-              variant="ghostIcon"
-              label={t('cancel')}
-              disabled={busy}
-              onClick={() => {
-                setSelecting(false)
-                setSelected([])
-              }}
-            />
-            <IconButton
-              icon={<Archive />}
-              size="xs"
-              variant="ghostIcon"
-              label={t('archiveSelected', { count: chosen.length })}
-              disabled={busy || !chosen.length}
-              onClick={() => setConfirming(true)}
-            />
+            <Tooltip content={t('cancelSelection')}>
+              <IconButton
+                icon={<X />}
+                size="xs"
+                variant="ghostIcon"
+                label={t('cancelSelection')}
+                title={undefined}
+                disabled={busy}
+                onClick={() => {
+                  setSelecting(false)
+                  setSelected([])
+                }}
+              />
+            </Tooltip>
+            <Tooltip content={t('archiveSelected', { count: chosen.length })}>
+              <IconButton
+                icon={<Archive />}
+                size="xs"
+                variant="ghostIcon"
+                label={t('archiveSelected', { count: chosen.length })}
+                title={undefined}
+                disabled={busy || !chosen.length}
+                onClick={() => setConfirming(true)}
+              />
+            </Tooltip>
           </div>
         ) : (
           visible.length > HISTORY_PREVIEW_LIMIT && (

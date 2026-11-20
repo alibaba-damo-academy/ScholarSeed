@@ -88,6 +88,7 @@
   "selectBatch": "选择批次：{{name}}",
   "selectAllBatches": "全选可归档批次",
   "selectedBatches": "已选择 {{count}} 个",
+  "cancelSelection": "取消选择",
   "archiveSelected": "归档所选 {{count}} 条执行记录",
   "archiveBatchesDescription": "运行中的批次会先立即终止，终止失败则不归档。归档后，记录统一移入项目内的「已归档」，可在那里查看和恢复。定时计划和后续自动执行不受影响。",
   "archivePartialFailure": "部分批次未能归档，已保留选择，可重试。已成功归档的批次不会重复操作。",
