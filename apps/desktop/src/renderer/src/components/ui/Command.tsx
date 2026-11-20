@@ -6,7 +6,7 @@ import type {
   InputHTMLAttributes,
   KeyboardEvent,
   ReactElement,
-  ReactNode
+  ReactNode,
 } from 'react'
 import {
   Children,
@@ -17,7 +17,7 @@ import {
   useId,
   useMemo,
   useRef,
-  useState
+  useState,
 } from 'react'
 
 import { commandClassName, commandStyleClassName } from './classes'
@@ -46,7 +46,10 @@ function useCommandContext(component: string): CommandContextValue {
   return context
 }
 
-export interface CommandProps extends Omit<HTMLAttributes<HTMLDivElement>, 'defaultValue' | 'onChange'> {
+export interface CommandProps extends Omit<
+  HTMLAttributes<HTMLDivElement>,
+  'defaultValue' | 'onChange'
+> {
   children: ReactNode
   defaultSearchValue?: string
   defaultValue?: string
@@ -57,7 +60,10 @@ export interface CommandProps extends Omit<HTMLAttributes<HTMLDivElement>, 'defa
   value?: string
 }
 
-export interface CommandInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'> {
+export interface CommandInputProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'onChange' | 'value'
+> {
   onValueChange?: (value: string) => void
   value?: string
 }
@@ -70,7 +76,10 @@ export interface CommandGroupProps extends HTMLAttributes<HTMLDivElement> {
   heading?: ReactNode
 }
 
-export interface CommandItemProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onSelect' | 'value'> {
+export interface CommandItemProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'onSelect' | 'value'
+> {
   keywords?: string[]
   onSelect?: (value: string) => void
   value?: string
@@ -86,29 +95,32 @@ export interface CommandDialogProps extends Omit<DialogProps, 'children' | 'open
 export type CommandShortcutProps = HTMLAttributes<HTMLSpanElement>
 
 const NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowUp', 'End', 'Home'])
-const COMMAND_DIALOG_CLASS_NAME = 'vds-command-dialog w-[min(640px,calc(100vw-48px))] gap-0 overflow-hidden [padding:0]'
+const COMMAND_DIALOG_CLASS_NAME =
+  'vds-command-dialog w-[min(640px,calc(100vw-48px))] gap-0 overflow-hidden [padding:0]'
 const COMMAND_DIALOG_TITLE_CLASS_NAME =
   'vds-command-dialog__title absolute [width:1px] [height:1px] [margin:-1px] overflow-hidden [clip:rect(0_0_0_0)]'
 const COMMAND_DIALOG_COMMAND_CLASS_NAME = 'vds-command-dialog__command w-full'
 const COMMAND_SHORTCUT_CLASS_NAME =
   'vds-command__shortcut [margin-left:auto] text-[length:var(--vds-font-body-lv1)] [letter-spacing:0] text-[var(--vds-text-tertiary)]'
 const COMMAND_INPUT_WRAPPER_CLASS_NAME =
-  'vds-command__input-wrapper flex min-w-0 items-center [padding:0_var(--vds-space-3)] [border-bottom:var(--vds-border-width-1)_solid_var(--vds-border-default)]'
+  'vds-command__input-wrapper flex min-w-0 items-center [padding:0_var(--vds-space-3)] [border-bottom:var(--vds-border-width-1)_solid_var(--vds-divider-default)]'
 const COMMAND_INPUT_ICON_CLASS_NAME =
   'vds-command__input-icon [flex:0_0_auto] [margin-right:var(--vds-space-2)] text-[20px] leading-none text-[var(--vds-text-tertiary)]'
 const COMMAND_INPUT_CLASS_NAME =
   'vds-command__input w-full [height:44px] min-w-0 [padding:0] [border:0] [border-radius:0] bg-transparent [font:inherit] text-[var(--vds-text-primary)] outline-none focus-visible:shadow-none disabled:cursor-not-allowed disabled:bg-[var(--vds-surface-muted)] [&::-webkit-search-cancel-button]:hidden'
 const COMMAND_LIST_CLASS_NAME = [
   'vds-command__list flex max-h-[var(--vds-command-list-max-height)] flex-col gap-[var(--vds-command-list-gap)] overflow-auto [background:var(--vds-bg-white-default)] [padding:var(--vds-command-list-padding)]',
-  "data-[empty=true]:min-h-[68px] data-[empty=true]:justify-center data-[empty=true]:[&_.vds-command__group]:hidden data-[empty=true]:[&_.vds-command__separator]:hidden",
-  'data-[searching=true]:[&_.vds-command__separator]:hidden [&_.vds-command__group:not(:has(.vds-command__item:not([hidden])))]:hidden'
+  'data-[empty=true]:min-h-[68px] data-[empty=true]:justify-center data-[empty=true]:[&_.vds-command__group]:hidden data-[empty=true]:[&_.vds-command__separator]:hidden',
+  'data-[searching=true]:[&_.vds-command__separator]:hidden [&_.vds-command__group:not(:has(.vds-command__item:not([hidden])))]:hidden',
 ].join(' ')
-const COMMAND_GROUP_CLASS_NAME = 'vds-command__group flex flex-col gap-[var(--vds-command-group-gap)]'
+const COMMAND_GROUP_CLASS_NAME =
+  'vds-command__group flex flex-col gap-[var(--vds-command-group-gap)]'
 const COMMAND_GROUP_HEADING_CLASS_NAME =
   'vds-command__group-heading [padding:var(--vds-command-heading-padding)] text-[length:var(--vds-font-body-lv1)] [font-weight:var(--vds-fw-medium)] text-[var(--vds-text-tertiary)]'
 const COMMAND_ITEM_CLASS_NAME =
   'vds-command__item flex w-full items-center gap-[var(--vds-space-2)] [min-height:var(--vds-command-item-height)] [padding:var(--vds-command-item-padding)] [border:0] [border-radius:var(--vds-radius-3)] bg-transparent [font:inherit] text-left text-[var(--vds-text-primary)] cursor-pointer hover:[background:var(--vds-surface-hover)] focus-visible:outline-none focus-visible:[box-shadow:var(--vds-focus-ring)] disabled:cursor-not-allowed disabled:text-[var(--vds-text-disabled)] [&[hidden]]:hidden [&_svg]:[flex:0_0_auto] [&_svg]:[width:16px] [&_svg]:[height:16px] [&_svg]:text-[var(--vds-text-tertiary)] [&_.iconfont]:[flex:0_0_auto] [&_.iconfont]:[width:16px] [&_.iconfont]:[height:16px] [&_.iconfont]:text-[var(--vds-text-tertiary)]'
-const COMMAND_ITEM_SELECTED_CLASS_NAME = 'vds-command__item--selected [background:var(--vds-surface-hover)]'
+const COMMAND_ITEM_SELECTED_CLASS_NAME =
+  'vds-command__item--selected [background:var(--vds-surface-hover)]'
 const COMMAND_EMPTY_CLASS_NAME =
   'vds-command__empty [padding:var(--vds-command-empty-padding)] text-center text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-tertiary)]'
 const COMMAND_SEPARATOR_CLASS_NAME =
@@ -128,7 +140,8 @@ function matchesQuery(label: string, keywords: string[] | undefined, query: stri
 function commandItemValue(children: ReactNode): string {
   if (typeof children === 'string' || typeof children === 'number') return String(children)
   if (Array.isArray(children)) return children.map(commandItemValue).filter(Boolean).join(' ')
-  if (isValidElement(children)) return commandItemValue((children as ReactElement<{ children?: ReactNode }>).props.children)
+  if (isValidElement(children))
+    return commandItemValue((children as ReactElement<{ children?: ReactNode }>).props.children)
   const textValues = Children.toArray(children).map(commandItemValue).filter(Boolean)
   if (textValues.length > 0) return textValues.join(' ')
   return ''
@@ -144,7 +157,10 @@ function commandNodeMatchesQuery(children: ReactNode, query: string): boolean {
       return !props.disabled && matchesQuery(label, props.keywords, query)
     }
 
-    return commandNodeMatchesQuery((child as ReactElement<{ children?: ReactNode }>).props.children, query)
+    return commandNodeMatchesQuery(
+      (child as ReactElement<{ children?: ReactNode }>).props.children,
+      query
+    )
   })
 }
 
@@ -172,7 +188,8 @@ export const Command = forwardRef<HTMLDivElement, CommandProps>(
     const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue)
     const currentQuery = searchValue ?? uncontrolledSearchValue
     const currentValue = value ?? uncontrolledValue
-    const activeValue = currentValue && visibleValues.includes(currentValue) ? currentValue : visibleValues[0]
+    const activeValue =
+      currentValue && visibleValues.includes(currentValue) ? currentValue : visibleValues[0]
 
     const context = useMemo<CommandContextValue>(
       () => ({
@@ -207,7 +224,7 @@ export const Command = forwardRef<HTMLDivElement, CommandProps>(
           onSearchValueChange?.(nextValue)
         },
         visibleCount: visibleValues.length,
-        visibleValues
+        visibleValues,
       }),
       [
         activeValue,
@@ -219,7 +236,7 @@ export const Command = forwardRef<HTMLDivElement, CommandProps>(
         onValueChange,
         searchValue,
         value,
-        visibleValues
+        visibleValues,
       ]
     )
 
@@ -240,7 +257,13 @@ export const Command = forwardRef<HTMLDivElement, CommandProps>(
 
 Command.displayName = 'Command'
 
-export function CommandDialog({ children, defaultOpen = false, onOpenChange, open, ...props }: CommandDialogProps): React.JSX.Element {
+export function CommandDialog({
+  children,
+  defaultOpen = false,
+  onOpenChange,
+  open,
+  ...props
+}: CommandDialogProps): React.JSX.Element {
   const { t } = useTranslation('ui')
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen)
   const currentOpen = open ?? uncontrolledOpen
@@ -278,7 +301,9 @@ export const CommandInput = forwardRef<HTMLInputElement, CommandInputProps>(
 
     return (
       <div className={COMMAND_INPUT_WRAPPER_CLASS_NAME}>
-        <span aria-hidden="true" className={COMMAND_INPUT_ICON_CLASS_NAME}>⌕</span>
+        <span aria-hidden="true" className={COMMAND_INPUT_ICON_CLASS_NAME}>
+          ⌕
+        </span>
         <input
           aria-controls={context.listId}
           aria-describedby={context.visibleCount === 0 ? context.emptyId : undefined}
@@ -349,10 +374,17 @@ CommandList.displayName = 'CommandList'
 export const CommandGroup = forwardRef<HTMLDivElement, CommandGroupProps>(
   ({ children, className, heading, hidden, ...props }, ref) => {
     const context = useCommandContext('CommandGroup')
-    const groupHidden = hidden || context.visibleCount === 0 || !commandNodeMatchesQuery(children, context.query)
+    const groupHidden =
+      hidden || context.visibleCount === 0 || !commandNodeMatchesQuery(children, context.query)
 
     return (
-      <div className={cx(COMMAND_GROUP_CLASS_NAME, groupHidden && 'hidden', className)} hidden={groupHidden} ref={ref} role="group" {...props}>
+      <div
+        className={cx(COMMAND_GROUP_CLASS_NAME, groupHidden && 'hidden', className)}
+        hidden={groupHidden}
+        ref={ref}
+        role="group"
+        {...props}
+      >
         {heading ? <div className={COMMAND_GROUP_HEADING_CLASS_NAME}>{heading}</div> : null}
         {children}
       </div>
@@ -363,7 +395,20 @@ export const CommandGroup = forwardRef<HTMLDivElement, CommandGroupProps>(
 CommandGroup.displayName = 'CommandGroup'
 
 export const CommandItem = forwardRef<HTMLButtonElement, CommandItemProps>(
-  ({ children, className, disabled, keywords, onClick, onSelect, type = 'button', value, ...props }, ref) => {
+  (
+    {
+      children,
+      className,
+      disabled,
+      keywords,
+      onClick,
+      onSelect,
+      type = 'button',
+      value,
+      ...props
+    },
+    ref
+  ) => {
     const context = useCommandContext('CommandItem')
     const generatedValue = useId()
     const textValue = commandItemValue(children)
@@ -377,7 +422,11 @@ export const CommandItem = forwardRef<HTMLButtonElement, CommandItemProps>(
       <button
         aria-disabled={isDisabled || undefined}
         aria-selected={selected}
-        className={cx(COMMAND_ITEM_CLASS_NAME, selected && COMMAND_ITEM_SELECTED_CLASS_NAME, className)}
+        className={cx(
+          COMMAND_ITEM_CLASS_NAME,
+          selected && COMMAND_ITEM_SELECTED_CLASS_NAME,
+          className
+        )}
         disabled={isDisabled}
         hidden={!visible}
         ref={(node) => {
@@ -413,7 +462,13 @@ export const CommandEmpty = forwardRef<HTMLDivElement, CommandEmptyProps>(
     if (context.visibleCount > 0) return null
 
     return (
-      <div className={cx(COMMAND_EMPTY_CLASS_NAME, className)} id={context.emptyId} ref={ref} role="status" {...props}>
+      <div
+        className={cx(COMMAND_EMPTY_CLASS_NAME, className)}
+        id={context.emptyId}
+        ref={ref}
+        role="status"
+        {...props}
+      >
         {children}
       </div>
     )

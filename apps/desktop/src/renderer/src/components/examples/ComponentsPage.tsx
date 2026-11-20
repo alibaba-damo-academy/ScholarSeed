@@ -401,7 +401,7 @@ function NavigationListItem({
 }
 
 const navigationTabSeedItems = [
-  { id: 'plan', labelKey: 'business.seed.tabs.plan' },
+  { id: 'plan', labelKey: 'business.seed.tabs.plan', sizing: 'content' as const },
   { id: 'library', labelKey: 'business.seed.tabs.library' },
   { id: 'experiment', labelKey: 'business.seed.tabs.experiment' },
   { id: 'review', labelKey: 'business.seed.tabs.review' },
@@ -2962,6 +2962,7 @@ export function ComponentsPage({
   }
   const localizedNavigationTabsItems = navigationTabsItems.map((item) => ({
     id: item.id,
+    sizing: item.sizing,
     label: navigationTabLabel(item.id, t),
   }))
 
@@ -3630,15 +3631,16 @@ export function ComponentsPage({
                   <ConversationAlertExamples />
                   <Alert
                     action={
-                      <div className="flex gap-[var(--vds-space-2)]">
+                      <>
                         <Button size="sm" variant="ghost">
                           {t('alerts.keepMine')}
                         </Button>
                         <Button size="sm" variant="outline">
                           {t('alerts.reload')}
                         </Button>
-                      </div>
+                      </>
                     }
+                    actionLayout="responsive"
                     description={t('alerts.conflictDescription')}
                     layout="stacked"
                     title={t('alerts.conflictTitle')}
@@ -4260,6 +4262,10 @@ export function ComponentsPage({
                   orientation="both"
                   overlay
                   shadow="auto"
+                  verticalControls={{
+                    previous: t('overview.scrollUp', { ns: 'components' }),
+                    next: t('overview.scrollDown', { ns: 'components' }),
+                  }}
                   horizontalControls={{
                     previous: t('controls.scrollPrevious'),
                     next: t('controls.scrollNext'),
@@ -4743,9 +4749,8 @@ export function ComponentsPage({
                       <DropdownMenuLabel>{t('menus.myAccount')}</DropdownMenuLabel>
                       <DropdownMenuSeparator />
                       <DropdownMenuGroup>
-                        <DropdownMenuItem>
-                          <span>{t('menus.profile')}</span>
-                          <DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut>
+                        <DropdownMenuItem icon={<File />} description={t('menus.myAccount')}>
+                          {t('menus.profile')}
                         </DropdownMenuItem>
                         <DropdownMenuItem>
                           <span>{t('disclosure.account')}</span>
@@ -4816,7 +4821,7 @@ export function ComponentsPage({
                             <AvatarFallback>SC</AvatarFallback>
                           </Avatar>
                           <div className="grid min-w-0 gap-[var(--vds-space-1)]">
-                            <h4 className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
+                            <h4 className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
                               @shadcn
                             </h4>
                             <p className="m-0 mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
@@ -4855,7 +4860,7 @@ export function ComponentsPage({
                                 <AvatarFallback>VL</AvatarFallback>
                               </Avatar>
                               <div>
-                                <h4 className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
+                                <h4 className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
                                   Vercel
                                 </h4>
                                 <p className="m-0 mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
@@ -5271,13 +5276,13 @@ export function ComponentsPage({
                       <ResizablePanel
                         animated
                         leftPanel={
-                          <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-semibold)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)] bg-[var(--vds-bg-white-hover)]">
+                          <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-medium)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)] bg-[var(--vds-bg-white-hover)]">
                             <span>{t('interaction.leftPanel')}</span>
                           </div>
                         }
                         leftWidth="50%"
                         rightPanel={
-                          <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-semibold)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)]">
+                          <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-medium)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)]">
                             <span>{t('interaction.rightPanel')}</span>
                           </div>
                         }
@@ -5292,14 +5297,14 @@ export function ComponentsPage({
                     <div className="h-[300px] overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)]">
                       <ResizablePanel
                         leftPanel={
-                          <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-semibold)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)] bg-[var(--vds-bg-white-hover)] flex-col gap-[var(--vds-space-2)] p-[var(--vds-space-4)] text-center">
+                          <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-medium)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)] bg-[var(--vds-bg-white-hover)] flex-col gap-[var(--vds-space-2)] p-[var(--vds-space-4)] text-center">
                             <span>{t('interaction.sidebar')}</span>
                             <div>{t('interaction.initialWidth')}</div>
                           </div>
                         }
                         leftWidth="250px"
                         rightPanel={
-                          <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-semibold)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)]">
+                          <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-medium)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)]">
                             <span>{t('interaction.mainContent')}</span>
                           </div>
                         }

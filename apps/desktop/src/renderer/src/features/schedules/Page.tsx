@@ -25,7 +25,6 @@ import {
   PageHeader,
   PageBody,
   Select,
-  ScrollArea,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -235,17 +234,12 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
     }
   }
   return (
-    <div
-      className={`@container h-full min-h-0 ${tab === 'runs' ? 'overflow-hidden' : 'overflow-auto'}`}
-      data-testid="schedules-page"
-    >
-      <Page
-        className={`max-w-[var(--vds-schedule-page-width)] !gap-[var(--vds-space-8)] !p-[var(--vds-space-5)] ${tab === 'runs' ? 'h-full' : '!min-h-full'}`}
-      >
+    <div className="@container h-full min-h-0 overflow-auto" data-testid="schedules-page">
+      <Page className="max-w-[var(--vds-schedule-page-width)] !min-h-full !gap-[var(--vds-space-8)] !p-[var(--vds-space-5)]">
         <PageHeader
           title={t('title')}
           description={t('description')}
-          className="[&_h1]:[font-family:var(--vds-font-serif)] [&_h1]:text-[length:var(--vds-font-display-lv1)] [&_h1]:leading-[var(--vds-space-8)] [&_h1]:!font-[var(--vds-fw-semibold)] [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[var(--vds-text-tertiary)]"
+          className="[&_h1]:[font-family:var(--vds-font-serif)] [&_h1]:text-[length:var(--vds-font-display-lv1)] [&_h1]:leading-[var(--vds-space-8)] [&_h1]:!font-[var(--vds-fw-medium)] [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[var(--vds-text-tertiary)]"
           actions={
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -260,24 +254,15 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                 className="!w-[var(--vds-schedule-create-menu-width)] max-w-[var(--vds-popover-available-width)] !min-w-0"
               >
                 <DropdownMenuItem
-                  className="h-auto gap-[var(--vds-space-2)] px-[var(--vds-space-2)] py-[calc(var(--vds-space-3)/2)]"
+                  icon={<PencilLine />}
+                  description={t('manualCreateDescription')}
                   onSelect={() => create()}
                 >
-                  <span
-                    aria-hidden="true"
-                    className="grid size-[var(--vds-space-8)] shrink-0 place-items-center rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-raised)]"
-                  >
-                    <PencilLine className="size-[var(--vds-icon-8)] !text-[var(--vds-icon-outline-default)]" />
-                  </span>
-                  <span className="flex min-w-0 flex-col text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-space-5)]">
-                    <span>{t('manualCreate')}</span>
-                    <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
-                      {t('manualCreateDescription')}
-                    </span>
-                  </span>
+                  {t('manualCreate')}
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  className="h-auto gap-[var(--vds-space-2)] px-[var(--vds-space-2)] py-[calc(var(--vds-space-3)/2)]"
+                  icon={<IconFont type="icon-shushen" />}
+                  description={t('throughChatDescription')}
                   onSelect={() =>
                     act.startDraft({
                       projectId,
@@ -286,44 +271,14 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     })
                   }
                 >
-                  <span
-                    aria-hidden="true"
-                    className="grid size-[var(--vds-space-8)] shrink-0 place-items-center rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-raised)]"
-                  >
-                    <IconFont
-                      type="icon-shushen"
-                      className="text-[length:var(--vds-icon-8)] leading-none text-[var(--vds-icon-outline-default)]"
-                    />
-                  </span>
-                  <span className="flex min-w-0 flex-col text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-space-5)]">
-                    <span>{t('throughChat')}</span>
-                    <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
-                      {t('throughChatDescription')}
-                    </span>
-                  </span>
+                  {t('throughChat')}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           }
         />
-        <PageBody
-          className={
-            tab === 'runs'
-              ? '!flex flex-1 flex-col overflow-hidden'
-              : showTaskEmptyState
-                ? '!flex flex-1 flex-col'
-                : undefined
-          }
-        >
-          <Suggestions
-            project={project}
-            excludedSessions={
-              new Set(
-                snapshot?.runs.flatMap((run) => (run.session_id ? [run.session_id] : [])) ?? []
-              )
-            }
-            onChoose={create}
-          />
+        <PageBody className={showTaskEmptyState ? '!flex flex-1 flex-col' : undefined}>
+          <Suggestions onChoose={create} />
           <div className="mt-[var(--vds-space-4)] flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
             <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
               <TabsList aria-label={t('sections')}>
@@ -440,8 +395,8 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                         openTask(task)
                       }}
                     >
-                      <div className="flex h-full flex-col gap-[var(--vds-space-2)] py-[var(--vds-space-3)]">
-                        <div className="flex items-center justify-between gap-[var(--vds-space-2)] px-[var(--vds-space-4)]">
+                      <div className="flex h-full flex-col py-[var(--vds-space-3)]">
+                        <div className="mb-[var(--vds-space-2)] flex items-center justify-between gap-[var(--vds-space-2)] px-[var(--vds-space-4)]">
                           <Button
                             aria-label={task.name}
                             variant="ghost"
@@ -511,16 +466,16 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                         <EllipsisText
                           multiline
                           tooltipPortalled
-                          wrapperClassName="!w-full px-[var(--vds-space-4)]"
+                          wrapperClassName="mb-[var(--vds-space-3)] !w-full px-[var(--vds-space-4)]"
                           className={`line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] break-words ${CARD_DESCRIPTION}`}
                         >
                           {task.prompt}
                         </EllipsisText>
-                        <div className="mx-[var(--vds-space-4)] mt-auto flex items-center justify-between gap-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-2)]">
+                        <div className="mx-[var(--vds-space-4)] mt-auto flex items-center justify-between gap-[var(--vds-space-2)]">
                           <Tag
                             size="small"
                             tone="neutral"
-                            className="min-w-0 !max-w-1/2 shrink-0 !border-transparent !bg-[var(--vds-bg-gray-default-transparent)]"
+                            className="min-w-0 !max-w-1/2 shrink-0 !border-transparent !bg-[var(--vds-bg-gray-default-transparent)] !font-[var(--vds-fw-regular)]"
                           >
                             <span className="flex min-w-0 items-center gap-[var(--vds-space-1)]">
                               <Timer
@@ -560,41 +515,40 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                 />
               )}
             </>
-          ) : (
+          ) : runs.length ? (
             <Card
               padding="none"
-              className="min-h-0 flex-1 overflow-hidden !rounded-[var(--vds-radius-6)] !bg-transparent !shadow-none"
+              className="overflow-hidden !rounded-[var(--vds-radius-6)] !bg-transparent !shadow-none"
             >
-              <ScrollArea
-                overlay
-                className="h-full"
-                viewportClassName="h-full overscroll-contain"
-                viewportProps={{ role: 'region', 'aria-label': t('history'), tabIndex: 0 }}
-              >
-                {runs.length ? (
-                  <Records
-                    runs={runs}
-                    tasks={snapshot?.tasks ?? []}
-                    busy={busy !== null}
-                    isTaskRunning={running}
-                    onOpen={openRun}
-                    onRetry={(task) => void execute(task)}
-                    onStop={(run) => {
-                      if (!run.session_id) return
-                      setError(false)
-                      setStopping({ id: run.id, sessionId: run.session_id })
-                    }}
-                  />
-                ) : (
-                  <EmptyState
-                    className="min-h-full !content-center"
-                    icon={<History />}
-                    title={t(filteringRuns ? 'noMatchingRuns' : 'noRuns')}
-                    description={filteringRuns ? t('changeFilters') : undefined}
-                  />
-                )}
-              </ScrollArea>
+              <div role="region" aria-label={t('history')}>
+                <Records
+                  runs={runs}
+                  tasks={snapshot?.tasks ?? []}
+                  busy={busy !== null}
+                  isTaskRunning={running}
+                  onOpen={openRun}
+                  onRetry={(task) => void execute(task)}
+                  onStop={(run) => {
+                    if (!run.session_id) return
+                    setError(false)
+                    setStopping({ id: run.id, sessionId: run.session_id })
+                  }}
+                />
+              </div>
             </Card>
+          ) : (
+            <EmptyState
+              className="flex-1"
+              variant="compact"
+              iconTone="subtle"
+              icon={<History />}
+              title={t(filteringRuns ? 'noMatchingRuns' : 'noRuns')}
+              description={
+                <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
+                  {t(filteringRuns ? 'changeFilters' : 'noRunsDescription')}
+                </span>
+              }
+            />
           )}
         </PageBody>
       </Page>

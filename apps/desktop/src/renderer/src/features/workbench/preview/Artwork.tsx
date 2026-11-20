@@ -30,7 +30,7 @@ function paragraphWidth(
   let width = 0
   let maximum = 0
   for (const run of paragraph.runs) {
-    context.font = `${run.italic ? 'italic' : 'normal'} ${run.bold ? 'bold' : 'normal'} ${run.sizePt * POINTS_TO_PIXELS * scale}px ${fontFamily(run.font)}`
+    context.font = `${run.italic ? 'italic' : 'normal'} ${run.bold ? '500' : '400'} ${run.sizePt * POINTS_TO_PIXELS * scale}px ${fontFamily(run.font)}`
     const lines = run.text.split('\n')
     for (let index = 0; index < lines.length; index++) {
       if (index) {
@@ -213,7 +213,9 @@ export function Drawing({ items, onNavigate, ...grid }: Props): React.JSX.Elemen
                               {
                                 '--office-drawing-font-size': `${run.sizePt * POINTS_TO_PIXELS * scale}px`,
                                 '--office-drawing-font-family': fontFamily(run.font),
-                                '--office-drawing-font-weight': run.bold ? 'bold' : 'normal',
+                                '--office-drawing-font-weight': run.bold
+                                  ? 'var(--vds-fw-medium)'
+                                  : 'var(--vds-fw-regular)',
                                 '--office-drawing-font-style': run.italic ? 'italic' : 'normal',
                                 '--office-drawing-font-color': run.color,
                               } as React.CSSProperties

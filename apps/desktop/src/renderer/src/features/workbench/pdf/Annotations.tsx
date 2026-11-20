@@ -217,7 +217,7 @@ export function PdfAnnotations({
                   const expandable = mark.text.length > 96 || mark.text.split(/\r?\n/u).length > 4
                   return (
                     <article
-                      className="mx-[var(--vds-space-3)] mb-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-other-overlay-1)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-caption)]"
+                      className="mx-[var(--vds-space-3)] mb-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-other-overlay-1)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-caption)]"
                       style={{ '--pdf-mark-color': color } as React.CSSProperties}
                       key={mark.id}
                     >

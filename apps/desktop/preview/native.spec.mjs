@@ -1,6 +1,6 @@
 import { test, expect, _electron } from '@playwright/test'
 import { createRequire } from 'node:module'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { basename, resolve } from 'node:path'
@@ -143,7 +143,7 @@ test.beforeEach(async ({}, testInfo) => {
   controls = undefined
   const requested = testInfo.annotations.find(annotation => annotation.type === INITIAL_TARGET_ANNOTATION)
   const initial = requested ? JSON.parse(requested.description) : manifest.initial
-  const configured = parsePdfeManifest({ ...manifest, initial })
+  const configured = parsePdfeManifest({ ...manifest, instance: randomUUID(), initial })
   writeFileSync(resolve(application, 'pdfe.json'), JSON.stringify(configured), { mode: 0o600 })
   diagnosticGrant = grantDiagnostics(configured.instance)
   iterationFixture = undefined
@@ -853,11 +853,11 @@ test('native iteration filter distinguishes the released baseline from the proto
   const filter = controls.getByRole('region', { name: zh.iterationFilter })
   const iteration = filter.getByLabel(zh.iteration, { exact: true })
   const scope = filter.getByLabel(zh.iterationScope, { exact: true })
-  const released = 'v0.3 · ' + zh.iterationReleased
-  const prototype = 'v0.4 · ' + zh.iterationPrototype
+  const released = 'v0.3'
+  const prototype = 'v0.4'
   const feature = controls.getByTestId('preview-version-page-home-home-browse')
 
-  await expect(filter.getByText(zh.iterationCurrent + ': ' + prototype)).toHaveCount(0)
+  await expect(filter.getByText(zh.iterationCurrent + ': ' + prototype, { exact: false })).toHaveCount(0)
   await expect(scope).toBeDisabled()
   await iteration.press('Enter')
   await expect(controls.getByRole('option', { name: prototype })).toBeVisible()
@@ -881,6 +881,7 @@ test('native iteration filter distinguishes the released baseline from the proto
   await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
   await controls.getByRole('option', { name: zh.dark, exact: true }).click()
   await expect(controls.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await controls.getByTestId('preview-settings-toggle').click()
   await controls.getByRole('combobox', { name: zh.language, exact: true }).click()
   await controls.getByRole('option', { name: zh.english, exact: true }).click()
   const native = await app.browserWindow(product)
@@ -889,7 +890,7 @@ test('native iteration filter distinguishes the released baseline from the proto
   await expect(englishFilter.getByText(en.iterationCurrent + ': v0.4 · ' + en.iterationPrototype)).toHaveCount(0)
   const englishIteration = englishFilter.getByLabel(en.iteration, { exact: true })
   await englishIteration.press('Enter')
-  await expect(controls.getByRole('option', { name: 'v0.3 · ' + en.iterationReleased })).toBeVisible()
+  await expect(controls.getByRole('option', { name: released, exact: true })).toBeVisible()
   await controls.keyboard.press('Escape')
   await expect(controls.getByRole('listbox')).toHaveCount(0)
   await controls.screenshot({ path: testInfo.outputPath('iteration-dark-english-minimum.png'), animations: 'disabled' })
@@ -2073,7 +2074,7 @@ test('native task starter templates allow empty topics and preserve the framewor
     expect(receipt.ok()).toBe(true)
     const message = product.getByTestId('user-message-text').filter({ hasText: '帮我调研这个方向' })
     await expect(message).toContainText('附完整的引用文献清单')
-    await expect(message).not.toContainText('小样本下的材料性质预测')
+    await expect(message).toContainText('小样本下的材料性质预测')
     await expect(message).not.toContainText('[[topic]]')
     await product.screenshot({ path: testInfo.outputPath('empty-template-sent.png') })
     await expect(product.getByTestId('composer-template')).toHaveCount(0)
@@ -2173,47 +2174,24 @@ test('native PDFE schedules use the shared task editor and isolated run history'
   await product.screenshot({ path: testInfo.outputPath('pdfe-schedule-run.png'), animations: 'disabled' })
 })
 
-for (const [sceneId, expectedTotal] of [
-  ['schedules-new-project', 3],
-  ['schedules-conversations', 9],
-  ['schedules-materials', 9],
-]) {
-  test(`native PDFE schedule recommendations ${sceneId} preserve templates and cap totals`, async ({}, testInfo) => {
+for (const sceneId of ['schedules-new-project', 'schedules-conversations', 'schedules-materials']) {
+  test(`native PDFE schedule recommendations ${sceneId} show only three defaults`, async ({}, testInfo) => {
     await scenario('page-schedules', sceneId)
     const cards = product.getByTestId('schedule-recommendation')
-    await expect(cards.first()).toBeVisible()
-    const identities = []
-    const refresh = product.getByRole('button', { name: schedulesZh.recommendations.refresh, exact: true })
-    const next = product.getByRole('button', { name: '下一组推荐', exact: true })
+    await expect(cards).toHaveCount(3)
+    expect(await cards.evaluateAll(elements => elements.map(element => element.getAttribute('data-recommendation-id')))).toEqual(['papers', 'report', 'files'])
+    await expect(product.getByRole('button', { name: schedulesZh.recommendations.refresh, exact: true })).toHaveCount(0)
+    await expect(product.getByRole('button', { name: '上一组推荐', exact: true })).toHaveCount(0)
+    await expect(product.getByRole('button', { name: '下一组推荐', exact: true })).toHaveCount(0)
     const card = cards.first()
     const create = card.getByRole('button', { name: /^创建 · / })
-    await refresh.hover()
+    await product.getByRole('heading', { name: '定时任务', exact: true }).last().hover()
     await expect(create).toHaveCSS('opacity', '0')
-    const cardBounds = await card.boundingBox()
-    const refreshBounds = await refresh.boundingBox()
-    const nextBounds = await next.boundingBox()
-    expect(refreshBounds.y).toBeGreaterThanOrEqual(cardBounds.y + cardBounds.height)
-    expect(nextBounds.x).toBeGreaterThan(refreshBounds.x + refreshBounds.width)
-    expect(nextBounds.y).toBeLessThan(refreshBounds.y + refreshBounds.height)
     await card.hover()
     await expect(create).toHaveCSS('opacity', '1')
-    await product.screenshot({ path: testInfo.outputPath('recommendation-hover.png'), animations: 'disabled' })
-    await refresh.hover()
     await create.focus()
     await expect(create).toHaveCSS('opacity', '1')
-    await refresh.focus()
-    for (let pageIndex = 0; pageIndex < expectedTotal; pageIndex += 1) {
-      identities.push(...await cards.evaluateAll(elements => elements.map(element => element.getAttribute('data-recommendation-id'))))
-      await product.screenshot({ path: testInfo.outputPath(`recommendations-${pageIndex + 1}.png`), animations: 'disabled' })
-      if (!(await next.count()) || await next.isDisabled()) break
-      const previous = await cards.first().getAttribute('data-recommendation-id')
-      await next.click()
-      await expect(cards.first()).not.toHaveAttribute('data-recommendation-id', previous)
-    }
-    expect(identities).toHaveLength(expectedTotal)
-    expect(new Set(identities).size).toBe(expectedTotal)
-    expect(identities.slice(-3)).toEqual(['papers', 'report', 'files'])
-    if (await next.count()) await expect(next).toBeDisabled()
+    await product.screenshot({ path: testInfo.outputPath('recommendations-defaults.png'), animations: 'disabled' })
     await cards.last().getByRole('button').click()
     const editor = product.getByTestId('schedule-editor')
     await expect(editor.getByLabel('任务名称', { exact: true })).toHaveValue('资料整理')
@@ -8000,6 +7978,7 @@ test('native project center distinguishes task loading, read failure and success
   await expect(product.getByTestId('home-tasks-empty')).toHaveCount(0)
   await expect(tasks).toHaveCount(0)
   await product.screenshot({ path: testInfo.outputPath('native-task-read-failed.png') })
+  await controls.getByTestId('preview-home-tasks-recover').click()
   await center.getByRole('button', { name: '重试', exact: true }).click()
   await expect(tasks).toHaveCount(1)
   await expect(center.getByRole('status').filter({ hasText: '无法读取任务，请重试' })).toHaveCount(0)
@@ -9817,11 +9796,13 @@ test('native dialog navigation preserves original entries, drafts and bilingual 
   await controls.screenshot({ path: testInfo.outputPath('dialog-collections-zh.png') })
   await product.screenshot({ path: testInfo.outputPath('dialog-project-zh.png') })
   await product.keyboard.press('Escape')
-  await controls.getByRole('combobox', { name: '主题', exact: true }).click()
-  await controls.getByRole('option', { name: '深色', exact: true }).click()
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
   await expect(product.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await controls.getByRole('combobox', { name: '界面语言', exact: true }).click()
-  await controls.getByRole('option', { name: 'English', exact: true }).click()
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.language, exact: true }).click()
+  await controls.getByRole('option', { name: zh.english, exact: true }).click()
   await expect(controls.getByRole('heading', { name: 'PDFE Workbench', exact: true })).toBeVisible()
   const nativeWindow = await app.browserWindow(product)
   await nativeWindow.evaluate((window, minimum) => window.setSize(minimum.width, minimum.height), WORKSPACE_WINDOW_MINIMUM)

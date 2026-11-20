@@ -199,7 +199,7 @@ function Row({
         {!isLast ? (
           <span
             aria-hidden="true"
-            className="absolute left-[calc(50%_-_var(--vds-border-width-1))] top-[calc(1lh+var(--vds-space-1))] -bottom-[var(--vds-space-3)] border-l border-solid border-[var(--vds-border-default)]"
+            className="absolute left-[calc(50%_-_var(--vds-border-width-1))] top-[calc(1lh+var(--vds-space-1))] -bottom-[var(--vds-space-3)] border-l border-solid border-[var(--vds-divider-default)]"
           />
         ) : null}
       </span>

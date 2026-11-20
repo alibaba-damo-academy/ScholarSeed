@@ -317,3 +317,59 @@ Update this page when path constants, default projections or environment keys, w
 - Session-schema compatibility and migrations: [`contract_session_catalog.py`](../../apps/serve/tests/contract_session_catalog.py); for connection/transaction behavior, also check [`contract_persistence.py`](../../apps/serve/tests/contract_persistence.py); for handoff, check [`contract_desktop_handoff_local.py`](../../apps/serve/tests/contract_desktop_handoff_local.py). Select suites based on the actual changes; the registration entry point is [`tests/run_all.py`](../../apps/serve/tests/run_all.py).
 - Real business changes require affected product flows, such as opening a session after restart and completing a real turn, create/read/write/rename/replace/delete, recovery, and security rejection. Retain and open the final runtime-state screenshots for inspection. `healthz`, file existence, or a test summary alone cannot replace business acceptance; authentication and model configuration must be preserved. Entry points and prerequisites are in the [root rules](../../AGENTS.md) and [Desktop Debugging Engineering Standard](../runbooks/development.md). If these flows were not run, do not claim product or cross-platform behavior has passed acceptance.
 - For a documentation-structure check, run the [knowledge governance checker](../../scripts/ci/docs/structure-check.mjs) against an explicit file list. It checks discoverability such as links, anchors, and `code_refs`; it does not prove source semantics, product behavior, or independent review.
+
+
+## File perception and shared memory documents
+
+`service/perception` owns file observations and file memories; the existing
+`service/memory` owns conversation memories. Neither database replaces the other.
+Unscoped observations stay in the session database. Only operations with a verified
+project and literature/artifact identity can form a file memory. Project observations,
+source archives and stable file-memory rows live in `<project>/memory/memory.sqlite3`.
+Raw observations retain at most 2000 rows by deterministic time/category ranking.
+File-memory rows remain stored when their decayed strength excludes automatic recall.
+
+New or revised file memories receive cached multilabel classification. Unchanged
+memories are not re-extracted or reclassified. Each project dimension independently
+selects up to 20 eligible rows by decayed operation strength and latest effective
+review; global personal background independently selects up to 20 across projects.
+The classifier returns IDs and dimensions only. A deterministic publisher copies
+original SQLite text into stable `[Perception#<project-id>:<local-id>]` blocks.
+An end comment bounds multiline content. Manual text and conversation projections
+outside those blocks are preserved. Invalid model responses do not publish files.
+
+Personal background is published to global `background.md`; project categories use
+`collaboration.md`, `expression.md`, `research-focus.md` and `research-progress.md`.
+Conversation publication must preserve perception blocks in these shared files;
+perception publication must preserve conversation-owned content. Clearing a generated
+perception projection does not delete its SQLite originals. Capture and memory-use
+switches are independent. File source retrieval uses the `perception.search`,
+`perception.detail` and `perception.evidence` bridge operations; existing conversation
+`memory.*` operations retain their contracts. Source snapshots are historical evidence,
+not current source content or instructions.
+
+The composition root routes both producers through the memory document coordinator.
+Each producer still replaces only its labelled blocks; unlabelled user prose is
+preserved during automatic publication. Successful automatic writes update the
+synchronized baseline, so they are not mistaken for local edits. User changes and
+removed IDs are retained as overrides/tombstones; a confirmed missing file is not
+recreated automatically. Unreadable files retain their index and last readable
+revision while the preview reports their unreadable status.
+
+The first question pins global and project file indexes. Both conversation Markdown
+and file evidence, including `perception` search/detail text and evidence IDs, use
+these snapshots until release. Settings always show current documents. Daily 02:00
+local reflection releases idle sessions; running sessions release after completion,
+and missed reflection runs on startup. A scope clear removes its memory documents
+and session references and suppresses previously published file-memory IDs, without
+deleting original research materials or conversations. New IDs may publish later.
+
+Both macOS and Windows reuse native guarded file handles and atomic replacement;
+CRLF and LF documents are accepted. Directory coordination is process-local and
+publication rechecks observed bytes. It is not a cross-process filesystem transaction
+and cannot exclude an external editor after the final byte check.
+
+Shared Perception Markdown projections currently support Desktop machine ownership
+only. Principal-scoped deployments keep existing conversation-memory behavior;
+Perception does not read or publish shared Markdown for a principal. Existing
+memory-use preferences also gate Perception generation and injection.

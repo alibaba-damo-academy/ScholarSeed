@@ -3,6 +3,10 @@
 
 ## Scope / Non-goals
 
+**Required — Border colors:** Throughout the ScholarSeed client, reserve the border token (`--vds-border-default`) exclusively for input outlines, button outlines, and white card outlines. All other neutral outlines and separators—including table frames and rows, lists, panel boundaries, and non-white or transparent cards—use the divider token (`--vds-divider-default`), never the border token. Apply this rule in light, dark, and system themes. See the [foundations specification](docs/design/foundations.md).
+
+**Required — Font weights:** Throughout the ScholarSeed client, use regular 400 by default and medium 500 for bold or emphasized text. Font weights of 600 or above are prohibited in every UI state, including titles, navigation, controls, overlays, and conversation Markdown. Use `--vds-fw-regular` and `--vds-fw-medium`; do not introduce heavier numeric values, CSS `bold`/`bolder`, or semibold/bold utility classes. See the [font-weight foundation](docs/design/foundations.md#font-weights).
+
 Public requirements, tokens, component contracts and the design-to-code map are maintained in this
 checkout. Private design-platform access is optional; omitted raw evidence is not a development
 prerequisite and must not be presented as publicly reproducible pixel-exact provenance.
@@ -46,6 +50,32 @@ as facts about the current version without verification.
 - Desktop layout acceptance follows the [window-size boundaries](docs/design/vibe-coding.md#desktop-窗口布局边界), using the default and minimum window contract in `src/window.ts`; do not require phone-like viewports below the native minimum.
 - The same name may refer to different onboarding steps, menu states, or candidate versions; locate them by layer ID.
 - Corner radii, shadows, masks, and control sizes vary between designs; do not infer that every parameter matches just because components share a name.
+
+### Reusable Design Principles
+
+These principles summarize the owning contracts below. They guide future changes; they do not
+declare that every existing consumer has passed visual or interaction acceptance.
+
+- **required — Choose tokens by purpose.** A menu separator, a standard border, and a content divider
+  can need different emphasis even when their light-theme colors look alike. Reuse the token matching
+  the role; introduce a component-specific semantic token only when that role needs independent
+  tuning. Keep values and explicit/system theme mappings in the [foundations owner](docs/design/foundations.md).
+- **required — Keep theme adjustments within their intended scope.** Tune a tab's selected surface
+  or an icon tile through its semantic role instead of changing a global surface to fix one component.
+  Review all consumers of a shared token, preserve the intended surface hierarchy, and check default,
+  hover, pressed, disabled, and keyboard-focus states in light, dark, and system themes. Appearance
+  changes must preserve state feedback; see [foundations](docs/design/foundations.md).
+- **required — Adapt secondary tools without disrupting the main task.** For conversation Find,
+  use available header space and fall back to a floating panel when it is insufficient; opening it
+  must not move or shrink the task overview. Preserve query, match selection, and input focus when
+  placement changes. This is a reusable approach for similar secondary tools, not a requirement
+  that every toolbar floats; see the [conversation Find contract](docs/design/foundations.md)
+  and [interaction guidelines](docs/design/interaction.md).
+- **required — Share the layout of equivalent actions.** Menus that offer the same title,
+  description, and icon-tile structure use the shared MenuItem capability. Features provide their
+  content and actions; the component owns alignment and typography, and design owns theme values.
+  Keep labels and icons in their respective semantic roles instead of making every foreground
+  identical. See [component contracts](docs/design/components.md) and [foundations](docs/design/foundations.md).
 
 <a id="页面定位"></a>
 ### Locating a Page

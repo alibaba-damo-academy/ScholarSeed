@@ -12,6 +12,45 @@ const FIXTURE_URL = '/components/ui.render.fixture.html'
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 const MOTION_OBSERVATION_MS = 350
+test('off switches retain their track outline in explicit and system dark themes', async () => {
+  await withFixture(async (page) => {
+    const control = page.getByTestId('render-switch')
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+    for (const theme of ['light', 'dark', 'system']) {
+      await page.locator('html').evaluate((element, value) => {
+        if (value === 'system') delete element.dataset.theme
+        else element.dataset.theme = value
+      }, theme)
+      await page.mouse.click(0, 0)
+      const outline = await control.evaluate((element) => getComputedStyle(element).boxShadow)
+      assert.match(outline, /inset/)
+      assert.equal(outline.includes('rgba(255, 255, 255, 0)'), theme === 'light')
+      const popoverBorder = await control.evaluate((element) =>
+        getComputedStyle(element).getPropertyValue('--vds-pophover-default').trim()
+      )
+      assert.ok(outline.startsWith(popoverBorder))
+      const bounds = await control.boundingBox()
+      assert.equal(bounds?.width, 32)
+      assert.equal(bounds?.height, 18)
+      await control.evaluate((element: HTMLButtonElement) => {
+        element.disabled = true
+      })
+      await expect(control).toBeDisabled()
+      await expect(control).toHaveCSS('box-shadow', outline)
+      await control.evaluate((element: HTMLButtonElement) => {
+        element.disabled = false
+      })
+      await control.click()
+      await expect(control).toHaveAttribute('aria-checked', 'true')
+      await expect(control).toHaveCSS('box-shadow', 'none')
+      await control.click()
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Shift+Tab')
+      await expect(control).toBeFocused()
+      await expect(control).not.toHaveCSS('box-shadow', outline)
+    }
+  })
+})
 test('danger buttons retain white foreground when disabled or loading in both themes', async () => {
   await withFixture(async (page) => {
     for (const theme of ['light', 'dark']) {
@@ -461,7 +500,7 @@ test('navigation button preserves its label, keyboard activation and disabled se
     await expect(trigger).toHaveAccessibleName('一个很长的项目名称用于验证省略与完整名称')
     await expect(trigger).toHaveAttribute('title', '一个很长的项目名称用于验证省略与完整名称')
     await expect(trigger.locator('.icon-a-line-switch-arrow-left-s')).toBeVisible()
-    await expect(trigger.locator('.icon-a-line-switch-arrow-down-s')).toBeVisible()
+    await expect(trigger.locator('.lucide-chevron-down')).toHaveCSS('stroke-width', '1.1px')
     const geometry = await trigger.evaluate((element) => {
       const style = getComputedStyle(element)
       return {
@@ -1203,7 +1242,7 @@ test('toasts center on the application viewport outside transformed panels', asy
   })
 })
 
-test('persistent alerts wrap actions and closable alerts align a 16px close icon with the title', async () => {
+test('persistent alerts stack actions below the text in narrow cards and closable alerts align their icons', async () => {
   await withFixture(async (page) => {
     const closable = page.getByTestId('render-alert-close-alignment')
     await expect(closable.locator('.vds-alert__description')).toHaveCSS('font-weight', '400')
@@ -1232,7 +1271,18 @@ test('persistent alerts wrap actions and closable alerts align a 16px close icon
         element.style.width = `${value}px`
       }, width)
       assert.ok(await persistent.evaluate((element) => element.scrollWidth <= element.clientWidth))
-      await expect(persistent.getByRole('button', { name: '切换模型' })).toBeVisible()
+      const description = await persistent.locator('.vds-alert__description').boundingBox()
+      const retry = await persistent.getByRole('button', { name: '重试' }).boundingBox()
+      const switchModel = await persistent.getByRole('button', { name: '切换模型' }).boundingBox()
+      assert.ok(description && retry && switchModel)
+      if (width === 320) {
+        assert.ok(retry.y >= description.y + description.height)
+        assert.ok(switchModel.y >= retry.y + retry.height)
+        assert.equal(switchModel.width, retry.width)
+      } else {
+        assert.equal(retry.y, switchModel.y)
+        assert.ok(retry.x >= description.x + description.width)
+      }
     }
   })
 })
@@ -2292,6 +2342,23 @@ test('alert descriptions can show full instructions without changing default cla
         .evaluate((el) => getComputedStyle(el).webkitLineClamp),
       '2'
     )
+  })
+})
+
+test('NavigationTabs keeps content tabs stable while search tabs resize', async () => {
+  await withFixture(async (page) => {
+    const navigation = page.getByTestId('render-navigation-tabs-content')
+    const measure = () =>
+      navigation
+        .getByRole('tab')
+        .evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().width))
+    await page.setViewportSize({ width: 1024, height: 768 })
+    const narrow = await measure()
+    await page.setViewportSize({ width: 1400, height: 900 })
+    const wide = await measure()
+    assert.ok(Math.abs(narrow[0] - wide[0]) < 1)
+    assert.ok(wide[1] > narrow[1])
+    await expect(navigation.getByRole('tab', { name: 'Discover', exact: true })).toBeVisible()
   })
 })
 

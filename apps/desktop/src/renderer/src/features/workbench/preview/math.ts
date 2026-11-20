@@ -185,7 +185,7 @@ function expression(source: Element, document: Document): Element {
       if (bold || italic) {
         result.setAttribute(
           'style',
-          [bold ? 'font-weight:bold' : '', italic ? 'font-style:italic' : '']
+          [bold ? 'font-weight:var(--vds-fw-medium)' : '', italic ? 'font-style:italic' : '']
             .filter(Boolean)
             .join(';')
         )

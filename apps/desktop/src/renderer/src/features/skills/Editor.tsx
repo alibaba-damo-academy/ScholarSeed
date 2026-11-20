@@ -273,7 +273,7 @@ export function CustomConnector({
                 {preview.map((server) => (
                   <div
                     key={server.name}
-                    className="grid gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] p-[var(--vds-space-3)]"
+                    className="grid gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] p-[var(--vds-space-3)]"
                   >
                     <strong>{server.name}</strong>
                     <code className="break-all">
@@ -468,7 +468,7 @@ export function CustomConnector({
                       <div
                         key={index}
                         data-testid="custom-connector-field"
-                        className="relative grid gap-[var(--vds-space-4)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] p-[var(--vds-space-3)]"
+                        className="relative grid gap-[var(--vds-space-4)] rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] p-[var(--vds-space-3)]"
                       >
                         <IconButton
                           variant="ghostIcon"

@@ -46,6 +46,8 @@ class RunState(StrEnum):
 
 
 class RunFailure(StrEnum):
+    MISSED = "schedule_missed"
+    OFFLINE = "schedule_missed_offline"
     EXECUTION = "schedule_execution_failed"
     INTERRUPTED = "schedule_interrupted"
     SESSION = "schedule_session_unavailable"
