@@ -565,6 +565,7 @@
   --vds-schedule-page-width: 1040px;
   --vds-schedule-editor-width: min(600px, calc(100vw - var(--vds-space-8)));
   --vds-schedule-create-menu-width: 260px;
+  --vds-schedule-date-width: 160px;
   --vds-schedule-filter-trigger-width: 160px;
   --vds-schedule-recommendation-icon-stroke: 1.2;
   --vds-artifact-card-min-width: calc((650px - var(--vds-space-2)) / 2);
