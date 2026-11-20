@@ -1,4 +1,5 @@
 {
+  "overviewTitle": "Scheduled task: {{name}}",
   "enabled": "Enabled",
   "noNextRun": "No upcoming run",
   "notExecuted": "No execution is available yet. Edit the schedule or run it now.",
