@@ -434,7 +434,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
       'text field',
       'search box',
     ],
-    use: '**所有**单行输入, 含 text/search/number/date 等 type；密码输入优先用 PasswordInput，内置显隐切换；size=standard 对应设计表单36px',
+    use: '**所有**单行输入, 含 text/search/number/date 等 type；startContent 可组合 Tag，在输入框内换行展示可删除标签；密码输入优先用 PasswordInput，内置显隐切换；size=standard 对应设计表单36px',
     replaces: ['input'],
     avoid: '多行用 Textarea; 验证码分格用 InputOTP; 带候选列表用 Command',
   },

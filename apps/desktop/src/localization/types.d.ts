@@ -5002,8 +5002,10 @@ declare module 'i18next' {
                 "interests": "感兴趣的研究主题",
                 "coldStart": "添加感兴趣的研究领域或关键词，用于完善推荐偏好，不会筛选论文。",
                 "preferencesTitle": "论文推荐偏好",
-                "addKeywordTitle": "添加关键词",
-                "keywordName": "名称",
+                "addKeywordTitle": "论文推荐偏好",
+                "keywordName": "输入关键词",
+                "keywordHint": "输入后按 Enter 生成标签，可连续输入多个关键词。",
+                "keywordInvalid": "每个关键词请输入 1–{{count}} 个字符。",
                 "dismiss": "我知道了",
                 "addNow": "立即添加",
                 "cancel": "取消",
@@ -8250,6 +8252,7 @@ declare module 'i18next' {
         }
     },
     "schedules": {
+        "overviewTitle": "定时任务：{{name}}",
         "enabled": "已启用",
         "noNextRun": "暂无下一次执行",
         "notExecuted": "尚无可查看的执行批次，可编辑计划或立即执行。",

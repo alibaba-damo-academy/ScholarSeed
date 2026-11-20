@@ -5,8 +5,25 @@ import {
   visibleFeedMode,
   recommendationBatch,
   createInterest,
+  mergeInterests,
   visibleInterestCount,
 } from './feed.ts'
+
+test('keyword batches merge once, deduplicate existing and pending labels, and reject invalid batches', () => {
+  const existing = [createInterest('AI', [])!]
+  const result = mergeInterests([' ai ', '强化学习', '强化学习', '机器人'], existing)!
+  assert.deepEqual(
+    result.map((item) => item.label.zh),
+    ['AI', '强化学习', '机器人']
+  )
+  assert.equal(result[0], existing[0])
+  assert.deepEqual(
+    existing.map((item) => item.label.zh),
+    ['AI']
+  )
+  assert.equal(mergeInterests(['强化学习', '一二三四五六七八九十一'], existing), null)
+  assert.deepEqual(mergeInterests([], existing), existing)
+})
 
 test('interest overflow reserves add and more controls, and returns all at an exact fit', () => {
   assert.equal(visibleInterestCount([80, 80, 80], 292, 8, 28, 64), 3)

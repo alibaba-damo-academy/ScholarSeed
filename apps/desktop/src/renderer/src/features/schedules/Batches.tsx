@@ -168,7 +168,7 @@ export function Batches({
         {displayed.map((run, index) => (
           <div
             key={run.id}
-            className="group/batch relative flex min-w-0 items-center rounded-[var(--vds-radius-2)] after:pointer-events-none after:absolute after:inset-x-[calc(var(--vds-space-1)+var(--vds-space-half))] after:bottom-0 after:h-[var(--vds-border-width-1)] after:bg-[var(--vds-divider-default)] data-[last=true]:after:hidden hover:bg-[var(--vds-bg-white-hover-transparent)]"
+            className="group/batch relative flex min-w-0 items-center rounded-[var(--vds-radius-4)] after:pointer-events-none after:absolute after:inset-x-[calc(var(--vds-space-1)+var(--vds-space-half))] after:bottom-0 after:h-[var(--vds-border-width-1)] after:bg-[var(--vds-divider-default)] data-[last=true]:after:hidden hover:bg-[var(--vds-bg-white-hover-transparent)]"
             aria-current={run.session_id === sessionId ? 'true' : undefined}
             data-testid="schedule-overview-run"
             data-last={index === displayed.length - 1}
@@ -190,7 +190,7 @@ export function Batches({
             <Button
               unstyled
               disabled={!run.session_id || busy}
-              className="grid min-w-0 flex-1 gap-[var(--vds-space-1)] rounded-[var(--vds-radius-2)] px-[calc(var(--vds-space-1)+var(--vds-space-half))] py-[calc(var(--vds-space-1)+var(--vds-space-half))] text-left font-[family-name:var(--vds-font-main)] focus-visible:shadow-[var(--vds-focus-brand)]"
+              className="grid min-w-0 flex-1 gap-[var(--vds-space-1)] rounded-[var(--vds-radius-4)] px-[calc(var(--vds-space-1)+var(--vds-space-half))] py-[calc(var(--vds-space-1)+var(--vds-space-half))] text-left font-[family-name:var(--vds-font-main)] focus-visible:shadow-[var(--vds-focus-brand)]"
               onClick={() => {
                 if (selecting) {
                   if (eligible.includes(run))
@@ -228,7 +228,7 @@ export function Batches({
                     icon={<EllipsisVertical />}
                     size="xs"
                     variant="ghostIcon"
-                    className="absolute top-[calc((var(--vds-lh-body-lv1)-var(--vds-icon-6))/2)] right-0 opacity-0 group-hover/batch:opacity-[var(--vds-opacity-full)] group-focus-within/batch:opacity-[var(--vds-opacity-full)] data-[state=open]:opacity-[var(--vds-opacity-full)] [&_svg]:!size-[var(--vds-icon-6)]"
+                    className="absolute top-[calc((var(--vds-lh-body-lv1)-var(--vds-icon-6))/2)] right-[var(--vds-space-1)] opacity-0 group-hover/batch:opacity-[var(--vds-opacity-full)] group-focus-within/batch:opacity-[var(--vds-opacity-full)] data-[state=open]:opacity-[var(--vds-opacity-full)] [&_svg]:!size-[var(--vds-icon-6)]"
                     label={t('batchActions', { name: label(run) })}
                   />
                 </DropdownMenuTrigger>
