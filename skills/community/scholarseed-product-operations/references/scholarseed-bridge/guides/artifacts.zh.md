@@ -11,7 +11,7 @@
 交付使用类型明确的 publish_artifacts 工具，无需预先读取契约或调用 describe。
 旧宿主未提供该工具时，读取 [artifact 契约](../contracts/artifact.jsonl)中的 artifact/publish；
 该契约缺失或过期才使用 [Bridge 回退](../README.zh.md)。不通过 Shell 调 Bridge 或查看凭据。
-旧 scholarseed_bridge 单文件入口使用 capability=artifact、operation=publish，
+旧 scholarseed-bridge 单文件入口使用 capability=artifact、operation=publish，
 以及 request={"path":"relative/path","role":"final"}。
 完成请求及必要验证后发布交付物，检查每个成功回执并结束；失败不授权重做成功阶段或扩大任务。
 

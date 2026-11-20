@@ -86,7 +86,9 @@ import {
 } from './storage'
 import {
   pythonExecutablePath,
+  bridgeLauncherPath,
   skillPythonLauncherPath,
+  writeBridgeLauncher,
   writeSkillPythonLauncher,
 } from '../../runtime/python.cjs'
 import {
@@ -967,12 +969,15 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     }
     enterPhase(BACKEND_STARTUP_PHASE.skillLauncher)
     try {
-      if (app.isPackaged && !existsSync(skillPythonLauncherPath(skillBin))) {
-        throw new Error(
-          `packaged Skill Python launcher missing: ${skillPythonLauncherPath(skillBin)}`
-        )
+      if (app.isPackaged) {
+        for (const launcher of [skillPythonLauncherPath(skillBin), bridgeLauncherPath(skillBin)]) {
+          if (!existsSync(launcher))
+            throw new Error(`packaged product launcher missing: ${launcher}`)
+        }
+      } else {
+        writeSkillPythonLauncher(skillBin, python)
+        writeBridgeLauncher(skillBin, python)
       }
-      if (!app.isPackaged) writeSkillPythonLauncher(skillBin, python)
     } catch (error) {
       startupError = error
       const detail = error instanceof Error ? error.message : String(error)

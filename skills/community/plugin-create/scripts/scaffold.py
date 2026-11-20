@@ -75,7 +75,7 @@ def comparison(args: argparse.Namespace) -> None:
         f"Use [the display request]({request_path.as_posix()}) for the call shape only; "
         "never use sample evidence or values as findings. "
         "Keep columns aligned and assign a fresh request ID for each result. "
-        f"Call `scholarseed_bridge` → `component/display` on `{slot}`. "
+        f"Call `scholarseed-bridge component display --json '<request JSON>'` on `{slot}`. "
         "Send only business JSON in `data`. The host owns layout binding and rendering; "
         "do not read or rewrite the layout to publish a result. If display fails, "
         "report the failure and return the verified comparison in the conversation.\n",
@@ -130,7 +130,7 @@ def interaction(args: argparse.Namespace) -> None:
         "description_zh: 请用户确认是否纳入指定条目。\n---\n\n"
         "Use the actual item ID, label and initial selection from the task. "
         f"Use [the request example]({request_path.as_posix()}) for its shape only. "
-        f"Call `scholarseed_bridge` → `component/request` on `{component['slot']}` "
+        f"Call `scholarseed-bridge component request --json '<request JSON>'` on `{component['slot']}` "
         "with a fresh request ID. Use the returned `apply` action and its boolean `selected` "
         "value as the user's decision, including an explicit false. Advance only after a "
         "successful answer. Report the item and decision once it is confirmed.\n",

@@ -42,6 +42,28 @@ def platform(name: str):
 
 
 class DenyReadProjection(unittest.TestCase):
+    def test_paired_scope_is_never_dropped_on_other_platforms(self) -> None:
+        scope = self.managed / "own"
+        for name in PLATFORMS:
+            with self.subTest(platform=name), platform(name):
+                profile, config = thread_permission_config(
+                    WORKSPACE_WRITE, (), deny_read_roots=(self.managed,), read_only_roots=(scope,)
+                )
+                self.assertEqual(
+                    config[f"permissions.{profile}"]["filesystem"],
+                    {
+                        str(self.managed): "deny",
+                        str(scope): "read",
+                    },
+                )
+
+    def test_read_exception_cannot_escape_or_replace_denial(self) -> None:
+        for scope in (self.managed, self.root / "outside", Path("relative")):
+            with self.subTest(scope=scope), self.assertRaises(ValueError):
+                local_socket_permissions(
+                    WORKSPACE_WRITE, (), deny_read_roots=(self.managed,), read_only_roots=(scope,)
+                )
+
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)

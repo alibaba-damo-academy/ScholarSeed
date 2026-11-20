@@ -133,6 +133,7 @@ export interface FormulaProps {
   source: string
   caption?: string
   notes?: string
+  references?: ReactNode
   onCopy?: (source: string, html?: string) => Promise<void>
 }
 
@@ -140,6 +141,7 @@ export function Formula({
   source,
   caption,
   notes,
+  references,
   onCopy,
   pending = false,
 }: FormulaProps): React.JSX.Element {
@@ -250,6 +252,14 @@ export function Formula({
           </ScrollArea>
         )}
       </TabsContent>
+      {React.Children.count(references) > 0 ? (
+        <div
+          data-testid="formula-references"
+          className="flex flex-wrap justify-end gap-[var(--vds-space-1)] px-[var(--vds-space-3)] pb-[var(--vds-space-2)]"
+        >
+          {references}
+        </div>
+      ) : null}
       {notes ? (
         <div
           data-testid="formula-notes"

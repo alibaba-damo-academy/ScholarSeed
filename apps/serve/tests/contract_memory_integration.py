@@ -1,28 +1,31 @@
 """Contracts for session access, switch routing and memory through the shared Bridge."""
 
+import io
+import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient, MockTransport, Response
+from httpx import ASGITransport, AsyncClient, Client, MockTransport, Response
 from jsonschema import Draft202012Validator
 
 from scholarseed_codex.environment import process_environment_snapshot
 from scholarseed_codex.provider import _resolve_launch_secrets
 from service.chat.runtime.secrets import _launch_secret_contract
 from service.chat.runtime.tools import (
-    SERVICE_BRIDGE_TOOL,
     SESSION_SERVICE_TOOLS,
     execute_service_tool,
 )
 from service.chat.service.contracts import bundled_contracts, describe_contract, list_contracts
+from service.cli.bridge import main as bridge_main
 from service.memory.api.bridge import register_memory_bridge
 from service.memory.api.routes import register_memory_routes
 from service.memory.domain.attribution import payload_for
@@ -32,16 +35,15 @@ from service.memory.service.binding import SessionMemory
 from service.memory.service.history import conversation_snapshot
 from service.memory.service.reading import MemoryLibrary
 from service.platform.activity import Activities, ActivityDomain
-from service.platform.bridge import BRIDGE_CALLBACK_REQUEST_HEADER, BRIDGE_CALLBACK_TURN_HEADER
 from service.platform.memory import (
     MEMORY_CREDENTIAL_ENV,
     MEMORY_ROUTE_PREFIX,
 )
 from service.platform.queries import ContractList
 from service.platform.vocabulary import (
+    BRIDGE_INVOCATION_HEADER,
     BRIDGE_SESSION_HEADER,
     BRIDGE_TOKEN_HEADER,
-    INTERNAL_BASE_URL_ENV,
 )
 
 
@@ -195,22 +197,26 @@ class MemoryToolExposureContract(unittest.IsolatedAsyncioTestCase):
                     check=True,
                 )
 
-    async def test_generic_bridge_discovers_and_dispatches_all_memory_operations(self):
+    async def test_cli_discovers_and_dispatches_all_memory_operations(self):
         calls = []
 
         def transport(request):
             calls.append(request.url.path)
-            self.assertEqual(request.headers[BRIDGE_CALLBACK_REQUEST_HEADER], "callback")
-            self.assertEqual(request.headers[BRIDGE_CALLBACK_TURN_HEADER], "turn")
+            self.assertEqual(request.headers[BRIDGE_SESSION_HEADER], "s")
+            self.assertEqual(request.headers[BRIDGE_TOKEN_HEADER], "t")
+            self.assertTrue(request.headers[BRIDGE_INVOCATION_HEADER])
+            self.assertEqual(
+                json.loads(request.content), arguments[request.url.path.rsplit("/", 1)[-1]]
+            )
             return Response(200, json={"ok": True})
 
         def client(**options):
-            return AsyncClient(**{**options, "transport": MockTransport(transport)})
+            return Client(**{**options, "transport": MockTransport(transport)})
 
         arguments = {
             "remember": {},
             "search": {"query": "currents"},
-            "read": {"refs": ["m1"]},
+            "read": {"refs": ["p2"]},
             "source": {"source_ids": ["src1"]},
         }
         entries = list_contracts(ContractList(capability="memory"), project_id="")["entries"]
@@ -218,23 +224,26 @@ class MemoryToolExposureContract(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(entry["availability"]["status"] != "unavailable" for entry in entries))
         self.assertIn("memory.jsonl", bundled_contracts())
         with (
-            patch.dict(os.environ, {INTERNAL_BASE_URL_ENV: "http://localhost"}),
-            patch("service.chat.runtime.tools.httpx.AsyncClient", side_effect=client),
+            patch(
+                "service.platform.channel.context",
+                return_value={
+                    "base_url": "http://localhost",
+                    "session_id": "s",
+                    "token": "t",
+                    "socket": "",
+                },
+            ),
+            patch("service.platform.channel.httpx.Client", side_effect=client),
         ):
             for operation, request in arguments.items():
                 contract = describe_contract("memory", operation)
                 self.assertTrue(contract["ok"])
                 Draft202012Validator(contract["request_schema"]).validate(request)
-                envelope = {"capability": "memory", "operation": operation, "request": request}
-                Draft202012Validator(SERVICE_BRIDGE_TOOL.input_schema).validate(envelope)
-                result = await execute_service_tool(
-                    envelope,
-                    session_id="s",
-                    token="t",
-                    local_socket=None,
-                    callback_request_id="callback",
-                    callback_turn_id="turn",
-                )
+                with redirect_stdout(io.StringIO()) as output:
+                    self.assertEqual(
+                        bridge_main(["memory", operation, "--json", json.dumps(request)]), 0
+                    )
+                result = json.loads(output.getvalue())
                 self.assertTrue(result["ok"])
         self.assertEqual(calls, [MEMORY_ROUTE_PREFIX + op for op in arguments])
 
@@ -247,22 +256,18 @@ class MemoryToolExposureContract(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(result["error"], "bridge_access_denied")
 
-    async def test_invalid_memory_request_returns_shared_contract_guidance(self):
-        for operation, request in (("search", {"query": 3}), ("remember", {"text": "remember me"})):
-            result = await execute_service_tool(
-                {"capability": "memory", "operation": operation, "request": request},
-                session_id="s",
-                token="t",
-                local_socket=None,
-            )
+    async def test_invalid_cli_memory_request_reports_field_without_input(self):
+        for operation, request, error in (
+            ("search", {"query": 3}, {"path": ["query"], "type": "string_type"}),
+            ("remember", {"text": "remember me"}, {"path": ["text"], "type": "extra_forbidden"}),
+        ):
+            with redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(
+                    bridge_main(["memory", operation, "--json", json.dumps(request)]), 1
+                )
+            result = json.loads(output.getvalue())
             self.assertEqual(result["error"], "bridge_invalid_parameters")
-            self.assertEqual(result["describe"]["request"]["target_capability"], "memory")
-            self.assertEqual(result["describe"]["request"]["target_operation"], operation)
-            self.assertEqual(
-                result["contract_version"],
-                describe_contract("memory", operation)["contract_version"],
-            )
-            self.assertEqual(result["validation_errors"][0]["path"][0], "request")
+            self.assertEqual(result["validation_errors"], [error])
             self.assertNotIn("tool_schema", result)
 
     async def test_disabled_session_rejects_direct_memory_endpoint_without_reading(self):

@@ -17,7 +17,7 @@ from service.paths import SERVICE_BUNDLED_SKILLS_DIR
 from service.platform.channel import decode, request
 from service.platform.python import TASK_OPTION
 from service.platform.storage import filesystem_path
-from service.platform.vocabulary import BRIDGE_SESSION_ENV
+from service.platform.vocabulary import BRIDGE_CONTEXT_ENV, BRIDGE_SESSION_ENV
 
 EXIT_FAILURE = 1
 EXIT_USAGE = 2
@@ -37,7 +37,7 @@ def admit_script(arguments: Sequence[str]) -> None:
     relative = script.relative_to(bundled)
     if len(relative.parts) < 2 or not script.is_file():
         raise ValueError(PRODUCT_PYTHON_RESERVED)
-    if not os.environ.get(BRIDGE_SESSION_ENV):
+    if not os.environ.get(BRIDGE_CONTEXT_ENV) and not os.environ.get(BRIDGE_SESSION_ENV):
         return
     result = request(
         SKILL_ADMISSION_ROUTE,

@@ -96,7 +96,7 @@ test('console script launchers call the parsed function without extras', context
   }
 })
 
-test('bridge compatibility launcher stays outside the agent command path after relocation', context => {
+test('bridge launcher remains on the agent command path after relocation', context => {
   const { root, site } = fixture(context, ['mcp.cli:app'])
   fs.appendFileSync(path.join(site, 'distribution0.dist-info', 'entry_points.txt'),
     'scholarseed-bridge = service.cli.bridge:main\n')
@@ -104,10 +104,11 @@ test('bridge compatibility launcher stays outside the agent command path after r
   fs.mkdirSync(bin)
   writeConsoleScriptShells(path.join(root, 'python/bin/python3'), bin, { pythonRelative: 'python/bin/python3' })
   const suffix = process.platform === 'win32' ? '.cmd' : ''
-  assert.ok(!fs.existsSync(path.join(bin, `scholarseed-bridge${suffix}`)))
+  assert.ok(fs.existsSync(path.join(bin, `scholarseed-bridge${suffix}`)))
   assert.ok(fs.existsSync(path.join(bin, `mcp${suffix}`)))
-  const compat = path.join(root, 'compat', `scholarseed-bridge${suffix}`)
-  assert.match(fs.readFileSync(compat, 'utf8'), /from service.cli.bridge import main as _entry/)
+  const bridge = path.join(bin, `scholarseed-bridge${suffix}`)
+  assert.match(fs.readFileSync(bridge, 'utf8'), /from service.cli.bridge import main as _entry/)
+  assert.ok(!fs.existsSync(path.join(root, 'compat')))
   if (process.platform === 'win32') return
   const python = path.join(root, 'python/bin/python3')
   fs.mkdirSync(path.dirname(python), { recursive: true })
@@ -118,24 +119,27 @@ test('bridge compatibility launcher stays outside the agent command path after r
   const environment = { ...process.env, PATH: `${path.join(moved, 'bin')}${path.delimiter}/usr/bin:/bin` }
   const resolved = execFileSync('/bin/sh', ['-c', 'command -v scholarseed-bridge || true; command -v mcp'],
     { env: environment, encoding: 'utf8' }).trim()
-  assert.equal(resolved, path.join(moved, 'bin/mcp'))
-  const arguments = execFileSync(path.join(moved, 'compat/scholarseed-bridge'),
+  assert.deepEqual(resolved.split('\n'), [path.join(moved, 'bin/scholarseed-bridge'), path.join(moved, 'bin/mcp')])
+  const arguments = execFileSync(path.join(moved, 'bin/scholarseed-bridge'),
     ['history', 'search', '--json', '{"query":"space 中文"}'], { env: environment, encoding: 'utf8' }).trim().split('\n')
   assert.deepEqual(arguments.slice(2), ['history', 'search', '--json', '{"query":"space 中文"}'])
 })
 
-test('bridge launcher refuses stale agent-path output instead of leaving a second entry', context => {
+test('bridge launcher refreshes its owned output in the command directory', context => {
   const { root, site } = fixture(context, ['mcp.cli:app'])
   fs.appendFileSync(path.join(site, 'distribution0.dist-info', 'entry_points.txt'),
     'scholarseed-bridge = service.cli.bridge:main\n')
   const bin = path.join(root, 'bin')
   fs.mkdirSync(bin)
   fs.writeFileSync(path.join(bin, process.platform === 'win32' ? 'scholarseed-bridge.cmd' : 'scholarseed-bridge'), 'stale')
-  assert.throws(() => writeConsoleScriptShells(path.join(root, 'python/bin/python3'), bin,
-    { pythonRelative: 'python/bin/python3' }), /stale.*bridge/i)
+  writeConsoleScriptShells(path.join(root, 'python/bin/python3'), bin,
+    { pythonRelative: 'python/bin/python3' })
+  const launcher = path.join(bin, process.platform === 'win32' ? 'scholarseed-bridge.cmd' : 'scholarseed-bridge')
+  assert.match(fs.readFileSync(launcher, 'utf8'), /from service.cli.bridge import main as _entry/)
+  assert.ok(!fs.existsSync(path.join(root, 'compat')))
 })
 
-test('Windows component bridge keeps selected-interpreter checks in the compatibility directory', context => {
+test('Windows component bridge keeps selected-interpreter checks on the agent path', context => {
   const { root, site } = fixture(context, ['mcp.cli:app'])
   fs.appendFileSync(path.join(site, 'distribution0.dist-info', 'entry_points.txt'),
     'scholarseed-bridge = service.cli.bridge:main\n')
@@ -149,9 +153,9 @@ test('Windows component bridge keeps selected-interpreter checks in the compatib
   fs.mkdirSync(bin)
   loaded.exports.writeConsoleScriptShells(path.join(root, 'python/python.exe'), bin,
     { pythonRelative: 'python/python.exe' }, { pylibs: site })
-  assert.ok(!fs.existsSync(path.join(bin, 'scholarseed-bridge.cmd')))
+  assert.ok(fs.existsSync(path.join(bin, 'scholarseed-bridge.cmd')))
   assert.ok(fs.existsSync(path.join(bin, 'mcp.cmd')))
-  const content = fs.readFileSync(path.join(root, 'compat/scholarseed-bridge.cmd'), 'utf8')
+  const content = fs.readFileSync(path.join(bin, 'scholarseed-bridge.cmd'), 'utf8')
   assert.match(content, /if not defined SCHOLARSEED_PYTHON/)
   assert.match(content, /set "PYTHONPATH=%~dp0\.\.\\pylibs"/)
   assert.match(content, /from service.cli.bridge import main as _entry/)

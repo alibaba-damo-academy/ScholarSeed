@@ -9,14 +9,17 @@ import {
   OVERVIEW_CARD_CLASS,
 } from '../../components/business/SessionArtifacts'
 import { MEMORY_DIMENSIONS, useMemory, type MemoryGroup } from './context'
-import { memoryFiles } from './files'
-import { MemoryPreview } from './Preview'
+import { memoryFiles, type MemoryFile } from './files'
 import { MEMORY_POLL_INTERVAL_MS } from './memories'
 
-function SessionMemory({ sessionId }: { sessionId?: string | null }): React.JSX.Element | null {
+interface MemoryUpdatesProps {
+  sessionId?: string | null
+  onOpenFile(file: MemoryFile): void
+}
+
+function SessionMemory({ sessionId, onOpenFile }: MemoryUpdatesProps): React.JSX.Element | null {
   const memory = useMemory()
   const { t } = useTranslation('memory')
-  const [selectedPath, setSelectedPath] = React.useState<string | null>(null)
   const [groups, setGroups] = React.useState<MemoryGroup[]>([])
   const [error, setError] = React.useState(false)
   const [retry, setRetry] = React.useState(0)
@@ -52,7 +55,6 @@ function SessionMemory({ sessionId }: { sessionId?: string | null }): React.JSX.
   }, [load, sessionId, authenticated, accountRevision, retry])
   if (!memory || !sessionId || !authenticated) return null
   const files = (load ? groups : memory.groups).flatMap((group) => memoryFiles(group, sessionId))
-  const selectedFile = files.find((file) => file.path === selectedPath) ?? null
   if (!files.length && !error) return null
   return (
     <>
@@ -85,7 +87,7 @@ function SessionMemory({ sessionId }: { sessionId?: string | null }): React.JSX.
                       key={file.path}
                       unstyled
                       className={OVERVIEW_ROW_CLASS}
-                      onClick={() => setSelectedPath(file.path)}
+                      onClick={() => onOpenFile(file)}
                       data-testid={`memory-session-file-${dimension}`}
                     >
                       <FileFormatIcon name={file.name} />
@@ -100,10 +102,9 @@ function SessionMemory({ sessionId }: { sessionId?: string | null }): React.JSX.
           </div>
         </OverviewSection>
       </section>
-      <MemoryPreview file={selectedFile} changes onClose={() => setSelectedPath(null)} />
     </>
   )
 }
-export function MemoryUpdates({ sessionId }: { sessionId?: string | null }): React.JSX.Element {
-  return <SessionMemory key={sessionId ?? 'empty'} sessionId={sessionId} />
+export function MemoryUpdates({ sessionId, onOpenFile }: MemoryUpdatesProps): React.JSX.Element {
+  return <SessionMemory key={sessionId ?? 'empty'} sessionId={sessionId} onOpenFile={onOpenFile} />
 }

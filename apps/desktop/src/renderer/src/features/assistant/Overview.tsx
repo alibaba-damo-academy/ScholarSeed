@@ -144,6 +144,7 @@ function OverviewPanel({
   sessionId?: string | null
   openForSessionId?: string | null
 }): React.JSX.Element {
+  const { act, set } = useApp()
   const { t } = useTranslation('components')
   const [open, setOpen] = React.useState(false)
   React.useEffect(() => {
@@ -234,12 +235,17 @@ function OverviewPanel({
     >
       <ScrollArea
         shadow="auto"
-        verticalControls={{ previous: t('overview.scrollUp'), next: t('overview.scrollDown') }}
+        overlay
+        verticalControls={{
+          previous: t('overview.scrollUp'),
+          next: t('overview.scrollDown'),
+          variant: 'image',
+        }}
         className={reserved ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'max-h-[inherit]'}
-        viewportClassName={`${reserved ? 'min-h-0 max-h-none flex-1 ' : ''}![scrollbar-color:transparent_transparent] group-hover/task-overview:![scrollbar-color:var(--vds-scrollbar-thumb)_transparent] [&::-webkit-scrollbar-thumb]:!bg-transparent group-hover/task-overview:[&::-webkit-scrollbar-thumb]:!bg-[var(--vds-scrollbar-thumb)]`}
-        viewportProps={{ 'data-testid': 'task-overview-scroll' }}
+        viewportClassName={reserved ? 'min-h-0 max-h-none flex-1' : undefined}
+        viewportProps={{ 'data-testid': 'task-overview-scroll', 'aria-label': t('overview.title') }}
       >
-        <div ref={bindBoundary} className="grid gap-[var(--vds-space-2)] py-[var(--vds-space-2)]">
+        <div ref={bindBoundary} className="grid gap-[var(--vds-space-1)] py-[var(--vds-space-2)]">
           {children}
           <div className={OVERVIEW_CARD_CLASS}>
             <SessionArtifacts
@@ -262,7 +268,27 @@ function OverviewPanel({
               }}
             />
           </section>
-          <MemoryUpdates sessionId={sessionId} />
+          <MemoryUpdates
+            sessionId={sessionId}
+            onOpenFile={(file) => {
+              set((current) => ({
+                workbenchLayout: {
+                  ...current.workbenchLayout,
+                  open: true,
+                  full: false,
+                  taskTab: false,
+                  conversationFull: false,
+                  swapped: false,
+                },
+              }))
+              act.openFilePreview({
+                path: file.path,
+                title: file.name,
+                source: { kind: 'memory', path: file.path },
+              })
+              if (menuItem) setOpen(false)
+            }}
+          />
         </div>
       </ScrollArea>
     </OverviewActionsContext.Provider>

@@ -1,4 +1,5 @@
 import { loadBuiltinDocument, type BuiltinDocumentSource } from './builtin.ts'
+import { loadMemoryDocument, type MemoryDocumentSource } from '../memory/memories.ts'
 import { getSessionFiles } from '../../api.ts'
 import { absoluteSessionFilePath } from '../../components/markdown/links.ts'
 import { subscribeChanges } from '../../app/notifications.ts'
@@ -80,6 +81,7 @@ export interface ReviewBaselineSource {
 
 export type DocumentSource =
   | BuiltinDocumentSource
+  | MemoryDocumentSource
   | ProjectDocumentSource
   | LiteratureDocumentSource
   | SessionFileSource
@@ -382,6 +384,7 @@ export async function captureSelectionSnapshot(
 }
 
 export function documentIdFor(source: DocumentSource): string {
+  if (source.kind === 'memory') return `memory:${source.path}`
   if (source.kind === 'builtin') return `builtin:${source.id}`
   if (source.kind === 'literature')
     return `literature:${source.literatureId}:attachment:${source.attachmentId}`
@@ -449,6 +452,19 @@ async function responseFailure(response: Response): Promise<DocumentLoadFailure>
 export async function loadDocument(source: DocumentSource): Promise<DocumentLoadResult> {
   try {
     if (source.kind === 'builtin') return await loadBuiltinDocument(source)
+    if (source.kind === 'memory') {
+      const file = await loadMemoryDocument(source)
+      return {
+        documentId: documentIdFor(source),
+        source,
+        viewer: 'markdown',
+        processor: null,
+        capabilities: READ_ONLY_CAPABILITIES,
+        revision: file.updatedAt,
+        mediaType: 'text/markdown',
+        bytes: new TextEncoder().encode(file.text),
+      }
+    }
     if (source.kind === 'project') {
       const params = paramsFor(source)
       const opened = await fetch(`${base()}/api/workbench/open?${params.toString()}`, {

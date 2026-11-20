@@ -24,7 +24,7 @@ BINDING_SCHEMA_VERSION = "1.0"
 CAPABILITY = "task"
 OPERATION = "activate"
 ACTIVATION_HINT = (
-    "call the scholarseed_bridge model tool with this exact request once per turn, "
+    "call the scholarseed-bridge CLI with this exact request once per turn, "
     "before any literature or pdf operation; the lease belongs to the turn that "
     "activated it and expires with it"
 )

@@ -36,7 +36,13 @@ test('search metadata separates only present fields and keeps identifier links u
     format: 'iife',
     jsx: 'automatic',
     define: { 'import.meta.env.DEV': 'false' },
-    loader: { '.css': 'empty', '.png': 'dataurl', '.svg': 'dataurl', '.webp': 'dataurl' },
+    loader: {
+      '.css': 'empty',
+      '.png': 'dataurl',
+      '.gif': 'dataurl',
+      '.svg': 'dataurl',
+      '.webp': 'dataurl',
+    },
     plugins: [
       {
         name: 'metadata-translations',

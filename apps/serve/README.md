@@ -62,7 +62,7 @@ Serve owns project-scoped scheduled tasks under `/api/serve/projects/{project_id
 
 Schedules support one-time, interval, hourly, daily, weekly, monthly, and custom cron frequencies in an explicit IANA time zone. The lifespan-owned scheduler persists task and run state, allows overlapping automatic batches while atomically claiming each scheduled deadline once, and records completed, failed, interrupted, or missed runs. Each run opens a product session and submits the configured prompt through the normal session and turn services; the conversation endpoint only reopens an available execution session and never creates one. Scheduled execution does not bypass normal model, credential, or turn admission. Manual runs remain blocked while another batch of that task is running. Existing databases drop the former single-running-batch index without removing history.
 
-At scheduler startup, recovery records overdue deadlines before the fixed startup boundary as missed, without creating sessions or replaying them, even within the online 300-second lateness allowance. The next deadline retains the original cadence; a deadline at the startup boundary remains eligible. Recovery is atomic and runs once per project per scheduler instance. Missed records expose their reason in the execution history.
+At scheduler startup, an overdue deadline less than 300 seconds before the fixed startup boundary is replayed once through the normal execution flow. Deadlines at least 300 seconds overdue are recorded as missed without creating sessions. Recovery duration does not change this admission decision. Scheduled execution waits for the existing toolchain readiness gate before opening a session; failed preparation fails the batch, and shutdown can cancel the wait. The next deadline retains the original cadence; a deadline at the startup boundary remains eligible. Recording the batch and advancing the plan are atomic, and recovery runs once per project per scheduler instance. Missed records expose their reason in the execution history. The existing online lateness allowance remains unchanged.
 
 <a id="thread-completion-accounting--线程完成计数"></a>
 ## Editable Memory and Daily Reflection
@@ -89,24 +89,41 @@ Settings continue to preview current documents; the task card previews saved cha
 Structured entry headings preserve per-entry edits and deletions; free-form Markdown
 is retained as user-authored content. Automatic independent additions can still append.
 
-At each local half-hour boundary (`:00` and `:30`), Serve scans registered memory
-sessions and submits their unprocessed completed turns, even below five turns.
-This is a global schedule, not a per-session inactivity timer. Running, queued,
+Serve checks registered memory sessions every 30 seconds. Each session becomes
+eligible after 30 minutes without conversation activity and submits its unprocessed
+completed turns, even below five turns. The idle clock uses durable user-message,
+turn-terminal (including failure/interruption), and confirmation-response events.
+Sending another message or finishing a turn restarts that session's clock; viewing
+history, renaming a session and switching tabs do not. Running, queued,
 confirmation-blocked, recovering, read-only and unauthorized sessions are skipped.
 The five-turn and explicit-remember triggers remain enabled. All triggers deduplicate
 completed, queued and running work per memory scope; enabling project memory does
-not repeat already processed global turns. The durable scan checkpoint catches up
-once on startup and avoids rescanning the same window after restart. Half-hour scans
-update libraries without releasing session pins and do not wait for model completion.
-Sessions deferred because authentication is unavailable are persisted separately from
-the scan window. Once authentication is restored, the next scheduler check retries
-only those sessions, including after another restart within the same window. Busy,
-read-only and disabled sessions still follow the normal scan admission rules.
+not repeat already processed global turns. Restart and restored authentication use
+the same persisted activity clock and job receipts, so eligible work catches up
+without resetting the 30-minute wait or duplicating processed turns. Idle updates
+preserve session pins and do not wait for model completion. Failed attempts are not
+resubmitted by idle polling until at least 30 minutes after their recorded finish.
+The retired fixed-window checkpoints are no longer read or written.
 
 Each extraction receives the same session's completed conversation history through
 the trigger, with `new_message_ids` identifying the unprocessed messages for that
 batch. The prompt uses earlier messages as context and extracts new information
 from the marked messages. Processing progress records only the batch's new turns.
+
+When global memory is enabled, every batch also checks Personal Background with a
+separate maintenance prompt, even without new background entries. Existing background
+queries the current batch's other extracted dimensions using lexical BM25. Matched raw
+evidence can revise existing background, but cannot independently create background
+entries or import project details. Only evidence cited by the maintenance result and its
+full source messages are retained in the global library for independent provenance;
+project maintenance still follows its own switch. In both libraries, unchanged consolidated
+results complete the batch without increasing the library revision. Overview reuse continues
+to follow the existing generation-input comparison. Global and project overviews
+remain separate. After extraction, the enabled global and project maintenance/overview
+chains run concurrently under their existing per-library writer locks. All child work
+settles before the batch returns; successful scopes are reused on retry. Database
+transactions and file publication retain their existing serialization. The other
+dimensions retain their existing maintenance behavior.
 
 At local 02:00, Serve flushes completed conversations below the five-turn threshold,
 consolidates each enabled library through the session's selected model and existing
@@ -243,9 +260,9 @@ Request sampling starts only if DEBUG or WARNING is enabled when the request is 
 | --- | --- |
 | `scholarseed` / `scholarseed-desktop` | Launch the Electron desktop product |
 | `scholarseed-serve` | Launch the backend, bound to the local loopback address by default |
-| `scholarseed-bridge` | Controlled compatibility CLI for a host-provided authenticated scope; ordinary Agents use the `scholarseed_bridge` model tool |
+| `scholarseed-bridge` | Stateless CLI for product operations in the current host-authorized turn |
 
-The wheel retains this CLI. Desktop bundles place its relocatable launcher in `backend/compat/`, outside the Agent PATH; other launchers remain in `backend/bin/`. Compatibility callers must have a valid host-provided scope. The CLI does not provide model callback identity and cannot replace operations that require it. Do not copy credentials.
+Desktop places its relocatable launcher in `backend/bin/` on the Agent PATH. Each admitted turn receives only a private context-file locator through its Thread execution environment. The CLI reads that immutable file for each invocation, sends one request, and exits. It does not read tokens from environment variables or accept credentials as command arguments. Serve binds authorization to the live session, turn, attachment and permissions; completion or cancellation revokes the grant. The dedicated native `update_plan` and `publish_artifacts` tools remain available.
 
 Desktop always starts with `auth-mode=off` and `ownership-axis=machine`; standalone Serve supports an explicitly configured authentication mode. Model connection credentials are independent of the local HTTP access mode.
 
@@ -293,7 +310,7 @@ Downloads retain the anonymous Cookie issued by the service; after same-origin r
 Installation reuses the user skill installer and rejects cross-platform path traversal, symlinks, and overwriting an existing name. It stores the marketplace URL, slug, and version in `.origin.json` at the user skill root, then refreshes discovery through the existing native inventory configuration chain.
 Installation channel and the package's upstream source are independent. The upload, marketplace-install, creation, and GitHub-import entry points record `installationSources` in product skill state; listings return `installationSource`. An old `.origin.json` inside an uploaded ZIP does not change the channel of that upload. If no trusted history exists, return `unknown`; do not infer that an item was uploaded because its source record is missing. Deleting a user skill also removes its channel record. System-provided cards always display “官方” (“Official”).
 Installed items belong under “我添加的” (“Added by me”), are not mixed with bundled skills, and do not bypass later dependency or third-party authorization requirements. “我添加的” reads metadata from mapped SkillHub sources in the UI language and reuses their `displayName` as the title, keeping it consistent with the marketplace. If the remote title is missing or unavailable, retain the local name; do not change the skill identity or installation record.
-The built-in `find-skill` is based on the deployed `skillhub-registry`, retains upstream sources, and uses the `scholarseed_bridge` model tool's `skill/search`, `detail`, `list`, and `document` operations to read marketplace and local skills. `install`, `enable`, `disable`, `update`, and `delete` reuse the same capabilities management service. No external CLI installation is required, and the model cannot choose a registry or installation directory or publish remotely.
+The built-in `find-skill` is based on the deployed `skillhub-registry`, retains upstream sources, and uses the `scholarseed-bridge skill` CLI's `search`, `detail`, `list`, and `document` operations to read marketplace and local skills. `install`, `enable`, `disable`, `update`, and `delete` reuse the same capabilities management service. The CLI is bundled, and the model cannot choose a registry or installation directory or publish remotely.
 Write operations must pass through a real confirmation card in the current turn and recheck permissions and context before execution. Retrying the same `client_op_id` in the same turn reuses the completed receipt; a different target or parameters require a new ID. Installation uses a fixed version. Updates check the original source and expected previous version. The constraints that preinstalled skills cannot be deleted and required skills cannot be disabled remain unchanged.
 After writing, verify local state through `skill/list`; do not conflate installed, enabled, currently available, and loaded in the current turn. An item is shown as installed only when both source URL and slug match. Serve provides `registryAliases` for the supported default registry addresses, ignoring trailing slashes to prevent duplicate installations after an address change. Other environment-overridden addresses and different subpaths on the same origin remain distinct; do not merge by hostname or skill name. Existing source records are not rewritten; new installation records store the normalized full base URL. Source equivalence does not expand download-origin or allowlist trust.
 

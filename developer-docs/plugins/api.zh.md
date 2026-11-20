@@ -33,7 +33,7 @@ scholarseed-bridge --help
 scholarseed-bridge component request --help
 ```
 
-AI 还可以通过模型工具 `scholarseed_bridge` 调用后端，参数格式为 `{capability, operation, request}`。本页的 JSON 示例使用这个格式；CLI 的 `--json` 只接收其中的 `request`。
+本页用 `{capability, operation, request}` 表示操作。调用 CLI 时，将 `capability` 和 `operation` 作为位置参数，内部 `request` 对象通过 `--json` 传入。
 
 ## 查询实际契约
 

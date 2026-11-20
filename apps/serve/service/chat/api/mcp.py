@@ -20,7 +20,7 @@ from scholarseed_runtime.contract.resource import (
     RESOURCE_HOST_CONFIGURATION_UNCERTAIN,
     RESOURCE_HOST_CONTEXT_REQUIRED,
 )
-from service.chat.api.bridge import bridge_caller, session_bridge_admission
+from service.chat.api.bridge import bridge_caller, callback_headers, session_bridge_admission
 from service.chat.service.sessions import PRODUCT_PERMISSION_MODES, SessionService
 from service.identity.utils import request_user_id, require_host_process
 from service.platform.activity import Activities
@@ -186,12 +186,12 @@ def register_mcp_bridge(
         attachment_generation = live.attachment_generation
         activity = live.turn_activity
         token = live.bridge_token
-        callback = request.headers.get(BRIDGE_CALLBACK_REQUEST_HEADER, "")
+        callback = callback_headers(request).get(BRIDGE_CALLBACK_REQUEST_HEADER, "")
         if (
             not callback
             or len(callback) > BRIDGE_CALLBACK_REQUEST_CHARS
             or not BRIDGE_CALLBACK_REQUEST_PATTERN.fullmatch(callback)
-            or request.headers.get(BRIDGE_CALLBACK_TURN_HEADER, "") != turn_id
+            or callback_headers(request).get(BRIDGE_CALLBACK_TURN_HEADER, "") != turn_id
         ):
             raise HTTPException(HTTP_403_FORBIDDEN, MCP_BRIDGE_ACCESS_DENIED)
 

@@ -1,9 +1,33 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readingCitations } from './provenance.ts'
+import { readingCitations, readingOverview } from './provenance.ts'
 
 const first = { page: 1, quote: 'Full evidence with its experimental condition.', fragment_id: 'a' }
 const second = { page: 2, quote: 'Continuation of the same evidence.', fragment_id: 'b' }
+test('table cells and diagram captions retain source positions without converting diagram code', () => {
+  const code = '```mermaid\nA[[S1]] --> B[Output]\n```'
+  const result = readingCitations(
+    {
+      text:
+        '| Setup | Result |\n| --- | --- |\n| A | 12[[S1]] |\n| B | 15[[S2]] |\n\n' +
+        code +
+        '\n\nProcess[[S2]].',
+      citations: [
+        { marker: 'S1', evidence: [first] },
+        { marker: 'S2', evidence: [second] },
+      ],
+    },
+    new Map()
+  )
+  assert.ok(result.text.includes('| A | 12 [1](scholarseed-cite:reading-1) |'))
+  assert.ok(result.text.includes('| B | 15 [2](scholarseed-cite:reading-2) |'))
+  assert.ok(result.text.includes(code))
+  assert.ok(result.text.includes('Process [2](scholarseed-cite:reading-2).'))
+  assert.deepEqual(
+    result.citations.map((citation) => citation.source),
+    [first, second]
+  )
+})
 test('selected source markers render only selected evidence and remain hidden in text-only views', () => {
   const item = {
     text: 'Selected finding.[[S7]]',
@@ -153,4 +177,13 @@ test('saved post-punctuation groups and live canonical groups have identical lin
     readingCitations({ text: '结果。\n[[S1]] [[S2]]', citations }, new Map()),
     readingCitations({ text: '结果[[S1]][[S2]]。', citations }, new Map())
   )
+})
+
+test('overview hides complete and streaming source markers without changing prose or source data', () => {
+  for (const suffix of ['[[S9]][[S13]]', '[[F2]]', '[[', '[[S', '[[S13', '[[S13]']) {
+    assert.equal(readingOverview('Core finding' + suffix), 'Core finding')
+  }
+  assert.equal(readingOverview('A[[S1]]. B[[S2]].'), 'A. B.')
+  const text = 'Based on Figure 4 / #600; [2017], $x[0]$ and ordinary prose.'
+  assert.equal(readingOverview(text), text)
 })

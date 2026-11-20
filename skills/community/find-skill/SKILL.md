@@ -1,6 +1,6 @@
 ---
 name: find-skill
-version: "2026.10.28"
+version: "2026.11.19+cli.1"
 description: >-
   Search and inspect skills in the configured SkillHub/ClawHub marketplace, install
   a selected version, and list, read, enable, disable, update or delete local skills
@@ -35,8 +35,8 @@ The upstream deployment address is a source link, not a second registry to query
 
 ## Use the product bridge
 
-Use the `scholarseed_bridge` model tool with `capability`, `operation` and `request`.
-Do not execute `scholarseed-bridge` in the terminal, inspect credentials, install
+Use the `scholarseed-bridge` CLI with `capability`, `operation` and `request`.
+Do not inspect credentials, install
 `clawhub`/`skillhub` CLI, download/extract packages yourself, or modify Skill roots.
 The CLI examples in the upstream guide are replaced by the operations below.
 
