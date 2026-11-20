@@ -95,7 +95,7 @@ export function HomeOverview(): React.JSX.Element {
             <Button
               variant="ghost"
               size="sm"
-              className="mr-auto"
+              className="mr-auto !font-[var(--vds-fw-medium)]"
               data-testid="home-project-selector"
             >
               {t('projects')}

@@ -44,6 +44,7 @@ from service.platform.activity import (
     MaintenanceActive,
     MaintenanceStale,
 )
+from service.platform.grants import BridgeGrant
 
 SESSION_OPEN_UNKNOWN = "runtime_session_open_unknown"
 SESSION_ACTIVATION_CLOSED = "runtime_session_activation_closed"
@@ -104,6 +105,7 @@ class ActivationPlan:
     replaces: RuntimeBinding | None = None
     replacement_proof: EmptyThreadReplacementProof | ThreadReplacementProof | None = None
     replacement_manual: bool = False
+    cli_context: BridgeGrant | None = None
 
 
 class SessionActivation:
@@ -202,6 +204,13 @@ class SessionActivation:
             self._pending[live.id] = task
             expires = deadline
             try:
+                # Serialize the grant with the attachment it configures. A resume
+                # that won this lock must finish before the turn can refresh it.
+                if purpose is ResourcePurpose.TURN and request_id:
+                    if live.cli_context is None or live.cli_context.key != request_id:
+                        if live.runtime_session is not None:
+                            await self.wait_until_suspended(live, deadline=expires)
+                        live.prepare_cli_context(request_id)
                 if (
                     purpose is ResourcePurpose.TURN
                     and live.runtime_session is not None
@@ -213,6 +222,8 @@ class SessionActivation:
                         if expires is None:
                             expires = _wait_deadline(policy)
                         await self.wait_until_suspended(live, deadline=expires)
+                        if request_id:
+                            live.prepare_cli_context(request_id)
                 while True:
                     async with AsyncExitStack() as lifecycle_scope:
                         with timing.measure(ActivationStage.LIFECYCLE_LOCK_WAIT):
@@ -291,6 +302,7 @@ class SessionActivation:
             finally:
                 live.waiting_resources = False
                 if live.runtime_session is None:
+                    live.close_cli_context()
                     self._discard(live)
                 if self._pending.get(live.id) is task:
                     self._pending.pop(live.id, None)

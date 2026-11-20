@@ -41,7 +41,7 @@ The binding key `resultSummary` is a literal placeholder in the layout. The valu
 
 Name new previews `example.json` and reference them via `preview`. Example: `{"data":{"summary":"Review period changed from 7 to 12 days (§2.1)."},"responses":{}}`. Try a second case with meaningfully different data, such as a long label, a valid empty result or a change in ordering. For charts, specify the expected units, series and order before previewing.
 
-The request example contains the inner request object. Call `scholarseed_bridge` → `component/display` with `{request_id, slot, title, data}`. Use the installed private slot, a fresh ID for a new result, and business JSON that matches the input schema. `conversation.ui` is the separate slot for complete OpenUI documents.
+The request example contains the inner request object. Call `scholarseed-bridge component display --json '<request JSON>'` with `{request_id, slot, title, data}`. Use the installed private slot, a fresh ID for a new result, and business JSON that matches the input schema. `conversation.ui` is the separate slot for complete OpenUI documents.
 
 Follow the [testing guide](testing.md) using independent expected values and the exact ZIP. If a check fails, fix the first failing boundary:
 

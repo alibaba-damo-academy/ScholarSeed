@@ -214,8 +214,10 @@ class ScheduleStore:
         offline_before: float | None = None,
     ) -> dict:
         schedule = Schedule.model_validate_json(row["body"])
-        missed = offline_before is not None or (
-            not manual and now - row["next_at"] > MISFIRE_SECONDS
+        missed = (
+            offline_before - row["next_at"] >= MISFIRE_SECONDS
+            if offline_before is not None
+            else not manual and now - row["next_at"] > MISFIRE_SECONDS
         )
         status = RunState.MISSED if missed else RunState.RUNNING
         run_id = str(uuid4())
@@ -282,9 +284,9 @@ class ScheduleStore:
                 (status, error, time.time(), run_id),
             )
 
-    def recover(self, project_id: str, *, before: float | None = None) -> None:
+    def recover(self, project_id: str, *, before: float | None = None) -> list[dict]:
         if not self.exists(project_id):
-            return
+            return []
         now = time.time()
         cutoff = now if before is None else before
         with transaction(self.database(project_id), immediate=True) as connection:
@@ -295,7 +297,10 @@ class ScheduleStore:
             rows = connection.execute(
                 f"SELECT * FROM {TASK_TABLE} WHERE enabled=1 AND next_at<?", (cutoff,)
             ).fetchall()
-            for row in rows:
+            runs = [
                 self._record(
                     connection, row, project_id, manual=False, now=now, offline_before=cutoff
                 )
+                for row in rows
+            ]
+        return runs

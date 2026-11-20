@@ -21,9 +21,20 @@ export async function openAccountMenu(page: Page): Promise<Page> {
   return surface
 }
 
-export async function openAccountSettings(page: Page): Promise<void> {
-  if (await page.getByTestId('account-settings-shell').isVisible()) return
+export async function openAccountSettings(page: Page): Promise<Page> {
+  if (await page.getByTestId('account-settings-shell').isVisible()) return page
   const menu = await openAccountMenu(page)
   await menu.getByTestId('account-menu-settings').click()
-  await expect(page.getByRole('dialog', { name: /设置|Settings/, exact: true })).toBeVisible()
+  let surface: Page | undefined
+  await expect.poll(async () => {
+    for (const candidate of page.context().pages()) {
+      if (await candidate.getByTestId('account-settings-shell').isVisible().catch(() => false)) {
+        surface = candidate
+        return true
+      }
+    }
+    return false
+  }, { message: 'settings must appear on the inline or native surface' }).toBe(true)
+  if (!surface) throw new Error('account settings surface unavailable')
+  return surface
 }

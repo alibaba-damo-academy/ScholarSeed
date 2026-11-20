@@ -1,6 +1,14 @@
 import type { PdfAiContent, ReadingEvidence } from '../../contracts/literature.ts'
+import { mapReadingProse } from './prose.ts'
 
 const markerGroup = /\[\[[FS]\d+\]\](?:\s*\[\[[FS]\d+\]\])*/g
+
+/** Overview is plain prose; also hide a source marker while it is still streaming. */
+export function readingOverview(text: string): string {
+  return mapReadingProse(text, (prose) =>
+    prose.replace(/\[\[[FS]\d+\]\]/g, '').replace(/\[\[(?:[FS]\d*\]?)?$/, '')
+  )
+}
 
 export function readingCitations(
   item: PdfAiContent,
@@ -8,7 +16,10 @@ export function readingCitations(
   showSources = true
 ) {
   if (!showSources)
-    return { text: item.text.replace(/\[\[[FS]\d+\]\]/g, '').trimEnd(), citations: [] }
+    return {
+      text: mapReadingProse(item.text, (text) => text.replace(/\[\[[FS]\d+\]\]/g, '')).trimEnd(),
+      citations: [],
+    }
   const unique = (sources: ReadingEvidence[]) =>
     sources.filter(
       (source, index) =>
@@ -56,17 +67,18 @@ export function readingCitations(
   let text = item.text.trimEnd()
   if (item.citations) {
     // Compatibility for saved results: move the entire group, never its evidence.
-    text = text.replace(
-      /([。！？.!?；;][”’」』]?)\s*(\[\[[FS]\d+\]\](?:\s*\[\[[FS]\d+\]\])*)/g,
-      '$2$1'
+    text = mapReadingProse(text, (prose) =>
+      prose.replace(/([。！？.!?；;][”’」』]?)\s*(\[\[[FS]\d+\]\](?:\s*\[\[[FS]\d+\]\])*)/g, '$2$1')
     )
-    text = text.replace(markerGroup, (markers) => {
-      const selected = [...markers.matchAll(/\[\[([FS]\d+)\]\]/g)].flatMap(([, marker]) =>
-        groups.filter((group) => group.marker === marker)
-      )
-      const rendered = links(selected)
-      return rendered ? ` ${rendered}` : ''
-    })
+    text = mapReadingProse(text, (prose) =>
+      prose.replace(markerGroup, (markers) => {
+        const selected = [...markers.matchAll(/\[\[([FS]\d+)\]\]/g)].flatMap(([, marker]) =>
+          groups.filter((group) => group.marker === marker)
+        )
+        const rendered = links(selected)
+        return rendered ? ` ${rendered}` : ''
+      })
+    )
   } else {
     const rendered = links(groups)
     if (rendered) text = text.replace(/([。！？.!?；;][”’」』]?)?$/, ` ${rendered}$1`)

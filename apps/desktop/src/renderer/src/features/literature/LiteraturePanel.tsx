@@ -1261,7 +1261,7 @@ export function LiteraturePanel(): React.JSX.Element {
                       <IconButton
                         label={t('panel.newTag')}
                         size="xs"
-                        variant="outline"
+                        variant="tertiary"
                         icon={
                           <IconFont
                             type="icon-line-operation-add"
@@ -1275,9 +1275,6 @@ export function LiteraturePanel(): React.JSX.Element {
                         }}
                       />
                     )}
-                    <span className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-tertiary)]">
-                      {t('panel.noTags')}
-                    </span>
                   </div>
                 ) : (
                   <>
@@ -1285,7 +1282,7 @@ export function LiteraturePanel(): React.JSX.Element {
                       <IconButton
                         label={t('panel.newTag')}
                         size="xs"
-                        variant="outline"
+                        variant="tertiary"
                         icon={
                           <IconFont
                             type="icon-line-operation-add"

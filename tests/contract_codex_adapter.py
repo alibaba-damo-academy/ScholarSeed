@@ -3934,6 +3934,22 @@ def test_permission_reconfiguration() -> None:
             "rejected reconfiguration preserves active denials",
             session._permission.deny_read_roots == (),
         )
+        scoped_read_change = await session.reconfigure(
+            RuntimeConfigurationIntent(
+                revision="permission:ask:read-scope",
+                permission=PermissionIntent(
+                    mode=RuntimePermissionMode.ASK,
+                    deny_read_roots=(ROOT / "private",),
+                    read_only_roots=(ROOT / "private" / "own",),
+                ),
+                required=True,
+            )
+        )
+        check(
+            "adapter cannot hot-widen a private readable scope",
+            scoped_read_change.state is CommandState.RESTART_REQUIRED
+            and session._permission.read_only_roots == (),
+        )
         auto_review = await session.reconfigure(
             RuntimeConfigurationIntent(
                 revision="permission:safe_auto",
@@ -4200,6 +4216,42 @@ def test_text_sample_cancellation_waits_for_original_request() -> None:
         else:
             raise AssertionError("sample cancellation must remain cancellation")
         assert not host._rpc_requests._pending
+
+    asyncio.run(scenario())
+
+
+def test_capabilities_survive_native_detach() -> None:
+    async def scenario() -> None:
+        for runtime_version, sampling_supported in (
+            ("codex-cli 0.159.0", False),
+            ("codex-cli 0.165.0", True),
+        ):
+            with (
+                patch("scholarseed_codex.pool.prepare_codex_runtime_home", return_value=ROOT),
+                patch("scholarseed_codex.session.managed_codex_launch", return_value=({}, ())),
+            ):
+                session = CodexRuntimeSession(
+                    OpenSessionRequest(
+                        product_session_id="capability-lifecycle",
+                        cwd=ROOT,
+                        model=GENERATION_TEST_MODEL,
+                    )
+                )
+            detached_native = session._native
+            before_open = session.capabilities
+            session._model_prepared = True
+            session._native = SimpleNamespace(
+                request=detached_native.request,
+                open=AsyncMock(),
+                session_id="native",
+                host=SimpleNamespace(readiness=SimpleNamespace(version=runtime_version)),
+            )
+            await session.open()
+            published = session.binding.capabilities
+            assert published == session.capabilities
+            session._native = detached_native
+            assert session.capabilities == published
+            assert (before_open != published) is sampling_supported
 
     asyncio.run(scenario())
 
@@ -7437,6 +7489,7 @@ def main() -> int:
     test_inventory_projection()
     test_mcp_control_projection()
     test_text_sample_control_projection()
+    test_capabilities_survive_native_detach()
     test_text_sample_cancellation_waits_for_original_request()
     test_content_completion_and_sequence()
     test_nullable_phase_message_streaming()

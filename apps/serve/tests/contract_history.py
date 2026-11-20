@@ -53,6 +53,7 @@ from service.platform.context import (
     ProjectContextPolicy,
     SearchScope,
 )
+from service.platform.grants import BridgeGrant
 from service.platform.local import (
     PRIVATE_DIRECTORY_MODE,
     PRIVATE_SOCKET_MODE,
@@ -81,10 +82,20 @@ CLI_TIMEOUT = 10
 UNIX_LISTENER_SUPPORTED = os.name != WINDOWS_PLATFORM and UNIX_SOCKET_FAMILY is not None
 
 
+def fixture_context(live, root: Path, base_url: str, endpoint: Path | None = None) -> BridgeGrant:
+    live.publication_turn_id = live.ledger.active_turn_id
+    live.bridge_activity = getattr(live, "bridge_activity", None) or live.turn_activity
+    grant = BridgeGrant.create("fixture", live.id, base_url, endpoint, root=root)
+    live.cli_context = grant
+    grant.activate(live)
+    return grant
+
+
 class HistoryContract(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory(prefix="scholarseed-history-contract-")
-        self.catalog = SessionCatalogStore(Path(self.temp.name) / "sessions.sqlite3")
+        self.root = Path(self.temp.name).resolve()
+        self.catalog = SessionCatalogStore(self.root / "sessions.sqlite3")
         self.events = ProductEventStore(self.catalog.database)
         for session in (SOURCE, CALLER, OUTSIDE, FOREIGN):
             self.catalog.register(
@@ -147,7 +158,7 @@ class HistoryContract(unittest.TestCase):
         )
 
     def test_context_is_reference_not_truncated_transcript(self) -> None:
-        self.assertIn("scholarseed_bridge", self.context.model_context)
+        self.assertIn("scholarseed-bridge", self.context.model_context)
         self.assertNotIn("统一 CLI", self.context.model_context)
 
     def test_search_excerpts_keep_original_offsets_and_mark_omissions(self) -> None:
@@ -328,12 +339,9 @@ class HistoryContract(unittest.TestCase):
                 while not server.started and time.monotonic() < deadline:
                     time.sleep(SERVER_POLL_SECONDS)
                 self.assertTrue(server.started)
-                environment = {
-                    **os.environ,
-                    INTERNAL_BASE_URL_ENV: base_url,
-                    BRIDGE_SESSION_ENV: CALLER,
-                    BRIDGE_TOKEN_ENV: CAPABILITY,
-                }
+                grant = fixture_context(live, self.root, base_url)
+                self.addCleanup(grant.close)
+                environment = {**os.environ, **grant.environment}
                 command = [sys.executable, "-m", "service.cli.bridge", "history"]
                 search = subprocess.run(
                     [*command, "search", "--json", '{"query":"卡片方案"}'],
@@ -399,7 +407,7 @@ class HistoryContract(unittest.TestCase):
             self.assertEqual(status, 1)
             self.assertIn("bridge_context_unavailable", json.loads(output.getvalue())["error"])
 
-    def test_missing_cli_context_directs_agent_to_model_tool_without_http(self) -> None:
+    def test_missing_cli_context_stops_without_credential_recovery_or_http(self) -> None:
         output = io.StringIO()
         with patch.dict(os.environ, {}, clear=True), patch("httpx.Client") as client:
             with redirect_stdout(output):
@@ -409,12 +417,11 @@ class HistoryContract(unittest.TestCase):
         result = json.loads(output.getvalue())
         self.assertEqual(status, 1)
         self.assertFalse(result["ok"])
-        self.assertTrue(result["error"].startswith("bridge_context_unavailable:"))
+        self.assertEqual(result["error"], "bridge_context_unavailable")
         self.assertNotIn("run inside a ScholarSeed Agent session", result["error"])
-        self.assertIn("scholarseed_bridge", result["next_action"])
-        self.assertIn("capability", result["next_action"])
-        self.assertIn("operation", result["next_action"])
-        self.assertIn("request", result["next_action"])
+        self.assertIn("Stop:", result["next_action"])
+        self.assertIn("Do not copy credentials", result["next_action"])
+        self.assertNotIn("scholarseed_bridge", result["next_action"])
         client.assert_not_called()
 
     def test_artifact_help_explains_terminal_context_boundary(self) -> None:
@@ -422,8 +429,8 @@ class HistoryContract(unittest.TestCase):
         with redirect_stdout(output), self.assertRaises(SystemExit) as result:
             main(["artifact", "publish", "--help"])
         self.assertEqual(result.exception.code, 0)
-        self.assertIn("scholarseed_bridge", output.getvalue())
-        self.assertIn("终端", output.getvalue())
+        self.assertIn("scholarseed-bridge artifact publish", output.getvalue())
+        self.assertIn("never credentials", output.getvalue())
 
     def test_unrelated_cli_value_error_does_not_offer_context_recovery(self) -> None:
         output = io.StringIO()
@@ -449,6 +456,16 @@ class HistoryContract(unittest.TestCase):
         self.assertNotIn(BRIDGE_SOCKET_ENV, environment)
         self.assertNotIn(INTERNAL_BASE_URL_ENV, environment)
         self.assertEqual(live.process_environment, {"SKILL_KEY": "fixture"})
+
+    def test_unstructured_cli_failures_do_not_expose_details_or_offer_credential_recovery(self):
+        for error in (OSError("private/path credential"), ValueError("bridge_private data")):
+            output = io.StringIO()
+            with patch("service.cli.bridge.execute", side_effect=error), redirect_stdout(output):
+                status = main(["history", "list", "--json", "{}"])
+            self.assertEqual(status, 1)
+            self.assertEqual(
+                json.loads(output.getvalue()), {"ok": False, "error": "bridge_request_failed"}
+            )
 
     def test_http_environment_drops_inherited_socket(self) -> None:
         base = {BRIDGE_SOCKET_ENV: "stale.sock", BRIDGE_TOKEN_ENV: CAPABILITY}
@@ -519,13 +536,9 @@ class HistoryContract(unittest.TestCase):
                             ).status_code,
                             403,
                         )
-                    environment = {
-                        **os.environ,
-                        BRIDGE_SOCKET_ENV: str(endpoint),
-                        BRIDGE_SESSION_ENV: CALLER,
-                        BRIDGE_TOKEN_ENV: CAPABILITY,
-                        INTERNAL_BASE_URL_ENV: "http://127.0.0.1:1",
-                    }
+                    grant = fixture_context(live, Path(directory), "http://127.0.0.1:1", endpoint)
+                    self.addCleanup(grant.close)
+                    environment = {**os.environ, **grant.environment}
                     for operation, payload in (
                         ("list", {}),
                         ("search", {"query": "卡片方案"}),
@@ -637,12 +650,9 @@ class ArtifactPublishContract(unittest.TestCase):
         async def check():
             with tempfile.TemporaryDirectory(prefix="bridge-artifact-", dir="/tmp") as directory:
                 async with local_listener(router, Path(directory)) as endpoint:
-                    environment = {
-                        **os.environ,
-                        BRIDGE_SOCKET_ENV: str(endpoint),
-                        BRIDGE_SESSION_ENV: CALLER,
-                        BRIDGE_TOKEN_ENV: CAPABILITY,
-                    }
+                    grant = fixture_context(live, Path(directory), "http://localhost", endpoint)
+                    self.addCleanup(grant.close)
+                    environment = {**os.environ, **grant.environment}
                     result = await asyncio.to_thread(
                         subprocess.run,
                         [

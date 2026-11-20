@@ -138,6 +138,24 @@ class EventService:
 
         return self._events.portable_history(session_id)
 
+    def last_conversation_activity_at(self, session_id: str) -> float | None:
+        """Conversation activity survives restart; UI edits never reset its idle clock.
+
+        Include submitted messages before vendor binding, terminal turns (including
+        failures/interruption), and user confirmation responses. An executing turn or
+        pending confirmation is separately excluded by the session's busy state.
+        """
+        times = [
+            event.created_at
+            for kind in (
+                PRODUCT_EVENT_USER_MESSAGE,
+                PRODUCT_EVENT_HIL_RESOLVED,
+                *TURN_OUTCOME_BY_EVENT_KIND,
+            )
+            if (event := self._events.latest_kind(session_id, kind)) is not None
+        ]
+        return max(times, default=None)
+
     def _records(self, session_id: str, after_seq: int = 0) -> Iterator[ProductEventRecord]:
         while True:
             page = self._events.replay(session_id, after_seq=after_seq, limit=MAXIMUM_REPLAY_LIMIT)

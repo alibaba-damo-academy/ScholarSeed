@@ -387,7 +387,7 @@ version: &quot;0.1.0&quot;
 }
 </code></pre>
 <h2 id="create--请求卡片">请求卡片</h2>
-<p>安装并启用后，AI 使用以下 <code>scholarseed_bridge</code> 工具参数请求卡片：</p>
+<p>安装并启用后，AI 运行 <code>scholarseed-bridge component request</code> 请求卡片，通过 <code>--json</code> 传入下方的 <code>request</code> 对象。</p>
 <pre><code class="language-json">{
   &quot;capability&quot;: &quot;component&quot;,
   &quot;operation&quot;: &quot;request&quot;,
@@ -713,7 +713,7 @@ scholarseed-bridge component preflight --json '{&quot;slots&quot;:[&quot;reading
 <pre><code class="language-sh">scholarseed-bridge --help
 scholarseed-bridge component request --help
 </code></pre>
-<p>AI 还可以通过模型工具 <code>scholarseed_bridge</code> 调用后端，参数格式为 <code>{capability, operation, request}</code>。本页的 JSON 示例使用这个格式；CLI 的 <code>--json</code> 只接收其中的 <code>request</code>。</p>
+<p>本页用 <code>{capability, operation, request}</code> 表示操作。调用 CLI 时，将 <code>capability</code> 和 <code>operation</code> 作为位置参数，内部 <code>request</code> 对象通过 <code>--json</code> 传入。</p>
 <h2 id="api--查询实际契约">查询实际契约</h2>
 <p>在已安装对应版本后端的 Python 环境运行：</p>
 <pre><code class="language-sh">python -m service.cli.plugins describe

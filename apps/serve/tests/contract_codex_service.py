@@ -176,7 +176,7 @@ from service.chat.runtime.projection import (
     readiness_payload,
 )
 from service.chat.runtime.secrets import _launch_secret_contract
-from service.chat.runtime.tools import SERVICE_BRIDGE_TOOL, SESSION_SERVICE_TOOLS
+from service.chat.runtime.tools import SESSION_SERVICE_TOOLS
 from service.chat.service.artifacts import ArtifactService
 from service.chat.service.completions import CHAT_COMPLETIONS_SUFFIX, CompletionBridge
 from service.chat.service.events import EventService
@@ -3091,7 +3091,7 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         legacy = replace(
             previous,
             opaque_session_ref="legacy-service-tools-thread",
-            profile=service_tool_profile((SERVICE_BRIDGE_TOOL,)),
+            profile="legacy-generic-bridge-tool-profile",
         )
         self.catalog.replace_runtime_binding(previous, legacy)
         self.live.runtime_binding = legacy
@@ -3123,7 +3123,7 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(current.profile, service_tool_profile(SESSION_SERVICE_TOOLS))
         self.assertEqual(self.live.runtime_binding, current)
 
-    async def test_memory_context_uses_shared_tools_when_replacing_a_runtime_profile(self) -> None:
+    async def test_memory_context_uses_cli_profile_when_replacing_a_runtime_profile(self) -> None:
         await self._legacy_service_tool_binding()
         runtime, provider = self.runtime_service()
         overview = "Remembered research context for this conversation."
@@ -3133,7 +3133,7 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.assertIn(overview, request.developer_instructions)
         self.assertEqual(request.service_tools, SESSION_SERVICE_TOOLS)
         names = {tool.name for tool in request.service_tools}
-        self.assertIn("scholarseed_bridge", names)
+        self.assertNotIn("scholarseed_bridge", names)
         self.assertFalse(names & {"remember_memory", "search_memory", "read_memory", "read_source"})
         self.assertFalse(runtime.memory_changed(self.live))
 
@@ -3444,8 +3444,12 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(SessionActivationError) as caught:
             await service.prepare_turn(self.live, request_id="revoked-mid-turn")
         self.assertEqual(caught.exception.safe_error, RESOURCE_WAIT_BLOCKED)
-        # Caught at the pre-commit gate without a rebuild: the attachment is unchanged.
-        self.assertIs(self.live.runtime_session, previous)
+        # CLI context refresh may reattach, but never submits a turn to revoked authority.
+        self.assertEqual(
+            self.live.runtime_session.binding.opaque_session_ref,
+            previous.binding.opaque_session_ref,
+        )
+        self.assertIsNone(self.live.cli_context.owner)
 
     async def test_closing_session_keeps_attachment_bridge_protection(self) -> None:
         self.live.held_model_bridge_id = "held-binding-id"
@@ -3497,7 +3501,7 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(observed, ["held-binding-id"])
         self.assertEqual(live.held_model_bridge_id, "")
 
-    async def test_warm_session_with_live_bridge_binding_does_not_rebuild(self) -> None:
+    async def test_warm_session_refreshes_cli_context_without_replacing_native_thread(self) -> None:
         runtime, provider = self.runtime_service()
         service = self.session_service(runtime)
         runtime._models.held_binding_state = lambda session_id: {
@@ -3507,16 +3511,84 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         }
         previous = self.live.runtime_session
         await service.prepare_turn(self.live, request_id="steady-client-turn")
-        self.assertIs(self.live.runtime_session, previous)
-        self.assertEqual(provider.requests, [])
+        self.assertEqual(
+            self.live.runtime_session.binding.opaque_session_ref,
+            previous.binding.opaque_session_ref,
+        )
+        self.assertEqual(len(provider.resumed), 1)
+        self.assertEqual(self.live.cli_context.key, "steady-client-turn")
+        self.assertEqual(len(provider.requests), 1)
+        self.assertIsInstance(
+            provider.requests[0].session_request, runtime_module.ResumeSessionRequest
+        )
 
-    async def test_direct_connection_warm_session_never_rebuilds(self) -> None:
+    async def test_concurrent_resume_cannot_publish_an_attachment_without_turn_context(
+        self,
+    ) -> None:
+        runtime, provider = self.runtime_service()
+        self.assertTrue(await self.live.suspend_runtime())
+        entered, release = asyncio.Event(), asyncio.Event()
+        original = provider.resume
+
+        async def delayed_resume(request):
+            entered.set()
+            await release.wait()
+            return await original(request)
+
+        provider.resume = delayed_resume
+        opening = asyncio.create_task(runtime.ensure_active(self.live))
+        await asyncio.wait_for(entered.wait(), 2)
+        turning = asyncio.create_task(
+            runtime.ensure_active(self.live, purpose=ResourcePurpose.TURN, request_id="racing-turn")
+        )
+        await asyncio.sleep(0)
+        self.assertIsNone(self.live.cli_context)
+        release.set()
+        await asyncio.wait_for(asyncio.gather(opening, turning), 3)
+        self.assertEqual(len(provider.resumed), 2)
+        self.assertEqual(
+            provider.resumed[-1].execution_environment["SCHOLARSEED_BRIDGE_CONTEXT"],
+            str(self.live.cli_context.path),
+        )
+        self.assertEqual(
+            provider.resumed[0].binding.opaque_session_ref,
+            provider.resumed[-1].binding.opaque_session_ref,
+        )
+
+    async def test_revoked_context_cannot_attach_after_resource_wait(self) -> None:
+        runtime, provider = self.runtime_service()
+        original = provider.reserve
+
+        async def revoke(request):
+            receipt = await original(request)
+            self.live.close_cli_context()
+            return receipt
+
+        provider.reserve = revoke
+        with self.assertRaises(SessionActivationError):
+            await runtime.ensure_active(
+                self.live, purpose=ResourcePurpose.TURN, request_id="revoked-context"
+            )
+        self.assertEqual(provider.resumed, [])
+        self.assertIsNone(self.live.cli_context)
+
+    async def test_direct_connection_refreshes_cli_context_without_replacing_native_thread(
+        self,
+    ) -> None:
         runtime, provider = self.runtime_service()
         service = self.session_service(runtime)
         previous = self.live.runtime_session
         await service.prepare_turn(self.live, request_id="direct-client-turn")
-        self.assertIs(self.live.runtime_session, previous)
-        self.assertEqual(provider.requests, [])
+        self.assertEqual(
+            self.live.runtime_session.binding.opaque_session_ref,
+            previous.binding.opaque_session_ref,
+        )
+        self.assertEqual(len(provider.resumed), 1)
+        self.assertEqual(self.live.cli_context.key, "direct-client-turn")
+        self.assertEqual(len(provider.requests), 1)
+        self.assertIsInstance(
+            provider.requests[0].session_request, runtime_module.ResumeSessionRequest
+        )
 
     async def test_session_purpose_with_dead_bridge_binding_preserves_dormant(self) -> None:
         runtime, provider = self.runtime_service()

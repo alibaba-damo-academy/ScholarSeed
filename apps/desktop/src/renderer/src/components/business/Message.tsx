@@ -111,7 +111,7 @@ export function UserMessageText({ text }: { text: string }): React.JSX.Element {
           size="xs"
           aria-expanded={expanded}
           aria-controls={id}
-          className="mt-[var(--vds-space-1)]"
+          className="mt-[var(--vds-space-1)] !border-0 !px-0 !text-[var(--vds-text-tertiary)]"
           onClick={() => setExpanded((current) => !current)}
         >
           {t(expanded ? 'message.collapse' : 'message.expand')}

@@ -15,9 +15,15 @@ class MemorySynchronization:
         pending_release = self.memory.versions.pending(session_id)
         self.generate(session_id, owner, automatic=not pending_release)
 
-    def generate(self, session_id: str, owner: str, *, automatic=False) -> dict | None:
+    def generate(
+        self, session_id: str, owner: str, *, automatic=False, idle_before: float | None = None
+    ) -> dict | None:
         if self.sessions.is_readonly(session_id):
             return None
+        if idle_before is not None:
+            last_activity = self.events.last_conversation_activity_at(session_id)
+            if last_activity is None or last_activity > idle_before:
+                return None
         switches = self.memory.switches(session_id)
         scopes = tuple(label for label in ("global", "project") if switches[f"{label}_enabled"])
         if not scopes:
@@ -29,7 +35,13 @@ class MemorySynchronization:
         completed = {str(row["turn_id"]) for row in activity if row.get("outcome") == "completed"}
         processed = {scope: set() for scope in scopes}
         for job in self.bindings.session_jobs(owner, namespace, session_id):
-            if job["state"] not in ("completed", "queued", "running"):
+            # Polling idle sessions must not turn a failed attempt into a 30-second
+            # retry loop. Other triggers retain their existing retry behavior.
+            recent_attempt = (
+                idle_before is not None
+                and (job.get("finished_at") or job.get("created_at") or 0) > idle_before
+            )
+            if job["state"] not in ("completed", "queued", "running") and not recent_attempt:
                 continue
             for scope in set(scopes).intersection(job["input"].get("maintenance_scopes", ())):
                 processed[scope].update(job["input"]["snapshot"].get("completed_turn_ids", ()))
@@ -41,6 +53,10 @@ class MemorySynchronization:
                 batches.setdefault(pending, []).append(scope)
         if not batches:
             return None
+        if idle_before is not None:
+            # Synchronize local edits only for eligible work, not on every idle poll.
+            for binding in self.memory._scopes(session_id).values():
+                self.memory.service.documents.synchronize(binding["owner"], binding["namespace"])
         history = self.sessions.history(session_id)
         history["turns"] = self.events.decorate_history(session_id, history["turns"])
         history["activity_events"] = self.events.activity_snapshot(session_id)

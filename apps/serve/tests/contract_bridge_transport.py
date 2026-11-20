@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import os
 import socket
@@ -11,7 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
-from contextlib import contextmanager
+from contextlib import chdir, contextmanager, redirect_stderr, redirect_stdout
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -21,8 +22,9 @@ import httpx
 from pydantic import ValidationError
 
 from service.capabilities.domain import SkillAdmission
-from service.chat.runtime.tools import execute_service_tool
+from service.chat.runtime.tools import execute_service_tool as execute_native_tool
 from service.cli.bridge import execute
+from service.cli.bridge import main as cli_main
 from service.platform import channel
 from service.platform.bridge import (
     BRIDGE_CALLBACK_REQUEST_HEADER,
@@ -30,7 +32,10 @@ from service.platform.bridge import (
     BRIDGE_REQUESTS,
 )
 from service.platform.channel import BridgeResponseError
+from service.platform.grants import BridgeGrant, read_context
 from service.platform.vocabulary import (
+    BRIDGE_CONTEXT_ENV,
+    BRIDGE_INVOCATION_HEADER,
     BRIDGE_SESSION_ENV,
     BRIDGE_SESSION_HEADER,
     BRIDGE_SOCKET_ENV,
@@ -38,6 +43,72 @@ from service.platform.vocabulary import (
     BRIDGE_TOKEN_HEADER,
     INTERNAL_BASE_URL_ENV,
 )
+
+
+@contextmanager
+def bridge_environment(values, *, clear=False, workdir=None):
+    """Host-issued private-file fixtures, never a product environment fallback."""
+    if not values.get(BRIDGE_TOKEN_ENV) or not values.get(BRIDGE_SESSION_ENV):
+        with patch.dict(os.environ, values, clear=clear):
+            yield
+        return
+    with tempfile.TemporaryDirectory() as temporary:
+        grant = BridgeGrant.create(
+            "transport",
+            values[BRIDGE_SESSION_ENV],
+            values.get(INTERNAL_BASE_URL_ENV, ""),
+            Path(values[BRIDGE_SOCKET_ENV]) if values.get(BRIDGE_SOCKET_ENV) else None,
+            root=Path(temporary),
+            workdir=workdir,
+        )
+        document = read_context(grant.path)
+        document["token"] = values[BRIDGE_TOKEN_ENV]  # Known, non-secret contract fixture.
+        grant.path.write_text(json.dumps(document))
+        try:
+            with patch.dict(
+                os.environ, {**values, BRIDGE_CONTEXT_ENV: str(grant.path)}, clear=clear
+            ):
+                yield
+        finally:
+            grant.close()
+
+
+@contextmanager
+def transport_timeout(seconds):
+    with (
+        patch("service.platform.channel.BRIDGE_TIMEOUT_SECONDS", seconds),
+        patch("service.chat.runtime.tools.BRIDGE_TIMEOUT_SECONDS", seconds),
+    ):
+        yield
+
+
+async def execute_transport(arguments, **scope):
+    """Exercise retained typed tools or the real CLI parser and entrypoint."""
+    if "tool_name" in scope:
+        return await execute_native_tool(arguments, **scope)
+    argv = [arguments["capability"], arguments["operation"]]
+    if "request" in arguments:
+        argv += ["--json", json.dumps(arguments["request"])]
+    if "request_file" in arguments:
+        argv += ["--request-file", str(arguments["request_file"])]
+    current = channel.context()
+    values = {
+        INTERNAL_BASE_URL_ENV: current["base_url"],
+        BRIDGE_SOCKET_ENV: current["socket"],
+        BRIDGE_SESSION_ENV: scope.get("session_id", current["session_id"]),
+        BRIDGE_TOKEN_ENV: scope.get("token", current["token"]),
+    }
+    output = io.StringIO()
+    with (
+        bridge_environment(values, workdir=scope.get("workdir")),
+        redirect_stdout(output),
+        redirect_stderr(io.StringIO()),
+    ):
+        try:
+            cli_main(argv)
+        except SystemExit:
+            return {"ok": False, "error": "bridge_invalid_parameters"}
+    return json.loads(output.getvalue())
 
 
 @contextmanager
@@ -69,8 +140,7 @@ def slow_backend(status=200, payload=None, received_requests=None):
         worker.start()
         try:
             with (
-                patch.dict(
-                    os.environ,
+                bridge_environment(
                     {
                         INTERNAL_BASE_URL_ENV: f"http://127.0.0.1:{server.server_port}",
                         BRIDGE_SESSION_ENV: "transport-test",
@@ -88,6 +158,18 @@ def slow_backend(status=200, payload=None, received_requests=None):
 
 
 class BridgeTransportContract(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(
+            bridge_environment(
+                {
+                    INTERNAL_BASE_URL_ENV: "http://127.0.0.1",
+                    BRIDGE_TOKEN_ENV: "transport-test",
+                    BRIDGE_SESSION_ENV: "transport-test",
+                    BRIDGE_SOCKET_ENV: "",
+                }
+            )
+        )
+
     def test_request_file_sends_complete_large_body_without_model_copying(self):
         payload = {
             "request_id": "file-data",
@@ -102,11 +184,12 @@ class BridgeTransportContract(unittest.TestCase):
             source.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
             for path in (source.name, str(source)):
                 with (
+                    chdir(workdir),
                     slow_backend(received_requests=received_requests),
-                    patch("service.chat.runtime.tools.BRIDGE_TIMEOUT_SECONDS", 1),
+                    transport_timeout(1),
                 ):
                     result = asyncio.run(
-                        execute_service_tool(
+                        execute_transport(
                             {
                                 "capability": "component",
                                 "operation": "display",
@@ -122,6 +205,113 @@ class BridgeTransportContract(unittest.TestCase):
                     )
                 self.assertTrue(result["ok"], result)
             self.assertEqual(received_requests, [payload, payload])
+
+    def test_cli_request_file_uses_shell_cwd_without_changing_business_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            nested = root / "子目录 with spaces"
+            nested.mkdir()
+            payload = {"path": "output/report.md"}
+            (nested / "请求.json").write_text(json.dumps(payload), encoding="utf-8")
+            # A same-named file at the grant root must not win over the shell cwd.
+            (root / "请求.json").write_text('{"path":"wrong.md"}', encoding="utf-8")
+            for value in ("./请求.json", str(nested / "请求.json")):
+                with (
+                    chdir(nested),
+                    bridge_environment(
+                        {
+                            INTERNAL_BASE_URL_ENV: "http://127.0.0.1",
+                            BRIDGE_SESSION_ENV: "session",
+                            BRIDGE_TOKEN_ENV: "fixture",
+                        },
+                        workdir=root,
+                    ),
+                    patch("service.cli.bridge.execute", return_value={"ok": True}) as execute,
+                    redirect_stdout(io.StringIO()),
+                ):
+                    self.assertEqual(cli_main(["artifact", "publish", "--request-file", value]), 0)
+                    self.assertEqual(json.loads(execute.call_args.args[2]), payload)
+
+    def test_cli_request_file_errors_are_actionable_and_never_dispatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            workdir = root / "authorized"
+            workdir.mkdir()
+            (root / "outside.json").write_text("{}", encoding="utf-8")
+            (workdir / "encoding.json").write_bytes(b"\xff")
+            (workdir / "invalid.json").write_text("not JSON", encoding="utf-8")
+            cases = (
+                ("missing.json", "bridge_request_file_unavailable"),
+                (str(workdir), "bridge_request_file_invalid"),
+                ("", "bridge_request_file_invalid"),
+                ("../outside.json", "bridge_request_file_invalid"),
+                (str(root / "outside.json"), "bridge_request_file_invalid"),
+                ("encoding.json", "bridge_request_file_invalid_encoding"),
+                ("invalid.json", "bridge_invalid_parameters"),
+            )
+            with (
+                chdir(workdir),
+                bridge_environment(
+                    {
+                        INTERNAL_BASE_URL_ENV: "http://127.0.0.1",
+                        BRIDGE_SESSION_ENV: "session",
+                        BRIDGE_TOKEN_ENV: "fixture",
+                    },
+                    workdir=workdir,
+                ),
+                patch("service.cli.bridge.request") as dispatch,
+            ):
+                for value, error in cases:
+                    with self.subTest(path=value), redirect_stdout(io.StringIO()) as output:
+                        self.assertEqual(cli_main(["history", "list", "--request-file", value]), 1)
+                        result = json.loads(output.getvalue())
+                        self.assertEqual(result["error"], error)
+                        if error.startswith("bridge_request_file_"):
+                            self.assertTrue(result["next_action"])
+                        self.assertNotIn(str(root), output.getvalue())
+                        self.assertNotIn("fixture", output.getvalue())
+                dispatch.assert_not_called()
+
+    def test_cli_request_file_rejects_links_and_cwd_outside_grant(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            workdir = root / "authorized"
+            workdir.mkdir()
+            (workdir / "request.json").write_text("{}", encoding="utf-8")
+            (root / "outside.json").write_text("{}", encoding="utf-8")
+            link = workdir / "linked.json"
+            link.symlink_to(workdir / "request.json")
+            directory_link = workdir / "linked-directory"
+            directory_link.symlink_to(workdir, target_is_directory=True)
+            cases = (
+                (workdir, "linked.json", "bridge_request_file_unavailable"),
+                (workdir, "linked-directory/request.json", "bridge_request_file_unavailable"),
+                (root, "outside.json", "bridge_request_file_invalid"),
+                (root, str(workdir / "request.json"), None),
+            )
+            with bridge_environment(
+                {
+                    INTERNAL_BASE_URL_ENV: "http://127.0.0.1",
+                    BRIDGE_SESSION_ENV: "session",
+                    BRIDGE_TOKEN_ENV: "fixture",
+                },
+                workdir=workdir,
+            ):
+                for cwd, value, error in cases:
+                    with (
+                        self.subTest(cwd=cwd, path=value),
+                        chdir(cwd),
+                        patch("service.cli.bridge.execute", return_value={"ok": True}) as execute,
+                        redirect_stdout(io.StringIO()) as output,
+                    ):
+                        status = cli_main(["history", "list", "--request-file", value])
+                        if error:
+                            self.assertEqual(status, 1)
+                            self.assertEqual(json.loads(output.getvalue())["error"], error)
+                            execute.assert_not_called()
+                        else:
+                            self.assertEqual(status, 0)
+                            execute.assert_called_once()
 
     def test_request_file_rejects_ambiguous_inputs_and_invalid_or_outside_files(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -149,7 +339,7 @@ class BridgeTransportContract(unittest.TestCase):
                 for case in cases:
                     with self.subTest(arguments=case):
                         result = asyncio.run(
-                            execute_service_tool(
+                            execute_transport(
                                 case,
                                 session_id="session",
                                 token="token",
@@ -172,11 +362,11 @@ class BridgeTransportContract(unittest.TestCase):
         }
         with (
             slow_backend(received_requests=received),
-            patch("service.chat.runtime.tools.BRIDGE_TIMEOUT_SECONDS", 1),
+            transport_timeout(1),
         ):
             for operation, request in (("get", {}), ("write", write)):
                 result = asyncio.run(
-                    execute_service_tool(
+                    execute_transport(
                         {"operation": operation, "request": request},
                         session_id="transport-test",
                         token="transport-test",
@@ -197,7 +387,7 @@ class BridgeTransportContract(unittest.TestCase):
         requests = []
         with (
             slow_backend(received_requests=requests),
-            patch("service.chat.runtime.tools.BRIDGE_TIMEOUT_SECONDS", 1),
+            transport_timeout(1),
         ):
             for operation in (
                 "create",
@@ -221,7 +411,7 @@ class BridgeTransportContract(unittest.TestCase):
                     }
                 )
                 result = asyncio.run(
-                    execute_service_tool(
+                    execute_transport(
                         {"operation": operation, **metadata, **data},
                         session_id="transport-test",
                         token="transport-test",
@@ -238,7 +428,7 @@ class BridgeTransportContract(unittest.TestCase):
 
     def test_shared_channel_rejects_missing_context_and_insecure_addresses(self):
         with (
-            patch.dict(os.environ, {}, clear=True),
+            bridge_environment({}, clear=True),
             self.assertRaisesRegex(ValueError, "context_unavailable"),
         ):
             channel.request("/test", {})
@@ -250,8 +440,7 @@ class BridgeTransportContract(unittest.TestCase):
         ):
             with (
                 self.subTest(address=address),
-                patch.dict(
-                    os.environ,
+                bridge_environment(
                     {
                         INTERNAL_BASE_URL_ENV: address,
                         BRIDGE_TOKEN_ENV: "token",
@@ -283,12 +472,13 @@ class BridgeTransportContract(unittest.TestCase):
             with self.subTest(body_size=len(body), status=status):
                 client = httpx.Client(
                     transport=httpx.MockTransport(
-                        lambda request: httpx.Response(status, content=body)
+                        lambda request, status=status, body=body: httpx.Response(
+                            status, content=body
+                        )
                     )
                 )
                 with (
-                    patch.dict(
-                        os.environ,
+                    bridge_environment(
                         {
                             INTERNAL_BASE_URL_ENV: "http://127.0.0.1",
                             BRIDGE_TOKEN_ENV: "token",
@@ -326,8 +516,7 @@ class BridgeTransportContract(unittest.TestCase):
                 worker = threading.Thread(target=server.serve_forever, daemon=True)
                 worker.start()
                 try:
-                    with patch.dict(
-                        os.environ,
+                    with bridge_environment(
                         {
                             INTERNAL_BASE_URL_ENV: "",
                             BRIDGE_TOKEN_ENV: "token",
@@ -348,10 +537,10 @@ class BridgeTransportContract(unittest.TestCase):
         requests = []
         with (
             slow_backend(received_requests=requests) as received,
-            patch("service.chat.runtime.tools.BRIDGE_TIMEOUT_SECONDS", 1),
+            transport_timeout(1),
         ):
             result = asyncio.run(
-                execute_service_tool(
+                execute_transport(
                     {"operation": "get"},
                     session_id="transport-test",
                     token="transport-test",
@@ -366,7 +555,7 @@ class BridgeTransportContract(unittest.TestCase):
         self.assertEqual(received[0][BRIDGE_SESSION_HEADER], "transport-test")
         self.assertEqual(received[0][BRIDGE_TOKEN_HEADER], "transport-test")
         denied = asyncio.run(
-            execute_service_tool(
+            execute_transport(
                 {"capability": "resource", "operation": "get", "request": {}},
                 session_id="transport-test",
                 token="transport-test",
@@ -395,11 +584,11 @@ class BridgeTransportContract(unittest.TestCase):
         }
         with (
             slow_backend() as received,
-            patch("service.chat.runtime.tools.BRIDGE_TIMEOUT_SECONDS", 1),
+            transport_timeout(1),
         ):
             for operation, body in requests.items():
                 result = asyncio.run(
-                    execute_service_tool(
+                    execute_transport(
                         {"capability": "skill", "operation": operation, "request": body},
                         session_id="transport-test",
                         token="transport-test",
@@ -411,8 +600,9 @@ class BridgeTransportContract(unittest.TestCase):
                 self.assertTrue(result["ok"], result)
         self.assertEqual(len(received), len(requests))
         for headers in received:
-            self.assertEqual(headers[BRIDGE_CALLBACK_REQUEST_HEADER], "skill-call")
-            self.assertEqual(headers[BRIDGE_CALLBACK_TURN_HEADER], "native-turn")
+            self.assertIn(BRIDGE_INVOCATION_HEADER, headers)
+            self.assertNotIn(BRIDGE_CALLBACK_REQUEST_HEADER, headers)
+            self.assertNotIn(BRIDGE_CALLBACK_TURN_HEADER, headers)
 
     def test_mcp_stdio_json_arguments_reach_backend(self):
         received_requests = []
@@ -431,10 +621,10 @@ class BridgeTransportContract(unittest.TestCase):
         }
         with (
             slow_backend(received_requests=received_requests),
-            patch("service.chat.runtime.tools.BRIDGE_TIMEOUT_SECONDS", 1),
+            transport_timeout(1),
         ):
             result = asyncio.run(
-                execute_service_tool(
+                execute_transport(
                     {"capability": "mcp", "operation": "plan", "request": request},
                     session_id="transport-test",
                     token="transport-test",
@@ -463,7 +653,7 @@ class BridgeTransportContract(unittest.TestCase):
                 slow_backend() as received,
             ):
                 result = asyncio.run(
-                    execute_service_tool(
+                    execute_transport(
                         {
                             "capability": "literature",
                             "operation": "review",
@@ -478,15 +668,16 @@ class BridgeTransportContract(unittest.TestCase):
                 )
                 self.assertTrue(result["ok"], result)
                 self.assertEqual(len(received), 1)
-                self.assertEqual(BRIDGE_CALLBACK_REQUEST_HEADER in received[0], required)
-                self.assertEqual(BRIDGE_CALLBACK_TURN_HEADER in received[0], required)
+                self.assertIn(BRIDGE_INVOCATION_HEADER, received[0])
+                self.assertNotIn(BRIDGE_CALLBACK_REQUEST_HEADER, received[0])
+                self.assertNotIn(BRIDGE_CALLBACK_TURN_HEADER, received[0])
 
     def test_outline_confirmation_waits_in_both_transports(self):
         request = {"workspace": "survey", "checkpoint": "outline"}
         with slow_backend():
             self.assertTrue(execute("literature", "review", json.dumps(request))["ok"])
             result = asyncio.run(
-                execute_service_tool(
+                execute_transport(
                     {"capability": "literature", "operation": "review", "request": request},
                     session_id="transport-test",
                     token="transport-test",
@@ -506,7 +697,7 @@ class BridgeTransportContract(unittest.TestCase):
                 "disposition": disposition,
                 "granted_refs": request["refs"] if disposition == "authorized" else [],
             }
-            for transport in ("cli", "model"):
+            for transport in ("cli", "cli-entrypoint"):
                 with (
                     self.subTest(disposition=disposition, transport=transport),
                     slow_backend(payload=decision),
@@ -515,7 +706,7 @@ class BridgeTransportContract(unittest.TestCase):
                         result = execute("literature", "authorize", json.dumps(request))
                     else:
                         result = asyncio.run(
-                            execute_service_tool(
+                            execute_transport(
                                 {
                                     "capability": "literature",
                                     "operation": "authorize",
@@ -555,7 +746,7 @@ class BridgeTransportContract(unittest.TestCase):
                 {"paper_id": "1", "identifier": "1706.03762", "identifier_kind": "arxiv"}
             ]
         return asyncio.run(
-            execute_service_tool(
+            execute_transport(
                 {"capability": "literature", "operation": operation, "request": request},
                 session_id="transport-test",
                 token="transport-test",

@@ -643,6 +643,7 @@ class ForkTests(unittest.TestCase):
             id="child",
             _events=ProductEventStore(self.catalog.database),
             writable_roots=(self.root, self.root / "source", other),
+            cli_context=None,
             local_socket=None,
             network_domains=(),
         )

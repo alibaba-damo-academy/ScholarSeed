@@ -6,7 +6,7 @@ import { searchFailureMessageKey } from './error'
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { ArrowUpFromLine, Link, MessageCircle, Plus, Upload } from 'lucide-react'
+import { ArrowUpFromLine, Link, MessageCircle, Plus, Search, Upload } from 'lucide-react'
 
 import type {
   LiteratureSearchPaper,
@@ -624,7 +624,12 @@ function SearchContents({
                   className="!h-[var(--vds-control-height-xs)] !w-fit max-w-full !justify-start gap-[var(--vds-space-2)] !px-0 !py-0 !text-[length:var(--vds-font-body-lv2)] !font-[number:var(--vds-fw-regular)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-text-secondary)] hover:!bg-transparent active:!bg-transparent"
                 >
                   {running ? (
-                    <Spinner imageSrc={aiThinking} size="sm" aria-hidden="true" />
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex size-[var(--vds-control-height-xs)] shrink-0 items-center justify-center"
+                    >
+                      <Spinner imageSrc={aiThinking} size="sm" aria-hidden="true" />
+                    </span>
                   ) : (
                     <span
                       aria-hidden="true"
@@ -660,11 +665,18 @@ function SearchContents({
           </Collapsible>
           {!running && papers.length === 0 ? (
             <EmptyState
+              data-testid="search-empty-state"
+              className="min-h-0 flex-1"
+              variant="compact"
+              iconTone="subtle"
+              icon={<Search aria-hidden="true" strokeWidth={1.5} />}
               title={t('search.noResults')}
               description={
-                status === 'completed' || status === 'empty'
-                  ? t('search.noMetadata')
-                  : t('search.searchFailed')
+                <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
+                  {status === 'completed' || status === 'empty'
+                    ? t('search.noMetadata')
+                    : t('search.searchFailed')}
+                </span>
               }
             />
           ) : !running ? (
@@ -708,7 +720,7 @@ function SearchContents({
                           key={paper.paper_id}
                           data-testid={`search-paper-${paper.paper_id}`}
                           data-active={detailOpen && focusedId === paper.paper_id}
-                          className={`grid cursor-pointer ${columns.grid} items-start gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-hover)] active:bg-[var(--vds-bg-gray-hover)] data-[active=true]:bg-[var(--vds-bg-gray-hover)]`}
+                          className={`grid cursor-pointer ${columns.grid} items-start gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] font-[number:var(--vds-fw-regular)] hover:bg-[var(--vds-bg-gray-hover)] active:bg-[var(--vds-bg-gray-hover)] data-[active=true]:bg-[var(--vds-bg-gray-hover)]`}
                           onClick={() => {
                             setFocusedId(paper.paper_id)
                             setDetailOpen(true)
@@ -739,7 +751,7 @@ function SearchContents({
                                 : 'min-h-0 min-w-0 max-h-full overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
                             }
                           >
-                            <strong className="line-clamp-2 text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)]">
+                            <strong className="line-clamp-2 text-[length:var(--vds-font-body-lv2)] font-[number:var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
                               <PaperSourceLink paper={paper}>{paper.title}</PaperSourceLink>
                             </strong>
                             <PaperMetadata paper={paper} />

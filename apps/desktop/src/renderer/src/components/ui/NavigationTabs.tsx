@@ -539,7 +539,8 @@ function NavigationTabButton({
 }: NavigationTabButtonProps): React.JSX.Element {
   const { t } = useTranslation('ui')
   const activatedOnPress = useRef(false)
-  const showClose = variant === 'document' && onClose && closable && (!compressed || active)
+  const [hovered, setHovered] = useState(false)
+  const showClose = variant === 'document' && onClose && closable && (active || hovered)
   const handleClose = (event: MouseEvent<HTMLButtonElement>): void => {
     event.stopPropagation()
     onClose?.(value)
@@ -584,6 +585,14 @@ function NavigationTabButton({
       )}
       data-state={active ? 'active' : 'inactive'}
       data-first={first ? 'true' : undefined}
+      onPointerEnter={(event) => {
+        setHovered(true)
+        elementProps?.onPointerEnter?.(event)
+      }}
+      onPointerLeave={(event) => {
+        setHovered(false)
+        elementProps?.onPointerLeave?.(event)
+      }}
       onKeyDown={handleKeyDown}
       onPointerDown={(event) => {
         activatedOnPress.current = false
@@ -650,11 +659,10 @@ function NavigationTabButton({
           'w-full',
           variant === 'document' &&
             !compressed &&
+            active &&
             (onClose && closable
-              ? active
-                ? 'pr-[calc(var(--vds-navigation-tab-close-size)+var(--vds-space-4))]'
-                : 'pr-[calc(var(--vds-navigation-tab-close-size)+var(--vds-space-2))]'
-              : active && 'pr-[var(--vds-space-2)]'),
+              ? 'pr-[calc(var(--vds-navigation-tab-close-size)+var(--vds-space-4))]'
+              : 'pr-[var(--vds-space-2)]'),
           showClose &&
             !iconOnly &&
             '!text-clip [mask-image:linear-gradient(to_right,var(--vds-text-primary)_calc(100%_-_var(--vds-navigation-tab-close-size)_-_var(--vds-space-4)_+_var(--vds-space-half)),transparent_calc(100%_-_var(--vds-navigation-tab-close-size)_+_var(--vds-space-half)))]'
