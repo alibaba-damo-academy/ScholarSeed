@@ -4972,7 +4972,7 @@ declare module 'i18next' {
             },
             "hot": {
                 "filter": "筛选类目",
-                "allCategories": "全部类目",
+                "allCategories": "全部学科",
                 "search": "搜索类目…",
                 "noMatches": "未找到匹配的类目",
                 "openPaper": "打开《{{name}}》",
@@ -4980,7 +4980,7 @@ declare module 'i18next' {
                 "related": "相关文献",
                 "relatedLoading": "正在加载相关文献…",
                 "relatedEmpty": "暂无相关文献",
-                "citations": "{{count}} 引用",
+                "citations": "引用 {{count}} 处",
                 "original": "原文",
                 "loadFailed": "热门论文加载失败",
                 "retry": "重试",
@@ -9212,6 +9212,16 @@ declare module 'i18next' {
             "noDocument": "该版本未提供可读的技能说明。"
         },
         "classification": {
+            "categories": {
+                "evidence": "信息发现与证据综合",
+                "design": "研究设计与方法审查",
+                "analysis": "数据处理与实证分析",
+                "modeling": "建模、仿真与计算发现",
+                "laboratory": "实验执行与实验室",
+                "writing": "学术写作与研究传播",
+                "infrastructure": "研究工程与计算基础设施",
+                "workflows": "研究项目与工作流编排"
+            },
             "more": "更多",
             "collapse": "收起",
             "label": "科研分类",
