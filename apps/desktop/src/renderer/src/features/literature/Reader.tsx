@@ -23,6 +23,7 @@ import {
   IconButton,
   EllipsisText,
   Link,
+  Divider,
   PageBody,
   Tooltip,
 } from '../../components/ui'
@@ -730,7 +731,7 @@ export function Reader({
                           <div className="contents text-left [&_a]:min-w-0 [&_[data-slot=ellipsis-text]]:w-full">
                             <Link
                               href={paperOriginalUrl(item.metadata) ?? ''}
-                              className="!font-[family-name:var(--vds-font-main)] !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !text-[var(--vds-link)] !no-underline hover:!underline hover:!text-[var(--vds-brand-text-primary)]"
+                              className="!font-[family-name:var(--vds-font-main)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-link)] !no-underline hover:!underline hover:!text-[var(--vds-brand-text-primary)]"
                               onClick={(event) => {
                                 event.preventDefault()
                                 const url = paperOriginalUrl(item.metadata)
@@ -750,21 +751,35 @@ export function Reader({
                                   : t('discovery.prototype.fromReferences')}
                               </EllipsisText>
                             </span>
-                            <span className={`col-span-2 min-w-0 ${META}`}>
-                              <EllipsisText tooltipPortalled>
-                                {[
-                                  item.metadata.venue,
-                                  item.curated?.published.slice(0, 4) ?? item.metadata.year,
-                                  item.metadata.authors.join(', '),
-                                ]
-                                  .filter(Boolean)
-                                  .join(' | ')}
-                              </EllipsisText>
+                            <span
+                              className={`col-span-2 flex min-w-0 items-center gap-[var(--vds-space-2)] ${META}`}
+                            >
+                              {[
+                                item.metadata.venue,
+                                item.curated?.published.slice(0, 4) ?? item.metadata.year,
+                                item.metadata.authors.join(', '),
+                              ]
+                                .filter(Boolean)
+                                .map((value, index) => (
+                                  <React.Fragment key={index}>
+                                    {index > 0 && (
+                                      <Divider
+                                        aria-hidden="true"
+                                        orientation="vertical"
+                                        className="!m-0 !min-h-0 !h-[var(--vds-font-body-lv1)] !self-center !border-[var(--vds-border-default)]"
+                                      />
+                                    )}
+                                    <EllipsisText
+                                      tooltipPortalled
+                                      wrapperClassName={index < 2 ? 'shrink-0' : 'min-w-0'}
+                                    >
+                                      {value}
+                                    </EllipsisText>
+                                  </React.Fragment>
+                                ))}
                             </span>
                           </div>
-                          <div
-                            className={`${CITATION_ACTION} [&_button]:!text-[length:var(--vds-font-body-lv1)] [&_button]:!leading-[var(--vds-lh-body-lv1)] [&_svg]:!size-[var(--vds-icon-6)]`}
-                          >
+                          <div className={CITATION_ACTION}>
                             {admissionReference(item.metadata, false)}
                           </div>
                         </div>
