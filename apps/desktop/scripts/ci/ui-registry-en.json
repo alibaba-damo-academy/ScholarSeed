@@ -6,9 +6,9 @@
       "image pagination",
       "sent images"
     ],
-    "use": "Single-row list of equally sized 120px images, with 8px rounded corners and a border-default stroke. Show sourceLabel as a source Badge at the upper left when provided; otherwise hide it. Hide the scrollbar. On hover or keyboard focus, show 24px buttons (6px radius) for available directions and scroll smoothly by the number of fully visible cards. Opening an image and handling load failures are delegated to callbacks.",
+    "use": "Single-row list of equally sized 120px images, with 8px rounded corners and a divider-default stroke. Show sourceLabel as a source Badge at the upper left when provided; otherwise hide it. Hide the scrollbar. On hover or keyboard focus, show 24px buttons (6px radius) for available directions and scroll smoothly by the number of fully visible cards. Opening an image and handling load failures are delegated to callbacks.",
     "avoid": "Does not read conversations or load files. Large-image preview is composed by the caller. Use ImageAttachments for thumbnails that can be removed from the input.",
-    "sourceHash": "3b6ccb889f4d2c444deea9fb102a1281242227adaf175fc91cd23ff8cf1e5cdb"
+    "sourceHash": "287bb819121f04d066ea01ec28db1699e9300661469c247870c2e537720bee60"
   },
   "Link": {
     "intents": [
@@ -182,9 +182,9 @@
       "multi-select",
       "checkbox"
     ],
-    "use": "Boolean check and multi-select list items. Use align=\"first-line\" to align multiline text to its first line. For tree/group selection, use checked=\"mixed\" to represent a partially selected state.",
+    "use": "Boolean check and multi-select list items. size=\"small\" uses a 12px box; the default medium uses 16px. Use align=\"first-line\" to align multiline text to its first line. For tree/group selection, use checked=\"mixed\" to represent a partially selected state.",
     "avoid": "Use Radio for mutually exclusive single selection; use Switch for an immediately effective toggle.",
-    "sourceHash": "f7ccf38d8b9fd3de8fa14f89c0d34aebf3df879ff68b470df76d7dbdb964323b"
+    "sourceHash": "746d5dc36e74afd05a9ecc6f52aca29479a20ddeabb46bfcf42c79a194076a04"
   },
   "Collapsible": {
     "intents": [
@@ -435,9 +435,9 @@
       "closable tabs",
       "tab reordering"
     ],
-    "use": "Horizontal tab navigation with a fixed overview tab. By default, widths adapt to tab names and the close button remains visible on the right; long titles have a maximum width and are truncated. In compact layouts, only the active tab shows its close button and keeps its icon at minimum width. NavigationTabsMenu lists all tabs. onOverflowChange can let the host show an overflow entry point in the toolbar. Supports an unsaved dot (`dirty`), truncated text, and mouse wheel. onReorder returns the order; the overview tab stays fixed. Set getTabProps.draggable=false or aria-disabled to prevent dragging. Use trailing for an action at the end.",
+    "use": "Horizontal tab navigation with a fixed overview tab. By default, widths adapt to tab names and the close button appears on the right when active or hovered; long titles have a maximum width and are truncated. In compact layouts, active or hovered tabs show their close button and keeps its icon at minimum width. NavigationTabsMenu lists all tabs. onOverflowChange can let the host show an overflow entry point in the toolbar. Supports an unsaved dot (`dirty`), truncated text, and mouse wheel. onReorder returns the order; the overview tab stays fixed. Set getTabProps.draggable=false or aria-disabled to prevent dragging. Use trailing for an action at the end.",
     "avoid": "Use Tabs for ordinary content-section switching; use NavigationMenu for page-level dropdown navigation.",
-    "sourceHash": "c15e4a4e3463e0660eb9e8321edede72e94067831da41af4aed0e624a1559bee"
+    "sourceHash": "858e84e6fb42ebc64f0615517f9f5bacf19f144fb3ae50e248d530225739c73a"
   },
   "Pagination": {
     "intents": [
@@ -501,9 +501,9 @@
       "long-list scrolling",
       "scroll area"
     ],
-    "use": "Scroll container with a consistent scrollbar style. overlay provides an overlay scrollbar that does not consume layout width and supports dragging and keyboard input. shadow=\"auto\" shows a gradient mask according to remaining content above/below; shadow=true keeps masks at both edges. horizontalControls shows buttons and gradients according to horizontal overflow direction; variant=image reuses image-strip arrows; scrollBy=items pages by complete children; hoverOnly retains visibility on keyboard focus.",
+    "use": "Scroll container with a consistent scrollbar style. overlay provides an overlay scrollbar that does not consume layout width and supports dragging and keyboard input. shadow=\"auto\" shows a gradient mask according to remaining content above/below; shadow=true keeps masks at both edges. verticalControls.variant=image provides 24px up/down arrows. horizontalControls shows buttons and gradients according to horizontal overflow direction; variant=image reuses image-strip arrows; scrollBy=items pages by complete children; hoverOnly retains visibility on keyboard focus.",
     "avoid": "Do not use for page-level scrolling; it does not implement a virtual list.",
-    "sourceHash": "3efbe0244985fb08d7662b729dfe0fd1903b3915625e264892cf8303201ac16f"
+    "sourceHash": "4f1092964928ad99ce57c39a88a5adba5d975d527e384a8423a83a1efb77a1ef"
   },
   "Select": {
     "intents": [
@@ -578,9 +578,9 @@
       "close tag",
       "colored tag"
     ],
-    "use": "Lightweight label/chip, 24px high by default per the design with a pale green background and green border. Supports small size and tone/variant semantic colors, and can show a close button via onClose. For filter chips that retain per-item colors and can be removed in place, use selected to represent selection; the caller declares role/aria-pressed.",
+    "use": "Lightweight label/chip, 24px high by default per the design with a pale green background and green border. Supports small size, tab size sharing the font and spacing of TabsTrigger, and tone/variant semantic colors, and can show a close button via onClose. For filter chips that retain per-item colors and can be removed in place, use selected to represent selection; the caller declares role/aria-pressed.",
     "avoid": "Use Badge for status/count display that does not need dismissal. For mutually exclusive/multi-select filters that do not need per-item colors and in-place removal, use ToggleGroup or Toggle.",
-    "sourceHash": "d613a33a12be357d92dcb4c9357c6f738bc5f807cd5430a8269e376bd381b474"
+    "sourceHash": "7731850f2246f551a070f50be790fb9a5cc883291dfa969c05c079ff97616b55"
   },
   "Table": {
     "intents": [

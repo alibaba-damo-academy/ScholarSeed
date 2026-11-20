@@ -221,7 +221,7 @@ class ResourceSearchFallback:
         prompt = (
             "Run the loaded web-search fallback profile for the resource search box. "
             "The product already handled the official API; never request it or its credentials. "
-            f"{native} For the browser path first call the native scholarseed_bridge tool "
+            f"{native} For the browser path first call the scholarseed-bridge CLI "
             "with capability=search, operation=browser and request containing the exact query, "
             "engine=bing and limit. Use the returned response_path without reading or rewriting it. "
             "Then run scholarseed-skill-python <SKILL_DIR>/scripts/invoke.py "

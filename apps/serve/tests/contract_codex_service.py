@@ -3123,7 +3123,7 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(current.profile, service_tool_profile(SESSION_SERVICE_TOOLS))
         self.assertEqual(self.live.runtime_binding, current)
 
-    async def test_memory_context_uses_shared_tools_when_replacing_a_runtime_profile(self) -> None:
+    async def test_memory_context_uses_cli_profile_when_replacing_a_runtime_profile(self) -> None:
         await self._legacy_service_tool_binding()
         runtime, provider = self.runtime_service()
         overview = "Remembered research context for this conversation."
@@ -3133,7 +3133,7 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.assertIn(overview, request.developer_instructions)
         self.assertEqual(request.service_tools, SESSION_SERVICE_TOOLS)
         names = {tool.name for tool in request.service_tools}
-        self.assertIn("scholarseed_bridge", names)
+        self.assertNotIn("scholarseed_bridge", names)
         self.assertFalse(names & {"remember_memory", "search_memory", "read_memory", "read_source"})
         self.assertFalse(runtime.memory_changed(self.live))
 
@@ -3444,8 +3444,12 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(SessionActivationError) as caught:
             await service.prepare_turn(self.live, request_id="revoked-mid-turn")
         self.assertEqual(caught.exception.safe_error, RESOURCE_WAIT_BLOCKED)
-        # Caught at the pre-commit gate without a rebuild: the attachment is unchanged.
-        self.assertIs(self.live.runtime_session, previous)
+        # CLI context refresh may reattach, but never submits a turn to revoked authority.
+        self.assertEqual(
+            self.live.runtime_session.binding.opaque_session_ref,
+            previous.binding.opaque_session_ref,
+        )
+        self.assertIsNone(self.live.cli_context.owner)
 
     async def test_closing_session_keeps_attachment_bridge_protection(self) -> None:
         self.live.held_model_bridge_id = "held-binding-id"
@@ -3497,7 +3501,7 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(observed, ["held-binding-id"])
         self.assertEqual(live.held_model_bridge_id, "")
 
-    async def test_warm_session_with_live_bridge_binding_does_not_rebuild(self) -> None:
+    async def test_warm_session_refreshes_cli_context_without_replacing_native_thread(self) -> None:
         runtime, provider = self.runtime_service()
         service = self.session_service(runtime)
         runtime._models.held_binding_state = lambda session_id: {
@@ -3507,16 +3511,84 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         }
         previous = self.live.runtime_session
         await service.prepare_turn(self.live, request_id="steady-client-turn")
-        self.assertIs(self.live.runtime_session, previous)
-        self.assertEqual(provider.requests, [])
+        self.assertEqual(
+            self.live.runtime_session.binding.opaque_session_ref,
+            previous.binding.opaque_session_ref,
+        )
+        self.assertEqual(len(provider.resumed), 1)
+        self.assertEqual(self.live.cli_context.key, "steady-client-turn")
+        self.assertEqual(len(provider.requests), 1)
+        self.assertIsInstance(
+            provider.requests[0].session_request, runtime_module.ResumeSessionRequest
+        )
 
-    async def test_direct_connection_warm_session_never_rebuilds(self) -> None:
+    async def test_concurrent_resume_cannot_publish_an_attachment_without_turn_context(
+        self,
+    ) -> None:
+        runtime, provider = self.runtime_service()
+        self.assertTrue(await self.live.suspend_runtime())
+        entered, release = asyncio.Event(), asyncio.Event()
+        original = provider.resume
+
+        async def delayed_resume(request):
+            entered.set()
+            await release.wait()
+            return await original(request)
+
+        provider.resume = delayed_resume
+        opening = asyncio.create_task(runtime.ensure_active(self.live))
+        await asyncio.wait_for(entered.wait(), 2)
+        turning = asyncio.create_task(
+            runtime.ensure_active(self.live, purpose=ResourcePurpose.TURN, request_id="racing-turn")
+        )
+        await asyncio.sleep(0)
+        self.assertIsNone(self.live.cli_context)
+        release.set()
+        await asyncio.wait_for(asyncio.gather(opening, turning), 3)
+        self.assertEqual(len(provider.resumed), 2)
+        self.assertEqual(
+            provider.resumed[-1].execution_environment["SCHOLARSEED_BRIDGE_CONTEXT"],
+            str(self.live.cli_context.path),
+        )
+        self.assertEqual(
+            provider.resumed[0].binding.opaque_session_ref,
+            provider.resumed[-1].binding.opaque_session_ref,
+        )
+
+    async def test_revoked_context_cannot_attach_after_resource_wait(self) -> None:
+        runtime, provider = self.runtime_service()
+        original = provider.reserve
+
+        async def revoke(request):
+            receipt = await original(request)
+            self.live.close_cli_context()
+            return receipt
+
+        provider.reserve = revoke
+        with self.assertRaises(SessionActivationError):
+            await runtime.ensure_active(
+                self.live, purpose=ResourcePurpose.TURN, request_id="revoked-context"
+            )
+        self.assertEqual(provider.resumed, [])
+        self.assertIsNone(self.live.cli_context)
+
+    async def test_direct_connection_refreshes_cli_context_without_replacing_native_thread(
+        self,
+    ) -> None:
         runtime, provider = self.runtime_service()
         service = self.session_service(runtime)
         previous = self.live.runtime_session
         await service.prepare_turn(self.live, request_id="direct-client-turn")
-        self.assertIs(self.live.runtime_session, previous)
-        self.assertEqual(provider.requests, [])
+        self.assertEqual(
+            self.live.runtime_session.binding.opaque_session_ref,
+            previous.binding.opaque_session_ref,
+        )
+        self.assertEqual(len(provider.resumed), 1)
+        self.assertEqual(self.live.cli_context.key, "direct-client-turn")
+        self.assertEqual(len(provider.requests), 1)
+        self.assertIsInstance(
+            provider.requests[0].session_request, runtime_module.ResumeSessionRequest
+        )
 
     async def test_session_purpose_with_dead_bridge_binding_preserves_dormant(self) -> None:
         runtime, provider = self.runtime_service()
@@ -8837,44 +8909,92 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(upstream.route_model("codex-auto-review"), "codex-auto-review")
         self.assertEqual(intent.capabilities.tool_protocol.value, "json_schema")
 
-    async def test_auto_is_a_fixed_deepseek_gateway_model(self) -> None:
+    async def test_builtin_deepseek_choices_bind_their_gateway_strategies(self) -> None:
         config = {"model_name": "qwen3.8-flash", "base_url": DEEPRD_GATEWAY_BASE_URL}
-        choice = model_module.resolve_model_choice("auto", config)
-        self.assertEqual(choice["label"], "Auto")
-        self.assertEqual(choice["model_name"], "bailian/deepseek-v4.1-flash-1017")
-        self.assertEqual(choice["route_kind"], "direct model")
-        self.assertEqual(choice["context_window"], 1_000_000)
-        self.assertEqual(choice["max_output_tokens"], 393_216)
-        self.assertTrue(choice["image_input"])
-        self.assertFalse(choice["pdf_input"])
-        self.assertEqual(choice["reasoning_efforts"], ["none", "low", "high", "max"])
-        effort = next(
-            option for option in choice["reasoning_options"] if option["kind"] == "effort"
-        )
-        self.assertEqual(effort["default"], "low")
-        selected = model_module.apply_model_to_config(config, choice)
-        self.assertEqual(converge_gateway_model_config(selected)["selected_model_key"], "auto")
-        self.assertEqual(model_module.current_model_key(selected), "auto")
-        self.assertIn("auto", {row["key"] for row in model_module.available_models(config)})
-        settings = SimpleNamespace(runtime_executable=lambda: "codex")
-        bridge = CompletionBridge("http://127.0.0.1:9999")
-        tokens = SimpleNamespace(current=lambda _user_id: "account-token")
-        service = ModelService(settings, bridge, account_tokens=tokens, activities=Activities())  # type: ignore[arg-type]
-        with patch.object(model_module, "load_builtin_work_config", return_value=selected):
-            spec = service.session_spec("auto", user_id="u-1")
-        intent, _ = spec.runtime_model()
-        self.assertEqual(intent.model_ref, "bailian/deepseek-v4.1-flash-1017")
-        self.assertEqual(intent.context_window, 1_000_000)
-        self.assertEqual(intent.capabilities.input_modalities, ("text", "image"))
-        self.assertEqual(intent.capabilities.reasoning_efforts, ("none", "low", "high", "max"))
-        self.assertEqual(intent.approval_model_ref, "")
-        self.assertEqual(spec.config["call_url"], f"{DEEPRD_GATEWAY_BASE_URL}/responses")
+        flash_id = "deepseek-v4.1-flash"
+        pro_id = "deepseek-v4-pro"
+        labels = {row["key"]: row["label"] for row in model_module.available_models(config)}
+        for key, label, wire_id, modalities, default_effort in (
+            ("auto", "Auto", flash_id, ("text", "image"), "low"),
+            (flash_id, "DeepSeek V4.1 Flash", flash_id, ("text", "image"), "low"),
+            (pro_id, "DeepSeek V4 Pro", pro_id, ("text",), "high"),
+        ):
+            with self.subTest(key=key):
+                self.assertEqual(labels.get(key), label)
+                choice = model_module.resolve_model_choice(key, config)
+                self.assertEqual(choice["model_name"], wire_id)
+                self.assertEqual(choice["route_kind"], "strategy")
+                self.assertEqual(choice["context_window"], 1_000_000)
+                self.assertEqual(choice["max_output_tokens"], 393_216)
+                self.assertEqual(choice["image_input"], "image" in modalities)
+                self.assertFalse(choice["pdf_input"])
+                self.assertEqual(choice["reasoning_efforts"], ["none", "low", "high", "max"])
+                effort = next(
+                    option for option in choice["reasoning_options"] if option["kind"] == "effort"
+                )
+                self.assertEqual(effort["default"], default_effort)
+                selected = model_module.apply_model_to_config(config, choice)
+                self.assertEqual(converge_gateway_model_config(selected)["selected_model_key"], key)
+                self.assertEqual(model_module.current_model_key(selected), key)
+                settings = SimpleNamespace(runtime_executable=lambda: "codex")
+                bridge = CompletionBridge("http://127.0.0.1:9999")
+                tokens = SimpleNamespace(current=lambda _user_id: "account-token")
+                service = ModelService(settings, bridge, account_tokens=tokens, activities=Activities())  # type: ignore[arg-type]
+                with patch.object(model_module, "load_builtin_work_config", return_value=selected):
+                    spec = service.session_spec(key, user_id="u-1")
+                intent, _ = spec.runtime_model()
+                self.assertEqual(intent.model_ref, wire_id)
+                self.assertEqual(intent.context_window, 1_000_000)
+                self.assertEqual(intent.capabilities.input_modalities, modalities)
+                self.assertEqual(
+                    intent.capabilities.reasoning_efforts, ("none", "low", "high", "max")
+                )
+                self.assertEqual(intent.approval_model_ref, "")
+                self.assertEqual(spec.config["call_url"], f"{DEEPRD_GATEWAY_BASE_URL}/responses")
+
+    def test_builtin_deepseek_snapshot_config_converges_to_the_strategy(self) -> None:
+        flash_snapshot = "bailian/deepseek-v4.1-flash-1017"
+        pro_snapshot = "bailian/deepseek-v4-pro-0813"
+        for old_key, snapshot, key, strategy in (
+            ("auto", flash_snapshot, "auto", "deepseek-v4.1-flash"),
+            ("", flash_snapshot, "auto", "deepseek-v4.1-flash"),
+            (flash_snapshot, flash_snapshot, "deepseek-v4.1-flash", "deepseek-v4.1-flash"),
+            (pro_snapshot, pro_snapshot, "deepseek-v4-pro", "deepseek-v4-pro"),
+        ):
+            with self.subTest(old_key=old_key):
+                config = {
+                    "provider": "openai",
+                    "base_url": DEEPRD_GATEWAY_BASE_URL,
+                    "selected_model_key": old_key,
+                    "model_name": snapshot,
+                    "small_model_name": snapshot,
+                    "reasoning_effort": "max",
+                }
+                migrated = converge_gateway_model_config(config)
+                self.assertEqual(migrated["selected_model_key"], key)
+                self.assertEqual(migrated["model_name"], strategy)
+                self.assertEqual(migrated["small_model_name"], strategy)
+                self.assertEqual(migrated["reasoning_effort"], "max")
+                self.assertEqual(model_module.current_model_key(migrated), key)
+                self.assertEqual(converge_gateway_model_config(migrated), migrated)
+                self.assertEqual(config["model_name"], snapshot)
+
+        external = {**config, "base_url": "https://personal.example/v1"}
+        self.assertEqual(converge_gateway_model_config(external), external)
 
     async def test_builtin_qwen_uses_independent_auto_review_model(self) -> None:
         config = {"model_name": "qwen3.8-max", "base_url": DEEPRD_GATEWAY_BASE_URL}
         self.assertEqual(
             {row["key"] for row in GATEWAY_MODEL_CATALOG},
-            {"auto", "qwen4-max", "qwen3.8-max", "qwen3.8-flash", "qwen3-next-80b-a3b-thinking"},
+            {
+                "auto",
+                "deepseek-v4.1-flash",
+                "deepseek-v4-pro",
+                "qwen4-max",
+                "qwen3.8-max",
+                "qwen3.8-flash",
+                "qwen3-next-80b-a3b-thinking",
+            },
         )
         settings = SimpleNamespace(runtime_executable=lambda: "codex")
         bridge = CompletionBridge("http://127.0.0.1:9999")
@@ -8902,7 +9022,7 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
             )
         reviewer = model_module.resolve_model_choice(intent.approval_model_ref, config)
         self.assertEqual(reviewer["route_kind"], "strategy")
-        for old_model in ("qwen", "qwen3.7-plus", "deepseek-v4-pro", "gpt-5.5"):
+        for old_model in ("qwen", "qwen3.7-plus", "gpt-5.5"):
             with self.assertRaises(ValueError):
                 model_module.resolve_model_choice(old_model, config)
             converged = converge_gateway_model_config(

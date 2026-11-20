@@ -3,9 +3,17 @@
 **English** · [简体中文](README.zh.md)
 
 Read before a Bridge call, not for local execution or the native plan tool.
-Use the model tool `scholarseed_bridge`, not a shell executable or direct HTTP.
-Call it with `{"capability":"…","operation":"…","request":{…}}`. For a large or
-multiline request, use the session-relative `request_file` instead of `request`.
+Use the CLI `scholarseed-bridge`, through the authorized shell, never direct HTTP.
+Run `scholarseed-bridge <capability> <operation> --json '<request JSON>'`.
+Guides may describe an operation as `{"capability":"…","operation":"…","request":{…}}`:
+the first two fields become command arguments; pass only the request object to
+`--json`. For a large or multiline request, use `--request-file ./request.json`
+inside the authorized working directory, or `--stdin` for business JSON.
+The host supplies execution context; never read, print, copy or supply credentials.
+Keep a blocking command alive and wait for that same process; do not restart it.
+For an operation that may need an identical retry, choose a UUID with `--call-id`
+before starting and reuse it only with identical input. Never automatically retry
+a write whose outcome is unknown; retain its domain receipt and report the uncertainty.
 The outer operation selects the endpoint; an inner `request.operation`, when
 present, selects the mutation.
 
@@ -22,8 +30,8 @@ bundled with the running release is sufficient; do not make a preliminary help c
 Only if the operation is absent, the releases may differ, or the host reports a
 stale contract, use `contract/describe` for that operation:
 
-```json
-{"capability":"contract","operation":"describe","request":{"target_capability":"artifact","target_operation":"publish"}}
+```sh
+scholarseed-bridge contract describe --json '{"target_capability":"artifact","target_operation":"publish"}'
 ```
 
 Use actual identifiers and inspect results. A schema or discovery result grants

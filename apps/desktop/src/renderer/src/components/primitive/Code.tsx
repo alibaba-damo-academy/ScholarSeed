@@ -136,7 +136,7 @@ function CodeContent({
         </code>
       </pre>
       {collapsible ? (
-        <div className="flex shrink-0 justify-between border-t border-solid border-[var(--vds-border-default)] px-[var(--vds-space-3)] py-[var(--vds-space-1)]">
+        <div className="flex shrink-0 justify-between border-t border-solid border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-[var(--vds-space-1)]">
           <Button
             variant="ghost"
             size="sm"

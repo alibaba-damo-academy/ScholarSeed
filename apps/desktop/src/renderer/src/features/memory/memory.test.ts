@@ -3,6 +3,7 @@ import test from 'node:test'
 import { buildSessionOpenRequest } from '../../api.ts'
 import {
   getSessionMemory,
+  loadMemoryDocument,
   synchronizeMemoryChanges,
   memoryErrorKey,
   memoryJobRunning,
@@ -24,6 +25,58 @@ const state: SessionMemoryState = {
   can_generate: true,
   busy: false,
 }
+
+test('memory document loading uses authorized library content and rejects absent or unreadable files', async () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: new EventTarget() })
+  const originalFetch = globalThis.fetch
+  let status = 'ok'
+  globalThis.fetch = async (url) => {
+    assert.match(String(url), /\/api\/serve\/memory\/libraries$/)
+    return new Response(
+      JSON.stringify({
+        groups: [
+          {
+            id: 'project',
+            scope: 'project',
+            name: '',
+            path: '/memory/',
+            entries: [],
+            files: [
+              {
+                name: 'expression.md',
+                path: '/memory/expression.md',
+                text: '# Saved preferences',
+                status,
+                entries: [],
+                updatedAt: 'revision',
+              },
+            ],
+          },
+        ],
+      })
+    )
+  }
+  try {
+    assert.equal(
+      (await loadMemoryDocument({ kind: 'memory', path: '/memory/expression.md' })).text,
+      '# Saved preferences'
+    )
+    await assert.rejects(
+      loadMemoryDocument({ kind: 'memory', path: '/outside/secret.md' }),
+      /memory_document_not_found/
+    )
+    status = 'unreadable'
+    await assert.rejects(
+      loadMemoryDocument({ kind: 'memory', path: '/memory/expression.md' }),
+      /memory_document_unreadable/
+    )
+  } finally {
+    globalThis.fetch = originalFetch
+    if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
+})
 
 test('new conversation uses the explicit draft memory choice without changing resume or fork identity', () => {
   assert.deepEqual(buildSessionOpenRequest(), {})

@@ -1,15 +1,15 @@
 """Private product Bridge operations for the Desktop workbench."""
 
-from contextlib import asynccontextmanager
 import os
 import re
+from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
-import httpx
 from pydantic import ValidationError
 
-from service.chat.api.bridge import bridge_caller, session_bridge_admission
+from service.chat.api.bridge import bridge_caller, callback_headers, session_bridge_admission
 from service.chat.service.sessions import SessionService
 from service.platform.activity import Activities
 from service.platform.bridge import (
@@ -36,7 +36,7 @@ def workbench_tool_router(sessions: SessionService, activities: Activities) -> A
 
     async def execute(request: Request, operation: str) -> JSONResponse:
         live = bridge_caller(request, sessions)
-        callback = request.headers.get(BRIDGE_CALLBACK_REQUEST_HEADER, "")
+        callback = callback_headers(request).get(BRIDGE_CALLBACK_REQUEST_HEADER, "")
         if (
             live is None
             or not live.active_product_turn_id
@@ -44,17 +44,20 @@ def workbench_tool_router(sessions: SessionService, activities: Activities) -> A
             or live.attachment_generation < 1
             or len(callback) > BRIDGE_CALLBACK_REQUEST_CHARS
             or not BRIDGE_CALLBACK_REQUEST_PATTERN.fullmatch(callback)
-            or request.headers.get(BRIDGE_CALLBACK_TURN_HEADER, "") != live.ledger.active_turn_id
+            or callback_headers(request).get(BRIDGE_CALLBACK_TURN_HEADER, "")
+            != live.ledger.active_turn_id
         ):
             return JSONResponse({"ok": False, "error": "bridge_access_denied"}, status_code=403)
 
         def result(error: str) -> JSONResponse:
-            return JSONResponse({
-                "ok": False,
-                "status": "failed",
-                "error": error,
-                "request_id": callback,
-            })
+            return JSONResponse(
+                {
+                    "ok": False,
+                    "status": "failed",
+                    "error": error,
+                    "request_id": callback,
+                }
+            )
 
         if not configured:
             return result("tool_unavailable")
@@ -118,11 +121,13 @@ def workbench_tool_router(sessions: SessionService, activities: Activities) -> A
             "failed",
         ):
             return result("tool_unavailable")
-        return JSONResponse({
-            **outcome,
-            "ok": outcome["status"] == "completed",
-            "request_id": callback,
-        })
+        return JSONResponse(
+            {
+                **outcome,
+                "ok": outcome["status"] == "completed",
+                "request_id": callback,
+            }
+        )
 
     @router.post(WORKBENCH_TOOL_ROUTE_PREFIX + "list_tools")
     async def list_tools(request: Request) -> JSONResponse:

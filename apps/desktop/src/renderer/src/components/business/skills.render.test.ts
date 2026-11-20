@@ -750,7 +750,14 @@ test(
       assert.equal(geometry.top, 12)
       assert.equal(geometry.bottom, 12)
       assert.equal(geometry.gap, 8)
-      await expect(connector.locator('.vds-card__footer')).toHaveCSS('padding-top', '12px')
+      await expect(connector.locator('.vds-card__footer')).toHaveCSS('padding-top', '0px')
+      await expect(connector.locator('.vds-card__footer')).toHaveCSS('border-top-width', '0px')
+      assert.equal(
+        await description.evaluate((element) => element.getBoundingClientRect().height),
+        await description.evaluate(
+          (element) => 2 * parseFloat(getComputedStyle(element).lineHeight)
+        )
+      )
       await expect(connector.locator('..')).toHaveCSS('row-gap', '12px')
       const internalGap = await connector.evaluate((element) => {
         const header = element.querySelector('.vds-card__header')!.getBoundingClientRect()
@@ -2695,7 +2702,10 @@ test(
       await openInstalledSkills(page)
       await expect(page.getByTestId('skill-card-skill-0')).toBeVisible()
       const localBox = await page.getByTestId('skill-card-skill-0').boundingBox()
-      assert.ok(localBox && localBox.height >= marketHeight)
+      assert.ok(
+        localBox && localBox.height >= marketHeight,
+        JSON.stringify({ localHeight: localBox?.height, marketHeight })
+      )
       assert.ok(localBox)
       await page.getByTestId('skill-view-skill-0').click()
       const localDialog = await page.getByTestId('skill-detail').boundingBox()

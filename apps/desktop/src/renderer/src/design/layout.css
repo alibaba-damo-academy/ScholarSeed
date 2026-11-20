@@ -1,5 +1,7 @@
 /* Page composition defaults; reader width follows the paper discovery design. */
 :root {
+  --vds-settings-model-table-min-width: 600px;
+  --vds-settings-model-columns: minmax(0, 1fr) 144px 72px minmax(160px, 1fr);
   --vds-popover-arrow-size: 8px;
   --vds-layout-catalog-content-width: 1000px;
   --vds-discovery-search-height: 44px;
@@ -265,7 +267,7 @@
   --vds-library-output-surface: #fff;
   --vds-library-output-header: var(--vds-bg-gray-hover);
   --vds-library-output-group: #f8f8f8;
-  --vds-library-output-border: #e3e3e3;
+  --vds-library-output-border: var(--vds-divider-default);
   --vds-library-output-divider: #f0f0f0;
   --vds-library-output-tag-background: #f0f4f2;
   --vds-library-output-tag-text: #637d70;
@@ -306,6 +308,7 @@
   --vds-project-selector-width: var(--vds-navigation-button-width);
   --vds-navigation-button-gap: 6px;
   --vds-navigation-button-icon-size: 14px;
+  --vds-navigation-button-disclosure-stroke: 1.1;
   --vds-layout-rail-width: 80px;
   --vds-layout-window-controls-end: 74px;
   --vds-layout-overview-title-inset: calc(
@@ -453,6 +456,9 @@
   --vds-composer-selection-width: 268px;
   --vds-composer-template-field-height: 26px;
   --vds-schedule-composer-min-height: 160px;
+  --vds-schedule-composer-padding-block: calc(
+    (var(--vds-control-height-md) - var(--vds-lh-body-lv2)) / 2 - var(--vds-border-width-1)
+  );
   --vds-composer-hint-padding-bottom: 10px;
   --vds-composer-send-icon-stroke: 1.8;
   --vds-reference-picker-max-height: calc(min(420px, 70vh) - var(--vds-space-2));
@@ -639,7 +645,7 @@
   --vds-ai-header-padding: 0 9px 0 14px;
   --vds-ai-session-gap: 6px;
   --vds-ai-session-font-size: 14.5px;
-  --vds-ai-session-font-weight: 600;
+  --vds-ai-session-font-weight: var(--vds-fw-medium);
   --vds-ai-session-letter-spacing: 0.03em;
   --vds-ai-header-actions-gap: 2px;
   --vds-ai-task-starters-gap: 7px;
@@ -678,8 +684,8 @@
   --vds-assistant-floating-panel-shadow:
     0 16px 42px rgb(30 28 18 / 16%), 0 2px 8px rgb(30 28 18 / 8%);
   --vds-assistant-stream-empty-line-height: 1.7;
-  --vds-assistant-stream-empty-heading-size: 20px;
-  --vds-assistant-stream-empty-description-size: 12.5px;
+  --vds-assistant-stream-empty-heading-size: var(--vds-font-display-lv1);
+  --vds-assistant-stream-empty-description-size: var(--vds-font-body-lv1);
   --vds-literature-author-tooltip-max-height: 240px;
   --vds-literature-search-query-max-width: 350px;
   /* Keeps optional metadata from displacing the primary status in compact rows. */
@@ -688,12 +694,10 @@
   --vds-layout-new-tab-options-width: 470px;
   --vds-conversation-content-width: 760px;
   --vds-project-welcome-width: 620px;
-  --vds-project-welcome-top: 52px;
+  --vds-project-welcome-top: var(--vds-space-5);
   --vds-project-starters-width: 550px;
   --vds-conversation-interaction-reply-max-width: 100%;
-  --vds-conversation-inline-gutter: calc(
-    var(--vds-space-4) - var(--vds-conversation-scrollbar-width)
-  );
+  --vds-conversation-inline-gutter: var(--vds-space-6);
   --vds-conversation-scrollbar-width: 9px;
 }
 
@@ -725,7 +729,7 @@
   --vds-library-output-surface: var(--vds-surface-raised);
   --vds-library-output-header: var(--vds-surface-muted);
   --vds-library-output-group: var(--vds-surface-muted);
-  --vds-library-output-border: var(--vds-border-default);
+  --vds-library-output-border: var(--vds-divider-default);
   --vds-library-output-divider: var(--vds-divider-default);
   --vds-library-output-tag-background: var(--vds-brand-light-bg-default);
   --vds-library-output-tag-text: var(--vds-brand-text-primary);

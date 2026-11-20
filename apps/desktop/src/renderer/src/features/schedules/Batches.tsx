@@ -30,6 +30,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   IconButton,
+  Tooltip,
 } from '../../components/ui'
 import {
   ALL_FILTER,
@@ -174,6 +175,8 @@ export function Batches({
           >
             {selecting && (
               <Checkbox
+                size="small"
+                className="self-start mt-[calc(var(--vds-space-1)+var(--vds-space-half)+(var(--vds-lh-body-lv1)-var(--vds-checkbox-size))/2)]"
                 aria-label={t('selectBatch', { name: label(run) })}
                 checked={chosen.includes(run)}
                 disabled={busy || !eligible.includes(run)}
@@ -283,6 +286,7 @@ export function Batches({
         {selecting ? (
           <div className="flex items-center gap-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-2)]">
             <Checkbox
+              size="small"
               aria-label={t('selectAllBatches')}
               checked={
                 chosen.length === eligible.length && eligible.length > 0
@@ -296,28 +300,34 @@ export function Batches({
                 setSelected(checked ? eligible.map((run) => run.id) : [])
               }
             />
-            <span className="flex-1 text-[var(--vds-text-tertiary)]">
+            <span className="flex-1 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
               {t('selectedBatches', { count: chosen.length })}
             </span>
-            <IconButton
-              icon={<X />}
-              size="xs"
-              variant="ghostIcon"
-              label={t('cancel')}
-              disabled={busy}
-              onClick={() => {
-                setSelecting(false)
-                setSelected([])
-              }}
-            />
-            <IconButton
-              icon={<Archive />}
-              size="xs"
-              variant="ghostIcon"
-              label={t('archiveSelected', { count: chosen.length })}
-              disabled={busy || !chosen.length}
-              onClick={() => setConfirming(true)}
-            />
+            <Tooltip content={t('cancelSelection')}>
+              <IconButton
+                icon={<X />}
+                size="xs"
+                variant="ghostIcon"
+                label={t('cancelSelection')}
+                title={undefined}
+                disabled={busy}
+                onClick={() => {
+                  setSelecting(false)
+                  setSelected([])
+                }}
+              />
+            </Tooltip>
+            <Tooltip content={t('archiveSelected', { count: chosen.length })}>
+              <IconButton
+                icon={<Archive />}
+                size="xs"
+                variant="ghostIcon"
+                label={t('archiveSelected', { count: chosen.length })}
+                title={undefined}
+                disabled={busy || !chosen.length}
+                onClick={() => setConfirming(true)}
+              />
+            </Tooltip>
           </div>
         ) : (
           visible.length > HISTORY_PREVIEW_LIMIT && (

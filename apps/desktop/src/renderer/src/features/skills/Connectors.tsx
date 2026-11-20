@@ -967,7 +967,7 @@ export function Connectors({
                           onClick={() => setDetail(item.id)}
                         />
                       </Tooltip>
-                      <CardHeader className="pointer-events-none min-h-0 flex-1 !mb-0 !gap-[var(--vds-space-2)] px-[var(--vds-space-4)]">
+                      <CardHeader className="pointer-events-none min-h-0 flex-1 content-start !mb-0 !gap-[var(--vds-space-2)] px-[var(--vds-space-4)]">
                         <div className="flex min-h-[var(--vds-control-height-sm)] min-w-0 items-center gap-[var(--vds-space-2)]">
                           <CardTitle className="flex-1 truncate !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
                             {item.name}
@@ -1050,11 +1050,11 @@ export function Connectors({
                             controls(item, true, 'action')
                           )}
                         </div>
-                        <CardDescription className="line-clamp-2 font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
+                        <CardDescription className="line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
                           {describe(item)}
                         </CardDescription>
                       </CardHeader>
-                      <CardFooter className="pointer-events-none !mt-0 mx-[var(--vds-space-4)] !flex-nowrap !justify-start gap-[var(--vds-space-1)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-3)]">
+                      <CardFooter className="pointer-events-none !mt-0 mx-[var(--vds-space-4)] !flex-nowrap !justify-start gap-[var(--vds-space-1)]">
                         <Badge
                           size="sm"
                           variant="secondary"
