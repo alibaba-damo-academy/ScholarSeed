@@ -15,6 +15,8 @@ import {
   EllipsisText,
   IconButton,
   Switch,
+  Tooltip,
+  useToast,
 } from '../../components/ui'
 import { OVERVIEW_CARD_CLASS } from '../../components/business/SessionArtifacts'
 import { activeThread, useApp } from '../../store'
@@ -222,6 +224,7 @@ export function ScheduleConversationEdit(): React.JSX.Element | null {
 export function ScheduleOverview(): React.JSX.Element | null {
   const { result, sessionId, project, failed, refresh, acceptTask } = useConversation()
   const { t } = useTranslation('schedules')
+  const { toast } = useToast()
   const { showHistory } = useScheduleCreation()
   const runAndOpen = useScheduleExecution()
   const [editing, setEditing] = useState(false)
@@ -263,14 +266,17 @@ export function ScheduleOverview(): React.JSX.Element | null {
     }
   }
   return (
-    <div data-testid="schedule-overview" className={OVERVIEW_CARD_CLASS}>
+    <div
+      data-testid="schedule-overview"
+      className={`group/schedule-overview ${OVERVIEW_CARD_CLASS}`}
+    >
       <div className="grid min-w-0 gap-[var(--vds-space-1)]">
         {task ? (
           <div
             className={`group/schedule-card grid min-w-0 rounded-[var(--vds-radius-4)] px-[var(--vds-space-2)] py-[calc(var(--vds-space-1)+var(--vds-space-half))] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-within:bg-[var(--vds-bg-white-hover-transparent)] ${menuOpen ? 'bg-[var(--vds-bg-white-hover-transparent)]' : ''}`}
             data-menu-open={menuOpen}
           >
-            <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
+            <div className="flex min-h-[var(--vds-control-height-mini)] min-w-0 items-center gap-[var(--vds-space-2)]">
               <EllipsisText
                 tabIndex={0}
                 tooltipPortalled
@@ -278,12 +284,12 @@ export function ScheduleOverview(): React.JSX.Element | null {
                 tooltipContentClassName="[overflow-wrap:anywhere]"
                 wrapperClassName="flex-1"
                 data-testid="schedule-overview-title"
-                className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]"
+                className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
               >
                 {t('overviewTitle', { name: task.name })}
               </EllipsisText>
               <ScheduleMenu
-                className="pointer-events-none opacity-0 group-hover/schedule-card:pointer-events-auto group-hover/schedule-card:opacity-[var(--vds-opacity-full)] group-focus-within/schedule-card:pointer-events-auto group-focus-within/schedule-card:opacity-[var(--vds-opacity-full)] group-data-[menu-open=true]/schedule-card:pointer-events-auto group-data-[menu-open=true]/schedule-card:opacity-[var(--vds-opacity-full)]"
+                className="pointer-events-none absolute opacity-0 group-hover/schedule-overview:relative group-hover/schedule-overview:pointer-events-auto group-hover/schedule-overview:opacity-[var(--vds-opacity-full)] group-focus-within/schedule-overview:relative group-focus-within/schedule-overview:pointer-events-auto group-focus-within/schedule-overview:opacity-[var(--vds-opacity-full)] aria-expanded:relative aria-expanded:pointer-events-auto aria-expanded:opacity-[var(--vds-opacity-full)]"
                 onOpenChange={setMenuOpen}
                 busy={busy}
                 running={running}
@@ -292,19 +298,26 @@ export function ScheduleOverview(): React.JSX.Element | null {
                 onEdit={() => setEditing(true)}
                 onDelete={() => setDeleting(true)}
               />
-              <Switch
-                className="[--vds-switch-width:var(--vds-space-8)] [--vds-switch-height:var(--vds-icon-9)] [--vds-switch-thumb-size:var(--vds-icon-7)]"
-                checked={task.enabled}
-                disabled={busy || (task.frequency === 'once' && !task.next_at)}
-                aria-label={t(task.enabled ? 'pauseTask' : 'enableTask', { name: task.name })}
-                onCheckedChange={(enabled) =>
-                  void mutate(async () => {
-                    acceptTask(
-                      await saveSchedule(project.id, task.id, task, task.revision, enabled)
-                    )
-                  })
-                }
-              />
+              <Tooltip
+                content={t(task.enabled ? 'turnOffTask' : 'turnOnTask')}
+                side="top"
+                portalled
+              >
+                <Switch
+                  className="[--vds-switch-width:var(--vds-space-8)] [--vds-switch-height:var(--vds-icon-9)] [--vds-switch-thumb-size:var(--vds-icon-7)]"
+                  checked={task.enabled}
+                  disabled={busy || (task.frequency === 'once' && !task.next_at)}
+                  aria-label={t(task.enabled ? 'pauseTask' : 'enableTask', { name: task.name })}
+                  onCheckedChange={(enabled) =>
+                    void mutate(async () => {
+                      acceptTask(
+                        await saveSchedule(project.id, task.id, task, task.revision, enabled)
+                      )
+                      toast({ title: t(enabled ? 'taskEnabled' : 'taskDisabled'), tone: 'success' })
+                    })
+                  }
+                />
+              </Tooltip>
             </div>
           </div>
         ) : (

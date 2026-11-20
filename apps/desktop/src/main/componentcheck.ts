@@ -71,6 +71,7 @@ function mountFrame(
   state: unknown,
   timeout: number
 ): Promise<void> {
+  const READ_ONLY_ERROR = 'component_check_read_only'
   return new Promise((resolve, reject) => {
     const frame = document.createElement('iframe')
     frame.sandbox.add('allow-scripts')
@@ -95,7 +96,7 @@ function mountFrame(
             channel,
             lease,
             requestId: message.requestId,
-            error: 'component_check_read_only',
+            error: READ_ONLY_ERROR,
           },
           '*'
         )

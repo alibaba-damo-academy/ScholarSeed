@@ -1212,7 +1212,7 @@ declare module 'i18next' {
             "sourceUnavailable": "无法打开来源，来源可能已删除或不可用。",
             "empty": "暂无",
             "directory": "在文件夹中打开",
-            "directoryMac": "访达中打开",
+            "directoryMac": "在访达打开",
             "directoryFailed": "无法打开产物工作目录，请重试。"
         },
         "loginPrompt": {
@@ -8464,8 +8464,10 @@ declare module 'i18next' {
         "retry": "重试",
         "actionFailed": "操作未完成，请刷新后重试。任务正在运行时不能重复运行或删除。",
         "pauseTask": "暂停{{name}}",
-        "turnOffTask": "关闭定时任务",
-        "turnOnTask": "打开定时任务",
+        "turnOffTask": "停用定时任务",
+        "turnOnTask": "启用定时任务",
+        "taskEnabled": "定时任务已启用",
+        "taskDisabled": "定时任务已停用",
         "enableTask": "启用{{name}}",
         "next": "下次执行：{{time}}",
         "paused": "已暂停",
