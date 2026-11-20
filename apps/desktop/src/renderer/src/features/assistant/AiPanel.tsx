@@ -22,6 +22,7 @@ import {
   Minimize2,
   Pencil,
   RotateCcwClock,
+  Search,
   Trash,
   X,
 } from 'lucide-react'
@@ -277,7 +278,7 @@ export function AiPanel({
         shortcut: currentShortcutPlatform() === 'mac' ? '⌘F' : 'Ctrl+F',
       })}
       data-testid="conversation-find-open"
-      icon={<IconFont type="line-operation-search" />}
+      icon={<Search strokeWidth={1.7} />}
       aria-pressed={findOpen}
       onClick={() => {
         if (findOpen) setFindOpen(false)
