@@ -1,0 +1,7 @@
+{
+  "feedback_id": "sample-quantity",
+  "description": "After entering 12 items, the summary displayed 1. Reopening the summary displayed 12.",
+  "environment": {"platform": "unknown", "build": null},
+  "expected": "The summary shows the saved quantity on first open.",
+  "evidence": []
+}
