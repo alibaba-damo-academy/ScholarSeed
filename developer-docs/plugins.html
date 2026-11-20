@@ -387,7 +387,7 @@ version: &quot;0.1.0&quot;
 }
 </code></pre>
 <h2 id="create--request-the-card">Request the Card</h2>
-<p>After installation and enabling, the AI requests the card with these <code>scholarseed_bridge</code> arguments:</p>
+<p>After installation and enabling, the AI requests the card with <code>scholarseed-bridge component request</code>, passing the inner <code>request</code> object below with <code>--json</code>.</p>
 <pre><code class="language-json">{
   &quot;capability&quot;: &quot;component&quot;,
   &quot;operation&quot;: &quot;request&quot;,
@@ -693,7 +693,7 @@ scholarseed-bridge component preflight --json '{&quot;slots&quot;:[&quot;reading
 <pre><code class="language-sh">scholarseed-bridge --help
 scholarseed-bridge component request --help
 </code></pre>
-<p>AI can also call the <code>scholarseed_bridge</code> model tool using <code>{capability, operation, request}</code>. JSON examples below use that envelope; the CLI's <code>--json</code> accepts only its inner <code>request</code>.</p>
+<p>The JSON examples below describe operations as <code>{capability, operation, request}</code>. Pass <code>capability</code> and <code>operation</code> as CLI positional arguments and pass the inner <code>request</code> object with <code>--json</code>.</p>
 <h2 id="api--inspect-the-actual-contract">Inspect the Actual Contract</h2>
 <p>In a Python environment with the matching backend installed, run:</p>
 <pre><code class="language-sh">python -m service.cli.plugins describe
