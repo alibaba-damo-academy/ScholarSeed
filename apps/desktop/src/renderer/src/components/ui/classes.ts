@@ -33,7 +33,7 @@ export type BadgeTone =
   | 'secondary'
   | 'success'
   | 'warning'
-export type TagSize = 'default' | 'small'
+export type TagSize = 'default' | 'small' | 'tab'
 export type TagTone = BadgeTone
 export const SEMANTIC_TAG_COLORS = ['brand', 'error', 'warning', 'notice'] as const
 export type SemanticTagColor = (typeof SEMANTIC_TAG_COLORS)[number]
@@ -184,7 +184,10 @@ const TAG_BASE_CLASS_NAME = [
   'text-[var(--vds-tag-color)]',
   'whitespace-nowrap',
 ].join(' ')
+const TAB_ITEM_SIZE_CLASS_NAME =
+  'min-h-[calc(var(--vds-control-height-md)-var(--vds-space-1)-var(--vds-space-half))] rounded-[var(--vds-radius-3)] px-[var(--vds-space-3)] py-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)]'
 const TAG_SIZE_CLASS_NAMES: Record<TagSize, string> = {
+  tab: cx(TAB_ITEM_SIZE_CLASS_NAME, '!border-0'),
   default:
     '[border-radius:6px] h-[24px] [padding:3px_8px] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]',
   small:
@@ -441,8 +444,10 @@ const TABS_BASE_CLASS_NAMES: Record<TabsOrientation, string> = {
 }
 const TABS_LIST_CLASS_NAME =
   'group/tabs-list relative !inline-flex h-8 min-w-0 items-center justify-center gap-0 rounded-[var(--vds-radius-3)] border-0 bg-[var(--vds-other-overlay-1)] p-[3px] text-[var(--vds-text-tertiary)] aria-[orientation=vertical]:h-auto aria-[orientation=vertical]:flex-col aria-[orientation=vertical]:items-stretch aria-[orientation=vertical]:gap-[var(--vds-space-1)]'
-const TABS_TRIGGER_CLASS_NAME =
-  'relative z-[var(--vds-z-local-raised)] inline-flex min-h-[26px] items-center justify-center rounded-[var(--vds-radius-3)] border-0 bg-transparent px-[var(--vds-space-3)] py-1 [font-family:inherit] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-tertiary)] cursor-pointer transition-[color,box-shadow] duration-150 ease-[ease] hover:not-disabled:text-[var(--vds-text-primary)] focus-visible:outline-none focus-visible:shadow-[var(--vds-focus-ring)] disabled:cursor-not-allowed disabled:opacity-[var(--vds-opacity-disabled)] data-[state=inactive]:font-[var(--vds-fw-regular)] data-[state=active]:text-[var(--vds-text-primary)] group-aria-[orientation=vertical]/tabs-list:data-[state=active]:bg-[var(--vds-tabs-active-bg)] group-aria-[orientation=vertical]/tabs-list:data-[state=active]:shadow-[var(--vds-tabs-active-shadow)]'
+const TABS_TRIGGER_CLASS_NAME = [
+  TAB_ITEM_SIZE_CLASS_NAME,
+  'relative z-[var(--vds-z-local-raised)] inline-flex items-center justify-center border-0 bg-transparent [font-family:inherit] text-[var(--vds-text-tertiary)] cursor-pointer transition-[color,box-shadow] duration-150 ease-[ease] hover:not-disabled:text-[var(--vds-text-primary)] focus-visible:outline-none focus-visible:shadow-[var(--vds-focus-ring)] disabled:cursor-not-allowed disabled:opacity-[var(--vds-opacity-disabled)] data-[state=inactive]:font-[var(--vds-fw-regular)] data-[state=active]:text-[var(--vds-text-primary)] group-aria-[orientation=vertical]/tabs-list:data-[state=active]:bg-[var(--vds-tabs-active-bg)] group-aria-[orientation=vertical]/tabs-list:data-[state=active]:shadow-[var(--vds-tabs-active-shadow)]',
+].join(' ')
 const TABS_CONTENT_CLASS_NAME =
   'min-w-0 rounded-none border-0 bg-transparent p-0 text-[var(--vds-text-secondary)]'
 const TABS_INDICATOR_CLASS_NAME =

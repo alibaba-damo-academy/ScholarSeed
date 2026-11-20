@@ -19,10 +19,12 @@ test('interest removal fades labels without shrinking them and remains keyboard 
         import React, { useState } from 'react'
         import { createRoot } from 'react-dom/client'
         import { Interests } from './src/renderer/src/features/literature/Interests'
+        import { Tabs, TabsList, TabsTrigger } from './src/renderer/src/components/ui'
         function App() {
           const [items, setItems] = useState(['Deep learning', 'Language models', 'a', '中', 'abc'].map(id => ({ id, label: {zh: id, en: id}, paperIds: [] })))
-          return <Interests items={items} language="en" onAdd={() => {}}
-            onRemove={id => setItems(items.filter(item => item.id !== id))} />
+          return <><Tabs><TabsList><TabsTrigger value="reference">Reference</TabsTrigger></TabsList></Tabs>
+            <Interests items={items} language="en" onAdd={() => {}}
+            onRemove={id => setItems(items.filter(item => item.id !== id))} /></>
         }
         createRoot(document.getElementById('root')).render(<App />)
       `,
@@ -63,6 +65,20 @@ test('interest removal fades labels without shrinking them and remains keyboard 
     await page.addStyleTag({ content: compiled.css })
     await page.addScriptTag({ content: bundle.outputFiles[0].text })
     const group = page.getByRole('group')
+    const dimensions = (element: Element) => {
+      const style = getComputedStyle(element)
+      return [
+        element.getBoundingClientRect().height,
+        style.fontSize,
+        style.lineHeight,
+        style.padding,
+        style.borderRadius,
+      ]
+    }
+    assert.deepEqual(
+      await group.locator('.vds-tag').first().evaluate(dimensions),
+      await page.getByRole('tab').evaluate(dimensions)
+    )
     for (const text of ['a', '中', 'abc']) {
       const close = group.getByRole('button', { name: `Remove ${text}`, exact: true })
       const shortTag = close.locator('..')
