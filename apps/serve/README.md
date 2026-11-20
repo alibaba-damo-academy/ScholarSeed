@@ -431,6 +431,26 @@ The packaged default configuration source for a Windows per-user installation us
 ## Windows Session Directory Attribute Permissions
 
 Historical unassigned sessions continue to use Home/service/sessions/session-ID; they are not migrated. New unassigned sessions use the registered Literature Overview project. The composition root passes only the three product directories Home, service, and sessions to sandbox permission preparation, adding non-inheritable read-attributes permission to each directory itself. It does not grant permissions recursively, expose directory listing or private file contents, or change UAC. Private-directory validation accepts this exact metadata permission; file permissions and inherited/content permissions remain strictly rejected. Home/projects remains in use for Trace ledger lookup and is not repurposed as the session workspace.
+
+Bridge CLI additionally needs to cross the ancestors of `Home/bridge-contexts`.
+The composition root declares this store separately; Windows resource preparation
+resolves the actual sandbox-group SID, checks any installation principal binding,
+and adds only non-inheritable `FILE_TRAVERSE | SYNCHRONIZE` where needed on the
+existing chain, including the account directory when it is an ancestor. The
+volume root is excluded. Existing Everyone grants satisfying this exact access
+need no mutation. Reparse paths and applicable denials remain failures; the full
+chain is pinned and checked before any grant, and ACL updates preserve unrelated
+entries, owner and control bits. A missing store is not created by preparation
+and is rechecked on later Thread admission.
+
+This shared traversal grant does not list the store, read its files, or authorize
+individual context directories. The native per-execution filesystem profile must
+still enforce the deny on the store and the read-only exception for the current
+context. This is separate from server-side grant revocation. Windows acceptance
+must verify actual own-context reading, peer-context rejection, non-writability,
+and expired-grant rejection under the real restricted task identity. ACL and
+projection contracts alone do not establish that acceptance. macOS does not run
+this ACL preparation.
 <a id="启动健康与能力"></a>
 ## Startup Health and Capabilities
 
