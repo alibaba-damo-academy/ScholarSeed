@@ -117,7 +117,11 @@ full source messages are retained in the global library for independent provenan
 project maintenance still follows its own switch. In both libraries, unchanged consolidated
 results complete the batch without increasing the library revision. Overview reuse continues
 to follow the existing generation-input comparison. Global and project overviews
-remain separate, and the other dimensions retain their existing maintenance behavior.
+remain separate. After extraction, the enabled global and project maintenance/overview
+chains run concurrently under their existing per-library writer locks. All child work
+settles before the batch returns; successful scopes are reused on retry. Database
+transactions and file publication retain their existing serialization. The other
+dimensions retain their existing maintenance behavior.
 
 At local 02:00, Serve flushes completed conversations below the five-turn threshold,
 consolidates each enabled library through the session's selected model and existing

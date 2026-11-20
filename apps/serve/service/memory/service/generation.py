@@ -111,12 +111,8 @@ async def generate_scopes(service, owner, namespace, snapshot, publish, maintena
                 records = await service.extract_snapshot(owner, namespace, key, snapshot)
             checkpoint = partition_snapshot(snapshot, records)
             service.store.save_scoped_extraction(owner, namespace, key, checkpoint)
-    results = {}
-    for label, target in (("global", GLOBAL_NAMESPACE), ("project", namespace)):
-        if label == "project" and namespace == GLOBAL_NAMESPACE:
-            continue
-        if label not in maintenance_scopes or (label == "project" and label not in checkpoint):
-            continue
+
+    async def generate_scope(label, target):
         lock = service.scope_writers.setdefault((owner, target), asyncio.Lock())
         async with lock:
             chunk = (
@@ -125,8 +121,23 @@ async def generate_scopes(service, owner, namespace, snapshot, publish, maintena
                 else checkpoint[label]
             )
             result = await apply_partition(service, owner, target, key, chunk, publish)
-            results[label] = result
             require(result["status"] == "committed", "scoped_maintenance_incomplete")
+            return result
+
+    scopes = {
+        label: target
+        for label, target in (("global", GLOBAL_NAMESPACE), ("project", namespace))
+        if label in maintenance_scopes
+        and (label == "global" or (namespace != GLOBAL_NAMESPACE and label in checkpoint))
+    }
+    completed = await service._settled(
+        [asyncio.create_task(generate_scope(label, target)) for label, target in scopes.items()]
+    )
+    # Preserve successful receipts and join both writers before reporting a failure.
+    for result in completed:
+        if isinstance(result, BaseException):
+            raise result
+    results = dict(zip(scopes, completed))
     primary = results.get("project", results.get("global", {}))
     errors = [
         result["overview_error"] for result in results.values() if result.get("overview_error")
