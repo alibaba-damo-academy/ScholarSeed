@@ -106,7 +106,7 @@ export function Diagram({
       value={showSource || error || pending ? 'source' : 'figure'}
       onValueChange={(value) => setShowSource(value === 'source')}
       data-testid="conversation-diagram"
-      className={`group/conversation-card !block my-[var(--vds-space-3)] min-w-0 overflow-hidden rounded-[var(--vds-radius-6)] border border-solid bg-[var(--vds-fill-2)] ${error ? 'border-[var(--vds-warning-light-border)]' : 'border-[var(--vds-border-default)]'}`}
+      className={`group/conversation-card !block my-[var(--vds-space-3)] min-w-0 overflow-hidden rounded-[var(--vds-radius-6)] border border-solid bg-[var(--vds-fill-2)] ${error ? 'border-[var(--vds-warning-light-border)]' : 'border-[var(--vds-divider-default)]'}`}
     >
       <div data-testid="diagram-toolbar" className={CARD_HEADER}>
         <span title={label} className="min-w-0 truncate [font-weight:var(--vds-fw-regular)]">

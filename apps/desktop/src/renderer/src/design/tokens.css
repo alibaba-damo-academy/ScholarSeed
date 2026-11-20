@@ -212,12 +212,13 @@
     /* Semantic - Line & Border (线条&图标色) */
     --vds-divider-default: #e8e8e8;
     --vds-border-default: #dfdfdf;
-    --vds-menu-separator-color: var(--vds-border-default);
+    --vds-divider-menu: var(--vds-divider-default);
     --vds-pophover-default: rgba(255, 255, 255, 0);
     --vds-border-brand: #9dc4b2;
     --vds-icon-outline-muted: #a2a2a2;
     --vds-icon-fill-default: #929292;
     --vds-icon-outline-default: #6d6d6d;
+    --vds-ai-assistant-icon-filter: none;
 
     /* Semantic - Brand (主题色) */
     --vds-text-on-brand: var(--vds-static-white);
@@ -504,7 +505,7 @@
     --vds-fw-light: 300;
     --vds-fw-regular: 400;
     --vds-fw-medium: 500;
-    --vds-fw-semibold: 600;
+    --vds-fw-semibold: var(--vds-fw-medium);
 
     /* Border widths */
     --vds-border-width-1: 1px;
@@ -576,12 +577,13 @@
     /* Semantic - Line & Border */
     --vds-divider-default: #303030;
     --vds-border-default: #363636;
-    --vds-menu-separator-color: var(--vds-line-8);
+    --vds-divider-menu: #3d3d3d;
     --vds-pophover-default: rgba(255, 255, 255, 0.07);
     --vds-border-brand: var(--vds-brand-5);
     --vds-icon-outline-muted: #6f6f6f;
     --vds-icon-fill-default: #818181;
     --vds-icon-outline-default: #aaaaaa;
+    --vds-ai-assistant-icon-filter: brightness(1.7) saturate(0.85) contrast(0.94);
 
     /* Semantic - Brand (绿色，暗色推导) */
     /* Keep dark brand foregrounds stable across interaction states. */
@@ -770,12 +772,13 @@
 
       --vds-divider-default: #303030;
       --vds-border-default: #363636;
-      --vds-menu-separator-color: var(--vds-line-8);
+      --vds-divider-menu: #3d3d3d;
       --vds-pophover-default: rgba(255, 255, 255, 0.07);
       --vds-border-brand: var(--vds-brand-5);
       --vds-icon-outline-muted: #6f6f6f;
       --vds-icon-fill-default: #818181;
       --vds-icon-outline-default: #aaaaaa;
+      --vds-ai-assistant-icon-filter: brightness(1.7) saturate(0.85) contrast(0.94);
 
       /* Keep dark brand foregrounds stable across interaction states. */
       --vds-text-on-brand: var(--vds-brand-10);

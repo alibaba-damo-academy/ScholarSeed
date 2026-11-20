@@ -364,6 +364,7 @@ import {
   versionDiffTab,
 } from './features/workbench/tabs'
 import { StoreContext } from './storeContext'
+import { SessionDeparture } from './departure'
 import { INITIAL_CREDITS_STATE, type CreditsState } from './account'
 
 export type CapKind = 'skill'
@@ -1674,6 +1675,7 @@ export interface Actions extends AssistantIngress {
       citation?: Omit<CitationFocus, 'sequence'>
       annotation?: Omit<AnnotationFocus, 'sequence'>
       selection?: SelectionReveal
+      openReading?: boolean
     }
   ) => Promise<boolean>
   /** 附件被删除后收掉它已打开的文档标签，避免界面继续显示已不存在的全文。 */
@@ -1715,6 +1717,7 @@ export interface Store {
   set: (patch: Patch, cause?: NavigationCause) => void
   composerDraft: ComposerDraftStore
   composerSubmission: ComposerSubmission
+  sessionDeparture: SessionDeparture
   closeMenus: () => void
   act: Actions
   patchThread: (id: string | null, patch: ThreadPatch) => void
@@ -1791,6 +1794,8 @@ export function StoreProvider({
     if (diagnostic) console.info(NAVIGATION_DIAGNOSTIC_PREFIX, diagnostic)
   }, [state.navigationObservation])
   const composerDraft = useRef<ComposerDraftStore | null>(null)
+  const sessionDeparture = useRef<SessionDeparture | null>(null)
+  if (!sessionDeparture.current) sessionDeparture.current = new SessionDeparture()
   const composerSubmission = useRef<ComposerSubmission | null>(null)
   if (!composerSubmission.current) composerSubmission.current = createComposerSubmission()
   if (!composerDraft.current) {
@@ -3345,7 +3350,15 @@ export function StoreProvider({
       },
       openSession: (id, focus, intent = 'assistant', sendForkDraft = false) => {
         const previous = stateRef.current.activeSession
-        const switching = previous !== id || stateRef.current.threads[id]?.readOnly
+        const switching = previous !== id || stateRef.current.threads[id]?.readOnly === true
+        if (
+          !sendForkDraft &&
+          sessionDeparture.current!.defer(
+            () => actRef.current.openSession(id, focus, intent, sendForkDraft),
+            switching
+          )
+        )
+          return
         if (switching) rememberSessionDraft(true)
         const draft = sessionDrafts.current!.get(composerDraftKey(id, null)!)
         if (switching) composerDraft.current!.set(draft?.text ?? '')
@@ -3462,6 +3475,13 @@ export function StoreProvider({
       },
       openPanelSession: (node, focus) => {
         if (node.container || node.openable === false) return
+        if (
+          sessionDeparture.current!.defer(
+            () => actRef.current.openPanelSession(node, focus),
+            stateRef.current.activeSession !== node.id
+          )
+        )
+          return
         if (stateRef.current.activeSession !== node.id) {
           rememberSessionDraft(true)
           composerDraft.current!.set('')
@@ -3488,6 +3508,7 @@ export function StoreProvider({
       },
       returnHome: () => {
         if (preferenceWriter.current!.isFrozen()) return
+        if (sessionDeparture.current!.defer(() => actRef.current.returnHome())) return
         rememberSessionDraft(true)
         navigationRecoveryEpoch.current += 1
         navigationRestoreStarted.current = true
@@ -3514,6 +3535,8 @@ export function StoreProvider({
         }
         if (projectId && current.projects.some((project) => project.id === projectId)) {
           if (current.homeSelectedProjectId === projectId && current.mainView === 'resource') return
+          if (sessionDeparture.current!.defer(() => actRef.current.openProjectCenter(options)))
+            return
           actRef.current.selectProject(projectId)
           actRef.current.openWorkbenchView('resource', { preserveProject: true })
           return
@@ -3521,6 +3544,13 @@ export function StoreProvider({
         actRef.current.openWorkbenchView('home')
       },
       selectProject: (projectId) => {
+        if (
+          sessionDeparture.current!.defer(
+            () => actRef.current.selectProject(projectId),
+            stateRef.current.homeSelectedProjectId !== projectId
+          )
+        )
+          return
         if (stateRef.current.homeSelectedProjectId !== projectId) {
           rememberSessionDraft(true)
           composerDraft.current!.set('')
@@ -3662,6 +3692,7 @@ export function StoreProvider({
         })
       },
       clearSessionSelection: () => {
+        if (sessionDeparture.current!.defer(() => actRef.current.clearSessionSelection())) return
         rememberSessionDraft(true)
         composerDraft.current!.reset()
         setState((current) => {
@@ -3702,6 +3733,12 @@ export function StoreProvider({
       },
       openWorkbenchView: (view, options) => {
         if (!availabilityPolicy.routeAvailable(view)) return
+        if (sessionDeparture.current!.defer(() => actRef.current.openWorkbenchView(view, options)))
+          return
+        const leavesProjectScope =
+          view === 'home' ||
+          ((view === 'skills' || view === 'literature' || view === 'discovery') &&
+            !options?.preserveProject)
         rememberSessionDraft(true)
         setState(
           (current) => {
@@ -3764,10 +3801,6 @@ export function StoreProvider({
                 : (fixed?.id ?? activeTabForWorkbenchView(view, current, tabs))
             const workspace = documentWorkspaces.forProject(current.homeSelectedProjectId)
             if (workspace.getSnapshot().tabs[activeTab]) workspace.focusTab(activeTab)
-            const leavesProjectScope =
-              view === 'home' ||
-              ((view === 'skills' || view === 'literature' || view === 'discovery') &&
-                !options?.preserveProject)
             if (leavesProjectScope) rememberScopeConversation(current)
             const targetProjectId = leavesProjectScope ? null : current.homeSelectedProjectId
             const changesAssistantScope = assistantProject(current).projectId !== targetProjectId
@@ -6245,6 +6278,7 @@ export function StoreProvider({
         )
       },
       startPanelDraft: (seed = {}) => {
+        if (sessionDeparture.current!.defer(() => actRef.current.startPanelDraft(seed))) return
         rememberSessionDraft(true)
         composerDraft.current!.reset(seed.composerText ?? '')
         setState((current) => {
@@ -6754,6 +6788,7 @@ export function StoreProvider({
             AnnotationFocus | undefined
           workspace.setTabViewState(tabId, {
             ...tab?.viewState,
+            ...(options?.openReading ? { openReading: true } : {}),
             ...(page ? { page } : {}),
             ...(options?.annotation
               ? {
@@ -7057,6 +7092,7 @@ export function StoreProvider({
           )
         )
           throw new Error('draft_model_unavailable')
+        if (sessionDeparture.current!.defer(() => actRef.current.startDraft(seed))) return
         rememberSessionDraft(true)
         composerDraft.current!.reset(seed.composerText ?? '')
         setState((current) => {
@@ -7401,6 +7437,7 @@ export function StoreProvider({
       set,
       composerDraft: composerDraft.current!,
       composerSubmission: composerSubmission.current!,
+      sessionDeparture: sessionDeparture.current!,
       closeMenus,
       act,
       patchThread,

@@ -110,6 +110,22 @@ def _references(index, caption):
     )
 
 
+def prepare_index_materials(index: PdfIndex, payload: bytes):
+    images, manifest, policy = prepare_images(index, payload, enabled=True, first_number=1)
+    index = replace(
+        index,
+        reading_visuals={
+            "images": [asdict(image) for image in images],
+            "manifest": manifest,
+            "policy": policy,
+        },
+    )
+    yield index
+    enriched = with_table_text(index, payload)
+    if enriched is not index:
+        yield enriched
+
+
 def prepare_images(
     index: PdfIndex,
     payload: bytes,

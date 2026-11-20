@@ -3,6 +3,10 @@
 
 ## Scope / Non-goals
 
+**Required — Border colors:** Throughout the ScholarSeed client, reserve the border token (`--vds-border-default`) exclusively for input outlines, button outlines, and white card outlines. All other neutral outlines and separators—including table frames and rows, lists, panel boundaries, and non-white or transparent cards—use the divider token (`--vds-divider-default`), never the border token. Apply this rule in light, dark, and system themes. See the [foundations specification](docs/design/foundations.md).
+
+**Required — Font weights:** Throughout the ScholarSeed client, use regular 400 by default and medium 500 for bold or emphasized text. Font weights of 600 or above are prohibited in every UI state, including titles, navigation, controls, overlays, and conversation Markdown. Use `--vds-fw-regular` and `--vds-fw-medium`; do not introduce heavier numeric values, CSS `bold`/`bolder`, or semibold/bold utility classes. See the [font-weight foundation](docs/design/foundations.md#font-weights).
+
 Public requirements, tokens, component contracts and the design-to-code map are maintained in this
 checkout. Private design-platform access is optional; omitted raw evidence is not a development
 prerequisite and must not be presented as publicly reproducible pixel-exact provenance.

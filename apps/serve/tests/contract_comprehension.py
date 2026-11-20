@@ -30,6 +30,13 @@ from service.assistant.persistence.invocations import (
 from service.assistant.service.actions import AssistantActionService
 from service.literature.api.analysis import register_analysis_routes
 from service.literature.persistence.analysis import AnalysisStore
+from service.literature.service.analysis import (
+    ActionKind,
+    AnalysisError,
+    AnalysisRequest,
+    PreparedAnalysis,
+    validate_result,
+)
 from service.literature.service.citations import (
     MAX_CANDIDATES,
     MAX_SOURCE_CHARS,
@@ -65,7 +72,12 @@ from service.literature.service.joint import (
     finish_extraction,
     joint_metadata,
 )
-from service.literature.service.materials import MAX_IMAGES, prepare_images, with_table_text
+from service.literature.service.materials import (
+    MAX_IMAGES,
+    prepare_images,
+    prepare_index_materials,
+    with_table_text,
+)
 from service.literature.service.utils import complete_sources
 from service.platform.activity import Activities
 from service.platform.citations import CitationPage, PdfOmission, PdfVisualRegion
@@ -134,7 +146,12 @@ JOINT = {
 def joint_output(payload):
     reading = payload["reading"]
     body = f'<reading paper_type="{reading["paper_type"]}">\n## overview\n{reading["overview"]}\n'
-    body += "".join(f"## {item['section']}\n{item['text']}\n" for item in reading["items"])
+    body += "".join(
+        f"## {item['section']}"
+        + (f" {item['title']}" if item.get("title") else "")
+        + f"\n{item['text']}\n"
+        for item in reading["items"]
+    )
     body += "</reading>"
     return body + "".join(
         f"<{key}>" + json.dumps(payload["extraction"].get(key, {})) + f"</{key}>"
@@ -695,6 +712,36 @@ class ReadingContracts(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(evidence[0]["quote"], table["text"])
 
+    def test_indexed_reading_uses_only_ready_crops(self):
+        region = PdfVisualRegion(
+            "r1", "figure", "figure_region", "exclude", 1, (0.1, 0.1, 0.8, 0.4)
+        )
+        index = replace(extract(document()), regions=(region,))
+        ready = next(prepare_index_materials(index, document()))
+        for snapshot, enabled, expected in ((index, True, 0), (ready, False, 0), (ready, True, 1)):
+            with (
+                self.subTest(enabled=enabled, expected=expected),
+                patch(
+                    "service.literature.service.materials.render_pdf_preview",
+                    side_effect=AssertionError("reading must not render a crop"),
+                ),
+            ):
+                source = prepare_reading(
+                    snapshot,
+                    doc_id="test",
+                    title="test",
+                    abstract="",
+                    language="zh",
+                    input_limit=100000,
+                    image_input=enabled,
+                    indexed_materials=True,
+                )
+                self.assertEqual(len(source.images), expected)
+                if expected:
+                    image = source.images[0]
+                    self.assertIn(str(image.number), source.snapshot["images"])
+                    self.assertNotIn(str(image.number), source.snapshot["fragments"])
+
     def test_image_budget_prefers_referenced_uncovered_material(self):
         index = extract(document())
         captions = tuple(
@@ -1024,6 +1071,78 @@ class ReadingContracts(unittest.IsolatedAsyncioTestCase):
 
 
 class ReadingApiContracts(unittest.IsolatedAsyncioTestCase):
+    async def test_adaptive_reading_publishes_before_l1_and_reopens_after_reuse(self):
+        payload = json.loads(json.dumps(JOINT))
+        table = "| Finding |\n| --- |\n| " + QUOTE + "[[S1]] |"
+        diagram = "```mermaid\nflowchart LR\nA --> B\n```\n\n" + QUOTE + "[[S1]]"
+        prose = (
+            "A short introduction.\n\n"
+            "- **First observation**: " + QUOTE + "[[S1]]\n"
+            "- **Second observation**: " + QUOTE + "[[S1]]\n\n"
+            "A separate explanation. " + QUOTE + "[[S1]]"
+        )
+        payload["reading"]["items"] = [
+            {"section": "s1", "title": "What was measured", "text": table},
+            {"section": "s2", "title": "How it works", "text": diagram},
+            {"section": "s3", "title": "Observations", "text": prose},
+        ]
+        self.outputs = [payload]
+        ready, release = asyncio.Event(), asyncio.Event()
+        original = self.invoke
+
+        async def held(**kwargs):
+            item = await original(**kwargs)
+            reading = item.output_text.split("</reading>", 1)[0] + "</reading>"
+            await kwargs["observer"](
+                ModelInvocationEvent(
+                    item.invocation_id, ModelInvocationEventKind.OUTPUT_DELTA, text=reading
+                )
+            )
+            ready.set()
+            await release.wait()
+            return item
+
+        self.actions.invoke_compiled.side_effect = held
+        await self.submit("adaptive-first")
+        try:
+            await asyncio.wait_for(ready.wait(), 5)
+            pending = (await self.client.get("/api/literature/paper/ai/state")).json()
+            summary = pending["results"]["summary"]
+            self.assertEqual(summary["metadata"]["l1_status"], "pending")
+            body = summary["modules"]["summary"]
+            self.assertEqual(body["overview"]["text"], JOINT["reading"]["overview"])
+            self.assertEqual(
+                [s["title"] for s in body["sections"]],
+                [i["title"] for i in payload["reading"]["items"]],
+            )
+            self.assertEqual(
+                [s["items"][0]["text"] for s in body["sections"]], [table, diagram, prose]
+            )
+            self.assertTrue(all(s["items"][0]["evidence"] for s in body["sections"]))
+        finally:
+            release.set()
+        first = await self.terminal("adaptive-first")
+        self.assertEqual(first["status"], "completed", first)
+        self.assertEqual(first["result"]["metadata"]["l1_status"], "ready")
+        self.assertEqual(self.actions.invoke_compiled.await_count, 1)
+
+        self.actions.invoke_compiled.side_effect = original
+        self.outputs = [
+            {"overview": payload["reading"]["overview"], "items": payload["reading"]["items"]}
+        ]
+        self.indexes.index.reset_mock()
+        await self.submit("adaptive-reuse")
+        reused = await self.terminal("adaptive-reuse")
+        self.assertEqual(reused["status"], "completed", reused)
+        self.assertTrue(reused["result"]["metadata"]["l1_reused"])
+        self.assertEqual(reused["result"]["metadata"]["usage"]["calls"], 1)
+        self.indexes.index.assert_not_called()
+        for field in ("l1", "source_mapping", "source_snapshot"):
+            self.assertEqual(reused["result"][field], first["result"][field])
+        reopened = (await self.client.get("/api/literature/paper/ai/state")).json()
+        self.assertEqual(reopened["results"]["summary"]["modules"], reused["result"]["modules"])
+        self.assertEqual(reused["result"]["modules"]["summary"]["sections"], body["sections"])
+
     def test_joint_rejects_obsolete_wire_formats(self):
         source = prepare_reading(
             self.indexes.index.return_value,
@@ -1067,12 +1186,16 @@ class ReadingApiContracts(unittest.IsolatedAsyncioTestCase):
         self.outputs = [payload]
         await self.submit("bad-reading-valid-l1")
         final = await self.terminal("bad-reading-valid-l1")
-        self.assertEqual(final["status"], "failed")
+        self.assertEqual(final["status"], "completed")
         store = AnalysisStore(self.repository.database)
         saved = store.reading_l1("paper", self.revision, "attachment")
         self.assertIsNotNone(saved)
         self.assertEqual(saved["l1"]["extraction_quality"]["status"], "READY")
-        self.assertEqual(final["error_code"], "pdf_ai_reading_citations_invalid")
+        self.assertEqual(
+            final["result"]["modules"]["summary"]["sections"][0]["items"][0]["text"],
+            "Unsupported claim",
+        )
+        self.assertTrue(final["result"]["metadata"]["citation_cleanup"])
         self.assertEqual(self.actions.invoke_compiled.await_count, 1)
         self.outputs = [ORGANIZED]
         self.indexes.index.reset_mock()
@@ -1259,8 +1382,12 @@ class ReadingApiContracts(unittest.IsolatedAsyncioTestCase):
         self.outputs = [payload, {"replacements": [{"index": 0, "source_ids": []}]}]
         await self.submit("unverified-reading")
         final = await self.terminal("unverified-reading")
-        self.assertEqual(final["status"], "failed")
-        self.assertEqual(final["error_code"], "pdf_ai_reading_citations_invalid")
+        self.assertEqual(final["status"], "completed")
+        item = final["result"]["modules"]["summary"]["sections"][0]["items"][0]
+        self.assertEqual(item["text"], QUOTE)
+        self.assertEqual(item["citations"], [])
+        self.assertFalse(item["source_warning"])
+        self.assertTrue(final["result"]["metadata"]["citation_cleanup"])
         self.assertEqual(self.actions.invoke_compiled.await_count, 2)
         saved = AnalysisStore(self.repository.database).reading_l1(
             "paper", self.revision, "attachment"
@@ -2069,6 +2196,43 @@ class ReadingApiContracts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reopened["results"]["summary"]["modules"], saved["modules"])
         self.assertEqual(self.actions.invoke_compiled.await_count, 2)
 
+    async def test_saved_l1_mixed_tables_save_without_repair_or_extra_model_calls(self):
+        await self.submit("initial")
+        initial = await self.terminal("initial")
+        self.assertEqual(initial["status"], "completed")
+        before = initial["result"]
+        table = "| Setting | Score |\n| --- | --- |\n| A | 12[[S1]] |"
+        prose = {"text": "The comparison follows.", "source_ids": ["S1"]}
+        for attempt, content in (
+            ("mixed-fields", {"text": table, "segments": [prose]}),
+            ("table-segment", {"segments": [prose, {"text": table}]}),
+        ):
+            with self.subTest(attempt=attempt):
+                self.outputs = [
+                    {
+                        "overview": "Overview unchanged.",
+                        "items": [{"section": "s1", "title": "Comparison", **content}],
+                    }
+                ]
+                self.indexes.index.reset_mock()
+                calls = self.actions.invoke_compiled.await_count
+                await self.submit(attempt)
+                state = await self.terminal(attempt)
+                self.assertEqual(state["status"], "completed")
+                saved = state["result"]
+                self.assertEqual(self.actions.invoke_compiled.await_count - calls, 1)
+                self.assertEqual(saved["metadata"]["usage"]["calls"], 1)
+                self.assertEqual(saved["metadata"]["reading_retries"], 0)
+                self.assertTrue(saved["metadata"]["l1_reused"])
+                self.indexes.index.assert_not_called()
+                for field in ("l1", "source_mapping", "source_snapshot"):
+                    self.assertEqual(saved[field], before[field])
+                item = saved["modules"]["summary"]["sections"][0]["items"][0]
+                self.assertIn(table, item["text"])
+                self.assertEqual([c["marker"] for c in item["citations"]], ["S1"])
+                reopened = (await self.client.get("/api/literature/paper/ai/state")).json()
+                self.assertEqual(reopened["results"]["summary"]["modules"], saved["modules"])
+
     async def seed_l1(self):
         source = prepare_reading(
             self.indexes.index.return_value,
@@ -2105,6 +2269,37 @@ class ReadingApiContracts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "completed")
         self.assertEqual(result["result"]["metadata"]["usage"]["calls"], 1)
         self.indexes.index.assert_not_called()
+
+    async def test_short_reused_reading_can_expand_or_preserve_valid_draft(self):
+        await self.seed_l1()
+        draft = {
+            "overview": "Overview",
+            "items": [{"section": "s1", "title": "Background", "text": "A short introduction."}],
+        }
+
+        def expanded(source):
+            mechanism = {"text": "The method smooths predictions along the most sensitive direction.", "source_ids": [source]}
+            return {**draft, "items": [*draft["items"], {"section": "s2", "title": "Mechanism", "segments": [mechanism]}]}
+
+        for suffix, revision, accepted in (
+            ("valid", ORGANIZED, True), ("invalid", {}, False),
+            ("short", expanded("S1"), True), ("bad-source", expanded("S999"), False),
+        ):
+            self.outputs = [draft, revision]
+            attempt = "expand-" + suffix
+            await self.submit(attempt)
+            final = await self.terminal(attempt)
+            self.assertEqual(final["status"], "completed")
+            saved = final["result"]
+            self.assertEqual(saved["metadata"]["usage"]["calls"], 2)
+            diagnostics = saved["metadata"]["reading_attempts"][-1]
+            self.assertEqual(diagnostics["purpose"], "expand_short_reading")
+            self.assertEqual(diagnostics["used"], accepted)
+            if suffix == "short":
+                self.assertEqual(diagnostics["section_count"], 2)
+            self.assertEqual(
+                json.loads(saved["reading_output"]), revision if accepted else draft
+            )
 
     async def test_saved_l1_validation_failure_repairs_once_before_publication(self):
         await self.submit("initial")
@@ -2189,19 +2384,6 @@ class ReadingApiContracts(unittest.IsolatedAsyncioTestCase):
                     **ORGANIZED,
                     "items": [
                         {"section": "problem", "segments": [{"text": "Missing IDs"}]},
-                        *ORGANIZED["items"][1:],
-                    ],
-                },
-            ),
-            (
-                "invalid_sources",
-                {
-                    **ORGANIZED,
-                    "items": [
-                        {
-                            "section": "problem",
-                            "segments": [{"text": "Unknown source", "source_ids": ["S999"]}],
-                        },
                         *ORGANIZED["items"][1:],
                     ],
                 },
@@ -2350,7 +2532,7 @@ class ReadingApiContracts(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(item["source_warning"])
         self.assertEqual(self.actions.invoke_compiled.await_count, 1)
 
-    async def test_segmented_rewrite_preserves_l1_and_rejects_invalid_sources(self):
+    async def test_segmented_rewrite_preserves_l1_and_rejects_invalid_structure(self):
         await self.submit("initial")
         initial = await self.terminal("initial")
         self.assertEqual(initial["status"], "completed")
@@ -2386,7 +2568,6 @@ class ReadingApiContracts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(final["result"]["metadata"]["usage"]["calls"], 1)
         for index, segment in enumerate(
             (
-                {"text": "Unknown.", "source_ids": ["S999"]},
                 {"text": "Missing sources."},
                 {"text": "Bad shape.", "source_ids": "S1"},
             )
@@ -2407,7 +2588,7 @@ class ReadingApiContracts(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(failed["error_code"], "pdf_ai_interpretation_incomplete")
             self.assertEqual(store.read("paper", self.revision)["summary"], saved)
         self.indexes.index.assert_not_called()
-        self.assertEqual(self.actions.invoke_compiled.await_count, 8)
+        self.assertEqual(self.actions.invoke_compiled.await_count, 6)
 
     async def test_language_regeneration_preserves_l1_and_rejects_missing_content(self):
         await self.submit("initial", "zh")
@@ -2450,7 +2631,7 @@ class ReadingApiContracts(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(reused[key], l1[key])
         self.indexes.index.assert_not_called()
 
-    async def test_invalid_reference_does_not_publish_or_overwrite_saved_reading(self):
+    async def test_invalid_reference_is_removed_without_rewrite_and_keeps_diagnostics(self):
         await self.submit("initial")
         initial = await self.terminal("initial")
         self.assertEqual(initial["status"], "completed")
@@ -2469,13 +2650,25 @@ class ReadingApiContracts(unittest.IsolatedAsyncioTestCase):
             ] * 2
             attempt = f"invalid-source-{index}"
             await self.submit(attempt)
-            failed = await self.terminal(attempt)
-            self.assertEqual(failed["status"], "failed")
-            self.assertEqual(failed["error_code"], "pdf_ai_interpretation_incomplete")
-            self.assertEqual(store.read("paper", self.revision)["summary"], before)
-            self.assertIn(marker, self.tasks.get_attempt(attempt, "owner").output_text)
+            final = await self.terminal(attempt)
+            self.assertEqual(final["status"], "completed")
+            saved = store.read("paper", self.revision)["summary"]
+            metadata = saved["metadata"]
+            self.assertEqual(metadata["reading_retries"], 0)
+            self.assertEqual(metadata["usage"]["calls"], 1)
+            self.assertTrue(metadata["reading_attempts"][0]["citation_diagnostics"])
+            item = saved["modules"]["summary"]["sections"][1]["items"][0]
+            self.assertTrue(item["text"].startswith("A supported finding."))
+            self.assertNotIn("[[S999]]", item["text"])
+            self.assertFalse(item["source_warning"])
+            if marker in ("S1, S999", "S1, bad", "S1,"):
+                self.assertIn("[[S1]]", item["text"])
+            for field in ("l1", "source_mapping", "source_snapshot"):
+                self.assertEqual(saved[field], before[field])
+            reopened = (await self.client.get("/api/literature/paper/ai/state")).json()
+            self.assertEqual(reopened["results"]["summary"]["modules"], saved["modules"])
         self.indexes.index.assert_not_called()
-        self.assertEqual(self.actions.invoke_compiled.await_count, 13)
+        self.assertEqual(self.actions.invoke_compiled.await_count, 7)
         compiled = self.actions.invoke_compiled.call_args.kwargs["compiled"]
         payload = json.loads(compiled.input_text)
         self.assertTrue(payload["original_sources"])
@@ -2740,6 +2933,185 @@ class ReadingBindingContracts(unittest.TestCase):
         self.source = source
         self.result = result
 
+    def test_reading_prompts_keep_overview_uncited_and_material_ids_out_of_prose(self):
+        for plan in (self.plan, self.joint_plan):
+            instructions = plan.compiled.instructions
+            self.assertIn("不输出引用", instructions)
+            self.assertIn("隐藏引用后，句子仍应完整自然", instructions)
+            self.assertIn("位于句末标点前", instructions)
+            self.assertIn("材料编号仅用于引用绑定，不写入正文", instructions)
+            self.assertIn("正文中的图表编号沿用原文图注", instructions)
+        payload = json.loads(self.joint_plan.compiled.input_text)
+        self.assertIn("images 的数字键 N 均为内部来源编号", payload["source_numbering"])
+        self.assertIn("L1 来源数组仍使用整数 N", payload["source_numbering"])
+        self.assertEqual(self.joint_plan.sources["S1"]["text"], "Original statement 1.")
+
+    def test_repeated_reading_fields_require_complete_section_groups(self):
+        groups = [
+            f'"section":"s{n}","title":"Chapter {n}","segments":[{{"text":"Claim {n}.","source_ids":["S1"]}}]'
+            for n in range(1, 6)
+        ]
+
+        def reading(fields):
+            return '{"overview":"Summary","items":[{' + fields + '}]}'
+
+        summary, rejected = validate_reading(reading(",".join(groups)), self.plan)
+        self.assertEqual(rejected, 0)
+        self.assertEqual([s["title"] for s in summary["sections"]], [f"Chapter {n}" for n in range(1, 6)])
+        for n, section in enumerate(summary["sections"], 1):
+            item = section["items"][0]
+            self.assertEqual(item["text"], f"Claim {n}[[S1]].")
+            self.assertEqual([c["marker"] for c in item["citations"]], ["S1"])
+        for tail in ('"title":"orphan"', '"section":"s2","segments":[]', '"section":"s2","title":"Empty"'):
+            with self.subTest(tail=tail), self.assertRaises(ReadingValidationError):
+                validate_reading(reading(groups[0] + "," + tail), self.plan)
+
+    def test_citation_prose_is_not_cleaned_by_special_word_or_number_rules(self):
+        text = "依据原文图 4 / #600 分析[[S1]]。依据 [[S2]]。"
+        value = {
+            "overview": "Summary",
+            "items": [{"section": "s1", "title": "Evidence", "text": text}],
+        }
+        summary, _ = validate_reading(json.dumps(value), self.plan)
+        body = summary["sections"][0]["items"][0]["text"]
+        self.assertIn("图 4 / #600", body)
+        self.assertIn("依据", body)
+        self.assertEqual(
+            [c["marker"] for c in summary["sections"][0]["items"][0]["citations"]], ["S1", "S2"]
+        )
+
+    def test_final_adaptive_validation_checks_every_section_and_preserves_evidence(self):
+        stream = JointStream(self.joint_plan)
+        stream.feed(
+            '<reading paper_type="method">\n## overview\nOverview unchanged.\n'
+            "## s1 Why it works\nA mechanism[[S1]].\n"
+            "## s2 What was measured\nA result[[S2]].\n</reading>"
+        )
+        prepared = PreparedAnalysis(
+            AnalysisRequest(
+                literature_id="paper",
+                model_key="selected",
+                kind=ActionKind.INTERPRETATION,
+                client_action_id="check",
+                client_attempt_id="check",
+            ),
+            "revision",
+            "Paper",
+            tuple(f"Original statement {n}." for n in range(1, 19)),
+            None,
+            reading=self.source,
+        )
+        assert stream.summary is not None
+        payload = {"modules": {"summary": stream.summary}}
+        admitted = validate_result(json.dumps(payload), prepared)["modules"]["summary"]
+        self.assertEqual(admitted["overview"]["text"], stream.summary["overview"]["text"])
+        self.assertEqual(admitted["overview"]["evidence"], stream.summary["overview"]["evidence"])
+        for actual, expected in zip(admitted["sections"], stream.summary["sections"], strict=True):
+            self.assertEqual(actual["key"], expected["key"])
+            self.assertEqual(actual["title"], expected["title"])
+            for field in ("text", "citations", "evidence"):
+                self.assertEqual(actual["items"][0][field], expected["items"][0][field])
+        self.assertEqual(admitted["claims"], [])
+        group = stream.summary["sections"][1]
+        for invalid in (
+            {**group, "title": ""},
+            {key: value for key, value in group.items() if key != "title"},
+            {**group, "key": "s1"},
+            {**group, "key": "unknown"},
+            {**group, "items": []},
+            {**group, "items": [{"text": "", "evidence": []}]},
+            {**group, "items": ["not a reading item"]},
+            None,
+        ):
+            broken = json.loads(json.dumps(payload))
+            broken["modules"]["summary"]["sections"][1] = invalid
+            with self.subTest(invalid=invalid), self.assertRaises(AnalysisError) as caught:
+                validate_result(json.dumps(broken), prepared)
+            self.assertEqual(caught.exception.code.value, "pdf_ai_summary_structure_invalid")
+
+    def test_adaptive_sections_keep_overview_sources_and_rich_markdown(self):
+        table = "| Setting | Score |\n| --- | --- |\n| Baseline | 12[[S1]] |\n| Method | 15[[S2]] |"
+        diagram = "```mermaid\nflowchart LR\nA[[Input]] --> B[Output]\n```\n\nThe process[[S3]]."
+        value = {
+            "overview": "Unchanged overview.",
+            "items": [
+                {
+                    "section": "s1",
+                    "title": "Why this matters",
+                    "segments": [{"text": "A readable explanation.", "source_ids": ["S1"]}],
+                },
+                {"section": "s2", "title": "Compare settings", "text": table},
+                {"section": "s3", "title": "Follow the process", "text": diagram},
+            ],
+        }
+        before = json.dumps(self.result)
+        stream = ReadingStream(self.plan)
+        previews = [
+            preview for char in json.dumps(value) if (preview := stream.feed(char)) is not None
+        ]
+        final, rejected = validate_reading(json.dumps(value), self.plan)
+        self.assertEqual(rejected, 0)
+        self.assertEqual(final["overview"], {"text": value["overview"], "evidence": []})
+        self.assertEqual(previews[-1]["sections"], final["sections"])
+        self.assertEqual(
+            [s["title"] for s in final["sections"]], [i["title"] for i in value["items"]]
+        )
+        self.assertEqual(final["sections"][1]["items"][0]["text"], table)
+        self.assertEqual(final["sections"][2]["items"][0]["text"], diagram)
+        self.assertEqual(
+            [c["marker"] for c in final["sections"][1]["items"][0]["citations"]], ["S1", "S2"]
+        )
+        self.assertTrue(any(s["items"] for p in previews[:-1] for s in p["sections"]))
+        self.assertEqual(json.dumps(self.result), before)
+
+    def test_joint_adaptive_reading_finishes_before_l1_and_ignores_code_headings(self):
+        raw = (
+            '<reading paper_type="method">\n## overview\nOverview unchanged.\n'
+            "## s1 Why it works\nEarly prose[[S1]].\n\n"
+            "```mermaid\nflowchart LR\nA[[Input]] --> B[Output]\n"
+            "## s99 Not a reading section\n```\n\nProcess explained[[S2]].\n"
+            "## s2 What was measured\n| Setting | Score |\n| --- | --- |\n"
+            "| A | 12[[S3]] |\n</reading>"
+        )
+        stream = JointStream(self.joint_plan)
+        first = stream.feed(raw.split("```mermaid", 1)[0])
+        assert first is not None
+        self.assertIn("Early prose", first["sections"][0]["items"][0]["text"])
+        self.assertTrue(first["sections"][0]["items"][0]["pending"])
+        stream.feed("```mermaid" + raw.split("```mermaid", 1)[1])
+        self.assertIsNone(stream.error)
+        assert stream.summary is not None
+        self.assertEqual([s["key"] for s in stream.summary["sections"]], ["s1", "s2"])
+        self.assertIn("A[[Input]]", stream.summary["sections"][0]["items"][0]["text"])
+        self.assertEqual(stream.summary["overview"]["text"], "Overview unchanged.")
+        stream.feed("\n<card>unfinished L1")
+        self.assertIsNotNone(stream.summary)
+
+    def test_adaptive_validation_rejects_missing_titles_and_open_fences(self):
+        for item in (
+            {"section": "s1", "text": "Missing title[[S1]]."},
+            {"section": "s1", "title": "Process", "text": "```mermaid\nA --> B"},
+        ):
+            with self.subTest(item=item), self.assertRaises(ReadingValidationError):
+                validate_reading(json.dumps({"overview": "Summary", "items": [item]}), self.plan)
+
+    def test_partial_rich_block_keeps_text_visible_without_binding_partial_source(self):
+        stream = ReadingStream(self.plan)
+        prefix = '{"overview":"Summary","items":[{"section":"s1","title":"Comparison","text":"Early prose.\\n\\n| A | B |\\n| --- | --- |\\n| x | 12[[S1'
+        preview = stream.feed(prefix)
+        assert preview is not None
+        item = preview["sections"][0]["items"][0]
+        self.assertIn("Early prose.", item["text"])
+        self.assertTrue(item["pending"])
+        self.assertEqual(item["citations"], [])
+        preview = stream.feed("2]] |\\n\\n")
+        assert preview is not None
+        self.assertTrue(preview["sections"][0]["items"][0]["text"].endswith("\n\n"))
+        self.assertTrue(preview["sections"][0]["items"][0]["pending"])
+        stream.feed('"}]}')
+        final, _ = validate_reading(stream.output, self.plan)
+        self.assertEqual(final["sections"][0]["items"][0]["citations"][0]["marker"], "S12")
+
     def test_prose_and_list_emphasis_survive_both_streams_with_citations(self):
         prose = "Explain the **central idea**."
         for prefixes in (("-", "-"), ("1.", "2.")):
@@ -2795,6 +3167,40 @@ class ReadingBindingContracts(unittest.TestCase):
                 item = stream.summary["sections"][1]["items"][0]
                 self.assertEqual(item["text"], body)
                 self.assertEqual([c["marker"] for c in item["citations"]], ["S1", "S2"])
+
+    def test_adaptive_section_keeps_short_paragraphs_and_separate_list_items(self):
+        texts = [
+            "A short introduction.",
+            "- **First mechanism**: an explanation.",
+            "- **Second mechanism**: another explanation.",
+            "A separate conclusion.",
+        ]
+        value = {
+            "overview": "Unchanged overview.",
+            "items": [
+                {
+                    "section": "s1",
+                    "title": "How it works",
+                    "segments": [{"text": text, "source_ids": [f"S{n}"]}],
+                }
+                for n, text in enumerate(texts, 1)
+            ],
+        }
+        output = json.dumps(value)
+        stream = ReadingStream(self.plan)
+        previews = [preview for char in output if (preview := stream.feed(char)) is not None]
+        final, rejected = validate_reading(output, self.plan)
+        self.assertEqual(rejected, 0)
+        self.assertEqual(previews[-1]["sections"], final["sections"])
+        self.assertEqual(final["overview"]["text"], value["overview"])
+        self.assertEqual(len(final["sections"]), 1)
+        group = final["sections"][0]
+        self.assertEqual(group["title"], "How it works")
+        self.assertEqual(len(group["items"]), len(texts))
+        for n, (item, text) in enumerate(zip(group["items"], texts, strict=True), 1):
+            self.assertEqual(item["text"], text[:-1] + f"[[S{n}]].")
+            self.assertEqual([c["marker"] for c in item["citations"]], [f"S{n}"])
+            self.assertEqual(item["evidence"], self.plan.sources[f"S{n}"]["evidence"])
 
     def test_segment_boundaries_preserve_markdown_blocks_and_prose_continuations(self):
         organized = json.loads(json.dumps(ORGANIZED))
@@ -2944,6 +3350,38 @@ class ReadingBindingContracts(unittest.TestCase):
         )
         self.assertTrue(final["sections"][1]["items"][0]["source_warning"])
 
+    def test_formula_and_introduction_share_one_segment_citation(self):
+        self.assertIn(
+            "公式与直接引出它的说明放在同一个 segment 中，可在 text 内换行；通过 source_ids 统一绑定来源。",
+            self.plan.compiled.instructions,
+        )
+        for formula in (r"$L = \mathbb{E}[(y-q)^2]$", "$$L = (y-q)^2$$"):
+            with self.subTest(formula=formula):
+                text = "Minimize the mean squared error:\n\n" + formula
+                raw = json.dumps(
+                    {
+                        "overview": "Unchanged overview.",
+                        "items": [
+                            {
+                                "section": "s1",
+                                "title": "Training objective",
+                                "segments": [{"text": text, "source_ids": ["S5"]}],
+                            }
+                        ],
+                    }
+                )
+                final, rejected = validate_reading(raw, self.plan)
+                self.assertEqual(rejected, 0)
+                item = final["sections"][0]["items"][0]
+                self.assertEqual(item["text"], text + "[[S5]]")
+                self.assertEqual(len(item["citations"]), 1)
+                self.assertEqual(item["evidence"], self.plan.sources["S5"]["evidence"])
+                stream = ReadingStream(self.plan)
+                previews = [preview for char in raw if (preview := stream.feed(char)) is not None]
+                self.assertEqual(previews[0]["overview"]["text"], "U")
+                self.assertEqual(previews[-1]["sections"], final["sections"])
+                self.assertEqual(final["overview"]["text"], "Unchanged overview.")
+
     def test_segments_stream_text_immediately_and_bind_only_closed_ids(self):
         raw = json.dumps(
             {
@@ -2991,14 +3429,263 @@ class ReadingBindingContracts(unittest.TestCase):
         self.assertEqual(preview["sections"][1]["items"][0]["citations"], [])
         self.assertEqual(stream.feed("2" + tail)["sections"][1], final["sections"][1])
 
+    def test_mixed_table_and_segments_preserve_both_fields_and_cell_sources(self):
+        table = "| Setting | Score |\n| --- | --- |\n| A | 12[[S12]] |"
+        for segments in ([], [{"text": "The comparison follows.", "source_ids": ["S2"]}]):
+            for text_first in (False, True):
+                with self.subTest(segments=segments, text_first=text_first):
+                    content = {"text": table, "segments": segments}
+                    if not text_first:
+                        content = dict(reversed(list(content.items())))
+                    raw = json.dumps(
+                        {
+                            "overview": "Overview unchanged.",
+                            "items": [{"section": "s1", "title": "Comparison", **content}],
+                        }
+                    )
+                    final, rejected = validate_reading(raw, self.plan)
+                    self.assertEqual(rejected, 0)
+                    item = final["sections"][0]["items"][0]
+                    self.assertEqual(item["text"].count(table), 1)
+                    if segments:
+                        self.assertTrue(
+                            item["text"].startswith("The comparison follows[[S2]].\n\n")
+                        )
+                    self.assertEqual(
+                        [c["marker"] for c in item["citations"]],
+                        ["S2", "S12"] if segments else ["S12"],
+                    )
+                    stream = ReadingStream(self.plan)
+                    previews = [p for char in raw if (p := stream.feed(char)) is not None]
+                    self.assertEqual(previews[0]["overview"]["text"], "O")
+                    self.assertEqual(previews[-1]["sections"], final["sections"])
+                    for preview in previews:
+                        for section in preview["sections"]:
+                            for visible in section["items"]:
+                                self.assertNotIn("[[S1]]", visible["text"])
+
+    def test_tables_inside_segments_keep_block_boundaries_and_validate_sources(self):
+        table = "| Setting | Score |\n| --- | --- |\n| A | 12[[S12]] |"
+        for bindings in ({}, {"source_ids": []}, {"source_ids": ["S3"]}):
+            with self.subTest(bindings=bindings):
+                raw = json.dumps(
+                    {
+                        "overview": "Overview unchanged.",
+                        "items": [
+                            {
+                                "section": "s1",
+                                "title": "Comparison",
+                                "segments": [
+                                    {"text": "The comparison follows.", "source_ids": ["S2"]},
+                                    {"text": table, **bindings},
+                                    {"text": "The next observation.", "source_ids": ["S4"]},
+                                ],
+                            }
+                        ],
+                    }
+                )
+                final, rejected = validate_reading(raw, self.plan)
+                self.assertEqual(rejected, 0)
+                item = final["sections"][0]["items"][0]
+                self.assertIn("The comparison follows[[S2]].\n\n" + table + "\n\n", item["text"])
+                self.assertIn("The next observation[[S4]].", item["text"])
+                self.assertEqual(
+                    [c["marker"] for c in item["citations"]],
+                    ["S2", "S12", *bindings.get("source_ids", []), "S4"],
+                )
+                stream = ReadingStream(self.plan)
+                previews = [p for char in raw if (p := stream.feed(char)) is not None]
+                self.assertEqual(previews[-1]["sections"], final["sections"])
+                for preview in previews:
+                    for section in preview["sections"]:
+                        for visible in section["items"]:
+                            self.assertNotIn("[[S1]]", visible["text"])
+                diagnostics = []
+                cleaned, _ = validate_reading(
+                    raw.replace("S12", "S999"), self.plan, diagnostics=diagnostics
+                )
+                cleaned_item = cleaned["sections"][0]["items"][0]
+                self.assertIn(table.replace("[[S12]]", ""), cleaned_item["text"])
+                self.assertNotIn("[[S999]]", cleaned_item["text"])
+                self.assertTrue(diagnostics)
+
+    def test_table_segment_does_not_append_sources_already_in_cells(self):
+        table = "| Setting | Score |\n| --- | --- |\n| A | 12[[S12]] |"
+        for sources in (["S12"], ["S12", "S3"]):
+            raw = json.dumps(
+                {
+                    "overview": "Overview",
+                    "items": [
+                        {
+                            "section": "s1",
+                            "title": "Comparison",
+                            "segments": [{"text": table, "source_ids": sources}],
+                        }
+                    ],
+                }
+            )
+            result, _ = validate_reading(raw, self.plan)
+            text = result["sections"][0]["items"][0]["text"]
+            self.assertEqual(text.count("[[S12]]"), 1)
+            self.assertEqual(text, table + ("\n\n[[S3]]" if "S3" in sources else ""))
+            stream = ReadingStream(self.plan)
+            previews = [p for char in raw if (p := stream.feed(char)) is not None]
+            self.assertEqual(previews[-1]["sections"], result["sections"])
+
+    def test_segment_table_streams_prose_before_completion_and_preserves_table_boundary(self):
+        table = "| Setting | Score |\n| --- | --- |\n| A | 12[[S12]] |"
+        prefix = (
+            '{"overview":"Overview unchanged.","items":[{"section":"s1",'
+            '"title":"Comparison","segments":[{"text":"The comparison follows.",'
+            '"source_ids":["S2"]},{"text":'
+        )
+        stream = ReadingStream(self.plan)
+        preview = stream.feed(prefix)
+        assert preview is not None
+        self.assertEqual(
+            preview["sections"][0]["items"][0]["text"], "The comparison follows[[S2]]."
+        )
+        head, tail = json.dumps(table + "\n\n").split("S12", 1)
+        preview = stream.feed(head + "S1")
+        assert preview is not None
+        item = preview["sections"][0]["items"][0]
+        self.assertNotIn("[[S1", item["text"])
+        self.assertTrue(item["pending"])
+        preview = stream.feed("2" + tail[:-1])
+        assert preview is not None
+        item = preview["sections"][0]["items"][0]
+        self.assertTrue(item["text"].endswith(table + "\n\n"))
+        self.assertTrue(item["pending"])
+        stream.feed('", "source_ids":[]}]}]}')
+        summary, _ = validate_reading(stream.output, self.plan)
+        prepared = PreparedAnalysis(
+            AnalysisRequest(
+                literature_id="paper",
+                model_key="selected",
+                kind=ActionKind.INTERPRETATION,
+                client_action_id="check",
+                client_attempt_id="check",
+            ),
+            "revision",
+            "Paper",
+            tuple(f"Original statement {n}." for n in range(1, 19)),
+            None,
+            reading=self.source,
+        )
+        admitted = validate_result(json.dumps({"modules": {"summary": summary}}), prepared)[
+            "modules"
+        ]["summary"]
+        self.assertEqual(admitted["overview"]["text"], summary["overview"]["text"])
+        self.assertEqual(admitted["overview"]["evidence"], summary["overview"]["evidence"])
+        for field in ("text", "citations", "evidence"):
+            self.assertEqual(
+                admitted["sections"][0]["items"][0][field],
+                summary["sections"][0]["items"][0][field],
+            )
+
+    def test_mixed_table_does_not_bypass_malformed_segments_or_unknown_sources(self):
+        table = "| Setting | Score |\n| --- | --- |\n| A | 12[[S1]] |"
+        for segments in (
+            None,
+            [None],
+            [{"text": "Claim."}],
+        ):
+            with self.subTest(segments=segments), self.assertRaises(ReadingValidationError):
+                validate_reading(
+                    json.dumps(
+                        {
+                            "overview": "Overview.",
+                            "items": [
+                                {
+                                    "section": "s1",
+                                    "title": "Comparison",
+                                    "text": table,
+                                    "segments": segments,
+                                }
+                            ],
+                        }
+                    ),
+                    self.plan,
+                )
+
+    def test_citation_cleanup_preserves_text_and_streaming_ids_with_internal_diagnostics(self):
+        self.plan.sources["S2"]["evidence"] = []
+        raw = json.dumps(
+            {
+                "overview": "Overview unchanged.",
+                "items": [
+                    {
+                        "section": "s1",
+                        "title": "Finding",
+                        "segments": [
+                            {
+                                "text": "A numerical finding: 42%.",
+                                "source_ids": ["S12", "S2", "S999", 9],
+                            },
+                            {"text": "An inline finding[[S1, S999]].", "source_ids": []},
+                        ],
+                    }
+                ],
+            }
+        )
+        diagnostics = []
+        final, rejected = validate_reading(raw, self.plan, diagnostics=diagnostics)
+        self.assertEqual(rejected, 0)
+        item = final["sections"][0]["items"][0]
+        self.assertEqual(item["text"], "A numerical finding: 42%[[S12]]. An inline finding[[S1]].")
+        self.assertEqual([c["marker"] for c in item["citations"]], ["S12", "S1"])
+        self.assertTrue(diagnostics)
+        self.assertIn("S999", json.dumps(diagnostics))
+        stream = ReadingStream(self.plan)
+        head, tail = raw.split("S12", 1)
+        preview = stream.feed(head + "S1")
+        assert preview is not None
+        self.assertEqual(preview["sections"][0]["items"][0]["citations"], [])
+        stream.feed("2" + tail)
+        assert stream.preview is not None
+        self.assertEqual(stream.preview["sections"], final["sections"])
+
+    def test_all_invalid_citations_keep_body_and_sparse_ranges_keep_valid_members(self):
+        del self.plan.sources["S2"]
+        for marker, expected in (("S999", ""), ("S1-S3", "[[S1]][[S3]]")):
+            diagnostics = []
+            raw = json.dumps(
+                {
+                    "overview": "Overview.",
+                    "items": [
+                        {"section": "s1", "title": "Finding", "text": f"A finding[[{marker}]]."}
+                    ],
+                }
+            )
+            final, _ = validate_reading(raw, self.plan, diagnostics=diagnostics)
+            self.assertEqual(final["sections"][0]["items"][0]["text"], f"A finding{expected}.")
+            self.assertTrue(diagnostics)
+
+    def test_citation_cleanup_does_not_edit_diagram_source(self):
+        diagram = "```mermaid\nflowchart LR\nA[[S999]] --> B[Output]\n```"
+        raw = json.dumps(
+            {
+                "overview": "Overview.",
+                "items": [
+                    {
+                        "section": "s1",
+                        "title": "Process",
+                        "text": diagram + "\n\nA caption[[S999]][[S1]].",
+                    }
+                ],
+            }
+        )
+        diagnostics = []
+        final, _ = validate_reading(raw, self.plan, diagnostics=diagnostics)
+        self.assertEqual(final["sections"][0]["items"][0]["text"], diagram + "\n\nA caption[[S1]].")
+        self.assertTrue(diagnostics)
+
     def test_malformed_segments_do_not_fall_back_to_unbound_body(self):
         for segments in (
             None,
             [],
             [None],
             [{"text": "Claim."}],
-            [{"text": "Claim.", "source_ids": [1]}],
-            [{"text": "Claim.[[S1]]", "source_ids": []}],
         ):
             raw = json.dumps(
                 {"items": [{"section": "method", "text": "Old fallback", "segments": segments}]}

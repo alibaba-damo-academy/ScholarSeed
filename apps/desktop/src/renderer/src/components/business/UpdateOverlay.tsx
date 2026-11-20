@@ -24,7 +24,7 @@ const OVERLAY_CLASS_NAME =
 const OVERLAY_CARD_CLASS_NAME =
   'grid max-h-full min-h-0 overflow-y-auto w-[min(100%,390px)] justify-items-center gap-[12px] rounded-[16px] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] p-[28px] text-center shadow-[var(--vds-shadow-2-center)]'
 const OVERLAY_TITLE_CLASS_NAME =
-  'text-[16px] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]'
+  'text-[16px] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]'
 const OVERLAY_TEXT_CLASS_NAME = 'text-[12px] leading-[1.6] text-[var(--vds-text-secondary)]'
 const OVERLAY_LOGO_CLASS_NAME =
   'block size-[var(--vds-space-10)] rounded-[var(--vds-radius-5)] object-cover'

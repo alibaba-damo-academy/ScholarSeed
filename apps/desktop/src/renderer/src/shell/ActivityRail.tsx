@@ -58,7 +58,7 @@ const ACTIVITY_BUTTON_CLASS_NAME = navigationRailButtonClassName
 const ACTIVITY_BUTTON_ACTIVE_CLASS_NAME =
   'is-active bg-[var(--vds-bg-gray-active)] !text-[var(--vds-text-primary)]'
 const ACTIVITY_AVATAR_CLASS_NAME =
-  'grid size-[30px] place-items-center rounded-[var(--vds-radius-circle)] border border-[var(--vds-brand-light-border)] bg-[var(--vds-brand-light-bg-default)] text-[13px] font-[var(--vds-fw-semibold)] leading-none text-[var(--vds-brand-text-primary)] shadow-[0_0_0_2px_var(--vds-bg-gray-default)] transition-[border-color,box-shadow] duration-150 ease-[var(--vds-ease-standard)] hover:border-[var(--vds-brand-bg-default)] hover:shadow-[0_0_0_3px_var(--vds-brand-light-bg-hover)]'
+  'grid size-[30px] place-items-center rounded-[var(--vds-radius-circle)] border border-[var(--vds-brand-light-border)] bg-[var(--vds-brand-light-bg-default)] text-[13px] font-[var(--vds-fw-medium)] leading-none text-[var(--vds-brand-text-primary)] shadow-[0_0_0_2px_var(--vds-bg-gray-default)] transition-[border-color,box-shadow] duration-150 ease-[var(--vds-ease-standard)] hover:border-[var(--vds-brand-bg-default)] hover:shadow-[0_0_0_3px_var(--vds-brand-light-bg-hover)]'
 
 const avatarText = (name: string): string => Array.from(name).slice(0, 1).join('').toUpperCase()
 
@@ -133,7 +133,7 @@ export function ActivityRail(): React.JSX.Element {
                     unstyled
                     className={cx(
                       ACTIVITY_BUTTON_CLASS_NAME,
-                      'content-center gap-[var(--vds-space-1)] px-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] aria-[current=true]:font-[var(--vds-fw-medium)] aria-[current=false]:hover:text-[var(--vds-text-tertiary)] focus-visible:shadow-[var(--vds-focus-ring)]',
+                      'content-center gap-[var(--vds-space-1)] px-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] aria-[current=false]:hover:text-[var(--vds-text-tertiary)] focus-visible:shadow-[var(--vds-focus-ring)]',
                       current && ACTIVITY_BUTTON_ACTIVE_CLASS_NAME
                     )}
                     aria-label={label}
@@ -182,7 +182,7 @@ export function ActivityRail(): React.JSX.Element {
               </Tooltip>
             </PopoverTrigger>
             {/* z 高于 tooltip：同 UpdateEntry，栏在 tooltip 打开时抬到 --vds-z-tooltip 会盖住本弹层。 */}
-            <PopoverContent className="no-drag !z-[var(--vds-z-update-entry-panel)] !w-[var(--vds-message-center-width)] !max-w-[var(--vds-popover-available-width)] overflow-hidden !rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-border-default)] !bg-[var(--vds-bg-gray-default)] !p-0 !shadow-[var(--vds-shadow-2-center)]">
+            <PopoverContent className="no-drag !z-[var(--vds-z-update-entry-panel)] !w-[var(--vds-message-center-width)] !max-w-[var(--vds-popover-available-width)] overflow-hidden !rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-divider-default)] !bg-[var(--vds-bg-gray-default)] !p-0 !shadow-[var(--vds-shadow-2-center)]">
               <TaskCenter />
             </PopoverContent>
           </Popover>

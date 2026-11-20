@@ -29,11 +29,11 @@ test('message focus uses the actual content bottom even when history is shorter 
 test('conversation padding compensates only the actual reserved scrollbar gutters', () => {
   assert.equal(
     conversationInlinePadding({ offsetWidth: 480, clientWidth: 480 }),
-    'calc(var(--vds-space-4) - 0px)'
+    'calc(var(--vds-conversation-inline-gutter) - 0px)'
   )
   assert.equal(
     conversationInlinePadding({ offsetWidth: 480, clientWidth: 462 }),
-    'calc(var(--vds-space-4) - 9px)'
+    'calc(var(--vds-conversation-inline-gutter) - 9px)'
   )
 })
 
