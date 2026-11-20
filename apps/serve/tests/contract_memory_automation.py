@@ -255,8 +255,9 @@ class PreferencesContract(unittest.TestCase):
                 memory.switches("unscoped"), {"global_enabled": True, "project_enabled": False}
             )
             instructions = memory.instructions("unscoped")
-            self.assertIn("scholarseed_bridge", instructions)
-            self.assertIn('"operation":"remember"', instructions)
+            for operation in ("remember", "read", "search", "source"):
+                self.assertIn(f"scholarseed-bridge memory {operation}", instructions)
+            self.assertNotIn("scholarseed_bridge", instructions)
             self.assertNotIn("remember_memory", instructions)
             memory.query("unscoped", "turn", "remember", {})
             self.assertTrue(memory.consume_sync_request("unscoped", {"turn"}))

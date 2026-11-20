@@ -13,7 +13,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from service.chat.runtime.tools import execute_service_tool
+from service.chat.runtime.tools import invoke_bridge_operation
 from service.chat.service.contracts import describe_contract
 from service.cli.bridge import execute
 from service.literature.api.taxonomy import register_taxonomy_bridge
@@ -144,7 +144,7 @@ class TaxonomyBridgeContracts(unittest.TestCase):
                 ),
             ):
                 result = asyncio.run(
-                    execute_service_tool(
+                    invoke_bridge_operation(
                         {
                             "capability": "literature",
                             "operation": "collection.update",
