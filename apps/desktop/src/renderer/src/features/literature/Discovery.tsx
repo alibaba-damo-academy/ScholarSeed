@@ -770,7 +770,7 @@ export function Discovery(): React.JSX.Element {
                                   <Divider
                                     aria-hidden="true"
                                     orientation="vertical"
-                                    className="!m-0 !min-h-0 !h-[var(--vds-font-body-lv1)] !self-center"
+                                    className="!m-0 !min-h-0 !h-[calc(var(--vds-font-body-lv1)-var(--vds-space-1))] !self-center"
                                   />
                                 </>
                               )}
@@ -780,7 +780,7 @@ export function Discovery(): React.JSX.Element {
                                   <Divider
                                     aria-hidden="true"
                                     orientation="vertical"
-                                    className="!m-0 !min-h-0 !h-[var(--vds-font-body-lv1)] !self-center"
+                                    className="!m-0 !min-h-0 !h-[calc(var(--vds-font-body-lv1)-var(--vds-space-1))] !self-center"
                                   />
                                   <EllipsisText
                                     tooltipPortalled
