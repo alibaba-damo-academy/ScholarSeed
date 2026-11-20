@@ -8,7 +8,7 @@ import {
   Divider,
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
   EllipsisText,
   EmptyState,
@@ -108,14 +108,23 @@ export function HotSubjects({
           />
         </div>
         <ScrollArea className="max-h-[var(--vds-command-list-max-height)]" overlay>
-          <DropdownMenuItem onSelect={() => choose(HOT_ALL)}>
+          <DropdownMenuRadioItem
+            variant="select"
+            checked={value === HOT_ALL}
+            onSelect={() => choose(HOT_ALL)}
+          >
             {t('discovery.hot.allCategories')}
-          </DropdownMenuItem>
+          </DropdownMenuRadioItem>
           {visible.map((entry) => (
-            <DropdownMenuItem key={entry.raw} onSelect={() => choose(entry.raw)}>
+            <DropdownMenuRadioItem
+              key={entry.raw}
+              variant="select"
+              checked={value === entry.raw}
+              onSelect={() => choose(entry.raw)}
+            >
               <span className="min-w-0 flex-1 truncate">{entry.label}</span>
               <span className={META}>{entry.count}</span>
-            </DropdownMenuItem>
+            </DropdownMenuRadioItem>
           ))}
           {!visible.length && (
             <p className={`m-0 px-[var(--vds-space-3)] py-[var(--vds-space-2)] ${META}`}>
