@@ -702,7 +702,7 @@ export function Discovery(): React.JSX.Element {
                               )
                             }
                           }}
-                          className="group/discovery-card relative isolate flex min-w-0 min-h-[var(--vds-discovery-card-height)] flex-row overflow-hidden !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-transparent !p-0 !shadow-none transition-[opacity,transform] duration-[var(--vds-discovery-dismiss-duration)] ease-[var(--vds-ease-standard)] data-[dismissing=true]:opacity-0 data-[dismissing=true]:-translate-y-[var(--vds-space-4)] motion-reduce:transition-none"
+                          className="group/discovery-card relative isolate flex min-w-0 flex-row overflow-hidden !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-transparent !p-0 !shadow-none transition-[opacity,transform] duration-[var(--vds-discovery-dismiss-duration)] ease-[var(--vds-ease-standard)] data-[dismissing=true]:opacity-0 data-[dismissing=true]:-translate-y-[var(--vds-space-4)] motion-reduce:transition-none"
                         >
                           <Button
                             unstyled
@@ -796,7 +796,7 @@ export function Discovery(): React.JSX.Element {
                                 </>
                               )}
                             </div>
-                            <div className="pointer-events-auto relative mt-auto flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
+                            <div className="pointer-events-auto relative flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
                               <span className="flex min-w-0 items-center gap-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
                                 <Tags className="size-[var(--vds-icon-6)] shrink-0" aria-hidden />
                                 {t(TOPIC_LABELS[item.topic])}
