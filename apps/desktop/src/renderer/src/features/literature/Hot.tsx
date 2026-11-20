@@ -1,8 +1,7 @@
 import React, { useContext, useMemo, useState } from 'react'
-import { ArrowLeft, MessageCircle, Plus, SquareLibrary, Tags } from 'lucide-react'
+import { ArrowLeft, Check, MessageCircle, Plus, SquareLibrary, Tags } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
-  Badge,
   Button,
   Card,
   Divider,
@@ -175,7 +174,7 @@ function HotCard({
       <div
         data-testid="hot-card-actions"
         data-joined={saved}
-        className="data-[joined=true]:opacity-[var(--vds-opacity-full)] pointer-events-none absolute right-[var(--vds-space-4)] top-[var(--vds-space-3)] z-[var(--vds-z-local-control)] flex gap-[var(--vds-space-1)] opacity-0 group-hover/hot-card:pointer-events-auto group-hover/hot-card:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/hot-card:pointer-events-auto group-has-[:focus-visible]/hot-card:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)]"
+        className="data-[joined=true]:opacity-[var(--vds-opacity-full)] pointer-events-none absolute right-[var(--vds-space-4)] top-[calc(var(--vds-space-3)+var(--vds-lh-body-lv2)/2)] -translate-y-1/2 z-[var(--vds-z-local-control)] flex gap-[var(--vds-space-1)] opacity-0 group-hover/hot-card:pointer-events-auto group-hover/hot-card:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/hot-card:pointer-events-auto group-has-[:focus-visible]/hot-card:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)]"
       >
         {saved ? (
           <JoinedIcon />
@@ -188,13 +187,16 @@ function HotCard({
             size="sm"
             align="end"
             iconOnly
-            className="!size-[var(--vds-control-height-md)] !min-w-[var(--vds-control-height-md)] !p-0 [&_svg]:!size-[var(--vds-icon-8)] !border !border-[var(--vds-divider-default)] !rounded-[var(--vds-radius-4)] !text-[var(--vds-text-tertiary)] !bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-hover)]"
+            className="!size-[var(--vds-control-height-sm)] !min-w-[var(--vds-control-height-sm)] !p-0 [&_svg]:!size-[var(--vds-icon-8)] !border !border-[var(--vds-divider-default)] !rounded-[var(--vds-radius-4)] !text-[var(--vds-text-tertiary)] !bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-hover)]"
             showChevron={false}
             onJoined={() => onJoined(paper)}
           />
         )}
       </div>
-      <div className="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] font-[var(--vds-fw-regular)]">
+      <div
+        onClick={() => onOpen(paper)}
+        className="relative flex min-w-0 flex-1 cursor-pointer flex-col gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] font-[var(--vds-fw-regular)]"
+      >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-[var(--vds-z-local-raised)] bg-[var(--vds-bg-white-hover-transparent)] opacity-0 group-hover/hot-card:opacity-[var(--vds-opacity-full)]"
@@ -313,7 +315,9 @@ export function HotDetail({
               />
             </Tooltip>
             {saved ? (
-              <Badge tone="success">{t('join.added')}</Badge>
+              <Button variant="primary" size="md" disabled icon={<Check />}>
+                {t('discovery.prototype.joinedLibrary')}
+              </Button>
             ) : (
               <JoinLibraryMenu
                 papers={[metadata]}
