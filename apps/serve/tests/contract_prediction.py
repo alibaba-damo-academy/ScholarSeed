@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -41,6 +42,9 @@ def fixture():
         ),
     )
     live = SimpleNamespace(
+        project_path=Path("project"),
+        runtime_workdir=Path("project/session"),
+        cli_context=None,
         running=False,
         turn_active=False,
         current_task=None,

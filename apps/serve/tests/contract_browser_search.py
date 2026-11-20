@@ -300,6 +300,7 @@ class BrowserSearchFlowContract(unittest.IsolatedAsyncioTestCase):
             ),
         )
         self.runtime = SimpleNamespace(
+            local_bridge_socket=None,
             skill_inventory=AsyncMock(return_value=inventory),
             invoke_once=AsyncMock(side_effect=self.invoke_once),
             cancel_once=AsyncMock(return_value=True),

@@ -55,6 +55,22 @@ def _identity(
 
 
 class StorageContract(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "POSIX search-only ancestor handles")
+    def test_search_only_ancestors_preserve_no_follow_and_cannot_create(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            leaf = root / "private" / "own"
+            leaf.mkdir(parents=True, mode=0o700)
+            with closing(storage.open_private_directory(leaf, (), search_ancestors=True)) as handle:
+                self.assertEqual(handle.path, leaf)
+            alias = root / "alias"
+            alias.symlink_to(leaf.parent, target_is_directory=True)
+            with self.assertRaises(OSError):
+                storage.open_private_directory(alias / leaf.name, (), search_ancestors=True)
+            with self.assertRaises(ValueError):
+                open_directory(root, ("new",), search_ancestors=True, create=True)
+            self.assertFalse((root / "new").exists())
+
     def test_copy_tree_owns_independent_bytes_and_preserves_relative_names(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()

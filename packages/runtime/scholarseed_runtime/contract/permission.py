@@ -33,6 +33,9 @@ class PermissionIntent:
     #: Product-owned paths the runtime must not read. Neutral by construction: the
     #: product names them, the adapter decides whether its sandbox can enforce them.
     deny_read_roots: tuple[Path, ...] = ()
+    #: Narrow readable exceptions inside denied roots. Unlike optional legacy
+    #: denials, an adapter must enforce the paired scope or reject execution.
+    read_only_roots: tuple[Path, ...] = ()
 
 
 @runtime_checkable

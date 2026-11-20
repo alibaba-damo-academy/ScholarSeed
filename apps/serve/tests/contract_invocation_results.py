@@ -115,6 +115,8 @@ async def environment(_user_id: str) -> dict[str, str]:
 
 
 class SearchRuntimeFixture:
+    local_bridge_socket: Path | None = None
+
     def __init__(self) -> None:
         self.payload = result_payload()
         self.output = receipt_output()

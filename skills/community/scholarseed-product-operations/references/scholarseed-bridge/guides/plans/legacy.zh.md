@@ -5,7 +5,7 @@
 仅实际声明为 get/write 且要求 request 包装时读取。保留原包装：
 get 传 request={}；write 传完整 PlanWrite，含 operation 和 item statuses。
 纠错使用返回的 current state、transitions 与 request_schema。真实工作前记录 in_progress，完成后记 complete，
-不伪造缺失开始。需对齐未记录工作时发现当前 scholarseed_bridge plan/action 契约并用 reconcile，
+不伪造缺失开始。需对齐未记录工作时发现当前 scholarseed-bridge plan/action 契约并用 reconcile，
 不向旧工具加入不支持的参数，不混用新扁平动作或发明别名改变工具。
 
 保持稳定 ID、范围和父关系。被拒绝写入不推进 revision，使用返回状态和允许转换。
