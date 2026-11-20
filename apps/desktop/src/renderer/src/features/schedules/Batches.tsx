@@ -168,7 +168,7 @@ export function Batches({
         {displayed.map((run, index) => (
           <div
             key={run.id}
-            className="group/batch relative flex min-w-0 items-center rounded-[var(--vds-radius-2)] after:pointer-events-none after:absolute after:inset-x-[calc(var(--vds-space-1)+var(--vds-space-half))] after:bottom-0 after:h-[var(--vds-border-width-1)] after:bg-[var(--vds-divider-default)] data-[last=true]:after:hidden hover:bg-[var(--vds-bg-white-hover-transparent)]"
+            className="group/batch relative flex min-w-0 items-center rounded-[var(--vds-radius-2)] after:pointer-events-none after:absolute after:inset-x-[calc(var(--vds-space-1)+var(--vds-space-half))] after:bottom-0 after:h-[var(--vds-border-width-1)] after:bg-[var(--vds-divider-menu)] data-[last=true]:after:hidden hover:bg-[var(--vds-bg-white-hover-transparent)]"
             aria-current={run.session_id === sessionId ? 'true' : undefined}
             data-testid="schedule-overview-run"
             data-last={index === displayed.length - 1}
