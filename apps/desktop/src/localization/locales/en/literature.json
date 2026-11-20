@@ -832,7 +832,7 @@
     "pending_one": "Awaiting authorization to use {{count}} item",
     "tabTitle": "Search: {{title}}",
     "untitledSearch": "Literature search",
-    "aiSearchTitle": "Paper search: {{query}}",
+    "aiSearchTitle": "Search: {{query}}",
     "statusUnavailable": "Search results have been retained. Library membership could not be confirmed for some papers; reopen the results later to retry.",
     "libraryAmbiguous": "Multiple library matches",
     "libraryUnavailable": "Library status unavailable",
