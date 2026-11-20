@@ -8403,6 +8403,8 @@ declare module 'i18next' {
         "chooseDay": "请至少选择一天。",
         "monthDay": "每月执行日期",
         "date": "执行日期",
+        "dateFormat": "YYYY-MM-DD",
+        "chooseDate": "选择执行日期",
         "interval": "间隔分钟数",
         "minutes": "分",
         "hourMinute": "每小时执行分钟",
@@ -9544,7 +9546,17 @@ declare module 'i18next' {
             "close": "关闭标签"
         },
         "calendar": {
-            "caption": "2026 年 9 月"
+            "caption": "2026 年 9 月",
+            "previousMonth": "上个月",
+            "nextMonth": "下个月",
+            "year": "年份",
+            "month": "月份",
+            "clear": "清除",
+            "today": "今天",
+            "previousYear": "上一年",
+            "nextYear": "下一年",
+            "previousYears": "上一组年份",
+            "nextYears": "下一组年份"
         },
         "otp": {
             "slot": "验证码第 {{position}} 位"

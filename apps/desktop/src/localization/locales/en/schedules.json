@@ -193,6 +193,8 @@
     "missed": "Run missed. No result was generated."
   },
   "date": "Run date",
+  "dateFormat": "YYYY-MM-DD",
+  "chooseDate": "Choose run date",
   "interval": "Interval in minutes",
   "minutes": "min",
   "hourMinute": "Minute of each hour",
