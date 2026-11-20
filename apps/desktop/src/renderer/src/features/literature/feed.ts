@@ -67,6 +67,19 @@ export function createInterest(
   }
 }
 
+export function mergeInterests(
+  values: readonly string[],
+  existing: readonly DiscoveryInterest[]
+): DiscoveryInterest[] | null {
+  const merged = [...existing]
+  for (const value of values) {
+    const interest = createInterest(value, merged)
+    if (!interest) return null
+    if (!merged.some((item) => item.id === interest.id)) merged.push(interest)
+  }
+  return merged
+}
+
 export function recommendationBatch(
   feed: DiscoveryFeed,
   batch: number,

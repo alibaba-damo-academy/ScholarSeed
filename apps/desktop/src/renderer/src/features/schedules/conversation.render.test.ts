@@ -11,7 +11,7 @@ const ROOT = path.resolve(import.meta.dirname, '../..')
 const ENTRY = '/schedule-probe.tsx'
 const PREFIX = '\0schedule-probe:'
 const modules: Record<string, string> = {
-  'react-i18next': `export const useTranslation = () => ({t: key => key, i18n: {language: 'en'}})`,
+  'react-i18next': `export const useTranslation = () => ({t: (key, values) => key === 'overviewTitle' ? 'Scheduled task: ' + values.name : key, i18n: {language: 'en'}})`,
   '../../store': `
     const state = {projects: [{id: 'project', path: '/project'}]}
     export const activeThread = () => ({sessionId: window.probe.session, projectPath: '/project'})
@@ -319,11 +319,11 @@ test('a save completing after navigation cannot replace the newly selected sched
   await withOverview(async (page) => {
     await page.getByRole('switch').click()
     await command(page, 'switch')
-    await expect(page.getByText('Task B', { exact: true })).toBeVisible()
+    await expect(page.getByTestId('schedule-overview-title')).toHaveText('Scheduled task: Task B')
     await command(page, 'saved')
     await expect(page.getByRole('switch')).toBeEnabled()
     await expect(page.getByRole('switch')).not.toBeChecked()
-    await expect(page.getByText('Task B', { exact: true })).toBeVisible()
+    await expect(page.getByTestId('schedule-overview-title')).toHaveText('Scheduled task: Task B')
   })
 })
 

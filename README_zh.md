@@ -389,7 +389,7 @@ Codex 桌面端同样支持 Skills、插件和 MCP（连接外部工具的协议
 
 ### 科研记忆
 
-模型通过通用 `scholarseed_bridge` 调用记忆，使用 `memory` 能力下的 `search`、`read`、`source`、`remember` 操作；参数契约通过统一 Bridge 注册表发现。`remember` 安排本轮结束后同步，受理响应不代表记忆已经保存成功。
+模型在当前会话 Shell 中通过 `scholarseed-bridge memory <operation>` 调用记忆，操作包括 `search`、`read`、`source`、`remember`。参数契约可通过统一 Bridge 注册表发现。`remember` 的受理响应只确认已安排在本轮结束后同步。
 
 记忆复用设置中的现有模型连接，包括登录后提供的官方模型服务。全局与项目记忆默认开启。每完成 5 轮对话同步新增消息；明确要求记住某项内容时，安排在本轮结束后同步。无项目会话仅维护个人背景，其他四个维度需要关联项目。已有条目保留原存储范围，不自动迁移。暂停触发暂缓。
 

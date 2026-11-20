@@ -1,0 +1,50 @@
+# Define custom OpenUI components
+
+Use a plugin-local OpenUI library for a new visual element such as an evidence badge, a confidence indicator or a domain-specific comparison. [The evidence badge template](../templates/custom-openui/view.jsx) defines an `EvidenceBadge` component and renders the [Lang layout](../templates/custom-openui/layout.openui) with it.
+
+## Design the contract
+
+1. Define each component with `defineComponent`: give it a unique name, a short purpose, Zod props in Lang argument order and a React view. Required props come first. For a container, use `Child.ref` to specify allowed child types and `renderNode` to render them. Use `createLibrary` to register the root and all called components. Parse and render with the same library.
+2. Keep the layout in `layout.openui`. Read `data`, `language` and `theme` through `window.plugin.onState`. Validate data, serialize it as Lang literals and fill named variables in the authored layout. File paths, component names and Lang expressions belong to plugin source.
+3. Render inside the host's `#root` using its color scheme and locale. Check text, units and states at narrow widths. Keep local UI state in the component and use the [host contract](interaction.md) for business operations and decisions.
+
+Call React Hooks unconditionally and in the same order on every render. Place all Hooks before loading, invalid-data or other early returns; derive values safely while data is absent. Exercise the initial empty state followed by valid host data, later state updates and an invalid payload in a real mounted component. A syntax check or a successful bundle does not exercise these transitions.
+
+For an editor, reuse the [interaction scaffold](interaction.md#start-from-the-interaction-scaffold). Let a boundary component receive and validate host data. Mount the editor with a complete initial state from the data and draft in that render. Use Effects to subscribe to the host, not to fill state that the first render already reads.
+
+## Build and register
+
+Copy the template to `components/evidence-badge/` in the editable plugin source. In a build directory under `work/`, put copies of `package.json`, `view.jsx` and `layout.openui`, then run:
+
+```sh
+npm install --ignore-scripts --no-audit
+npm run build
+node --check entry.js
+```
+
+Copy `entry.js` and the generated `package-lock.json` back next to the source; rebuild from the lock with `npm ci --ignore-scripts`. When the registry is unreachable, use `npm ci --offline --ignore-scripts` if all locked dependencies are cached, or build in an authorized environment and bring back the verified entry and lock. Keep any notices required by bundled dependencies. Leave `node_modules`, dev servers and remote scripts out of the plugin.
+
+Use executable component registration (`schema: 2`): add the object below to the root descriptor's `components` list. Use the live authoring contract for the host range and a private slot owned by the plugin. For this display component, set the plugin's `capabilities` to `[]`.
+
+```json
+{
+  "id": "evidence-badge",
+  "slot": "review.evidence-count",
+  "entry": "components/evidence-badge/entry.js",
+  "preview": "components/evidence-badge/example.json",
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["label", "count"],
+    "properties": {
+      "label": {"type": "string", "minLength": 1},
+      "count": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+    }
+  }
+}
+```
+
+## Preview and run
+
+- Set the [preview sample](../templates/custom-openui/example.json) to a recognizable value (7 in the template). Update the slot in the [request example](../templates/custom-openui/requests/display.json) to match registration and validate it. After installation and enablement, use `component/display` with a different count and check the rendered result. Exercise wrong types, long labels and visible parse errors.
+- If arguments or references fail, replay the exact Lang program with the plugin's library. If it parses but the view is blank, check that the entry runs inside the preview and receives state through `window.plugin`. Follow the [testing guide](testing.md) for package and runtime checks.

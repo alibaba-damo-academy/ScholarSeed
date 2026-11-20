@@ -1,0 +1,7 @@
+{
+  "data": { "id": "sample-item", "label": "Sample item", "selected": true },
+  "responses": {
+    "apply": { "state": "resolved", "data": { "selected": { "$input": "selected" } } }
+  },
+  "submissions": { "apply": [{ "selected": true }, { "selected": false }] }
+}

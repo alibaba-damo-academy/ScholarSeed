@@ -222,14 +222,16 @@ def normalize_document(text: str, version: str) -> bytes:
     return "".join(lines).encode("utf-8")
 
 
-def _directory_files(source: Path) -> dict[str, Payload]:
+def directory_files(source: Path) -> dict[str, Payload]:
+    if source.is_symlink() or source.is_junction():
+        raise PackageError("source cannot be a symlink or junction")
     files: dict[str, Payload] = {}
     total = 0
     for path in sorted(source.rglob("*")):
         name = path.relative_to(source).as_posix()
         if _ignored(name):
             continue
-        if path.is_symlink() or not (path.is_file() or path.is_dir()):
+        if path.is_symlink() or path.is_junction() or not (path.is_file() or path.is_dir()):
             raise PackageError(f"unsupported source entry: {name}")
         if path.is_file():
             total += path.stat().st_size
@@ -333,7 +335,7 @@ def pack_skill(
     if source.is_symlink():
         raise PackageError("source cannot be a symlink")
     if source.is_dir():
-        files, provenance = _directory_files(source), {"kind": DIRECTORY_PROVENANCE_KIND}
+        files, provenance = directory_files(source), {"kind": DIRECTORY_PROVENANCE_KIND}
     else:
         files, provenance = _archive_files(source)
     for generated in (PACKAGE_MANIFEST, PRODUCT_METADATA):

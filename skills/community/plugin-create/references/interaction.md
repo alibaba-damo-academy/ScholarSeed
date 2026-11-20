@@ -2,24 +2,21 @@
 
 Discover the active contract with `scholarseed-bridge` → `component/catalog`. Pass a specific `slot` for its full contract. Catalog entries describe a surface; they do not create authorization or establish that a business handler is available.
 
+Use `component/preflight` before installation to detect slot collisions. After installation, the plugin's own registered slot returns `occupied` in preflight; that response does not say the slot cannot be invoked. Discover the installed slot with `component/catalog` and follow its request or display contract.
+
 | Requirement | Current host route |
 | --- | --- |
 | Reusable conversation result | An installed private slot with a fixed `openui` layout; publish with `component/display`. Discover primitives with `{include_ui: true, ui_mode: "declarative"}`. The public `conversation.ui` accepts a document, not the private slot's business JSON; do not substitute it for a packaged layout. |
+| Custom OpenUI visual | Define the component in a [plugin-local OpenUI library](custom.md) ([中文版](custom_zh.md)). Package the executable entry in an isolated frame and publish business data to its private slot. |
 | Choice or authorization | Use native user input or the operation owned by the domain. For example, literature authorization uses its own host operation and returned grants, not a generic card answer. Continue dependent work only on the actual successful decision. |
 | Task Canvas | Discover with `{slot: "canvas.ui", include_ui: true, ui_mode: "canvas"}`. Canvas has its own document contract: use display without interaction, or request with a supported interaction and output schema. It is not a fixed conversation slot or a generic graph editor. Use only verified Canvas components and actions. |
 | Independent custom workbench | A packaged sandbox component can declare `workbench: true` when the host supports that route. This is a separate executable surface with a package-local entry and the host `window.plugin` bridge, not an OpenUI layout. Use only if it meets the requirements without the shared plugin UI SDK and is within the agreed design; never use it as an automatic fallback. The host moves the same instance; do not add a navigation button or open another window. |
 
 ## Fixed OpenUI layout
 
-Require descriptor support for `openui`. Declare the component ID, private slot, `input_schema`, fixed tree and JSON preview in schema 2. Omit `entry`, `ui`, `workbench` and actions for this path.
+See the [OpenUI authoring guide](openui.md) ([中文版](openui_zh.md)) for the fixed layout profile, schema bindings, preview and private slot payload. Use this surface for results only; route decisions and authorization through the native operations above.
 
-```json
-{"component":"Conversation","args":[[{"component":"TextContent","args":[{"field":"summary"}]}]]}
-```
-
-Use registered names and positional arguments from the active declarative catalog, not the developer gallery or sandbox catalog. Arguments are literals, arrays, nested nodes or `{"field":"name"}`. Bind required top-level fields with scalar or array-of-literals schemas. Field values cannot provide component names, markup, actions or code.
-
-Preview with `{"data": {...}, "responses": {}}`. The generated Skill checks its installed slot and calls `component/display` with `{request_id, slot, title, data}` (optional `prompt` is not a title). Send only real business JSON in `data`; Desktop binds the values and renders the fixed tree. Do not send source or call `component/request` for this slot. Use summaries, stable IDs and source pointers within `bridge_request_max_bytes`, measured in UTF-8.
+When migrating to an external layout or custom OpenUI renderer, change the presentation without changing how the workflow obtains inputs, grants, drafts, or final answers. Keep existing conversation card actions and receipts on the supported route. Schema 3 registers only fixed display components. If a package still needs an executable request, retain its schema 2 registration and keep the OpenUI sources and build entry in its component directory. A result summary can sit beside the editable request but cannot replace it. Keep workbench-only styling in that view instead of applying it to the conversation layout.
 
 ## Decisions, drafts and receipts
 
@@ -30,3 +27,15 @@ For an agreed sandbox workbench, use the host's `window.plugin` contract from `p
 Keep local edits separate from host data and draft; restore explicit empty values and preserve unsaved changes on state, theme or locale updates. Read the latest edits when saving or submitting. Mark a draft saved only after its receipt and do not overwrite later edits with an older receipt. Wait for the host state after submission; retain the final values for read-only review. If copy is required, register current content through the host contract after the saved revision updates.
 
 A custom submission cannot grant source access, navigate or perform native business actions. Use the owning handler and verify its actual result; declaring an action does not create a handler. If a required action or state transition is missing, expose the gap before packaging.
+
+## Start from the interaction scaffold
+
+For a private executable request, scaffold editable source:
+
+```sh
+scholarseed-skill-python "<skill-directory>/scripts/scaffold.py" interaction "$SESSION_DIR/item-review" --name item-review
+```
+
+The example initializes editable state from validated host data and the saved draft in the editor's first render. Adapt the data, actions and preview together. Mount the editor only when its required data is available. Keep the item identity stable across updates to theme, language, status and saved revision. A new business item may remount its editor. Restore explicit empty values such as `false`, an empty string or an empty list when the schema allows them. Use host-confirmed values for the resolved view, and keep buttons disabled or absent when the request is no longer pending.
+
+Copy `components/interaction/package.json`, `view.jsx` and any imports to a build directory under `work/`. Run `npm install --ignore-scripts --no-audit` and `npm run build`. Copy the resulting `entry.js` and lockfile into the component directory. Keep build caches and `node_modules` outside the source. Validate the request, pack the ZIP and follow the [installed workflow checks](testing.md#installed-workflow).

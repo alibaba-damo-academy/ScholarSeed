@@ -33,7 +33,7 @@ scholarseed-bridge --help
 scholarseed-bridge component request --help
 ```
 
-AI can also call the `scholarseed_bridge` model tool using `{capability, operation, request}`. JSON examples below use that envelope; the CLI's `--json` accepts only its inner `request`.
+The JSON examples below describe operations as `{capability, operation, request}`. Pass `capability` and `operation` as CLI positional arguments and pass the inner `request` object with `--json`.
 
 ## Inspect the Actual Contract
 

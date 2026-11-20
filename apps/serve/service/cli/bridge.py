@@ -30,10 +30,25 @@ from service.platform.channel import (
     decode,
     request,
 )
+from service.platform.storage import canonical_root
 
 EXIT_FAILURE = 1
 COMMAND_FAILED = "bridge_request_failed"
 ERROR_CODE_PREFIX = "bridge_"
+REQUEST_FILE_INVALID = "bridge_request_file_invalid"
+REQUEST_FILE_UNAVAILABLE = "bridge_request_file_unavailable"
+REQUEST_FILE_ENCODING = "bridge_request_file_invalid_encoding"
+REQUEST_FILE_RECOVERY = {
+    REQUEST_FILE_INVALID: (
+        "Use a nonempty path relative to the command's current directory, or an absolute path, "
+        "inside the authorized working directory. Parent traversal is not allowed."
+    ),
+    REQUEST_FILE_UNAVAILABLE: (
+        "Check that the request file exists, is readable and is a regular file. "
+        "Symbolic links and reparse points are not allowed."
+    ),
+    REQUEST_FILE_ENCODING: "Save the request file as UTF-8 JSON and retry.",
+}
 
 
 def parser() -> argparse.ArgumentParser:
@@ -59,7 +74,12 @@ def parser() -> argparse.ArgumentParser:
         )
         inputs.add_argument("--json", help="Business request JSON; never credentials.")
         inputs.add_argument(
-            "--request-file", help="Complete request JSON inside the authorized working directory."
+            "--request-file",
+            help=(
+                "UTF-8 request JSON; relative paths use the command's current directory. "
+                "The file must stay inside the authorized working directory, without parent "
+                "traversal, symbolic links or reparse points."
+            ),
         )
         inputs.add_argument(
             "--stdin", action="store_true", help="Read business request JSON from stdin."
@@ -94,9 +114,23 @@ def main(argv: list[str] | None = None) -> int:
         root.print_help()
         return 0
     try:
-        if args.request_file:
+        if args.request_file is not None:
             document = context()
-            raw = request_file(Path(document["workdir"]), args.request_file).decode("utf-8")
+            try:
+                source = Path(args.request_file)
+                if not args.request_file or source.drive and not source.is_absolute():
+                    raise ValueError(REQUEST_FILE_INVALID)
+                absolute = source.absolute()
+                workdir = Path(document["workdir"])
+                if not absolute.is_relative_to(workdir):
+                    workdir = canonical_root(workdir)
+                raw = request_file(workdir, str(absolute)).decode("utf-8")
+            except UnicodeDecodeError as error:
+                raise ValueError(REQUEST_FILE_ENCODING) from error
+            except OSError as error:
+                raise ValueError(REQUEST_FILE_UNAVAILABLE) from error
+            except ValueError as error:
+                raise ValueError(REQUEST_FILE_INVALID) from error
         elif args.stdin:
             raw = sys.stdin.read()
         else:
@@ -135,6 +169,8 @@ def main(argv: list[str] | None = None) -> int:
                 else COMMAND_FAILED
             ),
         }
+        if result["error"] in REQUEST_FILE_RECOVERY:
+            result["next_action"] = REQUEST_FILE_RECOVERY[result["error"]]
     print(json.dumps(result, ensure_ascii=False))
     return 0 if result.get("ok") else EXIT_FAILURE
 

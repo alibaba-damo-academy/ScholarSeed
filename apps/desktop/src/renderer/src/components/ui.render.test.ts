@@ -12,6 +12,28 @@ const FIXTURE_URL = '/components/ui.render.fixture.html'
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 const MOTION_OBSERVATION_MS = 350
+test('input start content allows removable tags without changing the editable value or label', async () => {
+  await withFixture(async (page) => {
+    const input = page.getByRole('textbox', { name: 'Keyword tags' })
+    await input.fill('Draft')
+    await page.getByRole('button', { name: 'Remove AI', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Remove AI', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Remove Robotics', exact: true })).toBeVisible()
+    await expect(input).toHaveValue('Draft')
+    await page.getByText('Keyword tags', { exact: true }).click()
+    await expect(input).toBeFocused()
+    const helperId = await page.getByTestId('render-input-helper').getAttribute('aria-describedby')
+    const errorId = await page.getByTestId('render-input').getAttribute('aria-describedby')
+    const helperColor = await page
+      .locator(`[id="${helperId}"]`)
+      .evaluate((element) => getComputedStyle(element).color)
+    const errorColor = await page
+      .locator(`[id="${errorId}"]`)
+      .evaluate((element) => getComputedStyle(element).color)
+    assert.notEqual(helperColor, errorColor, 'Normal guidance must not use the error color')
+  })
+})
+
 test('off switches retain their track outline in explicit and system dark themes', async () => {
   await withFixture(async (page) => {
     const control = page.getByTestId('render-switch')
@@ -949,6 +971,90 @@ test('toast lifecycle keeps explicit action notifications until manual dismissal
 test('update application shell has no automatic announcement mount', async () => {
   const source = await readFile(path.join(ROOT_DIR, 'App.tsx'), 'utf8')
   assert.doesNotMatch(source, /<UpdateAnnouncement\b/)
+})
+
+test('a verified update opens its receipt and removes the rocket when dismissed', async () => {
+  for (const dismiss of ['update-panel-close', 'update-panel-dismiss']) {
+    await withFixture(async (page) => {
+      await page.evaluate(() => {
+        ;(
+          window as unknown as { updateFixture: { publish(next: Record<string, unknown>): void } }
+        ).updateFixture.publish({
+          phase: 'up-to-date',
+          candidate: undefined,
+          startupVerification: 'verified',
+        })
+      })
+
+      const panel = page.getByTestId('update-panel')
+      await expect(panel.getByTestId('update-panel-title')).toHaveText('更新已完成并验证')
+      await expect(panel.getByTestId('update-panel-dismiss')).toHaveText('关闭')
+      await panel.getByTestId(dismiss).click()
+      await expect(panel).toHaveCount(0)
+      await expect(page.getByTestId('activity-update')).toHaveCount(0)
+      await page.evaluate(() => {
+        ;(
+          window as unknown as { updateFixture: { publish(next: Record<string, unknown>): void } }
+        ).updateFixture.publish({ phase: 'idle' })
+      })
+      await expect(panel).toHaveCount(0)
+      await expect(page.getByTestId('activity-update')).toHaveCount(0)
+    }, '/components/update.render.fixture.html')
+  }
+})
+
+test('an automatic update receipt preserves focus and gives way to a new version', async () => {
+  await withFixture(async (page) => {
+    const entry = page.getByTestId('activity-update')
+    const panel = page.getByTestId('update-panel')
+    const title = panel.getByTestId('update-panel-title')
+    await expect(entry).toBeVisible()
+    const settings = page.getByRole('button', { name: 'Settings', exact: true })
+    await settings.focus()
+
+    const candidate = await page.evaluate(async () => {
+      const { candidate } = await window.scholarseed.getUpdateState()
+      ;(
+        window as unknown as { updateFixture: { publish(next: Record<string, unknown>): void } }
+      ).updateFixture.publish({
+        phase: 'up-to-date',
+        candidate: undefined,
+        startupVerification: 'verified',
+      })
+      return candidate
+    })
+    await expect(title).toHaveText('更新已完成并验证')
+    await expect(panel.getByTestId('update-panel-dismiss')).toBeVisible()
+    await expect(settings).toBeFocused()
+
+    await page.evaluate((candidate) => {
+      ;(
+        window as unknown as { updateFixture: { publish(next: Record<string, unknown>): void } }
+      ).updateFixture.publish({ phase: 'available', candidate, startupVerification: undefined })
+    }, candidate)
+    await expect(title).toHaveText('发现新版本')
+    await expect(settings).toBeFocused()
+    await expect(page.getByTestId('update-entry-unread')).toBeVisible()
+
+    await page.evaluate(() => {
+      ;(
+        window as unknown as { updateFixture: { publish(next: Record<string, unknown>): void } }
+      ).updateFixture.publish({ phase: 'up-to-date', candidate: undefined })
+    })
+    await expect(panel).toHaveCount(0)
+    await expect(entry).toHaveCount(0)
+
+    await page.evaluate((candidate) => {
+      ;(
+        window as unknown as { updateFixture: { publish(next: Record<string, unknown>): void } }
+      ).updateFixture.publish({ phase: 'available', candidate })
+    }, candidate)
+    await expect(entry).toBeVisible()
+    await expect(panel).toHaveCount(0)
+    await entry.click()
+    await expect(title).toHaveText('发现新版本')
+    await expect(panel.getByTestId('update-panel-close')).toBeFocused()
+  }, '/components/update.render.fixture.html')
 })
 
 test('update readiness never interrupts the focused settings control', async () => {
