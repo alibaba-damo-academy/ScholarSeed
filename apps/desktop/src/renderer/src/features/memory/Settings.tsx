@@ -23,11 +23,11 @@ import {
   PageSection,
   Switch,
 } from '../../components/ui'
-import { openSystemPath } from '../../api'
 import { SettingsField, SettingsGroup, SettingsPage } from '../../components/business/Settings'
 import { useMemory, type MemoryGroup } from './context'
 import { memoryFiles } from './files'
 import { MemoryPreview } from './Preview'
+import { openMemoryPath } from './memories'
 
 export function MemorySettings(): React.JSX.Element | null {
   const { t, i18n } = useTranslation('memory')
@@ -62,7 +62,7 @@ export function MemorySettings(): React.JSX.Element | null {
     setOpenError(null)
     setOpening(true)
     try {
-      const result = await openSystemPath(path)
+      const result = await openMemoryPath(path)
       if (!result.ok)
         setOpenError(
           t(
