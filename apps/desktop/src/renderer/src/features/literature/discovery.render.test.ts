@@ -123,9 +123,12 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     await page.addScriptTag({ content: bundle.outputFiles[0].text })
     const hotTrigger = page.getByTestId('hot-subjects').getByRole('button')
     await hotTrigger.click()
-    const allCategory = page.getByRole('menuitemradio', { name: '全部类目', exact: true })
+    const allCategory = page.getByRole('menuitemradio', { name: '全部学科', exact: true })
     await expect(allCategory).toHaveAttribute('aria-checked', 'true')
     await expect(allCategory.locator('svg')).toHaveCount(1)
+    await expect(
+      page.getByRole('menuitemradio', { name: '人工智能/人工智能', exact: true })
+    ).toHaveText('人工智能/人工智能')
     await page.getByRole('menuitemradio', { name: /人工智能/ }).click()
     await expect(page.getByTestId('hot-subject-value')).toHaveText('人工智能/人工智能|AI/AI')
     await hotTrigger.click()
