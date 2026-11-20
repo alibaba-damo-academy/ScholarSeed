@@ -6,7 +6,7 @@ import { searchFailureMessageKey } from './error'
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { ArrowUpFromLine, Link, MessageCircle, Plus, Upload } from 'lucide-react'
+import { ArrowUpFromLine, Link, MessageCircle, Plus, Search, Upload } from 'lucide-react'
 
 import type {
   LiteratureSearchPaper,
@@ -662,6 +662,9 @@ function SearchContents({
           </Collapsible>
           {!running && papers.length === 0 ? (
             <EmptyState
+              data-testid="search-empty-state"
+              className="min-h-0 flex-1 content-center font-[number:var(--vds-fw-regular)]"
+              icon={<Search aria-hidden="true" className="size-[var(--vds-icon-9)]" />}
               title={t('search.noResults')}
               description={
                 status === 'completed' || status === 'empty'
