@@ -615,7 +615,7 @@ function SearchContents({
           >
             <div
               data-testid="search-action-bar"
-              className="sticky top-0 z-[var(--vds-z-sticky-header)] -mx-[var(--vds-space-4)] flex min-h-[var(--vds-control-height-md)] min-w-0 flex-wrap items-center justify-between gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]"
+              className="sticky top-0 z-[var(--vds-z-sticky-header)] -mx-[var(--vds-space-4)] -mb-[var(--vds-space-1)] flex min-h-[var(--vds-control-height-md)] min-w-0 flex-wrap items-center justify-between gap-[var(--vds-space-2)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-4)] pt-[var(--vds-space-3)]"
             >
               <CollapsibleTrigger asChild>
                 <Button
@@ -662,6 +662,7 @@ function SearchContents({
                 />
               ) : null}
             </CollapsibleContent>
+            <Divider className="[--vds-divider-margin-horizontal:0]" />
           </Collapsible>
           {!running && papers.length === 0 ? (
             <EmptyState

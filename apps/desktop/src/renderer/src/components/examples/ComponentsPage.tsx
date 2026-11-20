@@ -3749,7 +3749,7 @@ export function ComponentsPage({
                 <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
                   Calendar
                 </h2>
-                <Calendar selectedDay={15} />
+                <Calendar defaultValue={new Date()} />
               </section>
 
               <section className={exampleSectionClass('carousel', activeExample)} id="carousel">
