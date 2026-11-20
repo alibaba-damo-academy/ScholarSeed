@@ -3,7 +3,7 @@
 **English** · [简体中文](interaction.zh.md)
 
 Read for domain extensions or Canvas, not ordinary conversation.ui display.
-Use the [Bridge protocol](../../scholarseed-bridge/README.md) and only the selected
+Use the [Bridge protocol](../../scholarseed-cli/README.md) and only the selected
 component operation contract and slot schema. Prefer bundled same-release schemas;
 use [catalog recovery](catalog.md) only when missing or mismatched.
 

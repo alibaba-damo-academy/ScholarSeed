@@ -519,6 +519,10 @@ test('backend preserves the default project seed and independently decodes UTF-8
     ['./resources.ts', `export const applicationResources = () => ${JSON.stringify(directory)};`],
     ['./source.ts', 'export const captureSourceBaseline = async () => undefined;'],
     [
+      '../../runtime/cli.cjs',
+      `export const cliExecutablePath = () => ${JSON.stringify(process.execPath)}; export const developmentBin = () => ${JSON.stringify(directory)};`,
+    ],
+    [
       '../../../../scripts/shared/python.cjs',
       `export const verifyDevelopmentPythonAsync = async () => ({ python: '3.12', sqlite: '3', base_prefix: ${JSON.stringify(directory)}, scripts: ${JSON.stringify(directory)} });`,
     ],

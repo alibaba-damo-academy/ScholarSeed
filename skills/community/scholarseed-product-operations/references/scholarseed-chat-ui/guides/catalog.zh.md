@@ -3,7 +3,7 @@
 [English](catalog.md) · **简体中文**
 
 仅必需签名缺失、不匹配、组件不可用，或可执行自定义插件需要 sandbox 导出时读取。
-有效同版本随包签名不需先查 catalog。通过 [Bridge 协议](../../scholarseed-bridge/README.zh.md)
+有效同版本随包签名不需先查 catalog。通过 [Bridge 协议](../../scholarseed-cli/README.zh.md)
 使用真实 component/catalog 契约；声明式展示请求 {"include_ui":true}，
 Canvas 请求 {"slot":"canvas.ui","include_ui":true,"ui_mode":"canvas"}。
 不从示例推断能力，不查宿主源码代替发现。

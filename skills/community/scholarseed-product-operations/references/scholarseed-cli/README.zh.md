@@ -3,7 +3,7 @@
 [English](README.md) · **简体中文**
 
 Bridge 调用前读取；本地执行和原生计划工具不需要本协议。
-在当前会话 Shell 中运行 `scholarseed-bridge <capability> <operation> --json '<请求 JSON>'`，不直接调用 HTTP。
+在当前会话 Shell 中运行 `scholarseed-cli <capability> <operation> --json '<请求 JSON>'`，不直接调用 HTTP。
 指南中的 `{"capability":"…","operation":"…","request":{…}}` 是操作说明：
 前两个字段映射为命令位置参数，只把 request 对象传入 --json。
 较大或多行请求使用 `--request-file ./request.json`，或通过 --stdin 传业务 JSON。
@@ -25,7 +25,7 @@ Bridge 调用前读取；本地执行和原生计划工具不需要本协议。
 仅当操作缺失、版本可能不一致或宿主报告契约过期时，对目标操作调用 contract/describe：
 
 ```sh
-scholarseed-bridge contract describe --json '{"target_capability":"artifact","target_operation":"publish"}'
+scholarseed-cli contract describe --json '{"target_capability":"artifact","target_operation":"publish"}'
 ```
 
 使用真实标识并检查结果。Schema 或发现结果不授予权限、不跳过确认，也不是回执。

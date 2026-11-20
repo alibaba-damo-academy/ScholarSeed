@@ -330,7 +330,7 @@ def execute(request_path, output, timeout=300, on_text=None):
     if in_host():
         raise CpesError('host_controlled_generation_required',
                         'Inside ScholarSeed, use writing.py request, forward its generation payload to the controlled '
-                        'scholarseed-bridge CLI, then writing.py accept --publish. Standalone writer generation is unavailable inside ScholarSeed.')
+                        'scholarseed-cli CLI, then writing.py accept --publish. Standalone writer generation is unavailable inside ScholarSeed.')
     request = load_request(request_path)
     out = Path(output).expanduser().resolve()
     origin = {'backend': 'codex', 'model': request['model'], 'profile': request['profile']}

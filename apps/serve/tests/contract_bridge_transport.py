@@ -23,8 +23,6 @@ from pydantic import ValidationError
 
 from service.capabilities.domain import SkillAdmission
 from service.chat.runtime.tools import execute_service_tool as execute_native_tool
-from service.cli.bridge import execute
-from service.cli.bridge import main as cli_main
 from service.platform import channel
 from service.platform.bridge import (
     BRIDGE_CALLBACK_REQUEST_HEADER,
@@ -43,6 +41,9 @@ from service.platform.vocabulary import (
     BRIDGE_TOKEN_HEADER,
     INTERNAL_BASE_URL_ENV,
 )
+
+from .bridge_baseline import execute
+from .bridge_baseline import main as cli_main
 
 
 @contextmanager
@@ -226,7 +227,9 @@ class BridgeTransportContract(unittest.TestCase):
                         },
                         workdir=root,
                     ),
-                    patch("service.cli.bridge.execute", return_value={"ok": True}) as execute,
+                    patch(
+                        f"{__package__}.bridge_baseline.execute", return_value={"ok": True}
+                    ) as execute,
                     redirect_stdout(io.StringIO()),
                 ):
                     self.assertEqual(cli_main(["artifact", "publish", "--request-file", value]), 0)
@@ -259,7 +262,7 @@ class BridgeTransportContract(unittest.TestCase):
                     },
                     workdir=workdir,
                 ),
-                patch("service.cli.bridge.request") as dispatch,
+                patch(f"{__package__}.bridge_baseline.request") as dispatch,
             ):
                 for value, error in cases:
                     with self.subTest(path=value), redirect_stdout(io.StringIO()) as output:
@@ -301,7 +304,9 @@ class BridgeTransportContract(unittest.TestCase):
                     with (
                         self.subTest(cwd=cwd, path=value),
                         chdir(cwd),
-                        patch("service.cli.bridge.execute", return_value={"ok": True}) as execute,
+                        patch(
+                            f"{__package__}.bridge_baseline.execute", return_value={"ok": True}
+                        ) as execute,
                         redirect_stdout(io.StringIO()) as output,
                     ):
                         status = cli_main(["history", "list", "--request-file", value])

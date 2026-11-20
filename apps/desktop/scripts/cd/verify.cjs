@@ -40,6 +40,7 @@ const {
 } = require('../../runtime/components.cjs')
 const { verifyPython } = require('../../../../scripts/shared/python.cjs')
 const { skillPythonLauncherPath } = require('../../runtime/python.cjs')
+const { cliExecutablePath } = require('../../runtime/cli.cjs')
 const { probe: probeTexlive, stagedEngines } = require('../../runtime/texlive.cjs')
 const { probe: probePowerShell } = require('../../runtime/powershell.cjs')
 const buildState = require('../shared/build-state.cjs')
@@ -279,6 +280,7 @@ function layout(application, frozen) {
     resources,
     python: frozen.platform === 'win32' ? bundledWindowsRuntime(application).python : resourcePath(path.join(resources, 'backend'), selected.pythonRelative),
     skillPython: skillPythonLauncherPath(path.join(resources, 'backend', 'bin'), frozen.platform),
+    cli: cliExecutablePath(path.join(resources, 'backend', 'bin'), frozen.platform),
     codex: frozen.platform === 'win32' ? bundledWindowsRuntime(application).codex : resourcePath(path.join(resources, 'backend'), selected.codexRelative),
     rg: path.join(resources, 'backend', 'bin', selected.ripgrepName),
     executable:
@@ -342,6 +344,8 @@ function verifySignedRuntime(filename, teamId) {
 async function verifyContent(application, frozen, signed = false, execute = true) {
   await shipit.verify(application, frozen, signed)
   const current = layout(application, frozen)
+  await verifyCLI(current.cli, frozen, signed)
+  if (execute && frozen.platform === 'darwin') probeCLI(current.cli)
   const directoryLayout = frozen.applicationLayout === APPLICATION_LAYOUT.directory
   if (directoryLayout) {
     if (frozen.platform !== 'darwin') throw new Error('update bridge application layout requires macOS')
@@ -456,6 +460,22 @@ async function verifyContent(application, frozen, signed = false, execute = true
   return { current, imports, browser, closure }
 }
 
+async function verifyCLI(executable, frozen, signed) {
+  if (!frozen.cli) throw new Error('frozen build lacks the ScholarSeed CLI receipt')
+  const signedMac = frozen.platform === 'darwin' && signed
+  const expected = signedMac ? frozen.cli.executableSha256 : frozen.cli.sha256
+  const actual = signedMac ? await executableDigest(executable) : await sha256(executable)
+  if (actual !== expected) throw new Error('packaged ScholarSeed CLI differs from the frozen executable')
+  if (frozen.platform === 'win32' && frozen.signingRequired)
+    verifyWindowsSignature(executable, frozen.product.config.expected_windows_publisher)
+}
+
+function probeCLI(executable) {
+  const help = command(executable, ['help', 'history', 'list'])
+  if (!help.includes('scholarseed-cli history list') || !help.includes('Request JSON Schema'))
+    throw new Error('packaged ScholarSeed CLI did not return operation help')
+}
+
 /** Static checks must run before Electron prepares any persistent runtime. */
 async function verifyComponentArchives(application, frozen, current, closure) {
   const backend = path.join(current.resources, 'backend')
@@ -566,6 +586,8 @@ function verifyNativeExports(application, frozen, modules) {
 
 /** Product probes run only after real first-start preparation. */
 async function verifyComponentContent(application, frozen, current, closure) {
+  await verifyCLI(current.cli, frozen, false)
+  probeCLI(current.cli)
   const backend = path.join(current.resources, 'backend')
   const runtime = bundledWindowsRuntime(application)
   const manifest = readRuntimeManifest(application)

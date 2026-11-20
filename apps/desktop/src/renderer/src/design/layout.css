@@ -648,7 +648,7 @@
   --vds-ai-session-font-weight: var(--vds-fw-medium);
   --vds-ai-session-letter-spacing: 0.03em;
   --vds-ai-header-actions-gap: 2px;
-  --vds-ai-task-starters-gap: 7px;
+  --vds-ai-task-starters-gap: 12px;
   --vds-ai-task-starter-min-height: 76px;
   --vds-ai-task-starter-content-gap: calc(var(--vds-space-1) + var(--vds-space-half) / 2);
   --vds-ai-task-starter-padding: var(--vds-space-3) var(--vds-space-4);
