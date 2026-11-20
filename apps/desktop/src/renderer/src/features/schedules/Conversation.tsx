@@ -15,6 +15,8 @@ import {
   EllipsisText,
   IconButton,
   Switch,
+  Tooltip,
+  useToast,
 } from '../../components/ui'
 import { OVERVIEW_CARD_CLASS } from '../../components/business/SessionArtifacts'
 import { activeThread, useApp } from '../../store'
@@ -222,6 +224,7 @@ export function ScheduleConversationEdit(): React.JSX.Element | null {
 export function ScheduleOverview(): React.JSX.Element | null {
   const { result, sessionId, project, failed, refresh, acceptTask } = useConversation()
   const { t } = useTranslation('schedules')
+  const { toast } = useToast()
   const { showHistory } = useScheduleCreation()
   const runAndOpen = useScheduleExecution()
   const [editing, setEditing] = useState(false)
@@ -295,19 +298,26 @@ export function ScheduleOverview(): React.JSX.Element | null {
                 onEdit={() => setEditing(true)}
                 onDelete={() => setDeleting(true)}
               />
-              <Switch
-                className="[--vds-switch-width:var(--vds-space-8)] [--vds-switch-height:var(--vds-icon-9)] [--vds-switch-thumb-size:var(--vds-icon-7)]"
-                checked={task.enabled}
-                disabled={busy || (task.frequency === 'once' && !task.next_at)}
-                aria-label={t(task.enabled ? 'pauseTask' : 'enableTask', { name: task.name })}
-                onCheckedChange={(enabled) =>
-                  void mutate(async () => {
-                    acceptTask(
-                      await saveSchedule(project.id, task.id, task, task.revision, enabled)
-                    )
-                  })
-                }
-              />
+              <Tooltip
+                content={t(task.enabled ? 'turnOffTask' : 'turnOnTask')}
+                side="top"
+                portalled
+              >
+                <Switch
+                  className="[--vds-switch-width:var(--vds-space-8)] [--vds-switch-height:var(--vds-icon-9)] [--vds-switch-thumb-size:var(--vds-icon-7)]"
+                  checked={task.enabled}
+                  disabled={busy || (task.frequency === 'once' && !task.next_at)}
+                  aria-label={t(task.enabled ? 'pauseTask' : 'enableTask', { name: task.name })}
+                  onCheckedChange={(enabled) =>
+                    void mutate(async () => {
+                      acceptTask(
+                        await saveSchedule(project.id, task.id, task, task.revision, enabled)
+                      )
+                      toast({ title: t(enabled ? 'taskEnabled' : 'taskDisabled'), tone: 'success' })
+                    })
+                  }
+                />
+              </Tooltip>
             </div>
           </div>
         ) : (
