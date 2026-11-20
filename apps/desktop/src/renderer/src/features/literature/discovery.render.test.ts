@@ -29,6 +29,7 @@ test('discovery reader keeps citations in supporting lists and discussion in the
         import { Joining } from './src/renderer/src/features/literature/Joining'
         import { paperJoinKey } from './src/renderer/src/features/literature/hierarchy'
         import { ToastProvider } from './src/renderer/src/components/ui'
+        import { HotSubjects } from './src/renderer/src/features/literature/Hot'
         import { Subjects } from './src/renderer/src/features/literature/Subjects'
         import { CURATED_PAPERS } from './src/renderer/src/features/literature/recommendations'
         window.language = 'zh'
@@ -37,6 +38,7 @@ test('discovery reader keeps citations in supporting lists and discussion in the
           const [discussion, setDiscussion] = useState(false)
           const [library, setLibrary] = useState(false)
           const [subject, setSubject] = useState('all')
+          const [hotSubject, setHotSubject] = useState('all')
           const [hasAbstract, setHasAbstract] = useState(true)
           const [fulltextState, setFulltextState] = useState('idle')
           const [joined, setJoined] = useState(false)
@@ -52,6 +54,10 @@ test('discovery reader keeps citations in supporting lists and discussion in the
             <button onClick={() => setContinueError(true)}>Failed continuation</button>
             {discussion && <output>Discussion requested</output>}
             {library && <output>Library requested</output>}
+            <div data-testid="hot-subjects"><HotSubjects
+              categories={{'人工智能/人工智能|AI/AI': 2, '量子科技/量子计算|Quantum/Computing': 1}}
+              value={hotSubject} onChange={setHotSubject} language={language} /></div>
+            <output data-testid="hot-subject-value">{hotSubject}</output>
             <Subjects value={subject} onChange={setSubject} />
             <output data-testid="selected-subject">{subject}</output>
             <ToastProvider><div data-testid="fixture-joining">
@@ -94,7 +100,8 @@ test('discovery reader keeps citations in supporting lists and discussion in the
           }))
           builder.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({
             loader: 'js',
-            contents: `const translations = ${JSON.stringify(TRANSLATIONS)};
+            contents: `export const I18nextProvider = ({children}) => children;
+            const translations = ${JSON.stringify(TRANSLATIONS)};
             export const useTranslation = () => ({
               i18n: { resolvedLanguage: window.language },
               t: (key, values = {}) => {
@@ -114,6 +121,29 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     page.on('pageerror', (error) => errors.push(error.message))
     await page.setContent('<div id="root"></div>')
     await page.addScriptTag({ content: bundle.outputFiles[0].text })
+    const hotTrigger = page.getByTestId('hot-subjects').getByRole('button')
+    await hotTrigger.click()
+    const allCategory = page.getByRole('menuitemradio', { name: '全部类目', exact: true })
+    await expect(allCategory).toHaveAttribute('aria-checked', 'true')
+    await expect(allCategory.locator('svg')).toHaveCount(1)
+    await page.getByRole('menuitemradio', { name: /人工智能/ }).click()
+    await expect(page.getByTestId('hot-subject-value')).toHaveText('人工智能/人工智能|AI/AI')
+    await hotTrigger.click()
+    await expect(allCategory).toHaveAttribute('aria-checked', 'false')
+    await expect(allCategory.locator('svg')).toHaveCount(0)
+    await expect(page.getByRole('menuitemradio', { name: /人工智能/ })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    )
+    await allCategory.click()
+    await expect(page.getByTestId('hot-subject-value')).toHaveText('all')
+    await hotTrigger.click()
+    await expect(allCategory).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByRole('menuitemradio', { name: /人工智能/ })).toHaveAttribute(
+      'aria-checked',
+      'false'
+    )
+    await page.keyboard.press('Escape')
     const joining = page.getByTestId('fixture-joining')
     await joining.getByRole('button', { name: 'Fixture join' }).click()
     await page.getByRole('menuitem', { name: '直接加入', exact: true }).click()
