@@ -166,6 +166,9 @@ test('overview opens only the server directory for the current task and ignores 
     await page.goto(`${server.resolvedUrls!.local[0]}__directory`)
     const button = page.getByTestId('task-overview-directory')
     await expect(button).toBeDisabled()
+    await button.locator('..').hover()
+    await expect(page.getByRole('tooltip', { name: '在访达打开', exact: true })).toBeVisible()
+    await page.mouse.move(0, 0)
     await page.evaluate(() =>
       (window as unknown as DirectoryProbe).listings['task-a']({
         root: '/project',
@@ -176,6 +179,8 @@ test('overview opens only the server directory for the current task and ignores 
       })
     )
     await expect(button).toBeEnabled()
+    await button.hover()
+    await expect(page.getByRole('tooltip', { name: '在访达打开', exact: true })).toBeVisible()
     await button.click()
     assert.deepEqual(await page.evaluate(() => (window as unknown as DirectoryProbe).opened), [
       '/project/output/a',
@@ -230,7 +235,7 @@ test('overview previews five artifacts, expands inline and fades only overflowin
           color: style.color,
         }
       }),
-      { height: 30, border: '0px', font: '14px', weight: '500', color: 'rgb(39, 39, 39)' }
+      { height: 30, border: '0px', font: '14px', weight: '400', color: 'rgb(39, 39, 39)' }
     )
     await section.click()
     await expect(page.getByText('Section content')).not.toBeVisible()
@@ -257,7 +262,7 @@ test('overview previews five artifacts, expands inline and fades only overflowin
           gap: style.columnGap,
         }
       }),
-      { line: '18px', weight: '400', color: 'rgb(76, 76, 76)', gap: '6px' }
+      { line: '18px', weight: '400', color: 'rgb(109, 109, 109)', gap: '6px' }
     )
     await page.getByTestId('group-6-trigger').hover()
     await expect(page.getByTestId('group-6-all')).toHaveCount(0)

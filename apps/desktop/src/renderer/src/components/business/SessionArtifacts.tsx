@@ -22,7 +22,7 @@ import { absoluteSessionFilePath } from '../markdown/links'
 import { FileFormatIcon } from '../primitive'
 
 const HEADING_CLASS =
-  'flex h-[var(--vds-task-overview-row-height)] w-full min-w-0 items-center justify-start gap-[var(--vds-task-overview-icon-gap)] rounded-[var(--vds-radius-4)] px-[var(--vds-space-2)] text-left [font-family:var(--vds-font-main)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-visible:shadow-[var(--vds-focus-brand)] [&_svg]:size-[var(--vds-icon-7)] [&_svg]:shrink-0'
+  'flex h-[var(--vds-task-overview-row-height)] w-full min-w-0 items-center justify-start gap-[var(--vds-task-overview-icon-gap)] rounded-[var(--vds-radius-4)] px-[var(--vds-space-2)] text-left [font-family:var(--vds-font-main)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-visible:shadow-[var(--vds-focus-brand)] [&_svg]:size-[var(--vds-icon-7)] [&_svg]:shrink-0'
 export const OVERVIEW_ROW_CLASS =
   'flex h-[var(--vds-task-overview-row-height)] w-full min-w-0 items-center justify-start gap-[var(--vds-task-overview-icon-gap)] rounded-[var(--vds-radius-4)] px-[var(--vds-space-2)] text-left [font-family:var(--vds-font-main)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-visible:shadow-[var(--vds-focus-brand)] [&_svg]:size-[var(--vds-icon-7)] [&_svg]:shrink-0 [&_span[aria-hidden]]:size-[var(--vds-icon-7)]'
 const OVERVIEW_PREVIEW_LIMIT = 5
@@ -49,6 +49,9 @@ export function SessionArtifacts({
   onOpenDirectory?: (artifact: SessionArtifact) => void
 }): React.JSX.Element {
   const { t } = useTranslation('components')
+  const directoryLabel = t(
+    window.scholarseed.platform === 'darwin' ? 'overview.directoryMac' : 'overview.directory'
+  )
   const { state, act } = useApp()
   const thread = activeThread(state)
   const [listing, setListing] = React.useState<{ session: string; files: FilesResp } | null>(null)
@@ -228,27 +231,17 @@ export function SessionArtifacts({
       sectionGap="roomy"
       headerAction={
         hasArtifacts && (
-          <Tooltip
-            content={t(
-              window.scholarseed.platform === 'darwin'
-                ? 'overview.directoryMac'
-                : 'overview.directory'
-            )}
-            side="bottom"
-            portalled
-          >
+          <Tooltip content={directoryLabel} side="bottom" portalled>
             <span className="inline-flex">
               <IconButton
                 variant="ghostIcon"
                 size="xs"
-                icon={<SquareArrowOutUpRight strokeWidth={1.5} className="![stroke-width:1.5]" />}
-                className="!text-[var(--vds-text-secondary)] disabled:pointer-events-none disabled:!text-[var(--vds-text-tertiary)] [&_svg]:!size-[var(--vds-icon-7)]"
+                icon={
+                  <SquareArrowOutUpRight className="![stroke-width:var(--vds-icon-stroke-width)]" />
+                }
+                className="[&_svg]:!size-[var(--vds-icon-7)] enabled:[&_svg]:text-[var(--vds-icon-outline-default)] disabled:pointer-events-none"
+                label={directoryLabel}
                 title={undefined}
-                label={t(
-                  window.scholarseed.platform === 'darwin'
-                    ? 'overview.directoryMac'
-                    : 'overview.directory'
-                )}
                 data-testid="task-overview-directory"
                 disabled={!current?.directory_path}
                 onClick={() => {
@@ -341,7 +334,7 @@ export function OverviewGroup({
               </span>
               <Chevron
                 aria-hidden
-                className="hidden group-hover/overview-heading:block group-focus-visible/overview-heading:block"
+                className="hidden text-[var(--vds-icon-outline-default)] group-hover/overview-heading:block group-focus-visible/overview-heading:block"
               />
             </>
           ) : (
@@ -350,7 +343,10 @@ export function OverviewGroup({
         </span>
       ) : (
         collapsible && (
-          <Chevron aria-hidden className="invisible group-hover/overview-heading:visible" />
+          <Chevron
+            aria-hidden
+            className="invisible text-[var(--vds-icon-outline-default)] group-hover/overview-heading:visible"
+          />
         )
       )}
       {sourceGroup && items.length > 0 && (
@@ -372,7 +368,7 @@ export function OverviewGroup({
   const heading = collapsible ? (
     <CollapsibleTrigger
       asChild
-      className="!min-h-0 !justify-start !border-0 !px-[var(--vds-space-2)] !py-0 !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-secondary)] hover:!bg-[var(--vds-bg-white-hover-transparent)]"
+      className="!min-h-0 !justify-start !border-0 !px-[var(--vds-space-2)] !py-0 !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)] hover:!bg-[var(--vds-bg-white-hover-transparent)]"
     >
       {trigger}
     </CollapsibleTrigger>
@@ -485,7 +481,7 @@ export function OverviewSection({
     return (
       <div className="grid gap-[var(--vds-space-1)]" data-testid={testId}>
         <div
-          className={`${HEADING_CLASS} !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)]`}
+          className={`${HEADING_CLASS} !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-primary)]`}
         >
           {title}
         </div>
@@ -502,7 +498,7 @@ export function OverviewSection({
       <div className="relative flex min-w-0 items-center">
         <CollapsibleTrigger
           asChild
-          className={`!min-h-0 !justify-start !border-0 !px-[var(--vds-space-2)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)] hover:!bg-[var(--vds-bg-white-hover-transparent)] ${headerPadding === 'schedule' ? '!h-auto !py-[calc(var(--vds-space-1)+var(--vds-space-half))]' : '!py-0'}`}
+          className={`!min-h-0 !justify-start !border-0 !px-[var(--vds-space-2)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-primary)] hover:!bg-[var(--vds-bg-white-hover-transparent)] ${headerPadding === 'schedule' ? '!h-auto !py-[calc(var(--vds-space-1)+var(--vds-space-half))]' : '!py-0'}`}
         >
           <Button unstyled className={`${HEADING_CLASS} group/overview-heading flex-1`}>
             <EllipsisText
@@ -515,9 +511,9 @@ export function OverviewSection({
             </EllipsisText>
             {count === undefined ? (
               open ? (
-                <ChevronDown aria-hidden />
+                <ChevronDown aria-hidden className="text-[var(--vds-icon-outline-default)]" />
               ) : (
-                <ChevronRight aria-hidden />
+                <ChevronRight aria-hidden className="text-[var(--vds-icon-outline-default)]" />
               )
             ) : (
               <>
@@ -527,12 +523,12 @@ export function OverviewSection({
                 {open ? (
                   <ChevronDown
                     aria-hidden
-                    className="hidden group-hover/overview-heading:block group-focus-visible/overview-heading:block"
+                    className="hidden text-[var(--vds-icon-outline-default)] group-hover/overview-heading:block group-focus-visible/overview-heading:block"
                   />
                 ) : (
                   <ChevronRight
                     aria-hidden
-                    className="hidden group-hover/overview-heading:block group-focus-visible/overview-heading:block"
+                    className="hidden text-[var(--vds-icon-outline-default)] group-hover/overview-heading:block group-focus-visible/overview-heading:block"
                   />
                 )}
               </>

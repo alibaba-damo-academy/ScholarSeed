@@ -106,6 +106,27 @@ export function hotSearchPaper(paper: HotPaper): LiteratureSearchPaper {
   }
 }
 
+/** Project a related-paper record onto the library-join shape; identity falls back to title:year. */
+export function relatedSearchPaper(paper: HotRelatedPaper): LiteratureSearchPaper {
+  return {
+    paper_id: paper.url || paper.title,
+    title: paper.title,
+    authors: paper.authors,
+    year: hotPaperYear(paper.pubdate),
+    venue: paper.venue_name,
+    abstract: paper.abstract,
+    citation_count: typeof paper.citations === 'number' ? paper.citations : null,
+    doi: '',
+    arxiv_id: '',
+    tier: null,
+    reason: '',
+    subtopics_covered: [],
+    access: '',
+    source: 'paperhub',
+    url: paper.url,
+  }
+}
+
 export interface HotFeedState {
   data: HotList | null
   loading: boolean
