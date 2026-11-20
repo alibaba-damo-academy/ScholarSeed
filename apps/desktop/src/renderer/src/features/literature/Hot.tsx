@@ -491,11 +491,6 @@ export function HotDetail({
                           </React.Fragment>
                         ))}
                     </span>
-                    {typeof item.citations === 'number' && item.citations > 0 && (
-                      <p className={`col-span-2 m-0 ${META}`}>
-                        {t('discovery.hot.citations', { count: item.citations })}
-                      </p>
-                    )}
                   </div>
                 )
               })}
