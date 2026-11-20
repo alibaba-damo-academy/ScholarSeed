@@ -613,7 +613,10 @@ export function PdfDocument({
   }, [])
   const update = useCallback(
     (patch: Record<string, unknown>): void => {
-      controller.setTabViewState(tabId, { ...readingRef.current, ...patch })
+      controller.setTabViewState(tabId, {
+        ...controller.getSnapshot().tabs[tabId]?.viewState,
+        ...patch,
+      })
     },
     [tabId]
   )
@@ -1903,6 +1906,18 @@ export function PdfDocument({
       update({ records: false })
     },
   })
+  useEffect(() => {
+    if (!active || !isLiterature || !session?.revision || !reading?.openReading) return
+    analysis.openInterpretation()
+    update({ openReading: false })
+  }, [
+    active,
+    isLiterature,
+    session?.revision,
+    reading?.openReading,
+    analysis.openInterpretation,
+    update,
+  ])
   const resizableDocumentPanel = Boolean(
     activeDocumentPanel?.resizable && !analysis.panel && !analysis.expandedSelectionResult
   )

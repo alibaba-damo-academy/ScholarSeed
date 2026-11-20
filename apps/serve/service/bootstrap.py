@@ -216,6 +216,7 @@ from service.literature.service.confirmation import require_search_plan
 from service.literature.service.context import LiteratureContextProvider
 from service.literature.service.evidence import LiteratureEvidenceService
 from service.literature.service.fulltexts import ManagedFulltexts, task_documents
+from service.literature.service.materials import prepare_index_materials
 from service.literature.service.pdf import LiteraturePdf
 from service.literature.service.queries import LiteratureQueries
 from service.literature.service.records import AttachmentRecords
@@ -4112,7 +4113,12 @@ def _compose_app(
 
     app.state.session_service.bind_fork_snapshots(inherit_fork_snapshot)
 
-    pdf_indexes = PdfIndexService(content, assistant_store.database, activities=activities)
+    pdf_indexes = PdfIndexService(
+        content,
+        assistant_store.database,
+        activities=activities,
+        enrich_reading=prepare_index_materials,
+    )
     index_lifespan = app.router.lifespan_context
 
     @asynccontextmanager

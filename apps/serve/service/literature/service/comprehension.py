@@ -8,7 +8,7 @@ import json
 import re
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 
 from knowledge_layer.comprehend import (
@@ -93,12 +93,16 @@ def prepare_reading(
     payload: bytes = b"",
     image_input: bool = False,
     include_images: bool = True,
+    indexed_materials: bool = False,
 ) -> ReadingInput:
     """Number the exact indexed fragments once; retain their original geometry."""
     preparation_started = time.monotonic()
     deadline = preparation_started + MAX_PREPARATION_SECONDS
     preparation_diagnostic = {}
-    index = with_table_text(index, payload, deadline=deadline, diagnostics=preparation_diagnostic)
+    if not indexed_materials:
+        index = with_table_text(
+            index, payload, deadline=deadline, diagnostics=preparation_diagnostic
+        )
     table_seconds = time.monotonic() - preparation_started
     assembly_started = time.monotonic()
     fragments = {
@@ -127,14 +131,32 @@ def prepare_reading(
     )
     omissions = [asdict(omission) for omission in index.omissions]
     assembly_seconds = time.monotonic() - assembly_started
-    images, manifest, image_policy = prepare_images(
-        index,
-        payload,
-        enabled=image_input is True and include_images and bool(payload),
-        disabled_reason="requested_text_only" if not include_images else "model_text_only",
-        first_number=max(map(int, fragments), default=0) + 1,
-        deadline=deadline,
-    )
+    first_number = max(map(int, fragments), default=0) + 1
+    cached = index.reading_visuals if indexed_materials and image_input and include_images else None
+    if cached:
+        images = tuple(
+            replace(SourceImage(**row), number=number)
+            for number, row in enumerate(cached["images"], first_number)
+        )
+        manifest = {
+            str(image.number): cached["manifest"][str(row["number"])]
+            for image, row in zip(images, cached["images"])
+        }
+        image_policy = {**cached["policy"], "elapsed_seconds": 0}
+    else:
+        images, manifest, image_policy = prepare_images(
+            index,
+            payload,
+            enabled=not indexed_materials
+            and image_input is True
+            and include_images
+            and bool(payload),
+            disabled_reason="requested_text_only"
+            if not include_images
+            else ("not_ready" if indexed_materials and image_input else "model_text_only"),
+            first_number=first_number,
+            deadline=deadline,
+        )
     if "preparation_time_budget" in image_policy.get("skipped", []) and not preparation_diagnostic:
         preparation_diagnostic["timeout_stage"] = "image"
     return ReadingInput(
@@ -223,9 +245,11 @@ def _display_math(value: str) -> str:
             for suffix in suffixes:
                 text = re.sub(
                     re.escape(control + suffix) + r"\b",
-                    lambda match, control=control, suffix=suffix: "\\"
-                    + {"\t": "t", "\b": "b", "\f": "f", "\r": "r", "\n": "n"}[control]
-                    + suffix,
+                    lambda match, control=control, suffix=suffix: (
+                        "\\"
+                        + {"\t": "t", "\b": "b", "\f": "f", "\r": "r", "\n": "n"}[control]
+                        + suffix
+                    ),
                     text,
                 )
         return text
@@ -360,9 +384,10 @@ def project_summary(knowledge: dict, mapping: dict, source: ReadingInput) -> dic
             if isinstance(value, list):
                 for index, entry in enumerate(value):
                     if _text(entry):
-                        items.append(
-                            {**section(entry, f"{path}[{index}]"), "path": f"{path}[{index}]"}
-                        )
+                        items.append({
+                            **section(entry, f"{path}[{index}]"),
+                            "path": f"{path}[{index}]",
+                        })
             elif _text(value):
                 items.append({**section(value, path), "path": path})
         if items:

@@ -1675,6 +1675,7 @@ export interface Actions extends AssistantIngress {
       citation?: Omit<CitationFocus, 'sequence'>
       annotation?: Omit<AnnotationFocus, 'sequence'>
       selection?: SelectionReveal
+      openReading?: boolean
     }
   ) => Promise<boolean>
   /** 附件被删除后收掉它已打开的文档标签，避免界面继续显示已不存在的全文。 */
@@ -6787,6 +6788,7 @@ export function StoreProvider({
             AnnotationFocus | undefined
           workspace.setTabViewState(tabId, {
             ...tab?.viewState,
+            ...(options?.openReading ? { openReading: true } : {}),
             ...(page ? { page } : {}),
             ...(options?.annotation
               ? {
