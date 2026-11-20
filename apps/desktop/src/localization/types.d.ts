@@ -8498,6 +8498,9 @@ declare module 'i18next' {
         "invalidCard": "任务信息不完整，请在对话中补充执行时间和任务内容。"
     },
     "shell": {
+        "accountMenu": {
+            "systemAppearance": "系统（{{appearance}}）"
+        },
         "navigation": {
             "activity": {
                 "home": "项目中心",

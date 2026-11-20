@@ -1,5 +1,20 @@
-import { useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import type { Theme } from './model'
+
+function appliedTheme(): 'dark' | 'light' {
+  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
+}
+
+function subscribeAppliedTheme(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange)
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  return () => observer.disconnect()
+}
+
+/** Observe the applied document theme, including projections in native menu windows. */
+export function useAppliedTheme(): 'dark' | 'light' {
+  return useSyncExternalStore(subscribeAppliedTheme, appliedTheme)
+}
 
 /** resolve + apply a theme to <html data-theme>; returns the effective theme */
 export function applyTheme(theme: Theme): 'dark' | 'light' {
