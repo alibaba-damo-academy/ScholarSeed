@@ -16,6 +16,7 @@ import {
   HoverCardContent,
   HoverCardTrigger,
   IconButton,
+  Tooltip,
 } from '../ui'
 import { absoluteSessionFilePath } from '../markdown/links'
 import { FileFormatIcon } from '../primitive'
@@ -48,6 +49,9 @@ export function SessionArtifacts({
   onOpenDirectory?: (artifact: SessionArtifact) => void
 }): React.JSX.Element {
   const { t } = useTranslation('components')
+  const directoryLabel = t(
+    window.scholarseed.platform === 'darwin' ? 'overview.directoryMac' : 'overview.directory'
+  )
   const { state, act } = useApp()
   const thread = activeThread(state)
   const [listing, setListing] = React.useState<{ session: string; files: FilesResp } | null>(null)
@@ -227,27 +231,30 @@ export function SessionArtifacts({
       sectionGap="roomy"
       headerAction={
         hasArtifacts && (
-          <IconButton
-            variant="ghostIcon"
-            size="xs"
-            icon={<SquareArrowOutUpRight strokeWidth={1.5} className="![stroke-width:1.5]" />}
-            className="[&_svg]:!size-[var(--vds-icon-7)]"
-            label={t(
-              window.scholarseed.platform === 'darwin'
-                ? 'overview.directoryMac'
-                : 'overview.directory'
-            )}
-            data-testid="task-overview-directory"
-            disabled={!current?.directory_path}
-            onClick={() => {
-              setDirectoryFailed(false)
-              const sessionId = thread.sessionId
-              if (current?.directory_path)
-                void openSystemPath(current.directory_path).then((result) => {
-                  if (directorySession.current === sessionId) setDirectoryFailed(!result.ok)
-                })
-            }}
-          />
+          <Tooltip content={directoryLabel} side="bottom" portalled>
+            <span className="inline-flex">
+              <IconButton
+                variant="ghostIcon"
+                size="xs"
+                icon={
+                  <SquareArrowOutUpRight className="![stroke-width:var(--vds-icon-stroke-width)]" />
+                }
+                className="[&_svg]:!size-[var(--vds-icon-7)] enabled:[&_svg]:text-[var(--vds-icon-outline-default)] disabled:pointer-events-none"
+                label={directoryLabel}
+                title={undefined}
+                data-testid="task-overview-directory"
+                disabled={!current?.directory_path}
+                onClick={() => {
+                  setDirectoryFailed(false)
+                  const sessionId = thread.sessionId
+                  if (current?.directory_path)
+                    void openSystemPath(current.directory_path).then((result) => {
+                      if (directorySession.current === sessionId) setDirectoryFailed(!result.ok)
+                    })
+                }}
+              />
+            </span>
+          </Tooltip>
         )
       }
     >
