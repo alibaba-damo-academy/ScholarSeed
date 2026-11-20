@@ -4970,6 +4970,24 @@ declare module 'i18next' {
                 "empty": "「{{topic}}」暂无推荐论文",
                 "emptyHint": "可以选择其他学科，或查看全部论文。"
             },
+            "hot": {
+                "filter": "筛选类目",
+                "allCategories": "全部类目",
+                "search": "搜索类目…",
+                "noMatches": "未找到匹配的类目",
+                "openPaper": "打开《{{name}}》",
+                "abstract": "摘要",
+                "related": "相关文献",
+                "relatedLoading": "正在加载相关文献…",
+                "relatedEmpty": "暂无相关文献",
+                "citations": "{{count}} 引用",
+                "original": "原文",
+                "loadFailed": "热门论文加载失败",
+                "retry": "重试",
+                "empty": "暂无热门论文",
+                "emptyHint": "换个类目试试，或查看全部类目。",
+                "discussPrompt": "请结合下面这篇论文，帮我理解它的核心方法、关键发现与局限，并标明依据；若无法获取全文，请明确说明。\n\n论文：{{title}}\n作者：{{authors}}\n原文：{{url}}"
+            },
             "guide": {
                 "emptyHint": "可加入文献库，开启书深 AI 解读",
                 "hint": "加入文献库，开启书深 AI 解读",
