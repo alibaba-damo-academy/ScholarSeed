@@ -1963,9 +1963,10 @@ test('literature PDF opening preserves attachment identity and record ownership'
   )
 
   assert.match(
-    store,
-    /openLiteratureAttachment: \(\s*id: string,\s*attachmentId\?: string,\s*page\?: number,\s*options\?: \{\s*projectId\?: string \| null;?\s*citation\?: Omit<CitationFocus, 'sequence'>;?\s*annotation\?: Omit<AnnotationFocus, 'sequence'>;?\s*selection\?: SelectionReveal;?\s*openReading\?: boolean\s*\}\s*\) => Promise<boolean>/
+    detail,
+    /openLiteratureAttachment\(item\.id, readingAttachment\.id, undefined, \{\s*openReading: true/
   )
+  assert.match(store, /options\?\.openReading \? \{ openReading: true \}/)
   assert.match(
     store,
     /detail\.attachments\.find\(\(candidate\) => candidate\.id === attachmentId\)/
