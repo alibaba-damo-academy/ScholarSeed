@@ -53,7 +53,7 @@ MEMORY_READ_POLICY = (
     "preference, or use memory to suggest a next step the user did not ask about."
     "\n\n"
     "If you use memory, briefly explain its relevance in the opening sentence. Use the overview when "
-    "sufficient. Use `scholarseed-bridge memory read` to expand a reference such as `(g1)` or `(p1)`, "
+    "sufficient. Use `scholarseed-bridge memory read` to expand a reference such as `[g1]` or `[p1]`, "
     "`scholarseed-bridge memory search` to find a relevant entry, and `scholarseed-bridge memory source` "
     "to check the original wording. Run these commands in the current session shell. Pass business "
     "arguments with `--json`; use the bundled memory contract or `scholarseed-bridge contract describe` "
