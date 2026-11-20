@@ -5925,6 +5925,7 @@ export function ComponentsPage({
                 <div className="grid gap-[var(--vds-space-4)]">
                   <div className="flex items-center gap-[var(--vds-space-2)]">
                     <Checkbox id="terms1" />
+                    <Checkbox size="small" aria-label={t('elements.smallSize')} />
                     <Label htmlFor="terms1">{t('elements.terms')}</Label>
                   </div>
 
@@ -5940,6 +5941,9 @@ export function ComponentsPage({
                     </Label>
                   </div>
                   <Checkbox align="first-line" checked="mixed" label="部分子项已选" />
+                  <Checkbox size="small" checked="mixed" aria-label={t('elements.smallSize')} />
+                  <Checkbox size="small" defaultChecked aria-label={t('elements.smallSize')} />
+                  <Checkbox size="small" disabled aria-label={t('elements.disabledOption')} />
                 </div>
               </section>
 

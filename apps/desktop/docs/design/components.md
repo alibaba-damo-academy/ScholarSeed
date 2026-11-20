@@ -33,6 +33,10 @@ An explicit `ResizableHandle.onOffsetChange` selects independent pixel offsets, 
 <a id="label-与字段间距"></a>
 ## Label and Field Spacing
 
+`Checkbox size="small"` uses a 12px box and proportionally scaled check/mixed
+marks. The default `medium` retains the 16px box. Both sizes preserve the shared
+keyboard, disabled, controlled-state, and first-line alignment behavior.
+
 Use `form` (the default) for required fields or complex forms, and `display` for simple forms or field-value display.
 Prefer `FormField` / `FormLabel` or built-in control labels to reuse default styles and spacing.
 

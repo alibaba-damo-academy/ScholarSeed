@@ -2214,6 +2214,33 @@ test('checkbox renders option content and keeps selection interactive', async ()
   })
 })
 
+test('small checkbox preserves mixed, disabled, and keyboard selection with a 12px box', async () => {
+  await withFixture(async (page) => {
+    const small = page.getByTestId('render-checkbox-small')
+    const medium = page.getByTestId('render-checkbox')
+    await expect(small.locator('.vds-checkbox__box')).toHaveCSS('width', '12px')
+    await expect(small.locator('.vds-checkbox__box')).toHaveCSS('height', '12px')
+    await expect(medium.locator('.vds-checkbox__box')).toHaveCSS('width', '16px')
+    await small.focus()
+    await small.press('Space')
+    await expect(small).toHaveAttribute('aria-checked', 'true')
+    const marks = await small.evaluate((element) => {
+      const box = element.querySelector('.vds-checkbox__box')!.getBoundingClientRect()
+      const mark = element.querySelector('.vds-checkbox__mark')!.getBoundingClientRect()
+      return { box: box.toJSON(), mark: mark.toJSON() }
+    })
+    assert.ok(marks.mark.width < marks.box.width)
+    assert.ok(marks.mark.height < marks.box.height)
+    await small.press('Enter')
+    await expect(small).toHaveAttribute('aria-checked', 'false')
+    await expect(page.getByTestId('render-checkbox-small-mixed')).toHaveAttribute(
+      'aria-checked',
+      'mixed'
+    )
+    await expect(page.getByTestId('render-checkbox-small-disabled')).toBeDisabled()
+  })
+})
+
 test('multiline question options align radio and checkbox with first text line', async () => {
   await withFixture(async (page) => {
     const options = page.getByTestId('render-question-options')

@@ -649,6 +649,9 @@ function Fixture(): React.JSX.Element {
         <span>选项标题</span>
         <span>选项描述</span>
       </Checkbox>
+      <Checkbox size="small" data-testid="render-checkbox-small" label="Small selection" />
+      <Checkbox size="small" checked="mixed" data-testid="render-checkbox-small-mixed" />
+      <Checkbox size="small" disabled data-testid="render-checkbox-small-disabled" />
       <section
         className="grid w-[var(--vds-conversation-content-width)] gap-[var(--vds-space-3)]"
         data-testid="render-question-options"
