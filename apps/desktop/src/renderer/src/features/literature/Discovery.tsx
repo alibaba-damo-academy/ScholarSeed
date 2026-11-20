@@ -30,6 +30,7 @@ import {
   TabsTrigger,
   useToast,
   Input,
+  Tag,
   IconButton,
   Popover,
   PopoverTrigger,
@@ -52,6 +53,7 @@ import {
   visibleFeedMode,
   recommendationBatch,
   createInterest,
+  mergeInterests,
   INTEREST_TEXT_LIMIT,
   type DiscoveryInterest,
 } from './feed'
@@ -105,6 +107,8 @@ export function Discovery(): React.JSX.Element {
   const [requestedMode, setMode] = useState('hot')
   const [batch, setBatch] = useState(0)
   const [interestDraft, setInterestDraft] = useState('')
+  const [pendingInterests, setPendingInterests] = useState<DiscoveryInterest[]>([])
+  const [interestInvalid, setInterestInvalid] = useState(false)
   const [preferencesOpen, setPreferencesOpen] = useState(false)
   const [addingInterest, setAddingInterest] = useState(false)
   useEffect(() => {
@@ -114,18 +118,35 @@ export function Discovery(): React.JSX.Element {
   }, [state.onboarding.discoveryPreferencesSeen, act])
   const [customInterests, setCustomInterests] = useState<DiscoveryInterest[]>([])
   const interestInput = useRef<HTMLInputElement>(null)
-  const addInterest = (): void => {
-    const interest = createInterest(interestDraft, customInterests)
-    if (!interest) return
-    if (!customInterests.some((item) => item.id === interest.id)) {
-      setCustomInterests((current) => [...current, interest])
+  const stageInterest = (): void => {
+    const interest = createInterest(interestDraft, [...customInterests, ...pendingInterests])
+    if (!interest) {
+      setInterestInvalid(true)
+      return
     }
+    if (![...customInterests, ...pendingInterests].some((item) => item.id === interest.id)) {
+      setPendingInterests((current) => [...current, interest])
+    }
+    setInterestInvalid(false)
     setInterestDraft('')
+    interestInput.current?.focus()
+  }
+  const addInterests = (): void => {
+    const values = pendingInterests.map((item) => item.label.zh)
+    if (interestDraft.trim()) values.push(interestDraft)
+    const merged = mergeInterests(values, customInterests)
+    if (!merged) {
+      setInterestInvalid(true)
+      return
+    }
+    setCustomInterests(merged)
     setAddingInterest(false)
   }
   const openInterestDialog = (): void => {
     setPreferencesOpen(false)
     setInterestDraft('')
+    setPendingInterests([])
+    setInterestInvalid(false)
     setAddingInterest(true)
   }
   const mode = visibleFeedMode(requestedMode, feed)
@@ -802,7 +823,7 @@ export function Discovery(): React.JSX.Element {
                                     <Divider
                                       aria-hidden="true"
                                       orientation="vertical"
-                                      className="!m-0 !min-h-0 !h-[calc(var(--vds-font-body-lv1)-var(--vds-space-1))] !self-center"
+                                      className="!m-0 !min-h-0 !h-[var(--vds-space-2)] !self-center [--vds-divider-color:var(--vds-border-default)]"
                                     />
                                   </>
                                 )}
@@ -814,7 +835,7 @@ export function Discovery(): React.JSX.Element {
                                     <Divider
                                       aria-hidden="true"
                                       orientation="vertical"
-                                      className="!m-0 !min-h-0 !h-[calc(var(--vds-font-body-lv1)-var(--vds-space-1))] !self-center"
+                                      className="!m-0 !min-h-0 !h-[var(--vds-space-2)] !self-center [--vds-divider-color:var(--vds-border-default)]"
                                     />
                                     <EllipsisText
                                       tooltipPortalled
@@ -882,12 +903,35 @@ export function Discovery(): React.JSX.Element {
             aria-label={t('discovery.feed.keywordName')}
             placeholder={t('discovery.feed.customPlaceholder')}
             value={interestDraft}
-            maxLength={INTEREST_TEXT_LIMIT}
-            onChange={(event) => setInterestDraft(event.target.value)}
+            helperText={t('discovery.feed.keywordHint')}
+            error={
+              interestInvalid
+                ? t('discovery.feed.keywordInvalid', { count: INTEREST_TEXT_LIMIT })
+                : undefined
+            }
+            startContent={pendingInterests.map((interest) => (
+              <Tag
+                key={interest.id}
+                tone="neutral"
+                closeLabel={t('discovery.feed.removeInterest', { topic: interest.label.zh })}
+                onClose={() => {
+                  setPendingInterests((current) =>
+                    current.filter((item) => item.id !== interest.id)
+                  )
+                  interestInput.current?.focus()
+                }}
+              >
+                {interest.label.zh}
+              </Tag>
+            ))}
+            onChange={(event) => {
+              setInterestDraft(event.target.value)
+              setInterestInvalid(false)
+            }}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.nativeEvent.isComposing && interestDraft.trim()) {
                 event.preventDefault()
-                addInterest()
+                stageInterest()
               }
             }}
           />
@@ -895,7 +939,10 @@ export function Discovery(): React.JSX.Element {
             <Button variant="outline" onClick={() => setAddingInterest(false)}>
               {t('discovery.feed.cancel')}
             </Button>
-            <Button disabled={!interestDraft.trim()} onClick={addInterest}>
+            <Button
+              disabled={!pendingInterests.length && !interestDraft.trim()}
+              onClick={addInterests}
+            >
               {t('discovery.feed.addInterest')}
             </Button>
           </DialogFooter>
