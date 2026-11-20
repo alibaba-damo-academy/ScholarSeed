@@ -69,7 +69,7 @@ export function Suggestions({
                 <Tooltip content={t('createTooltip')} portalled side="top">
                   <IconButton
                     variant="outline"
-                    size="md"
+                    size="sm"
                     icon={<Plus aria-hidden="true" />}
                     label={`${t('createTooltip')} · ${card.name}`}
                     title={undefined}
