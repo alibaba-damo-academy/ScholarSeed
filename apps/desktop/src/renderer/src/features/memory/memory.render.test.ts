@@ -25,13 +25,18 @@ test('memory settings use saved switches, real documents and scoped confirmation
         import { MemoryProvider } from './src/renderer/src/features/memory/Provider'
         import { MemorySettings } from './src/renderer/src/features/memory/Settings'
         import { MemoryUpdates } from './src/renderer/src/features/memory/Updates'
+        import { loadDocument } from './src/renderer/src/features/workbench/api'
         window.scholarseed = { getApiBase: () => '${origin}' }
         const i18n = createLocalization('en', resources)
         function Probe() {
           const [session, select] = useState('one')
+          const [opened, setOpened] = useState('')
           window.selectSession = select
           return <I18nextProvider i18n={i18n}><MemoryProvider ready>
-            <MemorySettings/><MemoryUpdates sessionId={session}/>
+            <MemorySettings/><MemoryUpdates sessionId={session} onOpenFile={async (file) => {
+              const document = await loadDocument({ kind: 'memory', path: file.path })
+              setOpened(JSON.stringify({ id: document.documentId, editable: document.capabilities.can_edit, text: new TextDecoder().decode(document.bytes) }))
+            }}/><output data-testid="opened-memory">{opened}</output>
           </MemoryProvider></I18nextProvider>
         }
         createRoot(document.getElementById('root')).render(<Probe/>)
@@ -215,11 +220,10 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await expect(page.getByTestId('session-memory')).toBeVisible()
   await expect(page.getByTestId('task-overview-memory')).toBeVisible()
   await page.getByTestId('memory-session-file-background').click()
-  await expect(page.getByTestId('memory-change')).toHaveCount(2)
-  await expect(page.getByTestId('memory-change-before')).toHaveText(/A student/)
-  await expect(page.getByTestId('memory-change-after').last()).toHaveText(/A researcher/)
-  await expect(page.getByTestId('memory-document-content')).not.toContainText('Manual text')
-  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('memory-file-preview')).toHaveCount(0)
+  await expect(page.getByTestId('opened-memory')).toContainText('memory:/memory/background.md')
+  await expect(page.getByTestId('opened-memory')).toContainText('Full detail')
+  await expect(page.getByTestId('opened-memory')).toContainText('"editable":false')
   await page.evaluate(() =>
     (window as unknown as { selectSession: (id: string) => void }).selectSession('two')
   )

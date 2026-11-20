@@ -9,6 +9,10 @@ Only component selection, business semantics, and consumption boundaries are spe
 
 ## Source of truth
 
+`Tag size="tab"` shares its font, padding, minimum height, and corner radius with
+`TabsTrigger`, while retaining tag content and close-button semantics. Use it for
+removable chips that must align with secondary tabs; it does not create a tab role.
+
 `components/ui/registry.ts` is the source of truth for intents and family metadata, and `components/ui/index.ts` is the sole consumption entry point. Refer to implementation source for specific props and behavior; `ComponentsPage.tsx` provides the coverage preview.
 
 ## Current / Required / Gap / Advisory
@@ -28,6 +32,10 @@ An explicit `ResizableHandle.onOffsetChange` selects independent pixel offsets, 
 
 <a id="label-与字段间距"></a>
 ## Label and Field Spacing
+
+`Checkbox size="small"` uses a 12px box and proportionally scaled check/mixed
+marks. The default `medium` retains the 16px box. Both sizes preserve the shared
+keyboard, disabled, controlled-state, and first-line alignment behavior.
 
 Use `form` (the default) for required fields or complex forms, and `display` for simple forms or field-value display.
 Prefer `FormField` / `FormLabel` or built-in control labels to reuse default styles and spacing.
@@ -144,9 +152,13 @@ Real navigation regressions must show both that dragging is disabled when archiv
 <a id="scrollarea-高度契约"></a>
 ## ScrollArea Height Contract
 
+Horizontal edge gradients default to the theme-aware page surface (`--vds-bg-gray-default`). Hosts on a different surface override `--vds-scroll-area-horizontal-fade`, as the Composer does. Both edges retain overflow-based visibility; fixed light palette fills must not be used as the theme fallback.
+
 `verticalControls={{ previous, next }}` adds top/bottom arrow buttons only where content
 remains in that direction. Buttons scroll one viewport height and respect reduced motion;
 labels are supplied by the consumer. Task overview uses these controls for overflowing content.
+Set `verticalControls.variant="image"` to reuse the 24px image-attachment arrow
+surface, border, and shadow. The default retains the compact controls.
 
 **current**: The optional `overlay` mode hides the native scrollbar and draws an absolutely positioned scrollbar at the viewport edge without taking content width. It retains native wheel and trackpad scrolling and supports dragging, track clicks, arrow keys, PageUp/PageDown, and Home/End.
 ResizeObserver synchronizes size and content changes; the default mode retains the native scrollbar. Callers provide an accessible name for the viewport.

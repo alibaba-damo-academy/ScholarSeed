@@ -228,7 +228,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
   Checkbox: {
     exports: ['Checkbox'],
     intents: ['复选框', '勾选', '多选', 'checkbox', '选中状态'],
-    use: '布尔勾选与多选列表项；多行文案用 align="first-line" 对齐首行，树或分组选择可用 checked="mixed" 表达部分选中',
+    use: '布尔勾选与多选列表项；size="small" 为12px，默认medium为16px；多行文案用 align="first-line" 对齐首行，树或分组选择可用 checked="mixed" 表达部分选中',
     replaces: ['input', 'label'],
     avoid: '互斥单选用 Radio; 立即生效的开关用 Switch',
   },
@@ -518,7 +518,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
       'tab bar',
       'document tabs',
     ],
-    use: '带固定总览页签的横向页签导航；默认按名称自适应宽度并常显右侧关闭，长标题保留宽度上限与省略；压缩后仅当前页签显示关闭，最小保留图标；NavigationTabsMenu 列出全部页签，onOverflowChange 可交由宿主在工具栏展示溢出入口；支持未保存红点(`dirty`)、省略文本和滚轮；onReorder 回传顺序，总览固定，getTabProps.draggable=false 或 aria-disabled 禁止拖拽；trailing 可放尾部操作',
+    use: '带固定总览页签的横向页签导航；默认按名称自适应宽度，激活或悬停时显示右侧关闭，长标题保留宽度上限与省略；压缩后同样在激活或悬停时显示关闭，最小保留图标；NavigationTabsMenu 列出全部页签，onOverflowChange 可交由宿主在工具栏展示溢出入口；支持未保存红点(`dirty`)、省略文本和滚轮；onReorder 回传顺序，总览固定，getTabProps.draggable=false 或 aria-disabled 禁止拖拽；trailing 可放尾部操作',
     replaces: ['button', 'div'],
     avoid: '普通内容分组切换用 Tabs; 页面级下拉导航用 NavigationMenu',
   },
@@ -560,7 +560,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
   ScrollArea: {
     exports: ['ScrollArea', 'ScrollBar'],
     intents: ['滚动容器', '自定义滚动条', '长列表滚动', 'scroll area', 'scrollbar', '上下滚动箭头'],
-    use: '带统一滚动条样式的滚动容器；overlay 提供不占布局宽度、可拖拽和键盘操作的覆盖式滚动条；shadow="auto" 按上下剩余内容显示渐变遮罩，shadow=true 保持双边遮罩；horizontalControls 按横向溢出方向显示按钮及渐变，variant=image 复用图片条箭头，scrollBy=items 按完整子项翻页，hoverOnly 保留键盘聚焦显示',
+    use: '带统一滚动条样式的滚动容器；overlay 提供不占布局宽度、可拖拽和键盘操作的覆盖式滚动条；shadow="auto" 按上下剩余内容显示渐变遮罩，shadow=true 保持双边遮罩；verticalControls.variant=image 提供24px上下箭头；horizontalControls 按横向溢出方向显示按钮及渐变，variant=image 复用图片条箭头，scrollBy=items 按完整子项翻页，hoverOnly 保留键盘聚焦显示',
     replaces: ['div'],
     avoid: '整页滚动不需要它; 它不做虚拟列表',
   },
@@ -658,7 +658,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
       'chip',
       '标签筛选',
     ],
-    use: '轻量标签/chip, 默认按设计稿提供 24px 高度、浅绿底、绿色描边; 支持 small 尺寸、tone/variant 类型色, 可通过 onClose 展示关闭按钮; 需要保留每项自身配色与就地删除的筛选 chip 用 selected 表达选中态, role/aria-pressed 由调用方声明',
+    use: '轻量标签/chip, 默认按设计稿提供 24px 高度、浅绿底、绿色描边; 支持 small 尺寸、tab 尺寸复用 TabsTrigger 的字号和间距、tone/variant 类型色, 可通过 onClose 展示关闭按钮; 需要保留每项自身配色与就地删除的筛选 chip 用 selected 表达选中态, role/aria-pressed 由调用方声明',
     replaces: ['button', 'span'],
     avoid:
       '只展示状态/计数且不需要关闭时用 Badge; 不需要每项配色与就地删除的互斥/多选筛选, 用 ToggleGroup 或 Toggle',

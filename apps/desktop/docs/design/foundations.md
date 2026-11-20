@@ -29,6 +29,8 @@ Effective values are defined in `src/renderer/src/design/*.css` and its entry po
 
 ## Current / Required / Gap / Advisory
 
+- **required (model configuration layout)**: Keep the model name, reasoning, visibility, and context-window columns visible in the Settings content area without initial horizontal scrolling. The compact column allocation and 600px minimum table width are responsive layout derivations, not fixed artboard measurements. Reasoning selectors and context sliders fill their columns; longer model names truncate, and smaller containers retain horizontal scrolling.
+
 - **required (conversation spacing, 2026-11-19 user feedback)**: Conversation content keeps at least 24px of space on each inline side, including between the content and an open task overview panel. Use `--vds-conversation-inline-gutter` for the stream and its aligned controls/composer. Subtract only the actual reserved scrollbar gutter from stream padding; do not add scrollbar padding around the composer or reduce the visible minimum at narrower widths or when the task overview opens.
 
 - **required (result-card hover, 2026-11-19 user reference)**: Artifact and result receipts, including literature search, schedules, and review checks, do not add shadows on hover. On hover or keyboard focus, replace their description with “View details” or the explicitly configured opening action. Preserve the description when unavailable, retain keyboard focus feedback, and keep card geometry stable while switching text.
