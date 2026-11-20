@@ -1,5 +1,6 @@
 import { captureSourceBaseline, SOURCE_BASELINE_ENV } from './source.ts'
 import { applicationResources } from './resources.ts'
+import { COMPONENT_CHECK_LAUNCH_ENV } from './componentcheck'
 import {
   drainProcessFamily,
   WINDOWS_BACKEND_BOOTSTRAP,
@@ -1241,6 +1242,9 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     if (hookBin) {
       env[ELECTRON_EXECUTABLE_ENV] = process.execPath
     }
+    env[COMPONENT_CHECK_LAUNCH_ENV] = JSON.stringify(
+      app.isPackaged ? [process.execPath] : [process.execPath, app.getAppPath()]
+    )
     const seed = captureSeedSource(env, seedConfig)
     if (seedConfig) env[SCHOLARSEED_CONFIG_SEED_ENV] = seedConfig
     if (resolvedProductConfig.source) {
