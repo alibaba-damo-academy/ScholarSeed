@@ -155,6 +155,13 @@ test('ScrollArea overlay keeps both axes outside layout and synchronizes keyboar
     await expect(root.getByRole('scrollbar')).toHaveCount(2)
     await expect(root).toHaveAttribute('data-fade-top', 'false')
     await expect(root).toHaveAttribute('data-fade-bottom', 'true')
+    const down = root.getByRole('button', { name: 'Overlay down' })
+    await expect(down).toHaveCSS('width', '24px')
+    await expect(down).toHaveCSS('height', '24px')
+    await down.click()
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+    await root.getByRole('button', { name: 'Overlay up' }).click()
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(0)
     assert.deepEqual(
       await viewport.evaluate((element) => [element.clientWidth, element.clientHeight]),
       [160, 80]

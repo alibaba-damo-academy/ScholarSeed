@@ -501,9 +501,9 @@
       "long-list scrolling",
       "scroll area"
     ],
-    "use": "Scroll container with a consistent scrollbar style. overlay provides an overlay scrollbar that does not consume layout width and supports dragging and keyboard input. shadow=\"auto\" shows a gradient mask according to remaining content above/below; shadow=true keeps masks at both edges. horizontalControls shows buttons and gradients according to horizontal overflow direction; variant=image reuses image-strip arrows; scrollBy=items pages by complete children; hoverOnly retains visibility on keyboard focus.",
+    "use": "Scroll container with a consistent scrollbar style. overlay provides an overlay scrollbar that does not consume layout width and supports dragging and keyboard input. shadow=\"auto\" shows a gradient mask according to remaining content above/below; shadow=true keeps masks at both edges. verticalControls.variant=image provides 24px up/down arrows. horizontalControls shows buttons and gradients according to horizontal overflow direction; variant=image reuses image-strip arrows; scrollBy=items pages by complete children; hoverOnly retains visibility on keyboard focus.",
     "avoid": "Do not use for page-level scrolling; it does not implement a virtual list.",
-    "sourceHash": "3efbe0244985fb08d7662b729dfe0fd1903b3915625e264892cf8303201ac16f"
+    "sourceHash": "4f1092964928ad99ce57c39a88a5adba5d975d527e384a8423a83a1efb77a1ef"
   },
   "Select": {
     "intents": [

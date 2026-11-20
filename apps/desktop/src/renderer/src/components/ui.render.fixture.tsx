@@ -1174,6 +1174,7 @@ function Fixture(): React.JSX.Element {
         shadow="auto"
         orientation="both"
         data-testid="render-overlay-scroll"
+        verticalControls={{ previous: 'Overlay up', next: 'Overlay down', variant: 'image' }}
         horizontalControls={{ previous: 'Overlay previous', next: 'Overlay next' }}
         style={{ height: '80px', width: '160px' }}
         viewportClassName="h-full"
