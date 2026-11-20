@@ -54,9 +54,29 @@ PRINCIPAL = "S-1-5-21-1-2-3-1001"
 OWNER = "S-1-5-21-1-2-3-1000"
 TEST_DACL_PROTECTED = 0x1000
 TEST_INHERITED_ACE = 0x10
+TEST_BRIDGE_READ_DENY = 0x00120089
 
 
 class ToolResourceContracts(unittest.TestCase):
+    def test_bridge_read_deny_keeps_content_private_without_blocking_traversal(self) -> None:
+        # Captured store policy: generic read denial includes SYNCHRONIZE but
+        # does not deny FILE_TRAVERSE. Keep every original deny bit unchanged.
+        before = access.AccessSnapshot(
+            OWNER,
+            TEST_DACL_PROTECTED,
+            ((access.DENY_ACE, 0, PRINCIPAL, TEST_BRIDGE_READ_DENY),),
+        )
+        required = windows.DIRECTORY_SEARCH_ACCESS
+        self.assertTrue(access.needs_access(before, PRINCIPAL, required))
+        after = replace(
+            before, entries=(*before.entries, (windows.ALLOW_ACE, 0, PRINCIPAL, required))
+        )
+        access.verify_increment(before, after, PRINCIPAL, required)
+        self.assertEqual(required, windows.TRAVERSE)
+        self.assertFalse(access.needs_access(after, PRINCIPAL, required))
+        with self.assertRaises(PermissionError):
+            access.needs_access(after, PRINCIPAL, access.READ_EXECUTE)
+
     def test_bridge_traversal_accepts_existing_public_access_and_preserves_writers(self) -> None:
         required = windows.DIRECTORY_SEARCH_ACCESS
         for principal, mask in (
@@ -90,7 +110,10 @@ class ToolResourceContracts(unittest.TestCase):
             return directory
 
         def snapshot(handle):
-            return MagicMock(__enter__=lambda _: (access.AccessSnapshot(OWNER, 0, ()), None))
+            entries = (
+                ((access.DENY_ACE, 0, PRINCIPAL, TEST_BRIDGE_READ_DENY),) if handle == root else ()
+            )
+            return MagicMock(__enter__=lambda _: (access.AccessSnapshot(OWNER, 0, entries), None))
 
         with (
             patch.object(access, "open_directory", side_effect=pin),
