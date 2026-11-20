@@ -318,7 +318,7 @@ export function Reader({
             <h1 className="m-0 break-words !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-display-lv1)] !leading-[var(--vds-lh-display-lv1)] !font-[var(--vds-fw-semibold)] !text-[var(--vds-brand-text-primary)]">
               {systemText.title || paper.metadata.title}
             </h1>
-            <p className="m-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-brand-text-primary)]">
+            <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-brand-text-primary)]">
               {systemText.title !== paper.metadata.title ? paper.metadata.title : reading.headline}
             </p>
             <p
@@ -391,6 +391,7 @@ export function Reader({
                     <div className="min-w-0 shrink-0">
                       <Button
                         variant="link"
+                        className="!no-underline"
                         onClick={onLibrary}
                         loading={continuing}
                         disabled={fetchingFulltext}
