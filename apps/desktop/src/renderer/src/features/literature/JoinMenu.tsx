@@ -71,11 +71,13 @@ export function JoinLibraryMenu(
 }
 
 export function JoinLibraryBatch({
+  icon,
   papers,
   source,
   selection,
   onJoined,
 }: {
+  icon?: React.ReactNode
   papers: LiteratureSearchPaper[]
   /** 只有精确检索卡片带这个来源; 缺省时这批结果只能仅元信息入库。 */
   source?: HeldFulltextSource
@@ -154,7 +156,7 @@ export function JoinLibraryBatch({
     }
     const projectName = state.projects.find((project) => project.id === destination.projectId)?.name
     try {
-const outcome = await runLiteratureJoinTask(
+      const outcome = await runLiteratureJoinTask(
         papers,
         scope,
         destination,
@@ -191,6 +193,7 @@ const outcome = await runLiteratureJoinTask(
       <Button
         size="md"
         variant="primary"
+        icon={icon}
         data-testid="join-library-trigger"
         disabled={busy || papers.length === 0}
         onClick={() => setOpen(true)}

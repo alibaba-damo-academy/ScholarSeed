@@ -283,7 +283,7 @@ export function LibraryToolbar({
                 ref={searchButtonRef}
                 variant="ghost"
                 size="sm"
-                className="col-start-1 row-start-1 aria-expanded:invisible"
+                className="col-start-1 row-start-1 !text-[var(--vds-icon-outline-default)] aria-expanded:invisible"
                 aria-expanded={expanded}
                 aria-controls={searchId}
                 label={placeholder}

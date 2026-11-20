@@ -140,7 +140,7 @@ const DETAIL_META_CLASS =
 const DETAIL_DESCRIPTION_CLASS =
   'text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)] [overflow-wrap:anywhere]'
 const DOCUMENT_CLASS = [
-  'min-h-0 min-w-0 flex-1 overflow-auto rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] p-[var(--vds-space-4)] leading-[var(--vds-lh-body-lv1)] [overflow-wrap:anywhere]',
+  'min-h-0 min-w-0 flex-1 overflow-auto rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)] p-[var(--vds-space-4)] leading-[var(--vds-lh-body-lv1)] [overflow-wrap:anywhere]',
   'text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)] [&_*]:!text-[length:var(--vds-font-body-lv1)] [&_*]:!text-[var(--vds-text-secondary)]',
   '[&_.md-h]:!text-[length:var(--vds-font-body-lv2)] [&_.md-h1]:!text-[length:var(--vds-font-subhead)] [&_.md-h2]:!text-[length:var(--vds-font-subhead)]',
   '[&_pre]:max-w-full [&_pre]:overflow-x-auto',
@@ -167,13 +167,13 @@ function groupLabel(skill: SkillInfo, t: TFunction<'skills'>): string {
 
 function SkillUseFailure({
   failure,
-  skill,
+  name,
 }: {
   failure: TaskStarterSkillFailure
-  skill: SkillInfo
+  name: string
 }): React.JSX.Element {
   const { t: translate } = useTranslation('skills')
-  return <>{skillUseFailureMessage(translate, failure, skillName(skill))}</>
+  return <>{skillUseFailureMessage(translate, failure, name)}</>
 }
 
 function SkillAttribution({ skill }: { skill: SkillAttributionInfo }): React.JSX.Element {
@@ -207,7 +207,7 @@ function AddSkillButton({
   compact = false,
 }: {
   onUpload: () => void
-  onCreate?: () => void
+  onCreate: () => void
   compact?: boolean
 }): React.JSX.Element {
   const { t } = useTranslation('skills')
@@ -225,29 +225,21 @@ function AddSkillButton({
           <ChevronDown aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" sideOffset="--vds-space-2">
         <DropdownMenuItem
-          className="h-auto"
+          icon={<IconFont type="icon-shushen" />}
+          description={t('createWithScholarSeedDescription')}
           data-testid={compact ? 'skills-create-empty' : 'skills-create'}
-          disabled={!onCreate}
           onSelect={onCreate}
         >
-          <IconFont type="icon-shushen" />
-          <span className="flex flex-col">
-            <span>{t('createWithScholarSeed')}</span>
-            <span className="text-[var(--vds-text-tertiary)] text-[length:var(--vds-font-caption)]">
-              {t('createWithScholarSeedDescription')}
-            </span>
-          </span>
+          {t('createWithScholarSeed')}
         </DropdownMenuItem>
-        <DropdownMenuItem className="h-auto" onSelect={onUpload}>
-          <Upload aria-hidden="true" style={{ strokeWidth: ADD_SKILL_UPLOAD_STROKE }} />
-          <span className="flex flex-col">
-            <span>{t('uploadSkill')}</span>
-            <span className="text-[var(--vds-text-tertiary)] text-[length:var(--vds-font-caption)]">
-              {t('uploadSkillDescription')}
-            </span>
-          </span>
+        <DropdownMenuItem
+          icon={<Upload aria-hidden="true" style={{ strokeWidth: ADD_SKILL_UPLOAD_STROKE }} />}
+          description={t('uploadSkillDescription')}
+          onSelect={onUpload}
+        >
+          {t('uploadSkill')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -330,7 +322,7 @@ export function Skills({
   const [toggling, setToggling] = React.useState<ReadonlySet<string>>(new Set())
   const [detail, setDetail] = React.useState<{ skill: SkillInfo; document: string } | null>(null)
   const [adding, setAdding] = React.useState(false)
-  const [using, setUsing] = React.useState<SkillInfo | null>(null)
+  const [using, setUsing] = React.useState<SkillInfo | 'create' | null>(null)
   const [enablingUse, setEnablingUse] = React.useState<SkillInfo | null>(null)
   const [useProject, setUseProject] = React.useState('')
   const [useDescription, setUseDescription] = React.useState('')
@@ -595,19 +587,20 @@ export function Skills({
     market.select(null)
   }
   const openSkillUse = (skill: SkillInfo): void => {
-    closeDetail()
     if (!skill.enabled) {
+      closeDetail()
       setEnablingUse(skill)
       return
     }
+    openUseDialog(skill)
+  }
+  const openUseDialog = (target: SkillInfo | 'create'): void => {
+    closeDetail()
     setUseProject(state.homeSelectedProjectId ?? state.projects[0]?.id ?? '')
     setUseDescription('')
-    setUsing(skill)
+    setUsing(target)
   }
-  const creator = skills.find(
-    (skill) => skill.group === TAB_SYSTEM && skill.name === PLUGIN_CREATOR_SKILL
-  )
-  const createSkill = creator ? () => openSkillUse(creator) : undefined
+  const createSkill = (): void => openUseDialog('create')
   const marketInstall = (skill: MarketplaceSkill, compact = false): React.JSX.Element => {
     const local = market.installed(skill)
     if (compact && local) {
@@ -853,7 +846,7 @@ export function Skills({
                         />
                       </Tooltip>
                       <CardHeader className="pointer-events-none !mb-0 px-[var(--vds-space-4)]">
-                        <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
+                        <div className="flex min-h-[var(--vds-control-height-sm)] min-w-0 items-center gap-[var(--vds-space-2)]">
                           <CardTitle className="flex-1 truncate !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
                             {skill.name}
                           </CardTitle>
@@ -863,12 +856,12 @@ export function Skills({
                         </div>
                       </CardHeader>
                       <CardContent className="pointer-events-none min-h-0 flex-1 px-[var(--vds-space-4)]">
-                        <CardDescription className="line-clamp-2 !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
+                        <CardDescription className="line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
                           {skill.description || t('description')}
                         </CardDescription>
                       </CardContent>
                       {skill.attribution?.repository_url && (
-                        <CardFooter className="pointer-events-none !mt-0 mx-[var(--vds-space-4)] !flex-nowrap !justify-start gap-[var(--vds-space-1)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-2)]">
+                        <CardFooter className="pointer-events-none !mt-0 mx-[var(--vds-space-4)] !flex-nowrap !justify-start gap-[var(--vds-space-1)]">
                           <span className="min-w-0 flex-1 truncate">
                             <SkillAttribution skill={skill} />
                           </span>
@@ -986,7 +979,7 @@ export function Skills({
                               />
                             </Tooltip>
                             <CardHeader className="pointer-events-none !mb-0 px-[var(--vds-space-4)]">
-                              <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
+                              <div className="flex min-h-[var(--vds-control-height-sm)] min-w-0 items-center gap-[var(--vds-space-2)]">
                                 <div className="flex min-w-0 flex-1 items-center gap-[var(--vds-space-2)]">
                                   <CardTitle className="min-w-0 truncate !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
                                     {skillName(skill, language)}
@@ -1096,7 +1089,7 @@ export function Skills({
                               </div>
                             </CardHeader>
                             <CardContent className="pointer-events-none min-h-0 flex-1 px-[var(--vds-space-4)]">
-                              <CardDescription className="line-clamp-2 !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
+                              <CardDescription className="line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
                                 {description}
                               </CardDescription>
                             </CardContent>
@@ -1293,7 +1286,9 @@ export function Skills({
           <DialogContent headerLayout="aligned" className={DIALOG_CLASS}>
             <DialogHeader>
               <DialogTitle>
-                {t('try.title', { name: using ? skillName(using, language) : '' })}
+                {using === 'create'
+                  ? t('createWithScholarSeed')
+                  : t('try.title', { name: using ? skillName(using, language) : '' })}
               </DialogTitle>
             </DialogHeader>
             <div className="flex flex-col gap-[var(--vds-space-4)]">
@@ -1347,12 +1342,22 @@ export function Skills({
                 }
                 onClick={() => {
                   if (!using || !state.projects.some((project) => project.id === useProject)) return
-                  const result = resolveTaskStarterSkill(skills, using.name, language)
+                  const name = using === 'create' ? PLUGIN_CREATOR_SKILL : using.name
+                  const candidates =
+                    using === 'create'
+                      ? skills.filter((skill) => skill.group === TAB_SYSTEM)
+                      : skills
+                  const result = resolveTaskStarterSkill(candidates, name, language)
                   if (!result.reference) {
                     toast({
                       tone: 'error',
-                      title: <SkillUseFailure failure={result.failure} skill={using} />,
-                      dedupeKey: `skill-use:${using.name}:${result.failure}`,
+                      title: (
+                        <SkillUseFailure
+                          failure={result.failure}
+                          name={using === 'create' ? t('createWithScholarSeed') : skillName(using)}
+                        />
+                      ),
+                      dedupeKey: `skill-use:${name}:${result.failure}`,
                     })
                     return
                   }

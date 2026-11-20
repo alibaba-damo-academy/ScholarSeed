@@ -431,7 +431,7 @@ export function OnboardingHost({ blocked }: { blocked: boolean }): React.JSX.Ele
               {ONBOARDING_GROUPS.filter((key) => key !== 'project').map((key) => (
                 <div
                   key={key}
-                  className="ob-row flex flex-wrap items-center gap-[var(--vds-space-3)] border-b border-[var(--vds-border-default)] py-[var(--vds-space-3)]"
+                  className="ob-row flex flex-wrap items-center gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] py-[var(--vds-space-3)]"
                 >
                   <div className="ob-label min-w-0 flex-1">
                     <strong>{t(OB_COPY[key].name)}</strong>

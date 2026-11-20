@@ -8,7 +8,6 @@ import 'monaco-editor/editor/contrib/comment/browser/comment'
 import 'monaco-editor/editor/contrib/linesOperations/browser/linesOperations'
 import '@fontsource/ibm-plex-mono/400.css'
 import '@fontsource/ibm-plex-mono/500.css'
-import '@fontsource/ibm-plex-mono/600.css'
 
 import { languageFor } from '../language'
 import { LEAN_LANGUAGE_ID } from '../lean'

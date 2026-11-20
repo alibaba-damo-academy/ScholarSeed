@@ -52,7 +52,7 @@ import {
 
 const MODEL_ROW_CLASS = (selected: boolean, disabled: boolean): string =>
   [
-    'mb-[var(--vds-space-1)] flex min-h-[var(--vds-control-height-standard)] w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-model-menu-row-radius)] border-0 px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-left text-[length:var(--vds-font-body-lv2)]',
+    'flex h-[var(--vds-control-height-standard)] w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border-0 px-[var(--vds-space-2)] py-[calc(var(--vds-space-3)/2)] text-left text-[length:var(--vds-font-body-lv2)]',
     selected
       ? 'bg-[var(--vds-brand-light-bg-default)]'
       : 'bg-transparent hover:bg-[var(--vds-bg-white-hover-transparent)]',
@@ -129,7 +129,7 @@ ModelMenuSheet.displayName = 'ModelMenuSheet'
 // 提供商分组标题: 订阅组与 API/个人模型组共用 —— 与模型行同字号、三级灰、常规字重,
 // 只靠颜色与行区分(设计参考: 下拉菜单分组标题)。
 const MODEL_GROUP_HEADER_CLASS =
-  'px-[var(--vds-space-3)] pb-[var(--vds-space-1)] pt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]'
+  'px-[var(--vds-space-2)] pb-[var(--vds-space-1)] pt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]'
 
 /** 模型行归属的分组标题: 有展示名用展示名, 否则个人连接/原始 provider/内置兜底。 */
 function modelGroupLabel(
@@ -146,8 +146,8 @@ function modelGroupLabel(
 }
 const MENU_ENTRY_CLASS = (active: boolean, disabled: boolean): string =>
   [
-    'flex min-h-[var(--vds-control-height-md)] w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] border-0 px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-left',
-    'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]',
+    'flex h-[var(--vds-control-height-standard)] w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border-0 px-[var(--vds-space-2)] py-[calc(var(--vds-space-3)/2)] text-left',
+    'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]',
     active
       ? 'bg-[var(--vds-bg-white-active-transparent)]'
       : 'bg-transparent hover:bg-[var(--vds-bg-white-hover-transparent)]',
@@ -161,9 +161,9 @@ const MODEL_MENU_LIST_CLASS =
 // 会被整张弹窗盖住; 菜单内溢出 tooltip 的内容层再抬一级才能浮在弹窗之上。
 const MODEL_MENU_TOOLTIP_CONTENT_CLASS = '!z-[var(--vds-z-modal-nested-flyout)]'
 const MODEL_MENU_MANAGE_CLASS = [
-  'flex w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] border-0 bg-transparent',
-  'px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-left',
-  'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]',
+  'flex h-[var(--vds-control-height-standard)] w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border-0 bg-transparent',
+  'px-[var(--vds-space-2)] py-[calc(var(--vds-space-3)/2)] text-left',
+  'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]',
   'hover:bg-[var(--vds-bg-white-hover-transparent)] focus-visible:bg-[var(--vds-bg-white-hover-transparent)]',
   'transition-[background,color] duration-[120ms]',
 ].join(' ')
@@ -194,7 +194,7 @@ function ModelRow({
     >
       <EllipsisText
         wrapperClassName="flex-1"
-        className={`text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-model-menu-line-height)] ${selected ? 'text-[var(--vds-brand-bg-default)]' : 'text-[var(--vds-text-primary)]'}`}
+        className={`text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] ${selected ? 'text-[var(--vds-brand-bg-default)]' : 'text-[var(--vds-text-primary)]'}`}
         tooltipContentClassName={MODEL_MENU_TOOLTIP_CONTENT_CLASS}
         tooltipPortalled
       >
@@ -205,9 +205,9 @@ function ModelRow({
           {tag}
         </Badge>
       ) : null}
-      <span className="flex w-[var(--vds-icon-9)] shrink-0 items-center justify-center" aria-hidden>
+      <span className="flex w-[var(--vds-icon-8)] shrink-0 items-center justify-center" aria-hidden>
         {selected ? (
-          <Check className="text-[var(--vds-brand-bg-default)]" size={18} strokeWidth={1.8} />
+          <Check className="text-[var(--vds-brand-bg-default)]" size="100%" strokeWidth={1.8} />
         ) : null}
       </span>
     </Button>
@@ -593,7 +593,7 @@ export function ModelMenu({
               aria-label={t('models.effortRow')}
               data-testid="model-effort-menu"
             >
-              <div className="[contain:inline-size] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-model-menu-line-height)] text-[var(--vds-text-tertiary)]">
+              <div className="[contain:inline-size] px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
                 {t('models.effortHint')}
               </div>
               {effort.options.map((option) => {
@@ -615,7 +615,7 @@ export function ModelMenu({
                   >
                     <EllipsisText
                       wrapperClassName="flex-1"
-                      className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-model-menu-line-height)] text-[var(--vds-text-primary)]"
+                      className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]"
                       tooltipContentClassName={MODEL_MENU_TOOLTIP_CONTENT_CLASS}
                       tooltipPortalled
                     >
@@ -722,7 +722,7 @@ export function ModelMenu({
               <>
                 <div
                   aria-hidden="true"
-                  className="mx-[var(--vds-space-2)] my-[var(--vds-space-1)] h-[var(--vds-border-width-1)] shrink-0 bg-[var(--vds-divider-default)]"
+                  className="mx-[var(--vds-space-2)] my-[var(--vds-space-1)] h-[var(--vds-border-width-1)] shrink-0 bg-[var(--vds-divider-menu)]"
                 />
                 <Button
                   type="button"
@@ -752,7 +752,7 @@ export function ModelMenu({
             ) : null}
             <div
               aria-hidden="true"
-              className="mx-[var(--vds-space-2)] my-[var(--vds-space-1)] h-[var(--vds-border-width-1)] shrink-0 bg-[var(--vds-divider-default)]"
+              className="mx-[var(--vds-space-2)] my-[var(--vds-space-1)] h-[var(--vds-border-width-1)] shrink-0 bg-[var(--vds-divider-menu)]"
             />
             <Button
               type="button"

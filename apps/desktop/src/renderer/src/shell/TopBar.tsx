@@ -66,7 +66,7 @@ export function TopBarLeft({
         state.modulePanelOpen &&
         state.mainView !== 'discovery' && (
           <h1
-            className={`min-w-0 flex-1 truncate text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-semibold)]${window.scholarseed?.platform === 'darwin' ? ' pl-[calc(var(--vds-layout-window-controls-end)+var(--vds-space-3)-var(--vds-window-controls-left-space))]' : ''}`}
+            className={`min-w-0 flex-1 truncate text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]${window.scholarseed?.platform === 'darwin' ? ' pl-[calc(var(--vds-layout-window-controls-end)+var(--vds-space-3)-var(--vds-window-controls-left-space))]' : ''}`}
             data-testid="topbar-literature-title"
           >
             {layoutText('literature')}
@@ -170,7 +170,7 @@ function TopBarRight({ assistantAvailable }: { assistantAvailable: boolean }): R
   const aiIcon = (
     <img
       alt=""
-      className="size-[var(--vds-icon-7)]"
+      className="size-[var(--vds-icon-7)] [filter:var(--vds-ai-assistant-icon-filter)]"
       draggable={false}
       height={14}
       src={aiAssistantIcon}

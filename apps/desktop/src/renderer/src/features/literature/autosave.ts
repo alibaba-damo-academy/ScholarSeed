@@ -16,10 +16,11 @@ const NOTE_VERSION_CONFLICT = 'literature_note_version_conflict'
 
 interface NoteAutoSaveOptions {
   itemId: string
+  projectId?: string
   notes: LiteratureNote[]
 }
 
-export function useNoteAutoSave({ itemId, notes }: NoteAutoSaveOptions) {
+export function useNoteAutoSave({ itemId, projectId = '', notes }: NoteAutoSaveOptions) {
   const { t } = useTranslation('literature')
   const messages: Record<NoteEditorError, string> = {
     saveFailed: t('notes.saveFailed'),
@@ -31,9 +32,9 @@ export function useNoteAutoSave({ itemId, notes }: NoteAutoSaveOptions) {
     (onUnused) =>
       new NoteEditingSession(
         {
-          create: (draft) => addLiteratureNote(itemId, draft.text, draft.title),
-          update: (id, draft) => updateLiteratureNote(itemId, id, draft),
-          remove: (id) => deleteLiteratureNote(itemId, id),
+          create: (draft) => addLiteratureNote(itemId, draft.text, draft.title, projectId),
+          update: (id, draft) => updateLiteratureNote(itemId, id, draft, projectId),
+          remove: (id) => deleteLiteratureNote(itemId, id, projectId),
           changed: () => {
             window.dispatchEvent(new CustomEvent(LITERATURE_NOTES_CHANGED, { detail: itemId }))
             catalogue.reload()
@@ -44,7 +45,8 @@ export function useNoteAutoSave({ itemId, notes }: NoteAutoSaveOptions) {
               : 'saveFailed',
         },
         onUnused
-      )
+      ),
+    projectId
   )
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot)
 

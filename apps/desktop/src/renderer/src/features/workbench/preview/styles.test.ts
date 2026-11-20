@@ -90,7 +90,7 @@ test('fonts and alignment honor workbook data, and text rotation does not rotate
   assert.equal(style.fontFamily, '"Noto Serif SC"')
   assert.equal(style.fontSize, '40px')
   assert.equal(style.lineHeight, 'normal')
-  assert.equal(style.fontWeight, 'bold')
+  assert.equal(style.fontWeight, 500)
   assert.equal(style.fontStyle, 'italic')
   assert.equal(style.textDecorationLine, 'underline line-through')
   assert.equal(style.textDecorationStyle, 'double')
@@ -179,13 +179,20 @@ test('merged borders take each outside edge from public cell styles', () => {
 test('wrapped height uses measured width, explicit newlines, font and outside borders', () => {
   const context = readWorkbookStyles(fixture())
   const cell = new ExcelJS.Workbook().addWorksheet('Wrap').getCell('A1')
-  const canvas = { font: '', measureText: (text: string) => ({ width: Array.from(text).length * 5, fontBoundingBoxAscent: 12, fontBoundingBoxDescent: 3 }) } as unknown as CanvasRenderingContext2D
+  const canvas = {
+    font: '',
+    measureText: (text: string) => ({
+      width: Array.from(text).length * 5,
+      fontBoundingBoxAscent: 12,
+      fontBoundingBoxDescent: 3,
+    }),
+  } as unknown as CanvasRenderingContext2D
   cell.font = { name: 'Noto Serif', size: 10, bold: true, italic: true }
   cell.alignment = { wrapText: true }
   cell.value = 'one two'
   assert.equal(wrappedCellHeight(cell, context, 37, canvas), 18)
   assert.equal(wrappedCellHeight(cell, context, 22, canvas), 34)
-  assert.equal(canvas.font, 'italic bold 13.333333333333332px "Noto Serif"')
+  assert.equal(canvas.font, 'italic 500 13.333333333333332px "Noto Serif"')
   cell.value = 'abcd'
   assert.equal(wrappedCellHeight(cell, context, 22, canvas), 18)
   assert.equal(wrappedCellHeight(cell, context, 21, canvas), 34)
@@ -203,7 +210,10 @@ test('wrapped height uses measured width, explicit newlines, font and outside bo
 test('wrapped height applies scaled font, indent and fallback normal line metrics', () => {
   const context = readWorkbookStyles(fixture())
   const cell = new ExcelJS.Workbook().addWorksheet('Wrap').getCell('A1')
-  const canvas = { font: '', measureText: (text: string) => ({ width: Array.from(text).length * 5 }) } as unknown as CanvasRenderingContext2D
+  const canvas = {
+    font: '',
+    measureText: (text: string) => ({ width: Array.from(text).length * 5 }),
+  } as unknown as CanvasRenderingContext2D
   cell.font = { size: 10 }
   cell.alignment = { wrapText: true, indent: 1 }
   cell.value = 'abcd'

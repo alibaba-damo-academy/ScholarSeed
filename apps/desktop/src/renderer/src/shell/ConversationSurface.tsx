@@ -60,7 +60,7 @@ const RUNTIME_PREFLIGHT_TITLE_ROW_CLASS_NAME = 'mb-[10px] flex items-center gap-
 const RUNTIME_PREFLIGHT_DOT_CLASS_NAME =
   'size-[9px] rounded-[var(--vds-radius-circle)] bg-[var(--c-tension)]'
 const RUNTIME_PREFLIGHT_TITLE_CLASS_NAME =
-  'text-[14px] font-[var(--vds-fw-semibold)] text-[var(--text)]'
+  'text-[14px] font-[var(--vds-fw-medium)] text-[var(--text)]'
 const RUNTIME_PREFLIGHT_CODE_CLASS_NAME =
   'mb-[6px] text-[10px] leading-[var(--vds-lh-caption)] text-[var(--text-3)]'
 const RUNTIME_PREFLIGHT_MESSAGE_CLASS_NAME =

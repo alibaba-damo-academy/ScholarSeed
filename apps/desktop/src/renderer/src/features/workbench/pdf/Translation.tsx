@@ -69,7 +69,7 @@ export function Translation({
       <React.Fragment key={sentence.source_id ?? `${sentence.source_text}:${index}`}>
         <span
           {...locate(sentence)}
-          className={`cursor-text box-decoration-clone focus-visible:outline-[var(--vds-border-brand)] ${sentence.heading ? 'font-[var(--vds-fw-semibold)]' : ''} ${selected(sentence) ? 'bg-[var(--vds-brand-light-bg-default)]' : ''}`}
+          className={`cursor-text box-decoration-clone focus-visible:outline-[var(--vds-border-brand)] ${sentence.heading ? 'font-[var(--vds-fw-medium)]' : ''} ${selected(sentence) ? 'bg-[var(--vds-brand-light-bg-default)]' : ''}`}
         >
           {sentence.translated_spans?.length &&
           sentence.translated_spans.map((span) => span.text).join('') === sentence.translated_text
@@ -113,7 +113,7 @@ export function Translation({
           <div
             role="heading"
             aria-level={node.level}
-            className="min-w-0 py-[var(--vds-space-1)] text-[length:var(--pdf-translation-heading-size)] font-[var(--vds-fw-semibold)] leading-[var(--vds-pdf-translation-heading-line-height)]"
+            className="min-w-0 py-[var(--vds-space-1)] text-[length:var(--pdf-translation-heading-size)] font-[var(--vds-fw-medium)] leading-[var(--vds-pdf-translation-heading-line-height)]"
           >
             <span
               {...locate(node.sentences[0])}
@@ -149,7 +149,7 @@ export function Translation({
       {sentences.some((sentence) => sentence.emphasis_complete === false) && (
         <p
           role="status"
-          className="mt-[var(--vds-space-4)] border-t border-[var(--vds-border-default)] pt-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
+          className="mt-[var(--vds-space-4)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
         >
           {t('translation.emphasisIncomplete')}
         </p>

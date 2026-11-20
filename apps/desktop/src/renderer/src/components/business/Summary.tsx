@@ -61,7 +61,7 @@ const SECTION_TITLE_KEYS = {
   Record<ReadingSection['key'], string>
 >
 const SECTION_HEADING_CLASS =
-  '!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-subhead)] ![font-weight:var(--vds-fw-semibold)] !text-[var(--vds-text-primary)]'
+  '!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-subhead)] ![font-weight:var(--vds-fw-medium)] !text-[var(--vds-text-primary)]'
 const READING_TEXT_CLASS =
   '![font-family:var(--vds-font-main)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-subhead)] !text-[var(--vds-text-primary)] [&_strong]:!text-inherit [&_.md-h]:!text-[length:var(--vds-font-body-lv2)] [&_.md-h]:!leading-[var(--vds-lh-subhead)] [&_.md-h]:!text-inherit [&_.md-quote]:!text-inherit [&_.md-table]:![font-family:inherit] [&_.md-table]:!text-[length:var(--vds-font-body-lv2)] [&_th]:!text-inherit [&_.katex-display]:max-w-full [&_.katex-display]:overflow-x-auto [&_.katex-display]:py-[var(--vds-space-2)] [&_.katex-display]:text-left'
 // Keep equation layout and mathematical typography intact while prose shares one text style.
