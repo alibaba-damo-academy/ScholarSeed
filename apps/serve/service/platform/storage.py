@@ -1673,6 +1673,42 @@ class _WinGuid(ctypes.Structure):
 
 
 _WIN_PROFILE_FOLDER = UUID("5e6c858f-0e22-4760-9afe-ea3317b67173")
+_WIN_PROGRAM_DATA_FOLDER = UUID("62ab5d82-fdc1-4dc3-a9dd-070d1d495d97")
+
+
+def common_data_directory() -> str:
+    """Resolve Windows ProgramData through the OS, never an inherited environment."""
+    return _windows_known_directory(_WIN_PROGRAM_DATA_FOLDER)
+
+
+def _windows_known_directory(folder: UUID) -> str:
+    if _WIN_DLL is None:
+        raise LeaseError("ERR_LEASE_UNSUPPORTED")
+    shell = _WIN_DLL("shell32", use_last_error=True)
+    ole = _WIN_DLL("ole32", use_last_error=True)
+    shell.SHGetKnownFolderPath.argtypes = [
+        ctypes.POINTER(_WinGuid),
+        ctypes.c_uint32,
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_void_p),
+    ]
+    shell.SHGetKnownFolderPath.restype = ctypes.c_int32
+    ole.CoTaskMemFree.argtypes = [ctypes.c_void_p]
+    ole.CoTaskMemFree.restype = None
+    identifier = _WinGuid.from_buffer_copy(folder.bytes_le)
+    pointer = ctypes.c_void_p()
+    try:
+        result = shell.SHGetKnownFolderPath(
+            ctypes.byref(identifier), 0, None, ctypes.byref(pointer)
+        )
+        if result < 0 or not pointer.value:
+            raise LeaseError("ERR_LEASE_ACCOUNT", result)
+        value = ctypes.wstring_at(pointer)
+    finally:
+        ole.CoTaskMemFree(pointer)
+    if not value or "\0" in value or not os.path.isabs(value):
+        raise LeaseError("ERR_LEASE_ACCOUNT")
+    return value
 
 
 def account_directory() -> str:
@@ -1682,29 +1718,7 @@ def account_directory() -> str:
     No fallback, directory creation, permission repair or user-data IO occurs.
     """
     if sys.platform == "win32" and _WIN_DLL is not None:
-        shell = _WIN_DLL("shell32", use_last_error=True)
-        ole = _WIN_DLL("ole32", use_last_error=True)
-        shell.SHGetKnownFolderPath.argtypes = [
-            ctypes.POINTER(_WinGuid),
-            ctypes.c_uint32,
-            ctypes.c_void_p,
-            ctypes.POINTER(ctypes.c_void_p),
-        ]
-        shell.SHGetKnownFolderPath.restype = ctypes.c_int32
-        ole.CoTaskMemFree.argtypes = [ctypes.c_void_p]
-        ole.CoTaskMemFree.restype = None
-        identifier = _WinGuid.from_buffer_copy(_WIN_PROFILE_FOLDER.bytes_le)
-        pointer = ctypes.c_void_p()
-        try:
-            result = shell.SHGetKnownFolderPath(
-                ctypes.byref(identifier), 0, None, ctypes.byref(pointer)
-            )
-            if result < 0 or not pointer.value:
-                raise LeaseError("ERR_LEASE_ACCOUNT", result)
-            value = ctypes.wstring_at(pointer)
-        finally:
-            # The API can allocate even when it reports failure.
-            ole.CoTaskMemFree(pointer)
+        value = _windows_known_directory(_WIN_PROFILE_FOLDER)
     elif sys.platform in {"darwin", "linux"} and pwd is not None:
         try:
             value = pwd.getpwuid(getattr(os, "geteuid")()).pw_dir

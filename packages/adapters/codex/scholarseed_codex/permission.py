@@ -102,13 +102,14 @@ def local_socket_permissions(
 ) -> tuple[str, tuple[CodexRuntimeLaunchArgument, ...]]:
     """Project local sockets, exact domains and read denials into a native profile."""
 
-    # Denials ride on the sandboxed profile, so they exist only where the sandbox does:
-    # danger-full-access runs unsandboxed, and on platforms whose sandbox refuses a
-    # filesystem table (Windows fails closed) the roots are dropped rather than faked —
-    # and a profile holding nothing but unenforceable denials is not created at all.
-    # A paired read scope is mandatory. Never silently discard its denials on
-    # another platform: the official executor must enforce it or fail closed.
-    enforced_denials = deny_read_roots if sys.platform == DARWIN_PLATFORM or read_only_roots else ()
+    # The pinned official executor accepts exact Windows read denials. Keep them
+    # even without a nested read exception; sharing one product context directory
+    # must not silently remove unrelated protected paths. Full access stays explicit.
+    enforced_denials = (
+        deny_read_roots
+        if sys.platform in {DARWIN_PLATFORM, WINDOWS_PLATFORM} or read_only_roots
+        else ()
+    )
     if (not sockets and not network_domains and not enforced_denials) or sandbox == (
         DANGER_FULL_ACCESS_SANDBOX
     ):
