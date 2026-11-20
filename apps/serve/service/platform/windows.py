@@ -19,12 +19,14 @@ WRITE = 0x40000000
 DELETE = 0x00010000
 DELETE_CHILD = 0x00000040
 READ_ATTRIBUTES = 0x00000080
+TRAVERSE = 0x00000020
 READ_CONTROL = 0x00020000
 WRITE_DAC = 0x00040000
 WRITE_OWNER = 0x00080000
 PROTECTED_DACL_INFORMATION = 0x80000000
 SECURITY_ACCESS = READ_ATTRIBUTES | READ_CONTROL | WRITE_DAC | WRITE_OWNER
 SYNCHRONIZE = 0x00100000
+DIRECTORY_SEARCH_ACCESS = TRAVERSE | SYNCHRONIZE
 SHARE_READ = 1
 SHARE_WRITE = 2
 OPEN = 1
@@ -68,6 +70,7 @@ DIRECTORY_INFORMATION = 1
 STATUS_NO_MORE_FILES = 0x80000006
 DIRECTORY_QUERY_BYTES = 1024
 OBJECT_CASE_INSENSITIVE = 0x40
+OBJECT_DONT_REPARSE = 0x1000
 ERROR_FILE_NOT_FOUND = 2
 ERROR_ALREADY_EXISTS = 183
 INVALID_HANDLE = ctypes.c_void_p(-1).value
@@ -833,13 +836,25 @@ def open_relative(
     share: int = SHARE_READ,
     private: bool = True,
     inherit_acl: bool = False,
+    search_only: bool = False,
 ) -> int:
     """Open product data using OS access; private controls creation only.
 
     Existing data ACLs are preserved and do not need to match our newly-created
     descriptor. Inherited directory creation adds host access without excluding
     parent grants. Explicit protection and sandbox admission retain their checks.
+
+    Search-only ancestor pins request no listing or attribute access. NtCreateFile
+    must enforce directory type and reject reparses during name resolution; these
+    handles cannot run the attribute queries used by ordinary readable entries.
     """
+    if search_only and (
+        directory is not True
+        or disposition != OPEN
+        or inherit_acl
+        or access != DIRECTORY_SEARCH_ACCESS
+    ):
+        raise ValueError("search-only handles require an existing directory and traverse access")
     if inherit_acl and (not private or disposition != CREATE or directory is not True):
         raise ValueError("inherited host access requires exclusive directory creation")
     if NT is None:
@@ -873,7 +888,7 @@ def open_relative(
             ctypes.sizeof(ObjectAttributes),
             parent,
             ctypes.pointer(string),
-            OBJECT_CASE_INSENSITIVE,
+            OBJECT_CASE_INSENSITIVE | (OBJECT_DONT_REPARSE if search_only else 0),
             security,
             None,
         )
@@ -888,7 +903,7 @@ def open_relative(
             share,
             disposition,
             SYNCHRONOUS
-            | OPEN_REPARSE
+            | (0 if search_only else OPEN_REPARSE)
             | (0 if directory is None else DIRECTORY if directory else NON_DIRECTORY),
             None,
             0,
@@ -901,6 +916,12 @@ def open_relative(
                 raise FileExistsError(code, "private entry exists")
             raise _error(code)
         opened.callback(close, _handle(handle))
+        if search_only:
+            # Do not combine DONT_REPARSE with OPEN_REPARSE: opening the reparse
+            # object itself would defeat rejection during name resolution.
+            cleanup.close()
+            opened.pop_all()
+            return _handle(handle)
         tag, info = TagInfo(), FileInfo()
         check(
             _native(KERNEL).GetFileInformationByHandleEx(

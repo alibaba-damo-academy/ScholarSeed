@@ -1206,20 +1206,28 @@ def open_private_directory(
             raise
     if not root.is_absolute():
         raise ValueError(DIRECTORY_PATH_INVALID)
+    if search_ancestors and parts:
+        raise ValueError("search-only ancestors cannot authorize private directory creation")
     handles: list[int] = []
     path = Path(root.anchor)
     try:
         handles.append(_open_windows_directory(path))
-        for name in root.parts[1:]:
+        for index, name in enumerate(root.parts[1:]):
             _validate_part(name)
+            search_only = search_ancestors and index < len(root.parts) - 2
             handles.append(
                 windows.open_relative(
                     handles[-1],
                     name,
                     directory=True,
                     private=False,
-                    access=windows.READ | windows.SYNCHRONIZE,
+                    access=(
+                        windows.DIRECTORY_SEARCH_ACCESS
+                        if search_only
+                        else windows.READ | windows.SYNCHRONIZE
+                    ),
                     share=windows.SHARE_READ | windows.SHARE_WRITE,
+                    search_only=search_only,
                 )
             )
             path /= name
