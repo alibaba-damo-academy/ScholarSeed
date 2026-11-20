@@ -458,8 +458,8 @@ export function CsvDocument(props: Props): React.JSX.Element {
               style: {
                 color: 'var(--vds-text-primary)',
                 backgroundColor: 'var(--vds-bg-component)',
-                borderRight: '1px solid var(--vds-border-default)',
-                borderBottom: '1px solid var(--vds-border-default)',
+                borderRight: '1px solid var(--vds-divider-default)',
+                borderBottom: '1px solid var(--vds-divider-default)',
                 padding: '0 var(--vds-space-2)',
                 whiteSpace: 'nowrap',
                 lineHeight: 'normal',

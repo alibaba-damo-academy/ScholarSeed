@@ -17,6 +17,7 @@ from scholarseed_runtime.contract import (
 )
 from service.identity.service.skill_credentials import PLATFORM_ENVIRONMENT_KEYS
 from service.identity.utils import HOST_PROCESS_KEY_ENV
+from service.platform.memory import MEMORY_CREDENTIAL_ENV
 from service.platform.python import task_environment
 from service.platform.vocabulary import (
     BRIDGE_CONTEXT_ENV,
@@ -33,6 +34,13 @@ BRIDGE_ENVIRONMENT_KEYS = (
     BRIDGE_TOKEN_ENV,
     INTERNAL_BASE_URL_ENV,
     HOST_PROCESS_KEY_ENV,
+)
+
+
+INHERITED_ENVIRONMENT_TO_REMOVE = (
+    *PLATFORM_ENVIRONMENT_KEYS,
+    *BRIDGE_ENVIRONMENT_KEYS,
+    MEMORY_CREDENTIAL_ENV,
 )
 
 
@@ -58,7 +66,7 @@ def _launch_secret_contract(
     cwd: Path | None = None,
 ) -> tuple[LaunchSecretIntent, RuntimeSecretPort | None]:
     if cwd is not None:
-        removed = {name.upper() for name in (*PLATFORM_ENVIRONMENT_KEYS, *BRIDGE_ENVIRONMENT_KEYS)}
+        removed = {name.upper() for name in INHERITED_ENVIRONMENT_TO_REMOVE}
         tool_environment = task_environment(
             cwd,
             {
@@ -90,14 +98,14 @@ def _launch_secret_contract(
         (LaunchSecretScope.TOOL, skill_environment),
     ):
         for name, value in sorted(dict(source or {}).items()):
+            if name.upper() == MEMORY_CREDENTIAL_ENV:
+                continue
             secret_ref = uuid.uuid4().hex
             bindings.append(LaunchSecret(name=str(name), secret_ref=secret_ref, scope=scope))
             values[secret_ref] = RuntimeSecret(str(value))
     if not bindings:
         return (
-            LaunchSecretIntent(
-                remove_environment=(*PLATFORM_ENVIRONMENT_KEYS, *BRIDGE_ENVIRONMENT_KEYS)
-            ),
+            LaunchSecretIntent(remove_environment=INHERITED_ENVIRONMENT_TO_REMOVE),
             None,
         )
     names = ",".join(f"{binding.scope.value}:{binding.name}" for binding in bindings)
@@ -105,5 +113,5 @@ def _launch_secret_contract(
     return LaunchSecretIntent(
         bindings=tuple(bindings),
         revision=revision,
-        remove_environment=(*PLATFORM_ENVIRONMENT_KEYS, *BRIDGE_ENVIRONMENT_KEYS),
+        remove_environment=INHERITED_ENVIRONMENT_TO_REMOVE,
     ), SessionRuntimeSecretPort(values)

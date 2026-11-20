@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import uuid
 from contextlib import nullcontext
 from typing import Any, BinaryIO, Iterator, Mapping
 
@@ -75,6 +76,7 @@ from service.identity.utils import (
     request_user_id,
     require_host_process,
 )
+from service.perception.policy import INTERRUPT_ACTION
 from service.platform.activity import ActivityDomain
 from service.platform.latency import requestLatency
 from service.platform.limits import ATTACHMENT_MAX_BYTES, UPLOAD_CHUNK_BYTES
@@ -451,8 +453,11 @@ def mount_session_routes(
         )
 
     @app.post("/api/serve/sessions/{session_id}/interrupt", dependencies=session_guard)
-    async def interrupt_session(session_id: str) -> dict[str, Any]:
-        return await sessions.interrupt(session_id)
+    async def interrupt_session(session_id: str, request: Request) -> dict[str, Any]:
+        outcome = await sessions.interrupt(session_id)
+        if sink := getattr(request.app.state, "perception", None):
+            sink.capture_task(request_owner_id(request), session_id, INTERRUPT_ACTION, outcome)
+        return outcome
 
     @app.post("/api/serve/sessions/{session_id}/terminate", dependencies=session_guard)
     async def terminate_session(session_id: str) -> Any:
@@ -674,14 +679,35 @@ def mount_session_routes(
                 status_code=HTTP_PRECONDITION_REQUIRED,
             )
         try:
+            previous, _media, _editable, _revision = artifacts.read_document(
+                session_id, artifact_id
+            )
+            content = await request.body()
             receipt = artifacts.write_raw(
                 session_id,
                 artifact_id,
-                await request.body(),
+                content,
                 expected_revision,
             )
         except ArtifactReadError as error:
             return artifact_failure(error)
+        if sink := getattr(request.app.state, "perception", None):
+            sink.capture_artifact(
+                owner=request_owner_id(request),
+                kind="artifact",
+                object_id=f"{session_id}:{artifact_id}",
+                project_id="",
+                action="edit",
+                event_id=uuid.uuid4().hex,
+                source=artifact_id,
+                before=previous,
+                after=content,
+                locator=artifacts.describe_document(session_id, artifact_id),
+                before_revision=expected_revision,
+                after_revision=receipt.revision,
+                media_type=_media,
+                actor="user",
+            )
         sessions.broadcast_product_events(session_id, receipt.events)
         return Response(status_code=204, headers={"ETag": f'"{receipt.revision}"'})
 

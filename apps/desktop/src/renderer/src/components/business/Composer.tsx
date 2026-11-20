@@ -316,7 +316,7 @@ const composerInputShellClass = (surface: SessionSurface): string =>
 // 待处理消息随排队增多而变长; 与执行计划 (TodoPanel) 同处 flex:0 0 auto 的 composer-host,
 // 不设上限时会把上方的执行计划顶出视口。限高并在本区域内滚动, 保证计划等始终可见。
 const queuedMessageClass =
-  'mx-[var(--vds-space-3)] grid max-h-[var(--vds-composer-suggestion-list-max-height)] divide-y divide-[var(--vds-divider-default)] overflow-y-auto overscroll-contain rounded-t-[var(--vds-radius-4)] border border-b-0 border-solid border-[var(--vds-border-default)] px-[var(--vds-space-3)] py-0 [scrollbar-color:var(--vds-scrollbar-thumb)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-[var(--vds-scrollbar-size)] [&::-webkit-scrollbar-thumb]:rounded-[var(--vds-scrollbar-radius)] [&::-webkit-scrollbar-thumb]:bg-[var(--vds-scrollbar-thumb)] [&::-webkit-scrollbar-track]:bg-transparent'
+  'mx-[var(--vds-space-3)] grid max-h-[var(--vds-composer-suggestion-list-max-height)] divide-y divide-[var(--vds-divider-default)] overflow-y-auto overscroll-contain rounded-t-[var(--vds-radius-4)] border border-b-0 border-solid border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-0 [scrollbar-color:var(--vds-scrollbar-thumb)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-[var(--vds-scrollbar-size)] [&::-webkit-scrollbar-thumb]:rounded-[var(--vds-scrollbar-radius)] [&::-webkit-scrollbar-thumb]:bg-[var(--vds-scrollbar-thumb)] [&::-webkit-scrollbar-track]:bg-transparent'
 const queuedMessageRowClass =
   'flex min-h-[var(--vds-control-height-lg)] min-w-0 flex-wrap items-center gap-[var(--vds-space-2)] py-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)]'
 const queuedAlertClass =
@@ -354,7 +354,7 @@ const sendButtonClass = (surface: SessionSurface, canSend: boolean, launching: b
         'grid h-[34px] min-h-[34px] w-[34px] min-w-[34px] place-items-center rounded-full border-0 [padding:0] transition-[background,color,transform] duration-[150ms]',
         canSend || launching
           ? '[background:var(--brand-ink)] text-[var(--vds-text-on-brand)] enabled:hover:text-[var(--vds-text-on-brand-hover)] enabled:active:text-[var(--vds-text-on-brand-active)] opacity-100 hover:[background:var(--brand-ink-hover)]'
-          : '[background:var(--bg-3)] [color:var(--text-3)] opacity-60',
+          : 'bg-[var(--vds-surface-muted)] text-[var(--vds-text-tertiary)]',
         launching ? 'cursor-wait' : canSend ? 'cursor-pointer' : 'cursor-not-allowed',
       ].join(' ')
 // 无可用模型提示行: 小圆点与两条下划线出口与正文同基线, 钉在输入卡片上方。
@@ -3587,7 +3587,7 @@ export function Composer({
                           >
                             <IconFont
                               type={PERMISSION_MODE_ICON_TYPES[m] ?? 'icon-qingqiupizhun'}
-                              className="text-[15px] leading-none"
+                              className="text-[length:var(--vds-icon-7)] leading-none"
                             />
                           </span>
                           <span className="min-w-0 flex-1">
@@ -3651,7 +3651,7 @@ export function Composer({
                       </div>
                     )}
                     {(showsNextTurn || currentModeInfo?.switch_warning) && running && (
-                      <div className="mt-[var(--vds-space-2)] mb-[var(--vds-space-1)] flex items-center justify-between gap-[var(--vds-space-2)] border-t border-solid border-[var(--vds-border-default)] pt-[var(--vds-space-2)]">
+                      <div className="mt-[var(--vds-space-2)] mb-[var(--vds-space-1)] flex items-center justify-between gap-[var(--vds-space-2)] border-t border-solid border-[var(--vds-divider-default)] pt-[var(--vds-space-2)]">
                         <p className="m-0 min-w-0 flex-1 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-6)]">
                           {t('composer.modeCurrentTask', { mode: activeModeMeta.label })}
                         </p>

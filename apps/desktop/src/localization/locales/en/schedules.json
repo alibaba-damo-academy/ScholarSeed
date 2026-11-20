@@ -4,6 +4,9 @@
   "notExecuted": "No execution is available yet. Edit the schedule or run it now.",
   "resultsHint": "After the first run, view progress and results in Scheduled tasks → Execution history, or open a run from the project's conversation list.",
   "failureReasons": {
+    "offline": "The scheduled time passed while the app was not running. This run was not replayed.",
+    "unknown": "Execution failed: {{reason}}",
+    "unavailable": "Execution failed. No further details are available.",
     "missed": "The scheduled time was missed. This run was not replayed.",
     "interrupted": "This run was stopped. Existing content is retained.",
     "session": "The execution conversation could not be created. Check the service and retry.",
@@ -40,7 +43,7 @@
     "chatPrompt": "I want to create a scheduled paper recommendation task. {{prompt}} Please confirm my interests, keywords and schedule with me before creating it."
   },
   "recommendations": {
-    "refresh": "Refresh recommendations from project materials",
+    "refresh": "Refresh recommendations from project resources",
     "title": "Suggested for this project",
     "loading": "Preparing project suggestions…",
     "failed": "Could not load the project context. Please try again.",
@@ -55,16 +58,16 @@
       "prompt": "Use the project paper titled ‘{{reference}}’ as a search lead. Verify its topic, then find related papers since the last run, or from the past week for the first run. Explain relevance, findings and limitations with verifiable original links. A title is only a lead: do not invent contents. Report when no new results are found; do not automatically add papers to the literature library."
     },
     "file": {
-      "name": "Research material review",
-      "description": "Review this project material periodically for changes, key information and follow-up questions.",
+      "name": "Research resource review",
+      "description": "Review this project resource periodically for changes, key information and follow-up questions.",
       "basis": "Based on a project filename",
-      "prompt": "Periodically review the current project file ‘{{reference}}’ and related materials. Summarize key information, changes and follow-up questions. First verify that the file exists and is readable; state any access limitations. Report changes only when a previous version is available, and establish a summary on the first run. Do not modify, delete or move original files."
+      "prompt": "Periodically review the current project file ‘{{reference}}’ and related resources. Summarize key information, changes and follow-up questions. First verify that the file exists and is readable; state any access limitations. Report changes only when a previous version is available, and establish a summary on the first run. Do not modify, delete or move original files."
     },
     "session": {
       "name": "Research progress report",
       "description": "Summarize progress, findings and next steps around a recent research task.",
       "basis": "Based on a project task title",
-      "prompt": "Prepare a weekly report around the recent project task ‘{{reference}}’, covering verifiable progress, findings, open questions and next steps. Treat the title only as a search lead and use accessible project materials as evidence. Explicitly state unavailable conversation or progress information; do not assume the task has been completed."
+      "prompt": "Prepare a weekly report around the recent project task ‘{{reference}}’, covering verifiable progress, findings, open questions and next steps. Treat the title only as a search lead and use accessible project resources as evidence. Explicitly state unavailable conversation or progress information; do not assume the task has been completed."
     },
     "project": {
       "name": "Research direction updates",
@@ -106,15 +109,18 @@
   "throughChatDescription": "Describe the recurring work in a task",
   "manualCreate": "Create manually",
   "manualCreateDescription": "Enter the task details and set the schedule",
-  "create": "New scheduled task",
+  "create": "Create scheduled task",
+  "createTooltip": "Create scheduled task",
   "createTask": "Create task",
   "edit": "Edit task",
   "save": "Save",
   "saving": "Saving…",
   "name": "Task name",
   "namePlaceholder": "Enter a task name",
-  "plan": "Schedule",
+  "plan": "Task time",
   "frequency": "Frequency",
+  "repeatValue": "Repeat: {{value}}",
+  "timeValue": "Time: {{time}}",
   "time": "Time",
   "timeHours": "Hours",
   "removeReference": "Remove {{name}}",
@@ -164,19 +170,26 @@
     "report": {
       "name": "Project report",
       "description": "Review this week's conversations and research outputs, summarize progress, findings and blockers, and propose next week's actions.",
-      "prompt": "Prepare a weekly report from the current project's accessible conversations, research outputs and new or updated materials from this week. Include only documented progress, distinguishing completed, ongoing and unconfirmed work. Do not assume undocumented work is complete.\n\nUse the current system language and include: 1) 3–5 weekly highlights; 2) a progress table listing each research question or task, status, progress and supporting conversation or material; 3) key findings and recorded decisions, with evidence, limitations and conclusions awaiting validation; 4) blockers and information requiring user confirmation; 5) prioritized proposed actions for next week, with specific steps and expected outputs. Include owners and deadlines only when explicitly recorded; otherwise mark them as unconfirmed rather than making commitments.\n\nRetain usable project source links or file paths, consolidate repeated discussions and avoid a chat transcript dump. Clearly state when there is no substantive progress or insufficient accessible material. Do not modify original materials or automatically create or assign tasks.",
+      "prompt": "Prepare a weekly report from the current project's accessible conversations, research outputs and new or updated resources from this week. Include only documented progress, distinguishing completed, ongoing and unconfirmed work. Do not assume undocumented work is complete.\n\nUse the current system language and include: 1) 3–5 weekly highlights; 2) a progress table listing each research question or task, status, progress and supporting conversation or resource; 3) key findings and recorded decisions, with evidence, limitations and conclusions awaiting validation; 4) blockers and information requiring user confirmation; 5) prioritized proposed actions for next week, with specific steps and expected outputs. Include owners and deadlines only when explicitly recorded; otherwise mark them as unconfirmed rather than making commitments.\n\nRetain usable project source links or file paths, consolidate repeated discussions and avoid a chat transcript dump. Clearly state when there is no substantive progress or insufficient accessible resource. Do not modify original resources or automatically create or assign tasks.",
       "cadence": "Fridays at 17:00"
     },
     "files": {
-      "name": "Organize materials",
-      "description": "Inventory project materials and monthly changes, build a categorized index, and flag possible duplicates, unclear versions and missing information.",
-      "prompt": "Inventory the current project's accessible files, literature and research outputs, focusing on materials added or updated in the past month. Mark uncertain modification dates rather than treating all materials as new this month.\n\nWrite a report in the current system language containing: 1) 3–5 highlights about the collection and monthly changes; 2) a searchable index grouped by research topic and purpose, with each item's name, type, brief description, verified update time and original link or path; 3) possible duplicates, unclear version relationships, ambiguous names and unreadable materials, with the basis for each flag; 4) suggested missing materials and an organization order based on the project's established research goals.\n\nSummarize only content actually read. For unread materials, list metadata and state access limitations. Mark unverifiable duplicate or version relationships as unconfirmed. If the project has no materials, say so and suggest how to begin organizing them. Produce an inventory and recommendations only; do not move, rename, overwrite or delete files, automatically merge literature records or change classifications.",
+      "name": "Organize resources",
+      "description": "Inventory project resources and monthly changes, build a categorized index, and flag possible duplicates, unclear versions and missing information.",
+      "prompt": "Inventory the current project's accessible files, literature and research outputs, focusing on resources added or updated in the past month. Mark uncertain modification dates rather than treating all resources as new this month.\n\nWrite a report in the current system language containing: 1) 3–5 highlights about the collection and monthly changes; 2) a searchable index grouped by research topic and purpose, with each item's name, type, brief description, verified update time and original link or path; 3) possible duplicates, unclear version relationships, ambiguous names and unreadable resources, with the basis for each flag; 4) suggested missing resources and an organization order based on the project's established research goals.\n\nSummarize only content actually read. For unread resources, list metadata and state access limitations. Mark unverifiable duplicate or version relationships as unconfirmed. If the project has no resources, say so and suggest how to begin organizing them. Produce an inventory and recommendations only; do not move, rename, overwrite or delete files, automatically merge literature records or change classifications.",
       "cadence": "Day 1 of each month at 09:00"
     }
   },
   "sections": "Scheduled task views",
   "myTasks": "My scheduled tasks",
   "history": "Run history",
+  "overviewDescriptions": {
+    "running": "Task in progress. Results will appear when available.",
+    "completed": "Task completed. Open the conversation to view the result.",
+    "failed": "Task failed. Open the conversation for details.",
+    "interrupted": "Task interrupted. Open the conversation to view any partial output.",
+    "missed": "Run missed. No result was generated."
+  },
   "date": "Run date",
   "interval": "Interval in minutes",
   "minutes": "min",
@@ -207,6 +220,7 @@
   "empty": "No scheduled tasks yet",
   "emptyDescription": "Choose a suggested task or create your own.",
   "noRuns": "No runs yet",
+  "noRunsDescription": "Run history will appear here after a scheduled task starts.",
   "allTasks": "All tasks",
   "filterTask": "Filter tasks",
   "allStatuses": "All statuses",

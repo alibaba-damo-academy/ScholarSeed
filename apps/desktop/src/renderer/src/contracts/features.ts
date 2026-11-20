@@ -165,6 +165,7 @@ export interface PanelContribution {
     | 'project-page'
     | 'project-action'
     | 'conversation-header'
+    | 'conversation-actions'
     | 'conversation-title-prefix'
     | 'conversation-title'
     | 'conversation-overview'
@@ -233,6 +234,7 @@ export interface DocumentToolbarContribution {
  * mutable workspace store or a feature-private API.
  */
 export interface DocumentPanelContext {
+  memoryObject?: { kind: 'literature' | 'artifact'; object_id: string; project_id?: string }
   path: string
   viewer: ViewerKind
   sourceKind: string

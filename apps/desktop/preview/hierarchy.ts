@@ -32,7 +32,7 @@ const APPLICATION_SURFACES = new Set(['login', 'feedback', 'close', 'error'])
 
 export function pdfeNavigationGroup(page: PreviewPage) {
   const id =
-    (page.category === 'settings'
+    page.navigationGroup ?? (page.category === 'settings'
       ? 'settings'
       : page.category === 'surface' && APPLICATION_SURFACES.has(page.entry)
         ? 'application'

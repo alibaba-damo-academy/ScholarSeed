@@ -93,7 +93,7 @@ function ScenarioButtons({
                 </span>}
               </span>
             </Button>
-            <div data-pdfe-copy-tools className="pointer-events-none z-[var(--vds-z-local-control)] col-start-1 row-start-1 my-[var(--vds-space-1)] mr-[var(--vds-space-1)] grid justify-self-end self-start opacity-0 group-hover/scene:pointer-events-auto group-hover/scene:opacity-100 group-focus-within/scene:pointer-events-auto group-focus-within/scene:opacity-100">
+            <div data-pdfe-copy-tools className="pointer-events-none z-[var(--vds-z-local-control)] col-start-1 row-start-1 my-[var(--vds-space-1)] mr-[var(--vds-space-1)] grid justify-self-end self-start opacity-0 group-hover/scene:pointer-events-auto group-hover/scene:opacity-[var(--vds-pdfe-copy-action-opacity)] group-focus-within/scene:pointer-events-auto group-focus-within/scene:opacity-[var(--vds-pdfe-copy-action-opacity)]">
               {onCopy && (page.target || page.host) && (
                 <div>
                   <CopyButton
@@ -171,8 +171,12 @@ export function PdfeNavigation(props: {
         <CollapsibleContent className={CONTENT_CLASS}><div className={CHILDREN_CLASS}>
           {[...locations].map(([name, items]) => {
             const key = 'location:' + group.id + ':' + name
+            const [{ page, scenario }] = items
+            const testId = page.navigationCollection
+              ? 'preview-collection-' + group.id + '-' + page.navigationCollection.id
+              : 'preview-location-' + page.id + '-' + scenario.id
             return <Collapsible key={key} open={open(key)} onOpenChange={value => toggle(key, value)} className="grid-cols-1 gap-0">
-              <CollapsibleTrigger asChild><Button data-testid={'preview-location-' + items[0].page.id + '-' + items[0].scenario.id} variant="ghost" size="content" className="w-full justify-start !whitespace-normal">
+              <CollapsibleTrigger asChild><Button data-testid={testId} variant="ghost" size="content" className="w-full justify-start !whitespace-normal">
                 {open(key) ? <ChevronDown className={ICON_CLASS} /> : <ChevronRight className={ICON_CLASS} />}
                 <span className="flex-1 text-left">{name}</span><Badge aria-hidden="true" variant="outline" size="sm">{items.length}</Badge>
               </Button></CollapsibleTrigger>
@@ -188,6 +192,7 @@ export function PdfeNavigation(props: {
 }
 
 function location(page: PreviewPage, scenario: PreviewScenario, translate: PdfeTranslate): string {
+  if (page.navigationCollection) return translate(page.navigationCollection.titleKey)
   if (page.id === 'page-home') return translate('navigationProjectsTasks')
   if (page.id === 'page-literature') return translate('navigationLibrary')
   if (page.id === 'page-discovery') return translate(scenario.id.startsWith('paper-search') ? 'navigationPaperSearch' : 'navigationRecommendations')
@@ -196,5 +201,5 @@ function location(page: PreviewPage, scenario: PreviewScenario, translate: PdfeT
     if (scenario.id.includes('context') || scenario.id.includes('references')) return translate('navigationContext')
     return translate('navigationMessages')
   }
-  return page.navigationCollection ? translate(page.navigationCollection.titleKey) : pdfeTitle(page, translate)
+  return pdfeTitle(page, translate)
 }

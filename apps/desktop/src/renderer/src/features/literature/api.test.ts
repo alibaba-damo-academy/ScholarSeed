@@ -4,6 +4,7 @@ import { literatureErrorMessage } from './error.ts'
 
 import {
   addLiteratureNote,
+  deleteLiteratureNote,
   generateLiteratureNote,
   createLiteratureCollection,
   fetchPaperMeta,
@@ -621,5 +622,48 @@ test('metadata sync sends other known identifiers alongside the chosen dimension
   } finally {
     globalThis.window = previousWindow
     globalThis.fetch = previousFetch
+  }
+})
+
+test('note mutations carry explicit captured scope including global deletion', async () => {
+  const previousWindow = globalThis.window
+  const previousFetch = globalThis.fetch
+  const requests: Array<{ url: string; method: string }> = []
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    writable: true,
+    value: {
+      location: { href: 'http://desktop.test/' },
+      scholarseed: { getApiBase: () => 'http://service.test' },
+    },
+  })
+  globalThis.fetch = async (input, init) => {
+    requests.push({ url: String(input), method: init?.method ?? 'GET' })
+    return Response.json({})
+  }
+  try {
+    await addLiteratureNote('paper', 'draft', '', 'project/a')
+    await updateLiteratureNote(
+      'paper',
+      'note',
+      { title: '', text: 'edited', version: 1 },
+      'project/b'
+    )
+    await deleteLiteratureNote('paper', 'note')
+    assert.deepEqual(
+      requests.map(({ url, method }) => [method, new URL(url).searchParams.get('project_id')]),
+      [
+        ['POST', 'project/a'],
+        ['PATCH', 'project/b'],
+        ['DELETE', ''],
+      ]
+    )
+  } finally {
+    globalThis.fetch = previousFetch
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      writable: true,
+      value: previousWindow,
+    })
   }
 })

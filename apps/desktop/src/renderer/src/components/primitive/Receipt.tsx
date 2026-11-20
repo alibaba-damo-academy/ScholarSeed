@@ -214,9 +214,27 @@ export function Receipt({
             {count && ` ${count}`}
           </EllipsisText>
           {description && (
-            <EllipsisText className={ARTIFACT_DESCRIPTION_CLASS} tooltipPortalled>
-              {description}
-            </EllipsisText>
+            <span className="grid min-w-0">
+              <EllipsisText
+                className={ARTIFACT_DESCRIPTION_CLASS}
+                wrapperClassName={cx(
+                  'col-start-1 row-start-1',
+                  !busy && 'group-hover/receipt:invisible group-focus-within/receipt:invisible'
+                )}
+                tooltipPortalled
+              >
+                {description}
+              </EllipsisText>
+              {!busy && (
+                <EllipsisText
+                  className={ARTIFACT_DESCRIPTION_CLASS}
+                  wrapperClassName="invisible col-start-1 row-start-1 group-hover/receipt:visible group-focus-within/receipt:visible"
+                  tooltipPortalled
+                >
+                  {defaultOpenLabel ?? t('artifactEntry.viewDetails')}
+                </EllipsisText>
+              )}
+            </span>
           )}
         </span>
       </Button>
@@ -309,7 +327,7 @@ export function Receipt({
       padding="none"
       data-artifact-receipt
       className={cx(
-        'group/receipt relative box-border w-full min-w-0 overflow-hidden [--vds-card-radius:var(--vds-radius-6)] [--receipt-background:var(--vds-artifact-card-bg)] !bg-[var(--receipt-background)] transition-shadow duration-[var(--vds-duration-fast)] motion-reduce:transition-none hover:!shadow-[var(--vds-shadow-1-center)] active:[--receipt-background:var(--vds-artifact-card-pressed)] [&:has([aria-expanded=true])]:[--receipt-background:var(--vds-artifact-card-pressed)] !shadow-none',
+        'group/receipt relative box-border w-full min-w-0 overflow-hidden [--vds-card-radius:var(--vds-radius-6)] [--receipt-background:var(--vds-artifact-card-bg)] !bg-[var(--receipt-background)] active:[--receipt-background:var(--vds-artifact-card-pressed)] [&:has([aria-expanded=true])]:[--receipt-background:var(--vds-artifact-card-pressed)] !shadow-none',
         stacked ? 'flex flex-col' : headerLayout,
         previewInside && expanded && 'pb-[var(--vds-space-3)]',
         compact && '!border-[var(--vds-divider-default)]',

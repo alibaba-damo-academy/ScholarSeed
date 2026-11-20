@@ -53,9 +53,9 @@ const SIDEBAR_SEARCH_INPUT_CLASS_NAME =
 const SIDEBAR_SEARCH_RESULT_CLASS_NAME =
   'grid min-h-[38px] w-full grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-[8px] rounded-[7px] border-0 bg-transparent px-[9px] py-[7px] text-left text-[var(--text-2)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]'
 const SIDEBAR_PANEL_TITLE_CLASS_NAME =
-  'group flex min-h-[28px] items-center gap-[4px] px-[0] py-[0] text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-4)] after:order-1 after:h-[1px] after:flex-1 after:bg-[var(--border-soft)] hover:text-[var(--text-3)]'
+  'group flex min-h-[28px] items-center gap-[4px] px-[0] py-[0] text-[10px] font-[var(--vds-fw-medium)] uppercase tracking-[0.08em] text-[var(--text-4)] after:order-1 after:h-[1px] after:flex-1 after:bg-[var(--border-soft)] hover:text-[var(--text-3)]'
 const SIDEBAR_PANEL_TOGGLE_CLASS_NAME =
-  'flex min-h-[28px] flex-none items-center gap-[6px] rounded-[6px] border-0 bg-transparent px-[4px] py-[0] text-left text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-4)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)] group-hover:text-[var(--text-3)]'
+  'flex min-h-[28px] flex-none items-center gap-[6px] rounded-[6px] border-0 bg-transparent px-[4px] py-[0] text-left text-[10px] font-[var(--vds-fw-medium)] uppercase tracking-[0.08em] text-[var(--text-4)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)] group-hover:text-[var(--text-3)]'
 const SIDEBAR_PANEL_ACTION_CLASS_NAME =
   'order-2 ml-auto grid size-[22px] flex-none place-items-center rounded-[5px] border-0 bg-transparent p-[0] text-[var(--text-3)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]'
 const SIDEBAR_EMPTY_CLASS_NAME =
@@ -175,12 +175,12 @@ function SessionRow({
           </span>
           <span
             title={sessionDisplayTitle(node, assistantText)}
-            className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[13.5px] font-[650] text-[var(--text-3)]"
+            className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[13.5px] font-[var(--vds-fw-medium)] text-[var(--text-3)]"
           >
             {sessionDisplayTitle(node, assistantText)}
           </span>
           {sessionDisplayTime(node, format) && (
-            <span className="flex-none text-[12px] font-semibold text-[var(--text-3)] tabular-nums transition-opacity duration-100 group-hover:opacity-0 group-focus-within:opacity-0 group-[.is-menu-open]:opacity-0">
+            <span className="flex-none text-[12px] font-[var(--vds-fw-medium)] text-[var(--text-3)] tabular-nums transition-opacity duration-100 group-hover:opacity-0 group-focus-within:opacity-0 group-[.is-menu-open]:opacity-0">
               {sessionDisplayTime(node, format)}
             </span>
           )}
@@ -539,7 +539,7 @@ export function Sidebar(): React.JSX.Element {
         data-testid="sidebar-new-chat"
         onClick={() => act.startPanelDraft()}
         className={cx(
-          'mx-[10px] mb-[0] mt-[14px] flex min-h-[36px] flex-none items-center justify-start gap-[8px] rounded-[6px] border-0 bg-transparent px-[3px] py-[0] text-left text-[14px] font-bold text-[var(--text-2)] transition-[background,color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]',
+          'mx-[10px] mb-[0] mt-[14px] flex min-h-[36px] flex-none items-center justify-start gap-[8px] rounded-[6px] border-0 bg-transparent px-[3px] py-[0] text-left text-[14px] font-[var(--vds-fw-medium)] text-[var(--text-2)] transition-[background,color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]',
           !state.activeSession &&
             state.mainView === 'home' &&
             !state.homeSelectedProjectId &&
@@ -560,7 +560,7 @@ export function Sidebar(): React.JSX.Element {
         data-testid="sidebar-skills"
         onClick={() => act.openCap('skill')}
         className={cx(
-          'mx-[10px] mb-[0] mt-[10px] flex min-h-[36px] items-center gap-[8px] rounded-[6px] border-0 bg-transparent px-[3px] py-[0] text-left text-[14px] font-[650] text-[var(--text-2)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]',
+          'mx-[10px] mb-[0] mt-[10px] flex min-h-[36px] items-center gap-[8px] rounded-[6px] border-0 bg-transparent px-[3px] py-[0] text-left text-[14px] font-[var(--vds-fw-medium)] text-[var(--text-2)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]',
           state.capGallery === 'skill' &&
             'bg-[var(--active-bg)] text-[var(--active-text)] [&>span:first-child]:text-[var(--active-text)]'
         )}
@@ -650,7 +650,7 @@ export function Sidebar(): React.JSX.Element {
                     className={cx(
                       'relative flex min-h-[31px] min-w-0 w-full max-w-full flex-1 items-center gap-[9px] rounded-[7px] border-0 bg-transparent py-[4px] pl-[0] pr-[26px] text-left text-[var(--text-2)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]',
                       selected &&
-                        "bg-[var(--active-bg)] font-semibold text-[var(--active-text)] after:absolute after:right-[5px] after:size-[7px] after:rounded-full after:bg-[var(--brand-ink)] after:content-['']"
+                        "bg-[var(--active-bg)] font-[var(--vds-fw-medium)] text-[var(--active-text)] after:absolute after:right-[5px] after:size-[7px] after:rounded-full after:bg-[var(--brand-ink)] after:content-['']"
                     )}
                     data-testid={`sidebar-project-${project.name}`}
                     title={project.path}

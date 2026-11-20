@@ -576,8 +576,16 @@ test('browser is a closable workbench surface sharing project tabs and new tabs'
   )
   assert.equal(
     tabVisibleInCurrentView('literature', 'browser', createAvailabilityPolicy(true)),
-    true
+    false
   )
+  assert.equal(mainViewForWorkbenchTab(browser), 'resource')
+  for (const view of ['resource', 'literature', 'discovery'] as const) {
+    assert.equal(mainViewForWorkbenchTab(browser, view), view)
+  }
+  assert.equal(mainViewForWorkbenchTab(browser, 'browser'), 'resource')
+  for (const navigationView of ['resource', 'literature', 'discovery'] as const) {
+    assert.equal(mainViewForWorkbenchTab({ ...browser, navigationView }), navigationView)
+  }
   for (const kind of ['file', 'new_tab', 'library', 'explorer'] as const)
     assert.equal(tabVisibleInCurrentView(kind, 'browser', createAvailabilityPolicy(true)), true)
   const blank = newProjectTab('alpha')

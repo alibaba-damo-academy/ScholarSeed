@@ -135,13 +135,19 @@ export function Editor({
           if (!open) close()
         }}
       >
-        <DialogContent aria-describedby={undefined} data-testid="schedule-editor" inert={discard}>
+        <DialogContent
+          aria-describedby={undefined}
+          data-testid="schedule-editor"
+          inert={discard}
+          headerLayout="aligned"
+          className="!w-[var(--vds-schedule-editor-width)] !gap-[var(--vds-space-3)]"
+        >
           <DialogHeader>
             <DialogTitle>{t(editing ? 'edit' : 'create')}</DialogTitle>
           </DialogHeader>
           <Form
             key={discard ? 'confirming-discard' : 'editing'}
-            className="grid gap-[var(--vds-space-5)]"
+            className="grid gap-[var(--vds-space-3)]"
             onSubmit={(event) => {
               event.preventDefault()
               void submit()
@@ -178,7 +184,9 @@ export function Editor({
                     className="!h-[var(--vds-control-height-md)]"
                     aria-label={t('frequency')}
                   >
-                    <SelectValue>{labels.frequencies[value.frequency]}</SelectValue>
+                    <SelectValue>
+                      {t('repeatValue', { value: labels.frequencies[value.frequency] })}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent overlayScroll aria-label={t('frequency')}>
                     {FREQUENCIES.map((frequency) => (
@@ -202,7 +210,7 @@ export function Editor({
                     onChange={(event) => update({ once_date: event.target.value })}
                     required
                     disabled={busy}
-                    className="!w-auto [&::-webkit-datetime-edit]:[font-weight:var(--vds-fw-regular)] [&::-webkit-datetime-edit]:tabular-nums [&::-webkit-calendar-picker-indicator]:opacity-60"
+                    className="!w-auto [&::-webkit-datetime-edit]:[font-weight:var(--vds-fw-regular)] [&::-webkit-datetime-edit]:tabular-nums [&::-webkit-calendar-picker-indicator]:opacity-[var(--vds-opacity-calendar-picker)]"
                   />
                 )}
                 {value.frequency === 'interval' && (
@@ -303,7 +311,7 @@ export function Editor({
               />
             )}
             <DialogFooter>
-              <DialogClose variant="ghost" disabled={busy}>
+              <DialogClose variant="outline" disabled={busy}>
                 {t('cancel')}
               </DialogClose>
               <Button type="submit" disabled={busy || !scheduleValid(value)}>
@@ -323,7 +331,7 @@ export function Editor({
             <AlertDialogDescription>{t('discardDescription')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel variant="ghost">{t('keepEditing')}</AlertDialogCancel>
+            <AlertDialogCancel variant="outline">{t('keepEditing')}</AlertDialogCancel>
             <AlertDialogAction onClick={onClose}>{t('discard')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

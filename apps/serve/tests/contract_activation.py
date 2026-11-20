@@ -933,6 +933,7 @@ class ActivationContract(unittest.IsolatedAsyncioTestCase):
         service._uncertain_attachments = {}
         service._logger = logging.getLogger(__name__)
         service._catalog = catalog
+        service._applied_memory = {}
         service._models = SimpleNamespace(
             release_session=lambda _session_id: None, bridge_id_of=lambda base_url: None
         )
@@ -961,7 +962,7 @@ class ActivationContract(unittest.IsolatedAsyncioTestCase):
             runtime = self.provider
             runtime.open = AsyncMock(side_effect=[failed, opened])
             plan = ActivationPlan(
-                runtime, OpenSessionRequest(self.live.id, Path(temporary)), ("model", "ask")
+                runtime, OpenSessionRequest(self.live.id, Path(temporary)), ("model", "ask", ())
             )
             self.activation._build = lambda _live: plan
             self.activation._revision = lambda _live: plan.revision
@@ -973,6 +974,7 @@ class ActivationContract(unittest.IsolatedAsyncioTestCase):
             failed_attempt = reopened.activation(self.live.id).open_attempt_id
             self.assertTrue(failed_attempt)
             self.assertEqual(service._uncertain_attachments, {})
+            self.assertNotIn(self.live.id, service._applied_memory)
             self.assertEqual(
                 catalog.enqueue_message(self.live.id, "original-message", {"content": "retry me"}),
                 queued,
@@ -1141,16 +1143,7 @@ class ActivationContract(unittest.IsolatedAsyncioTestCase):
 
     async def test_native_open_binding_and_attachment_generation_commit_together(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
-            catalog = SessionCatalogStore(Path(temporary) / "catalog.sqlite3")
-            catalog.allocate(
-                self.live.id,
-                SessionPrincipal("owner"),
-                runtime_id=RUNTIME_ID,
-                runtime_workdir=temporary,
-                project_path=None,
-                output_root=temporary,
-                model_id="model",
-            )
+            service, catalog = self.opening_fixture(temporary)
             binding = RuntimeBinding(
                 product_session_id=self.live.id,
                 runtime_id=RUNTIME_ID,
@@ -1161,13 +1154,7 @@ class ActivationContract(unittest.IsolatedAsyncioTestCase):
                 opaque_session_ref="native-thread",
                 capabilities=CapabilitySet(),
             )
-            service = object.__new__(LiveSessionService)
-            service._activities = self.activities
-            service._uncertain_attachments = {}
-            service._catalog = catalog
-            service._models = SimpleNamespace(
-                release_session=lambda _session_id: None, bridge_id_of=lambda base_url: None
-            )
+            memory_revision = ("project", 1)
 
             async def opened(request: OpenSessionRequest) -> object:
                 self.assertEqual(request.reservation_id, "reservation")
@@ -1179,7 +1166,7 @@ class ActivationContract(unittest.IsolatedAsyncioTestCase):
                 ActivationPlan(
                     SimpleNamespace(open=opened),
                     OpenSessionRequest(self.live.id, Path(temporary)),
-                    ("model", "ask"),
+                    ("model", "ask", memory_revision),
                 ),
                 "reservation",
             )
@@ -1187,6 +1174,7 @@ class ActivationContract(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(reopened.activation(self.live.id).open_state.value, "unsubmitted")
             self.assertEqual(reopened.activation(self.live.id).generation, 1)
             self.assertEqual(self.live.attachment_generation, 1)
+            self.assertEqual(service._applied_memory[self.live.id], memory_revision)
             self.assertEqual(reopened.runtime_binding(self.live.id), binding)
 
 

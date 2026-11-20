@@ -32,7 +32,8 @@ export function LiteratureNotesPanel({
   const literatureId = literatureIdFromDocument(context)
   return literatureId ? (
     <LiteratureNotesPanelContent
-      key={literatureId}
+      key={JSON.stringify([literatureId, context.memoryObject?.project_id ?? ''])}
+      projectId={context.memoryObject?.project_id ?? ''}
       itemId={literatureId}
       presentation={presentation}
     />
@@ -41,15 +42,17 @@ export function LiteratureNotesPanel({
 
 function LiteratureNotesPanelContent({
   itemId,
+  projectId,
   presentation,
 }: {
   itemId: string
+  projectId: string
   presentation?: DocumentPanelPresentation
 }): React.JSX.Element {
   const { t } = useTranslation('literature')
   const [state, setState] = useState<NotesState>(INITIAL_STATE)
   const [retryRevision, setRetryRevision] = useState(0)
-  const retainedDraft = catalogue.noteEditorSnapshot(itemId)?.draft
+  const retainedDraft = catalogue.noteEditorSnapshot(itemId, projectId)?.draft
 
   const reload = async (): Promise<void> => {
     try {
@@ -111,6 +114,7 @@ function LiteratureNotesPanelContent({
       )}
       {(!state.failed || retainedDraft) && (
         <SharedLiteratureNotes
+          projectId={projectId}
           itemId={itemId}
           notes={state.notes}
           onReload={reload}
