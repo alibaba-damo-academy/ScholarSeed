@@ -260,6 +260,7 @@ class DisplayCardContract(unittest.TestCase):
         args = parser().parse_args(
             [
                 "display-card",
+                "publish",
                 "--json",
                 '{"type":"test-bibliography","content":{"data":{}}}',
             ]

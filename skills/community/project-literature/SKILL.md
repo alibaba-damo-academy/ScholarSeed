@@ -1,8 +1,8 @@
 ---
 name: project-literature
-version: "2026.10.24+1"
-description: "Use in ScholarSeed for stored bibliography, abstracts, paper full text, annotations, or reading notes in the current session scope: project-associated literature for a project session, or the global catalogue for a global session. Use scholarseed_bridge literature; link bibliography sources and cite returned PDF fragments only for full-text claims. Not for public-web discovery or PDFs merely sent or selected in the current turn."
-description_zh: "在书深中读取当前会话作用域的书目、摘要、论文全文、批注或阅读笔记：项目会话使用关联文献，全局会话使用全局文献库。使用 scholarseed_bridge literature；书目来源使用导航链接，全文结论使用返回的 PDF 片段引用。不要用于公网检索或本轮临时发送、选中的 PDF。"
+version: "2026.11.19+cli.1"
+description: "Use in ScholarSeed for stored bibliography, abstracts, paper full text, annotations, or reading notes in the current session scope: project-associated literature for a project session, or the global catalogue for a global session. Use scholarseed-bridge literature; link bibliography sources and cite returned PDF fragments only for full-text claims. Not for public-web discovery or PDFs merely sent or selected in the current turn."
+description_zh: "在书深中读取当前会话作用域的书目、摘要、论文全文、批注或阅读笔记：项目会话使用关联文献，全局会话使用全局文献库。使用 scholarseed-bridge literature；书目来源使用导航链接，全文结论使用返回的 PDF 片段引用。不要用于公网检索或本轮临时发送、选中的 PDF。"
 ---
 
 # Scoped Literature
@@ -55,7 +55,7 @@ cancellation or stale task state, stop full-text work and retain existing result
    even if the user does not explicitly mention the library. Reuse a known ref_id and
    sufficient returned evidence on follow-ups; do not rediscover or reread it unnecessarily.
 
-   Call `scholarseed_bridge` with `{"capability":"literature","operation":"list","request":{"query":"distinctive paper title or identifier"}}`.
+   Call `scholarseed-bridge` with `{"capability":"literature","operation":"list","request":{"query":"distinctive paper title or identifier"}}`.
 
    The local filter returns matching titles, authors, PDF availability and `knowledge_state`.
    If empty, try a shorter title or omit query to browse a bounded page; use `next_offset` only
@@ -68,7 +68,7 @@ cancellation or stale task state, stop full-text work and retain existing result
 2. If the current or earlier turns have not returned enough evidence, read saved L1
    and relevant original fragments together:
 
-   Call `scholarseed_bridge` with `{"capability":"literature","operation":"knowledge","request":{"ref_id":"literature:<id>","query":"distinctive terms from the question, preferably also the paper's terminology","limit":8}}`.
+   Call `scholarseed-bridge` with `{"capability":"literature","operation":"knowledge","request":{"ref_id":"literature:<id>","query":"distinctive terms from the question, preferably also the paper's terminology","limit":8}}`.
 
    `query` performs local lexical ordering over saved fields and the same-version original snapshot;
    it does not generate, verify or refresh L1. Omit `sections` to consider all four groups with a query.
@@ -100,7 +100,7 @@ cancellation or stale task state, stop full-text work and retain existing result
    lacks the required evidence, state that narrow limitation instead of rereading the same page.
    Never generate or refresh L1.
 
-   Call `scholarseed_bridge` with `{"capability":"literature","operation":"read","request":{"ref_id":"literature:<id>","start_page":1,"end_page":2}}` using the relevant physical PDF pages, within `total_pages`.
+   Call `scholarseed-bridge` with `{"capability":"literature","operation":"read","request":{"ref_id":"literature:<id>","start_page":1,"end_page":2}}` using the relevant physical PDF pages, within `total_pages`.
 
 5. Choose citations by their source text, not by the availability of a handle. The cited fragment
    must support the adjacent claim, including any stated result/configuration association.
@@ -115,7 +115,7 @@ cancellation or stale task state, stop full-text work and retain existing result
 6. When the user explicitly asks to use a paper's highlights, underlines, strikethroughs,
    comments, PDF notes, reading notes, or all annotations, read them separately:
 
-   Call `scholarseed_bridge` with `{"capability":"literature","operation":"annotations","request":{"ref_id":"literature:<id>","limit":10}}`.
+   Call `scholarseed-bridge` with `{"capability":"literature","operation":"annotations","request":{"ref_id":"literature:<id>","limit":10}}`.
 
    Follow `next_offset` until it is null when the user asks for all records. Keep the first
    response's `revision`; if a later response reports a different revision, restart from offset 0
@@ -149,7 +149,7 @@ cancellation or stale task state, stop full-text work and retain existing result
   guessing another project's contents. A global item whose PDF is not managed by the global
   literature library may be listed as unavailable; do not bypass that boundary through a path.
 - For PDFs sent or explicitly selected in the current turn, use
-  `scholarseed_bridge pdf list/read/search` instead. If such a selected PDF belongs to the project
-  resource library and the user asks for its annotations, use `scholarseed_bridge pdf annotations`
+  `scholarseed-bridge pdf list/read/search` instead. If such a selected PDF belongs to the project
+  resource library and the user asks for its annotations, use `scholarseed-bridge pdf annotations`
   with the `ref_id` returned by `pdf list`; a temporary attachment with no canonical record owner
   may return `annotations_unavailable`.

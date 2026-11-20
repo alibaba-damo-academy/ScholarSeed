@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 from scholarseed_runtime.contract.input import InputItem, InputKind, TurnInput
+from scholarseed_runtime.contract.inventory import SkillAvailability, SkillInventory, SkillView
 from service.capabilities.service.components import ComponentRegistry
 from service.capabilities.service.declarative import CANVAS_REVISION, CANVAS_SLOT, OPENUI_SLOT
 from service.capabilities.service.descriptor import (
@@ -29,6 +30,7 @@ from service.capabilities.service.plugins import (
     identity_snapshot,
 )
 from service.capabilities.service.presentation import TurnSkillBinding, component_reference
+from service.capabilities.service.skills import SkillCatalog, SkillProductState
 from service.capabilities.service.source import COMMUNITY_SKILLS_DIR, compile_source_skills
 from service.capabilities.service.ui import read_ui, resolve_ui
 from service.chat.runtime.live import LiveSession
@@ -64,6 +66,42 @@ def bundled_ui(exports: set[str]):
 
 
 class ComponentContract(unittest.TestCase):
+    def test_valid_operations_pack_recovers_native_disable_without_overriding_user_preference(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            pack = root / "skills"
+            compile_source_skills(pack)
+            name = "scholarseed-product-operations"
+            manifest = pack / name / "SKILL.md"
+            inventory = SkillInventory(
+                cwd=root,
+                skills=(
+                    SkillView(
+                        name=name,
+                        path=manifest,
+                        description="Product operations",
+                        availability=SkillAvailability.DISABLED,
+                        enabled=False,
+                    ),
+                ),
+            )
+            registry = ComponentRegistry(root / "components.sqlite3")
+            snapshot = bundled_identity(pack, name)
+            registry.install_ui(bundled_ui(set(snapshot["descriptor"]["ui"]["exports"])))
+            catalog = SkillCatalog(bundled_root=pack, user_root=root / "user", components=registry)
+            self.assertEqual(
+                catalog.session_enablement(inventory, SkillProductState(), user_id="owner"),
+                ((manifest, True),),
+            )
+            self.assertEqual(
+                catalog.session_enablement(
+                    inventory,
+                    SkillProductState(disabled_skills=frozenset({name})),
+                    user_id="owner",
+                ),
+                ((manifest, False),),
+            )
+
     def test_pre_task_binding_requires_one_admitted_skill_and_current_turn(self):
         selected = InputItem(InputKind.SKILL, name="review", path=Path("/skills/review/SKILL.md"))
         turn = TurnInput((selected,), client_user_message_id="turn-one")
