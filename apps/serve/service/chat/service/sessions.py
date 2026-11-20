@@ -1972,8 +1972,7 @@ class SessionService:
                         for item in entry.hil
                     ],
                     "uncertain_operations": [
-                        SessionLedger.uncertainty_payload(item)
-                        for item in entry.uncertainties
+                        SessionLedger.uncertainty_payload(item) for item in entry.uncertainties
                     ],
                     "interrupting": bool(live and live.interrupting),
                     "last_interrupt_succeeded": live.last_interrupt_succeeded if live else None,
@@ -4106,6 +4105,7 @@ class SessionService:
         request_id: str,
         service_instance_id: str,
         persist_default: bool = False,
+        warmup_only: bool = False,
     ) -> dict[str, Any]:
         if service_instance_id != self._activities.instance_id:
             raise ValueError(PREPARATION_INSTANCE_CHANGED)
@@ -4128,6 +4128,7 @@ class SessionService:
             wait_seconds=self._runtime.reconfiguration_wait_seconds,
             validate=validate,
             commit=commit if persist_default else None,
+            warmup_only=warmup_only,
             warm=lambda owner: self._runtime.warm_host(
                 user_id=actor_id,
                 model_id=model_id,
