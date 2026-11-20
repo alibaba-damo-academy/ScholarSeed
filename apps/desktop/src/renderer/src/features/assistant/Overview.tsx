@@ -240,7 +240,7 @@ function OverviewPanel({
         viewportClassName={`${reserved ? 'min-h-0 max-h-none flex-1 ' : ''}![scrollbar-color:transparent_transparent] group-hover/task-overview:![scrollbar-color:var(--vds-scrollbar-thumb)_transparent] [&::-webkit-scrollbar-thumb]:!bg-transparent group-hover/task-overview:[&::-webkit-scrollbar-thumb]:!bg-[var(--vds-scrollbar-thumb)]`}
         viewportProps={{ 'data-testid': 'task-overview-scroll' }}
       >
-        <div ref={bindBoundary} className="grid gap-[var(--vds-space-2)] py-[var(--vds-space-2)]">
+        <div ref={bindBoundary} className="grid gap-[var(--vds-space-1)] py-[var(--vds-space-2)]">
           {children}
           <div className={OVERVIEW_CARD_CLASS}>
             <SessionArtifacts
