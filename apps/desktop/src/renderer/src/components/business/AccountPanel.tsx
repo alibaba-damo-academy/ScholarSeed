@@ -1466,7 +1466,7 @@ function FileVersionPage(): React.JSX.Element {
                 </CollapsibleTrigger>
               </SettingsRow>
               <CollapsibleContent>
-                <div className="border-t border-[var(--vds-border-default)] py-[var(--vds-layout-page-padding)]">
+                <div className="border-t border-[var(--vds-divider-default)] py-[var(--vds-layout-page-padding)]">
                   {saved && (
                     <VersionScope
                       mode={mode}
@@ -1583,7 +1583,7 @@ const SETTINGS_BACK_CLASS_NAME =
   'no-drag mb-[14px] !flex !h-8 !w-full !justify-start !gap-[10px] !rounded-[7px] !border-0 !bg-transparent !px-[10px] !py-[var(--vds-space-0)] !text-left !text-[11.5px] !font-[var(--vds-fw-regular)] !text-[var(--text-3)] hover:!bg-transparent [&_svg]:rotate-180'
 const SETTINGS_NAV_LIST_CLASS_NAME = 'grid grid-cols-1 gap-[3px] px-[var(--vds-space-2)]'
 const SETTINGS_NAV_BUTTON_CLASS_NAME =
-  '!flex !min-h-[38px] !w-full !min-w-0 !justify-start !gap-[10px] !rounded-lg !border-0 !bg-transparent !px-[var(--vds-space-3)] !py-[var(--vds-space-0)] !text-left !text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-regular)] !text-[var(--text-3)] [&_svg]:shrink-0 hover:![background:color-mix(in_srgb,var(--active-bg)_55%,transparent)] data-[active=true]:![background:var(--active-bg)] data-[active=true]:!font-[650] data-[active=true]:!text-[var(--c-experience)]'
+  '!flex !min-h-[38px] !w-full !min-w-0 !justify-start !gap-[10px] !rounded-lg !border-0 !bg-transparent !px-[var(--vds-space-3)] !py-[var(--vds-space-0)] !text-left !text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-regular)] !text-[var(--text-3)] [&_svg]:shrink-0 hover:![background:color-mix(in_srgb,var(--active-bg)_55%,transparent)] data-[active=true]:![background:var(--active-bg)] data-[active=true]:!font-[var(--vds-fw-medium)] data-[active=true]:!text-[var(--c-experience)]'
 const SETTINGS_DIALOG_NAV_BUTTON_CLASS_NAME =
   '!min-h-9 !gap-[8px] !rounded-[8px] !px-[12px] !text-[14px] !font-[var(--vds-fw-regular)] !leading-5 !text-[var(--vds-text-secondary)] hover:![background:var(--vds-other-overlay-1)] hover:!text-[var(--vds-text-primary)] data-[active=true]:![background:var(--vds-other-overlay-1)] data-[active=true]:!font-[var(--vds-fw-medium)] data-[active=true]:!text-[var(--vds-text-primary)] max-[760px]:!px-[var(--vds-space-1)] max-[760px]:!justify-center'
 const SETTINGS_NAV_BUTTON_ACTIVE_CLASS_NAME = ''
@@ -1610,11 +1610,11 @@ const SETTINGS_CARD_CLASS_NAME =
 const ACCOUNT_SECTION_STACK_CLASS_NAME = 'grid gap-[var(--vds-space-2)]'
 const PROFILE_CARD_CLASS_NAME = `${SETTINGS_CARD_CLASS_NAME} flex min-h-[108px] items-center gap-[var(--vds-space-4)] px-[18px] py-[var(--vds-space-4)]`
 const PROFILE_AVATAR_CLASS_NAME =
-  'grid size-[72px] flex-none place-items-center overflow-hidden rounded-[13px] bg-[radial-gradient(circle_at_70%_74%,#d3c49b_0_7%,transparent_8%),linear-gradient(145deg,#4b8768,#184b39_58%,#d9d0b9_59%_70%,#32644e_71%)] text-lg font-[650] text-white [text-shadow:0_1px_5px_rgb(0_0_0_/_0.32)]'
+  'grid size-[72px] flex-none place-items-center overflow-hidden rounded-[13px] bg-[radial-gradient(circle_at_70%_74%,#d3c49b_0_7%,transparent_8%),linear-gradient(145deg,#4b8768,#184b39_58%,#d9d0b9_59%_70%,#32644e_71%)] text-lg font-[var(--vds-fw-medium)] text-white [text-shadow:0_1px_5px_rgb(0_0_0_/_0.32)]'
 const PROFILE_COPY_CLASS_NAME = 'grid min-w-0 gap-[var(--vds-space-1)]'
 const PROFILE_CAPTION_CLASS_NAME = 'pl-[var(--vds-space-4)] text-[10px] text-[var(--text-3)]'
 const PROFILE_NAME_CLASS_NAME =
-  '!inline-flex !h-auto !w-max !min-h-0 !gap-[6px] !border-0 !bg-transparent !p-[var(--vds-space-0)] !text-base !font-[650] !text-[var(--text)] hover:!bg-transparent disabled:!cursor-not-allowed disabled:!opacity-45'
+  '!inline-flex !h-auto !w-max !min-h-0 !gap-[6px] !border-0 !bg-transparent !p-[var(--vds-space-0)] !text-base !font-[var(--vds-fw-medium)] !text-[var(--text)] hover:!bg-transparent disabled:!cursor-not-allowed disabled:!opacity-45'
 const NAME_EDITOR_CLASS_NAME = 'flex items-center gap-[var(--vds-space-2)]'
 const INLINE_INPUT_CLASS_NAME = 'w-[min(100%,240px)]'
 const PANEL_BUTTON_CLASS_NAME =
@@ -1661,7 +1661,8 @@ const RESET_DESCRIPTION_CLASS_NAME =
   'mb-[var(--vds-space-0)] ml-[var(--vds-space-0)] mr-[34px] mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[1.45] text-[var(--text-3)]'
 const RESET_BODY_CLASS_NAME =
   'grid gap-[var(--vds-space-3)] px-[var(--vds-space-5)] pb-[var(--vds-space-2)] pt-[14px]'
-const RESET_LABEL_CLASS_NAME = 'grid gap-[7px] text-[11px] font-[650] text-[var(--text)]'
+const RESET_LABEL_CLASS_NAME =
+  'grid gap-[7px] text-[11px] font-[var(--vds-fw-medium)] text-[var(--text)]'
 const RESET_INPUT_CLASS_NAME =
   'h-11 w-full min-w-0 rounded-[9px] border border-[var(--border)] bg-[var(--bg)] px-[var(--vds-space-3)] text-[13px] text-[var(--text)] outline-0 focus:border-[var(--c-experience)] disabled:opacity-100 disabled:text-[var(--text)] disabled:[-webkit-text-fill-color:var(--text)]'
 const RESET_CODE_ROW_CLASS_NAME = 'grid grid-cols-[minmax(0,1fr)_104px] gap-[var(--vds-space-2)]'
@@ -1680,7 +1681,7 @@ const PERMISSION_ICON_CLASS_NAME =
   'grid size-[30px] flex-none place-items-center rounded-lg bg-[var(--active-bg)] text-[var(--c-experience)]'
 const PERMISSION_COPY_CLASS_NAME = 'grid min-w-0 flex-1 gap-[2px]'
 const STRONG_TEXT_CLASS_NAME =
-  'text-[length:var(--vds-font-body-lv1)] font-[650] text-[var(--text)]'
+  'text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] text-[var(--text)]'
 const SMALL_TEXT_CLASS_NAME = 'text-[10.5px] leading-[1.45] text-[var(--text-3)]'
 const PERMISSION_STATUS_BASE_CLASS_NAME =
   'flex-none rounded-full bg-[var(--bg-3)] px-[var(--vds-space-2)] py-[3px] text-[10px] text-[var(--text-3)] max-[760px]:hidden'
@@ -1695,7 +1696,7 @@ const SHARING_SEGMENT_CLASS_NAME = 'flex flex-none rounded-lg bg-[var(--bg-3)] p
 const SHARING_SEGMENT_BUTTON_CLASS_NAME =
   'min-h-7 rounded-md border-0 bg-transparent px-[var(--vds-space-3)] text-[10.5px] text-[var(--text-3)] disabled:opacity-50'
 const SHARING_SEGMENT_ACTIVE_CLASS_NAME =
-  'bg-[var(--bg-2)] font-[650] text-[var(--c-experience)] shadow-[0_1px_3px_rgb(0_0_0_/_0.1)]'
+  'bg-[var(--bg-2)] font-[var(--vds-fw-medium)] text-[var(--c-experience)] shadow-[0_1px_3px_rgb(0_0_0_/_0.1)]'
 const ABOUT_ROW_CLASS_NAME =
   'flex min-h-[62px] items-center gap-[var(--vds-space-3)] border-b border-[var(--border-soft)] py-[var(--vds-space-2)] last:border-b-0'
 const ABOUT_LINK_ROW_CLASS_NAME = `${ABOUT_ROW_CLASS_NAME} !w-full !justify-start !rounded-[var(--vds-space-0)] !border-x-0 !border-t-0 !bg-transparent !px-[var(--vds-space-0)] !py-[var(--vds-space-0)] !text-left !shadow-none hover:!bg-transparent max-[760px]:grid max-[760px]:grid-cols-1`
@@ -1707,7 +1708,7 @@ const ABOUT_VALUE_CLASS_NAME =
 const ABOUT_COPIED_CLASS_NAME = 'text-[12px] not-italic leading-[18px] text-[var(--c-experience)]'
 const ABOUT_VERSION_SUB_CLASS_NAME = 'flex min-w-0 items-center gap-[6px]'
 const ABOUT_VERSION_CHIP_CLASS_NAME =
-  'inline-flex flex-none items-center rounded-[var(--vds-radius-pill)] border border-[var(--vds-brand-light-border)] bg-[var(--vds-brand-light-bg-default)] px-[8px] py-[1px] text-[10.5px] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-caption)] text-[var(--vds-brand-text-primary)] tabular-nums'
+  'inline-flex flex-none items-center rounded-[var(--vds-radius-pill)] border border-[var(--vds-brand-light-border)] bg-[var(--vds-brand-light-bg-default)] px-[8px] py-[1px] text-[10.5px] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-caption)] text-[var(--vds-brand-text-primary)] tabular-nums'
 const ABOUT_VERSION_SUMMARY_CLASS_NAME =
   'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[12px] leading-[18px] text-[var(--vds-text-tertiary)]'
 const ABOUT_VERSION_ERROR_CLASS_NAME =
@@ -2723,12 +2724,12 @@ const MODEL_SERVICE_TAB_CONTENT_CLASS_NAME = 'min-h-0 flex-1 overflow-hidden'
 const MODEL_SETTINGS_TAB_CONTENT_CLASS_NAME = 'min-h-0 flex-1 overflow-hidden'
 const MODEL_SETTINGS_EMBEDDED_CLASS_NAME = 'flex h-full min-h-0 flex-col'
 const MODEL_SETTINGS_TABLE_CLASS_NAME =
-  'min-h-0 flex-1 overflow-auto rounded-[var(--vds-settings-card-radius)] border border-[color:var(--vds-border-default)] bg-[var(--vds-surface-raised)] shadow-none'
+  'min-h-0 flex-1 overflow-auto rounded-[var(--vds-settings-card-radius)] border border-[color:var(--vds-divider-default)] bg-[var(--vds-surface-raised)] shadow-none'
 const MODEL_SETTINGS_TABLE_INNER_CLASS_NAME = 'min-w-[var(--vds-settings-model-table-min-width)]'
 const MODEL_SETTINGS_TABLE_GRID_CLASS_NAME =
   'grid w-full grid-cols-[var(--vds-settings-model-columns)] gap-[var(--vds-space-3)]'
-const MODEL_SETTINGS_TABLE_HEADER_CLASS_NAME = `${MODEL_SETTINGS_TABLE_GRID_CLASS_NAME} border-b border-[color:var(--vds-border-default)] bg-[var(--vds-other-overlay-1)] px-4 py-3 text-[14px] font-semibold text-[var(--vds-text-secondary)]`
-const MODEL_SETTINGS_TABLE_ROW_CLASS_NAME = `${MODEL_SETTINGS_TABLE_GRID_CLASS_NAME} items-center border-b border-[color:var(--vds-border-default)] px-4 py-3 last:border-b-0`
+const MODEL_SETTINGS_TABLE_HEADER_CLASS_NAME = `${MODEL_SETTINGS_TABLE_GRID_CLASS_NAME} border-b border-[color:var(--vds-divider-default)] bg-[var(--vds-other-overlay-1)] px-4 py-3 text-[14px] font-[var(--vds-fw-medium)] text-[var(--vds-text-secondary)]`
+const MODEL_SETTINGS_TABLE_ROW_CLASS_NAME = `${MODEL_SETTINGS_TABLE_GRID_CLASS_NAME} items-center border-b border-[color:var(--vds-divider-default)] px-4 py-3 last:border-b-0`
 const MODEL_SHELL_CLASS_NAME = [
   'grid min-h-0 flex-1 grid-cols-2',
   'overflow-hidden rounded-[var(--vds-settings-model-panel-radius)] border border-[var(--border-soft)]',
@@ -2737,7 +2738,8 @@ const MODEL_PANE_CLASS_NAME =
   'flex min-h-0 flex-col border-r border-[var(--border-soft)] bg-[var(--bg-2)]'
 const MODEL_PANE_TITLE_CLASS_NAME =
   'flex items-baseline justify-between gap-[var(--vds-space-2)] px-[12px] pb-[6px] pt-[12px]'
-const MODEL_PANE_TITLE_TEXT_CLASS_NAME = 'text-[14px] font-[650] text-[var(--text-2)]'
+const MODEL_PANE_TITLE_TEXT_CLASS_NAME =
+  'text-[14px] font-[var(--vds-fw-medium)] text-[var(--text-2)]'
 const MODEL_PANE_COUNT_CLASS_NAME = MODEL_FIELD_HINT_CLASS_NAME
 const MODEL_PANE_SEARCH_CLASS_NAME = 'px-[12px] pb-[8px]'
 const MODEL_PANE_LIST_CLASS_NAME =
@@ -2753,7 +2755,7 @@ const MODEL_CONNECTION_PICK_CLASS_NAME =
   'flex min-w-0 flex-1 items-center gap-[var(--vds-space-2)] text-left'
 const MODEL_CONNECTION_TEXT_CLASS_NAME = 'flex min-w-0 flex-1 flex-col items-start'
 const MODEL_CONNECTION_NAME_CLASS_NAME =
-  'w-full break-words text-[14px] font-[600] text-[var(--text)] line-clamp-2'
+  'w-full break-words text-[14px] font-[var(--vds-fw-medium)] text-[var(--text)] line-clamp-2'
 const MODEL_CONNECTION_META_CLASS_NAME =
   'w-full overflow-hidden text-ellipsis whitespace-nowrap text-[12px] text-[var(--text-3)]'
 const MODEL_PANE_EMPTY_CLASS_NAME =

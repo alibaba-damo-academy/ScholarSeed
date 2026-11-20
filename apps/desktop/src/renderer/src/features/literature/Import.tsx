@@ -404,7 +404,7 @@ export function AttachmentImportDialog({
             viewportProps={{ 'data-testid': 'literature-import-scroll' }}
           >
             <div className="grid min-w-0 grid-cols-1 gap-[var(--vds-space-3)]">
-              <div className="flex min-w-0 items-center gap-[calc(var(--vds-space-3)/2)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-default)] p-[var(--vds-space-3)]">
+              <div className="flex min-w-0 items-center gap-[calc(var(--vds-space-3)/2)] rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] p-[var(--vds-space-3)]">
                 <AttachmentIcon size={16} className="shrink-0" aria-hidden="true" />
                 <div className="min-w-0 break-all font-medium">{attachment.name}</div>
               </div>
@@ -455,7 +455,7 @@ export function AttachmentImportDialog({
                     </Button>
                   ) : null}
                 </div>
-                <div className="rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] p-[var(--vds-space-2)]">
+                <div className="rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] p-[var(--vds-space-2)]">
                   <Button
                     variant={!replacing && parent === root ? 'secondary' : 'ghost'}
                     className="w-full !justify-start"

@@ -2022,7 +2022,11 @@ test('native task starter templates allow empty topics and preserve the framewor
     await product.getByTestId('project-new-task').click()
     const field = product.getByTestId('composer-template-field')
     const send = product.getByTestId('composer-send')
-    for (const taskType of ['precise_search', 'literature_review', 'research_idea']) {
+    for (const [taskType, promptText] of Object.entries({
+      precise_search: '请检索、筛选并推荐高相关论文',
+      literature_review: '用一张综述总览图',
+      research_idea: '探索有价值的科研想法',
+    })) {
       await product.getByTestId(`ai-task-starter-${taskType}`).click()
       await expect(field).toBeVisible()
       await expect(field).toBeFocused()
@@ -2058,7 +2062,7 @@ test('native task starter templates allow empty topics and preserve the framewor
       await expect(product.getByRole('button', { name: '编辑全文', exact: true })).toHaveCount(0)
       await expect(product.getByRole('button', { name: '清除模板', exact: true })).toHaveCount(0)
       await expect(product.getByText('请先补充研究问题或方向，再发送。', { exact: true })).toHaveCount(0)
-      await expect(product.getByTestId('composer-template')).toContainText(/引用|文献|实验/)
+      await expect(product.getByTestId('composer-template')).toContainText(promptText)
     }
     await product.getByTestId('ai-task-starter-literature_review').click()
     await expect(field).toHaveText('')
@@ -2072,9 +2076,9 @@ test('native task starter templates allow empty topics and preserve the framewor
       field.press('Enter'),
     ])
     expect(receipt.ok()).toBe(true)
-    const message = product.getByTestId('user-message-text').filter({ hasText: '帮我调研这个方向' })
-    await expect(message).toContainText('附完整的引用文献清单')
-    await expect(message).toContainText('小样本下的材料性质预测')
+    const message = product.getByTestId('user-message-text').filter({ hasText: '帮我用标准模式' })
+    await expect(message).toContainText('哪些开放性问题仍未解决')
+    await expect(message).toContainText('检索增强生成与模型微调在专业问答中的应用')
     await expect(message).not.toContainText('[[topic]]')
     await product.screenshot({ path: testInfo.outputPath('empty-template-sent.png') })
     await expect(product.getByTestId('composer-template')).toHaveCount(0)

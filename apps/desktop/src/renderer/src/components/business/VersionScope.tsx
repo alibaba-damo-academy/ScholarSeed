@@ -122,7 +122,7 @@ export function VersionScope(props: Props): React.JSX.Element {
               <div
                 key={scene.id}
                 data-selected={scenes.includes(scene.id)}
-                className="rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] p-[var(--vds-space-3)] data-[selected=true]:border-[var(--vds-brand-bg-default)] data-[selected=true]:bg-[var(--vds-surface-hover)]"
+                className="rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] p-[var(--vds-space-3)] data-[selected=true]:border-[var(--vds-brand-bg-default)] data-[selected=true]:bg-[var(--vds-surface-hover)]"
               >
                 <Checkbox
                   label={t(scene.titleKey)}
@@ -178,7 +178,7 @@ export function VersionScope(props: Props): React.JSX.Element {
                 <div
                   key={group.patterns[0]}
                   data-testid="file-version-exclusion-group"
-                  className="grid grid-cols-[160px_minmax(0,1fr)] items-start gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] p-[var(--vds-space-3)]"
+                  className="grid grid-cols-[160px_minmax(0,1fr)] items-start gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] p-[var(--vds-space-3)]"
                 >
                   <div className="min-w-0 leading-[var(--vds-lh-title)]">
                     <strong>{t(group.explanation.titleKey)}</strong>

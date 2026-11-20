@@ -12,8 +12,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
-  IconButton,
   EllipsisText,
+  IconButton,
   Switch,
   Tooltip,
 } from '../../components/ui'
@@ -183,49 +183,29 @@ export function ScheduleArchiveNotice({
 
 export function ScheduleConversationTitle({
   children,
-  actions,
 }: {
   children?: React.ReactNode
-  actions?: React.ReactNode
 }): React.JSX.Element {
+  const { result } = useConversation()
+  return <>{result?.value.task?.name ?? children}</>
+}
+
+export function ScheduleConversationEdit(): React.JSX.Element | null {
   const { result, project, acceptTask } = useConversation()
   const { t } = useTranslation('schedules')
   const [editing, setEditing] = useState(false)
   const task = result?.value.task
-  if (!task || !project)
-    return (
-      <>
-        {children}
-        {actions}
-      </>
-    )
+  if (!task || !project) return null
   return (
-    <div className="group/schedule-title flex min-w-0 items-center gap-[var(--vds-ai-session-gap)]">
-      <Button
-        variant="ghost"
-        className="!min-w-0 !px-[var(--vds-space-2)] !font-[var(--vds-fw-medium)] [-webkit-app-region:no-drag]"
-        aria-label={t('editTaskTitle', { name: task.name })}
+    <>
+      <IconButton
+        variant="ghostIcon"
+        size="md"
+        label={t('editTaskTitle', { name: task.name })}
+        icon={<Pencil />}
+        data-testid="schedule-toolbar-edit"
         onClick={() => setEditing(true)}
-      >
-        <Timer
-          aria-hidden="true"
-          data-testid="schedule-conversation-title-icon"
-          strokeWidth={1.5}
-          className="size-[var(--vds-icon-7)] shrink-0 text-[var(--vds-text-tertiary)]"
-        />
-        <span className="truncate">{task.name}</span>
-      </Button>
-      <div className="flex shrink-0 items-center gap-[var(--vds-ai-session-gap)] opacity-0 pointer-events-none group-hover/schedule-title:opacity-[var(--vds-opacity-full)] group-hover/schedule-title:pointer-events-auto group-focus-within/schedule-title:opacity-[var(--vds-opacity-full)] group-focus-within/schedule-title:pointer-events-auto">
-        {actions}
-        <IconButton
-          variant="ghostIcon"
-          size="md"
-          label={t('editTaskTitle', { name: task.name })}
-          data-testid="schedule-title-edit-icon"
-          icon={<Pencil aria-hidden="true" />}
-          onClick={() => setEditing(true)}
-        />
-      </div>
+      />
       {editing && (
         <Editor
           editing
@@ -239,7 +219,7 @@ export function ScheduleConversationTitle({
           }}
         />
       )}
-    </div>
+    </>
   )
 }
 

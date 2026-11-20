@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -19,11 +20,14 @@ from service.chat.service.scheduling import (
 )
 from service.chat.service.sessions import SessionService
 from service.persistence.project import transaction
+from service.platform.toolchain import ToolchainReadiness
 from service.scheduling.model import (
     CreateSchedule,
+    Frequency,
     RunState,
     Schedule,
     ScheduleExecution,
+    ScheduleExecutionError,
     validate_card,
 )
 from service.scheduling.service import Scheduler
@@ -101,7 +105,136 @@ class ConversationContract(unittest.IsolatedAsyncioTestCase):
         store.bind.assert_not_called()
 
 
-class SchedulingContract(unittest.TestCase):
+class SchedulingContract(unittest.IsolatedAsyncioTestCase):
+    def test_automatic_batches_overlap_but_each_deadline_is_claimed_once(self):
+        schedule = self.schedule.model_copy(
+            update={"frequency": Frequency.INTERVAL, "interval_minutes": 1}
+        )
+        task = self.store.save("project", "overlap", "owner", "actor", schedule, None, True)
+        first = self.store.claim("project", "overlap", now=task["next_at"])
+        self.store.attach("project", first["run_id"], "first-session")
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(
+                pool.map(
+                    lambda _: self.store.claim("project", "overlap", now=task["next_at"] + 60),
+                    range(2),
+                )
+            )
+        second = next((run for run in results if run is not None), None)
+        self.assertIsNotNone(second)
+        self.assertEqual(sum(run is not None for run in results), 1)
+        self.store.attach("project", second["run_id"], "second-session")
+        self.store.finish("project", first["run_id"], RunState.INTERRUPTED)
+        records = {run["id"]: run for run in self.store.list("project", "owner")["runs"]}
+        self.assertEqual(records[second["run_id"]]["status"], RunState.RUNNING)
+        self.assertEqual(len(self.store.groups("project", "owner")), 1)
+
+    def test_existing_single_run_index_is_migrated_without_losing_history(self):
+        task = self.store.save("project", "legacy", "owner", "actor", self.schedule, None, True)
+        first = self.store.claim("project", "legacy", now=task["next_at"])
+        with transaction(self.store.database("project")) as connection:
+            connection.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS scheduled_single_run ON scheduled_runs(task_id) WHERE status = 'running'"
+            )
+            connection.execute(
+                "UPDATE scheduled_tasks SET next_at=? WHERE id=?", (task["next_at"], "legacy")
+            )
+        second = self.store.claim("project", "legacy", now=task["next_at"])
+        self.assertIsNotNone(second)
+        self.assertNotEqual(first["run_id"], second["run_id"])
+        self.assertEqual(len(self.store.list("project", "owner")["runs"]), 2)
+
+    async def test_recovery_replays_once_only_inside_startup_grace(self):
+        for delay in (30, 189, 299, 300, 301):
+            with self.subTest(delay=delay):
+                identity = f"restart-{delay}"
+                schedule = self.schedule.model_copy(
+                    update={"frequency": Frequency.INTERVAL, "interval_minutes": 1}
+                )
+                task = self.store.save("project", identity, "owner", "actor", schedule, None, True)
+                restart = task["next_at"] + delay
+
+                async def execute(run):
+                    self.store.attach("project", run["run_id"], "recovered-session")
+                    self.store.finish("project", run["run_id"], RunState.COMPLETED)
+
+                executor = AsyncMock(side_effect=execute)
+                with patch("service.scheduling.service.time.time", return_value=restart):
+                    scheduler = Scheduler(self.store, executor)
+                # Recovery work may finish outside the grace window; admission uses startup.
+                with patch("service.scheduling.store.time.time", return_value=restart + 15):
+                    scheduler.recover("project")
+                    scheduler.recover("project")
+                    await asyncio.gather(*scheduler.running)
+                runs = self.store.conversation("project", identity, "owner")["runs"]
+                self.assertEqual(len(runs), 1)
+                if delay < 300:
+                    executor.assert_awaited_once()
+                    self.assertEqual(runs[0]["status"], RunState.COMPLETED)
+                    self.assertIsNone(runs[0]["error"])
+                    self.assertEqual(runs[0]["session_id"], "recovered-session")
+                else:
+                    executor.assert_not_awaited()
+                    self.assertEqual(runs[0]["status"], RunState.MISSED)
+                    self.assertEqual(runs[0]["error"], "schedule_missed_offline")
+                    self.assertIsNone(runs[0]["session_id"])
+                latest = self.store.conversation("project", identity, "owner")["task"]
+                self.assertGreaterEqual(latest["next_at"], restart)
+                self.assertEqual((latest["next_at"] - task["next_at"]) % 60, 0)
+                following = self.store.claim("project", identity, now=latest["next_at"] + 2)
+                self.assertEqual(
+                    following["status"],
+                    RunState.RUNNING,
+                )
+                self.store.finish("project", following["run_id"], RunState.COMPLETED)
+                # A later application instance must not replay the consumed deadline.
+                with patch("service.scheduling.service.time.time", return_value=restart):
+                    restarted = Scheduler(self.store, executor)
+                    restarted.recover("project")
+                self.assertFalse(restarted.running)
+                self.store.delete("project", identity, "owner", latest["revision"])
+
+    async def test_slow_recovery_does_not_discard_deadlines_after_scheduler_started(self):
+        schedule = self.schedule.model_copy(
+            update={"frequency": Frequency.INTERVAL, "interval_minutes": 1}
+        )
+        task = self.store.save("project", "startup", "owner", "actor", schedule, None, True)
+        cutoff = task["next_at"] + 60
+        with patch("service.scheduling.service.time.time", return_value=cutoff):
+            scheduler = Scheduler(self.store, AsyncMock())
+        with patch("service.scheduling.store.time.time", return_value=cutoff + 10):
+            scheduler.recover("project")
+            await asyncio.gather(*scheduler.running)
+        latest = self.store.conversation("project", "startup", "owner")["task"]
+        self.assertEqual(latest["next_at"], cutoff)
+        self.assertEqual(
+            self.store.claim("project", "startup", now=cutoff + 10)["status"], RunState.RUNNING
+        )
+        scheduler.recover("project")
+        self.assertEqual(len(self.store.conversation("project", "startup", "owner")["runs"]), 2)
+
+    def test_recovery_preserves_startup_boundary_and_once_completion(self):
+        task = self.store.save("project", "boundary", "owner", "actor", self.schedule, None, True)
+        self.store.recover("project", before=task["next_at"])
+        self.assertEqual(
+            self.store.claim("project", "boundary", now=task["next_at"] + 2)["status"],
+            RunState.RUNNING,
+        )
+        once = self.schedule.model_copy(
+            update={"frequency": Frequency.ONCE, "once_date": "2099-01-01"}
+        )
+        for delay in (30, 300):
+            identity = f"once-offline-{delay}"
+            task = self.store.save("project", identity, "owner", "actor", once, None, True)
+            self.store.recover("project", before=task["next_at"] + delay)
+            result = self.store.conversation("project", identity, "owner")
+            self.assertFalse(result["task"]["enabled"])
+            self.assertEqual(result["task"]["next_at"], 0)
+            self.assertEqual(
+                result["runs"][0]["status"],
+                RunState.RUNNING if delay < 300 else RunState.MISSED,
+            )
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
@@ -531,6 +664,44 @@ console.log('CROSS_LAYER_OK');
 
 
 class ExecutionContract(unittest.IsolatedAsyncioTestCase):
+    async def test_startup_execution_waits_for_toolchain_without_opening_early(self):
+        for ready in (True, False):
+            with self.subTest(ready=ready):
+                toolchain = ToolchainReadiness()
+                toolchain.defer()
+                store = Mock()
+                sessions = Mock(open=AsyncMock(return_value=({}, 503)))
+                execution = ScheduledExecution(store, sessions, Mock(), Mock(), toolchain)
+                run = {
+                    "project_id": "project",
+                    "owner": "owner",
+                    "actor": "actor",
+                    "schedule": Schedule(
+                        name="Startup", prompt="Reply once", time="09:00", timezone="Asia/Shanghai"
+                    ),
+                }
+                pending = asyncio.create_task(execution(run))
+                await asyncio.sleep(0)
+                sessions.open.assert_not_awaited()
+                toolchain.complete(ready)
+                with self.assertRaises(ScheduleExecutionError):
+                    await pending
+                self.assertEqual(sessions.open.await_count, int(ready))
+
+    async def test_pending_startup_execution_can_be_cancelled_without_opening(self):
+        toolchain = ToolchainReadiness()
+        toolchain.defer()
+        sessions = Mock(open=AsyncMock())
+        pending = asyncio.create_task(
+            ScheduledExecution(Mock(), sessions, Mock(), Mock(), toolchain)({})
+        )
+        await asyncio.sleep(0)
+        pending.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await pending
+        toolchain.complete(True)
+        sessions.open.assert_not_awaited()
+
     def test_status_exposes_confirmed_interruption_even_before_a_turn_exists(self):
         service = Mock()
         service._sessions = {
@@ -593,7 +764,7 @@ class ExecutionContract(unittest.IsolatedAsyncioTestCase):
             "run_id": "run",
         }
         with patch("service.chat.service.scheduling.asyncio.sleep", new=AsyncMock()):
-            await ScheduledExecution(store, sessions, turns, Mock())(run)
+            await ScheduledExecution(store, sessions, turns, Mock(), ToolchainReadiness())(run)
         self.assertEqual(admitted[0]["actor_id"], "actor")
         self.assertEqual(admitted[0]["model_id"], "configured")
         self.assertEqual(
@@ -617,7 +788,7 @@ class ExecutionContract(unittest.IsolatedAsyncioTestCase):
         store.finish.reset_mock()
         turns.post.side_effect = delayed_turn
         execution_task = asyncio.create_task(
-            ScheduledExecution(store, sessions, turns, Mock())(run)
+            ScheduledExecution(store, sessions, turns, Mock(), ToolchainReadiness())(run)
         )
         await started.wait()
         store.finish.assert_not_called()
@@ -635,7 +806,9 @@ class ExecutionContract(unittest.IsolatedAsyncioTestCase):
                 store.finish.reset_mock()
                 turns.post.return_value = ({"status": outcome, "ok": outcome == "completed"}, 202)
                 with patch("service.chat.service.scheduling.asyncio.sleep", new=AsyncMock()):
-                    await ScheduledExecution(store, sessions, turns, Mock())(run)
+                    await ScheduledExecution(store, sessions, turns, Mock(), ToolchainReadiness())(
+                        run
+                    )
                 store.finish.assert_called_once_with(
                     "project",
                     "run",
@@ -721,7 +894,7 @@ class ExecutionContract(unittest.IsolatedAsyncioTestCase):
             "run_id": "run",
         }
         with patch("service.chat.service.scheduling.asyncio.sleep", new=AsyncMock()):
-            await ScheduledExecution(store, sessions, turns, assistant)(run)
+            await ScheduledExecution(store, sessions, turns, assistant, ToolchainReadiness())(run)
         open_body = sessions.open.call_args.args[0]
         self.assertEqual(open_body["model_id"], "saved-model")
         self.assertEqual(open_body["reasoning_effort"], "high")
@@ -777,7 +950,7 @@ class ExecutionContract(unittest.IsolatedAsyncioTestCase):
             "run_id": "run",
         }
         with self.assertRaises(RuntimeError):
-            await ScheduledExecution(store, sessions, turns, Mock())(run)
+            await ScheduledExecution(store, sessions, turns, Mock(), ToolchainReadiness())(run)
         turns.post.assert_not_awaited()
         store.finish.assert_not_called()
 

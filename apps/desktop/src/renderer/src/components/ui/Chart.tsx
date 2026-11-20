@@ -42,18 +42,18 @@ const CHART_VISIBLE_CATEGORIES = 8
 
 const CHART_THEMES = { light: '', dark: '[data-theme="dark"]' } as const
 const CHART_CLASS_NAME =
-  'vds-chart @container min-w-0 w-[min(360px,100%)] rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-chart-surface)] p-[var(--vds-space-3)]'
+  'vds-chart @container min-w-0 w-[min(360px,100%)] rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-chart-surface)] p-[var(--vds-space-3)]'
 const CHART_CONTAINER_CLASS_NAME = [
   'vds-chart-container flex aspect-video w-full min-w-0 items-center justify-center text-[length:var(--vds-chart-font-size)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-chart-text)]',
   '[&_svg]:max-w-full [&_svg]:outline-none',
   '[&_text]:fill-[var(--vds-chart-text)] [&_text]:text-[length:var(--vds-chart-font-size)]',
-  '[&_:is(.recharts-cartesian-grid_line,.recharts-curve.recharts-tooltip-cursor,.recharts-reference-line)]:stroke-[var(--vds-border-default)]',
+  '[&_:is(.recharts-cartesian-grid_line,.recharts-curve.recharts-tooltip-cursor,.recharts-reference-line)]:stroke-[var(--vds-divider-default)]',
   '[&_:is(.recharts-dot,.recharts-sector)]:stroke-transparent',
   '[&_:is(.recharts-layer,.recharts-sector,.recharts-surface)]:outline-none',
   '[&_:is(.recharts-radial-bar-background-sector,.recharts-rectangle.recharts-tooltip-cursor)]:fill-[var(--vds-surface-muted)]',
 ].join(' ')
 const CHART_TOOLTIP_CLASS_NAME =
-  'vds-chart-tooltip grid min-w-32 gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-solid border-[color-mix(in_srgb,var(--vds-border-default)_50%,transparent)] bg-[var(--vds-chart-surface)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-chart-font-size)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-chart-text)] shadow-[var(--vds-shadow-2-center)]'
+  'vds-chart-tooltip grid min-w-32 gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-solid border-[color-mix(in_srgb,var(--vds-divider-default)_50%,transparent)] bg-[var(--vds-chart-surface)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-chart-font-size)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-chart-text)] shadow-[var(--vds-shadow-2-center)]'
 const CHART_TOOLTIP_LABEL_CLASS_NAME =
   'vds-chart-tooltip__label font-[var(--vds-chart-font-weight)] text-[var(--vds-chart-text)]'
 const CHART_TOOLTIP_ITEMS_CLASS_NAME = 'vds-chart-tooltip__items grid gap-[var(--vds-space-2)]'
@@ -328,7 +328,7 @@ function ExtendedChart({
       const styles = getComputedStyle(element)
       const color = styles.color
       const muted = styles.getPropertyValue('--vds-chart-text').trim()
-      const border = styles.getPropertyValue('--vds-border-default').trim()
+      const border = styles.getPropertyValue('--vds-divider-default').trim()
       const fontSize = parseFloat(styles.getPropertyValue('--vds-chart-font-size'))
       const fontWeight = parseFloat(styles.getPropertyValue('--vds-chart-font-weight'))
       const gap = parseFloat(styles.getPropertyValue('--vds-space-3'))

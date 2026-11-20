@@ -288,7 +288,7 @@ function EvidenceContent({
           loading="lazy"
           onError={() => setImageFailed(true)}
           alt={citationText('citations.evidenceImageAlt', { page: previewPage })}
-          className="max-h-[var(--vds-assistant-citation-expanded-max-height)] w-full rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] object-contain"
+          className="max-h-[var(--vds-assistant-citation-expanded-max-height)] w-full rounded-[var(--vds-radius-3)] border border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)] object-contain"
         />
         <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
           <Badge size="sm" tone="warning">
@@ -871,7 +871,7 @@ function WebSourcePreview({
       </span>
       <span
         data-citation-source-title
-        className="text-[length:var(--vds-font-body-lv2)] [font-weight:var(--vds-fw-semibold)] leading-[var(--vds-assistant-source-title-line-height)] text-[var(--vds-text-primary)] [overflow-wrap:anywhere] group-hover:text-[var(--vds-brand-text-primary)]"
+        className="text-[length:var(--vds-font-body-lv2)] [font-weight:var(--vds-fw-medium)] leading-[var(--vds-assistant-source-title-line-height)] text-[var(--vds-text-primary)] [overflow-wrap:anywhere] group-hover:text-[var(--vds-brand-text-primary)]"
       >
         {preview?.title || citationDisplay(source).title}
       </span>

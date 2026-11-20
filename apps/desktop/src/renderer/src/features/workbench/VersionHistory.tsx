@@ -149,7 +149,7 @@ interface BinaryPreview {
 function Preview({ preview }: { preview: BinaryPreview }): React.JSX.Element {
   const { t, i18n } = useTranslation('workbench')
   return (
-    <div className="vds-version-preview rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] p-[var(--vds-space-3)]">
+    <div className="vds-version-preview rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] p-[var(--vds-space-3)]">
       <strong>{t('history.preview.binary', { sequence: preview.version.sequence })}</strong>
       <span>
         {t('history.preview.binaryDescription', {
@@ -511,7 +511,7 @@ export function VersionHistory({
             className="vds-version-history !w-[var(--vds-version-history-sheet-width)] min-w-[var(--vds-version-history-sheet-min-width)] max-w-[var(--vds-version-history-sheet-max-width)] !gap-0 !px-0 !py-[var(--vds-space-3)]"
             side="right"
           >
-            <SheetHeader className="relative border-b border-[var(--vds-border-default)] pb-[var(--vds-space-4)] pl-[var(--vds-sheet-padding)] pr-[calc(var(--vds-sheet-padding)+var(--vds-space-10))]">
+            <SheetHeader className="relative border-b border-[var(--vds-divider-default)] pb-[var(--vds-space-4)] pl-[var(--vds-sheet-padding)] pr-[calc(var(--vds-sheet-padding)+var(--vds-space-10))]">
               <SheetTitle>{t('history.title')}</SheetTitle>
               <SheetDescription className="min-w-0">
                 <EllipsisText tooltipPortalled wrapperClassName="block w-full">
@@ -624,7 +624,7 @@ export function VersionHistory({
                 )}
                 {groups.map((group) => (
                   <section key={group.label} className="mb-[var(--vds-space-4)]">
-                    <h3 className="mb-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-semibold)] text-[var(--vds-text-secondary)]">
+                    <h3 className="mb-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] text-[var(--vds-text-secondary)]">
                       {group.label}
                     </h3>
                     <div>
@@ -650,7 +650,7 @@ export function VersionHistory({
                               disabled={disabled}
                               onClick={() => void inspect(version)}
                             >
-                              <span className="flex min-w-0 items-center gap-[calc(var(--vds-space-1)+var(--vds-space-half))] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-semibold)]">
+                              <span className="flex min-w-0 items-center gap-[calc(var(--vds-space-1)+var(--vds-space-half))] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
                                 <strong>v{version.sequence}</strong>
                                 {version.alias && (
                                   <span className="truncate">· {version.alias}</span>
@@ -751,7 +751,7 @@ export function VersionHistory({
                 )}
               </div>
             </div>
-            <div className="mt-[var(--vds-space-3)] border-t border-[var(--vds-border-default)] px-[var(--vds-sheet-padding)] pt-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+            <div className="mt-[var(--vds-space-3)] border-t border-[var(--vds-divider-default)] px-[var(--vds-sheet-padding)] pt-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
               {t('history.total', { count: total })}
             </div>
           </SheetContent>

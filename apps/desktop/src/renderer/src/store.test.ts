@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { runInNewContext } from 'node:vm'
+import { runInNewContext as evaluateScript } from 'node:vm'
 import { transformSync } from 'esbuild'
 import { block } from '../../test-helpers/source-contract.ts'
 import { DEFAULT_RENDERER_PREFERENCES, defaultRendererPreferences } from '../../preferences.ts'
@@ -10,6 +10,7 @@ import { sanitizeOnboarding } from '../../onboarding.ts'
 import { PROJECT_PAGE_VIEWS } from '../../navigation.ts'
 
 import { StoreContext } from './storeContext.ts'
+import { SessionDeparture } from './departure.ts'
 import {
   composerDraftKey,
   createComposerDraftStore,
@@ -43,6 +44,18 @@ import { findSessionNode, upsertSessionNode } from './tree.ts'
 import type { SessionNode, SessionStatus, Thread } from './model.ts'
 
 const storeSource = readFileSync(new URL('./store.tsx', import.meta.url), 'utf8')
+
+function runInNewContext(
+  source: string,
+  context: Record<string, unknown>,
+  options?: Parameters<typeof evaluateScript>[2]
+): ReturnType<typeof evaluateScript> {
+  return evaluateScript(
+    source,
+    { sessionDeparture: { current: new SessionDeparture() }, ...context },
+    options
+  )
+}
 
 test('opening an empty composer with attached context does not replace its draft identity', () => {
   const panel = readFileSync(new URL('./features/assistant/AiPanel.tsx', import.meta.url), 'utf8')

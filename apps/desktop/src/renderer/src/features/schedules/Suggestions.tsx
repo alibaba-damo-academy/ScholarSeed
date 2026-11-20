@@ -51,7 +51,7 @@ export function Suggestions({
         {cards.map((card) => (
           <Card
             key={card.id}
-            className="group relative flex cursor-pointer min-w-0 flex-col gap-[var(--vds-space-3)] !rounded-[var(--vds-radius-6)] !border-dashed !border-[var(--vds-border-default)] !bg-transparent !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !shadow-none hover:!bg-[var(--vds-other-overlay-1)] focus-within:!bg-[var(--vds-other-overlay-1)]"
+            className="group relative flex cursor-pointer min-w-0 flex-col gap-[var(--vds-space-3)] !rounded-[var(--vds-radius-6)] !border-dashed !bg-transparent !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !shadow-none hover:!bg-[var(--vds-other-overlay-1)] focus-within:!bg-[var(--vds-other-overlay-1)]"
             data-testid="schedule-recommendation"
             data-recommendation-id={card.id}
             onClick={(event) => {

@@ -77,7 +77,7 @@ export function Subjects({
         className="w-[var(--vds-popover-width-md)]"
         aria-label={t('discovery.subjects.choose')}
       >
-        <div className="border-b border-[var(--vds-border-default)] p-[var(--vds-space-2)]">
+        <div className="border-b border-[var(--vds-divider-default)] p-[var(--vds-space-2)]">
           <SearchBox
             autoFocus
             size="sm"
@@ -106,13 +106,13 @@ export function Subjects({
           />
         </div>
         <ScrollArea
-          className="max-h-[var(--vds-command-list-max-height)]"
+          overlay
+          className="max-h-[var(--vds-command-list-max-height)] [&>[role=scrollbar]]:opacity-0 hover:[&>[role=scrollbar]]:opacity-[var(--vds-opacity-full)]"
           aria-label={t('discovery.subjects.title')}
         >
           {showAll && (
             <DropdownMenuItem onSelect={() => choose('all')}>
               <span>{t('discovery.prototype.allTopics')}</span>
-              {value === 'all' && <Check className="ml-auto" />}
             </DropdownMenuItem>
           )}
           {!groups.length && !showAll && (
@@ -140,7 +140,7 @@ export function Subjects({
                 className="w-[var(--vds-popover-width-md)]"
                 aria-label={t(item.labelKey)}
               >
-                <div className="border-b border-[var(--vds-border-default)] p-[var(--vds-space-2)]">
+                <div className="border-b border-[var(--vds-divider-default)] p-[var(--vds-space-2)]">
                   <SearchBox
                     size="sm"
                     aria-label={t('discovery.subjects.search')}
@@ -162,7 +162,8 @@ export function Subjects({
                   />
                 </div>
                 <ScrollArea
-                  className="max-h-[var(--vds-command-list-max-height)]"
+                  overlay
+                  className="max-h-[var(--vds-command-list-max-height)] [&>[role=scrollbar]]:opacity-0 hover:[&>[role=scrollbar]]:opacity-[var(--vds-opacity-full)]"
                   aria-label={t(item.labelKey)}
                 >
                   {!groupedDisciplines(item.id).some((child) =>
@@ -185,7 +186,9 @@ export function Subjects({
                     .map((child) => (
                       <DropdownMenuItem key={child.code} onSelect={() => choose(child.code)}>
                         <span>{child.name}</span>
-                        {value === child.code && <Check className="ml-auto" />}
+                        {value === child.code && (
+                          <Check className="ml-auto size-[var(--vds-font-body-lv2)] text-[var(--vds-brand-text-primary)]" />
+                        )}
                       </DropdownMenuItem>
                     ))}
                 </ScrollArea>

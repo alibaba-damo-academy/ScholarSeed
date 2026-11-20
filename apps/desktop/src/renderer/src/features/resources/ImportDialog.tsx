@@ -186,16 +186,16 @@ export function ImportDialog(): React.JSX.Element {
               <AlertDescription truncate={false}>{t('localImport.replaceHint')}</AlertDescription>
             </Alert>
             <ScrollArea
-              className="mt-4 max-h-[260px] rounded-[10px] border border-[var(--vds-border-default)]"
+              className="mt-4 max-h-[260px] rounded-[10px] border border-[var(--vds-divider-default)]"
               viewportClassName="max-h-[260px]"
             >
               <ul
-                className="divide-y divide-[var(--vds-border-default)]"
+                className="divide-y divide-[var(--vds-divider-default)]"
                 data-testid="resource-import-conflicts"
               >
                 {dialog.conflicts.map((conflict) => (
                   <li className="px-4 py-3" key={conflict.sourceIndex}>
-                    <div className="text-[13px] font-[var(--vds-fw-semibold)] text-[var(--vds-text-primary)]">
+                    <div className="text-[13px] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
                       {conflict.sourceName}
                     </div>
                     <div className="mt-1 break-all text-[11.5px] text-[var(--vds-text-secondary)]">

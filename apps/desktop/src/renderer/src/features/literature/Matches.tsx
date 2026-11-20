@@ -592,7 +592,7 @@ function SearchContents({
           overlay
           overlayScrollOnly
           className="flex min-h-0 w-full min-w-0 flex-1 flex-col"
-          viewportClassName="min-h-0 flex-1 px-[var(--vds-space-4)] py-[var(--vds-space-4)] [&>div]:flex [&>div]:flex-col [&>div]:gap-[var(--vds-space-4)]"
+          viewportClassName="min-h-0 flex-1 px-[var(--vds-space-4)] pb-[var(--vds-space-4)] [&>div]:flex [&>div]:flex-col [&>div]:gap-[var(--vds-space-4)]"
           viewportProps={{ 'aria-label': t('result.receipt') }}
         >
           {streamError ? (
@@ -609,11 +609,14 @@ function SearchContents({
 
           <Collapsible
             data-testid="search-process"
-            className="!gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] pb-[calc(var(--vds-space-4)-var(--vds-border-width-1))]"
+            className="!contents"
             open={processOpen}
             onOpenChange={setProcessOpen}
           >
-            <div className="flex min-h-[var(--vds-control-height-md)] min-w-0 flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
+            <div
+              data-testid="search-action-bar"
+              className="sticky top-0 z-[var(--vds-z-sticky-header)] -mx-[var(--vds-space-4)] flex min-h-[var(--vds-control-height-md)] min-w-0 flex-wrap items-center justify-between gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]"
+            >
               <CollapsibleTrigger asChild>
                 <Button
                   variant="ghost"
@@ -677,13 +680,13 @@ function SearchContents({
               }
             />
           ) : !running ? (
-            <section className="flex shrink-0 flex-col overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] bg-transparent">
+            <section className="flex shrink-0 flex-col overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)] bg-transparent">
               <div className="relative min-h-0 overflow-hidden">
                 <div className="min-w-0 overflow-x-auto">
                   <div style={{ minWidth: columns.minWidth }}>
                     <div
                       data-testid="search-table-header"
-                      className={`sticky top-0 z-[var(--vds-z-elevated)] grid ${columns.grid} items-center gap-[var(--vds-space-3)] border-b border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-hover)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]`}
+                      className={`sticky top-0 z-[var(--vds-z-elevated)] grid ${columns.grid} items-center gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-hover)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]`}
                     >
                       <Checkbox
                         aria-label={t('search.selectAll')}
@@ -800,7 +803,7 @@ function SearchContents({
               aria-label={t('search.starting')}
               aria-busy="true"
               data-testid="search-results-skeleton"
-              className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)]"
+              className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)]"
             >
               <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.2fr)] gap-[var(--vds-space-5)] bg-[var(--vds-bg-gray-hover)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
                 <span>{t('search.literature')}</span>
@@ -837,17 +840,17 @@ function SearchContents({
       ) : null}
       {focused ? (
         <aside
-          className="absolute inset-y-0 right-0 z-[var(--vds-z-surface-panel)] flex min-h-0 max-w-full flex-col overflow-hidden border-l border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] shadow-[var(--vds-shadow-3-left)] transition-[translate,visibility] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none data-[open=false]:invisible data-[open=false]:translate-x-full motion-safe:starting:translate-x-full"
+          className="absolute inset-y-0 right-0 z-[var(--vds-z-surface-panel)] flex min-h-0 max-w-full flex-col overflow-hidden border-l border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)] shadow-[var(--vds-shadow-3-left)] transition-[translate,visibility] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none data-[open=false]:invisible data-[open=false]:translate-x-full motion-safe:starting:translate-x-full"
           data-open={detailOpen}
           inert={!detailOpen}
           style={{
             width: SEARCH_RESULTS_ASIDE_WIDTH,
           }}
         >
-          <header className="sticky top-0 z-[var(--vds-z-elevated)] shrink-0 border-b border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] px-[var(--vds-space-4)] pb-[var(--vds-space-3)] pt-[var(--vds-space-4)]">
+          <header className="sticky top-0 z-[var(--vds-z-elevated)] shrink-0 border-b border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)] px-[var(--vds-space-4)] pb-[var(--vds-space-3)] pt-[var(--vds-space-4)]">
             <div className="flex min-w-0 items-start justify-between gap-[var(--vds-space-2)]">
               <EllipsisText
-                className="text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]"
+                className="text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]"
                 wrapperClassName="min-w-0 flex-1"
                 tooltipPortalled
                 tooltipSide="bottom"
@@ -874,7 +877,7 @@ function SearchContents({
           <div className="min-h-0 flex-1 cursor-text select-text overflow-auto p-[var(--vds-space-4)]">
             <div className="space-y-[var(--vds-space-4)]">
               <section>
-                <h3 className="mb-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-semibold)] text-[var(--vds-text-primary)]">
+                <h3 className="mb-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
                   {t('search.information')}
                 </h3>
                 <div className="space-y-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)]">
@@ -925,7 +928,7 @@ function SearchContents({
               </section>
               {focused.reason ? (
                 <section>
-                  <h3 className="mb-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-semibold)] text-[var(--vds-text-primary)]">
+                  <h3 className="mb-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
                     {t('search.reason')}
                   </h3>
                   <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-literature-search-result-line-height)] text-[var(--vds-text-primary)]">
@@ -935,7 +938,7 @@ function SearchContents({
               ) : null}
               {focused.decision_reason ? (
                 <section>
-                  <h3 className="mb-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-semibold)] text-[var(--vds-text-primary)]">
+                  <h3 className="mb-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
                     {t('searchResult.decision')}
                   </h3>
                   <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-literature-search-result-line-height)] text-[var(--vds-text-primary)]">
@@ -948,7 +951,7 @@ function SearchContents({
               ) : null}
               {columns.detailAbstract ? (
                 <section className="shrink-0">
-                  <h3 className="mb-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-semibold)] text-[var(--vds-text-primary)]">
+                  <h3 className="mb-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
                     {t('search.abstract')}
                   </h3>
                   <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-literature-search-result-line-height)] text-[var(--vds-text-primary)]">
@@ -958,7 +961,7 @@ function SearchContents({
               ) : null}
             </div>
           </div>
-          <footer className="grid shrink-0 gap-[var(--vds-space-2)] border-t border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] p-[var(--vds-space-4)] empty:hidden">
+          <footer className="grid shrink-0 gap-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)] p-[var(--vds-space-4)] empty:hidden">
             {isSaved(focused) ? (
               <div className="flex flex-wrap items-center justify-end gap-[var(--vds-space-2)]">
                 {actions.saveBibtex ? (

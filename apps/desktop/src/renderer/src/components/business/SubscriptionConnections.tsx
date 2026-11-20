@@ -280,7 +280,7 @@ function Connection({
   }
   // 启停由设置-模型页左栏厂商行的 Switch 承担, 卡内不再放第二份入口。
   return (
-    <div className="grid gap-3 rounded-lg border border-[var(--vds-border-default)] p-4">
+    <div className="grid gap-3 rounded-lg border border-[var(--vds-divider-default)] p-4">
       <div className="text-sm text-[var(--vds-text-primary)]">
         {t('connectionStatus', {
           name: profile.preview_name || 'ChatGPT',

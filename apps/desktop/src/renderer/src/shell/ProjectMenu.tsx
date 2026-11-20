@@ -93,7 +93,7 @@ export function ProjectMenu({
           />
         )}
       </Button>
-      <div className="mx-[var(--vds-space-2)] my-[var(--vds-space-2)] h-px shrink-0 bg-[var(--vds-divider-default)]" />
+      <div className="mx-[var(--vds-space-2)] my-[var(--vds-space-2)] h-px shrink-0 bg-[var(--vds-divider-menu)]" />
       <div className="flex min-h-0 flex-col gap-[var(--vds-space-1)] overflow-y-auto">
         {ordered.map((project) => {
           const active = project.id === activeProjectId
@@ -159,7 +159,7 @@ export function ProjectMenu({
       </div>
       {createEntry && (
         <>
-          <div className="mx-2 my-2 h-px shrink-0 bg-[var(--vds-divider-default)]" />
+          <div className="mx-2 my-2 h-px shrink-0 bg-[var(--vds-divider-menu)]" />
           <Button
             className={cx(PROJECT_MENU_ITEM_CLASS_NAME, 'justify-start')}
             data-testid="project-menu-create"
