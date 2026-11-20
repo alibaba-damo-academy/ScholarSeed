@@ -715,11 +715,17 @@ export function Discovery(): React.JSX.Element {
                           />
                           <PaperThumbnail paper={item.metadata} compact />
                           <div
-                            aria-hidden="true"
-                            data-testid="discovery-card-hover-mask"
-                            className="pointer-events-none absolute inset-0 z-[var(--vds-z-local-raised)] bg-[var(--vds-bg-white-hover-transparent)] opacity-0 group-hover/discovery-card:opacity-[var(--vds-opacity-full)]"
-                          />
-                          <div className="pointer-events-none flex min-w-0 flex-1 flex-col gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] font-[var(--vds-fw-regular)]">
+                            data-testid="discovery-card-actions"
+                            className="pointer-events-none absolute right-[var(--vds-space-4)] top-[var(--vds-space-3)] z-[var(--vds-z-local-control)] flex gap-[var(--vds-space-1)] opacity-0 group-hover/discovery-card:pointer-events-auto group-hover/discovery-card:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/discovery-card:pointer-events-auto group-has-[:focus-visible]/discovery-card:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)]"
+                          >
+                            {admissionMetadata(item.metadata, true)}
+                          </div>
+                          <div className="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] font-[var(--vds-fw-regular)]">
+                            <div
+                              aria-hidden="true"
+                              data-testid="discovery-card-hover-mask"
+                              className="pointer-events-none absolute inset-0 z-[var(--vds-z-local-raised)] bg-[var(--vds-bg-white-hover-transparent)] opacity-0 group-hover/discovery-card:opacity-[var(--vds-opacity-full)]"
+                            />
                             {mode === 'personal' && (
                               <p className={`m-0 ${META} !text-[var(--vds-brand-text-primary)]`}>
                                 {

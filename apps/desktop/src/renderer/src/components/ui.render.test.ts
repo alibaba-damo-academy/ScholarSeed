@@ -101,6 +101,14 @@ test('ScrollArea horizontal controls follow overflow and scroll in both directio
       })
     const defaultFade = await gradientStart(next)
     expect(defaultFade).not.toBe('')
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = 'dark'
+    })
+    expect(await gradientStart(next)).not.toBe(defaultFade)
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = 'light'
+    })
+    expect(await gradientStart(next)).toBe(defaultFade)
     await page.mouse.move(0, 0)
     await expect(next.locator('..')).toBeVisible()
     await expect(next).toHaveCSS('opacity', '0')
@@ -147,6 +155,13 @@ test('ScrollArea overlay keeps both axes outside layout and synchronizes keyboar
     await expect(root.getByRole('scrollbar')).toHaveCount(2)
     await expect(root).toHaveAttribute('data-fade-top', 'false')
     await expect(root).toHaveAttribute('data-fade-bottom', 'true')
+    const down = root.getByRole('button', { name: 'Overlay down' })
+    await expect(down).toHaveCSS('width', '24px')
+    await expect(down).toHaveCSS('height', '24px')
+    await down.click()
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+    await root.getByRole('button', { name: 'Overlay up' }).click()
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(0)
     assert.deepEqual(
       await viewport.evaluate((element) => [element.clientWidth, element.clientHeight]),
       [160, 80]
@@ -2199,6 +2214,33 @@ test('checkbox renders option content and keeps selection interactive', async ()
   })
 })
 
+test('small checkbox preserves mixed, disabled, and keyboard selection with a 12px box', async () => {
+  await withFixture(async (page) => {
+    const small = page.getByTestId('render-checkbox-small')
+    const medium = page.getByTestId('render-checkbox')
+    await expect(small.locator('.vds-checkbox__box')).toHaveCSS('width', '12px')
+    await expect(small.locator('.vds-checkbox__box')).toHaveCSS('height', '12px')
+    await expect(medium.locator('.vds-checkbox__box')).toHaveCSS('width', '16px')
+    await small.focus()
+    await small.press('Space')
+    await expect(small).toHaveAttribute('aria-checked', 'true')
+    const marks = await small.evaluate((element) => {
+      const box = element.querySelector('.vds-checkbox__box')!.getBoundingClientRect()
+      const mark = element.querySelector('.vds-checkbox__mark')!.getBoundingClientRect()
+      return { box: box.toJSON(), mark: mark.toJSON() }
+    })
+    assert.ok(marks.mark.width < marks.box.width)
+    assert.ok(marks.mark.height < marks.box.height)
+    await small.press('Enter')
+    await expect(small).toHaveAttribute('aria-checked', 'false')
+    await expect(page.getByTestId('render-checkbox-small-mixed')).toHaveAttribute(
+      'aria-checked',
+      'mixed'
+    )
+    await expect(page.getByTestId('render-checkbox-small-disabled')).toBeDisabled()
+  })
+})
+
 test('multiline question options align radio and checkbox with first text line', async () => {
   await withFixture(async (page) => {
     const options = page.getByTestId('render-question-options')
@@ -2362,7 +2404,7 @@ test('NavigationTabs keeps content tabs stable while search tabs resize', async 
   })
 })
 
-test('NavigationTabs preserves allocated widths while active labels use four pixels tighter padding', async () => {
+test('NavigationTabs reserves close-button width only for active tabs and keeps hover widths stable', async () => {
   await withFixture(async (page) => {
     for (const fixture of ['render-navigation-tabs', 'render-navigation-tabs-scroll']) {
       const navigation = page.getByTestId(fixture)
@@ -2375,8 +2417,12 @@ test('NavigationTabs preserves allocated widths while active labels use four pix
           })
         )
       await navigation.scrollIntoViewIfNeeded()
+      await page.mouse.move(0, 0)
       const before = await geometry()
-      await navigation.getByRole('tab').nth(1).click()
+      const tab = navigation.getByRole('tab').nth(2)
+      await expect(tab).toHaveAttribute('aria-selected', 'false')
+      await expect(tab.locator('[data-slot="ellipsis-text"]')).toHaveCSS('padding-right', '0px')
+      await tab.hover()
       const after = await geometry()
       after.forEach((position, index) => {
         assert.ok(
@@ -4742,24 +4788,26 @@ test('NavigationTabs sizes default tabs to their labels and progressively compre
     const initial = await widths()
     const alpha = tabs.getByRole('tab', { name: 'Alpha.md' })
     const beta = tabs.getByRole('tab', { name: 'Beta.md' })
-    await expect(alpha.getByRole('button')).toBeVisible()
+    await expect(alpha.getByRole('button')).toHaveCount(0)
+    await expect(beta.getByRole('button')).toHaveCount(0)
+    await beta.hover()
     await expect(beta.getByRole('button')).toBeVisible()
+    await alpha.hover()
+    await expect(alpha.getByRole('button')).toBeVisible()
+    await expect(beta.getByRole('button')).toHaveCount(0)
     assert.ok((await alpha.boundingBox())!.width < 200)
     assert.ok((await alpha.boundingBox())!.width > 60)
     assert.ok(
       (await tabs.getByRole('tab', { name: 'Gamma.md' }).boundingBox())!.width >
         (await alpha.boundingBox())!.width
     )
-    const textRight = await alpha.locator('[data-slot="ellipsis-text"]').evaluate((element) => {
-      const range = element.ownerDocument.createRange()
-      range.selectNodeContents(element)
-      return range.getBoundingClientRect().right
-    })
-    assert.ok(textRight < (await alpha.getByRole('button').boundingBox())!.x)
+    await expect(alpha.locator('[data-slot="ellipsis-text"]')).toHaveCSS('padding-right', '0px')
     await expect(tabs.locator('..').getByTestId('navigation-tabs-overflow')).toHaveCount(0)
     await alpha.click()
     await expect(alpha.getByRole('button')).toBeVisible()
-    assert.deepEqual(await widths(), initial)
+    const activated = await widths()
+    assert.ok(activated[1] > initial[1])
+    assert.equal(activated[2], initial[2])
     const label = await alpha.locator('[data-slot="ellipsis-text"]').boundingBox()
     const close = await alpha.getByRole('button').boundingBox()
     assert.ok(label!.x + label!.width > close!.x)
@@ -4778,7 +4826,7 @@ test('NavigationTabs sizes default tabs to their labels and progressively compre
     await expect(beta.getByRole('button')).toHaveCount(0)
     await expect(tabs.locator('..').getByTestId('navigation-tabs-overflow')).toHaveCount(0)
     await beta.hover()
-    await expect(beta.getByRole('button')).toHaveCount(0)
+    await expect(beta.getByRole('button')).toBeVisible()
     await beta.click()
     await expect(alpha.getByRole('button')).toHaveCount(0)
     await expect(beta.getByRole('button')).toBeVisible()

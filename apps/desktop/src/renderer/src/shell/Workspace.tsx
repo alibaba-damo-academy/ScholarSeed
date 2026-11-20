@@ -609,10 +609,24 @@ export function Workspace({
   const conversationTitlePrefix = featureRegistry.panels
     .filter((panel) => panel.slot === 'conversation-title-prefix')
     .map((panel) => <React.Fragment key={panel.key}>{panel.render()}</React.Fragment>)
-  const renderConversationTitle = (children: React.ReactNode): React.ReactNode =>
-    featureRegistry.panels
-      .filter((panel) => panel.slot === 'conversation-title')
-      .reduce((content, panel) => panel.render({ children: content }), children)
+  const renderConversationTitle = (
+    children: React.ReactNode,
+    actions?: React.ReactNode
+  ): React.ReactNode => {
+    const panels = featureRegistry.panels.filter((panel) => panel.slot === 'conversation-title')
+    return panels.length ? (
+      panels.reduce(
+        (content, panel, index) =>
+          panel.render({ children: content, actions: index === 0 ? actions : undefined }),
+        children
+      )
+    ) : (
+      <>
+        {children}
+        {actions}
+      </>
+    )
+  }
   const conversationOverview = featureRegistry.panels
     .filter((panel) => panel.slot === 'conversation-overview')
     .map((panel) => <React.Fragment key={panel.key}>{panel.render()}</React.Fragment>)

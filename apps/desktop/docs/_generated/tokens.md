@@ -1397,6 +1397,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-retrieval-site-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-schedule-composer-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-schedule-composer-padding-block` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-schedule-create-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-schedule-editor-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-schedule-filter-trigger-width` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -1441,8 +1442,10 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 :root[data-theme='light']` | single |
 | `--vds-settings-files-card-radius` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--vds-settings-model-columns` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-settings-model-panel-radius` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--vds-settings-model-table-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-settings-prompt-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-settings-prompt-radius` | `src/renderer/src/design/theme.css` · `:root,

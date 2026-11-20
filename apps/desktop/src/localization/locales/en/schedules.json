@@ -91,6 +91,7 @@
   "selectBatch": "Select run: {{name}}",
   "selectAllBatches": "Select all eligible runs",
   "selectedBatches": "{{count}} selected",
+  "cancelSelection": "Clear selection",
   "archiveSelected": "Archive {{count}} selected execution records",
   "archiveBatchesDescription": "Running batches are stopped immediately first; a failed stop prevents archiving. Archived runs move to the project's Archived section, where they can be viewed and restored. The schedule and future automatic runs are not affected.",
   "archivePartialFailure": "Some runs could not be archived and remain selected for retry. Successful runs will not be processed again.",
