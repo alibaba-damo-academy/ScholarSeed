@@ -47,6 +47,7 @@ import {
 } from './classes'
 import { cx } from './utils'
 import { useFocusScope, visibleContent } from './focus'
+import { ScrollArea } from './ScrollArea'
 import type { LocalizationMetadata } from './metadata'
 import type { LabelVariant } from './Label'
 
@@ -311,7 +312,7 @@ SelectValue.displayName = 'SelectValue'
 
 export type SelectTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   hideIndicator?: boolean
-  variant?: 'outline' | 'ghost'
+  variant?: 'outline' | 'ghost' | 'toolbar'
 }
 
 export const SelectTrigger = forwardRef<HTMLButtonElement, SelectTriggerProps>(
@@ -394,6 +395,7 @@ export interface SelectContentProps extends HTMLAttributes<HTMLDivElement> {
   sizing?: 'trigger' | 'content'
   minWidth?: number
   maxWidth?: number
+  overlayScroll?: boolean
 }
 
 export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
@@ -404,6 +406,8 @@ export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
       className,
       minWidth = SELECT_CONTENT_MIN_WIDTH,
       maxWidth = Infinity,
+      overlayScroll = false,
+      children,
       style,
       onKeyDown,
       ...props
@@ -478,7 +482,11 @@ export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
     return (
       <Portal>
         <div
-          className={cx(selectContentClassName, className)}
+          className={cx(
+            selectContentClassName,
+            overlayScroll && '!overflow-hidden !p-0',
+            className
+          )}
           ref={contentRef}
           role="listbox"
           id={context.contentId}
@@ -517,7 +525,20 @@ export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
                     : (index - 1 + items.length) % items.length
             items[next].focus()
           }}
-        />
+        >
+          {overlayScroll ? (
+            <ScrollArea
+              overlay
+              overlayScrollOnly
+              className="max-h-[inherit] [&:not(:hover)>[role=scrollbar]:not(:focus-within)]:invisible"
+              viewportProps={{ 'aria-label': props['aria-label'], tabIndex: -1 }}
+            >
+              <div className="grid gap-[var(--vds-space-1)] p-[var(--vds-space-1)]">{children}</div>
+            </ScrollArea>
+          ) : (
+            children
+          )}
+        </div>
       </Portal>
     )
   }
@@ -537,11 +558,12 @@ SelectLabel.displayName = 'SelectLabel'
 
 export interface SelectItemProps extends HTMLAttributes<HTMLDivElement> {
   disabled?: boolean
+  indicator?: ReactNode
   value: string
 }
 
 export const SelectItem = forwardRef<HTMLDivElement, SelectItemProps>(
-  ({ children, className, disabled = false, onClick, value, ...props }, ref) => {
+  ({ children, className, disabled = false, indicator, onClick, value, ...props }, ref) => {
     const context = useContext(SelectContext)
     const selected = context?.value === value
 
@@ -570,13 +592,18 @@ export const SelectItem = forwardRef<HTMLDivElement, SelectItemProps>(
         {...props}
       >
         <span className={selectItemLabelClassName}>{children}</span>
-        {selected ? (
-          <IconFont
-            aria-hidden="true"
-            className={selectItemIndicatorClassName}
-            type="line-operation-select"
-          />
-        ) : null}
+        {selected &&
+          (indicator === undefined ? (
+            <IconFont
+              aria-hidden="true"
+              className={selectItemIndicatorClassName}
+              type="line-operation-select"
+            />
+          ) : (
+            <span aria-hidden="true" className={selectItemIndicatorClassName}>
+              {indicator}
+            </span>
+          ))}
       </div>
     )
   }

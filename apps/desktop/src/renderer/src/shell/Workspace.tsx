@@ -61,6 +61,7 @@ import { findSessionNode } from '../tree'
 import { changeProjectLayout, projectConversationMode } from '../../../layout'
 import { TabBar } from './TabBar'
 import { Motion } from './Motion'
+import { HomeHeader } from './Header'
 import { FloatingOverlay, FloatingPortal, useFloatingPortal } from './Floating'
 import { Divider as NativeDivider } from './Divider'
 import { RESIZE_PORTAL_CAPACITY } from '../../../portal'
@@ -94,7 +95,7 @@ export function Workspace({
   onNavigationWidthChange,
 }: WorkspaceProps): React.JSX.Element {
   const { state, set, act } = useApp()
-  const { t } = useTranslation('layout')
+  const { t, i18n } = useTranslation('layout')
   const { t: shellText } = useTranslation('shell')
   const [tabOverflowTarget, setTabOverflowTarget] = useState<HTMLSpanElement | null>(null)
   const [findActionTarget, setFindActionTarget] = useState<HTMLSpanElement | null>(null)
@@ -602,6 +603,9 @@ export function Workspace({
   const conversationHeader = featureRegistry.panels
     .filter((panel) => panel.slot === 'conversation-header')
     .map((panel) => <React.Fragment key={panel.key}>{panel.render()}</React.Fragment>)
+  const conversationActions = featureRegistry.panels
+    .filter((panel) => panel.slot === 'conversation-actions')
+    .map((panel) => <React.Fragment key={panel.key}>{panel.render()}</React.Fragment>)
   const conversationTitlePrefix = featureRegistry.panels
     .filter((panel) => panel.slot === 'conversation-title-prefix')
     .map((panel) => <React.Fragment key={panel.key}>{panel.render()}</React.Fragment>)
@@ -693,6 +697,7 @@ export function Workspace({
   )
   const workspaceControls = (openFind?: () => void) => (
     <span className="contents">
+      {conversationActions}
       {!floating && state.activeSession && (
         <TaskOverview icon={conversationOverviewIcon} openForSessionId={overviewSessionId}>
           {conversationOverview}
@@ -898,7 +903,17 @@ export function Workspace({
         }
         rightPanel={
           projectPage ? (
-            projectPage.render()
+            <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col" data-testid="project-page">
+              <HomeHeader
+                title={projectPage.title(i18n)}
+                avoidWindowControls={
+                  !state.modulePanelOpen && window.scholarseed?.platform === 'darwin'
+                }
+                withActivityRail={false}
+                leading={sidebarToggle}
+              />
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">{projectPage.render()}</div>
+            </div>
           ) : (
             <div
               className="relative flex h-full min-h-0 min-w-0 flex-1"
@@ -947,7 +962,7 @@ export function Workspace({
                         floating &&
                           compact &&
                           floatingActive &&
-                          "!rounded-t-none [&_.vds-ai-head]:!h-auto [&_.vds-ai-head]:!gap-[var(--vds-space-2)] [&_.vds-ai-head]:!px-[var(--vds-space-3)] [&_.vds-ai-head]:!pt-[var(--vds-space-3)] [&_.vds-ai-head]:!pb-[var(--vds-space-2)] [&_.vds-ai-head]:border-[length:var(--vds-border-width-1)] [&_.vds-ai-head]:border-solid [&_.vds-ai-head]:border-[var(--vds-border-default)] [&_.vds-ai-head]:border-b-0 [&_.vds-ai-head]:after:absolute [&_.vds-ai-head]:after:inset-x-[var(--vds-space-3)] [&_.vds-ai-head]:after:bottom-0 [&_.vds-ai-head]:after:h-[var(--vds-border-width-1)] [&_.vds-ai-head]:after:bg-[var(--vds-divider-default)] [&_.vds-ai-head]:after:content-[''] [&_.vds-ai-session]:!text-[length:var(--vds-font-body-lv2)] [&_.vds-ai-session]:!leading-[var(--vds-lh-body-lv2)] [&_.vds-ai-session]:!tracking-[var(--vds-letter-spacing-normal)] [&_.vds-ai-session_span]:!text-[var(--vds-text-secondary)] [&_[data-testid=composer-drop-zone]]:!rounded-t-none [&_[data-testid=composer-drop-zone]]:!rounded-b-[var(--vds-radius-6)] [&_[data-testid=composer-drop-zone]]:!border-[length:var(--vds-border-width-1)] [&_[data-testid=composer-drop-zone]]:!border-t-transparent [&_[data-testid=composer-drop-zone]]:!border-[var(--vds-border-default)]",
+                          "!rounded-t-none [&_.vds-ai-head]:!h-auto [&_.vds-ai-head]:!gap-[var(--vds-space-2)] [&_.vds-ai-head]:!px-[var(--vds-space-3)] [&_.vds-ai-head]:!pt-[var(--vds-space-3)] [&_.vds-ai-head]:!pb-[var(--vds-space-2)] [&_.vds-ai-head]:border-[length:var(--vds-border-width-1)] [&_.vds-ai-head]:border-solid [&_.vds-ai-head]:border-[var(--vds-divider-default)] [&_.vds-ai-head]:border-b-0 [&_.vds-ai-head]:after:absolute [&_.vds-ai-head]:after:inset-x-[var(--vds-space-3)] [&_.vds-ai-head]:after:bottom-0 [&_.vds-ai-head]:after:h-[var(--vds-border-width-1)] [&_.vds-ai-head]:after:bg-[var(--vds-divider-default)] [&_.vds-ai-head]:after:content-[''] [&_.vds-ai-session]:!text-[length:var(--vds-font-body-lv2)] [&_.vds-ai-session]:!leading-[var(--vds-lh-body-lv2)] [&_.vds-ai-session]:!tracking-[var(--vds-letter-spacing-normal)] [&_.vds-ai-session_span]:!text-[var(--vds-text-secondary)] [&_[data-testid=composer-drop-zone]]:!rounded-t-none [&_[data-testid=composer-drop-zone]]:!rounded-b-[var(--vds-radius-6)] [&_[data-testid=composer-drop-zone]]:!border-[length:var(--vds-border-width-1)] [&_[data-testid=composer-drop-zone]]:!border-t-transparent [&_[data-testid=composer-drop-zone]]:!border-[var(--vds-divider-default)]",
                         floating &&
                           !compact &&
                           "!overflow-visible !bg-transparent !shadow-none [&_.vds-ai-head]:!relative [&_.vds-ai-head]:!h-auto [&_.vds-ai-head]:!shrink-0 [&_.vds-ai-head]:!bg-transparent [&_.vds-ai-head]:!px-[var(--vds-space-3)] [&_.vds-ai-head]:!pt-[var(--vds-space-3)] [&_.vds-ai-head]:!pb-[var(--vds-space-2)] [&_.vds-ai-head]:!gap-[var(--vds-space-2)] [&_.vds-ai-head]:border-b-0 [&_.vds-ai-head]:after:absolute [&_.vds-ai-head]:after:inset-x-[var(--vds-space-3)] [&_.vds-ai-head]:after:bottom-0 [&_.vds-ai-head]:after:h-[var(--vds-border-width-1)] [&_.vds-ai-head]:after:bg-[var(--vds-divider-default)] [&_.vds-ai-head]:after:content-[''] [&_[data-testid=composer-drop-zone]]:!border-0 [&_[data-testid=composer-drop-zone]]:!rounded-none [&_[data-testid=composer-drop-zone]]:!shadow-none"
@@ -1076,7 +1091,7 @@ export function Workspace({
                 }
                 rightPanel={
                   <section
-                    className="vds-workbench-pane flex h-full min-h-0 min-w-0 flex-col"
+                    className="vds-workbench-pane flex h-full min-h-0 min-w-0 flex-col [[data-theme=dark]_&]:bg-[var(--vds-bg-page)]"
                     aria-label={t('workspace')}
                     data-testid="workspace-content"
                     data-workbench-motion="workspace"
@@ -1187,7 +1202,7 @@ export function Workspace({
                           src={aiAssistantIcon}
                           alt=""
                           draggable={false}
-                          className="size-[var(--vds-icon-10)]"
+                          className="size-[var(--vds-icon-10)] [filter:var(--vds-ai-assistant-icon-filter)]"
                         />
                       }
                       className="!size-[var(--vds-floating-conversation-entry-size)] !min-w-0 touch-none !rounded-[var(--vds-radius-6)] ![border:var(--vds-border-width-1)_solid_var(--vds-border-default)] ![background:var(--vds-bg-white-default)] !shadow-[var(--vds-shadow-aidialog-2)] [--vds-icon-button-glyph:var(--vds-icon-10)]"

@@ -1,13 +1,15 @@
 ---
 name: scholarseed-product-operations
-version: "2026.11.17+3"
+version: "2026.11.19+3"
 description: >-
   Use ScholarSeed product operations, conversation components, local code execution
   and project edits. Covers resources/PDFs, retrieval, history, delivery/imports,
-  plans, schedules, MCP, webpages and permission recovery. Load for choosing displayed rows,
-  even if no card was requested. Skip for self-contained text answers and feature discussion.
+  memory recall and explicit requests to remember, plans, schedules, MCP, webpages
+  and permission recovery. Load for workbench how-to questions and requests to
+  operate the workbench, or for choosing displayed rows even if no card was requested.
+  Skip for self-contained text answers unrelated to product usage.
 metadata:
-  version: "2026.11.17+3"
+  version: "2026.11.19+3"
 ---
 
 # ScholarSeed Product Operations
@@ -27,6 +29,7 @@ Do not load Bridge merely to run local code or use the native plan tool.
 | Read/manage project resources | [Resources](references/scholarseed-bridge/guides/resources.md) |
 | Interpret PDFs or retrieve evidence | [Evidence](references/scholarseed-bridge/guides/retrieval.md) |
 | Read earlier/attached conversations | [History](references/scholarseed-bridge/guides/history.md) |
+| Retrieve relevant memories or explicitly remember a preference | [Memory](references/scholarseed-bridge/guides/memory.md) |
 | Transfer/process/publish files or directories | [Artifacts](references/scholarseed-bridge/guides/artifacts.md) |
 | Explicitly import into a library | [Imports](references/scholarseed-bridge/guides/imports.md) |
 | Manage a product plan | [Plans](references/scholarseed-bridge/guides/plans.md) |
@@ -35,6 +38,7 @@ Do not load Bridge merely to run local code or use the native plan tool.
 | Open a webpage, including external-browser requests | [Browser](references/scholarseed-bridge/guides/browser.md) |
 | Provide a clickable source/result/file entry | [Links](references/scholarseed-frontend/README.md) |
 | Use native artifact previews or the workbench | [Workbench](references/scholarseed-chat-ui/guides/workbench.md) |
+| Explain how to use literature and desktop settings, or perform an explicit workbench action | [Workbench operations](references/workbench-operations.md) |
 | Show ordinary charts or tables | [Display](references/scholarseed-chat-ui/guides/conversation.md) |
 | Let the user pick rows and continue | [Selection](references/scholarseed-chat-ui/guides/selection.md) |
 | Create/edit a task Canvas | [Canvas](references/scholarseed-chat-ui/guides/canvas.md) |
@@ -50,3 +54,11 @@ is a PDF. Evidence tasks route to `pdf-evidence`, `web-search` or `project-liter
 research reasoning remains with `academic-research-guidance`.
 Use text when clearer. Input, progress, clarification, authorization and recovery
 remain native product flows. This skill grants no access or write permission.
+
+
+For remembered file attention or annotations, use `perception.search` in the current
+project, then `perception.detail` or `perception.evidence` when the injected file
+memories are insufficient. These file memories complement the existing conversation
+`memory.*` tools. Read the generated reference for each operation. A paper comment
+is evidence of local attention, not a universal user belief; archived fragments
+are historical and must not be presented as current file contents.

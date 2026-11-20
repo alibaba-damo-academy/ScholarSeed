@@ -1272,15 +1272,6 @@
   color: #fff;
 }
 
-.vds-select {
-  padding: 4px 8px;
-  border: 1px solid var(--wb-line);
-  border-radius: 8px;
-  background: var(--wb-white);
-  font-size: 11.5px;
-  color: var(--wb-ink);
-}
-
 .vds-field-label {
   display: block;
   margin-bottom: 5px;

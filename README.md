@@ -182,6 +182,18 @@ Switch models per conversation. Keys stay on your machine.
 
 ---
 
+### Research memory
+
+The model accesses memory through `scholarseed_bridge` with capability `memory` and operations `search`, `read`, `source`, and `remember`. Their contracts are discoverable through the shared Bridge registry. `remember` schedules synchronization after the current turn; its acknowledgement does not confirm that memory has been saved.
+
+Memory uses the existing model connections in Settings, including the official model service when signed in. Global and project memory are enabled by default. A completed conversation synchronizes its new messages every five turns; an explicit request to remember something schedules synchronization after that turn. Conversations without a project maintain only personal background; the other four dimensions require a project. Existing entries retain their original scope and are not automatically migrated. Pause-based synchronization is deferred.
+
+Settings → Memory controls reading and updating for each scope. Global memory covers only personal background; project memory covers collaboration style, output requirements, research focus, and research plans and progress. Browse the real Markdown files, preview their contents, or clear one scope with confirmation. The conversation overview shows only files updated by that conversation.
+
+Desktop global memory is published to `<SCHOLARSEED_HOME>/memory/` (default `~/.scholarseed/memory/`): `MEMORY.md` and `background.md`. Project memory is published to `<project root>/memory/`, alongside `sessions/`: `MEMORY.md`, `collaboration.md`, `expression.md`, `research-focus.md`, and `research-progress.md`. Dimension files appear when corresponding entries exist and the library is displayed. The directories are created on demand. Library clearing removes the generated memory files and leaves unrelated files intact.
+
+The existing `service/personalization.sqlite3` database is unchanged. Historical overview snapshots remain in its adjacent `personalization.overviews/` cache so reading an older session revision cannot overwrite current memory. Shared server deployments retain owner-scoped private projections. Existing cache files are not automatically migrated or deleted. **TODO:** define and implement reconciliation of local file edits and deletions; these generated projections are not yet an editable source of truth, and automatic regeneration does not preserve external edits.
+
 ## Integrations
 
 **Literature**
@@ -435,7 +447,7 @@ ScholarSeed stands on a lot of other people's work. Thank you to:
 | Agent runtime | [OpenAI Codex](https://github.com/openai/codex) App Server 0.165.0 · [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) |
 | Literature | [Zotero](https://www.zotero.org) · [zotero-mcp](https://github.com/54yyyu/zotero-mcp) · [OpenAlex](https://openalex.org) · [arXiv](https://arxiv.org) · [Brave Search](https://brave.com/search/api/) |
 | PDF & documents | [PDFium](https://pdfium.googlesource.com/pdfium/) via [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) · [pypdf](https://github.com/py-pdf/pypdf) · [pdfplumber](https://github.com/jsvine/pdfplumber) · [python-docx](https://github.com/python-openxml/python-docx) · [python-pptx](https://github.com/scanny/python-pptx) · [openpyxl](https://foss.heptapod.net/openpyxl/openpyxl) |
-| Office preview | [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) · [ExcelJS](https://github.com/exceljs/exceljs) · [pptx-renderer](https://github.com/aiden0z/pptx-renderer) · [emf-converter](https://github.com/ChristopherVR/emf-converter) · [ZetaOffice](apps/desktop/src/renderer/public/office/THIRD_PARTY_NOTICES.md) (wasm) with [Fontconfig](https://www.freedesktop.org/wiki/Software/fontconfig/) and [FreeType](https://freetype.org) |
+| Office preview | [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) · [ExcelJS](https://github.com/exceljs/exceljs) · [pptx-renderer](https://github.com/aiden0z/pptx-renderer) · [emf-converter](https://github.com/ChristopherVR/emf-converter) |
 | Writing | [TeX Live](https://tug.org/texlive/) 2026 · [Milkdown](https://milkdown.dev) · [CodeMirror](https://codemirror.net) |
 | Desktop | [Electron](https://www.electronjs.org) 44 · [React](https://react.dev) · [Vite](https://vite.dev) / [electron-vite](https://electron-vite.org) · [electron-builder](https://www.electron.build) · [Velopack](https://velopack.io) (Windows updates) · [Tailwind CSS](https://tailwindcss.com) · [i18next](https://www.i18next.com) · [Playwright](https://playwright.dev) |
 | Backend | [FastAPI](https://fastapi.tiangolo.com) · [python-build-standalone](https://github.com/astral-sh/python-build-standalone) CPython 3.14 · [uv](https://github.com/astral-sh/uv) · [DuckDB](https://duckdb.org) · [httpx](https://www.python-httpx.org) · [Pydantic](https://pydantic.dev) · [truststore](https://github.com/sethmlarson/truststore) |
@@ -450,5 +462,4 @@ ScholarSeed's original source code is licensed under the [Apache License 2.0](LI
 Third-party software, assets, and bundled runtimes remain under their respective licenses. Their licenses are not replaced by Apache-2.0. Available notices include:
 
 - [Desktop dependencies and corresponding source notices](apps/desktop/resources/notices/README.md)
-- [Office viewer third-party notices](apps/desktop/src/renderer/public/office/THIRD_PARTY_NOTICES.md)
 - [`paper-fulltext-dl` third-party notices](skills/community/precise-literature-search/vendor/THIRD_PARTY_NOTICES.md)

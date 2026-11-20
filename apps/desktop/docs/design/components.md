@@ -37,6 +37,7 @@ Prefer `FormField` / `FormLabel` or built-in control labels to reuse default sty
 
 For persistent in-session notices, choose `layout="stacked"`. Use `warning` for recoverable or non-blocking issues and `error` for blocking errors.
 Business logic determines whether dismissal is allowed, the recovery action, and submission state; the shared component handles presentation.
+Use `actionLayout="responsive"` to place actions below the notice text at the same container breakpoint as `ConfirmationCard`. In narrow cards, each action occupies its own row. Pass multiple actions as sibling elements or as a fragment.
 
 <a id="link-语义链接"></a>
 ## Link Semantics
@@ -143,6 +144,10 @@ Real navigation regressions must show both that dragging is disabled when archiv
 <a id="scrollarea-高度契约"></a>
 ## ScrollArea Height Contract
 
+`verticalControls={{ previous, next }}` adds top/bottom arrow buttons only where content
+remains in that direction. Buttons scroll one viewport height and respect reduced motion;
+labels are supplied by the consumer. Task overview uses these controls for overflowing content.
+
 **current**: The optional `overlay` mode hides the native scrollbar and draws an absolutely positioned scrollbar at the viewport edge without taking content width. It retains native wheel and trackpad scrolling and supports dragging, track clicks, arrow keys, PageUp/PageDown, and Home/End.
 ResizeObserver synchronizes size and content changes; the default mode retains the native scrollbar. Callers provide an accessible name for the viewport.
 The overlay viewport's content wrapper uses a grid with minimum full height: direct children can stretch to fill a short-content viewport, while long lists grow naturally. Avoid relying only on nested `min-height: 100%` to propagate height, which can make loading or empty states jump to the top.
@@ -189,6 +194,8 @@ Once an existing family is identified, read its implementation and types directl
 
 <a id="表单尺寸兼容"></a>
 ## Form Size Compatibility
+
+`SelectTrigger variant="toolbar"` reuses the outline Button background and border states for selectors placed beside toolbar buttons. The project-file category selector uses this variant beside the literature group filter. The default form variant remains unchanged; the language selector in ComponentsPage demonstrates the toolbar variant.
 
 **current**: Composed `SelectContent` is left-aligned by default; `align="end"` aligns it with the trigger's right edge. The overlay's width and horizontal position are constrained to the viewport. The Markdown view-mode selector uses right alignment without changing the mode value or keyboard selection behavior.
 

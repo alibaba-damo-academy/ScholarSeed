@@ -853,7 +853,7 @@ export function Explorer({
   const tree = (
     <aside
       id="project-explorer-tree"
-      className="flex h-full min-w-0 flex-col gap-[var(--vds-space-3)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-3)] py-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-control-label-line-height)] text-[var(--vds-text-tertiary)]"
+      className="flex h-full min-w-0 flex-col gap-[var(--vds-space-3)] bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] px-[var(--vds-space-3)] py-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-control-label-line-height)] text-[var(--vds-text-tertiary)]"
       data-testid="explorer-tree"
     >
       <header className="flex h-[var(--vds-space-7)] shrink-0 items-center gap-[var(--vds-space-1)] pl-[var(--vds-space-1)]">
@@ -1065,7 +1065,7 @@ export function Explorer({
     </aside>
   )
   const toolbar = (
-    <header className="flex shrink-0 items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)]">
+    <header className="bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] flex shrink-0 items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)]">
       <Tooltip content={collapsed ? t('explorerExpandTree') : t('explorerHideTree')} side="bottom">
         <IconButton
           variant="ghostIcon"
@@ -1148,7 +1148,7 @@ export function Explorer({
           />
           <span
             aria-hidden="true"
-            className="h-[var(--vds-space-3)] border-l border-[var(--vds-border-default)]"
+            className="h-[var(--vds-space-3)] border-l border-[var(--vds-divider-default)]"
           />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -1211,7 +1211,7 @@ export function Explorer({
   )
   const previewPane = (
     <div
-      className="flex h-full min-w-0 flex-col bg-[var(--vds-bg-gray-default)] [&_:is(.vds-markdown-header,.vds-document-toolbar,.vds-image-toolbar,.vds-pdf-tools,[data-testid=source-document-toolbar])]:min-h-[calc(var(--vds-space-7)+var(--vds-space-4)*2)] [&_:is(.vds-markdown-header,.vds-document-toolbar,.vds-image-toolbar,.vds-pdf-tools,[data-testid=source-document-toolbar])]:py-[var(--vds-space-4)] [&_:is(.vds-markdown-header,.vds-document-toolbar,.vds-image-toolbar,.vds-pdf-tools,.vds-code-actions,[data-testid=source-document-toolbar])]:bg-[var(--vds-bg-gray-default)] [&_.vds-code-actions]:py-0"
+      className="flex h-full min-w-0 flex-col bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] [&_:is(.vds-markdown-header,.vds-document-toolbar,.vds-image-toolbar,.vds-pdf-tools,[data-testid=source-document-toolbar])]:min-h-[calc(var(--vds-space-7)+var(--vds-space-4)*2)] [&_:is(.vds-markdown-header,.vds-document-toolbar,.vds-image-toolbar,.vds-pdf-tools,[data-testid=source-document-toolbar])]:py-[var(--vds-space-4)] [&_:is(.vds-markdown-header,.vds-document-toolbar,.vds-image-toolbar,.vds-pdf-tools,.vds-code-actions,[data-testid=source-document-toolbar])]:bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:[&_:is(.vds-markdown-header,.vds-document-toolbar,.vds-image-toolbar,.vds-pdf-tools,.vds-code-actions,[data-testid=source-document-toolbar])]:bg-[var(--vds-bg-page)] [&_.vds-code-actions]:py-0"
       data-testid="explorer-preview"
     >
       <div className="vds-document-view-slot relative min-h-0 flex-1 [&>.vds-document-view:not(.is-viewer-toolbar)]:grid-rows-[auto_minmax(0,1fr)]">
@@ -1237,7 +1237,7 @@ export function Explorer({
   )
   return (
     <section
-      className="relative flex h-full min-h-0 min-w-0 flex-col"
+      className="relative flex h-full min-h-0 min-w-0 flex-col [[data-theme=dark]_&]:bg-[var(--vds-bg-page)]"
       data-testid="project-explorer"
     >
       {toolbar}

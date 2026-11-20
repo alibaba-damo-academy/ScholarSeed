@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -12,10 +13,21 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from pydantic import ValidationError
 
-from service.chat.service.scheduling import ScheduledConversations, ScheduledExecution
+from service.chat.service.scheduling import (
+    ScheduledConversations,
+    ScheduledCreation,
+    ScheduledExecution,
+)
 from service.chat.service.sessions import SessionService
 from service.persistence.project import transaction
-from service.scheduling.model import RunState, Schedule, ScheduleExecution, validate_card
+from service.scheduling.model import (
+    CreateSchedule,
+    Frequency,
+    RunState,
+    Schedule,
+    ScheduleExecution,
+    validate_card,
+)
 from service.scheduling.service import Scheduler
 from service.scheduling.store import HISTORY_LIMIT, RUN_TABLE, ScheduleConflict, ScheduleStore
 
@@ -92,6 +104,103 @@ class ConversationContract(unittest.IsolatedAsyncioTestCase):
 
 
 class SchedulingContract(unittest.TestCase):
+    def test_automatic_batches_overlap_but_each_deadline_is_claimed_once(self):
+        schedule = self.schedule.model_copy(
+            update={"frequency": Frequency.INTERVAL, "interval_minutes": 1}
+        )
+        task = self.store.save("project", "overlap", "owner", "actor", schedule, None, True)
+        first = self.store.claim("project", "overlap", now=task["next_at"])
+        self.store.attach("project", first["run_id"], "first-session")
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(
+                pool.map(
+                    lambda _: self.store.claim("project", "overlap", now=task["next_at"] + 60),
+                    range(2),
+                )
+            )
+        second = next((run for run in results if run is not None), None)
+        self.assertIsNotNone(second)
+        self.assertEqual(sum(run is not None for run in results), 1)
+        self.store.attach("project", second["run_id"], "second-session")
+        self.store.finish("project", first["run_id"], RunState.INTERRUPTED)
+        records = {run["id"]: run for run in self.store.list("project", "owner")["runs"]}
+        self.assertEqual(records[second["run_id"]]["status"], RunState.RUNNING)
+        self.assertEqual(len(self.store.groups("project", "owner")), 1)
+
+    def test_existing_single_run_index_is_migrated_without_losing_history(self):
+        task = self.store.save("project", "legacy", "owner", "actor", self.schedule, None, True)
+        first = self.store.claim("project", "legacy", now=task["next_at"])
+        with transaction(self.store.database("project")) as connection:
+            connection.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS scheduled_single_run ON scheduled_runs(task_id) WHERE status = 'running'"
+            )
+            connection.execute(
+                "UPDATE scheduled_tasks SET next_at=? WHERE id=?", (task["next_at"], "legacy")
+            )
+        second = self.store.claim("project", "legacy", now=task["next_at"])
+        self.assertIsNotNone(second)
+        self.assertNotEqual(first["run_id"], second["run_id"])
+        self.assertEqual(len(self.store.list("project", "owner")["runs"]), 2)
+
+    def test_recovery_skips_offline_deadlines_even_inside_online_grace(self):
+        for delay in (30, 299, 300, 301):
+            with self.subTest(delay=delay):
+                identity = f"restart-{delay}"
+                schedule = self.schedule.model_copy(
+                    update={"frequency": Frequency.INTERVAL, "interval_minutes": 1}
+                )
+                task = self.store.save("project", identity, "owner", "actor", schedule, None, True)
+                restart = task["next_at"] + delay
+                self.store.recover("project", before=restart)
+                self.store.recover("project", before=restart)
+                runs = self.store.conversation("project", identity, "owner")["runs"]
+                self.assertEqual(len(runs), 1)
+                self.assertEqual(runs[0]["status"], RunState.MISSED)
+                self.assertEqual(runs[0]["error"], "schedule_missed_offline")
+                self.assertIsNone(runs[0]["session_id"])
+                latest = self.store.conversation("project", identity, "owner")["task"]
+                self.assertGreaterEqual(latest["next_at"], restart)
+                self.assertEqual((latest["next_at"] - task["next_at"]) % 60, 0)
+                self.assertEqual(
+                    self.store.claim("project", identity, now=latest["next_at"] + 2)["status"],
+                    RunState.RUNNING,
+                )
+
+    def test_slow_recovery_does_not_discard_deadlines_after_scheduler_started(self):
+        schedule = self.schedule.model_copy(
+            update={"frequency": Frequency.INTERVAL, "interval_minutes": 1}
+        )
+        task = self.store.save("project", "startup", "owner", "actor", schedule, None, True)
+        cutoff = task["next_at"] + 60
+        with patch("service.scheduling.service.time.time", return_value=cutoff):
+            scheduler = Scheduler(self.store, AsyncMock())
+        with patch("service.scheduling.store.time.time", return_value=cutoff + 10):
+            scheduler.recover("project")
+        latest = self.store.conversation("project", "startup", "owner")["task"]
+        self.assertEqual(latest["next_at"], cutoff)
+        self.assertEqual(
+            self.store.claim("project", "startup", now=cutoff + 10)["status"], RunState.RUNNING
+        )
+        scheduler.recover("project")
+        self.assertEqual(len(self.store.conversation("project", "startup", "owner")["runs"]), 2)
+
+    def test_recovery_preserves_startup_boundary_and_once_completion(self):
+        task = self.store.save("project", "boundary", "owner", "actor", self.schedule, None, True)
+        self.store.recover("project", before=task["next_at"])
+        self.assertEqual(
+            self.store.claim("project", "boundary", now=task["next_at"] + 2)["status"],
+            RunState.RUNNING,
+        )
+        once = self.schedule.model_copy(
+            update={"frequency": Frequency.ONCE, "once_date": "2099-01-01"}
+        )
+        task = self.store.save("project", "once-offline", "owner", "actor", once, None, True)
+        self.store.recover("project", before=task["next_at"] + 30)
+        result = self.store.conversation("project", "once-offline", "owner")
+        self.assertFalse(result["task"]["enabled"])
+        self.assertEqual(result["task"]["next_at"], 0)
+        self.assertIsNone(result["session_id"])
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
@@ -104,6 +213,53 @@ class SchedulingContract(unittest.TestCase):
             timezone="Asia/Shanghai",
             weekdays=[0],
         )
+
+    def test_conversation_creation_is_saved_once_with_server_owned_execution(self):
+        live = SimpleNamespace(
+            project_id="project",
+            user_id="actor",
+            model_id="model",
+            reasoning_effort="high",
+            catalog=SimpleNamespace(get=lambda _: SimpleNamespace(principal_id="owner")),
+        )
+        sessions = SimpleNamespace(bridge_caller=lambda _: live)
+        self.store.content.project = lambda _: SimpleNamespace(available=True, archived_at=None)
+        create = ScheduledCreation(self.store, sessions, "principal")
+        request = CreateSchedule(request_id="weather", schedule=self.schedule)
+        first = create.create("session", "project", request)
+        second = create.create("session", "project", request)
+        self.assertEqual(first, second)
+        saved = self.store.list("project", "actor")
+        self.assertEqual(len(saved["tasks"]), 1)
+        self.assertEqual(saved["runs"], [])
+        self.assertEqual(saved["tasks"][0]["execution"]["model_key"], "model")
+        self.assertEqual(saved["tasks"][0]["execution"]["reasoning_effort"], "high")
+        self.assertEqual(first.task_id, saved["tasks"][0]["id"])
+        self.assertEqual(self.store.list("project", "other")["tasks"], [])
+        machine = ScheduledCreation(self.store, sessions, "machine")
+        local = machine.create(
+            "session", "project", request.model_copy(update={"request_id": "machine"})
+        )
+        self.assertEqual(self.store.list("project", "local")["tasks"][0]["id"], local.task_id)
+        self.assertEqual(len(self.store.list("project", "actor")["tasks"]), 1)
+        self.store.content.project = lambda _: SimpleNamespace(available=False, archived_at=None)
+        with self.assertRaises(ValueError):
+            create.create("session", "project", request)
+        self.store.content.project = lambda _: SimpleNamespace(available=True, archived_at=None)
+        live.project_id = "other"
+        with self.assertRaises(ValueError):
+            create.create("session", "project", request)
+
+    def test_conversation_creation_rejects_execution_override_and_invalid_schedule(self):
+        for schedule in (
+            {**self.schedule.model_dump(), "execution": {"model_key": "forged"}},
+            {**self.schedule.model_dump(), "time": "invalid"},
+        ):
+            with self.assertRaises(ValidationError):
+                CreateSchedule(request_id="create", schedule=schedule)
+        self.assertEqual(validate_card({"task_id": "saved"}), {"task_id": "saved"})
+        with self.assertRaises(ValidationError):
+            validate_card({"task_id": "saved", "name": "invented"})
 
     def test_recurrence_and_validation(self):
         after = datetime(2026, 11, 6, tzinfo=UTC).timestamp()
@@ -479,10 +635,16 @@ class ExecutionContract(unittest.IsolatedAsyncioTestCase):
         service._sessions = {
             "session": SimpleNamespace(interrupting=False, last_interrupt_succeeded=True)
         }
-        service._access.pending_turn_settlement.return_value = None
-        service._access.pending_hil.return_value = []
-        service._access.uncertainties.return_value = []
-        service._access.queued_messages.return_value = []
+        service._access.status_records.return_value = {
+            "session": SimpleNamespace(
+                record=SimpleNamespace(status="idle", last_product_seq=0, last_turn_id=None),
+                state=SimpleNamespace(pending=None),
+                hil=[],
+                uncertainties=[],
+                queue=[],
+                acknowledged_queue_ids=[],
+            )
+        }
         service._list_row.return_value = {"last_turn_status": None, "recovery_blocked": False}
         snapshot = SessionService.status(service, ["session"], Mock(), {})["sessions"][0]
         self.assertIs(snapshot["last_interrupt_succeeded"], True)

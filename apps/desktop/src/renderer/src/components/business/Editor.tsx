@@ -6,6 +6,13 @@ import { acceptsPrediction } from '../../prediction'
 const COMPOSITION_KEY_CODE = 229
 const SCROLL_EDGE_TOLERANCE_PX = 1
 const SCROLL_INDICATOR_IDLE_MS = 500
+// Chromium needs a text node to place the caret inside an empty inline field.
+const TEMPLATE_FIELD_CARET = '\u200b'
+
+function templateText(span: HTMLElement): string {
+  if (span.childNodes.length === 1 && span.firstChild?.nodeName === 'BR') return ''
+  return span.innerText.replace(TEMPLATE_FIELD_CARET, '')
+}
 
 function referenceBounds(element: Element): DOMRect[] {
   return getComputedStyle(element).display === 'contents'
@@ -45,6 +52,59 @@ interface ComposerEditorProps extends Omit<
   onTemplateSubmit?: () => void
 }
 
+function TemplateText({
+  part,
+  text,
+  editable,
+  field,
+}: {
+  part: 'prefix' | 'field' | 'suffix'
+  text: string
+  editable: boolean
+  field?: { ref: React.RefObject<HTMLSpanElement | null>; label: string; placeholder: string }
+}): React.JSX.Element {
+  const localRef = React.useRef<HTMLSpanElement>(null)
+  const element = field?.ref ?? localRef
+  const isField = Boolean(field)
+  React.useLayoutEffect(() => {
+    const span = element.current
+    if (!span) return
+    if (isField && !text) {
+      if (span.textContent !== TEMPLATE_FIELD_CARET) span.textContent = TEMPLATE_FIELD_CARET
+    } else if (templateText(span) !== text) {
+      span.textContent = text
+    }
+  }, [element, isField, text])
+  const placeEmptyCaret = (event: React.SyntheticEvent<HTMLSpanElement>): void => {
+    if (!field || !editable || text) return
+    const span = event.currentTarget
+    const selection = span.ownerDocument.getSelection()
+    if (selection?.isCollapsed && span.firstChild) selection.collapse(span.firstChild, 1)
+  }
+
+  return (
+    <span
+      ref={element}
+      data-testid={`composer-template-${part}`}
+      role={field ? 'textbox' : undefined}
+      aria-label={field?.label}
+      aria-placeholder={field?.placeholder}
+      aria-multiline={field ? true : undefined}
+      aria-disabled={field && !editable ? true : undefined}
+      tabIndex={field && editable ? 0 : undefined}
+      data-placeholder={field && !text ? field.placeholder : undefined}
+      spellCheck={false}
+      className={
+        field
+          ? 'box-decoration-clone break-all rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-light-bg-default)] px-[var(--vds-space-2)] py-[var(--vds-space-half)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)] focus:outline-none aria-disabled:bg-[var(--vds-bg-white-disable)] aria-disabled:text-[var(--vds-text-disabled)] data-[placeholder]:break-normal data-[placeholder]:after:pointer-events-none data-[placeholder]:after:text-[var(--vds-brand-text-placeholder)] data-[placeholder]:after:content-[attr(data-placeholder)] data-[placeholder]:focus:caret-transparent data-[placeholder]:focus:before:pointer-events-none data-[placeholder]:focus:before:inline-block data-[placeholder]:focus:before:h-[var(--vds-space-4)] data-[placeholder]:focus:before:w-0 data-[placeholder]:focus:before:align-text-bottom data-[placeholder]:focus:before:outline data-[placeholder]:focus:before:outline-[var(--vds-text-primary)]'
+          : 'focus:outline-none'
+      }
+      onFocus={placeEmptyCaret}
+      onClick={placeEmptyCaret}
+    />
+  )
+}
+
 export const ComposerEditor = React.memo(function ComposerEditor({
   draft,
   references,
@@ -65,14 +125,31 @@ export const ComposerEditor = React.memo(function ComposerEditor({
 }: ComposerEditorProps): React.JSX.Element {
   const text = React.useSyncExternalStore(draft.subscribe, draft.getSnapshot, draft.getSnapshot)
   const template = React.useSyncExternalStore(draft.subscribe, draft.getTemplate, draft.getTemplate)
-  const templateInput = React.useRef<HTMLInputElement>(null)
+  const templateInput = React.useRef<HTMLSpanElement>(null)
+  const plainCaret = React.useRef<number | null>(null)
   const templateActive = template !== null
   React.useLayoutEffect(() => {
-    if (templateActive) {
-      templateInput.current?.focus()
-      onLayoutChange?.({ multiline: true, above: false, below: false })
-    }
-  }, [templateActive, template?.generation, onLayoutChange])
+    const input = inputRef.current
+    if (templateActive || !input || plainCaret.current === null) return
+    const caret = plainCaret.current
+    plainCaret.current = null
+    input.focus()
+    input.setSelectionRange(caret, caret)
+  }, [templateActive, inputRef])
+  React.useLayoutEffect(() => {
+    if (!templateActive) return
+    onLayoutChange?.({ multiline: true, above: false, below: false })
+  }, [templateActive, onLayoutChange])
+  React.useEffect(() => {
+    const field = templateInput.current
+    if (!field?.isContentEditable) return
+    const frame = window.requestAnimationFrame(() => {
+      field.focus()
+      const selection = field.ownerDocument.getSelection()
+      if (field.firstChild) selection?.collapse(field.firstChild, field.textContent?.length ?? 0)
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [template?.generation])
   const composing = React.useRef(false)
   const referencesRef = React.useRef<HTMLDivElement>(null)
   const [referenceLayout, setReferenceLayout] = React.useState({ indent: 0, top: 0 })
@@ -227,44 +304,194 @@ export const ComposerEditor = React.memo(function ComposerEditor({
     referenceLayout,
     templateActive,
   ])
+  const clearAll = (onCleared?: () => void): void => {
+    const revision = draft.getRevision()
+    const scope = draft.getScope()
+    const clear = (): void => {
+      if (draft.getRevision() !== revision || draft.getScope() !== scope) return
+      onCleared?.()
+      if (draft.getTemplate() && !draft.getSnapshot()) draft.reset()
+      else draft.set('')
+      onDismissPrediction?.()
+      onChange()
+    }
+    const result = onRemoveAllReferences?.()
+    if (result instanceof Promise) {
+      void result.then((removed) => {
+        if (removed) clear()
+      })
+    } else if (result !== false) clear()
+  }
   if (template) {
+    const editable = !props.disabled && !props.readOnly
+    const notifyChange = (): void => {
+      onDismissPrediction?.()
+      onChange()
+    }
+    const onTemplateKeyDown = (event: React.KeyboardEvent<HTMLSpanElement>): void => {
+      if (
+        !editable ||
+        event.nativeEvent.isComposing ||
+        event.nativeEvent.keyCode === COMPOSITION_KEY_CODE
+      )
+        return
+      const host = event.currentTarget
+      const field = templateInput.current
+      const selection = host.ownerDocument.getSelection()
+      if (!field || !selection?.rangeCount) return
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'a') {
+        event.preventDefault()
+        const all = host.ownerDocument.createRange()
+        all.selectNodeContents(host)
+        selection.removeAllRanges()
+        selection.addRange(all)
+        return
+      }
+      if (event.key === 'Enter' && !(event.shiftKey && field.contains(selection.anchorNode))) {
+        event.preventDefault()
+        onTemplateSubmit?.()
+        return
+      }
+      if (!['Backspace', 'Delete', 'ArrowRight'].includes(event.key)) return
+      const range = selection.getRangeAt(0)
+      if (!host.contains(range.startContainer) || !host.contains(range.endContainer)) return
+      const before = range.cloneRange()
+      before.setStart(host, 0)
+      before.setEnd(range.startContainer, range.startOffset)
+      const start = before.toString().replace(TEMPLATE_FIELD_CARET, '').length
+      const end = start + range.toString().replace(TEMPLATE_FIELD_CARET, '').length
+      const fieldStart = template.prefix.length
+      const fieldEnd =
+        fieldStart + (field.textContent ?? '').replace(TEMPLATE_FIELD_CARET, '').length
+      if (event.key === 'ArrowRight') {
+        const next = field.nextElementSibling?.firstChild
+        if (
+          next &&
+          !event.shiftKey &&
+          !event.altKey &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          range.collapsed &&
+          field.contains(range.startContainer) &&
+          start === fieldEnd
+        ) {
+          event.preventDefault()
+          selection.collapse(next, 0)
+        }
+        return
+      }
+      const length = fieldEnd + template.suffix.length
+      if (!range.collapsed && start === 0 && end === length) {
+        event.preventDefault()
+        clearAll(() => {
+          plainCaret.current = 0
+        })
+        return
+      }
+      const adjacent =
+        range.collapsed &&
+        !field.contains(range.startContainer) &&
+        (event.key === 'Backspace' ? start === fieldEnd : start === fieldStart)
+      const crossesField =
+        !range.collapsed &&
+        start < fieldEnd &&
+        end > fieldStart &&
+        (start < fieldStart || end > fieldEnd)
+      if (!adjacent && !crossesField) return
+      event.preventDefault()
+      const prefix = template.prefix.slice(0, Math.min(start, fieldStart))
+      const next = prefix + template.suffix.slice(Math.max(0, end - fieldEnd))
+      plainCaret.current = prefix.length
+      if (next === text) draft.reset(next)
+      else draft.set(next)
+      notifyChange()
+    }
     return (
-      <div
-        data-testid="composer-template"
-        className={`w-full min-w-0 py-[var(--vds-space-2)] ${typographyClassName}`}
-      >
-        {hasReferences && (
-          <div className="mb-[var(--vds-space-2)] flex flex-wrap gap-[var(--vds-space-2)]">
-            {references?.map((reference) => (
-              <React.Fragment key={reference.key}>{reference.content}</React.Fragment>
-            ))}
-          </div>
-        )}
-        <div className="whitespace-pre-wrap break-words leading-[var(--vds-lh-body-lv2)]">
-          {template.prefix}
-          <span className="my-[var(--vds-space-1)] inline-block w-full align-middle sm:w-2/3">
-            <Input
-              ref={templateInput}
-              data-testid="composer-template-field"
-              aria-label={template.label}
-              value={template.value}
-              placeholder={template.placeholder}
-              disabled={props.disabled || props.readOnly}
-              className="bg-[var(--vds-brand-light-bg-default)]"
-              onChange={(event) => {
-                draft.fillTemplate(event.target.value)
-                onDismissPrediction?.()
-                onChange()
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                  event.preventDefault()
-                  onTemplateSubmit?.()
+      <div data-testid="composer-template" className={`w-full min-w-0 ${typographyClassName}`}>
+        <div
+          className="whitespace-pre-wrap pr-[var(--vds-space-2)] [overflow-wrap:anywhere] leading-[var(--vds-composer-template-field-height)]"
+          onClick={(event) => {
+            if (!editable || event.target !== event.currentTarget) return
+            const host = templateInput.current?.parentElement
+            const selection = event.currentTarget.ownerDocument.getSelection()
+            if (!host || !selection?.isCollapsed) return
+            host.focus()
+            const end = host.ownerDocument.createRange()
+            end.selectNodeContents(host.lastElementChild ?? host)
+            end.collapse(false)
+            selection.removeAllRanges()
+            selection.addRange(end)
+          }}
+        >
+          {references?.map((reference) => (
+            <div
+              key={reference.key}
+              className="mr-[var(--vds-space-2)] inline-flex max-w-full align-baseline"
+            >
+              {reference.content}
+            </div>
+          ))}
+          <span
+            key={template.generation}
+            contentEditable={editable ? 'plaintext-only' : false}
+            suppressContentEditableWarning
+            className="focus:outline-none"
+            spellCheck={false}
+            onKeyDown={onTemplateKeyDown}
+            onClick={(event) => {
+              const field = templateInput.current
+              const suffix = field?.nextElementSibling
+              const selection = event.currentTarget.ownerDocument.getSelection()
+              if (
+                suffix?.contains(event.target as Node) &&
+                suffix.firstChild &&
+                selection?.isCollapsed &&
+                field?.contains(selection.anchorNode)
+              ) {
+                selection.collapse(suffix.firstChild, 0)
+              }
+            }}
+            onInput={(event) => {
+              const host = event.currentTarget
+              const field = templateInput.current
+              const prefix = field?.previousElementSibling
+              const suffix = field?.nextElementSibling
+              if (
+                !(prefix instanceof HTMLElement) ||
+                !(suffix instanceof HTMLElement) ||
+                !field ||
+                !host.contains(field)
+              ) {
+                const next = templateText(host)
+                plainCaret.current = next.length
+                draft.set(next)
+              } else {
+                const value = templateText(field)
+                const first = field.firstChild
+                if (value && first instanceof Text) {
+                  const caretMarker = first.data.indexOf(TEMPLATE_FIELD_CARET)
+                  if (caretMarker !== -1) first.deleteData(caretMarker, TEMPLATE_FIELD_CARET.length)
                 }
+                draft.editTemplateText('prefix', templateText(prefix))
+                draft.fillTemplate(value)
+                draft.editTemplateText('suffix', templateText(suffix))
+              }
+              notifyChange()
+            }}
+          >
+            <TemplateText part="prefix" text={template.prefix} editable={editable} />
+            <TemplateText
+              part="field"
+              field={{
+                ref: templateInput,
+                label: template.label,
+                placeholder: template.placeholder,
               }}
+              text={template.value}
+              editable={editable}
             />
+            <TemplateText part="suffix" text={template.suffix} editable={editable} />
           </span>
-          {template.suffix}
         </div>
       </div>
     )
@@ -363,20 +590,7 @@ export const ComposerEditor = React.memo(function ComposerEditor({
           event.preventDefault()
           event.stopPropagation()
           setAllSelected(false)
-          const revision = draft.getRevision()
-          const scope = draft.getScope()
-          const clear = (): void => {
-            if (draft.getRevision() !== revision || draft.getScope() !== scope) return
-            draft.set('')
-            onDismissPrediction?.()
-            onChange()
-          }
-          const result = onRemoveAllReferences?.()
-          if (result instanceof Promise) {
-            void result.then((removed) => {
-              if (removed) clear()
-            })
-          } else if (result !== false) clear()
+          clearAll()
           return
         }
         if (!['Meta', 'Control', 'Shift', 'Alt'].includes(event.key)) setAllSelected(false)

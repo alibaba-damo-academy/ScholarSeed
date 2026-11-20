@@ -2,6 +2,7 @@ import React from 'react'
 import { FileText, FolderOpen, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  EmptyState,
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -37,6 +38,16 @@ export function MemorySettings(): React.JSX.Element | null {
   const [opening, setOpening] = React.useState(false)
   const [selectedPath, setSelectedPath] = React.useState<string | null>(null)
   if (!memory) return null
+  if (memory.authenticated === false)
+    return (
+      <SettingsPage title={t('title')} description={t('modelDescription')}>
+        <EmptyState
+          data-testid="memory-login-required"
+          title={t('loginRequired')}
+          description={t('loginHint')}
+        />
+      </SettingsPage>
+    )
   const title = (group: MemoryGroup): string =>
     group.scope === 'global' ? t('global') : group.name
   const clearGroup = memory.groups.find((group) => group.id === clearId)
@@ -111,7 +122,7 @@ export function MemorySettings(): React.JSX.Element | null {
             size="sm"
             variant="ghost"
             label={t('openDirectory', { name: title(group) })}
-            disabled={opening}
+            disabled={opening || !group.path}
             data-testid={`memory-local-directory-${group.id}`}
             onClick={() => void openLocal(group.path)}
           />
@@ -120,7 +131,7 @@ export function MemorySettings(): React.JSX.Element | null {
             size="sm"
             variant="ghost"
             label={t('clear', { name: title(group) })}
-            disabled={!group.entries.length}
+            disabled={!group.entries.length || memory.busy}
             data-testid={`memory-clear-${group.id}`}
             onClick={() => setClearId(group.id)}
           />
@@ -218,15 +229,50 @@ export function MemorySettings(): React.JSX.Element | null {
       </SettingsPage>
     )
   return (
-    <SettingsPage title={t('title')} description={t('description')} data-testid="memory-settings">
+    <SettingsPage
+      title={t('title')}
+      description={`${t('description')} ${t('modelDescription')}`}
+      data-testid="memory-settings"
+    >
       {errorNotice}
+      {memory.error && (
+        <p role="alert">
+          {t('requestFailed')}{' '}
+          <Button variant="ghost" size="sm" onClick={memory.refresh}>
+            {t('refresh')}
+          </Button>
+        </p>
+      )}
+      <p className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+        {t('automatic')}
+      </p>
       <PageSection title={t('behavior')}>
         <SettingsGroup>
+          {memory.setCaptureEnabled && (
+            <SettingsField title={t('capture')} description={t('captureDescription')}>
+              <Switch
+                label={t('capture')}
+                checked={memory.captureEnabled}
+                disabled={memory.busy}
+                onCheckedChange={(value) => {
+                  void Promise.resolve(memory.setCaptureEnabled?.(value)).catch(() =>
+                    setOpenError(t('requestFailed'))
+                  )
+                }}
+                data-testid="memory-capture-switch"
+              />
+            </SettingsField>
+          )}
           <SettingsField title={t('global')} description={t('globalDescription')}>
             <Switch
               label={t('global')}
               checked={memory.enabled.global}
-              onCheckedChange={(value) => memory.setEnabled('global', value)}
+              disabled={memory.busy || memory.error}
+              onCheckedChange={(value) => {
+                void Promise.resolve(memory.setEnabled('global', value)).catch(() =>
+                  setOpenError(t('requestFailed'))
+                )
+              }}
               data-testid="memory-global-switch"
             />
           </SettingsField>
@@ -234,7 +280,12 @@ export function MemorySettings(): React.JSX.Element | null {
             <Switch
               label={t('project')}
               checked={memory.enabled.project}
-              onCheckedChange={(value) => memory.setEnabled('project', value)}
+              disabled={memory.busy || memory.error}
+              onCheckedChange={(value) => {
+                void Promise.resolve(memory.setEnabled('project', value)).catch(() =>
+                  setOpenError(t('requestFailed'))
+                )
+              }}
               data-testid="memory-project-switch"
             />
           </SettingsField>
@@ -272,14 +323,19 @@ export function MemorySettings(): React.JSX.Element | null {
               </AlertDialogTitle>
               <AlertDialogDescription>{t('clearDescription')}</AlertDialogDescription>
             </AlertDialogHeader>
+            {errorNotice}
             <AlertDialogFooter>
-              <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
+              <AlertDialogCancel variant="ghost">{t('cancel')}</AlertDialogCancel>
               <AlertDialogAction
                 variant="danger"
+                disabled={memory.busy}
                 data-testid="memory-clear-confirm"
-                onClick={() => {
-                  if (clearGroup) memory.clear(clearGroup.id)
-                  setClearId(null)
+                onClick={(event) => {
+                  event.preventDefault()
+                  if (clearGroup)
+                    void Promise.resolve(memory.clear(clearGroup.id))
+                      .then(() => setClearId(null))
+                      .catch(() => setOpenError(t('requestFailed')))
                 }}
               >
                 {t('clearConfirm')}

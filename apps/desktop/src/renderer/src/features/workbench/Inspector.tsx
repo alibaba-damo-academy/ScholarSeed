@@ -7,7 +7,7 @@ import type { DocumentPanelContext, DocumentPanelContribution } from '../../cont
 export function DocumentPanelActions({
   activePanelId,
   panels,
-  onToggle
+  onToggle,
 }: {
   activePanelId: string | null
   panels: DocumentPanelContribution[]
@@ -35,7 +35,7 @@ export function DocumentPanelActions({
 export function DocumentPanelHost({
   context,
   panel,
-  onClose
+  onClose,
 }: {
   context: DocumentPanelContext
   panel: DocumentPanelContribution
@@ -46,11 +46,13 @@ export function DocumentPanelHost({
   return (
     <aside
       aria-labelledby={headingId}
-      className="flex w-80 max-w-[45%] flex-none flex-col overflow-hidden border-l border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)]"
+      className="flex w-80 max-w-[45%] flex-none flex-col overflow-hidden border-l border-[var(--vds-divider-default)] bg-[var(--vds-bg-white-default)]"
       data-testid={`document-panel-${panel.id}`}
     >
       <header className="flex min-h-12 items-center justify-between gap-2 border-b border-[var(--vds-divider-default)] px-3 py-2">
-        <h2 id={headingId} className="m-0 text-sm font-medium text-[var(--vds-text-primary)]">{panel.title}</h2>
+        <h2 id={headingId} className="m-0 text-sm font-medium text-[var(--vds-text-primary)]">
+          {panel.title}
+        </h2>
         <IconButton
           icon="×"
           label={t('documentPanel.close')}
@@ -59,9 +61,7 @@ export function DocumentPanelHost({
           onClick={onClose}
         />
       </header>
-      <div className="min-h-0 flex-1 overflow-hidden">
-        {panel.render(context)}
-      </div>
+      <div className="min-h-0 flex-1 overflow-hidden">{panel.render(context)}</div>
     </aside>
   )
 }

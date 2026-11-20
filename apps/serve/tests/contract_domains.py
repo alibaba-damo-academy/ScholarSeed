@@ -8,6 +8,7 @@ import tempfile
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from unittest.mock import patch
@@ -27,6 +28,7 @@ from service.platform.domains import (
 )
 from service.platform.guardian import GuardianError, GuardianQualificationError
 from service.platform.locator import directory_locator
+from service.platform.registry import RegistryBusyError, acquire_slot
 from service.platform.startup import acquire_startup_domains, prepare_startup_domains, startup_phase
 from service.platform.storage import DirectoryRole
 
@@ -119,6 +121,101 @@ class StartupFixture:
 
 
 class StartupMaintenanceContracts(unittest.TestCase):
+    def test_registry_contention_reacquires_only_after_complete_cleanup(self):
+        for scenario in ("recover", "maintenance", "cleanup", "persistent"):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as root:
+                path = Path(root) / "registry.sqlite"
+                with (
+                    closing(sqlite3.connect(path)) as writer,
+                    closing(sqlite3.connect(path, timeout=0)) as contender,
+                ):
+                    writer.execute("CREATE TABLE slots(name TEXT PRIMARY KEY, slot INTEGER UNIQUE)")
+                    writer.commit()
+                    writer.execute("BEGIN IMMEDIATE")
+                    native = Native()
+                    original = native.acquire_at
+                    calls = 0
+                    failed_handles = set()
+
+                    def acquire(
+                        pin,
+                        name,
+                        exclusive,
+                        *,
+                        scenario=scenario,
+                        native=native,
+                        failed_handles=failed_handles,
+                        original=original,
+                    ):
+                        nonlocal calls
+                        calls += 1
+                        if calls == 2 or scenario == "persistent":
+                            failed_handles.update(native.held)
+                            if scenario == "cleanup":
+                                native.fail_release = 1
+                            try:
+                                return acquire_slot(
+                                    contender,
+                                    name,
+                                    lambda slot: self.fail("busy registry reached native lock"),
+                                    native.release,
+                                )
+                            finally:
+                                if scenario != "persistent":
+                                    writer.rollback()
+                        if calls > 2:
+                            self.assertFalse(failed_handles.intersection(native.held))
+                        return original(pin, name, exclusive)
+
+                    with patch.object(native, "acquire_at", acquire):
+
+                        def run(native=native, scenario=scenario):
+                            return acquire_startup_domains(
+                                native,
+                                "/coordinator",
+                                ("/data",),
+                                lambda view: StartupFixture(("/data",), 1, False),
+                                attempts=2,
+                                maintenance=scenario == "maintenance",
+                            )
+
+                        if scenario == "recover":
+                            snapshot, occupied = run()
+                            self.assertEqual(snapshot.generation, 1)
+                            occupied.close()
+                        else:
+                            with self.assertRaises(
+                                DomainReleaseError if scenario == "cleanup" else RegistryBusyError
+                            ):
+                                run()
+                            self.assertEqual(calls, 2)
+                    if scenario != "cleanup":
+                        self.assertFalse(native.held)
+
+    def test_registry_errors_after_begin_are_not_retryable_contention(self):
+        with closing(sqlite3.connect(":memory:")) as database:
+            database.execute("CREATE TABLE slots(name TEXT PRIMARY KEY, slot INTEGER UNIQUE)")
+            error = sqlite3.OperationalError("native operation failed")
+            error.sqlite_errorcode = sqlite3.SQLITE_BUSY
+
+            def fail(slot):
+                raise error
+
+            with self.assertRaises(sqlite3.OperationalError) as raised:
+                acquire_slot(database, "lease", fail, lambda handle: None)
+            self.assertIs(raised.exception.__cause__, error)
+            self.assertTrue(raised.exception.transaction_started)
+            with patch(
+                "service.platform.startup._acquire_startup_domains", side_effect=raised.exception
+            ) as attempt:
+                with self.assertRaises(RegistryBusyError):
+                    acquire_startup_domains(
+                        Native(), "/coordinator", ("/data",), lambda _: None, attempts=2
+                    )
+                attempt.assert_called_once()
+            self.assertFalse(database.in_transaction)
+            self.assertEqual(database.execute("SELECT COUNT(*) FROM slots").fetchone()[0], 0)
+
     def test_sqlite_rotation_discards_snapshot_and_reacquires(self):
         for failure_call in (1, 2):
             with self.subTest(failure_call=failure_call), tempfile.TemporaryDirectory() as root:

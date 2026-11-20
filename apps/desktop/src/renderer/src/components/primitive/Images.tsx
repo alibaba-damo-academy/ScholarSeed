@@ -232,7 +232,7 @@ export function ImageAttachments({
             <Button
               unstyled
               className={cx(
-                'relative block overflow-hidden rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)]',
+                'relative block overflow-hidden rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)]',
                 item.error
                   ? 'h-[var(--vds-attachment-thumbnail-size)] w-[var(--vds-attachment-card-width)] text-left'
                   : 'size-[var(--vds-attachment-thumbnail-size)]'

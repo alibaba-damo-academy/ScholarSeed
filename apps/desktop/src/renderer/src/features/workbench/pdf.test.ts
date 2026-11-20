@@ -749,9 +749,9 @@ test('figure explanation keeps a stable toolbar button and replaces in-flight st
   )
   assert.match(reading, /<rect x="160" y="36" width="24" height="96"/)
   assert.match(reading, /M178 168L190 224L202 207L220 223L230 212L212 196L230 184/)
-  assert.match(reading, /border-l border-\[var\(--vds-border-default\)\]/)
+  assert.match(reading, /border-l border-\[var\(--vds-divider-default\)\]/)
   assert.match(reading, /strokeDasharray="7 7"/)
-  assert.doesNotMatch(reading, /border-r border-\[var\(--vds-border-default\)\]/)
+  assert.doesNotMatch(reading, /border-r border-\[var\(--vds-divider-default\)\]/)
   assert.doesNotMatch(reading, /selectFigure: \([^)]*\) => \{ setFigure\(false\)/)
   assert.match(viewer, /event\.key !== 'Escape'/)
   assert.match(viewer, /cropBox\.width >= MIN_FIGURE_SELECTION_PX/)
@@ -1042,7 +1042,7 @@ test('document translation pairs every PDF page with a same-scale translation pa
     translation,
     /compact \? 'text-\[length:var\(--vds-pdf-translation-body-font-size\)\] font-\[var\(--vds-fw-regular\)\] leading-\[var\(--vds-pdf-translation-line-height\)\]' : 'text-sm leading-\[var\(--vds-pdf-reading-content-line-height\)\]'/
   )
-  assert.match(translation, /sentence\.heading \? 'font-\[var\(--vds-fw-semibold\)\]' : ''/)
+  assert.match(translation, /sentence\.heading \? 'font-\[var\(--vds-fw-medium\)\]' : ''/)
   assert.match(translation, /data-translation-paragraph=\{node\.id\}/)
   const menu = source.slice(source.indexOf('<Popover open={translationMenuOpen}'))
   assert.match(menu, /aria-pressed=\{panel === 'document_translation'\}/)
@@ -1082,7 +1082,7 @@ test('document translation pairs every PDF page with a same-scale translation pa
   )
   assert.match(
     documentSource,
-    /before:left-\[var\(--pdf-source-page-width\)\][\s\S]*before:bg-\[var\(--vds-border-default\)\]/
+    /before:left-\[var\(--pdf-source-page-width\)\][\s\S]*before:bg-\[var\(--vds-divider-default\)\]/
   )
   assert.match(
     documentSource,

@@ -36,6 +36,11 @@ test('each localized starter has one explicit user field and a separate example'
       assert.equal(prompt.split(TASK_STARTER_FIELD).length, 2)
       assert.ok(resources.panel[starter.fieldLabelKey.replace('panel.', '')])
       assert.ok(resources.panel[starter.fieldPlaceholderKey.replace('panel.', '')])
+      const defaultTopic = resources.panel[starter.fieldDefaultKey.replace('panel.', '')]
+      assert.ok(defaultTopic)
+      assert.ok(
+        resources.panel[starter.fieldPlaceholderKey.replace('panel.', '')].includes(defaultTopic)
+      )
     }
   }
 })

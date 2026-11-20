@@ -279,7 +279,7 @@ test('personal auto-save setting persists and leaving the document dock saves on
   assert.match(preferencesSource, /<Switch[\s\S]*checked=\{state\.autoSave\}/)
   assert.match(preferencesSource, /onCheckedChange=\{act\.setAutoSave\}/)
   assert.match(storeSource, /setAutoSave: \(autoSave\)/)
-  assert.match(storeSource, /autoSave: state\.autoSave/)
+  assert.match(storeSource, /writer\.submitConfirmed\(\{ autoSave \}\)/)
   assert.match(dockSource, /document\.addEventListener\('focusin', handleOutsideFocus, true\)/)
   assert.match(
     dockSource,

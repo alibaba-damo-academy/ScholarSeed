@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { BookmarkCheck, Check, ChevronDown } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { LiteratureSearchPaper } from '../../contracts/literature'
 import {
@@ -18,6 +18,7 @@ import {
   type ButtonVariant,
 } from '../../components/ui'
 import { CreateCollectionDialog } from './CreateCollectionDialog'
+import { IconFont } from '../../components/primitive/Iconfont'
 import { DestinationRows, MENU_BOUNDS } from './DestinationTree'
 import { flattenDestinations, paperJoinKey, type JoinDestination, type JoinNode } from './hierarchy'
 
@@ -45,6 +46,26 @@ export function JoinedLabel(): React.JSX.Element {
     </span>
   )
 }
+
+export function JoinedIcon(): React.JSX.Element {
+  const { t } = useTranslation('literature')
+  return (
+    <Tooltip content={t('join.added')} portalled side="top">
+      <span
+        role="img"
+        aria-label={t('join.added')}
+        tabIndex={0}
+        className="inline-flex size-[var(--vds-control-height-md)] items-center justify-center text-[var(--vds-brand-text-primary)]"
+        data-testid="literature-joined-icon"
+      >
+        <IconFont
+          type="line-operation-select"
+          className="!text-[length:var(--vds-icon-6)] font-[var(--vds-fw-regular)]"
+        />
+      </span>
+    </Tooltip>
+  )
+}
 export function Joining({
   ports,
   papers,
@@ -57,6 +78,7 @@ export function Joining({
   icon,
   showChevron = true,
   iconOnly = false,
+  align = 'start',
 }: {
   ports: JoinPorts
   papers: LiteratureSearchPaper[]
@@ -69,6 +91,7 @@ export function Joining({
   icon?: React.ReactNode
   showChevron?: boolean
   iconOnly?: boolean
+  align?: 'start' | 'center' | 'end'
 }): React.JSX.Element {
   const projectId = ports.projectId
   const { t } = useTranslation('literature')
@@ -189,21 +212,19 @@ export function Joining({
   }
   const selectedReceipt =
     papers.length === 1 ? receipts.get(paperJoinKey(papers[0], projectId)) : undefined
-  if (selectedReceipt && !selection)
-    return iconOnly ? (
-      <Tooltip content={t('join.added')} portalled side="top">
-        <IconButton
-          label={t('join.added')}
-          title={undefined}
-          icon={<BookmarkCheck />}
-          className="!text-[var(--vds-brand-text-primary)] !bg-[var(--vds-brand-light-bg-default)]"
-          variant="ghost"
-          size="sm"
-          aria-disabled="true"
-        />
-      </Tooltip>
-    ) : (
-      <JoinedLabel />
+  if (selectedReceipt && !selection) return iconOnly ? <JoinedIcon /> : <JoinedLabel />
+  if (iconOnly && busy)
+    return (
+      <IconButton
+        variant="tertiary"
+        size="mini"
+        icon={icon}
+        loading
+        disabled
+        className="!size-[var(--vds-control-height-md)] !min-w-[var(--vds-control-height-md)]"
+        label={label ?? t('join.button')}
+        data-testid="join-library-trigger"
+      />
     )
   return (
     <>
@@ -253,6 +274,7 @@ export function Joining({
           </DropdownMenuTrigger>
         )}
         <DropdownMenuContent
+          align={align}
           className={MENU_BOUNDS}
           onClick={(event) => event.stopPropagation()}
           onKeyDownCapture={(event) => {

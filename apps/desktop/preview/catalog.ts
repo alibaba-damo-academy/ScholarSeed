@@ -110,7 +110,7 @@ const MOCK_LIMITATION = '仅验证模拟响应的 UI 消费，不证明真实服
 const PENDING_LIMITATION = '目录登记不代表场景已接入；须由消费测试及真实预览证据确认。'
 const VIEWER_LIMITATIONS: Readonly<Record<string, readonly string[]>> = {
   office: [
-    'Office WASM 仅使用受审预置 Noto 字体，不访问系统字体；此为预览排版近似，不证明系统字体或 Electron 排版一致。默认字体可能重复安装，仍须核实际可见内容与启动开销。',
+    'DOCX/PPTX/XLSX 使用本地只读预览，不加载 Office WASM 或请求系统字体权限；CSV 保留原生编辑。预览排版近似不证明与原生 Office 一致，仍须核实际可见内容。',
   ],
 }
 const REQUIREMENT_SOURCE =
@@ -313,9 +313,13 @@ function homeScenario(
   }
 }
 const HOME_SCENARIOS: readonly PreviewScenario[] = [
-  { ...scenario('home-memory-review', '记忆 · 三种会话状态', ['empty', 'updated', 'many'],
-    ['切换三个独立会话查看无更新、少量更新和大量更新；大量条目采用预览与分页详情。'],
-    ['仅使用隔离的记忆与会话样本，不调用真实算法。']), titleKey: 'memoryReview', simulation: { memory: 'review' } },
+  {
+    ...homeScenario('home-memory-review', zh.memoryReview, ['empty', 'updated', 'many'],
+      ['memoryReviewExpected'], ['memoryReviewLimitation']),
+    titleKey: 'memoryReview',
+    section: 'areaDaily',
+    simulation: { memory: 'review' },
+  },
   {
     ...homeScenario(
       'home-states',
@@ -535,7 +539,7 @@ const HOME_SCENARIOS: readonly PreviewScenario[] = [
     titleKey: 'homeTaskRetry',
     section: 'areaRecovery',
     capabilityKeys: ['tryTaskRetry'],
-    home: { projects: 1, tasks: 1, read: 'fail-once' },
+    home: { projects: 1, tasks: 1, read: 'failed' },
   },
   {
     ...homeScenario(
@@ -2531,6 +2535,7 @@ const PRODUCT_PREVIEW_CATALOG: readonly PreviewPage[] = [
     requirementSource: REQUIREMENT_SOURCE,
     scenarios: [
       { ...scenario('components-principles', '设计原则', ['light', 'dark', 'zh', 'en', 'keyboard'], ['编辑并保存项目设计原则文档。'], ['仅修改设计原则文档。']), titleKey: 'materialsPrinciples' },
+      { ...scenario('components-colors', 'Color management', ['light', 'dark', 'zh', 'en', 'keyboard'], ['Compare and search light and dark color variables side by side.'], ['Read-only display of existing CSS tokens.']), titleKey: 'materialsColors', expectedKeys: ['colorsExpected'], limitationKeys: ['colorsLimitation'] },
       ...(['components-states', 'components-atomic', 'components-business'] as const).map((id, index) => ({ ...scenario(
         id,
         ['会话组件', '原子组件', '业务组件'][index],

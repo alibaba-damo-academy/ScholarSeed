@@ -156,7 +156,7 @@ export function Generation({ metadata: m }: { metadata: ReadingMetadata }): Reac
                 ? m.invocations.map((call, index) => (
                     <div
                       key={call.id}
-                      className="border-l border-[var(--vds-border-default)] pl-[var(--vds-space-3)]"
+                      className="border-l border-[var(--vds-divider-default)] pl-[var(--vds-space-3)]"
                     >
                       <div>
                         {index + 1}. {call.prompt_version || t('summary.diagnostics.unknown')} ·{' '}

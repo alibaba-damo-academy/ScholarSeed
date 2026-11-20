@@ -65,7 +65,9 @@ export function FloatingWindow({
   })
   const [maximized, setMaximized] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
-  const drag = useRef<{ x: number; y: number; box: typeof box; resize: boolean } | undefined>(undefined)
+  const drag = useRef<{ x: number; y: number; box: typeof box; resize: boolean } | undefined>(
+    undefined
+  )
   const begin = (event: React.PointerEvent, resize: boolean): void => {
     if ((event.target as HTMLElement).closest('button')) return
     drag.current = { x: event.clientX, y: event.clientY, box, resize }
@@ -150,7 +152,7 @@ export function FloatingWindow({
       <header
         aria-label={t('floatingWindow.move', { title })}
         tabIndex={0}
-        className={`flex shrink-0 cursor-move items-center justify-between pt-[var(--vds-space-3)] font-semibold${headerSeparator ? ' border-b border-[var(--vds-border-default)] px-5 pb-[var(--vds-space-3)]' : ` px-[var(--vds-space-3)] [&_.vds-icon-button>span]:!text-[var(--vds-icon-outline-default)]${collapsed ? ' pb-[var(--vds-space-3)]' : ''}`}`}
+        className={`flex shrink-0 cursor-move items-center justify-between pt-[var(--vds-space-3)] font-[var(--vds-fw-medium)]${headerSeparator ? ' border-b border-[var(--vds-divider-default)] px-5 pb-[var(--vds-space-3)]' : ` px-[var(--vds-space-3)] [&_.vds-icon-button>span]:!text-[var(--vds-icon-outline-default)]${collapsed ? ' pb-[var(--vds-space-3)]' : ''}`}`}
         onKeyDown={moveByKeyboard}
         onPointerDown={(event) => begin(event, false)}
         onPointerMove={move}
@@ -204,7 +206,7 @@ export function FloatingWindow({
       </div>
       {footer && !collapsed && (
         <footer
-          className={`flex flex-wrap justify-end gap-2 border-t border-[var(--vds-border-default)] px-4 py-3${plainFooter ? '' : ' bg-[var(--vds-surface-muted)]'}`}
+          className={`flex flex-wrap justify-end gap-2 border-t border-[var(--vds-divider-default)] px-4 py-3${plainFooter ? '' : ' bg-[var(--vds-surface-muted)]'}`}
         >
           {footer}
         </footer>
@@ -214,7 +216,7 @@ export function FloatingWindow({
         role="separator"
         aria-label={t('floatingWindow.resize')}
         tabIndex={0}
-        className="absolute bottom-0 right-0 h-4 w-4 cursor-se-resize border-b-2 border-r-2 border-[var(--vds-border-default)]"
+        className="absolute bottom-0 right-0 h-4 w-4 cursor-se-resize border-b-2 border-r-2 border-[var(--vds-divider-default)]"
         onPointerDown={(event) => begin(event, true)}
         onPointerMove={move}
         onPointerUp={() => {

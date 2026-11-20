@@ -1,3 +1,4 @@
+import { perception } from './contracts/perception'
 import { CITATION_VIEW_STATE_KEY, type CitationFocus } from './contracts/citations'
 import { reconcileReferenceOrder } from './reference'
 import { ANNOTATION_VIEW_STATE_KEY, type AnnotationFocus } from './contracts/workbench'
@@ -363,6 +364,7 @@ import {
   versionDiffTab,
 } from './features/workbench/tabs'
 import { StoreContext } from './storeContext'
+import { SessionDeparture } from './departure'
 import { INITIAL_CREDITS_STATE, type CreditsState } from './account'
 
 export type CapKind = 'skill'
@@ -556,6 +558,7 @@ export interface AppState {
   languageMode: PreferenceLanguageMode
   editorRuntimeRevision: number
   languageSwitch: LanguageSwitchState | null
+  skillCenterTarget: { name?: string } | null
   sidebarOpen: boolean
   /** Whether the first durable session snapshot has seeded the local read ledger. */
   sessionActivityInitialized: boolean
@@ -640,6 +643,8 @@ export interface AppState {
   turnLaunch: TurnLaunch | null
   collapsedSessionIds: Record<string, boolean>
   resourceRevision: number
+  /** Full listing invalidations. File event details arrive through the Content stream. */
+  resourceListingRevision: number
   sessionCatalogRevision: number
   backendReady: boolean
   runtimeQuiescing: boolean
@@ -878,6 +883,7 @@ const INITIAL: AppState = {
   languageMode: INITIAL_PREFERENCES.languageMode ?? INITIAL_PREFERENCES.language,
   editorRuntimeRevision: 0,
   languageSwitch: null,
+  skillCenterTarget: null,
   sidebarOpen: INITIAL_PREFERENCES.sidebarOpen,
   sessionActivityInitialized: INITIAL_PREFERENCES.sessionActivityInitialized,
   sessionActivitySeen: INITIAL_PREFERENCES.sessionActivitySeen,
@@ -947,6 +953,7 @@ const INITIAL: AppState = {
   turnLaunch: null,
   collapsedSessionIds: {},
   resourceRevision: 0,
+  resourceListingRevision: 0,
   sessionCatalogRevision: 0,
   backendReady: false,
   runtimeQuiescing: false,
@@ -1005,6 +1012,7 @@ const MENU_KEYS: (keyof AppState)[] = [
 ]
 
 const SURFACE_RESET: Partial<AppState> = {
+  skillCenterTarget: null,
   workbenchReturnProjectId: null,
   // A failed foreground action belongs to the surface the user is leaving.
   foregroundError: null,
@@ -1327,6 +1335,9 @@ function restoreScopeConversation(
   return { ...restored, aiPanel: { ...restored.aiPanel, cover: false } }
 }
 
+type LanguageSwitchRequestResult =
+  'completed' | 'confirmation_required' | 'language_switch_in_progress' | 'preference_save_failed'
+
 export interface Actions extends AssistantIngress {
   /** 外观与界面语言（PRD「偏好设置」）。两者都落盘，重启后保持。 */
   saveSelectionPrompts: (prompts: SelectionPrompts) => Promise<void>
@@ -1334,11 +1345,14 @@ export interface Actions extends AssistantIngress {
   setLiteratureAiModel: (action: LiteratureAiModelAction, modelKey: string) => void
   setTheme: (theme: Theme) => void
   setPdfSelectionToolbarEnabled: (enabled: boolean) => void
-  setLang: (mode: PreferenceLanguageMode, beforeConfirmation?: () => Promise<void>) => Promise<void>
+  setLang: (
+    mode: PreferenceLanguageMode,
+    beforeConfirmation?: () => Promise<void>
+  ) => Promise<LanguageSwitchRequestResult>
   confirmLanguageSwitch: () => Promise<void>
   cancelLanguageSwitch: () => void
   setAutoDownloadUpdates: (enabled: boolean) => void
-  setAutoSave: (enabled: boolean) => void
+  setAutoSave: (enabled: boolean) => Promise<boolean>
   setFormatOnSave: (enabled: boolean) => void
   setEditorWordWrap: (enabled: boolean) => void
   setShortcutOverride: (id: ShortcutCommandId, binding: PreferenceShortcutBinding | null) => void
@@ -1369,7 +1383,11 @@ export interface Actions extends AssistantIngress {
   returnHome: () => void
   openProjectCenter: (options?: { overview?: boolean }) => void
   toggleSessionChildren: (id: string) => void
-  invalidateResources: () => void
+  /**
+   * Refreshes the resource tree and listing. Set `fileEventOnly` when the active file-event
+   * stream will deliver the listing updates so that only the tree needs invalidation.
+   */
+  invalidateResources: (options?: { fileEventOnly?: boolean }) => void
   /**
    * 文献库的粗失效: 面板、列表、详情与首页计数一起重取。
    *
@@ -1461,7 +1479,8 @@ export interface Actions extends AssistantIngress {
   /** 重拉资料树。写操作后统一走它刷新，保证 UI 与磁盘一致。 */
   reloadResourceTree: (
     expandedOverride?: Record<string, boolean>,
-    projectId?: string | null
+    projectId?: string | null,
+    options?: { treeOnly?: boolean }
   ) => Promise<boolean>
   /**
    * 树上点一个目录：翻转展开态，展开时按需把它的子节点取回来。
@@ -1651,6 +1670,8 @@ export interface Actions extends AssistantIngress {
     page?: number,
     options?: {
       projectId?: string | null
+      authorizedProject?: string
+      stillCurrent?: (openedTabId?: string) => boolean
       citation?: Omit<CitationFocus, 'sequence'>
       annotation?: Omit<AnnotationFocus, 'sequence'>
       selection?: SelectionReveal
@@ -1696,6 +1717,7 @@ export interface Store {
   set: (patch: Patch, cause?: NavigationCause) => void
   composerDraft: ComposerDraftStore
   composerSubmission: ComposerSubmission
+  sessionDeparture: SessionDeparture
   closeMenus: () => void
   act: Actions
   patchThread: (id: string | null, patch: ThreadPatch) => void
@@ -1772,6 +1794,8 @@ export function StoreProvider({
     if (diagnostic) console.info(NAVIGATION_DIAGNOSTIC_PREFIX, diagnostic)
   }, [state.navigationObservation])
   const composerDraft = useRef<ComposerDraftStore | null>(null)
+  const sessionDeparture = useRef<SessionDeparture | null>(null)
+  if (!sessionDeparture.current) sessionDeparture.current = new SessionDeparture()
   const composerSubmission = useRef<ComposerSubmission | null>(null)
   if (!composerSubmission.current) composerSubmission.current = createComposerSubmission()
   if (!composerDraft.current) {
@@ -2254,13 +2278,24 @@ export function StoreProvider({
     return () => selectExternalRootProject(null)
   }, [state.homeSelectedProjectId])
 
+  const languageRequestInProgress = useRef(false)
   const switchEditorLanguage = useCallback(
     async (mode: PreferenceLanguageMode): Promise<boolean> => {
+      const previous = stateRef.current
       const changed = await preferenceWriter.current!.submitConfirmed(
         rendererLanguagePatch(mode),
         PREFERENCE_SUBMISSION_SOURCE.language
       )
       if (!changed) return false
+      perception.current?.action({
+        project_id: '',
+        context_project_id: previous.homeSelectedProjectId ?? '',
+        subject_type: 'setting',
+        subject_id: 'appearance.language',
+        action: 'change',
+        before: { value: previous.languageMode },
+        after: { value: mode },
+      })
       setState((current) =>
         current.languageSwitch ? { ...current, languageSwitch: null } : current
       )
@@ -2305,18 +2340,21 @@ export function StoreProvider({
       if (draftChangingScope.current) return
       const current = stateRef.current
       const key = draftKey(current)
+      const text = composerDraft.current!.getSnapshot()
+      const template = composerDraft.current!.getTemplate()
       if (
         key &&
         (sessionDrafts.current!.has(key) ||
-          composerDraft.current!.getSnapshot() ||
+          text ||
+          template ||
           current.composerRefs.length ||
           (!current.activeSession &&
             (current.aiPanel.refs.length ||
               current.aiPanel.projectPolicy !== INITIAL_AI_PANEL_STATE.projectPolicy ||
               current.aiPanel.searchScope !== INITIAL_AI_PANEL_STATE.searchScope)))
       ) {
-        sessionDrafts.current!.set(key, {
-          text: composerDraft.current!.getSnapshot(),
+        const draft: ConversationDraft = {
+          text,
           refs: [...current.composerRefs],
           ...(!current.activeSession
             ? {
@@ -2327,7 +2365,12 @@ export function StoreProvider({
                 },
               }
             : {}),
-        })
+        }
+        if (template) {
+          const { generation: _generation, ...content } = template
+          draft.template = content
+        }
+        sessionDrafts.current!.set(key, draft)
         void preferenceWriter.current!.submit({
           composerDrafts: serializeComposerDrafts(sessionDrafts.current!),
         })
@@ -2346,7 +2389,7 @@ export function StoreProvider({
       const draft = key ? sessionDrafts.current!.get(key) : undefined
       if (draft) {
         draftChangingScope.current = true
-        composerDraft.current!.set(draft.text)
+        composerDraft.current!.reset(draft.text, draft.template)
         setState((current) =>
           draftKey(current) === key
             ? {
@@ -2442,7 +2485,6 @@ export function StoreProvider({
         composerPredictionsEnabled: state.composerPredictionsEnabled,
         pdfSelectionToolbarEnabled: state.pdfSelectionToolbarEnabled,
         autoDownloadUpdates: state.autoDownloadUpdates,
-        autoSave: state.autoSave,
         formatOnSave: state.formatOnSave,
         editorWordWrap: state.editorWordWrap,
         shortcutOverrides: state.shortcutOverrides,
@@ -2457,7 +2499,6 @@ export function StoreProvider({
     )
   }, [
     state.autoDownloadUpdates,
-    state.autoSave,
     state.editorWordWrap,
     state.formatOnSave,
     state.shortcutOverrides,
@@ -2930,8 +2971,20 @@ export function StoreProvider({
           )
           return { ...current, literatureAiModels }
         }),
-      setTheme: (theme) =>
-        setState((current) => (current.theme === theme ? current : { ...current, theme })),
+      setTheme: (theme) => {
+        const previous = stateRef.current
+        if (previous.theme === theme) return
+        perception.current?.action({
+          project_id: '',
+          context_project_id: previous.homeSelectedProjectId ?? '',
+          subject_type: 'setting',
+          subject_id: 'appearance.theme',
+          action: 'change',
+          before: { value: previous.theme },
+          after: { value: theme },
+        })
+        setState((current) => (current.theme === theme ? current : { ...current, theme }))
+      },
       setPdfSelectionToolbarEnabled: (enabled) =>
         setState((current) =>
           current.pdfSelectionToolbarEnabled === enabled
@@ -2939,23 +2992,39 @@ export function StoreProvider({
             : { ...current, pdfSelectionToolbarEnabled: enabled }
         ),
       setLang: async (mode, beforeConfirmation) => {
-        if (mode === stateRef.current.languageMode) return
-        const dirtyCount = documentWorkspaces.dirtyEditorCount()
-        if (dirtyCount > 0 && mode !== stateRef.current.lang) {
-          await beforeConfirmation?.()
-          setState((current) => ({
-            ...current,
-            accountMenuOpen: false,
-            languageSwitch: {
-              target: mode,
-              dirtyCount,
-              saving: false,
-              failure: null,
-            },
-          }))
-          return
+        if (languageRequestInProgress.current) return 'language_switch_in_progress'
+        const pending = stateRef.current.languageSwitch
+        if (pending) {
+          return pending.target === mode && !pending.saving
+            ? 'confirmation_required'
+            : 'language_switch_in_progress'
         }
-        await switchEditorLanguage(mode)
+        if (mode === stateRef.current.languageMode) return 'completed'
+        languageRequestInProgress.current = true
+        try {
+          if (documentWorkspaces.dirtyEditorCount() > 0 && mode !== stateRef.current.lang) {
+            await beforeConfirmation?.()
+            const dirtyCount = documentWorkspaces.dirtyEditorCount()
+            if (dirtyCount > 0) {
+              flushSync(() =>
+                setState((current) => ({
+                  ...current,
+                  accountMenuOpen: false,
+                  languageSwitch: {
+                    target: mode,
+                    dirtyCount,
+                    saving: false,
+                    failure: null,
+                  },
+                }))
+              )
+              return 'confirmation_required'
+            }
+          }
+          return (await switchEditorLanguage(mode)) ? 'completed' : 'preference_save_failed'
+        } finally {
+          languageRequestInProgress.current = false
+        }
       },
       confirmLanguageSwitch: async () => {
         const pending = stateRef.current.languageSwitch
@@ -3006,8 +3075,12 @@ export function StoreProvider({
             ? current
             : { ...current, autoDownloadUpdates }
         ),
-      setAutoSave: (autoSave) =>
-        setState((current) => (current.autoSave === autoSave ? current : { ...current, autoSave })),
+      setAutoSave: (autoSave) => {
+        const writer = preferenceWriter.current!
+        if (writer.isFrozen()) return Promise.resolve(false)
+        setState((current) => (current.autoSave === autoSave ? current : { ...current, autoSave }))
+        return writer.submitConfirmed({ autoSave })
+      },
       setFormatOnSave: (formatOnSave) =>
         setState((current) =>
           current.formatOnSave === formatOnSave ? current : { ...current, formatOnSave }
@@ -3277,7 +3350,15 @@ export function StoreProvider({
       },
       openSession: (id, focus, intent = 'assistant', sendForkDraft = false) => {
         const previous = stateRef.current.activeSession
-        const switching = previous !== id || stateRef.current.threads[id]?.readOnly
+        const switching = previous !== id || stateRef.current.threads[id]?.readOnly === true
+        if (
+          !sendForkDraft &&
+          sessionDeparture.current!.defer(
+            () => actRef.current.openSession(id, focus, intent, sendForkDraft),
+            switching
+          )
+        )
+          return
         if (switching) rememberSessionDraft(true)
         const draft = sessionDrafts.current!.get(composerDraftKey(id, null)!)
         if (switching) composerDraft.current!.set(draft?.text ?? '')
@@ -3394,6 +3475,13 @@ export function StoreProvider({
       },
       openPanelSession: (node, focus) => {
         if (node.container || node.openable === false) return
+        if (
+          sessionDeparture.current!.defer(
+            () => actRef.current.openPanelSession(node, focus),
+            stateRef.current.activeSession !== node.id
+          )
+        )
+          return
         if (stateRef.current.activeSession !== node.id) {
           rememberSessionDraft(true)
           composerDraft.current!.set('')
@@ -3420,6 +3508,7 @@ export function StoreProvider({
       },
       returnHome: () => {
         if (preferenceWriter.current!.isFrozen()) return
+        if (sessionDeparture.current!.defer(() => actRef.current.returnHome())) return
         rememberSessionDraft(true)
         navigationRecoveryEpoch.current += 1
         navigationRestoreStarted.current = true
@@ -3446,6 +3535,8 @@ export function StoreProvider({
         }
         if (projectId && current.projects.some((project) => project.id === projectId)) {
           if (current.homeSelectedProjectId === projectId && current.mainView === 'resource') return
+          if (sessionDeparture.current!.defer(() => actRef.current.openProjectCenter(options)))
+            return
           actRef.current.selectProject(projectId)
           actRef.current.openWorkbenchView('resource', { preserveProject: true })
           return
@@ -3453,6 +3544,13 @@ export function StoreProvider({
         actRef.current.openWorkbenchView('home')
       },
       selectProject: (projectId) => {
+        if (
+          sessionDeparture.current!.defer(
+            () => actRef.current.selectProject(projectId),
+            stateRef.current.homeSelectedProjectId !== projectId
+          )
+        )
+          return
         if (stateRef.current.homeSelectedProjectId !== projectId) {
           rememberSessionDraft(true)
           composerDraft.current!.set('')
@@ -3500,10 +3598,12 @@ export function StoreProvider({
             [id]: !current.collapsedSessionIds[id],
           },
         })),
-      invalidateResources: () =>
+      invalidateResources: (options) =>
         setState((current) => ({
           ...current,
           resourceRevision: current.resourceRevision + 1,
+          resourceListingRevision:
+            current.resourceListingRevision + (options?.fileEventOnly ? 0 : 1),
         })),
       invalidateLiterature: () => {
         // 文献数据有两份缓存: 面板/列表/详情共用的 catalogue store, 以及首页「最近
@@ -3592,6 +3692,7 @@ export function StoreProvider({
         })
       },
       clearSessionSelection: () => {
+        if (sessionDeparture.current!.defer(() => actRef.current.clearSessionSelection())) return
         rememberSessionDraft(true)
         composerDraft.current!.reset()
         setState((current) => {
@@ -3632,6 +3733,12 @@ export function StoreProvider({
       },
       openWorkbenchView: (view, options) => {
         if (!availabilityPolicy.routeAvailable(view)) return
+        if (sessionDeparture.current!.defer(() => actRef.current.openWorkbenchView(view, options)))
+          return
+        const leavesProjectScope =
+          view === 'home' ||
+          ((view === 'skills' || view === 'literature' || view === 'discovery') &&
+            !options?.preserveProject)
         rememberSessionDraft(true)
         setState(
           (current) => {
@@ -3668,7 +3775,16 @@ export function StoreProvider({
                         : template.id),
                     browserPageId: options?.browserPageId,
                     browserPageOwned: options?.browserPageOwned,
-                    navigationView: options?.navigationView ?? existingBrowser?.navigationView,
+                    navigationView:
+                      options?.navigationView ??
+                      existingBrowser?.navigationView ??
+                      (current.mainView === 'resource' ||
+                      current.mainView === 'literature' ||
+                      current.mainView === 'discovery'
+                        ? current.mainView
+                        : current.homeSelectedProjectId
+                          ? 'resource'
+                          : undefined),
                   }
                 : template
             const tabs = fixed ? openFixedTab(current.tabs, fixed) : current.tabs
@@ -3685,10 +3801,6 @@ export function StoreProvider({
                 : (fixed?.id ?? activeTabForWorkbenchView(view, current, tabs))
             const workspace = documentWorkspaces.forProject(current.homeSelectedProjectId)
             if (workspace.getSnapshot().tabs[activeTab]) workspace.focusTab(activeTab)
-            const leavesProjectScope =
-              view === 'home' ||
-              ((view === 'skills' || view === 'literature' || view === 'discovery') &&
-                !options?.preserveProject)
             if (leavesProjectScope) rememberScopeConversation(current)
             const targetProjectId = leavesProjectScope ? null : current.homeSelectedProjectId
             const changesAssistantScope = assistantProject(current).projectId !== targetProjectId
@@ -3973,7 +4085,8 @@ export function StoreProvider({
       // 重拉而不本地拼接: 磁盘是真源，本地推演会与重名避让、外部改动走歧。
       reloadResourceTree: async (
         expandedOverride,
-        projectId = stateRef.current.homeSelectedProjectId
+        projectId = stateRef.current.homeSelectedProjectId,
+        options
       ) => {
         const project = projectId
         if (!project || project !== stateRef.current.homeSelectedProjectId) return false
@@ -3983,6 +4096,7 @@ export function StoreProvider({
         setState((current) => ({
           ...current,
           resource: beginResourceTreeReload(current.resource),
+          resourceListingRevision: current.resourceListingRevision + (options?.treeOnly ? 0 : 1),
         }))
         let [result, roots] = await Promise.all([
           fetchResourceTree(project),
@@ -6164,6 +6278,7 @@ export function StoreProvider({
         )
       },
       startPanelDraft: (seed = {}) => {
+        if (sessionDeparture.current!.defer(() => actRef.current.startPanelDraft(seed))) return
         rememberSessionDraft(true)
         composerDraft.current!.reset(seed.composerText ?? '')
         setState((current) => {
@@ -6244,7 +6359,7 @@ export function StoreProvider({
             const tab =
               current.tabs.find((entry) => entry.id === id) ??
               Object.values(FIXED_TAB_BY_VIEW).find((entry) => entry.id === id)
-            const mainView = mainViewForWorkbenchTab(tab)
+            const mainView = mainViewForWorkbenchTab(tab, current.mainView)
             // A fullscreen (cover) assistant hides the main column that shows this tab.
             return {
               ...current,
@@ -6308,20 +6423,16 @@ export function StoreProvider({
       openLiteratureSearch: (task) =>
         setState(
           (current) => {
-            const tab = literatureSearchTab(task.id, task.query, current.homeSelectedProjectId)
-            const view = current.mainView === 'discovery' ? 'discovery' : 'literature'
-            const tabs = openLiteratureSearchTabs(current.tabs, [
-              { ...task, projectId: current.homeSelectedProjectId },
-            ]).map((entry) =>
-              entry.id === tab.id
-                ? { ...entry, navigationView: view as 'discovery' | 'literature' }
-                : entry
-            )
+            const view = task.origin === 'discovery' ? 'discovery' : 'literature'
+            const projectId = view === 'discovery' ? null : current.homeSelectedProjectId
+            const tab = literatureSearchTab(task.id, task.query, projectId, task.origin)
+            const tabs = openLiteratureSearchTabs(current.tabs, [{ ...task, projectId }])
             return {
               ...current,
               homeProjectLocked: false,
               workbenchReturnProjectId: null,
               mainView: view,
+              homeSelectedProjectId: projectId,
               tabs,
               activeTab: tab.id,
               // A fullscreen (cover) assistant hides the main column that shows this tab.
@@ -6591,11 +6702,12 @@ export function StoreProvider({
         actRef.current.patchLiterature({ rowMenu: null })
         let detail: LiteratureDetail
         try {
-          detail = await getLiterature(id)
+          detail = await getLiterature(id, options?.authorizedProject ?? undefined)
         } catch {
           actRef.current.noticeLiterature('error', '全文 PDF 当前不可用：metadata_unavailable')
           return false
         }
+        if (options?.stillCurrent && !options.stillCurrent()) return false
         const attachment = attachmentId
           ? detail.attachments.find((candidate) => candidate.id === attachmentId)
           : detail.primary_attachment
@@ -6611,6 +6723,7 @@ export function StoreProvider({
           actRef.current.noticeLiterature('error', '附件当前不可用：attachment_unavailable')
           return false
         }
+        if (options?.authorizedProject && attachment.media_type !== 'application/pdf') return false
         const attachmentTitle = resourceNameParts(attachment.name, 'file').basename
         // 附件统一由 Workbench 打开；文献域只附带稳定的条目/附件身份。
         // PDF 选区组件会使用该身份，图片和不支持格式则由各自 viewer 处理。
@@ -6626,7 +6739,11 @@ export function StoreProvider({
               mediaType: attachment.media_type,
             },
             'edit',
-            attachmentTitle
+            attachmentTitle,
+            undefined,
+            undefined,
+            {},
+            options?.stillCurrent
           )
           const latest = stateRef.current
           if (
@@ -6636,11 +6753,23 @@ export function StoreProvider({
             ) !== project
           )
             return false
+          if (options?.stillCurrent && !options.stillCurrent(tabId)) return false
           workspace.setTabNavigationView(
             tabId,
-            latest.mainView === 'literature' ? 'literature' : 'resource'
+            latest.mainView === 'literature' && !options?.authorizedProject
+              ? 'literature'
+              : 'resource'
           )
-          setState((current) => ({ ...current, activeTab: tabId }))
+          setState((current) => ({
+            ...current,
+            activeTab: tabId,
+            ...(options?.authorizedProject
+              ? {
+                  mainView: 'resource',
+                  workbenchLayout: { ...current.workbenchLayout, open: true, taskTab: false },
+                }
+              : {}),
+          }))
           if (!options?.selection) workspace.clearSelectionReveal(tabId)
           const snapshot = workspace.getSnapshot()
           const tab = snapshot.tabs[tabId]
@@ -6687,6 +6816,7 @@ export function StoreProvider({
           if (options?.selection) workspace.revealSelection(tabId, options.selection)
           return true
         } catch (error) {
+          if (options?.stillCurrent && !options.stillCurrent()) return false
           actRef.current.noticeLiterature('error', literatureText('attachment.openFailed'))
           console.error('[literature] attachment open failed', {
             attachmentId: attachment.id,
@@ -6962,6 +7092,7 @@ export function StoreProvider({
           )
         )
           throw new Error('draft_model_unavailable')
+        if (sessionDeparture.current!.defer(() => actRef.current.startDraft(seed))) return
         rememberSessionDraft(true)
         composerDraft.current!.reset(seed.composerText ?? '')
         setState((current) => {
@@ -7306,6 +7437,7 @@ export function StoreProvider({
       set,
       composerDraft: composerDraft.current!,
       composerSubmission: composerSubmission.current!,
+      sessionDeparture: sessionDeparture.current!,
       closeMenus,
       act,
       patchThread,

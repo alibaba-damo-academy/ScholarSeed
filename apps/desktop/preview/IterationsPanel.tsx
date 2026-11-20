@@ -46,7 +46,7 @@ export function PdfeIterationsPanel({ state, pages, onRefresh, onSave, onDraft, 
     setEditor(next)
   }
   return <section className={STACK} aria-label={translate('iterationMaintenance')}>
-    <h2 className="font-semibold">{translate('iterationMaintenance')}</h2>
+    <h2 className="font-[var(--vds-fw-semibold)]">{translate('iterationMaintenance')}</h2>
     <p className={SECONDARY}>{translate(onSave ? 'iterationWritable' : 'iterationReadOnly')}</p>
     <div className={ACTIONS}>
       <Button variant="secondary" disabled={state.loading} onClick={() => void onRefresh()}>{translate('iterationReload')}</Button>
@@ -59,7 +59,7 @@ export function PdfeIterationsPanel({ state, pages, onRefresh, onSave, onDraft, 
       {manifest.iterations.map(entry => {
         const blocker = pdfeIterationDeletionBlocker(manifest, entry)
         return <li key={entry.version} data-testid={'preview-iteration-entry-' + entry.version} className="grid min-w-0 gap-[var(--vds-space-1)] rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] p-[var(--vds-space-3)]">
-        <h3 className="flex flex-wrap items-center gap-[var(--vds-space-2)] font-semibold">
+        <h3 className="flex flex-wrap items-center gap-[var(--vds-space-2)] font-[var(--vds-fw-semibold)]">
           <span>v{entry.version}</span>
           <Badge variant="outline">{translate(entry.status === 'released' ? 'iterationReleased' : 'iterationPrototype')}</Badge>
           {entry.version === manifest.current && <Badge>{translate('iterationCurrent')}</Badge>}

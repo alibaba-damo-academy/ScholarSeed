@@ -32,6 +32,41 @@ test('runtime notice is hidden only after its own failure card enters the render
   }
 })
 
+test('only the final answer of a completed turn offers copy and branch actions', async (context) => {
+  const fixture = await renderFixture(ROOT, {
+    launch: () => chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL }),
+  })
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL(`${FIXTURE}?forkAnchor`, fixture.url).href)
+  await page.getByRole('button', { name: 'Fork anchor', exact: true }).click()
+  const item = (id: string) => page.locator(`[data-message-item-id="${id}"]`)
+  const branches = (id: string) => item(id).getByTestId('message-fork-task')
+  const copies = (id: string) => item(id).getByRole('button', { name: '复制消息' })
+  const checkRows = async () => {
+    await expect(branches('healthy-item')).toHaveCount(1)
+    await expect(branches('partial-item')).toHaveCount(0)
+    await expect(branches('final-item')).toHaveCount(1)
+    await expect(branches('failed-item')).toHaveCount(0)
+    await expect(copies('healthy-item')).toHaveCount(1)
+    await expect(copies('partial-item')).toHaveCount(0)
+    await expect(copies('final-item')).toHaveCount(1)
+    await expect(copies('failed-item')).toHaveCount(1)
+    const answerSpacing = (id: string) =>
+      item(id)
+        .getByText(/response|fragment/i)
+        .evaluate((text) => {
+          const block = text.closest('.group\\/message')
+          return block ? getComputedStyle(block).marginBottom : null
+        })
+    assert.equal(await answerSpacing('partial-item'), '8px')
+    assert.equal(await answerSpacing('final-item'), '28px')
+  }
+  await checkRows()
+  await page.getByRole('button', { name: '重建消息流', exact: true }).click()
+  await checkRows()
+})
+
 for (const kind of ['authorization', 'generic']) {
   test(`cancelled ${kind} question keeps its real terminal state without success or submission`, async (context) => {
     const fixture = await renderFixture(ROOT, {

@@ -13,6 +13,7 @@
 | 读取或管理项目资源 | [资源](references/scholarseed-bridge/guides/resources.md) |
 | 解读 PDF 或检索证据 | [证据](references/scholarseed-bridge/guides/retrieval.zh.md) |
 | 读取历史或附加会话 | [历史](references/scholarseed-bridge/guides/history.md) |
+| 检索相关记忆或明确要求记住偏好 | [记忆](references/scholarseed-bridge/guides/memory.md) |
 | 传输、处理、发布文件或目录 | [产物](references/scholarseed-bridge/guides/artifacts.zh.md) |
 | 明确要求入库 | [入库](references/scholarseed-bridge/guides/imports.zh.md) |
 | 管理产品计划 | [计划](references/scholarseed-bridge/guides/plans.zh.md) |
@@ -21,6 +22,7 @@
 | 打开网页，包括外部浏览器请求 | [浏览器](references/scholarseed-bridge/guides/browser.zh.md) |
 | 提供可点击来源、结果或文件入口 | [链接](references/scholarseed-frontend/README.md) |
 | 使用原生产物预览或工作台 | [工作台](references/scholarseed-chat-ui/guides/workbench.zh.md) |
+| 说明文献和桌面设置的用法，或按用户的明确请求代操作 | [工作台操作](references/workbench-operations.zh.md) |
 | 展示普通图表或表格 | [展示](references/scholarseed-chat-ui/guides/conversation.zh.md) |
 | 用户选择行后继续 | [选择](references/scholarseed-chat-ui/guides/selection.zh.md) |
 | 创建或编辑任务 Canvas | [Canvas](references/scholarseed-chat-ui/guides/canvas.zh.md) |

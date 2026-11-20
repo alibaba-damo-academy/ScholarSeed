@@ -39,13 +39,14 @@ import { useNoteGeneration } from './generation'
 
 const NOTE_CARD_CLASS =
   'flex min-w-0 items-start rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)]'
-const NOTE_CARD_TITLE_CLASS = 'w-full font-[var(--vds-fw-semibold)]'
+const NOTE_CARD_TITLE_CLASS = 'w-full font-[var(--vds-fw-medium)]'
 const NOTE_CARD_SUMMARY_CLASS =
   'mt-[var(--vds-space-1)] line-clamp-2 whitespace-normal [overflow-wrap:anywhere] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
 const NOTE_CARD_TRAILING_CLASS = 'mt-[var(--vds-space-2)] mr-[var(--vds-space-2)] shrink-0'
 
 interface LiteratureNotesProps {
   itemId: string
+  projectId?: string
   notes: LiteratureNote[]
   onReload: () => Promise<void>
   reader?: DocumentPanelPresentation
@@ -60,11 +61,17 @@ interface LiteratureNotesProps {
 }
 
 export function LiteratureNotes(props: LiteratureNotesProps): React.JSX.Element {
-  return <LiteratureNotesContent key={props.itemId} {...props} />
+  return (
+    <LiteratureNotesContent
+      key={JSON.stringify([props.itemId, props.projectId ?? ''])}
+      {...props}
+    />
+  )
 }
 
 function LiteratureNotesContent({
   itemId,
+  projectId = '',
   notes,
   onReload,
   startNew = 0,
@@ -105,6 +112,7 @@ function LiteratureNotesContent({
     removingId,
   } = useNoteAutoSave({
     itemId,
+    projectId,
     notes,
   })
   const closeRef = useRef(close)
@@ -331,7 +339,7 @@ function LiteratureNotesContent({
           )}
         </NoteSources>
         {reader ? (
-          <div className="flex shrink-0 items-stretch gap-[var(--vds-space-2)] border-t border-[var(--vds-border-default)] pt-[var(--vds-space-2)]">
+          <div className="flex shrink-0 items-stretch gap-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-2)]">
             {reader.annotationAction?.()}
             <Button
               className="min-h-[var(--vds-control-height-sm)] min-w-0 flex-1 !whitespace-normal"

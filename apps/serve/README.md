@@ -60,9 +60,77 @@ Cross-domain protocols live in `platform/`, and implementations are injected by 
 
 Serve owns project-scoped scheduled tasks under `/api/serve/projects/{project_id}/schedules`. The API lists, saves, deletes, and manually runs schedules, and exposes their conversation groups and history. Requests are scoped to the authenticated owner and an available, non-archived project. Schedule revisions prevent stale updates; a task cannot be deleted while it is running.
 
-Schedules support one-time, interval, hourly, daily, weekly, monthly, and custom cron frequencies in an explicit IANA time zone. The lifespan-owned scheduler persists task and run state, prevents overlapping runs of the same task, and records completed, failed, interrupted, or missed runs. Each run opens a product session and submits the configured prompt through the normal session and turn services; the conversation endpoint can reopen a task's existing session or create one when none remains. Scheduled execution does not bypass normal model, credential, or turn admission.
+Schedules support one-time, interval, hourly, daily, weekly, monthly, and custom cron frequencies in an explicit IANA time zone. The lifespan-owned scheduler persists task and run state, allows overlapping automatic batches while atomically claiming each scheduled deadline once, and records completed, failed, interrupted, or missed runs. Each run opens a product session and submits the configured prompt through the normal session and turn services; the conversation endpoint only reopens an available execution session and never creates one. Scheduled execution does not bypass normal model, credential, or turn admission. Manual runs remain blocked while another batch of that task is running. Existing databases drop the former single-running-batch index without removing history.
+
+At scheduler startup, recovery records overdue deadlines before the fixed startup boundary as missed, without creating sessions or replaying them, even within the online 300-second lateness allowance. The next deadline retains the original cadence; a deadline at the startup boundary remains eligible. Recovery is atomic and runs once per project per scheduler instance. Missed records expose their reason in the execution history.
 
 <a id="thread-completion-accounting--线程完成计数"></a>
+## Editable Memory and Daily Reflection
+
+Memory uses the existing personalization database. The latest Markdown files live in
+`<ScholarSeed Home>/memory/` for personal background and `<project>/memory/` for the
+other four dimensions, alongside the project's `sessions/` directory. New sessions
+without an explicit project use the registered Literature Overview project; its stable
+role survives display-name changes. Historical session assignments are not migrated.
+
+The first question pins one global and one project file index. Resuming a session,
+switching tabs, five-turn synchronization and explicit remember requests keep those
+indexes. New sessions use the latest synchronized files. Local Markdown edits take
+precedence over automatic changes; confirmed deletions leave the current index, while
+unreadable files retain their last readable revision and show an unreadable preview.
+Settings and conversation previews show current files, independently of session pins.
+The task overview ends with a separate Memory card for the current conversation's
+committed additions and text modifications. Its session-authorized changes endpoint
+reads immutable consolidation snapshots, including the exact before/after content;
+it does not reconstruct history from the latest file or the last contributing session.
+Repeated edits remain separate changes under one dimension file. Evidence-only
+updates are omitted, and clearing a library also removes its historical changes.
+Settings continue to preview current documents; the task card previews saved changes.
+Structured entry headings preserve per-entry edits and deletions; free-form Markdown
+is retained as user-authored content. Automatic independent additions can still append.
+
+At each local half-hour boundary (`:00` and `:30`), Serve scans registered memory
+sessions and submits their unprocessed completed turns, even below five turns.
+This is a global schedule, not a per-session inactivity timer. Running, queued,
+confirmation-blocked, recovering, read-only and unauthorized sessions are skipped.
+The five-turn and explicit-remember triggers remain enabled. All triggers deduplicate
+completed, queued and running work per memory scope; enabling project memory does
+not repeat already processed global turns. The durable scan checkpoint catches up
+once on startup and avoids rescanning the same window after restart. Half-hour scans
+update libraries without releasing session pins and do not wait for model completion.
+Sessions deferred because authentication is unavailable are persisted separately from
+the scan window. Once authentication is restored, the next scheduler check retries
+only those sessions, including after another restart within the same window. Busy,
+read-only and disabled sessions still follow the normal scan admission rules.
+
+Each extraction receives the same session's completed conversation history through
+the trigger, with `new_message_ids` identifying the unprocessed messages for that
+batch. The prompt uses earlier messages as context and extracts new information
+from the marked messages. Processing progress records only the batch's new turns.
+
+At local 02:00, Serve flushes completed conversations below the five-turn threshold,
+consolidates each enabled library through the session's selected model and existing
+usage-accounting path, then releases idle session pins. Active tasks keep their old
+indexes and release after completion, before their next question. Startup catches up
+with the latest missed daily boundary; conversation records are retained. The scheduler
+joins actual background work during shutdown.
+
+File bodies are immutable, content-addressed revisions. Current indexes and session
+pins share them; garbage collection keeps current and referenced file revisions.
+Raw extraction evidence and its provenance remain in their existing tables. No database
+merge or historical-data migration is performed.
+
+| File operation | macOS | Windows |
+| --- | --- | --- |
+| Read and publish | Existing native private-directory handles; reject symlink redirection | Existing native private-directory handles; reject reparse redirection |
+| Local edits | UTF-8 Markdown; LF and CRLF accepted; compare observed text before replacement | Same text and conflict semantics; native sharing rules remain authoritative |
+| Missing/unreadable file | Confirmed absence removes the current entry; other read failures retain it | Same distinction, including access/sharing failures |
+| Clock | Local calendar boundary at 02:00, persisted completion date | Same local calendar and startup catch-up semantics |
+
+Deterministic coverage lives in `contract_memory_versions`, `contract_builtin_projects`
+and the existing memory, session and content suites. Native platform and real-model
+product acceptance remain separate from these contracts.
+
 ## Thread Completion Accounting
 
 `Activities.observe_thread` and `Activities.to_thread` release their reservations
@@ -345,7 +413,7 @@ The packaged default configuration source for a Windows per-user installation us
 <a id="windows-会话目录属性权限"></a>
 ## Windows Session Directory Attribute Permissions
 
-Default sessions continue to use Home/service/sessions/session-ID; neither old nor new sessions are migrated. The composition root passes only the three product directories Home, service, and sessions to sandbox permission preparation, adding non-inheritable read-attributes permission to each directory itself. It does not grant permissions recursively, expose directory listing or private file contents, or change UAC. Private-directory validation accepts this exact metadata permission; file permissions and inherited/content permissions remain strictly rejected. Home/projects remains in use for Trace ledger lookup and is not repurposed as the session workspace.
+Historical unassigned sessions continue to use Home/service/sessions/session-ID; they are not migrated. New unassigned sessions use the registered Literature Overview project. The composition root passes only the three product directories Home, service, and sessions to sandbox permission preparation, adding non-inheritable read-attributes permission to each directory itself. It does not grant permissions recursively, expose directory listing or private file contents, or change UAC. Private-directory validation accepts this exact metadata permission; file permissions and inherited/content permissions remain strictly rejected. Home/projects remains in use for Trace ledger lookup and is not repurposed as the session workspace.
 <a id="启动健康与能力"></a>
 ## Startup Health and Capabilities
 
