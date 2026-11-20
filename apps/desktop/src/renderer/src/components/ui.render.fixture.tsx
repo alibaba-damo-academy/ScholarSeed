@@ -36,6 +36,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
   Button,
+  Tag,
   NavigationButton,
   Card,
   CardContent,
@@ -311,6 +312,7 @@ function NavigationTabsReorderDemo(): React.JSX.Element {
 }
 
 function Fixture(): React.JSX.Element {
+  const [inputTags, setInputTags] = useState(['AI', 'Robotics'])
   const [controlledPopoverOpen, setControlledPopoverOpen] = useState(false)
   const controlledMenuRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -582,6 +584,19 @@ function Fixture(): React.JSX.Element {
         label="辅助说明"
         placeholder="请输入项目公开名称"
         data-testid="render-input-helper"
+      />
+      <Input
+        label="Keyword tags"
+        data-testid="render-input-tags"
+        startContent={inputTags.map((value) => (
+          <Tag
+            key={value}
+            closeLabel={`Remove ${value}`}
+            onClose={() => setInputTags((tags) => tags.filter((tag) => tag !== value))}
+          >
+            {value}
+          </Tag>
+        ))}
       />
       <Input
         helperText="名称将展示给团队成员。"

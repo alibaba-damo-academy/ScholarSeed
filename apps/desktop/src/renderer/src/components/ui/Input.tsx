@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { InputHTMLAttributes } from 'react'
+import type { InputHTMLAttributes, ReactNode } from 'react'
 import { forwardRef, useId, useState } from 'react'
 
 import {
@@ -27,9 +27,11 @@ export interface InputProps
   labelVariant?: LabelVariant
   size?: InputSize
   unstyled?: boolean
+  /** Content before the editable text, wrapping inside the shared input outline. */
+  startContent?: ReactNode
 }
 
-export interface PasswordInputProps extends Omit<InputProps, 'type'> {
+export interface PasswordInputProps extends Omit<InputProps, 'type' | 'startContent'> {
   hideLabel?: string
   showLabel?: string
   toggleClassName?: string
@@ -58,6 +60,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       labelVariant,
       size = 'md',
       unstyled = false,
+      startContent,
       ...props
     },
     ref
@@ -75,9 +78,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const messageId = message ? `${inputId}-message` : undefined
 
     return (
-      <label className={fieldClassName({})} htmlFor={inputId}>
+      <div className={fieldClassName({})}>
         {label ? (
-          <span
+          <label
+            htmlFor={inputId}
             className={fieldLabelClassName({ className: labelClassName, variant: labelVariant })}
             {...(labelSource ? { 'data-i18n-text': labelSource } : {})}
           >
@@ -90,30 +94,50 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
                 *
               </span>
             ) : null}
-          </span>
+          </label>
         ) : null}
-        <input
-          aria-describedby={messageId}
-          aria-invalid={isInvalid ? true : undefined}
-          className={cx(
-            inputClassName({ invalid: isInvalid, size }),
-            !unstyled && inputStyleClassName({ invalid: isInvalid, size }),
-            className
-          )}
-          id={inputId}
-          ref={ref}
-          {...props}
-        />
+        <div
+          className={
+            startContent !== undefined
+              ? cx(
+                  !unstyled && inputStyleClassName({ invalid: isInvalid, size }),
+                  'flex !h-auto flex-wrap items-center gap-[var(--vds-space-1)] py-[var(--vds-space-1)] focus-within:border-[var(--vds-border-brand)]',
+                  props.disabled && 'pointer-events-none opacity-[var(--vds-opacity-disabled)]'
+                )
+              : 'contents'
+          }
+        >
+          {startContent}
+          <input
+            aria-describedby={messageId}
+            aria-invalid={isInvalid ? true : undefined}
+            className={cx(
+              inputClassName({ invalid: isInvalid, size }),
+              !unstyled &&
+                startContent === undefined &&
+                inputStyleClassName({ invalid: isInvalid, size }),
+              startContent !== undefined &&
+                'min-w-[var(--vds-space-8)] flex-1 basis-[var(--vds-space-8)] border-0 bg-transparent p-0 text-inherit [font:inherit] outline-none placeholder:text-[var(--vds-text-placeholder)]',
+              className
+            )}
+            id={inputId}
+            ref={ref}
+            {...props}
+          />
+        </div>
         {message ? (
           <span
-            className={fieldMessageClassName({})}
+            className={cx(
+              fieldMessageClassName({}),
+              !isInvalid && '!text-[var(--vds-text-secondary)]'
+            )}
             id={messageId}
             {...(messageSource ? { 'data-i18n-text': messageSource } : {})}
           >
             {message}
           </span>
         ) : null}
-      </label>
+      </div>
     )
   }
 )
