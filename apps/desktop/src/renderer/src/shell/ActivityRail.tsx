@@ -36,6 +36,12 @@ const HOME_ACTIVITY_ITEM: ActivityItem = {
 }
 /** 首页空间只保留全局面条目：无项目上下文的图标表达不了「进入某个项目」。 */
 const HOME_SPACE_KEYS = ['home', 'discovery', 'literature', 'skills']
+const ACTIVITY_LABEL_KEYS = {
+  home: 'navigation.activity.home',
+  discovery: 'navigation.activity.discovery',
+  literature: 'navigation.activity.literature',
+  skills: 'navigation.activity.skills',
+} as const
 const ACTIVITY_ICON_BY_KEY: Partial<Record<string, React.JSX.Element>> = {
   home: <Box size={MENU_ICON_SIZE} strokeWidth={1.45} />,
   discovery: <Newspaper size={MENU_ICON_SIZE} strokeWidth={1.5} />,
@@ -90,6 +96,7 @@ const avatarText = (name: string): string => Array.from(name).slice(0, 1).join('
 export function ActivityRail(): React.JSX.Element {
   const { state, set, act, closeMenus } = useApp()
   const { t, i18n } = useTranslation('shell')
+  const englishNavigation = (i18n.resolvedLanguage || i18n.language).split('-')[0] === 'en'
   const { t: ui } = useTranslation('ui')
   const { t: accountText } = useTranslation('account')
   const {
@@ -119,7 +126,8 @@ export function ActivityRail(): React.JSX.Element {
       <nav className={ACTIVITY_RAIL_CLASS_NAME} aria-label={ui('navigation.modules')}>
         <div className={ACTIVITY_RAIL_MAIN_CLASS_NAME}>
           {items.map((view) => {
-            const label = view.label(i18n, { hasProject: false })
+            const labelKey = ACTIVITY_LABEL_KEYS[view.key as keyof typeof ACTIVITY_LABEL_KEYS]
+            const label = labelKey ? t(labelKey) : view.label(i18n, { hasProject: false })
             // 禁用时不画选中态：mainView 虽然仍停在这个视图，但它的面板已经隐藏、
             // 中央是品牌空态 —— 高亮加左侧指示条会让人以为它可点。
             const current =
@@ -133,6 +141,7 @@ export function ActivityRail(): React.JSX.Element {
                     unstyled
                     className={cx(
                       ACTIVITY_BUTTON_CLASS_NAME,
+                      englishNavigation && 'grid-cols-[minmax(0,1fr)]',
                       'content-center gap-[var(--vds-space-1)] px-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] aria-[current=false]:hover:text-[var(--vds-text-tertiary)] focus-visible:shadow-[var(--vds-focus-ring)]',
                       current && ACTIVITY_BUTTON_ACTIVE_CLASS_NAME
                     )}
@@ -147,7 +156,16 @@ export function ActivityRail(): React.JSX.Element {
                     }
                   >
                     {activityIconFor(view.key, view.icon)}
-                    <span className="min-w-0 max-w-full truncate">{label}</span>
+                    <span
+                      className={cx(
+                        'min-w-0 truncate',
+                        englishNavigation
+                          ? 'w-max max-w-[calc(var(--vds-layout-rail-width)-var(--vds-space-2))] justify-self-center'
+                          : 'max-w-full'
+                      )}
+                    >
+                      {label}
+                    </span>
                   </Button>
                 </Tooltip>
               </React.Fragment>
