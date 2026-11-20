@@ -228,7 +228,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
   Checkbox: {
     exports: ['Checkbox'],
     intents: ['复选框', '勾选', '多选', 'checkbox', '选中状态'],
-    use: '布尔勾选与多选列表项；多行文案用 align="first-line" 对齐首行，树或分组选择可用 checked="mixed" 表达部分选中',
+    use: '布尔勾选与多选列表项；size="small" 为12px，默认medium为16px；多行文案用 align="first-line" 对齐首行，树或分组选择可用 checked="mixed" 表达部分选中',
     replaces: ['input', 'label'],
     avoid: '互斥单选用 Radio; 立即生效的开关用 Switch',
   },

@@ -182,9 +182,9 @@
       "multi-select",
       "checkbox"
     ],
-    "use": "Boolean check and multi-select list items. Use align=\"first-line\" to align multiline text to its first line. For tree/group selection, use checked=\"mixed\" to represent a partially selected state.",
+    "use": "Boolean check and multi-select list items. size=\"small\" uses a 12px box; the default medium uses 16px. Use align=\"first-line\" to align multiline text to its first line. For tree/group selection, use checked=\"mixed\" to represent a partially selected state.",
     "avoid": "Use Radio for mutually exclusive single selection; use Switch for an immediately effective toggle.",
-    "sourceHash": "f7ccf38d8b9fd3de8fa14f89c0d34aebf3df879ff68b470df76d7dbdb964323b"
+    "sourceHash": "746d5dc36e74afd05a9ecc6f52aca29479a20ddeabb46bfcf42c79a194076a04"
   },
   "Collapsible": {
     "intents": [
