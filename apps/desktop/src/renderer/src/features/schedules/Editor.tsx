@@ -265,7 +265,9 @@ export function Editor({
               )}
               {value.frequency === 'custom' && (
                 <div className="grid w-full gap-[var(--vds-space-2)]">
-                  <Label htmlFor={`${id}-cron`}>{t('cron')}</Label>
+                  <Label required htmlFor={`${id}-cron`}>
+                    {t('cron')}
+                  </Label>
                   <Input
                     id={`${id}-cron`}
                     value={value.cron ?? ''}
