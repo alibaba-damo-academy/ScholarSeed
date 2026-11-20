@@ -17,7 +17,7 @@ A completed triage result includes these top-level fields.
 | Field | Content |
 | --- | --- |
 | feedback_id, description | Original identifier if supplied, and reported symptom |
-| baseline | reported_build, field_commit, source, analysis_commit, fallback_reason, skill_path and skill_commit |
+| baseline | reported_build, reported_field_commit (as supplied), field_commit (independently verified), source, analysis_commit, fallback_reason, skill_path and skill_commit |
 | feedback_type | defect, requirement, enhancement, non_defect or unknown |
 | information_sufficient | Boolean indicating whether the evidence can guide a repair |
 | missing_information | Objects with field, impact and request |
@@ -28,6 +28,8 @@ A completed triage result includes these top-level fields.
 | duplicate_assessment | Candidate IDs with supporting similarities and differences, or an empty list |
 | next_action | repair, request_information, product_review or record_conclusion |
 | rationale | Explain the route, referencing evidence IDs and validation scenarios |
+
+Before returning the result, check the build mapping. If only a historical excerpt supplies a SHA and its supporting build record or matching artifact cannot be inspected, preserve that SHA in reported_field_commit and set field_commit to null. An excerpt marked resolved is still a reported mapping. Record a separately verified mapping even if its Git object cannot be fetched, and describe any resulting reproduction limitation.
 
 Repair consumes a completed triage object directly when feedback_type is defect, information_sufficient is true and next_action is repair. It also requires the caller's current open repair target. A regression batch consumes actual repair results alongside candidate, environment, artifact and test identities.
 
