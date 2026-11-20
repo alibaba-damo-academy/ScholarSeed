@@ -12,6 +12,28 @@ const FIXTURE_URL = '/components/ui.render.fixture.html'
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 const MOTION_OBSERVATION_MS = 350
+test('input start content allows removable tags without changing the editable value or label', async () => {
+  await withFixture(async (page) => {
+    const input = page.getByRole('textbox', { name: 'Keyword tags' })
+    await input.fill('Draft')
+    await page.getByRole('button', { name: 'Remove AI', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Remove AI', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Remove Robotics', exact: true })).toBeVisible()
+    await expect(input).toHaveValue('Draft')
+    await page.getByText('Keyword tags', { exact: true }).click()
+    await expect(input).toBeFocused()
+    const helperId = await page.getByTestId('render-input-helper').getAttribute('aria-describedby')
+    const errorId = await page.getByTestId('render-input').getAttribute('aria-describedby')
+    const helperColor = await page
+      .locator(`[id="${helperId}"]`)
+      .evaluate((element) => getComputedStyle(element).color)
+    const errorColor = await page
+      .locator(`[id="${errorId}"]`)
+      .evaluate((element) => getComputedStyle(element).color)
+    assert.notEqual(helperColor, errorColor, 'Normal guidance must not use the error color')
+  })
+})
+
 test('off switches retain their track outline in explicit and system dark themes', async () => {
   await withFixture(async (page) => {
     const control = page.getByTestId('render-switch')

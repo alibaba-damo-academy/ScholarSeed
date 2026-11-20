@@ -358,9 +358,9 @@
       "search field",
       "password field"
     ],
-    "use": "**All** single-line inputs, including text/search/number/date types. Prefer PasswordInput for password entry; it includes a visibility toggle. size=standard matches the 36px form control in the design.",
+    "use": "**All** single-line inputs, including text/search/number/date types. Compose Tag in startContent to display removable tags that wrap inside the input outline. Prefer PasswordInput for password entry; it includes a visibility toggle. size=standard matches the 36px form control in the design.",
     "avoid": "Use Textarea for multiline input; InputOTP for segmented verification codes; Command for a candidate list.",
-    "sourceHash": "5fa3ed5ef6e811fbf5e805f7a670d2cc192a2d1a94f1e878e60913211b0be6ea"
+    "sourceHash": "8307c48887954d5292651677b0eeb472cb59140b047314caaa815caf32675ae7"
   },
   "SearchBox": {
     "intents": [
