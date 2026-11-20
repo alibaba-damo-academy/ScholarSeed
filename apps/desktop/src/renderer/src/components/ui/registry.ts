@@ -658,7 +658,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
       'chip',
       '标签筛选',
     ],
-    use: '轻量标签/chip, 默认按设计稿提供 24px 高度、浅绿底、绿色描边; 支持 small 尺寸、tone/variant 类型色, 可通过 onClose 展示关闭按钮; 需要保留每项自身配色与就地删除的筛选 chip 用 selected 表达选中态, role/aria-pressed 由调用方声明',
+    use: '轻量标签/chip, 默认按设计稿提供 24px 高度、浅绿底、绿色描边; 支持 small 尺寸、tab 尺寸复用 TabsTrigger 的字号和间距、tone/variant 类型色, 可通过 onClose 展示关闭按钮; 需要保留每项自身配色与就地删除的筛选 chip 用 selected 表达选中态, role/aria-pressed 由调用方声明',
     replaces: ['button', 'span'],
     avoid:
       '只展示状态/计数且不需要关闭时用 Badge; 不需要每项配色与就地删除的互斥/多选筛选, 用 ToggleGroup 或 Toggle',

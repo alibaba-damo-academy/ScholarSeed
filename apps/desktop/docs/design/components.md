@@ -9,6 +9,10 @@ Only component selection, business semantics, and consumption boundaries are spe
 
 ## Source of truth
 
+`Tag size="tab"` shares its font, padding, minimum height, and corner radius with
+`TabsTrigger`, while retaining tag content and close-button semantics. Use it for
+removable chips that must align with secondary tabs; it does not create a tab role.
+
 `components/ui/registry.ts` is the source of truth for intents and family metadata, and `components/ui/index.ts` is the sole consumption entry point. Refer to implementation source for specific props and behavior; `ComponentsPage.tsx` provides the coverage preview.
 
 ## Current / Required / Gap / Advisory

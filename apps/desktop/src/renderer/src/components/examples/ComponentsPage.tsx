@@ -5748,6 +5748,9 @@ export function ComponentsPage({
                     </Button>
                   )}
                   <Tag size="small">{t('elements.smallSize')}</Tag>
+                  <Tag size="tab" tone="neutral" onClose={() => setTagVisible(false)}>
+                    {t('elements.tagOne')}
+                  </Tag>
                   <Tag size="small" tone="success" onClose={() => setTagVisible(false)}>
                     {t('elements.smallSize')}
                   </Tag>

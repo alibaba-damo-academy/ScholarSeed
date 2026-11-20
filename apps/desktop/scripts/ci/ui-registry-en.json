@@ -578,9 +578,9 @@
       "close tag",
       "colored tag"
     ],
-    "use": "Lightweight label/chip, 24px high by default per the design with a pale green background and green border. Supports small size and tone/variant semantic colors, and can show a close button via onClose. For filter chips that retain per-item colors and can be removed in place, use selected to represent selection; the caller declares role/aria-pressed.",
+    "use": "Lightweight label/chip, 24px high by default per the design with a pale green background and green border. Supports small size, tab size sharing the font and spacing of TabsTrigger, and tone/variant semantic colors, and can show a close button via onClose. For filter chips that retain per-item colors and can be removed in place, use selected to represent selection; the caller declares role/aria-pressed.",
     "avoid": "Use Badge for status/count display that does not need dismissal. For mutually exclusive/multi-select filters that do not need per-item colors and in-place removal, use ToggleGroup or Toggle.",
-    "sourceHash": "d613a33a12be357d92dcb4c9357c6f738bc5f807cd5430a8269e376bd381b474"
+    "sourceHash": "7731850f2246f551a070f50be790fb9a5cc883291dfa969c05c079ff97616b55"
   },
   "Table": {
     "intents": [
