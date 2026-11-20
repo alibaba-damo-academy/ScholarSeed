@@ -106,7 +106,7 @@ class WorkbenchToolInvocation(BaseModel):
     input: dict[str, JsonValue]
 
 
-BRIDGE_COMMAND = "scholarseed-bridge"
+BRIDGE_COMMAND = "scholarseed-cli"
 BRIDGE_CALLBACK_REQUEST_HEADER = "X-ScholarSeed-Callback-Request"
 BRIDGE_CALLBACK_TURN_HEADER = "X-ScholarSeed-Callback-Turn"
 BRIDGE_CALLBACK_REQUEST_CHARS = 128

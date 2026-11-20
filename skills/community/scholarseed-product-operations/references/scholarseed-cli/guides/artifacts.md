@@ -15,7 +15,7 @@ Use the typed `publish_artifacts` tool for delivery; no preliminary contract rea
 describe call is needed. If this tool is unavailable in an older host, use the bundled
 [artifact contract](../contracts/artifact.jsonl) for `artifact/publish` and the
 [Bridge fallback](../README.md) only if the contract is missing or stale.
-The legacy `scholarseed-bridge` entry uses `capability=artifact`, `operation=publish`,
+The legacy `scholarseed-cli` entry uses `capability=artifact`, `operation=publish`,
 and `request={"path":"relative/path","role":"final"}` for one file.
 Never invoke the Bridge through shell or inspect its credentials. After the requested
 operation and necessary verification, publish the deliverables, inspect each successful

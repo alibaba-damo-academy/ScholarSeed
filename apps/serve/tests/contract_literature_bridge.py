@@ -33,7 +33,6 @@ from service.assistant.service.authorization import (
 from service.assistant.service.excerpts import MODEL_EXCERPT_BYTES, model_excerpt
 from service.chat.persistence.catalog import SessionCatalogStore, SessionPrincipal, SessionStatus
 from service.chat.service.tasks import ProductTaskLease
-from service.cli.bridge import parser
 from service.content.domain.model import ContentError
 from service.content.persistence.catalog import ContentCatalog
 from service.content.service.port import ContentService, ProjectRegistry
@@ -101,6 +100,8 @@ from service.workbench.service.indexing import (
     PdfIndexService,
 )
 from tests import contract_citations as fixtures
+
+from .bridge_baseline import parser
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 PROJECT_LITERATURE_SKILL = REPO_ROOT / "skills" / "community" / "project-literature" / "SKILL.md"

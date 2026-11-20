@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import secrets
 from collections.abc import AsyncIterator, Callable
-from typing import TypeVar, cast
+from typing import Any, TypeVar, cast
 
 from fastapi import HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+from starlette.status import HTTP_400_BAD_REQUEST
 
 from service.chat.runtime.live import LiveSession
 from service.chat.service.sessions import SessionService
@@ -31,6 +34,20 @@ from service.platform.vocabulary import (
 )
 
 BridgeCallerT = TypeVar("BridgeCallerT", bound=BridgeCaller)
+PARAMETER_ERROR = "bridge_invalid_parameters"
+VALIDATION_DETAIL_LIMIT = 32
+
+
+def invalid_bridge_request(request: Request, error: ValueError) -> JSONResponse:
+    payload: dict[str, Any] = {"ok": False, "error": PARAMETER_ERROR}
+    if getattr(request.state, "bridge_cli_grant", None) and isinstance(error, ValidationError):
+        payload["validation_errors"] = [
+            {"path": list(item["loc"]), "type": item["type"]}
+            for item in error.errors(include_input=False, include_context=False, include_url=False)[
+                :VALIDATION_DETAIL_LIMIT
+            ]
+        ]
+    return JSONResponse(payload, HTTP_400_BAD_REQUEST)
 
 
 def scoped_bridge_caller(

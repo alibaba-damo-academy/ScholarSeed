@@ -6,7 +6,7 @@
 （例如文献综述执行流程）时使用产品计划。普通科研、多步骤、长工具、检索和产物发布
 都不要求产品计划；文字方案或原生轻量计划也不启用它。
 
-尚未启用时，读取打包的 plan/enable 契约，以 scholarseed-bridge 调用 capability=plan、
+尚未启用时，读取打包的 plan/enable 契约，以 scholarseed-cli 调用 capability=plan、
 operation=enable，request 为 purpose=user_requested 或 workflow_required 及实际需求 reason。
 它只返回当前状态，不授权执行、不创建步骤、不开始计时。本轮随后走 [Bridge 路径](plans/fallback.zh.md)，
 不要把产品参数传给接受 plan/explanation 的 Codex 原生 update_plan；宿主在下一回合边界选择

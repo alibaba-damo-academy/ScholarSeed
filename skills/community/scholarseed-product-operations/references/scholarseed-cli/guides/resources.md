@@ -41,7 +41,7 @@ its navigation URL with `resource/stat` using the product-relative path; do not
 use a relative Markdown link that would resolve under the session workdir.
 The URL is source navigation, not a PDF evidence receipt or proof of reading.
 
-`scholarseed-bridge` with `capability=resource`, `operation=list`, `request={}` is
+`scholarseed-cli` with `capability=resource`, `operation=list`, `request={}` is
 optional, not the default access path or a substitute for filesystem reads or writes
 when a real locator exists. Use it for a complete product-managed logical inventory
 or authorized linked-root availability; read the bundled contract for the selected operation and

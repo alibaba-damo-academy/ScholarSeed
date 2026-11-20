@@ -12,7 +12,7 @@ months without the chosen day are skipped. Do not silently change dates. Preserv
 permissions. Default to a concise task name if none is given.
 
 Once these details are clear and the user has requested creation, call
-`schedule/create` through `scholarseed-bridge`. Do not publish a proposal or ask
+`schedule/create` through `scholarseed-cli`. Do not publish a proposal or ask
 for another confirmation. Clarify missing details with ordinary conversation,
 without a card; do not create anything until they are complete.
 

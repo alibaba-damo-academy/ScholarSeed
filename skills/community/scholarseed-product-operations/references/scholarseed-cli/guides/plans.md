@@ -9,7 +9,7 @@ research, multiple steps, long tools, retrieval and artifact publication do not
 require it. A written proposal or native lightweight plan does not enable it.
 
 When no product plan is enabled, read the bundled `plan/enable` contract and call
-`scholarseed-bridge` with capability `plan`, operation `enable`, and request
+`scholarseed-cli` with capability `plan`, operation `enable`, and request
 `{purpose:"user_requested"|"workflow_required", reason:"actual need"}`. This does
 not authorize execution, create stages, or start timing. It returns current state.
 Use the [Bridge path](plans/fallback.md) for the rest of this turn; do not pass
