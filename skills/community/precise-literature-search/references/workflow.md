@@ -147,7 +147,7 @@ deadline; other release formats are rejected. See SKILL.md for commands.
 
 ## Download execution boundary
 
-Use the capability matrix in `SKILL.md` and the selected download module's invocation rules. If the download stage is blocked by a missing or inconsistent `downloads/acquire-result.json`, remain in `DOWNLOADING_OPEN`; complete the `scholarseed_bridge` tool calls the script's reason asks for, save the verbatim acquire response, and rerun the stage. Do not relabel the event as an arXiv access failure and do not download inside the sandbox yourself.
+Use the capability matrix in `SKILL.md` and the selected download module's invocation rules. If the download stage is blocked by a missing or inconsistent `downloads/acquire-result.json`, remain in `DOWNLOADING_OPEN`; complete the `scholarseed-bridge` tool calls the script's reason asks for, save the verbatim acquire response, and rerun the stage. Do not relabel the event as an arXiv access failure and do not download inside the sandbox yourself.
 
 Report verified acquisition, failure and skipped counts. Acquired full text is managed evidence for the authorized task, not a saved file or a library entry. Use `pdf read` for the authorized references. Library actions and BibTeX export are available in research results.
 

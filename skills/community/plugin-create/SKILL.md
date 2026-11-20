@@ -2,7 +2,7 @@
 name: plugin-create
 description: Create or revise a local ScholarSeed workflow plugin with verified host interactions, fixed OpenUI result views where applicable, editable source and an inspected installation ZIP.
 description_zh: 为书深创建或迭代本地工作流插件，核实宿主交互，适用时用固定 OpenUI 布局展示结果，交付可编辑源码和经检查的安装包。
-version: "0.5.31"
+version: "2026.11.19+cli.1"
 ---
 
 # Create a ScholarSeed workflow plugin
@@ -47,6 +47,6 @@ Validate actual-shaped requests, then pack a new ZIP outside the source director
 scholarseed-skill-python -m service.cli.plugins pack "$SESSION_DIR/my-plugin-source" --name my-plugin --version 0.1.0 --output "$SESSION_DIR/my-plugin-0.1.0.zip" --check-entries
 ```
 
-Require the applicable checks and keep the resulting SHA-256. Do not bundle secrets, caches or dependency environments. Preview the exact candidate where supported. Deliver editable source and the ZIP, then publish the installation card through `scholarseed_bridge` → `plugin/install` with `{request_id, path, sha256}`. Use the workspace-relative ZIP path and checked digest. If delivery is unknown, retry with identical values. `published` means the user can decide whether to install; never install directly or poll for their decision.
+Require the applicable checks and keep the resulting SHA-256. Do not bundle secrets, caches or dependency environments. Preview the exact candidate where supported. Deliver editable source and the ZIP, then publish the installation card through `scholarseed-bridge` → `plugin/install` with `{request_id, path, sha256}`. Use the workspace-relative ZIP path and checked digest. If delivery is unknown, retry with identical values. `published` means the user can decide whether to install; never install directly or poll for their decision.
 
 For a new revision, bump both source versions and use a fresh archive and request ID. Never replace a ZIP referenced by an earlier card. If keeping iteration notes, record package identity, source, ZIP, digest and request ID. Report package, preview, user-authorized installation and actual usage separately. Verify usage with a real task after installation and enablement; do not present package or preview checks as runtime success.

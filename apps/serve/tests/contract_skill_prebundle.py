@@ -835,16 +835,55 @@ def _dependency_identity() -> None:
         )
 
 
+def _plugin_identity_is_atomic() -> None:
+    with tempfile.TemporaryDirectory(prefix="skill-plugin-identity-") as temporary:
+        root = Path(temporary)
+        source = root / "community"
+        _write_source_skill(source / "example")
+        (root / "registry.json").write_bytes(json_bytes({"dependencies": {"example": {}}}))
+        descriptor = {
+            "schema": 2,
+            "id": "example",
+            "version": "1.0.0",
+            "host": ">=0.3.0",
+            "skill": "SKILL.md",
+            "capabilities": [],
+        }
+        path = source / "example/.scholarseed-plugin.json"
+        path.write_bytes(json_bytes(descriptor))
+        target = root / "compiled"
+        compile_source_skills(target, source)
+        original = (target / "example/.scholarseed-package.json").read_bytes()
+        for label, invalid in (
+            ("version", json_bytes({**descriptor, "version": "0.9.0"})),
+            ("name", json_bytes({**descriptor, "id": "another"})),
+            ("invalid JSON", b"{"),
+            ("duplicate keys", json_bytes(descriptor).replace(b'"id":', b'"id":"other","id":')),
+        ):
+            path.write_bytes(invalid)
+            try:
+                compile_source_skills(target, source)
+            except SkillPackError:
+                check(
+                    f"plugin {label} failure preserves the previously verified pack",
+                    (target / "example/.scholarseed-package.json").read_bytes() == original,
+                )
+            else:
+                check(f"plugin {label} mismatch must reject the pack", False)
+
+
 def main() -> int:
     _dependency_identity()
+    _plugin_identity_is_atomic()
     with tempfile.TemporaryDirectory(prefix="bridge-entry-pack-") as temporary:
         target = Path(temporary) / "skills"
         compile_source_skills(target)
         document = (target / "agentic-search/SKILL.md").read_text(encoding="utf-8")
         check(
-            "standalone search publishes through the model tool",
-            "scholarseed_bridge" in document
-            and "scholarseed-bridge literature result" not in document,
+            "standalone search publishes through the scoped CLI",
+            "`scholarseed-bridge` CLI" in document
+            and '"operation":"result"' in document
+            and "scholarseed_bridge" not in document,
         )
         check(
             "standalone search retains its metadata checkpoint",

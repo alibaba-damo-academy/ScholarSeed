@@ -1,13 +1,13 @@
 ---
 name: pdf-evidence
-version: 0.1.3
+version: "2026.11.19+cli.1"
 description: "Read PDFs sent or selected in this turn; discover and read authorized project resource PDFs when no turn reference matches. Cite verified PDF bridge fragments and retrieve their annotations when requested. Not for stored literature catalogue papers, which use project-literature."
 description_zh: "读取本轮发送、选中的 PDF；本轮引用不匹配时发现并读取项目资料库的已授权 PDF。引用已核验的 PDF Bridge 片段，按需读取批注。已存文献库论文使用 project-literature。"
 ---
 
 # PDF Evidence
 
-Use the `scholarseed_bridge` model tool, not a terminal executable. The backend binds
+Use the `scholarseed-bridge` CLI, inside the authorized shell environment. The backend binds
 authorization to this session and turn; never supply a guessed project, session or file path.
 
 ## Read only relevant evidence
