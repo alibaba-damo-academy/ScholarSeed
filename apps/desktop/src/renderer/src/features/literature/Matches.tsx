@@ -621,7 +621,12 @@ function SearchContents({
                   className="!h-[var(--vds-control-height-xs)] !w-fit max-w-full !justify-start gap-[var(--vds-space-2)] !px-0 !py-0 !text-[length:var(--vds-font-body-lv2)] !font-[number:var(--vds-fw-regular)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-text-secondary)] hover:!bg-transparent active:!bg-transparent"
                 >
                   {running ? (
-                    <Spinner imageSrc={aiThinking} size="sm" aria-hidden="true" />
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex size-[var(--vds-control-height-xs)] shrink-0 items-center justify-center"
+                    >
+                      <Spinner imageSrc={aiThinking} size="sm" aria-hidden="true" />
+                    </span>
                   ) : (
                     <span
                       aria-hidden="true"
