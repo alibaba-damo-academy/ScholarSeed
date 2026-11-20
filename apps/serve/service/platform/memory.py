@@ -10,6 +10,7 @@ from service.platform.vocabulary import BRIDGE_ROUTE_PREFIX
 
 MEMORY_CAPABILITY = "memory"
 MEMORY_SYNC_TURNS = 5
+MEMORY_IDLE_SECONDS = 30 * 60
 MEMORY_SETTINGS_KEY = "memory"
 MEMORY_GLOBAL_DIMENSIONS = frozenset(("personal_background",))
 MEMORY_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "memory/"
