@@ -283,6 +283,7 @@ export function ScheduleOverview(): React.JSX.Element | null {
                 {t('overviewTitle', { name: task.name })}
               </EllipsisText>
               <ScheduleMenu
+                className="pointer-events-none opacity-0 group-hover/schedule-card:pointer-events-auto group-hover/schedule-card:opacity-[var(--vds-opacity-full)] group-focus-within/schedule-card:pointer-events-auto group-focus-within/schedule-card:opacity-[var(--vds-opacity-full)] group-data-[menu-open=true]/schedule-card:pointer-events-auto group-data-[menu-open=true]/schedule-card:opacity-[var(--vds-opacity-full)]"
                 onOpenChange={setMenuOpen}
                 busy={busy}
                 running={running}
