@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.status import HTTP_400_BAD_REQUEST, HTTP_403_FORBIDDEN, HTTP_408_REQUEST_TIMEOUT
 
-from service.chat.api.bridge import bridge_caller, session_bridge_admission
+from service.chat.api.bridge import bridge_caller, callback_headers, session_bridge_admission
 from service.chat.persistence.catalog import (
     BrowserActionCapacityError,
     BrowserActionStatus,
@@ -238,8 +238,8 @@ def register_browser_routes(
             and not durable_action
         ):
             return JSONResponse({"ok": False, "error": BROWSER_ACTION_UNAVAILABLE})
-        request_id = request.headers.get(BRIDGE_CALLBACK_REQUEST_HEADER, "")
-        callback_turn_id = request.headers.get(BRIDGE_CALLBACK_TURN_HEADER, "")
+        request_id = callback_headers(request).get(BRIDGE_CALLBACK_REQUEST_HEADER, "")
+        callback_turn_id = callback_headers(request).get(BRIDGE_CALLBACK_TURN_HEADER, "")
         if (
             not request_id
             or len(request_id) > BRIDGE_CALLBACK_REQUEST_CHARS

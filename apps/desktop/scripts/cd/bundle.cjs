@@ -52,8 +52,6 @@ const BINARY_PACKAGES = assembly.BINARY_PACKAGES
 const REQUIREMENTS_FILENAME = 'python-requirements.txt'
 const INVENTORY_FILENAME = 'python-dependencies.json'
 const VERIFIER_FILENAME = 'dependencies.py'
-const BRIDGE_COMMAND = 'scholarseed-bridge'
-const COMPAT_DIRECTORY = 'compat'
 const ENTRY_POINT_REFERENCE = /^([^\[\]]+?)(?:\s*\[([^\[\]]*)\])?$/
 const ENTRY_POINT_MODULE = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/
 const ENTRY_POINT_FUNCTION = /^[A-Za-z_][A-Za-z0-9_]*$/
@@ -444,11 +442,8 @@ function writeConsoleScriptShells(python, bin, target, component) {
   if (component) sitePackagesRoots.push(component.pylibs)
   const commands = collectConsoleScripts(sitePackagesRoots)
   for (const [name, entry] of Object.entries(commands)) {
-    const directory = name === BRIDGE_COMMAND ? path.join(path.dirname(bin), COMPAT_DIRECTORY) : bin
+    const directory = bin
     const filename = process.platform === 'win32' ? `${name}.cmd` : name
-    if (name === BRIDGE_COMMAND && fs.existsSync(path.join(bin, filename))) {
-      throw new Error('stale bridge launcher in Agent PATH; rebuild in a fresh resource directory')
-    }
     fs.mkdirSync(directory, { recursive: true })
     // pip's entry-point contract is `module:function`; the launcher must call
     // exactly that function. Using `python -m module` would only work when the

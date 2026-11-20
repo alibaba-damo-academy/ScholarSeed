@@ -1174,9 +1174,11 @@ def restrict_private_directory(root: Path) -> None:
         directory.close()
 
 
-def open_private_directory(root: Path, parts: tuple[str, ...]) -> DirectoryHandle:
+def open_private_directory(
+    root: Path, parts: tuple[str, ...], *, search_ancestors: bool = False
+) -> DirectoryHandle:
     if os.name != WINDOWS_PLATFORM:
-        directory = open_directory(root, ())
+        directory = open_directory(root, (), search_ancestors=search_ancestors)
         try:
             validate_private_descriptor(directory.fileno(), directory=True)
             for name in parts:
@@ -1448,6 +1450,7 @@ def open_directory(
     *,
     create: bool = False,
     final_access: int = FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+    search_ancestors: bool = False,
 ) -> DirectoryHandle:
     """Open every ancestor without following a symlink or Windows reparse point.
 
@@ -1457,14 +1460,24 @@ def open_directory(
     """
     if not root.is_absolute():
         raise ValueError(DIRECTORY_PATH_INVALID)
+    if search_ancestors and create:
+        raise ValueError("search-only ancestors cannot authorize creation")
     steps = tuple((part, False) for part in root.parts[1:]) + tuple(
         (part, create) for part in parts
     )
     if os.name != WINDOWS_PLATFORM:
-        descriptor = os.open(root.anchor, os.O_RDONLY | DIRECTORY | NOFOLLOW)
+        # Search-only pins retain no-follow traversal without requiring directory
+        # enumeration above a narrowly readable sandbox exception. The leaf stays
+        # an ordinary readable directory; this does not authorize listing parents.
+        ancestor_access = (
+            (getattr(os, "O_SEARCH") if sys.platform == DARWIN else getattr(os, "O_PATH"))
+            if search_ancestors
+            else os.O_RDONLY
+        )
+        descriptor = os.open(root.anchor, ancestor_access | DIRECTORY | NOFOLLOW)
         path = Path(root.anchor)
         try:
-            for part, may_create in steps:
+            for index, (part, may_create) in enumerate(steps):
                 _validate_part(part)
                 if may_create:
                     try:
@@ -1472,7 +1485,8 @@ def open_directory(
                         os.fsync(descriptor)
                     except FileExistsError:
                         pass
-                child = os.open(part, os.O_RDONLY | DIRECTORY | NOFOLLOW, dir_fd=descriptor)
+                access = os.O_RDONLY if index == len(steps) - 1 else ancestor_access
+                child = os.open(part, access | DIRECTORY | NOFOLLOW, dir_fd=descriptor)
                 os.close(descriptor)
                 descriptor = child
                 path /= part

@@ -27,6 +27,13 @@ generation-only 仍禁用计划。原生计划快照不会激活产品计划流�
 <a id="提供什么"></a>
 ## What It Provides
 
+Session capabilities use the runtime version observed at successful open, before
+publishing the binding. Their read-only projection remains available during native
+detach and after close; it does not dereference an unloaded Thread's Host. This
+prevents concurrent product status/list reads from failing during suspend/resume.
+The retained declaration grants no authority to execute on a detached session;
+command admission and native resource gates still determine actual availability.
+
 `ModelCapabilities.native_agent_messages=False` constrains `multi_agent_version` on the corresponding frozen catalog row to official V1 and disables the V2 override in that model's Thread config.
 Other native metadata (including Lite, tool mode, instruction templates, and unknown extension fields) remains unchanged; unknown or supported connections do not change backend selection. V1's `fork_context=true` inherits context through native FullHistory; local spawn, send_input, and wait do not depend on managed AgentMessage. Existing V2 Threads retain their historical version; this projection does not migrate, delete, or textualize their encrypted history. When unsupported, the product capability terminal state still rejects explicitly.
 
