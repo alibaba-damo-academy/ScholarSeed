@@ -195,6 +195,7 @@ from service.literature.api.catalogue import register_global_routes
 from service.literature.api.curation import register_curation_bridge
 from service.literature.api.evidence import register_card_bridge
 from service.literature.api.gate import FulltextGate
+from service.literature.api.hotpapers import register_hotpapers_routes
 from service.literature.api.insights import register_insight_routes
 from service.literature.api.papermeta import register_papermeta_routes
 from service.literature.api.reading import register_reading_routes
@@ -4814,6 +4815,7 @@ def _compose_app(
     )
     register_global_routes(app, catalogue_repository=literature_repository)
     register_papermeta_routes(app)
+    register_hotpapers_routes(app)
     literature_pdf = LiteraturePdf(literature_repository)
     register_insight_routes(
         app,
