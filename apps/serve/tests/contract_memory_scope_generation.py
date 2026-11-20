@@ -462,6 +462,95 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(1, self.model.extractions)
         self.assertEqual(result["scope_revisions"], {"global": 1, "project": 1})
 
+    async def test_project_overview_can_finish_while_global_overview_waits(self):
+        global_started = asyncio.Event()
+        project_finished = asyncio.Event()
+        complete = self.model.complete
+
+        async def overlapping(system, payload, schema, purpose):
+            if purpose == "overview":
+                personal = payload["entries"][0]["dimension"] == "personal_background"
+                if personal:
+                    global_started.set()
+                    await asyncio.wait_for(project_finished.wait(), 5)
+                else:
+                    await asyncio.wait_for(global_started.wait(), 5)
+                    result = await complete(system, payload, schema, purpose)
+                    project_finished.set()
+                    return result
+            return await complete(system, payload, schema, purpose)
+
+        with patch.object(self.model, "complete", side_effect=overlapping):
+            result = await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+        self.assertTrue(project_finished.is_set())
+        self.assertTrue(result["overview_published"])
+        self.assertEqual(result["scope_revisions"], {"global": 1, "project": 1})
+        for namespace in ("global", self.a):
+            path = self.document_directory(self.owner, namespace)
+            self.assertTrue((path / "MEMORY.md").is_file())
+            self.assertFalse(list(path.glob("*.pending")))
+
+    async def test_global_failure_joins_project_and_retry_reuses_project(self):
+        complete = self.model.complete
+        failed = asyncio.Event()
+
+        async def fail_global(system, payload, schema, purpose):
+            if purpose == "maintenance":
+                if payload["dimension"] == "personal_background":
+                    failed.set()
+                    raise ValueError("global failed")
+                await failed.wait()
+                await asyncio.sleep(0)
+            return await complete(system, payload, schema, purpose)
+
+        with patch.object(self.model, "complete", side_effect=fail_global):
+            with self.assertRaisesRegex(ValueError, "global failed"):
+                await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+        self.assertEqual(self.store.revision(self.owner, "global"), 0)
+        self.assertEqual(self.store.revision(self.owner, self.a), 1)
+        project_calls = len(self.store.calls(self.owner, self.a))
+        result = await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+        self.assertTrue(result["overview_published"])
+        self.assertEqual(self.model.extractions, 1)
+        self.assertEqual(len(self.store.calls(self.owner, self.a)), project_calls)
+
+    async def test_cancellation_joins_both_scopes_before_releasing_locks(self):
+        entered = set()
+        exited = set()
+        both_started = asyncio.Event()
+        complete = self.model.complete
+
+        async def blocked(system, payload, schema, purpose):
+            if purpose != "maintenance":
+                return await complete(system, payload, schema, purpose)
+            dimension = payload["dimension"]
+            entered.add(dimension)
+            if len(entered) == 2:
+                both_started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                await asyncio.sleep(0)
+                exited.add(dimension)
+
+        with patch.object(self.model, "complete", side_effect=blocked):
+            task = asyncio.create_task(self.service.ingest(self.owner, self.a, self.snapshot("A")))
+            try:
+                await asyncio.wait_for(both_started.wait(), 5)
+            finally:
+                task.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await task
+        self.assertEqual(exited, {"personal_background", "research_focus"})
+        for namespace in ("global", self.a):
+            self.assertFalse(self.service.scope_writers[self.owner, namespace].locked())
+            self.assertFalse(
+                any(
+                    batch["status"] == "running"
+                    for batch in self.store.batches(self.owner, namespace)
+                )
+            )
+
     async def test_overview_dates_follow_latest_new_evidence_not_all_historical_support(self):
         calls = []
         complete = self.model.complete
