@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -31,6 +31,8 @@ from service.literature.schema import (
 from service.literature.service.attachment import LiteratureAttachmentContent
 from service.literature.service.pdf import LiteraturePdf
 from service.literature.service.records import AttachmentRecords
+from service.perception.service import MemoryService
+from service.perception.store import MemoryStore
 from service.platform.activity import Activities, MaintenanceActive
 from service.platform.content import RootKind
 from service.platform.notifications import Change, ChangeHub, ChangeTopic
@@ -285,6 +287,9 @@ def test_exact_attachment_routes_enforce_parent_media_and_two_revisions() -> Non
         media_type=BINARY_MEDIA_TYPE,
     )
     app = FastAPI()
+    memory = MemoryStore(root / "memory.sqlite3")
+    memory.configure("local", True)
+    app.state.perception = MemoryService(memory, Mock())
     with patch.object(literature_files, "SERVICE_LITERATURE_FILES_DIR", files):
         register_reading_routes(
             app,
@@ -313,6 +318,16 @@ def test_exact_attachment_routes_enforce_parent_media_and_two_revisions() -> Non
             },
         )
         assert saved.status_code == 200
+        assert len(memory.pending("local")[0]["events"]) == 4
+        assert {
+            (event["source"], event["action"]) for event in memory.pending("local")[0]["events"]
+        } == {
+            (f"annotation:{pdf['id']}:marks:mark-1", "mark"),
+            (f"annotation:{pdf['id']}:marks:point", "mark"),
+            (f"annotation:{pdf['id']}:comments:comment-1", "comment"),
+            (f"annotation:{pdf['id']}:comments:point-body", "comment"),
+        }
+        assert app.state.perception.capture_failures == 0
         assert Change(ChangeTopic.RECORDS, subject=pdf["id"]) in changes
         changes.clear()
         assert saved.json()["records"] == decode_records(_point_records())
@@ -325,6 +340,15 @@ def test_exact_attachment_routes_enforce_parent_media_and_two_revisions() -> Non
             },
         )
         assert stale_record_write.status_code == 412
+        assert len(memory.pending("local")[0]["events"]) == 4
+        assert {
+            (event["source"], event["action"]) for event in memory.pending("local")[0]["events"]
+        } == {
+            (f"annotation:{pdf['id']}:marks:mark-1", "mark"),
+            (f"annotation:{pdf['id']}:marks:point", "mark"),
+            (f"annotation:{pdf['id']}:comments:comment-1", "comment"),
+            (f"annotation:{pdf['id']}:comments:point-body", "comment"),
+        }
         assert changes == []
         Path(pdf["path"]).write_bytes(b"%PDF-1.4\nreplacement\n")
         stale = client.get(route)

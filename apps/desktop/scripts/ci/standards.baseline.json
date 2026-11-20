@@ -5,11 +5,6 @@
     "fixedTailwindColor": 0,
     "visualInlineStyle": 0
   },
-  "src/renderer/src/components/business/Feedback.tsx": {
-    "rawColor": 1,
-    "fixedTailwindColor": 1,
-    "visualInlineStyle": 0
-  },
   "src/renderer/src/components/business/Sidebar.tsx": {
     "rawColor": 0,
     "fixedTailwindColor": 0,
@@ -96,7 +91,7 @@
     "visualInlineStyle": 0
   },
   "src/renderer/src/styles.css": {
-    "rawColor": 58,
+    "rawColor": 49,
     "fixedTailwindColor": 0,
     "visualInlineStyle": 0
   }

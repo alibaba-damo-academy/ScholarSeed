@@ -58,7 +58,7 @@ export function AnswerTable({
           writeText={writeClipboard}
         />
       </div>
-      <div className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)]">
+      <div className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)]">
         <ScrollArea orientation="horizontal" viewportProps={{ tabIndex: 0 }}>
           <Table density="compact" className="w-full">
             <TableHeader className="bg-[var(--vds-surface-muted)]">
@@ -209,7 +209,7 @@ export function AnswerCanvas({
   return (
     <section
       data-testid="answer-canvas"
-      className="min-w-0 overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)]"
+      className="min-w-0 overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)]"
     >
       <header className="flex min-w-0 items-center gap-[var(--vds-space-2)] px-[var(--vds-space-3)] py-[var(--vds-space-2)]">
         <span className="shrink-0 text-[var(--vds-text-secondary)] [&>svg]:size-[var(--vds-icon-7)]">

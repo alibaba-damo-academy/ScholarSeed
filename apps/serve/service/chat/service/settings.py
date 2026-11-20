@@ -38,6 +38,7 @@ from service.chat.constants import (
     FollowUpMode,
 )
 from service.paths import SERVE_SETTINGS_FILE
+from service.platform.memory import MEMORY_SETTINGS_KEY
 from service.platform.resources import (
     DEFAULT_MAX_VERSION_FILE_SIZE_KB,
     DEFAULT_MAX_VERSIONS_PER_FILE,
@@ -131,6 +132,26 @@ class SettingsService:
     def workflow_default(self) -> bool:
         value = self._read().get(GLOBAL_WORKFLOW_DEFAULT_KEY)
         return value if isinstance(value, bool) else DEFAULT_WORKFLOW_ENABLED
+
+    def memory(self) -> dict[str, bool]:
+        saved = self._read().get(MEMORY_SETTINGS_KEY, {})
+        if not isinstance(saved, dict):
+            saved = {}
+        return {scope: saved.get(scope, True) is not False for scope in ("global", "project")}
+
+    def set_memory(self, updates: Mapping[str, bool]) -> dict[str, bool]:
+        if not set(updates) <= {"global", "project"} or any(
+            type(v) is not bool for v in updates.values()
+        ):
+            raise ValueError("invalid_memory_settings")
+        with _transaction():
+            data = self._read()
+            saved = data.get(MEMORY_SETTINGS_KEY, {})
+            if not isinstance(saved, dict):
+                saved = {}
+            data[MEMORY_SETTINGS_KEY] = {**saved, **updates}
+            self._write(data)
+        return self.memory()
 
     @staticmethod
     def _follow_up(data: Mapping[str, Any]) -> dict[str, Any]:

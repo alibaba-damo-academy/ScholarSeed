@@ -18,7 +18,7 @@ import {
   cx,
 } from '../ui'
 import { Copy, Check, TriangleAlert } from 'lucide-react'
-import { remarkAnswerMath } from '../../../../markdown/math.ts'
+import { NUMERIC_RADICAL, remarkAnswerMath } from '../../../../markdown/math.ts'
 import { prepareMathSource } from '../../../../markdown/source.ts'
 import { writeClipboard, writeClipboardContent } from './clipboard'
 import { CARD_HEADER, CARD_ACTIONS, CARD_TABS, CARD_TAB } from './utils'
@@ -49,6 +49,31 @@ function copyFormulaSelection(event: ClipboardEvent<HTMLElement>): void {
   if (!text || text === selected) return
   event.clipboardData.setData('text/plain', text)
   event.preventDefault()
+}
+
+/** Project numeric radicals in literal excerpts without interpreting Markdown. */
+export function NumericRadicals({ text }: { text: string }): JSX.Element {
+  const children: ReactNode[] = []
+  let cursor = 0
+  for (const match of text.matchAll(NUMERIC_RADICAL)) {
+    if (match.index > cursor) children.push(text.slice(cursor, match.index))
+    children.push(
+      <span className="inline-grid align-baseline items-baseline" key={match.index}>
+        <span className="col-start-1 row-start-1 text-transparent selection:text-transparent">
+          {match[0]}
+        </span>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none col-start-1 row-start-1 select-none [&_.katex]:![font-size:inherit]"
+        >
+          <InlineFormula source={`\\sqrt{${match[1]}}`} />
+        </span>
+      </span>
+    )
+    cursor = match.index + match[0].length
+  }
+  children.push(text.slice(cursor))
+  return <span>{children}</span>
 }
 
 export function InlineFormula({
@@ -108,6 +133,7 @@ export interface FormulaProps {
   source: string
   caption?: string
   notes?: string
+  references?: ReactNode
   onCopy?: (source: string, html?: string) => Promise<void>
 }
 
@@ -115,6 +141,7 @@ export function Formula({
   source,
   caption,
   notes,
+  references,
   onCopy,
   pending = false,
 }: FormulaProps): React.JSX.Element {
@@ -225,10 +252,18 @@ export function Formula({
           </ScrollArea>
         )}
       </TabsContent>
+      {React.Children.count(references) > 0 ? (
+        <div
+          data-testid="formula-references"
+          className="flex flex-wrap justify-end gap-[var(--vds-space-1)] px-[var(--vds-space-3)] pb-[var(--vds-space-2)]"
+        >
+          {references}
+        </div>
+      ) : null}
       {notes ? (
         <div
           data-testid="formula-notes"
-          className="min-w-0 border-t border-dashed border-[var(--vds-border-default)] px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv3)] text-[var(--vds-text-secondary)] [&_p]:my-[var(--vds-space-1)] [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_.katex-display]:max-w-full [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden"
+          className="min-w-0 border-t border-dashed border-[var(--vds-divider-default)] px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv3)] text-[var(--vds-text-secondary)] [&_p]:my-[var(--vds-space-1)] [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_.katex-display]:max-w-full [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden"
         >
           <ReactMarkdown
             skipHtml
@@ -291,7 +326,7 @@ export function AnswerFormula({
   const raw = sourceView || !rendered
   return (
     <figure className="group/conversation-card relative m-0 min-w-0" data-testid="answer-formula">
-      <div className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)]">
+      <div className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)]">
         <div className={CARD_HEADER}>
           {title && (
             <figcaption

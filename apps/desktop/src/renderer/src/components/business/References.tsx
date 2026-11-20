@@ -658,7 +658,7 @@ export function ReferencePicker({
           : {})}
         className={
           modal
-            ? 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] [&_[role=scrollbar]]:!top-[var(--vds-library-header-height)]'
+            ? 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] [&_[role=scrollbar]]:!top-[var(--vds-library-header-height)]'
             : immediate
               ? 'flex min-h-0 flex-col gap-[var(--vds-space-1)] overflow-x-hidden overflow-y-auto p-[var(--vds-space-1)]'
               : 'flex min-h-0 basis-[var(--vds-reference-picker-list-height)] flex-col gap-[var(--vds-space-1)] overflow-x-hidden overflow-y-auto px-[var(--vds-space-1)] pb-[var(--vds-space-1)] pt-[var(--vds-space-1)]'

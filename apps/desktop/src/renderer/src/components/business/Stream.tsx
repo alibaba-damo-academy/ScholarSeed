@@ -361,7 +361,7 @@ const TOOL_RUN_ICON_CLASS =
   'grid w-[25px] h-[25px] place-items-center rounded-[7px] bg-[color-mix(in_oklch,var(--accent-soft)_72%,var(--bg-2))] group-[.has-error]:bg-[color-mix(in_oklch,var(--c-tension)_12%,var(--bg-2))] group-[.is-running]:bg-[color-mix(in_oklch,var(--active-bg)_54%,var(--bg-2))]'
 const TOOL_RUN_COPY_CLASS = 'grid min-w-0 gap-px'
 const TOOL_RUN_TITLE_CLASS =
-  'overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[11.5px] font-semibold text-[var(--text)]'
+  'overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[11.5px] font-[var(--vds-fw-medium)] text-[var(--text)]'
 const TOOL_RUN_SUMMARY_CLASS =
   'overflow-hidden text-ellipsis whitespace-nowrap text-[10.5px] text-[var(--text-3)]'
 const TOOL_RUN_STATE_CLASS =
@@ -577,6 +577,7 @@ export function Stream({
   home = false,
   onOpenDelivery,
   findBoundaryRef,
+  findHeaderTarget,
   findOpen = false,
   findRequest = 0,
   onFindClose,
@@ -586,6 +587,7 @@ export function Stream({
   scrollControlTarget?: HTMLDivElement | null
   onOpenDelivery?: (member: DeliveryCardMember) => void
   findBoundaryRef?: React.RefObject<HTMLElement | null>
+  findHeaderTarget?: HTMLDivElement | null
   findOpen?: boolean
   findRequest?: number
   onFindClose?: () => void
@@ -1326,7 +1328,7 @@ export function Stream({
               >
                 <HoverCardContent
                   side="right"
-                  className="!w-[var(--vds-tooltip-max-width)] overflow-hidden border border-[var(--vds-border-default)] !p-[var(--vds-space-2)] motion-reduce:!animate-none"
+                  className="!w-[var(--vds-tooltip-max-width)] overflow-hidden border border-[var(--vds-divider-default)] !p-[var(--vds-space-2)] motion-reduce:!animate-none"
                 >
                   <span className="grid min-w-0 max-w-[var(--vds-tooltip-max-width)] gap-[var(--vds-space-1)]">
                     <span className="sr-only">{t('stream.navigation.question', { text: '' })}</span>
@@ -1392,6 +1394,7 @@ export function Stream({
           key={threadKey}
           root={streamRef}
           boundaryRef={findBoundaryRef}
+          headerTarget={findHeaderTarget}
           focusRequest={findRequest}
           onClose={onFindClose}
         />
@@ -1428,7 +1431,7 @@ export function Stream({
           flex: home ? 'none' : 1,
           minHeight: 0,
           overflowY: home ? 'visible' : 'auto',
-          paddingInline: 'var(--vds-space-4)',
+          paddingInline: 'var(--vds-conversation-inline-gutter)',
           paddingBottom: home ? '8px' : '10px',
           userSelect: 'text',
           WebkitUserSelect: 'text',
@@ -1868,7 +1871,7 @@ export function ConversationControls({
     // 禁 overflow-hidden: composer 的 @/技能弹层是 absolute 向上弹出、会超出本容器盒子被裁成一条边; 高度收敛靠 composer 内部限高滚动。
     <div
       className={cx(
-        'vds-ai-composer-host flex min-h-0 max-h-full flex-[0_1_auto] flex-col px-[var(--vds-conversation-scrollbar-width)] has-[[data-scroll-control-inline]]:pointer-events-none',
+        'vds-ai-composer-host flex min-h-0 max-h-full flex-[0_1_auto] flex-col has-[[data-scroll-control-inline]]:pointer-events-none',
         (hasPendingHil || hasInstallations) && 'max-h-3/4',
         hasPendingHil &&
           'has-[[data-clarification-paged=true]]:max-h-full [&_[data-testid=todo-panel]]:hidden'
@@ -4954,7 +4957,7 @@ function HilCard({
           />
         </div>
         {codeOpen && (
-          <div className="whitespace-pre-wrap border-t border-[var(--vds-border-default)] p-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] [overflow-wrap:anywhere]">
+          <div className="whitespace-pre-wrap border-t border-[var(--vds-divider-default)] p-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] [overflow-wrap:anywhere]">
             {displayed.question}
           </div>
         )}
@@ -5513,7 +5516,7 @@ function HilCard({
             </span>
             <span className="min-w-0 flex-1">
               {questionPolicy ? (
-                <span className="block min-w-0 font-[var(--vds-font-serif)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-subhead)] text-[var(--text)] [overflow-wrap:anywhere]">
+                <span className="block min-w-0 font-[var(--vds-font-serif)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--text)] [overflow-wrap:anywhere]">
                   {typeof questionPolicy.title === 'function'
                     ? questionPolicy.title(localization)
                     : questionPolicy.title}
@@ -5543,7 +5546,7 @@ function HilCard({
               minWidth: 0,
               fontFamily: 'var(--font-serif)',
               fontSize: 17.5,
-              fontWeight: 600,
+              fontWeight: 'var(--vds-fw-medium)',
               color: 'var(--text)',
               lineHeight: 1.35,
               overflowWrap: 'anywhere',
@@ -6356,7 +6359,7 @@ function HilCard({
                       primary
                         ? cx(
                             ACCENT_HOVER_BUTTON_CLASS,
-                            'border-[var(--accent)] bg-[var(--accent)] font-semibold text-[var(--on-accent)]'
+                            'border-[var(--accent)] bg-[var(--accent)] font-[var(--vds-fw-medium)] text-[var(--on-accent)]'
                           )
                         : cx(
                             OUTLINE_HOVER_BUTTON_CLASS,
@@ -6604,7 +6607,7 @@ function UserBubble({
     ? renderFeedback(localization, item.displayMessage)
     : item.text
   const hasMessageText = Boolean(displayText.trim())
-  const { state, act, set, getSnapshot } = useApp()
+  const { state, act, set, getSnapshot, sessionDeparture } = useApp()
   const thread = activeThread(state)
   const firstUser = thread.conversation.find((entry) => entry.kind === 'user')
   const canEdit = reviseMessage
@@ -6781,9 +6784,10 @@ function UserBubble({
     return (
       <MessageRevisionEditor
         text={item.text}
+        departure={{ guard: sessionDeparture, owner: thread.id }}
         references={reviseMessage ? (item.refs ?? []) : undefined}
         onCancel={cancelEdit}
-        onSubmit={async (text, references, requestId) => {
+        onSubmit={async (text, references, requestId, releaseNavigation) => {
           if (!reviseMessage) {
             await createEditedBranch(text)
             return
@@ -6807,6 +6811,7 @@ function UserBubble({
             sessionCatalogRevision: current.sessionCatalogRevision + 1,
           }))
           setEditing(false)
+          releaseNavigation()
           act.openSession(result.sessionId, { itemId: result.itemId, turnId: result.turnId })
         }}
       />
@@ -7529,7 +7534,7 @@ function RewindConfirmation({
             color: 'var(--text)',
             fontFamily: 'var(--font-serif)',
             fontSize: 18,
-            fontWeight: 600,
+            fontWeight: 'var(--vds-fw-medium)',
             lineHeight: 1.35,
             textAlign: 'center',
           }}
@@ -7577,7 +7582,7 @@ function RewindConfirmation({
             onClick={() => void onConfirm()}
             data-testid="rewind-confirm"
             disabled={restoring}
-            className="h-9 flex-1 rounded-[9px] border-0 bg-[var(--accent)] text-[12.5px] font-semibold text-[var(--on-accent)] disabled:cursor-default disabled:opacity-[0.65]"
+            className="h-9 flex-1 rounded-[9px] border-0 bg-[var(--accent)] text-[12.5px] font-[var(--vds-fw-medium)] text-[var(--on-accent)] disabled:cursor-default disabled:opacity-[0.65]"
           >
             {restoring ? t('stream.rewinding') : error ? t('stream.retry') : t('stream.rewind')}
           </Button>
@@ -8076,14 +8081,15 @@ function ErrorCard({
   if (recoverableFailure) {
     return (
       <Alert
-        className="mb-[var(--vds-space-5)] w-full flex-wrap !items-center !rounded-[var(--vds-radius-5)] [--vds-alert-background:var(--vds-stream-error-bg)] [--vds-alert-border:var(--vds-stream-error-border)] [--vds-alert-icon-color:var(--vds-stream-error-text)]"
+        className="mb-[var(--vds-space-5)] w-full !items-center !rounded-[var(--vds-radius-5)] [--vds-alert-background:var(--vds-stream-error-bg)] [--vds-alert-border:var(--vds-stream-error-border)] [--vds-alert-icon-color:var(--vds-stream-error-text)]"
         data-testid="turn-recoverable-notice"
         layout="inline"
+        actionLayout="responsive"
         icon={<TriangleAlert className="size-[var(--vds-icon-8)]" aria-hidden />}
         tone="warning"
         action={
           recoveryAvailable ? (
-            <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
+            <>
               <Button
                 data-testid="turn-continue"
                 disabled={continuing || continueUnknown}
@@ -8108,7 +8114,7 @@ function ErrorCard({
               >
                 {conversation('failure.switchModel')}
               </Button>
-            </div>
+            </>
           ) : null
         }
       >

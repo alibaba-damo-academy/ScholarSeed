@@ -1,3 +1,4 @@
+import { perception, READING_INTENT_MS } from '../../contracts/perception'
 import {
   ArrowDown,
   ArrowUp,
@@ -378,6 +379,16 @@ export function PdfDocument({
   const workspace = useDocumentWorkspace()
   const session = workspace.sessions[sessionId]
   const tab = workspace.tabs[tabId]
+  const readingObserver = useMemo(
+    () =>
+      session
+        ? perception.current?.reader({ ...session.source, project_id: controller.projectId ?? '' })
+        : undefined,
+    [session?.source, controller]
+  )
+  const readingIntent = useRef(0)
+  const readingPrevious = useRef({ page: 1, scrollTop: 0, scrollLeft: 0 })
+  useEffect(() => () => readingObserver?.flush(), [readingObserver])
   const reading = tab?.viewState
   const translationRatio = translationWidthRatio(reading?.[PDF_TRANSLATION_WIDTH_STATE_KEY])
   const translationResize = useRef<PdfTranslationResize | null>(null)
@@ -602,7 +613,10 @@ export function PdfDocument({
   }, [])
   const update = useCallback(
     (patch: Record<string, unknown>): void => {
-      controller.setTabViewState(tabId, { ...readingRef.current, ...patch })
+      controller.setTabViewState(tabId, {
+        ...controller.getSnapshot().tabs[tabId]?.viewState,
+        ...patch,
+      })
     },
     [tabId]
   )
@@ -801,7 +815,14 @@ export function PdfDocument({
   scaleRef.current = scale
 
   const navigate = useCallback(
-    (target: number): void => {
+    (target: number, user = false): void => {
+      readingIntent.current = 0
+      readingObserver?.change(
+        'page',
+        { page: Number(readingRef.current?.page) || 1 },
+        { page: pageNumber(target, pageCount) },
+        user
+      )
       setFocus(undefined)
       setReturnPosition(null)
       const page = pageNumber(target, pageCount)
@@ -810,7 +831,7 @@ export function PdfDocument({
         ?.querySelector<HTMLElement>(`[data-testid="pdf-page-${page}"]`)
         ?.scrollIntoView({ block: 'start', inline: 'center' })
     },
-    [pageCount, update]
+    [pageCount, update, readingObserver]
   )
 
   useLayoutEffect(() => {
@@ -1153,7 +1174,8 @@ export function PdfDocument({
       session.source,
       next,
       previous.record_revision,
-      previous.source_revision
+      previous.source_revision,
+      controller.projectId
     )
     if (!mounted.current || currentUndoHistory.current !== undoHistory) return false
     if (saved === 'conflict') {
@@ -1538,9 +1560,13 @@ export function PdfDocument({
     requestFocus({ kind: 'search', page: hits[next].page, ordinal: hits[next].ordinal })
   }
   const zoom = useCallback(
-    (value: number): void =>
-      update({ mode: 'custom', scale: Math.max(MIN_SCALE, Math.min(MAX_SCALE, value)) }),
-    [update]
+    (value: number, user = false): void => {
+      const next = Math.max(MIN_SCALE, Math.min(MAX_SCALE, value))
+      readingIntent.current = 0
+      readingObserver?.change('zoom', { scale: scaleRef.current }, { scale: next }, user)
+      update({ mode: 'custom', scale: next })
+    },
+    [update, readingObserver]
   )
   useEffect(() => {
     const host = viewportRef.current
@@ -1570,8 +1596,8 @@ export function PdfDocument({
           }
         }
       }
+      zoom(nextScale, true)
       scaleRef.current = nextScale
-      zoom(nextScale)
     }
     const onWheel = (event: WheelEvent): void => {
       const nextScale = pdfWheelScale({
@@ -1626,16 +1652,16 @@ export function PdfDocument({
         })
       } else if (shortcut.id === 'pdf.findNext') searchStep(1)
       else if (shortcut.id === 'pdf.findPrevious') searchStep(-1)
-      else if (shortcut.id === 'pdf.previousPage') navigate(currentPage - 1)
-      else if (shortcut.id === 'pdf.nextPage') navigate(currentPage + 1)
-      else if (shortcut.id === 'pdf.firstPage') navigate(1)
-      else if (shortcut.id === 'pdf.lastPage') navigate(pageCount)
+      else if (shortcut.id === 'pdf.previousPage') navigate(currentPage - 1, true)
+      else if (shortcut.id === 'pdf.nextPage') navigate(currentPage + 1, true)
+      else if (shortcut.id === 'pdf.firstPage') navigate(1, true)
+      else if (shortcut.id === 'pdf.lastPage') navigate(pageCount, true)
       else if (shortcut.id === 'pdf.goToPage') {
         setGoToPageValue(String(currentPage))
         setGoToPageOpen(true)
-      } else if (shortcut.id === 'pdf.zoomIn') zoom(scale + SCALE_STEP)
-      else if (shortcut.id === 'pdf.zoomOut') zoom(scale - SCALE_STEP)
-      else if (shortcut.id === 'pdf.actualSize') zoom(PDF_ACTUAL_SCALE)
+      } else if (shortcut.id === 'pdf.zoomIn') zoom(scale + SCALE_STEP, true)
+      else if (shortcut.id === 'pdf.zoomOut') zoom(scale - SCALE_STEP, true)
+      else if (shortcut.id === 'pdf.actualSize') zoom(PDF_ACTUAL_SCALE, true)
       else if (shortcut.id === 'pdf.scrollUp')
         viewportRef.current?.scrollBy({ top: -PDF_SCROLL_STEP_PX })
       else if (shortcut.id === 'pdf.scrollDown')
@@ -1737,6 +1763,18 @@ export function PdfDocument({
       setSelectionDragSpan((current) =>
         current && current.focus !== page ? { ...current, focus: page } : current
       )
+    const position = {
+      page: page || Number(readingRef.current?.page) || 1,
+      scrollTop: host.scrollTop,
+      scrollLeft: host.scrollLeft,
+    }
+    readingObserver?.change(
+      'scroll',
+      readingPrevious.current,
+      position,
+      Date.now() < readingIntent.current
+    )
+    readingPrevious.current = position
     if (page && page !== readingRef.current?.page) update({ page })
     syncSelectionViewport()
   }
@@ -1868,6 +1906,18 @@ export function PdfDocument({
       update({ records: false })
     },
   })
+  useEffect(() => {
+    if (!active || !isLiterature || !session?.revision || !reading?.openReading) return
+    analysis.openInterpretation()
+    update({ openReading: false })
+  }, [
+    active,
+    isLiterature,
+    session?.revision,
+    reading?.openReading,
+    analysis.openInterpretation,
+    update,
+  ])
   const resizableDocumentPanel = Boolean(
     activeDocumentPanel?.resizable && !analysis.panel && !analysis.expandedSelectionResult
   )
@@ -2204,7 +2254,7 @@ export function PdfDocument({
             />
           )}
           <div
-            className="vds-pdf-tools [&_.vds-icon-button]:!size-[var(--vds-control-height-md)] [&_.vds-icon-button]:!min-w-[var(--vds-control-height-md)] [&_.vds-icon-button>span]:!text-[var(--vds-icon-outline-default)] [&_svg]:!text-[var(--vds-icon-outline-default)] [&_.iconfont]:!text-[var(--vds-icon-outline-default)] relative flex min-h-[var(--vds-library-toolbar-height)] flex-wrap items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-light-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-pdf-selection-font-size)]"
+            className="vds-pdf-tools [&_.vds-icon-button]:!size-[var(--vds-control-height-md)] [&_.vds-icon-button]:!min-w-[var(--vds-control-height-md)] [&_.vds-icon-button>span]:!text-[var(--vds-icon-outline-default)] [&_svg]:!text-[var(--vds-icon-outline-default)] [&_.iconfont]:!text-[var(--vds-icon-outline-default)] relative flex min-h-[var(--vds-library-toolbar-height)] flex-wrap items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-light-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-pdf-selection-font-size)]"
             role="toolbar"
             aria-label={t('pdfToolbar.toolbar')}
           >
@@ -2243,7 +2293,7 @@ export function PdfDocument({
                 variant="ghost"
                 data-testid="pdf-zoom-out"
                 disabled={scale <= MIN_SCALE}
-                onClick={() => zoom(scale - SCALE_STEP)}
+                onClick={() => zoom(scale - SCALE_STEP, true)}
               />
               <PdfScale
                 editLabel={t('pdfToolbar.editScale')}
@@ -2252,7 +2302,7 @@ export function PdfDocument({
                 mode={mode}
                 scale={scale}
                 onModeChange={(nextMode) => update({ mode: nextMode })}
-                onScaleChange={(nextScale) => zoom(nextScale)}
+                onScaleChange={(nextScale) => zoom(nextScale, true)}
               />
               <IconButton
                 label={t('pdfToolbar.zoomIn')}
@@ -2261,7 +2311,7 @@ export function PdfDocument({
                 variant="ghost"
                 data-testid="pdf-zoom-in"
                 disabled={scale >= MAX_SCALE}
-                onClick={() => zoom(scale + SCALE_STEP)}
+                onClick={() => zoom(scale + SCALE_STEP, true)}
               />
               <Divider
                 orientation="vertical"
@@ -2278,7 +2328,7 @@ export function PdfDocument({
                 variant="ghost"
                 data-testid="pdf-previous"
                 disabled={currentPage <= 1 || !pageCount}
-                onClick={() => navigate(currentPage - 1)}
+                onClick={() => navigate(currentPage - 1, true)}
               />
               <Input
                 className="!h-[var(--vds-control-height-sm)] !w-[var(--vds-pdf-page-number-width)] !px-0 text-center tabular-nums"
@@ -2292,11 +2342,11 @@ export function PdfDocument({
                 value={pageInput}
                 onChange={(event) => setPageInput(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter') navigate(pageNumber(pageInput, pageCount))
+                  if (event.key === 'Enter') navigate(pageNumber(pageInput, pageCount), true)
                 }}
                 onBlur={() => {
                   const target = pageNumber(pageInput, pageCount)
-                  if (target !== currentPage) navigate(target)
+                  if (target !== currentPage) navigate(target, true)
                   setPageInput(String(target))
                 }}
               />
@@ -2310,7 +2360,7 @@ export function PdfDocument({
                 variant="ghost"
                 data-testid="pdf-next"
                 disabled={currentPage >= pageCount}
-                onClick={() => navigate(currentPage + 1)}
+                onClick={() => navigate(currentPage + 1, true)}
               />
               <Divider
                 orientation="vertical"
@@ -2568,7 +2618,7 @@ export function PdfDocument({
                                   data-testid={`pdf-thumbnail-${number}`}
                                   aria-label={t('goToPage', { page: number })}
                                   aria-current={currentPage === number ? 'page' : undefined}
-                                  onClick={() => navigate(number)}
+                                  onClick={() => navigate(number, true)}
                                 >
                                   <span className="vds-pdf-thumbnail grid !gap-[var(--vds-space-2)] text-center">
                                     <span className="flex h-[var(--vds-pdf-thumbnail-height)] w-[var(--vds-pdf-thumbnail-width)] items-center justify-center overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)]">
@@ -2801,6 +2851,19 @@ export function PdfDocument({
                       ? `calc(${citationNavigationHeight}px + var(--vds-space-4) * 2)`
                       : undefined,
                   }}
+                  onWheelCapture={(event) => {
+                    readingIntent.current =
+                      event.isTrusted && !event.ctrlKey && !event.metaKey
+                        ? Date.now() + READING_INTENT_MS
+                        : 0
+                  }}
+                  onKeyDownCapture={(event) => {
+                    readingIntent.current =
+                      event.isTrusted &&
+                      ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' '].includes(event.key)
+                        ? Date.now() + READING_INTENT_MS
+                        : 0
+                  }}
                   onScroll={onScroll}
                   onMouseUp={() => {
                     if (!analysis.figure) {
@@ -2810,6 +2873,7 @@ export function PdfDocument({
                   }}
                   onKeyUp={() => captureSelection()}
                   onPointerDownCapture={(event) => {
+                    readingIntent.current = event.isTrusted ? Date.now() + READING_INTENT_MS : 0
                     const element = (event.target as HTMLElement).closest<HTMLElement>(
                       '.vds-pdf-page'
                     )
@@ -2967,7 +3031,7 @@ export function PdfDocument({
                       )
                       return analysis.translationOpen ? (
                         <div
-                          className="relative mx-auto mb-[var(--vds-space-4)] grid w-max items-start shadow-[var(--vds-shadow-2-center)] before:pointer-events-none before:absolute before:inset-y-0 before:left-[var(--pdf-source-page-width)] before:z-[var(--vds-z-content)] before:w-[var(--vds-border-width-1)] before:bg-[var(--vds-border-default)] before:content-[''] [&>.vds-pdf-page-frame]:m-0 [&_.vds-pdf-page]:![box-shadow:none]"
+                          className="relative mx-auto mb-[var(--vds-space-4)] grid w-max items-start shadow-[var(--vds-shadow-2-center)] before:pointer-events-none before:absolute before:inset-y-0 before:left-[var(--pdf-source-page-width)] before:z-[var(--vds-z-content)] before:w-[var(--vds-border-width-1)] before:bg-[var(--vds-divider-default)] before:content-[''] [&>.vds-pdf-page-frame]:m-0 [&_.vds-pdf-page]:![box-shadow:none]"
                           data-page-pair={number}
                           data-testid={`pdf-page-pair-${number}`}
                           key={number}
@@ -3030,7 +3094,7 @@ export function PdfDocument({
                 aria-label={t('reading.resize')}
                 className={
                   readingPanelOpen && !readingPanelExpanded
-                    ? '[&:not(:hover):not(:focus-visible):not([data-resizing=true])]:!bg-transparent [&:not(:hover):not(:focus-visible):not([data-resizing=true])]:[background:linear-gradient(var(--vds-border-default),var(--vds-border-default))_center/var(--vds-border-width-1)_100%_no-repeat]'
+                    ? '[&:not(:hover):not(:focus-visible):not([data-resizing=true])]:!bg-transparent [&:not(:hover):not(:focus-visible):not([data-resizing=true])]:[background:linear-gradient(var(--vds-divider-default),var(--vds-divider-default))_center/var(--vds-border-width-1)_100%_no-repeat]'
                     : 'hidden'
                 }
               />
@@ -3047,7 +3111,7 @@ export function PdfDocument({
               <nav
                 aria-label={t('pdfToolbar.toolbar')}
                 data-ob="pdf-tools"
-                className={`flex w-[var(--vds-layout-pdf-rail-width)] flex-none flex-col items-center gap-[var(--vds-space-2)] border-l border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-light-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] px-[var(--vds-space-4)] py-[var(--vds-space-4)] [&_button]:!size-[var(--vds-control-height-md)] [&_button]:!shrink-0 [&_button]:!p-0 ${analysis.expandedSelectionResult ? 'invisible' : ''}`}
+                className={`flex w-[var(--vds-layout-pdf-rail-width)] flex-none flex-col items-center gap-[var(--vds-space-2)] border-l border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-light-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] px-[var(--vds-space-4)] py-[var(--vds-space-4)] [&_button]:!size-[var(--vds-control-height-md)] [&_button]:!shrink-0 [&_button]:!p-0 ${analysis.expandedSelectionResult ? 'invisible' : ''}`}
               >
                 {documentPanelActions('start')}
                 {analysis.railActions}

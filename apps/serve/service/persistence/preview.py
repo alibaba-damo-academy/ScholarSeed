@@ -267,7 +267,10 @@ def require_candidate_layout(
                     continue
                 tokens = sql_tokens(row.sql)
                 if kind == "table":
-                    table_clauses(row.sql, row.name)
+                    # WITHOUT ROWID is a table option, not a column clause.
+                    # Validate the body, then execute and compare the untouched SQL.
+                    declaration = re.sub(r"\bWITHOUT\s+ROWID\s*$", "", row.sql, flags=re.I)
+                    table_clauses(declaration, row.name)
                     if row.name != row.table:
                         raise ValueError("SQLite table identity changed")
                 elif tokens[:2] != ("create", "index") and tokens[:3] != (

@@ -95,17 +95,17 @@ const DETAIL_SHEET_CLASS = [
   '!shadow-[var(--vds-shadow-3-left)]',
 ].join(' ')
 const DETAIL_VALUE_ROW_CLASS =
-  'flex items-start gap-[var(--vds-library-detail-value-gap)] border-b border-[var(--vds-border-default)] py-[var(--vds-library-detail-value-padding-block)] text-[length:var(--vds-font-body-lv2)]'
+  'flex items-start gap-[var(--vds-library-detail-value-gap)] border-b border-[var(--vds-divider-default)] py-[var(--vds-library-detail-value-padding-block)] text-[length:var(--vds-font-body-lv2)]'
 const DETAIL_VALUE_LABEL_CLASS =
   'min-w-[var(--vds-library-detail-label-width)] max-w-[var(--vds-library-detail-label-max-width)] flex-[0_0_auto] overflow-hidden text-ellipsis whitespace-nowrap pt-[var(--vds-library-detail-label-padding-top)] text-[var(--vds-text-tertiary)]'
 const DETAIL_VALUE_CONTENT_CLASS =
   'min-w-0 flex-[1_1_auto] break-words font-[var(--vds-library-detail-value-weight)] leading-[var(--vds-library-detail-value-line-height)] [overflow-wrap:anywhere]'
 const DETAIL_SECTION_CLASS =
-  'mx-[var(--vds-library-detail-section-margin-inline)] border-b border-[var(--vds-border-default)] px-[var(--vds-library-detail-section-padding-inline)] py-[var(--vds-library-detail-section-padding-block)]'
+  'mx-[var(--vds-library-detail-section-margin-inline)] border-b border-[var(--vds-divider-default)] px-[var(--vds-library-detail-section-padding-inline)] py-[var(--vds-library-detail-section-padding-block)]'
 const DETAIL_SECTION_HEADING_CLASS =
   'mb-[var(--vds-library-detail-section-heading-margin-bottom)] mt-0 text-[length:var(--vds-font-body-lv2)]'
 const DETAIL_HEADER_CLASS =
-  'flex items-start gap-[var(--vds-space-2)] border-b border-[var(--vds-border-default)] px-[var(--vds-library-detail-header-padding-inline)] pt-[var(--vds-library-detail-header-padding-top)] pb-[var(--vds-library-detail-header-padding-bottom)]'
+  'flex items-start gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] px-[var(--vds-library-detail-header-padding-inline)] pt-[var(--vds-library-detail-header-padding-top)] pb-[var(--vds-library-detail-header-padding-bottom)]'
 const DETAIL_HEADER_CONTENT_CLASS =
   'flex min-w-0 flex-1 flex-col gap-[var(--vds-library-detail-header-content-gap)]'
 const DETAIL_HEADER_TITLE_CLASS =
@@ -454,7 +454,7 @@ function AttachmentMarks({
                   </span>
                 ) : null}
                 <span
-                  className={`lit-attachment-mark-text line-clamp-4 min-w-0 w-full whitespace-pre-wrap [overflow-wrap:anywhere] [word-break:break-word] leading-[var(--vds-library-attachment-mark-line-height)] text-[var(--vds-text-primary)] [&.is-source]:pl-[var(--vds-space-2)] [&.is-source]:border-l-2 [&.is-source]:border-[var(--vds-border-default)] [&.is-expanded]:block [&.is-expanded]:overflow-visible [&.is-expanded]:[-webkit-line-clamp:unset]${hasComments ? ' is-source' : ''}${expanded ? ' is-expanded' : ''}`}
+                  className={`lit-attachment-mark-text line-clamp-4 min-w-0 w-full whitespace-pre-wrap [overflow-wrap:anywhere] [word-break:break-word] leading-[var(--vds-library-attachment-mark-line-height)] text-[var(--vds-text-primary)] [&.is-source]:pl-[var(--vds-space-2)] [&.is-source]:border-l-2 [&.is-source]:border-[var(--vds-divider-default)] [&.is-expanded]:block [&.is-expanded]:overflow-visible [&.is-expanded]:[-webkit-line-clamp:unset]${hasComments ? ' is-source' : ''}${expanded ? ' is-expanded' : ''}`}
                 >
                   {mark.text}
                 </span>
@@ -628,7 +628,7 @@ function RelationDialog({
             <DialogDescription>{literature('relations.description')}</DialogDescription>
           </DialogHeader>
           <ScrollArea
-            className="max-h-[min(420px,55vh)] rounded-lg border border-[var(--vds-border-default)]"
+            className="max-h-[min(420px,55vh)] rounded-lg border border-[var(--vds-divider-default)]"
             viewportClassName="flex flex-col gap-2 p-3"
           >
             {facets.length === 0 ? (
@@ -692,10 +692,12 @@ export function LiteratureDetail({
   onIntentConsumed,
   onItemUpdated,
   presentation = 'detail',
+  noteProjectId,
   headerActionsHost,
 }: {
   headerActionsHost?: HTMLElement | null
   presentation?: 'detail' | 'reader'
+  noteProjectId?: string | null
   id: string | null
   attachmentId: string | null
   intent?: LiteratureDetailIntent | null
@@ -1595,6 +1597,11 @@ export function LiteratureDetail({
               literatureId={item.id}
               attachmentId={readingAttachment.id}
               showSources={false}
+              onOpenPdf={() =>
+                void act.openLiteratureAttachment(item.id, readingAttachment.id, undefined, {
+                  openReading: true,
+                })
+              }
               onSaved={() => catalogue.reload()}
               onChat={async (text) => {
                 const ready = await act.prepareContextConversation(
@@ -1626,6 +1633,7 @@ export function LiteratureDetail({
         <TabsContent className="min-h-0 overflow-hidden" value={DETAIL_TAB.notes}>
           {item ? (
             <LiteratureNotes
+              projectId={noteProjectId === undefined ? (projectId ?? '') : (noteProjectId ?? '')}
               itemId={item.id}
               notes={item.notes ?? []}
               startNew={pendingIntent?.action === 'note' ? pendingIntent.nonce : 0}

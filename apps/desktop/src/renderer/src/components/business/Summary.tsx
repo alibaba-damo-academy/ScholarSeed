@@ -1,8 +1,10 @@
 import React, { useState } from 'react'
+import { apiFetch } from '../../api'
 import { useTranslation } from 'react-i18next'
 import { Markdown } from '../primitive/Markdown'
 import { CitationMarker } from '../primitive/Citation'
-import { readingCitations } from './provenance'
+import { readingCitations, readingOverview } from './provenance'
+import { readingBlocks } from './prose'
 import { Generation, GenerationDetails } from './Generation'
 import {
   Button,
@@ -58,10 +60,10 @@ const SECTION_TITLE_KEYS = {
   },
 } as const satisfies Record<
   (typeof PAPER_TYPES)[number] | 'default',
-  Record<ReadingSection['key'], string>
+  Record<'problem' | 'method' | 'results' | 'limitations', string>
 >
 const SECTION_HEADING_CLASS =
-  '!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-subhead)] ![font-weight:var(--vds-fw-semibold)] !text-[var(--vds-text-primary)]'
+  '!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-subhead)] ![font-weight:var(--vds-fw-medium)] !text-[var(--vds-text-primary)]'
 const READING_TEXT_CLASS =
   '![font-family:var(--vds-font-main)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-subhead)] !text-[var(--vds-text-primary)] [&_strong]:!text-inherit [&_.md-h]:!text-[length:var(--vds-font-body-lv2)] [&_.md-h]:!leading-[var(--vds-lh-subhead)] [&_.md-h]:!text-inherit [&_.md-quote]:!text-inherit [&_.md-table]:![font-family:inherit] [&_.md-table]:!text-[length:var(--vds-font-body-lv2)] [&_th]:!text-inherit [&_.katex-display]:max-w-full [&_.katex-display]:overflow-x-auto [&_.katex-display]:py-[var(--vds-space-2)] [&_.katex-display]:text-left'
 // Keep equation layout and mathematical typography intact while prose shares one text style.
@@ -156,34 +158,89 @@ function Evidence({
   )
 }
 
+function PaperFigure({ url, label }: { url: string; label: string }) {
+  const [image, setImage] = useState('')
+  React.useEffect(() => {
+    const controller = new AbortController()
+    let objectUrl = ''
+    setImage('')
+    void apiFetch(url, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return
+        const blob = await response.blob()
+        if (!controller.signal.aborted) {
+          objectUrl = URL.createObjectURL(blob)
+          setImage(objectUrl)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      controller.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [url])
+  return image ? (
+    <figure>
+      <img src={image} alt={label} className="max-w-full" />
+      <figcaption>{label}</figcaption>
+    </figure>
+  ) : null
+}
+
 export function Summary({
   value,
   result,
   onSource,
+  figureBase,
   showSources = true,
 }: {
   value: ReadingSummary
   result?: ReadingAsset
   onSource: (source: ReadingEvidence) => void
+  figureBase?: { path: string; revision: string }
   showSources?: boolean
 }): React.JSX.Element {
   const { t } = useTranslation('literature')
   const evidenceNumbers = new Map<string, number>()
-  const content = (item: PdfAiContent & { path?: string }): React.JSX.Element => {
-    const { text, citations } = readingCitations(item, evidenceNumbers, showSources)
+  const content = (item: PdfAiContent & { path?: string }, body = false): React.JSX.Element => {
+    const blocks = body ? readingBlocks(item.text, item.pending) : [{ start: 0, text: item.text }]
     return (
-      <div className="min-w-0">
-        <Markdown
-          math
-          text={text}
-          renderCitation={(_range, _children, href) => {
-            const citation = citations.find((item) => item.href === href)
-            return citation ? (
-              <Evidence source={citation.source} index={citation.number} onSource={onSource} />
-            ) : null
-          }}
-          className={`${READING_TEXT_CLASS} ${/(?:^|\.)key_formulas(?:\[|$)/.test(item.path ?? '') ? FORMULA_CLASS : ''}`}
-        />
+      <div
+        className={
+          body
+            ? // Leave room for the table's existing copy control without covering a citation.
+              'min-w-0 [&_tbody_tr:last-child>td:last-child]:!pr-[calc(var(--vds-space-10)+var(--vds-space-2))]'
+            : 'min-w-0'
+        }
+      >
+        {blocks.map((block) => {
+          const { text, citations } = readingCitations(
+            { ...item, text: block.text },
+            evidenceNumbers,
+            showSources
+          )
+          return (
+            <Markdown
+              key={block.start}
+              math
+              blockMath={body}
+              text={text}
+              renderCitation={(_range, _children, href) => {
+                const citation = citations.find((item) => item.href === href)
+                return citation ? (
+                  <Evidence source={citation.source} index={citation.number} onSource={onSource} />
+                ) : null
+              }}
+              className={`${READING_TEXT_CLASS} ${/(?:^|\.)key_formulas(?:\[|$)/.test(item.path ?? '') ? FORMULA_CLASS : ''}`}
+            />
+          )
+        })}
+        {item.figure && figureBase && (
+          <PaperFigure
+            label={item.figure.label}
+            url={`${figureBase.path}/${encodeURIComponent(item.figure.region_id)}/image?${new URLSearchParams({ revision: figureBase.revision, page: String(item.figure.page) })}`}
+          />
+        )}
         {item.origin === 'l1' && <p className="text-inherit">{t('summary.fromL1')}</p>}
         {showSources && item.source_warning && (
           <p className="text-inherit">{t('summary.sourceUnavailable')}</p>
@@ -198,7 +255,10 @@ export function Summary({
       : value.contribution
   const overview: PdfAiContent = {
     ...overviewSource,
-    evidence: [...(overviewSource.evidence ?? [])],
+    text: readingOverview(overviewSource.text),
+    evidence: [],
+    citations: [],
+    source_warning: false,
   }
   const candidates: ReadingSection[] =
     value.organized || value.sections?.length
@@ -253,9 +313,20 @@ export function Summary({
           data-testid={`reading-section-${section.key}`}
         >
           <Divider />
-          <SummarySection title={t(SECTION_TITLE_KEYS[paperType ?? 'default'][section.key])}>
+          <SummarySection
+            title={
+              section.title ||
+              (section.key in SECTION_TITLE_KEYS.default
+                ? t(
+                    SECTION_TITLE_KEYS[paperType ?? 'default'][
+                      section.key as keyof typeof SECTION_TITLE_KEYS.default
+                    ]
+                  )
+                : section.key)
+            }
+          >
             {section.items.map((item, index) => (
-              <div key={index}>{content(item)}</div>
+              <div key={index}>{content(item, true)}</div>
             ))}
           </SummarySection>
         </section>

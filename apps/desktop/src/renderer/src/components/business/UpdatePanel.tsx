@@ -160,7 +160,7 @@ const DIALOG_BODY_CLASS_NAME =
 const DIALOG_FOOTER_CLASS_NAME =
   '!justify-start gap-[var(--vds-space-3)] px-[var(--vds-space-6)] py-[var(--vds-space-4)]'
 const DIALOG_VERSION_CLASS_NAME =
-  'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-brand-text-primary)]'
+  'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-brand-text-primary)]'
 const DIALOG_DIVIDER_CLASS_NAME = '[--vds-divider-margin-horizontal:0]'
 const DIALOG_ITEM_CLASS_NAME =
   '!text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)]'

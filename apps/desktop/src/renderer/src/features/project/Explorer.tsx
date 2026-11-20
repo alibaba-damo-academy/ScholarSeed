@@ -1148,7 +1148,7 @@ export function Explorer({
           />
           <span
             aria-hidden="true"
-            className="h-[var(--vds-space-3)] border-l border-[var(--vds-border-default)]"
+            className="h-[var(--vds-space-3)] border-l border-[var(--vds-divider-default)]"
           />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

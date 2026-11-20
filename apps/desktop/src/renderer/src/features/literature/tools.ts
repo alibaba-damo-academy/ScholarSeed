@@ -17,6 +17,16 @@ const MAX_LITERATURE_QUERY_LENGTH = 512
 const MAX_LITERATURE_ID_LENGTH = 256
 const LITERATURE_REF_PREFIX = 'literature:'
 
+// Canonical descriptions sent to the model as part of the tool definition.
+const LITERATURE_TOOL_DESCRIPTIONS = {
+  open_literature: "Open the current project's Literature Center in the workbench.",
+  filter_literature:
+    'Show filtered Literature Center results for the current workspace. Filter by search text and attachment availability (all, pdf, meta).',
+  open_literature_item:
+    'Show an exact PDF attachment from literature/list or literature/detail, optionally at a one-based page. Supply the returned literature ref_id and attachment_id.',
+  open_global_literature: 'Open the global Literature Center across projects.',
+} as const
+
 interface LiteraturePdfTarget {
   literatureId: string
   attachmentId: string
@@ -34,7 +44,7 @@ export function literatureTools(
   return [
     {
       name: 'open_literature',
-      description: "Open the current project's Literature Center in the workbench.",
+      description: LITERATURE_TOOL_DESCRIPTIONS.open_literature,
       capability: 'literature',
       scope: 'project',
       page: true,
@@ -47,8 +57,7 @@ export function literatureTools(
     },
     {
       name: 'filter_literature',
-      description:
-        'Show filtered Literature Center results for the current workspace. Filter by search text and attachment availability (all, pdf, meta).',
+      description: LITERATURE_TOOL_DESCRIPTIONS.filter_literature,
       capability: 'literature',
       scope: 'workspace',
       page: true,
@@ -76,8 +85,7 @@ export function literatureTools(
     },
     {
       name: 'open_literature_item',
-      description:
-        'Show an exact PDF attachment from literature/list or literature/detail, optionally at a one-based page. Supply the returned literature ref_id and attachment_id.',
+      description: LITERATURE_TOOL_DESCRIPTIONS.open_literature_item,
       capability: 'literature',
       scope: 'project',
       page: true,
@@ -120,7 +128,7 @@ export function literatureTools(
     },
     {
       name: 'open_global_literature',
-      description: 'Open the global Literature Center across projects.',
+      description: LITERATURE_TOOL_DESCRIPTIONS.open_global_literature,
       capability: 'literature',
       scope: 'window',
       page: true,

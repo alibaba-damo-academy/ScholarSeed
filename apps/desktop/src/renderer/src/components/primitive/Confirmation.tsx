@@ -82,7 +82,7 @@ export function ConfirmationCard({
               wrapDescription ? 'items-start basis-auto' : 'items-center'
             )}
           >
-            <span className="inline-flex size-[var(--vds-control-height-standard)] shrink-0 items-center justify-center rounded-[var(--vds-radius-4)] border border-[var(--vds-card-border)] bg-[var(--vds-bg-white-default)]">
+            <span className="inline-flex size-[var(--vds-control-height-standard)] shrink-0 items-center justify-center rounded-[var(--vds-radius-4)] border border-[var(--vds-card-border)] bg-[var(--vds-icon-tile-background)]">
               {icon ??
                 (risk === 'high' ? (
                   <TriangleAlert

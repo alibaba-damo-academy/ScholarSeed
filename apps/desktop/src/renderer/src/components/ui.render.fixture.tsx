@@ -498,6 +498,18 @@ function Fixture(): React.JSX.Element {
       />
       <output data-testid="render-navigation-context-tab">{navigationContextTab}</output>
       <NavigationTabs
+        data-testid="render-navigation-tabs-content"
+        showOverview={false}
+        value="search-0"
+        tabs={[
+          { id: 'discovery', label: 'Discover', sizing: 'content', closable: false },
+          ...Array.from({ length: 8 }, (_, index) => ({
+            id: `search-${index}`,
+            label: `Long literature search query ${index}`,
+          })),
+        ]}
+      />
+      <NavigationTabs
         data-testid="render-navigation-tabs-without-overview"
         showOverview={false}
         tabs={[{ id: 'split', label: '右侧文件.md' }]}
@@ -722,6 +734,7 @@ function Fixture(): React.JSX.Element {
       />
       <Alert
         data-testid="render-alert-persistent"
+        actionLayout="responsive"
         layout="stacked"
         title="请求失败"
         description="请检查网络连接，然后重试。"

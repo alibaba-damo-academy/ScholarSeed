@@ -52,7 +52,7 @@ export function PdfCommentEditor({
       }}
     >
       {!inline && editing && (
-        <header className="relative flex items-center gap-[var(--vds-space-2)] pr-[var(--vds-control-height-sm)] font-[var(--vds-fw-semibold)]">
+        <header className="relative flex items-center gap-[var(--vds-space-2)] pr-[var(--vds-control-height-sm)] font-[var(--vds-fw-medium)]">
           <span className="min-w-0 [overflow-wrap:anywhere]">
             {t(editing ? 'pdfAnnotation.editComment' : 'addComment')}
           </span>
