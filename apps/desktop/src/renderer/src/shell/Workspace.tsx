@@ -711,7 +711,6 @@ export function Workspace({
   )
   const workspaceControls = (openFind?: () => void) => (
     <span className="contents">
-      {conversationActions}
       {!floating && state.activeSession && (
         <TaskOverview icon={conversationOverviewIcon} openForSessionId={overviewSessionId}>
           {conversationOverview}
@@ -1073,6 +1072,7 @@ export function Workspace({
                             inlineComposer={floating}
                             headerContent={conversationHeader}
                             titlePrefix={conversationTitlePrefix}
+                            titleActions={conversationActions}
                             renderTitle={renderConversationTitle}
                             renderReadonlyNotice={renderReadonlyNotice}
                             externalConfirmation={floatingConfirmation}

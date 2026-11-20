@@ -199,12 +199,8 @@ export function AiPanel({
   workspaceActions,
   headerContent,
   titlePrefix,
-  renderTitle = (title, actions) => (
-    <>
-      {title}
-      {actions}
-    </>
-  ),
+  titleActions,
+  renderTitle = (title) => title,
   renderReadonlyNotice = (notice) => notice,
   onToggleContent,
   floatingContent,
@@ -221,7 +217,8 @@ export function AiPanel({
   workspaceActions?: (openFind: () => void) => React.ReactNode
   headerContent?: React.ReactNode
   titlePrefix?: React.ReactNode
-  renderTitle?: (title: React.ReactNode, actions?: React.ReactNode) => React.ReactNode
+  titleActions?: React.ReactNode
+  renderTitle?: (title: React.ReactNode) => React.ReactNode
   renderReadonlyNotice?: (notice: React.ReactNode) => React.ReactNode
   onToggleContent?: () => void
   floatingContent?: {
@@ -1014,65 +1011,95 @@ export function AiPanel({
         >
           {workspaceLeading}
           <div
-            className={`vds-ai-session flex min-w-0 flex-[1_1_auto] items-center gap-[var(--vds-ai-session-gap)] p-0 font-[family-name:var(--vds-font-main)] text-[length:var(--vds-ai-session-font-size)] [font-weight:var(--vds-ai-session-font-weight)] tracking-[var(--vds-ai-session-letter-spacing)] text-[var(--vds-brand-text-primary)] [&_span]:min-w-0 [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap${onToggleContent ? ' relative self-stretch' : ''}`}
+            className={`vds-ai-session flex min-w-0 flex-[1_1_auto] items-center gap-[var(--vds-ai-session-gap)] p-0 font-[family-name:var(--vds-font-main)] text-[length:var(--vds-ai-session-font-size)] [font-weight:var(--vds-ai-session-font-weight)] tracking-[var(--vds-ai-session-letter-spacing)] text-[var(--vds-text-primary)] [&_span]:min-w-0 [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap${onToggleContent ? ' relative self-stretch' : ''}`}
             data-testid="ai-session-title"
           >
-            {inlineComposer && currentSession && (
-              <div
-                className="flex shrink-0 items-center empty:hidden"
-                data-testid="floating-title-status"
-              >
-                <TaskStatus
-                  node={currentSession}
-                  unread={sessionNeedsAttention(reminders.by_session[currentSession.id] ?? 0)}
-                />
-              </div>
-            )}
-            {titlePrefix}
-            {renderTitle(
-              headingScope ? (
-                <Breadcrumb className="min-w-0" data-testid="ai-scope-breadcrumb">
-                  <BreadcrumbList className="min-w-0 flex-nowrap gap-[var(--vds-space-2)]">
-                    <BreadcrumbItem className="min-w-0 shrink">
-                      <Tooltip content={headingScope} portalled side="bottom" className="min-w-0">
-                        <span
-                          className="flex min-w-0 items-center gap-[var(--vds-space-2)] text-[var(--vds-text-secondary)]"
-                          data-testid="ai-scope-name"
-                          tabIndex={0}
-                        >
-                          <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
-                            {projectName ? truncateProjectName(headingScope) : headingScope}
-                          </span>
-                        </span>
-                      </Tooltip>
-                    </BreadcrumbItem>
-                    <BreadcrumbSeparator />
-                    <BreadcrumbItem className="min-w-0 flex-1">
-                      <BreadcrumbPage className="truncate text-[var(--vds-text-primary)]">
-                        {sessionTitle}
-                      </BreadcrumbPage>
-                    </BreadcrumbItem>
-                  </BreadcrumbList>
-                </Breadcrumb>
-              ) : (
-                <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[var(--vds-text-primary)]">
-                  {sessionTitle}
-                </span>
-              ),
-              !inlineComposer && window.scholarseed.developerToolsEnabled && thread.sessionId && (
-                <Tooltip content={t('panel.copyId')} side="bottom" portalled className="shrink-0">
-                  <IconButton
-                    data-testid="ai-copy-session-id"
-                    icon={<Copy strokeWidth={1.7} />}
-                    label={t('panel.copyId')}
-                    title={undefined}
-                    onClick={() => void window.scholarseed.writeClipboard(thread.sessionId ?? '')}
-                    size="md"
-                    variant="ghostIcon"
+            <div
+              className="group/session-title flex min-w-0 items-center gap-[var(--vds-space-1)]"
+              data-testid="ai-session-title-region"
+            >
+              {inlineComposer && currentSession && (
+                <div
+                  className="flex shrink-0 items-center empty:hidden"
+                  data-testid="floating-title-status"
+                >
+                  <TaskStatus
+                    node={currentSession}
+                    unread={sessionNeedsAttention(reminders.by_session[currentSession.id] ?? 0)}
                   />
-                </Tooltip>
-              )
-            )}
+                </div>
+              )}
+              {titlePrefix}
+              <div
+                className="min-w-0 truncate text-[var(--vds-text-primary)]"
+                data-testid="ai-session-title-text"
+              >
+                {renderTitle(
+                  headingScope ? (
+                    <Breadcrumb className="min-w-0" data-testid="ai-scope-breadcrumb">
+                      <BreadcrumbList className="min-w-0 flex-nowrap gap-[var(--vds-space-2)]">
+                        <BreadcrumbItem className="min-w-0 shrink">
+                          <Tooltip
+                            content={headingScope}
+                            portalled
+                            side="bottom"
+                            className="min-w-0"
+                          >
+                            <span
+                              className="flex min-w-0 items-center gap-[var(--vds-space-2)] text-[var(--vds-text-secondary)]"
+                              data-testid="ai-scope-name"
+                              tabIndex={0}
+                            >
+                              <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+                                {projectName ? truncateProjectName(headingScope) : headingScope}
+                              </span>
+                            </span>
+                          </Tooltip>
+                        </BreadcrumbItem>
+                        <BreadcrumbSeparator />
+                        <BreadcrumbItem className="min-w-0 flex-1">
+                          <BreadcrumbPage className="truncate text-[var(--vds-text-primary)]">
+                            {sessionTitle}
+                          </BreadcrumbPage>
+                        </BreadcrumbItem>
+                      </BreadcrumbList>
+                    </Breadcrumb>
+                  ) : (
+                    <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[var(--vds-text-primary)]">
+                      {sessionTitle}
+                    </span>
+                  )
+                )}
+              </div>
+              <div
+                className="pointer-events-none flex shrink-0 items-center gap-[var(--vds-space-1)] opacity-0 empty:hidden group-hover/session-title:pointer-events-auto group-hover/session-title:opacity-[var(--vds-opacity-full)] group-focus-within/session-title:pointer-events-auto group-focus-within/session-title:opacity-[var(--vds-opacity-full)]"
+                data-testid="ai-session-title-actions"
+              >
+                {titleActions}
+                {!inlineComposer &&
+                  window.scholarseed.developerToolsEnabled &&
+                  thread.sessionId && (
+                    <Tooltip
+                      content={t('panel.copyId')}
+                      side="bottom"
+                      portalled
+                      className="shrink-0"
+                    >
+                      <IconButton
+                        data-testid="ai-copy-session-id"
+                        icon={<Copy strokeWidth={1.7} />}
+                        label={t('panel.copyId')}
+                        title={undefined}
+                        onClick={() =>
+                          void window.scholarseed.writeClipboard(thread.sessionId ?? '')
+                        }
+                        size="md"
+                        variant="ghostIcon"
+                      />
+                    </Tooltip>
+                  )}
+              </div>
+            </div>
             {headerContent}
             {onToggleContent && (
               <Button

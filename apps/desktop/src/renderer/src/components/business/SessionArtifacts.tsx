@@ -21,9 +21,9 @@ import { absoluteSessionFilePath } from '../markdown/links'
 import { FileFormatIcon } from '../primitive'
 
 const HEADING_CLASS =
-  'flex h-[var(--vds-task-overview-row-height)] w-full min-w-0 items-center justify-start gap-[var(--vds-task-overview-icon-gap)] rounded-[var(--vds-radius-4)] px-[var(--vds-space-2)] text-left [font-family:var(--vds-font-main)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-visible:shadow-[var(--vds-focus-brand)] [&_svg]:size-[var(--vds-icon-7)] [&_svg]:shrink-0'
+  'flex h-[var(--vds-task-overview-row-height)] w-full min-w-0 items-center justify-start gap-[var(--vds-task-overview-icon-gap)] rounded-[var(--vds-radius-4)] px-[var(--vds-space-2)] text-left [font-family:var(--vds-font-main)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-visible:shadow-[var(--vds-focus-brand)] [&_svg]:size-[var(--vds-icon-7)] [&_svg]:shrink-0'
 export const OVERVIEW_ROW_CLASS =
-  'flex h-[var(--vds-task-overview-row-height)] w-full min-w-0 items-center justify-start gap-[var(--vds-task-overview-icon-gap)] rounded-[var(--vds-radius-4)] px-[var(--vds-space-2)] text-left [font-family:var(--vds-font-main)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-visible:shadow-[var(--vds-focus-brand)] [&_svg]:size-[var(--vds-icon-7)] [&_svg]:shrink-0 [&_span[aria-hidden]]:size-[var(--vds-icon-7)]'
+  'flex h-[var(--vds-task-overview-row-height)] w-full min-w-0 items-center justify-start gap-[var(--vds-task-overview-icon-gap)] rounded-[var(--vds-radius-4)] px-[var(--vds-space-2)] text-left [font-family:var(--vds-font-main)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-visible:shadow-[var(--vds-focus-brand)] [&_svg]:size-[var(--vds-icon-7)] [&_svg]:shrink-0 [&_span[aria-hidden]]:size-[var(--vds-icon-7)]'
 const OVERVIEW_PREVIEW_LIMIT = 5
 export const OVERVIEW_CARD_CLASS =
   'min-w-0 rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-raised)] p-[var(--vds-space-2)] shadow-[var(--vds-shadow-aidialog-1)]'
@@ -358,7 +358,7 @@ export function OverviewGroup({
   const heading = collapsible ? (
     <CollapsibleTrigger
       asChild
-      className="!min-h-0 !justify-start !border-0 !px-[var(--vds-space-2)] !py-0 !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-secondary)] hover:!bg-[var(--vds-bg-white-hover-transparent)]"
+      className="!min-h-0 !justify-start !border-0 !px-[var(--vds-space-2)] !py-0 !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)] hover:!bg-[var(--vds-bg-white-hover-transparent)]"
     >
       {trigger}
     </CollapsibleTrigger>
@@ -470,7 +470,11 @@ export function OverviewSection({
   if (!collapsible)
     return (
       <div className="grid gap-[var(--vds-space-1)]" data-testid={testId}>
-        <div className={`${HEADING_CLASS} !font-[var(--vds-fw-medium)]`}>{title}</div>
+        <div
+          className={`${HEADING_CLASS} !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)]`}
+        >
+          {title}
+        </div>
         {children}
       </div>
     )
@@ -484,7 +488,7 @@ export function OverviewSection({
       <div className="relative flex min-w-0 items-center">
         <CollapsibleTrigger
           asChild
-          className={`!min-h-0 !justify-start !border-0 !px-[var(--vds-space-2)] !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-secondary)] hover:!bg-[var(--vds-bg-white-hover-transparent)] ${headerPadding === 'schedule' ? '!h-auto !py-[calc(var(--vds-space-1)+var(--vds-space-half))]' : '!py-0'}`}
+          className={`!min-h-0 !justify-start !border-0 !px-[var(--vds-space-2)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)] hover:!bg-[var(--vds-bg-white-hover-transparent)] ${headerPadding === 'schedule' ? '!h-auto !py-[calc(var(--vds-space-1)+var(--vds-space-half))]' : '!py-0'}`}
         >
           <Button unstyled className={`${HEADING_CLASS} group/overview-heading flex-1`}>
             <EllipsisText
