@@ -111,13 +111,13 @@ def _review_packet(ws):
     elif confirmation_state=='approved':
         action='The current outline/task/publication snapshot already has a real approval; continue with manuscript prepare without another question.'
     elif timed:
-        action=('Display the publication settings, then call scholarseed-bridge literature.review checkpoint=outline. '
+        action=('Display the publication settings, then call scholarseed-cli literature.review checkpoint=outline. '
                 'The product confirmation card owns the five-minute wait. Call writing review-complete --receipt REF using its saved receipt_ref. '
                 'Do not run review-start/review-wait alongside the bridge. Deliver a timeout notice before manuscript prepare; do not fabricate user approval.')
     else:
         action=('Retain publication choices explicitly stated by the user; do not ask the user to choose them again. '
                 'The current review still needs a real confirmation: ask once for missing choices or confirmation of the current settings, offering only usable options, '
-                'Use scholarseed-bridge literature.review checkpoint=outline and consume its receipt_ref with writing review-complete --receipt REF. '
+                'Use scholarseed-cli literature.review checkpoint=outline and consume its receipt_ref with writing review-complete --receipt REF. '
                 'Then record actual confirmation with writing approve --receipt REF. Configured defaults alone are not user approval.')
     result={'status':'SUCCESS','packet_id':packet_id or uuid.uuid4().hex,'snapshot':snapshot,'outline':outline,
         'outline_markdown':rendered,'display_instructions':display+' '+action,

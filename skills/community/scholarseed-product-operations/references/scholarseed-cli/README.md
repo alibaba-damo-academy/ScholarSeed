@@ -3,8 +3,8 @@
 **English** · [简体中文](README.zh.md)
 
 Read before a Bridge call, not for local execution or the native plan tool.
-Use the CLI `scholarseed-bridge`, through the authorized shell, never direct HTTP.
-Run `scholarseed-bridge <capability> <operation> --json '<request JSON>'`.
+Use the CLI `scholarseed-cli`, through the authorized shell, never direct HTTP.
+Run `scholarseed-cli <capability> <operation> --json '<request JSON>'`.
 Guides may describe an operation as `{"capability":"…","operation":"…","request":{…}}`:
 the first two fields become command arguments; pass only the request object to
 `--json`. For a large or multiline request, use `--request-file ./request.json`
@@ -37,7 +37,7 @@ Only if the operation is absent, the releases may differ, or the host reports a
 stale contract, use `contract/describe` for that operation:
 
 ```sh
-scholarseed-bridge contract describe --json '{"target_capability":"artifact","target_operation":"publish"}'
+scholarseed-cli contract describe --json '{"target_capability":"artifact","target_operation":"publish"}'
 ```
 
 Use actual identifiers and inspect results. A schema or discovery result grants

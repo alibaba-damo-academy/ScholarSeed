@@ -279,7 +279,7 @@ description: 根据课题组的阅读标准比较选定的项目论文。
 - **`window.scholarseedUI`** 挂载 React 组件，并提供书深的 UI 与对话组件。
 - **`window.plugin`** 通过 `onState`、`save`、`submit`、`request` 等方法处理卡片状态和交互。
 
-Skills 通过 **`scholarseed-bridge`** 读取获准材料、管理文献、展示卡片，并在当前项目和权限范围内组织结果。卡片按钮不会自动获得所有后端操作权限。
+Skills 通过 **`scholarseed-cli`** 读取获准材料、管理文献、展示卡片，并在当前项目和权限范围内组织结果。卡片按钮不会自动获得所有后端操作权限。
 
 例如，课题组的流程可以先比较 30 篇论文，展示筛选卡片，再生成报告、保存阅读笔记，或在授权范围内整理文献。阅读方法、卡片实现与应用操作都需要分别接入并测试。
 
@@ -337,7 +337,7 @@ Runtime Gateway ──► Codex Adapter ──► Codex App Server (sandboxed)
 
 ### 不只生成内容，也能操作书深
 
-Skill 可通过 `scholarseed-bridge`（书深提供的应用操作接口）调用已有功能，把分析结果落实到应用中：
+Skill 可通过 `scholarseed-cli`（书深提供的应用操作接口）调用已有功能，把分析结果落实到应用中：
 
 - **使用资料：** 检索项目文件、读取获准 PDF 与标注，将生成的文件导入项目。
 - **整理文献：** 导入论文、保存或修改笔记、批量添加标签，调整分类与项目归属。
@@ -389,7 +389,7 @@ Codex 桌面端同样支持 Skills、插件和 MCP（连接外部工具的协议
 
 ### 科研记忆
 
-模型在当前会话 Shell 中通过 `scholarseed-bridge memory <operation>` 调用记忆，操作包括 `search`、`read`、`source`、`remember`。参数契约可通过统一 Bridge 注册表发现。`remember` 的受理响应只确认已安排在本轮结束后同步。
+模型在当前会话 Shell 中通过 `scholarseed-cli memory <operation>` 调用记忆，操作包括 `search`、`read`、`source`、`remember`。参数契约可通过统一 Bridge 注册表发现。`remember` 的受理响应只确认已安排在本轮结束后同步。
 
 记忆复用设置中的现有模型连接，包括登录后提供的官方模型服务。全局与项目记忆默认开启。每完成 5 轮对话同步新增消息；明确要求记住某项内容时，安排在本轮结束后同步。无项目会话仅维护个人背景，其他四个维度需要关联项目。已有条目保留原存储范围，不自动迁移。暂停触发暂缓。
 

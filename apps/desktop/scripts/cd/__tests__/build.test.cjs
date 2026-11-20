@@ -1420,8 +1420,12 @@ test('packaged default runtime carries the complete Serve product metadata', () 
 test('developer entry points share locked dependency installation', () => {
   const { resolveCommand } = require('../../../../../scripts/shared/commands.cjs')
   assert.equal(ROOT_PACKAGE.scripts.ops, 'node scripts/ops-cli.cjs')
+  const app = resolveCommand(['cd', 'build', 'local', '--stage', 'app']).steps
+  assert.equal(app[0].kind, 'node')
+  assert.equal(app[0].file, 'apps/desktop/scripts/cd/cli.cjs')
+  assert.equal(app[1].kind, 'desktop')
+  assert.equal(app[1].script, 'build')
   for (const [command, script] of [
-    [['cd', 'build', 'local', '--stage', 'app'], 'build'],
     [['cd', 'build', 'local', '--stage', 'dir'], 'package:dir'],
     [['cd', 'build', 'local'], 'package'],
     [['ci', 'check', 'types', 'desktop'], 'typecheck']

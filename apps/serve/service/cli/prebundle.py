@@ -34,11 +34,12 @@ from service.capabilities.service.source import (  # noqa: E402
     verify_source_pack,
 )
 from service.chat.service.contracts import bundled_contracts  # noqa: E402
+from service.cli.catalog import check_catalog  # noqa: E402
 from service.paths import SERVICE_BUNDLED_SKILLS_DIR  # noqa: E402
 
 LOG_PREFIX = "[skills]"
 OPERATIONS_SKILL = "scholarseed-product-operations"
-BRIDGE_REFERENCE = Path("references/scholarseed-bridge/contracts")
+BRIDGE_REFERENCE = Path("references/scholarseed-cli/contracts")
 
 
 def _bridge_reference(source: Path, *, write: bool = False) -> None:
@@ -119,6 +120,11 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
         help="随包原生工具链的可执行目录；技能声明 bundled_executables 时必填。",
     )
     parser.add_argument(
+        "--cli-catalog",
+        type=Path,
+        help="Check the generated Go catalog before compiling the product pack.",
+    )
+    parser.add_argument(
         "--target",
         type=Path,
         default=SERVICE_BUNDLED_SKILLS_DIR,
@@ -180,6 +186,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0 if ok else 1
     if args.build:
         try:
+            if args.cli_catalog is not None:
+                check_catalog(args.cli_catalog)
             _bridge_reference(args.source)
             built = compile_source_skills(args.target, args.source, lock_path=args.lock)
             if args.lock:

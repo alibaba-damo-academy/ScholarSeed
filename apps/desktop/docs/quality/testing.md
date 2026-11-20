@@ -53,7 +53,7 @@ Install, development, check, test, and build scripts are grouped together; lifec
 | `pretest` | `scripts/ci/pretest.cjs` sequentially runs toolchain, runtime/build contracts, standards, and i18n tests/checks, stopping on the first failure |
 | `test` / `test:coverage` | `scripts/ci/test.cjs` owns the sole file inventory and native-file subset; `test` runs the full set, coverage runs its complement, both use local concurrency 1, and coverage does not implicitly add `pretest` |
 | CI `desktop-unit` / `desktop-extra-node` | Root CI reads the same inventory; coverage runs the complement, and layered native probes enter the existing serial `desktop-extra-node` without c8. Both stages follow host serial policy; generic CPU quotas do not increase file concurrency. Quarantine, reports, and the separate pretest stage remain |
-| `test:e2e:mr/live/update` | `scripts/ci/e2e.cjs` runs one `build` through the toolchain, then selects the original smoke/live/update projects; generic `test:e2e` still does not build |
+| `test:e2e:mr/live/update` | `scripts/ci/e2e.cjs` stages the product CLI and builds the app before running the requested smoke, live, or update project. Generic `test:e2e` uses existing build outputs. |
 | `package` / `package:check` / `package:distribution` | Respectively local packaging, candidate checking, and channel builds; the actual installer shares the builder's fixed smoke test, candidate-directory checks do not execute it, and Desktop `package:dist` prepares and delegates distribution dependencies |
 
 The `pretest` Owner owns the `standards` test recipe; root CI executes it even when temporary test isolation is enabled.

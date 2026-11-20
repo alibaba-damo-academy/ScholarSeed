@@ -15,7 +15,11 @@ from starlette.status import (
 
 from service.capabilities.service.declarative import CANVAS_SLOT
 from service.capabilities.service.descriptor import ComponentValidationError
-from service.chat.api.bridge import scoped_bridge_admission, scoped_bridge_caller
+from service.chat.api.bridge import (
+    invalid_bridge_request,
+    scoped_bridge_admission,
+    scoped_bridge_caller,
+)
 from service.chat.service.cards import CardRegistry, DisplayCardError
 from service.platform.activity import Activities, ActivityDomain
 from service.platform.bridge import (
@@ -141,10 +145,8 @@ def register_card_routes(
                 {"ok": False, "error": str(error), "detail": error.detail},
                 HTTP_400_BAD_REQUEST,
             )
-        except ValidationError:
-            return JSONResponse(
-                {"ok": False, "error": "bridge_invalid_parameters"}, HTTP_400_BAD_REQUEST
-            )
+        except ValidationError as error:
+            return invalid_bridge_request(request, error)
         except ValueError as error:
             return JSONResponse({"ok": False, "error": str(error)}, HTTP_400_BAD_REQUEST)
 
@@ -161,10 +163,8 @@ def register_card_routes(
         raw = await request.body()
         try:
             command = DisplayCard.model_validate(json.loads(raw))
-        except (ValueError, ValidationError):
-            return JSONResponse(
-                {"ok": False, "error": "bridge_invalid_parameters"}, HTTP_400_BAD_REQUEST
-            )
+        except (ValueError, ValidationError) as error:
+            return invalid_bridge_request(request, error)
         if registry is not None and not registry.allows_direct(command.type):
             return JSONResponse(
                 {"ok": False, "error": "display_card_requires_domain_publication"},

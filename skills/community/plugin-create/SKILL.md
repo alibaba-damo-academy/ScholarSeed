@@ -3,7 +3,7 @@ name: plugin-create
 display_name_zh: 创建插件
 description: Create or revise a local ScholarSeed workflow plugin with editable source and an inspected installation ZIP. Use to build plugins, author fixed OpenUI layouts or custom OpenUI components, and revise existing workflows.
 description_zh: 创建或迭代书深本地工作流插件，交付可编辑源码和经检查的安装包。适用于新建插件、编写固定 OpenUI 布局或自定义 OpenUI 组件，以及修改已有工作流。
-version: "2026.11.20+2"
+version: "2026.11.20+3"
 ---
 
 # Create a ScholarSeed workflow plugin
@@ -99,7 +99,7 @@ Before packing, trace the expected placement and any required actions through th
 
 Use `component/preflight` to check whether a new slot is free before installation. For an installed plugin, use `component/catalog` to discover its registered slot; `occupied` from preflight means a slot is registered and does not by itself mean the installed component is unusable. Do not instruct the generated Skill to treat its own installed slot as a conflict.
 
-[Pack and inspect a new ZIP](#examples) and retain its SHA-256. Deliver editable source and the ZIP, then publish the installation card with `scholarseed-bridge plugin install --json '<request JSON>'` using `{request_id, path, sha256}`. Use the workspace-relative path and checked digest. Report the checks actually run on this ZIP and any outstanding checks. If delivery is unknown, retain any receipt and report the uncertainty. Finish the handoff after publishing the card and leave installation to the host confirmation flow.
+[Pack and inspect a new ZIP](#examples) and retain its SHA-256. Deliver editable source and the ZIP, then publish the installation card with `scholarseed-cli plugin install --json '<request JSON>'` using `{request_id, path, sha256}`. Use the workspace-relative path and checked digest. Report the checks actually run on this ZIP and any outstanding checks. If delivery is unknown, retain any receipt and report the uncertainty. Finish the handoff after publishing the card and leave installation to the host confirmation flow.
 
 For a revision, bump both source versions and use a fresh archive and request ID. Never replace a ZIP referenced by an earlier card. If keeping iteration notes, record package identity, source, ZIP, digest and request ID.
 
@@ -157,7 +157,7 @@ Use to deliver a locally installable workflow. A document comparison can use a f
 
 ## Requirements
 
-- A ScholarSeed host with `scholarseed-skill-python` and `scholarseed-bridge` available for the documented CLI and Bridge operations.
+- A ScholarSeed host with `scholarseed-skill-python` and `scholarseed-cli` available for the documented CLI and Bridge operations.
 - A writable session output directory, or another authorized location. Each required interaction must be supported by the active host contract.
 
 ## Advanced usage

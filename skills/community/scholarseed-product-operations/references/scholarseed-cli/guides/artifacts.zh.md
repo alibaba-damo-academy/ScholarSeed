@@ -8,11 +8,10 @@
 仅传字节或核文件格式时不加载证据、检索或资料库 Skill；实际需要发现来源、解释内容或入库时才加载。
 遵守本轮搜索、网络与写入限制，直接链接不绕过限制。
 
-交付使用类型明确的 publish_artifacts 工具，无需预先读取契约或调用 describe。
-旧宿主未提供该工具时，读取 [artifact 契约](../contracts/artifact.jsonl)中的 artifact/publish；
-该契约缺失或过期才使用 [Bridge 回退](../README.zh.md)。不通过 Shell 调 Bridge 或查看凭据。
-旧 scholarseed-bridge 单文件入口使用 capability=artifact、operation=publish，
-以及 request={"path":"relative/path","role":"final"}。
+交付优先使用类型明确的 `publish_artifacts` 工具。用户指定 CLI 或专用工具不可用时，
+通过授权 Shell 使用 `scholarseed-cli artifact publish-many`。运行
+`scholarseed-cli help artifact publish-many` 查看请求格式和回执。单文件也可使用
+`scholarseed-cli artifact publish`。授权及错误恢复遵循 [CLI 协议](../README.zh.md)。
 完成请求及必要验证后发布交付物，检查每个成功回执并结束；失败不授权重做成功阶段或扩大任务。
 
 ## 交付

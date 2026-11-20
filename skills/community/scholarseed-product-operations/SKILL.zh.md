@@ -10,16 +10,16 @@
 | 执行代码、安装依赖，包括科研计算和数据处理 | [执行](references/execution.zh.md) |
 | 修改项目、测试、仓库维护 | [项目](references/project.zh.md) |
 | 恢复被拒绝的工具调用 | [恢复](references/recovery.zh.md) |
-| 读取或管理项目资源 | [资源](references/scholarseed-bridge/guides/resources.md) |
-| 解读 PDF 或检索证据 | [证据](references/scholarseed-bridge/guides/retrieval.zh.md) |
-| 读取历史或附加会话 | [历史](references/scholarseed-bridge/guides/history.md) |
-| 检索相关记忆或明确要求记住偏好 | [记忆](references/scholarseed-bridge/guides/memory.md) |
-| 传输、处理、发布文件或目录 | [产物](references/scholarseed-bridge/guides/artifacts.zh.md) |
-| 明确要求入库 | [入库](references/scholarseed-bridge/guides/imports.zh.md) |
-| 管理产品计划 | [计划](references/scholarseed-bridge/guides/plans.zh.md) |
+| 读取或管理项目资源 | [资源](references/scholarseed-cli/guides/resources.md) |
+| 解读 PDF 或检索证据 | [证据](references/scholarseed-cli/guides/retrieval.zh.md) |
+| 读取历史或附加会话 | [历史](references/scholarseed-cli/guides/history.md) |
+| 检索相关记忆或明确要求记住偏好 | [记忆](references/scholarseed-cli/guides/memory.md) |
+| 传输、处理、发布文件或目录 | [产物](references/scholarseed-cli/guides/artifacts.zh.md) |
+| 明确要求入库 | [入库](references/scholarseed-cli/guides/imports.zh.md) |
+| 管理产品计划 | [计划](references/scholarseed-cli/guides/plans.zh.md) |
 | 为当前项目创建定时任务 | [定时任务](references/schedules.md) |
-| 查看或修改 MCP | [MCP](references/scholarseed-bridge/guides/mcp.md) |
-| 打开网页，包括外部浏览器请求 | [浏览器](references/scholarseed-bridge/guides/browser.zh.md) |
+| 查看或修改 MCP | [MCP](references/scholarseed-cli/guides/mcp.md) |
+| 打开网页，包括外部浏览器请求 | [浏览器](references/scholarseed-cli/guides/browser.zh.md) |
 | 提供可点击来源、结果或文件入口 | [链接](references/scholarseed-frontend/README.md) |
 | 使用原生产物预览或工作台 | [工作台](references/scholarseed-chat-ui/guides/workbench.zh.md) |
 | 说明文献和桌面设置的用法，或按用户的明确请求代操作 | [工作台操作](references/workbench-operations.zh.md) |
@@ -28,7 +28,7 @@
 | 创建或编辑任务 Canvas | [Canvas](references/scholarseed-chat-ui/guides/canvas.zh.md) |
 | 编写可执行自定义卡片或插件 | [创作](references/scholarseed-chat-ui/guides/authoring.md) |
 
-Bridge 调用前读取一次短[协议](references/scholarseed-bridge/README.zh.md)，只读取目标操作契约。
+Bridge 调用前读取一次短[协议](references/scholarseed-cli/README.zh.md)，只读取目标操作契约。
 UI 类型不明确时用 [UI 选择指南](references/scholarseed-chat-ui/README.md)，不读取全部 UI 文档。
 纯文件传输或处理使用产物指南；文件字节不是研究证据，不因 PDF 就加载检索或文献库流程。
 证据任务使用 pdf-evidence、web-search 或 project-literature；研究推理归 academic-research-guidance。

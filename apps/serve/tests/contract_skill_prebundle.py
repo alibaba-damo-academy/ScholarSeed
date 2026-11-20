@@ -603,7 +603,7 @@ def _cli_gate_runs() -> None:
 
 def _bridge_reference_gate() -> None:
     name = "scholarseed-product-operations"
-    relative = Path(name) / "references/scholarseed-bridge/contracts/artifact.jsonl"
+    relative = Path(name) / "references/scholarseed-cli/contracts/artifact.jsonl"
     with tempfile.TemporaryDirectory(prefix="skill-bridge-reference-") as temporary:
         source = Path(temporary) / "community"
         shutil.copytree(COMMUNITY_SKILLS_ROOT / name, source / name)
@@ -664,10 +664,10 @@ def _bridge_reference_gate() -> None:
             and all(
                 (packed_skill / "references" / path).is_file()
                 for path in (
-                    "scholarseed-bridge/README.md",
+                    "scholarseed-cli/README.md",
                     "scholarseed-frontend/README.md",
                     "scholarseed-chat-ui/README.md",
-                    "scholarseed-bridge/guides/artifacts.md",
+                    "scholarseed-cli/guides/artifacts.md",
                     "scholarseed-chat-ui/guides/evidence.md",
                     "scholarseed-chat-ui/guides/plot/schema.json",
                 )
@@ -798,7 +798,7 @@ def _dependency_identity() -> None:
         _write_source_skill(source / "example")
         registry = source.parent / "registry.json"
         registry.write_bytes(
-            json_bytes({"dependencies": {"example": {"executables": ["scholarseed-bridge"]}}})
+            json_bytes({"dependencies": {"example": {"executables": ["scholarseed-cli"]}}})
         )
         target = root / "compiled"
         compile_source_skills(target, source)
@@ -881,7 +881,7 @@ def main() -> int:
         document = (target / "agentic-search/SKILL.md").read_text(encoding="utf-8")
         check(
             "standalone search publishes through the scoped CLI",
-            "`scholarseed-bridge` CLI" in document
+            "`scholarseed-cli` CLI" in document
             and '"operation":"result"' in document
             and "scholarseed_bridge" not in document,
         )
@@ -891,9 +891,10 @@ def main() -> int:
         )
         for name in ("project-literature", "research-idea-partner"):
             package = json.loads((target / name / ".scholarseed-package.json").read_bytes())
+            executables = package["dependencies"].get("executables", [])
             check(
-                f"{name} requires no unauthenticated shell bridge",
-                "scholarseed-bridge" not in package["dependencies"].get("executables", []),
+                f"{name} declares the current product CLI executable",
+                "scholarseed-cli" in executables and "scholarseed-bridge" not in executables,
             )
     _source_inventory_modes()
     _plugin_create_identity()
