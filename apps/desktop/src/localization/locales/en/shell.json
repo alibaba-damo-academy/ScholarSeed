@@ -1,4 +1,7 @@
 {
+  "accountMenu": {
+    "systemAppearance": "System ({{appearance}})"
+  },
   "navigation": {
     "activity": {
       "home": "Project",
