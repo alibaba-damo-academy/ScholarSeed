@@ -382,15 +382,12 @@ test('creation receipts load saved tasks while old drafts never write or show co
   }, 'draft')
 })
 
-test('execution history has five columns and exposes offline failure without a conversation link', async () => {
+test('execution history uses list rows and exposes offline failure on keyboard focus without a conversation link', async () => {
   await withOverview(async (page) => {
-    await expect(page.getByRole('columnheader')).toHaveText([
-      'name',
-      'statusColumn',
-      'runTime',
-      'duration',
-      'actions',
-    ])
+    await expect(page.getByRole('columnheader')).toHaveCount(0)
+    await expect(page.getByRole('list', { name: 'history' })).toBeVisible()
+    const status = page.getByTestId('schedule-run-status')
+    await status.focus()
     await expect(page.getByText('failureReasons.offline')).toBeVisible()
     const row = page.getByTestId('schedule-run-row')
     await row.click()
