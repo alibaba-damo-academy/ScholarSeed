@@ -891,9 +891,10 @@ def main() -> int:
         )
         for name in ("project-literature", "research-idea-partner"):
             package = json.loads((target / name / ".scholarseed-package.json").read_bytes())
+            executables = package["dependencies"].get("executables", [])
             check(
-                f"{name} requires no unauthenticated shell bridge",
-                "scholarseed-cli" not in package["dependencies"].get("executables", []),
+                f"{name} declares the current product CLI executable",
+                "scholarseed-cli" in executables and "scholarseed-bridge" not in executables,
             )
     _source_inventory_modes()
     _plugin_create_identity()
