@@ -294,6 +294,7 @@ export interface LiteratureSearchResult {
 export interface LiteratureSearchTask {
   id: string
   query: string
+  origin?: 'discovery'
   created_at: number
   completed_at?: number | null
   status: LiteratureSearchStatus

@@ -12,6 +12,7 @@ import {
   REQUEST_ABORT_ERROR_NAME,
 } from '../../requests.ts'
 import { sessionTitleFallback } from './session.ts'
+import { bindWorkbenchTurn, type WorkbenchTurnBinding } from './workbench-turn.ts'
 import { ATTENTION_PATH } from '../../attention.ts'
 import { modelSelectionBlocked, modelSelectionGuard } from './modelselection.ts'
 import { FEEDBACK_LIMITS, type FeedbackSubmissionResult } from '../../feedback.ts'
@@ -681,6 +682,7 @@ export async function getSessionContinuation(
 }
 
 export interface SessionOpenOptions {
+  memory?: { global_enabled: boolean; project_enabled: boolean }
   projectPath?: string | null
   resumeSessionId?: string
   forkSessionId?: string
@@ -703,6 +705,7 @@ export function buildSessionOpenRequest(opts: SessionOpenOptions = {}): Record<s
   if (opts.resumeSessionId) request.resume_session_id = opts.resumeSessionId
   if (opts.forkSessionId) request.fork_session_id = opts.forkSessionId
   if (opts.forkTurnId) request.fork_turn_id = opts.forkTurnId
+  if (opts.memory && !opts.resumeSessionId && !opts.forkSessionId) request.memory = opts.memory
   if (opts.requireNativeFork) request.require_native_fork = true
   if (opts.modelId) request.model_id = opts.modelId
   if (opts.prepareRuntime) {
@@ -1497,6 +1500,7 @@ export type ProductTaskType =
 
 export interface TurnContextAdmission {
   clientUserMessageId: string
+  workbenchBinding?: WorkbenchTurnBinding
   continueTurnId?: string
   assistantContextRevision?: number
   taskType?: ProductTaskType
@@ -1526,6 +1530,11 @@ export async function postTurn(
       submissionOutcome: 'rejected',
     }
   try {
+    if (admission?.clientUserMessageId)
+      await bindWorkbenchTurn(
+        { sessionId: sid, productTurnId: admission.clientUserMessageId },
+        admission.workbenchBinding
+      )
     const r = await apiFetch(`/api/serve/sessions/${sid}/turns`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

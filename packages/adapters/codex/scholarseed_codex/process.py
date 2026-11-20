@@ -1711,12 +1711,21 @@ class CodexProcessHost:
 
     async def seed_history(self, thread_id: str, history: tuple[HistoryEntry, ...]) -> None:
         """Initialize a newly created thread with portable text, never vendor response ids."""
-        if history:
-            self.attachment(thread_id).fresh_generation = 0
         items = self._portable_history_items(history)
-        if items:
-            await self.request(
-                CODEX_THREAD_INJECT_ITEMS_METHOD, {"threadId": thread_id, "items": items}
+        if not items:
+            return
+        attachment = self.attachment(thread_id)
+        attachment.fresh_generation = 0
+        await self.request(
+            CODEX_THREAD_INJECT_ITEMS_METHOD, {"threadId": thread_id, "items": items}
+        )
+        if self._threads.get(thread_id) is attachment:
+            attachment.history += tuple(
+                replace(entry, role=entry.role.strip().lower(), text=entry.text.strip())
+                for entry in history
+                if entry.role.strip().lower()
+                in {CODEX_HISTORY_ROLE_USER, CODEX_HISTORY_ROLE_ASSISTANT}
+                and entry.text.strip()
             )
 
     @staticmethod

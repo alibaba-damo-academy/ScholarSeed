@@ -106,7 +106,7 @@ export function Illustration({
     <span
       data-testid="answer-image-fallback"
       role="status"
-      className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-3)] rounded-[var(--vds-radius-6)] border border-dashed border-[var(--vds-border-default)] p-[var(--vds-space-4)] text-[var(--vds-text-tertiary)]"
+      className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-3)] rounded-[var(--vds-radius-6)] border border-dashed border-[var(--vds-divider-default)] p-[var(--vds-space-4)] text-[var(--vds-text-tertiary)]"
     >
       <ImageOff aria-hidden="true" size="1em" className="shrink-0" />
       <span className="min-w-0 flex-1 break-words">

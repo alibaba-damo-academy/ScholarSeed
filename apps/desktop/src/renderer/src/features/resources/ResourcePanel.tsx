@@ -35,7 +35,7 @@ import emptyImage from '../../assets/empty_img.webp'
 import { Icon } from '../../icons'
 import { useApp } from '../../store'
 import { subscribeFileEvents } from '../project/events'
-import { fetchVersionCapability, searchResources, type ResourceSearchHit } from './api'
+import { observeResourceFileEvent, searchResources, type ResourceSearchHit } from './api'
 import {
   refreshesResourceTree,
   RESOURCE_DRAG_MIME,
@@ -538,13 +538,13 @@ export function ResourcePanel(): React.JSX.Element {
   // 留下一棵空树且永不重拉，表现为「项目明明有文件却显示还没有资料」。
   useEffect(() => {
     if (project && resource.loadState === 'idle') {
-      void act.reloadResourceTree(undefined, project)
+      void act.reloadResourceTree(undefined, project, { treeOnly: true })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resource.loadState])
 
   useEffect(() => {
-    if (project) void act.reloadResourceTree(undefined, project)
+    if (project) void act.reloadResourceTree(undefined, project, { treeOnly: true })
     // 只关心项目切换；把 resource 整体入依赖会自激发。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project, projectRevision])
@@ -553,7 +553,8 @@ export function ResourcePanel(): React.JSX.Element {
   // 宣告资源账本已经变化。只监听 Content 文件事件会停在终态前的 drift 快照，
   // 直到用户手动刷新；revision 必须真正消费，不能只在 store 里空转。
   useEffect(() => {
-    if (project && state.resourceRevision > 0) void act.reloadResourceTree(undefined, project)
+    if (project && state.resourceRevision > 0)
+      void act.reloadResourceTree(undefined, project, { treeOnly: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.resourceRevision])
 
@@ -567,9 +568,9 @@ export function ResourcePanel(): React.JSX.Element {
       if (!refreshesResourceTree(event)) return
       void (async () => {
         if (event.source === 'external' && event.kind !== 'rescan' && event.path) {
-          await fetchVersionCapability(project, event.path)
+          await observeResourceFileEvent(project, event)
         }
-        await act.reloadResourceTree(undefined, project)
+        await act.reloadResourceTree(undefined, project, { treeOnly: true })
       })()
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -633,7 +634,7 @@ export function ResourcePanel(): React.JSX.Element {
           {hits.map((hit) => (
             <div
               key={`${hit.path}:${hit.matched}`}
-              className="cursor-pointer border-b border-[var(--vds-border-default)] p-[var(--vds-resource-search-hit-padding)] hover:bg-[var(--vds-bg-gray-light-default)]"
+              className="cursor-pointer border-b border-[var(--vds-divider-default)] p-[var(--vds-resource-search-hit-padding)] hover:bg-[var(--vds-bg-gray-light-default)]"
               data-testid={`hit-${hit.path}`}
               onClick={() => {
                 if (hit.reveal) act.revealResourceFile(hit.path, hit.reveal)
@@ -732,7 +733,7 @@ export function ResourcePanel(): React.JSX.Element {
       data-ob="resources"
     >
       <div className="vds-panel-head">
-        <h2 className="m-0 px-1 font-['Source_Han_Serif_CN','Noto_Serif_SC','Noto_Serif_CJK_SC','Songti_SC',serif] text-[16px] font-semibold leading-[24px] tracking-normal text-[color-mix(in_srgb,var(--vds-text-8)_59%,var(--vds-text-9))] dark:text-[var(--vds-text-primary)]">
+        <h2 className="m-0 px-1 font-['Source_Han_Serif_CN','Noto_Serif_SC','Noto_Serif_CJK_SC','Songti_SC',serif] text-[16px] font-[var(--vds-fw-medium)] leading-[24px] tracking-normal text-[color-mix(in_srgb,var(--vds-text-8)_59%,var(--vds-text-9))] dark:text-[var(--vds-text-primary)]">
           {t('panel.title')}
         </h2>
       </div>

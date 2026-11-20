@@ -9,6 +9,7 @@ import type { Root } from 'hast'
 import { unified } from 'unified'
 
 import { prepareMathSource } from '../../../../markdown/source.ts'
+import { rehypeScholarSeedDecorations } from './decorate.ts'
 import {
   FORMULA_SOURCE,
   INLINE_FORMULA_SOURCE,
@@ -24,9 +25,32 @@ const renderMath = (source: string) =>
     createElement(ReactMarkdown, {
       children: prepareMathSource(source),
       remarkPlugins: [remarkBreaks, remarkAnswerMath],
-      rehypePlugins: [[rehypeAnswerMath, source]],
+      rehypePlugins: [
+        rehypeScholarSeedDecorations({
+          source,
+          sourceMapped: false,
+          math: true,
+          evidence: [],
+          answers: [],
+        }),
+        [rehypeAnswerMath, source],
+      ],
     })
   )
+
+test('bare numeric radicals receive a vinculum without changing their source text', () => {
+  const source = '例如√2是无理数，另有 √123 和 √12.5。'
+  const html = renderMath(source)
+  assert.equal((html.match(/data-conversation-inline-formula/g) ?? []).length, 3)
+  assert.ok(html.includes('data-conversation-inline-formula="\\sqrt{123}"'))
+  assert.equal(html.replace(/<[^>]*>/g, ''), source)
+})
+
+test('radical rendering excludes code, links, identifiers and ambiguous operands', () => {
+  const html = renderMath('`√2` [√3](https://example.com/√4) file√5 √6.txt √x √(a+b) √√7')
+  assert.doesNotMatch(html, /data-md-radical-visual/)
+  assert.match(renderMath('公式 $\\sqrt{8}$'), /data-conversation-inline-formula/)
+})
 
 test('double-dollar formulas on their own lines split a paragraph without blank lines', () => {
   const source = '**MSE**\r\n$$x^2$$  \r\n  $$y^2$$\r\n结果 [1](https://example.com/source)'

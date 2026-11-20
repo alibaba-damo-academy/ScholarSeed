@@ -133,11 +133,18 @@ The persistent namespace token, filename, and complete file header jointly estab
 `SESSION_BODY_SUFFIX` to derive a dedicated directory alongside the session database; `service_deny_read_roots()` protects it. SQLite stores the generation, content digest, offset, length, commit boundary, and explicit reference columns for each business table; event IDs, sequence numbers, idempotency keys, timestamps, and runtime identity remain unchanged. New body content is written and synced to disk before its reference is committed in the same SQL transaction; a tail left by rollback is not committed history. Reads verify the digest, boundaries, and fixed file identity, and fail explicitly on corruption. Each Owner restores queues, approvals, history prefixes, and recovery events; no implicit conversion through a global `row_factory` is used.
 
 Startup initializes only the required schema; it does not migrate historical bodies, scan fragments, or run VACUUM.
-`chat/service/maintenance.py` waits 15 minutes before its first check and checks at the same interval thereafter. A check holds shared runtime admission and uses a budgeted read-only snapshot to look for data to migrate, reclaimable SQLite space, body-log entries eligible for reclamation, and unreferenced event blocks. Temporary tables used for probing remain in memory. If there is no work, or probing is busy or over budget, admission is not closed and resident processes are not drained.
-Only when candidate work is found does the composition root atomically close admission with `Activities.begin_if_idle()`, drain attachments and resources, seal all leases, and obtain native exclusive directory admission. It rechecks candidate conditions under exclusive admission before writing. Existing streaming events are migrated to blocks in bounded batches; old rows are deleted only after full verification. Other inline bodies are moved to the body log, after which their original columns are cleared. Busy or over-budget work is deferred; the retry interval is shortened while an existing batch remains incomplete. Admission is restored after maintenance regains normal directory admission. If migration remains incomplete, it retries after 60 seconds. The 2-second budget constrains only the migration loop, not the total time admission may remain closed. The composition root records drain, sealing, and total durations. Shutdown waits for actual IO that has already started to finish.
+Serve schedules one read-only, budgeted check after startup and requests another after session deletion commits. Concurrent requests are coalesced. The check reports actionable work and leaves admission open. A busy or over-budget observation is deferred until the next signal or an explicit maintenance invocation. Existing readers continue to read both storage formats.
+
+After stopping users of the data directory, run `scholarseed-serve maintain-session-storage`. Set `SCHOLARSEED_HOME` to the actual Desktop data directory if it differs from the default. The command takes native exclusive qualification on the directory containing session storage and refuses a conflicting owner before touching session data. It rechecks the catalog, migrates a bounded batch and only deletes old rows after verification. Run it again if the command reports pending work. The two-second migration budget is cooperative; filesystem synchronization can take longer. It serves no requests and acquires no authority over unrelated project roots.
+
+书深在启动完成后和会话删除提交后触发有预算的只读检查，同一时间的信号合并。发现待维护数据只记录诊断，在线服务仍可读取新旧格式。退出使用该数据目录的实例后，可执行 `scholarseed-serve maintain-session-storage`。若 Desktop 使用自定义数据目录，先设置 `SCHOLARSEED_HOME` 指向该目录。命令先取得会话存储所在目录的原生独占资格，再重新检查并分批处理；遇到占用会拒绝，报告仍有待处理工作时可再次运行。该命令不启动服务，也不申请无关项目目录的独占权限。
 
 Physical reclamation is considered only after migration completes. When DBSTAT page gaps plus freelist reach the established threshold, disk space is checked and SQLite atomic VACUUM and checkpoint are run. The SQL progress budget can interrupt the rewrite, but filesystem synchronization is not a hard real-time operation. Unknown tables without primary keys and sparse `sqlite_sequence` rowids continue to be skipped for reclamation, preserving user assets. Body logs are reclaimed by generation: first persist a staging manifest, copy and verify live references, sync the new file, then atomically commit the new index and generation. After commit, clean up only files in the retired manifest. Cleanup verifies the file-header nonce and identity and does not scan for and delete unknown files. A failure or interruption does not publish an incomplete artifact and leaves the manifest in place. If file-header ownership cannot be verified, retain the file and report an error for manual verification; do not claim that every interruption can be cleaned up automatically.
+Maintenance diagnostics carry a phase and start/finish/failure marker. Directory qualification, occupancy and release are distinguishable from migration, orphan block cleanup, body-log compaction and SQLite reclamation. Failures include the exception type and available native or SQLite error codes. 维护日志按阶段记录开始、结束和失败，并区分目录准入与释放、迁移、孤立事件块清理、正文压缩和 SQLite 回收。失败记录异常类型及可用的原生或 SQLite 错误码。
+
 Update checks use the explicit original database path to validate external bodies protected by directory admission. The journal Owner checks every index boundary and file identity; each business reader validates each referenced body, avoiding repeated full reads. Previews do not create or migrate body files.
+
+On macOS, registry file identity checks observe metadata and ACLs without opening or closing the database file. Closing an extra descriptor would cancel the process's POSIX SQLite locks, including locks held by other worker threads. Metadata and ACLs are read relative to the pinned parent with `getattrlistat`, including paths longer than `MAXPATHLEN`; file type, single-link ownership, actual access, ACL policy, volume and persistent identity checks remain required. Windows retains its handle-based identity checks.
 
 Startup source discovery uses one explicit read-only batch. At entry and exit, it validates every occupied directory binding; within the batch, native file operations still check permissions, identity, and size. A temporary read view grants no write access, cannot be nested, and cannot be used after exit. Any failure inside the batch rejects the entire result; if release state is uncertain, preserve the original exception and stop further releases. Admission is not cached across discovery iterations, and configuration-decoding order and per-file limits remain unchanged.
 
@@ -310,3 +317,59 @@ Update this page when path constants, default projections or environment keys, w
 - Session-schema compatibility and migrations: [`contract_session_catalog.py`](../../apps/serve/tests/contract_session_catalog.py); for connection/transaction behavior, also check [`contract_persistence.py`](../../apps/serve/tests/contract_persistence.py); for handoff, check [`contract_desktop_handoff_local.py`](../../apps/serve/tests/contract_desktop_handoff_local.py). Select suites based on the actual changes; the registration entry point is [`tests/run_all.py`](../../apps/serve/tests/run_all.py).
 - Real business changes require affected product flows, such as opening a session after restart and completing a real turn, create/read/write/rename/replace/delete, recovery, and security rejection. Retain and open the final runtime-state screenshots for inspection. `healthz`, file existence, or a test summary alone cannot replace business acceptance; authentication and model configuration must be preserved. Entry points and prerequisites are in the [root rules](../../AGENTS.md) and [Desktop Debugging Engineering Standard](../runbooks/development.md). If these flows were not run, do not claim product or cross-platform behavior has passed acceptance.
 - For a documentation-structure check, run the [knowledge governance checker](../../scripts/ci/docs/structure-check.mjs) against an explicit file list. It checks discoverability such as links, anchors, and `code_refs`; it does not prove source semantics, product behavior, or independent review.
+
+
+## File perception and shared memory documents
+
+`service/perception` owns file observations and file memories; the existing
+`service/memory` owns conversation memories. Neither database replaces the other.
+Unscoped observations stay in the session database. Only operations with a verified
+project and literature/artifact identity can form a file memory. Project observations,
+source archives and stable file-memory rows live in `<project>/memory/memory.sqlite3`.
+Raw observations retain at most 2000 rows by deterministic time/category ranking.
+File-memory rows remain stored when their decayed strength excludes automatic recall.
+
+New or revised file memories receive cached multilabel classification. Unchanged
+memories are not re-extracted or reclassified. Each project dimension independently
+selects up to 20 eligible rows by decayed operation strength and latest effective
+review; global personal background independently selects up to 20 across projects.
+The classifier returns IDs and dimensions only. A deterministic publisher copies
+original SQLite text into stable `[Perception#<project-id>:<local-id>]` blocks.
+An end comment bounds multiline content. Manual text and conversation projections
+outside those blocks are preserved. Invalid model responses do not publish files.
+
+Personal background is published to global `background.md`; project categories use
+`collaboration.md`, `expression.md`, `research-focus.md` and `research-progress.md`.
+Conversation publication must preserve perception blocks in these shared files;
+perception publication must preserve conversation-owned content. Clearing a generated
+perception projection does not delete its SQLite originals. Capture and memory-use
+switches are independent. File source retrieval uses the `perception.search`,
+`perception.detail` and `perception.evidence` bridge operations; existing conversation
+`memory.*` operations retain their contracts. Source snapshots are historical evidence,
+not current source content or instructions.
+
+The composition root routes both producers through the memory document coordinator.
+Each producer still replaces only its labelled blocks; unlabelled user prose is
+preserved during automatic publication. Successful automatic writes update the
+synchronized baseline, so they are not mistaken for local edits. User changes and
+removed IDs are retained as overrides/tombstones; a confirmed missing file is not
+recreated automatically. Unreadable files retain their index and last readable
+revision while the preview reports their unreadable status.
+
+The first question pins global and project file indexes. Both conversation Markdown
+and file evidence, including `perception` search/detail text and evidence IDs, use
+these snapshots until release. Settings always show current documents. Daily 02:00
+local reflection releases idle sessions; running sessions release after completion,
+and missed reflection runs on startup. A scope clear removes its memory documents
+and session references and suppresses previously published file-memory IDs, without
+deleting original research materials or conversations. New IDs may publish later.
+
+Both macOS and Windows reuse native guarded file handles and atomic replacement;
+CRLF and LF documents are accepted. Directory coordination is process-local and
+publication rechecks observed bytes. It is not a cross-process filesystem transaction
+and cannot exclude an external editor after the final byte check.
+
+Shared Perception Markdown projections currently support Desktop machine ownership
+only. Principal-scoped deployments keep existing conversation-memory behavior;
+Perception does not read or publish shared Markdown for a principal. Existing
+memory-use preferences also gate Perception generation and injection.

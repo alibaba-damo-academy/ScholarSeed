@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   LibraryBig,
   MessageCircle,
+  Newspaper,
 } from 'lucide-react'
 
 import {
@@ -63,14 +64,19 @@ const TOPBAR_TRAILING_NAVIGATION_CLASS_NAME =
 const TAB_ICONS: Record<
   Exclude<
     TabKind,
-    'overview' | 'literature' | 'new_tab' | 'library' | 'explorer' | 'literature_search'
+    | 'overview'
+    | 'literature'
+    | 'new_tab'
+    | 'library'
+    | 'explorer'
+    | 'literature_search'
+    | 'discovery'
   >,
   React.ComponentProps<typeof Icon>['name']
 > = {
   canvas: 'doc',
   projects: 'folder',
   browser: 'globe',
-  discovery: 'search',
   web_search: 'globe',
   review: 'edit-square',
   version_diff: 'rewind',
@@ -170,6 +176,7 @@ export function TabBar({
       return [
         {
           closable: tab.kind === 'literature' ? false : tab.closable,
+          sizing: tab.kind === 'discovery' ? ('content' as const) : undefined,
           icon:
             tab.kind === 'browser' && tab.favicon ? (
               <Avatar
@@ -193,6 +200,8 @@ export function TabBar({
               <BookOpenCheck size={16} strokeWidth={1.5} />
             ) : tab.kind === 'literature_search' ? (
               <BookOpenText size={16} strokeWidth={1.5} />
+            ) : tab.kind === 'discovery' ? (
+              <Newspaper size={16} strokeWidth={1.5} />
             ) : (
               <Icon name={TAB_ICONS[tab.kind]} size={16} />
             ),

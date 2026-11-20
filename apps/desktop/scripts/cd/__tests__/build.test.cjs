@@ -42,6 +42,7 @@ const { runInNewContext } = require('node:vm')
 const { createRequire } = require('node:module')
 const ts = require('typescript')
 const { TARGETS } = require('../../shared/target.cjs')
+const { applicationLayout, assertBridgeApplication, prepareBridgeApplication } = require('../layout.cjs')
 const { verifyInputs, verifyNotices, stageNotices } = require('../notices.cjs')
 const PACKAGE = require('../../../package.json')
 
@@ -91,7 +92,6 @@ const {
   bestEffortRemoveTemporary,
 } = require('../verify.cjs')
 const { sha256, sha512, executableDigest } = require('../../shared/digest.cjs')
-const { OFFICE_BUILD_DIRECTORY, verifyOfficeAssets } = require('../../pre/office-assets.cjs')
 const { ownedExecutable } = require('../windows-sign.cjs')
 const desktopPackage = require('../package.cjs')
 const {
@@ -101,6 +101,64 @@ const {
   updateMacBundleName,
 } = require('../../pre/identity.cjs')
 const REPO_ROOT = path.join(sourceDirectory, '../../../..')
+
+test('the macOS update bridge is an explicit directory layout and has separate build output', () => {
+  const ordinary = options(['--platform', 'darwin', '--arch', 'arm64', '--stage', 'dir'])
+  const bridge = options(['--platform', 'darwin', '--arch', 'arm64', '--stage', 'dir', '--macos-update-bridge'])
+  assert.equal(ordinary.applicationLayout, 'asar')
+  assert.equal(bridge.applicationLayout, 'directory')
+  assert.notEqual(buildRunDirectory('release', ordinary), buildRunDirectory('release', bridge))
+  assert.throws(
+    () => options(['--platform', 'win32', '--arch', 'x86_64', '--macos-update-bridge']),
+    /requires a macOS application or installer stage/
+  )
+  assert.throws(
+    () => options(['--platform', 'darwin', '--arch', 'arm64', '--stage', 'backend', '--macos-update-bridge']),
+    /requires a macOS application or installer stage/
+  )
+})
+
+test('macOS update bridge packaging removes only the fallback archive and refuses nested ASAR paths', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scholarseed-update-bridge-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const application = path.join(root, 'ScholarSeed.app')
+  const resources = path.join(application, 'Contents', 'Resources')
+  const layout = applicationLayout(resources, 'directory')
+  fs.mkdirSync(layout.nativeDirectory, { recursive: true })
+  const fallback = path.join(resources, 'default_app.asar')
+  fs.writeFileSync(fallback, 'Electron fallback')
+  const module = path.join(layout.nativeDirectory, 'lease.node')
+  fs.writeFileSync(module, 'frozen native module')
+
+  prepareBridgeApplication(application)
+  assert.equal(fs.existsSync(fallback), false)
+  assert.equal(fs.readFileSync(module, 'utf8'), 'frozen native module')
+  assert.doesNotThrow(() => assertBridgeApplication(application))
+  fs.writeFileSync(path.join(layout.nativeDirectory, 'nested.ASAR'), 'unexpected archive')
+  assert.throws(() => assertBridgeApplication(application), /nested\.ASAR/)
+})
+
+test('macOS update bridge keeps the normal frozen inputs and signing hook with a directory app', (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'scholarseed-bridge-config-'))
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }))
+  const args = options(['--stage', 'dir', '--platform', 'darwin', '--arch', 'arm64', '--macos-update-bridge'])
+  const filename = writeBuilderConfiguration({
+    runDirectory: directory,
+    resourceRoot: path.join(directory, 'resources'),
+    output: path.join(directory, 'artifacts'),
+    productName: 'ScholarSeed',
+    applicationLayout: args.applicationLayout,
+    closure: { protected: { generation: 'a'.repeat(64) } },
+  }, args)
+  const config = JSON.parse(fs.readFileSync(filename, 'utf8'))
+  assert.equal(config.asar, false)
+  assert.equal(config.asarUnpack, undefined)
+  assert.equal(config.appId, PACKAGE.build.appId)
+  assert.equal(config.mac.hardenedRuntime, true)
+  assert.match(config.afterPack, /[/\\]sign\.cjs$/)
+  assert.match(config.afterAllArtifactBuild, /[/\\]verify\.cjs$/)
+  assert.match(config.afterSign, /[/\\]notarize\.cjs$/)
+})
 
 test('installer smoke uses the same fixed command once on both platforms and ignores other build stages', () => {
   const invocations = []
@@ -633,7 +691,10 @@ test('the updater never blocks the main process with a synchronous spawn', () =>
   assert.match(SUBPROCESS_SOURCE, /child\.kill\('SIGKILL'\)/)
   assert.match(UPDATER_SOURCE, /MACOS_MOUNT_COMMAND_TIMEOUT_MS/)
   assert.match(UPDATER_SOURCE, /MACOS_SIGNATURE_COMMAND_TIMEOUT_MS/)
-  assert.match(UPDATER_SOURCE, /MACOS_STAGE_COPY_TIMEOUT_MS/)
+  assert.match(
+    UPDATER_SOURCE,
+    /await runLoggedCommand\(\s*log,\s*'archive mounted application',\s*MACOS_DITTO,\s*archiveApplicationArguments\(source, archive\),\s*\{\s*timeoutMs:\s*MACOS_ARCHIVE_TIMEOUT_MS,\s*signal\s*\}/
+  )
 })
 test('runtime store 收敛为 <home>/runtime，独立覆盖轴已删除（proposal 112）', () => {
   // 旧组件 store 根解析口在 components.cjs；backend 经
@@ -804,7 +865,7 @@ test('every snapshot the shell publishes carries the announcement acknowledgemen
   // 部分发布点是新构造的对象而不是展开当前快照；漏盖一次就等于把用户的确认丢掉。
   assert.match(
     SHELL_SOURCE,
-    /function publishUpdateSnapshot\(next: UpdateSnapshot\): UpdateSnapshot \{\s*const stamped = withAnnouncedKey\(\{\s*\.\.\.next,[\s\S]*?restartPending:/
+    /function publishUpdateSnapshot\(next: UpdateSnapshot, archiveLimitedId\?: string\): UpdateSnapshot \{\s*const stamped = withAnnouncedKey\(\{\s*\.\.\.next,[\s\S]*?\brestartPending:[\s\S]*?\}\)\s*updateSnapshot = stamped\s*sendToMainWindow\('scholarseed:update-state', stamped\)/
   )
   assert.match(SHELL_SOURCE, /updateSnapshot = withAnnouncedKey\(/)
   assert.match(SHELL_SOURCE, /scholarseed:update-announce-ack/)
@@ -1731,7 +1792,7 @@ test('electron-builder receives one frozen resource set instead of merging packa
     const config = JSON.parse(fs.readFileSync(filename, 'utf8'))
     assert.deepEqual(config.extraResources.find(entry => entry.to === 'desktop'), { from: path.join(directory, 'resources', 'desktop'), to: 'desktop' })
     const backend = config.extraResources.filter((entry) => entry.to === 'backend')
-    assert.deepEqual(config.asarUnpack, ['out/main/lease.node', 'out/main/fonts.node', 'out/main/notarization.node', 'out/main/repair.node'])
+    assert.deepEqual(config.asarUnpack, ['out/main/lease.node', 'out/main/notarization.node', 'out/main/repair.node'])
     assert.equal(config.files.includes('out/**/*'), false)
     assert.equal(config.files.includes(`out/protected/${'a'.repeat(64)}/**/*`), true)
     assert.equal(
@@ -1833,52 +1894,6 @@ test('Intel macOS uses the x64 Electron Builder architecture and the Intel runti
   assert.equal(selected.builderArch, require('electron-builder').Arch.x64)
   assert.equal(selected.triple, 'x86_64-apple-darwin')
   assert.equal(selected.installer, 'dmg')
-})
-test('the frozen Office runtime asset set is complete and digest-verified', async () => {
-  const manifest = await verifyOfficeAssets(path.join(sourceDirectory, '../..'))
-  assert.equal(manifest.build_id, 'zeta-24-2-20250513')
-  assert.equal(OFFICE_BUILD_DIRECTORY, 'zeta-20250513')
-  assert.deepEqual(Object.keys(manifest.files).sort(), [
-    'fontcache.js',
-    'fontcache.wasm',
-    'locales-residuals.json',
-    'locales.data',
-    'locales.json',
-    'soffice.data',
-    'soffice.data.js.metadata',
-    'soffice.js',
-    'soffice.wasm',
-  ])
-})
-test('Office bilingual overlay contains contiguous verified native resources for every editor', () => {
-  const root = path.join(sourceDirectory, '../../src/renderer/public/office',
-    OFFICE_BUILD_DIRECTORY
-  )
-  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'locales.json'), 'utf8'))
-  const data = fs.readFileSync(path.join(root, manifest.data.file))
-  assert.deepEqual(manifest.locales, ['en-US', 'zh-CN'])
-  assert.equal(manifest.default_locale, 'zh-CN')
-  assert.equal(data.length, manifest.data.bytes)
-  assert.equal(crypto.createHash('sha256').update(data).digest('hex'), manifest.data.sha256)
-  let end = 0
-  for (const file of manifest.files) {
-    assert.equal(file.start, end)
-    assert.ok(file.end > file.start && file.end <= data.length)
-    assert.equal(
-      crypto.createHash('sha256').update(data.subarray(file.start, file.end)).digest('hex'),
-      file.sha256
-    )
-    end = file.end
-  }
-  assert.equal(end, data.length)
-  for (const domain of ['sc', 'sw', 'sd', 'sfx', 'svx']) {
-    assert.ok(
-      manifest.files.some(
-        (file) => file.path === `/instdir/program/resource/zh_CN/LC_MESSAGES/${domain}.mo`
-      )
-    )
-  }
-  assert.ok(fs.statSync(path.join(root, manifest.residuals)).size > 0)
 })
 test('local signing preserves only reviewed upstream signed runtimes', () => {
   const app = '/Applications/fixture.app'

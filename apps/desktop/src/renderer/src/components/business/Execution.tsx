@@ -167,7 +167,7 @@ export function ExecutionBatch({
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent className="ml-[var(--vds-space-3)] !rounded-none !border-0 !bg-transparent !p-0">
-        <div className="min-w-0 border-l border-[var(--vds-border-default)] pl-[var(--vds-space-2)]">
+        <div className="min-w-0 border-l border-[var(--vds-divider-default)] pl-[var(--vds-space-2)]">
           {children}
         </div>
       </CollapsibleContent>
@@ -273,7 +273,7 @@ export const TOOL_RUN_IO_STACK_CLASS =
 export const TOOL_RUN_IO_LABEL_CLASS =
   'mb-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
 export const TOOL_RUN_IO_CLASS =
-  'm-[var(--vds-space-0)] max-h-[var(--vds-execution-detail-height)] overflow-auto rounded-[var(--vds-radius-3)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] font-[family-name:var(--vds-font-code)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]'
+  'm-[var(--vds-space-0)] max-h-[var(--vds-execution-detail-height)] overflow-auto rounded-[var(--vds-radius-3)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] font-[family-name:var(--vds-font-code)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]'
 
 const ERROR_STATUS_ICON = 'a-line-status-error'
 const STATUS_ICONS: Record<ExecutionStatusKind, string> = {
@@ -335,7 +335,7 @@ export function ExecutionIO({
       <div className={TOOL_RUN_IO_LABEL_CLASS}>{label}</div>
       <div
         className={cx(
-          'overflow-hidden rounded-[var(--vds-radius-3)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)]',
+          'overflow-hidden rounded-[var(--vds-radius-3)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)]',
           err && 'shadow-[var(--vds-execution-error-shadow)]'
         )}
       >

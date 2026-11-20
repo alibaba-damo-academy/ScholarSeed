@@ -20,6 +20,7 @@
   --brand-spark: #f2c14e;
   /* 多选筛选里「没被选中」的降透明度：比 disabled 更淡，用于把选中项从密集色块里衬出来。 */
   --vds-opacity-deemphasized: 0.3;
+  --vds-opacity-calendar-picker: 0.6;
   --vds-opacity-disabled: 0.5;
   --vds-opacity-menu-disabled: 0.45;
   --vds-opacity-navigation-disabled: 0.35;
@@ -74,7 +75,7 @@
   --vds-conversation-details-height: 360px;
   --vds-conversation-table-cell-min-width: 96px;
   --vds-conversation-table-cell-max-width: 280px;
-  --vds-conversation-table-max-height: min(60vh, 480px);
+  --vds-conversation-block-max-height: 600px;
   --vds-conversation-table-divider-width: 0.5px;
   --vds-attachment-open-shadow: inset 0 0 0 1px
     color-mix(in srgb, var(--brand-ink) 16%, transparent);
@@ -103,11 +104,16 @@
   --vds-toolbar-divider-margin: 7px;
   --vds-workspace-tab-count-font-size: 8px;
   --vds-surface-raised: var(--vds-bg-white-default);
+  --vds-icon-tile-background: var(--vds-surface-raised);
   --vds-surface-muted: var(--vds-bg-gray-default);
   --vds-surface-hover: var(--vds-bg-gray-hover);
   --vds-surface-active: var(--vds-bg-gray-active);
+  --vds-button-outline-bg-default: var(--vds-static-white);
+  --vds-button-outline-bg-hover: var(--vds-bg-white-hover);
+  --vds-button-outline-bg-active: var(--vds-bg-gray-active);
   --vds-control-border: var(--vds-border-default);
   --vds-control-border-hover: var(--vds-line-4);
+  --vds-card-border: var(--vds-divider-default);
   --vds-card-radius: var(--vds-radius-4);
   --vds-card-padding-sm: var(--vds-space-3);
   --vds-card-padding-md: var(--vds-space-4);
@@ -123,14 +129,15 @@
   --vds-radio-hit-size: var(--vds-control-height-md);
   --vds-radio-dot-size: var(--vds-space-2);
   --vds-badge-height-sm: 20px;
-  --vds-assistant-source-tag-stroke: inset 0 0 0 var(--vds-border-width-1) var(--vds-border-default);
+  --vds-assistant-source-tag-stroke: inset 0 0 0 var(--vds-border-width-1)
+    var(--vds-divider-default);
   --vds-badge-height-md: 24px;
   --vds-switch-width: 34px;
   --vds-switch-height: 20px;
   --vds-switch-padding: 2px;
   --vds-switch-thumb-size: 16px;
   --vds-switch-thumb-translate-x: 14px;
-  --vds-divider-color: var(--vds-border-default);
+  --vds-divider-color: var(--vds-divider-default);
   --vds-divider-size: var(--vds-border-width-1);
   --vds-divider-min-height: var(--vds-control-height-md);
   --vds-divider-margin-horizontal: var(--vds-space-3) 0;
@@ -221,6 +228,8 @@
   --vds-collapsible-gap: var(--vds-space-2);
   --vds-collapsible-content-padding: var(--vds-space-3);
   --vds-tabs-gap: var(--vds-space-3);
+  --vds-tabs-active-bg: var(--vds-bg-white-default);
+  --vds-tabs-active-shadow: var(--vds-shadow-1-center);
   --vds-tabs-list-gap: var(--vds-space-1);
   --vds-tabs-list-padding: var(--vds-space-1);
   --vds-tabs-content-padding: var(--vds-space-3);
@@ -301,7 +310,7 @@
   --vds-resizable-handle-active-guide-size: var(--vds-border-width-1);
   --vds-resizable-handle-active-radius: var(--vds-radius-6);
   --vds-resizable-handle-active-background: #faf8f4;
-  --vds-resizable-handle-active-border: var(--vds-border-default);
+  --vds-resizable-handle-active-border: var(--vds-divider-default);
   --vds-resizable-handle-active-dot-color: var(--vds-line-5);
   --vds-resizable-handle-active-dot-size: 4px;
   --vds-resizable-handle-active-dot-inner-offset: 5px;
@@ -403,7 +412,7 @@
   --vds-stream-error-border: var(--vds-error-light-border);
   --vds-stream-error-bg: var(--vds-error-light-bg-default);
   --vds-stream-error-text: var(--vds-error-text-primary);
-  --vds-stream-stopped-border: var(--vds-border-default);
+  --vds-stream-stopped-border: var(--vds-divider-default);
   --vds-stream-stopped-color: var(--vds-text-secondary);
   --vds-access-border: var(--vds-error-light-border);
   --vds-access-heading: var(--vds-error-text-primary);
@@ -418,8 +427,15 @@
   --vds-surface-muted: var(--vds-bg-gray-default);
   --vds-surface-hover: var(--vds-bg-gray-hover);
   --vds-surface-active: var(--vds-bg-gray-active);
-  --vds-control-border: var(--vds-border-default);
-  --vds-control-border-hover: var(--vds-line-6);
+  --vds-control-border: #464646;
+  --vds-tabs-active-bg: var(--vds-bg-page);
+  --vds-tabs-active-shadow: 0 0 0 0 transparent;
+  --vds-icon-tile-background: var(--vds-surface-muted);
+  --vds-control-border-hover: #585858;
+  --vds-card-border: var(--vds-divider-default);
+  --vds-button-outline-bg-default: var(--vds-other-overlay-1);
+  --vds-button-outline-bg-hover: var(--vds-other-overlay-2);
+  --vds-button-outline-bg-active: var(--vds-other-overlay-3);
   --vds-progress-track: var(--vds-bg-gray-default);
   --vds-progress-value-color: var(--vds-brand-bg-default);
   --vds-avatar-background: var(--vds-brand-light-bg-default);
@@ -430,6 +446,15 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]):not(.light) {
+    --vds-tabs-active-bg: var(--vds-bg-page);
+    --vds-tabs-active-shadow: 0 0 0 0 transparent;
+    --vds-icon-tile-background: var(--vds-surface-muted);
+    --vds-control-border: #464646;
+    --vds-control-border-hover: #585858;
+    --vds-card-border: var(--vds-divider-default);
+    --vds-button-outline-bg-default: var(--vds-other-overlay-1);
+    --vds-button-outline-bg-hover: var(--vds-other-overlay-2);
+    --vds-button-outline-bg-active: var(--vds-other-overlay-3);
     --vds-chart-series-1: #8bb59d;
     --vds-chart-series-2: #d5ad60;
     --vds-chart-series-3: #ca9480;

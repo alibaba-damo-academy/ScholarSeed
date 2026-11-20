@@ -124,11 +124,7 @@ export function CreateDialog(): React.JSX.Element | null {
           </div>
         </div>
         <DialogFooter>
-          <Button
-            variant="outline"
-            disabled={draft.submitting}
-            onClick={act.cancelResourceNameDraft}
-          >
+          <Button variant="ghost" disabled={draft.submitting} onClick={act.cancelResourceNameDraft}>
             {uiText('cancel')}
           </Button>
           <Button
@@ -183,6 +179,7 @@ export function LinkedCreateConfirm(): React.JSX.Element | null {
         </Alert>
         <AlertDialogFooter>
           <AlertDialogCancel
+            variant="ghost"
             data-testid="resource-linked-create-cancel"
             onClick={act.cancelLinkedResourceCreate}
           >
@@ -360,10 +357,10 @@ export function LinkSupersedeConfirm(): React.JSX.Element | null {
           <AlertDialogDescription>{t('linkSupersede.description')}</AlertDialogDescription>
         </AlertDialogHeader>
         <div
-          className="mt-[var(--vds-resource-dialog-content-margin-top)] rounded-[var(--vds-resource-dialog-content-radius)] border border-[var(--vds-border-default)] p-[var(--vds-resource-dialog-content-padding)]"
+          className="mt-[var(--vds-resource-dialog-content-margin-top)] rounded-[var(--vds-resource-dialog-content-radius)] border border-[var(--vds-divider-default)] p-[var(--vds-resource-dialog-content-padding)]"
           data-testid="resource-link-supersede-covered-box"
         >
-          <div className="text-[length:var(--vds-resource-dialog-title-font-size)] font-[var(--vds-fw-semibold)] text-[var(--vds-text-primary)]">
+          <div className="text-[length:var(--vds-resource-dialog-title-font-size)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
             {t('linkSupersede.coveredLabel', { count: pending.covered.length })}
           </div>
           <ul
@@ -502,7 +499,9 @@ export function MoveDialog(): React.JSX.Element | null {
           <AlertDescription truncate={false}>{t('move.warning')}</AlertDescription>
         </Alert>
         <DialogFooter>
-          <DialogClose onClick={act.closeResourceMoveDialog}>{uiText('cancel')}</DialogClose>
+          <DialogClose variant="ghost" onClick={act.closeResourceMoveDialog}>
+            {uiText('cancel')}
+          </DialogClose>
           <Button
             data-testid="resource-move-go"
             disabled={!validateResourceMove(state.resource.tree, dialog.path, target).ok}

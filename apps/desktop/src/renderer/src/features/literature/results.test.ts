@@ -43,6 +43,15 @@ test('authorization preview renders localized diagnostics and preserves the fort
           import { ToastProvider } from './src/renderer/src/components/ui';
           import { LiteratureAuthorizationReceipt, LiteratureAuthorizationNode } from './src/renderer/src/features/literature/Authorization';
           import { literatureFeature } from './src/renderer/src/features/literature/feature';
+          export function renderSearchState(status, language = 'zh') {
+            return renderToStaticMarkup(React.createElement(I18nextProvider,
+              {i18n: createLocalization(language, resources)}, React.createElement(ToastProvider, null,
+                React.createElement(SearchSurface, {
+                  status, query: 'A2UI research question', output: 'Search tool output',
+                  papers: [], columnSet: 'candidates',
+                  actions: {receipts: new Map(), Join: () => null, openSource: async () => undefined}
+                }))));
+          }
           export function renderReceipt(answer, selectedPaperIds, kind = 'precise', threadFlags = {}, receiptFlags = {}, language = 'zh') {
             const question = { id: kind + '-search-fulltext:q', header: '精准检索授权', question: 'Read?',
               options: [{ label: '一键授权' }, { label: '拒绝' }],
@@ -180,7 +189,25 @@ test('authorization preview renders localized diagnostics and preserves the fort
       renderNode,
       renderHostedCard,
       renderSearchReport,
+      renderSearchState,
     } = await import(pathToFileURL(output).href)
+    await context.test(
+      'search states show skeletons while running and collapse tools on completion',
+      () => {
+        for (const language of ['zh', 'en']) {
+          const running = renderSearchState('running', language)
+          assert.match(running, /data-testid="search-results-skeleton"/)
+          assert.match(running, /aria-busy="true"/)
+          assert.match(running, /aria-expanded="true"/)
+          assert.match(running, /data-testid="search-process-text"/)
+          const completed = renderSearchState('completed', language)
+          assert.match(completed, /aria-expanded="false"/)
+          assert.doesNotMatch(completed, /data-testid="search-results-skeleton"/)
+          assert.doesNotMatch(completed, /data-testid="search-process-text"/)
+          assert.match(completed, language === 'zh' ? /检索完成/ : /Search completed/)
+        }
+      }
+    )
     await context.test('review receipt exposes both open targets without preview actions', () => {
       const { data } = JSON.parse(
         readFileSync(

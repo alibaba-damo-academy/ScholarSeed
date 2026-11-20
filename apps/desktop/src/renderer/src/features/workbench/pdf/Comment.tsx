@@ -52,7 +52,7 @@ export function PdfCommentEditor({
       }}
     >
       {!inline && editing && (
-        <header className="relative flex items-center gap-[var(--vds-space-2)] pr-[var(--vds-control-height-sm)] font-[var(--vds-fw-semibold)]">
+        <header className="relative flex items-center gap-[var(--vds-space-2)] pr-[var(--vds-control-height-sm)] font-[var(--vds-fw-medium)]">
           <span className="min-w-0 [overflow-wrap:anywhere]">
             {t(editing ? 'pdfAnnotation.editComment' : 'addComment')}
           </span>
@@ -90,7 +90,7 @@ export function PdfCommentEditor({
         />
       ))}
       <div className="flex justify-end gap-[var(--vds-space-2)]">
-        <Button size="sm" variant="outline" disabled={saving} onClick={onCancel}>
+        <Button size="sm" variant="ghost" disabled={saving} onClick={onCancel}>
           {t('pdfAnnotation.cancel')}
         </Button>
         <Button

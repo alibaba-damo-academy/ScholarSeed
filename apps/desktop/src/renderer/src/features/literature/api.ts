@@ -190,10 +190,13 @@ async function searchRequest<T>(path = '', init?: RequestInit): Promise<T> {
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T)
 }
 
-export async function createLiteratureSearch(query: string): Promise<LiteratureSearchTask> {
+export async function createLiteratureSearch(
+  query: string,
+  origin?: LiteratureSearchTask['origin']
+): Promise<LiteratureSearchTask> {
   const payload = await searchRequest<{ task: LiteratureSearchTask }>('', {
     method: 'POST',
-    body: JSON.stringify({ query }),
+    body: JSON.stringify({ query, origin }),
   })
   return payload.task
 }
@@ -459,25 +462,40 @@ export const listLiteratureNotes = async (itemId: string): Promise<LiteratureNot
 export const addLiteratureNote = (
   itemId: string,
   text: string,
-  title = ''
+  title = '',
+  projectId = ''
 ): Promise<LiteratureNote> =>
-  request(`/literatures/${encodeURIComponent(itemId)}/notes`, {
-    method: 'POST',
-    body: JSON.stringify({ title, text }),
-  })
+  request(
+    `/literatures/${encodeURIComponent(itemId)}/notes?project_id=${encodeURIComponent(projectId)}`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ title, text }),
+    }
+  )
 export const updateLiteratureNote = (
   itemId: string,
   noteId: string,
-  update: Pick<LiteratureNote, 'title' | 'text' | 'version'>
+  update: Pick<LiteratureNote, 'title' | 'text' | 'version'>,
+  projectId = ''
 ): Promise<LiteratureNote> =>
-  request(`/literatures/${encodeURIComponent(itemId)}/notes/${encodeURIComponent(noteId)}`, {
-    method: 'PATCH',
-    body: JSON.stringify(update),
-  })
-export const deleteLiteratureNote = (itemId: string, noteId: string): Promise<void> =>
-  request(`/literatures/${encodeURIComponent(itemId)}/notes/${encodeURIComponent(noteId)}`, {
-    method: 'DELETE',
-  })
+  request(
+    `/literatures/${encodeURIComponent(itemId)}/notes/${encodeURIComponent(noteId)}?project_id=${encodeURIComponent(projectId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(update),
+    }
+  )
+export const deleteLiteratureNote = (
+  itemId: string,
+  noteId: string,
+  projectId = ''
+): Promise<void> =>
+  request(
+    `/literatures/${encodeURIComponent(itemId)}/notes/${encodeURIComponent(noteId)}?project_id=${encodeURIComponent(projectId)}`,
+    {
+      method: 'DELETE',
+    }
+  )
 export const indexLiteratureNote = (
   itemId: string,
   noteId: string,
@@ -882,7 +900,7 @@ export async function fetchFulltext(
 export async function importLiterature(
   source: ImportSourceKind,
   paths: string[] = [],
-  project?: string | null
+  _project?: string | null
 ): Promise<LiteratureMutation> {
   try {
     await createImportTask(source)

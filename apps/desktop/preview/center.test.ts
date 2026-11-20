@@ -9,8 +9,8 @@ import { renderFixture } from '../src/test-helpers/render.ts'
 import { RENDERER_OPTIMIZE_DEPS, supportedFontSources } from '../renderer.ts'
 import { WORKSPACE_WINDOW_SIZE } from '../src/window.ts'
 import { createPreviewService } from './service.ts'
-import { servePreviewOfficeFrame } from './plugin.ts'
 import { PREVIEW_HOME } from './home.ts'
+import { MEMORY_REVIEW_SESSIONS } from './fixtures/memories.ts'
 import zh from './locales/zh.json' with { type: 'json' }
 import en from './locales/en.json' with { type: 'json' }
 import { PREVIEW_CATALOG } from './catalog.ts'
@@ -89,7 +89,10 @@ test(
           const controls = new URL(location.href).searchParams.has('testControls');
           if (controls) window.pdfe = {
             kind: 'controls', dock: 'detached', platform: 'browser', version: 'test',
+            workbench: { navigationVisible: true, navigationWidth: 420 },
             onDockChange: () => () => {},
+            onWorkbenchChange: () => () => {},
+            setWorkbenchOverlay: async () => {},
             reload: async () => {
               const count = Number(document.documentElement.dataset.testReloads ?? 0) + 1;
               document.documentElement.dataset.testReloads = String(count);
@@ -117,7 +120,6 @@ test(
               },
               configureServer(server) {
                 server.middlewares.use((request, response, next) => {
-                  if (!servePreviewOfficeFrame(request, response))
                     service.middleware(request, response, next)
                 })
               },
@@ -552,18 +554,24 @@ test(
     let dictionary = zh
     const settings = control.getByTestId('preview-settings-toggle')
     await expect(settings).toHaveAttribute('aria-expanded', 'false')
-    await settings.click()
+    const openSettings = async () => {
+      if (await settings.getAttribute('aria-expanded') === 'false') await settings.click()
+      await expect(settings).toHaveAttribute('aria-expanded', 'true')
+    }
     const choose = async (label: string, option: string) => {
+      await openSettings()
       await control.getByRole('combobox', { name: label, exact: true }).click()
       await control.getByRole('option', { name: option, exact: true }).click()
       await expect(control.locator('html')).toHaveAttribute('data-test-reloads', '1')
       await control.reload()
-      await expect(settings).toHaveAttribute('aria-expanded', 'true')
+      await expect(settings).toHaveAttribute('aria-expanded', 'false')
+      await openSettings()
     }
     for (const combination of [
       { login: 'anonymous', theme: 'dark', language: 'en' },
       { login: 'ready', theme: 'light', language: 'zh' },
     ] as const) {
+      await openSettings()
       await expect(control.getByRole('combobox', { name: dictionary.loginState })).toBeEnabled()
       await choose(
         dictionary.loginState,
@@ -576,8 +584,9 @@ test(
       )
       dictionary = combination.language === 'en' ? en : zh
       await expect(control.getByRole('group', { name: dictionary.publicControls })).toBeVisible()
-      await expect(control.getByTestId('preview-current-scene')).toContainText(
-        dictionary.pageProjectCenter
+      await expect(control.getByTestId('preview-scene-page-home-home-no-tasks')).toHaveAttribute(
+        'aria-current',
+        'page'
       )
       await expect(control.getByRole('combobox', { name: dictionary.loginState })).toContainText(
         combination.login === 'ready' ? dictionary.mockLoggedIn : dictionary.mockLoggedOut
@@ -625,18 +634,11 @@ test(
       )
       const search = control.getByRole('searchbox', { name: dictionary.discovery, exact: true })
       await search.fill('home-project-actions')
-      const homeNavigation = control.getByTestId('preview-capabilities-page-home')
-      await expect(homeNavigation.locator('[data-testid^="preview-scene-page-home-"]')).toHaveCount(
-        1
-      )
-      await expect(control.getByTestId('preview-section-page-home-areaBoundaries')).toHaveAttribute(
-        'aria-expanded',
-        'true'
-      )
+      const homeNavigation = control.getByRole('navigation', { name: dictionary.navigation })
+      await expect(homeNavigation.locator('[data-testid^="preview-scene-page-home-"]')).toHaveCount(1)
       await expect(
         control.getByTestId('preview-scene-page-home-home-project-actions')
       ).toBeVisible()
-      await expect(control.getByTestId('preview-section-page-home-areaDaily')).toHaveCount(0)
       assert.equal(
         await control.evaluate(() => document.documentElement.dataset.testReloads ?? null),
         null
@@ -646,21 +648,15 @@ test(
         path: join(OUTPUT, 'controls-search-' + combination.language + '.png'),
       })
       await search.fill('')
-      await expect(control.getByTestId('preview-section-page-home-areaDaily')).toHaveAttribute(
-        'aria-expanded',
-        'true'
-      )
-      await expect(control.getByTestId('preview-section-page-home-areaBoundaries')).toHaveAttribute(
-        'aria-expanded',
-        'false'
-      )
-      await control.getByTestId('preview-section-page-home-areaDaily').press('Space')
-      await expect(control.getByTestId('preview-section-page-home-areaDaily')).toHaveAttribute(
-        'aria-expanded',
-        'false'
-      )
-      await control.getByTestId('preview-section-page-home-areaBoundaries').click()
-      await control.getByTestId('preview-family-page-home-homeProjectBoundaryGroup').click()
+      const projectLocation = homeNavigation.getByRole('button', {
+        name: dictionary.navigationProjectsTasks,
+        exact: true,
+      })
+      await expect(projectLocation).toHaveAttribute('aria-expanded', 'true')
+      await projectLocation.press('Space')
+      await expect(projectLocation).toHaveAttribute('aria-expanded', 'false')
+      await expect(control.getByTestId('preview-scene-page-home-home-no-tasks')).toBeHidden()
+      await projectLocation.press('Enter')
       await expect(
         control.getByTestId(
           'preview-scene-page-home-home-projects-' + (PREVIEW_HOME.projectPage + 1)
@@ -746,6 +742,7 @@ test(
       fixture.url + '__preview/state?previewInstance=center-ui'
     )
     const beforeFailure = await beforeFailureResponse.json()
+    await openSettings()
     const failedLoginControl = control.getByRole('combobox', { name: zh.loginState, exact: true })
     await expect(failedLoginControl).toBeEnabled()
     await failedLoginControl.click()
@@ -769,6 +766,7 @@ test(
     await expect(control.locator('html')).toHaveAttribute('data-test-reloads', '2')
     await expect(control.getByRole('alert')).toHaveCount(0)
     await control.reload()
+    await openSettings()
     await expect(control.getByRole('combobox', { name: zh.loginState, exact: true })).toContainText(
       zh.mockLoggedOut
     )
@@ -798,6 +796,7 @@ test(
           target.scenarios[0].id +
           '&testControls'
       )
+      await openSettings()
       await expect(
         control.getByRole('combobox', { name: en.loginState, exact: true })
       ).toContainText(en.mockLoggedOut)
@@ -859,6 +858,7 @@ test(
       control,
       fixture.url + '?previewInstance=center-ui&page=page-home&scene=home-empty&testControls'
     )
+    await openSettings()
     await expect(control.getByRole('combobox', { name: zh.theme, exact: true })).toContainText(
       zh.system
     )
@@ -882,8 +882,15 @@ test(
     const observations = []
     for (const scenario of PREVIEW_CATALOG.find((page) => page.id === 'page-home')!.scenarios) {
       await open(scenario.id)
+      if (scenario.simulation?.memory === 'review') {
+        await expect(tasks).toHaveCount(MEMORY_REVIEW_SESSIONS.length)
+        for (const session of MEMORY_REVIEW_SESSIONS) {
+          await expect(page.getByTestId('home-task-' + session.id)).toContainText(session.title)
+        }
+        continue
+      }
       const policy = scenario.home!
-      if (policy.read === 'fail-once') {
+      if (policy.read === 'failed') {
         await expect(
           page
             .getByTestId('project-center')
@@ -891,6 +898,11 @@ test(
             .filter({ hasText: '无法读取任务，请重试' })
         ).toBeVisible()
         await expect(page.getByTestId('home-tasks-empty')).toHaveCount(0)
+        await openConsumer(
+          control,
+          fixture.url + '?previewInstance=center-ui&page=page-home&scene=' + scenario.id + '&testControls'
+        )
+        await control.getByTestId('preview-home-tasks-recover').click()
         await page.getByRole('button', { name: '重试', exact: true }).click()
       }
       if (policy.projects === 0) await expect(page.getByTestId('home-projects-empty')).toBeVisible()

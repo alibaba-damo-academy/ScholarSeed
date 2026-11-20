@@ -45,6 +45,7 @@ interface ReviewProps {
   page: number
   onPageChange: (page: number) => void
   error: string
+  diagnosticsAvailable?: boolean
   hasSession: boolean
   warning: string
   session: RecordingSession
@@ -155,6 +156,7 @@ export function Review({
   page,
   onPageChange,
   error,
+  diagnosticsAvailable = true,
   hasSession,
   warning,
   session,
@@ -224,15 +226,17 @@ export function Review({
             />
           </DialogHeader>
           <div className="m-0 min-h-0 min-w-0 space-y-[var(--vds-space-4)] overflow-y-auto border-0 p-0">
-            <Alert
-              tone="info"
-              data-testid="feedback-recorder-diagnostics-notice"
-              className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]"
-            >
-              {hasSession
-                ? t('feedbackRecorder.review.diagnosticsNotice')
-                : t('feedbackRecorder.review.diagnosticsNoticeNoSession')}
-            </Alert>
+            {diagnosticsAvailable && (
+              <Alert
+                tone="info"
+                data-testid="feedback-recorder-diagnostics-notice"
+                className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]"
+              >
+                {hasSession
+                  ? t('feedbackRecorder.review.diagnosticsNotice')
+                  : t('feedbackRecorder.review.diagnosticsNoticeNoSession')}
+              </Alert>
+            )}
             <div className="grid gap-[var(--vds-space-2)]">
               <label
                 htmlFor="feedback-review-summary"
@@ -463,7 +467,7 @@ export function Review({
               writeText={(text) => writeClipboardContent(text, clipboardHtmlRef.current)}
             />
             <div className="flex gap-[var(--vds-space-2)]">
-              <Button disabled={submitting} variant="outline" onClick={onCancel}>
+              <Button disabled={submitting} variant="ghost" onClick={onCancel}>
                 {t('feedbackRecorder.cancel')}
               </Button>
               <Button

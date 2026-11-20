@@ -102,7 +102,10 @@ _EXTERNAL_ROOT_SCHEMA = f"""(
     )
     """
 
+NAMED_PROJECTS_TABLE = "named_projects"
+
 _SCHEMA = (
+    f"CREATE TABLE IF NOT EXISTS {NAMED_PROJECTS_TABLE}(role TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES {PROJECTS_TABLE}(project_id) ON DELETE CASCADE)",
     f"""CREATE TABLE IF NOT EXISTS {PROJECT_CREATIONS_TABLE} (
         operation_id TEXT PRIMARY KEY REFERENCES {OPERATIONS_TABLE}(operation_id),
         project_id TEXT NOT NULL UNIQUE,
@@ -556,6 +559,20 @@ class ContentCatalog:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as connection, schema_transaction(connection):
             self.initialize_schema(connection)
+
+    def named_project(self, role: str) -> str | None:
+        with closing(self._connect()) as connection:
+            row = connection.execute(
+                f"SELECT project_id FROM {NAMED_PROJECTS_TABLE} WHERE role=?", (role,)
+            ).fetchone()
+            return row[0] if row else None
+
+    def name_project(self, role: str, project_id: str) -> None:
+        with closing(self._connect()) as connection, connection:
+            connection.execute(
+                f"INSERT INTO {NAMED_PROJECTS_TABLE}(role,project_id) VALUES (?,?) ON CONFLICT(role) DO UPDATE SET project_id=excluded.project_id",
+                (role, project_id),
+            )
 
     @classmethod
     def initialize_schema(cls, connection: sqlite3.Connection) -> None:

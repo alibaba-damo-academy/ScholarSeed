@@ -30,6 +30,7 @@ import {
   type NavigationTabItem,
 } from '../../components/ui'
 import type { DocumentPanelContext, DocumentPanelContribution } from '../../contracts/features'
+import { perception } from '../../contracts/perception'
 
 import { Pending } from '../../shell/Pending'
 import { resourceFileIcon } from '../resources/icons'
@@ -64,7 +65,6 @@ import { DocumentExternalOpen, DocumentFallbackActions } from './External'
 import { isHtmlDocument } from './html'
 import { preserveTextSelectionForContextMenu, retainsDocumentSelection } from './focus'
 import { isMissingDocumentFailure } from './api'
-import { useOfficeRuntime } from './office/runtime'
 import { VersionHistory } from './VersionHistory'
 import { showUnsavedIndicator } from './utils'
 import {
@@ -356,6 +356,14 @@ export function DocumentView({
   const documentFailureText = useDocumentFailureText()
   const [activePanelId, setActivePanelId] = useState<string | null>(null)
   const session = state.sessions[tab.sessionId]
+  const perceptionElement = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (active && session?.loadState === 'ready' && perceptionElement.current)
+      return perception.current?.watch(
+        { ...session.source, project_id: workspace.projectId ?? '' },
+        perceptionElement.current
+      )
+  }, [active, session?.id, session?.source, session?.loadState, workspace])
   const missing = Boolean(
     session?.loadState === 'error' &&
     session.loadFailure &&
@@ -428,16 +436,27 @@ export function DocumentView({
     )
   }
   const viewer = featureRegistry.viewers.get(session.viewer)
-  const panelContext: DocumentPanelContext = documentPanelContext(session, tab)
+  const panelContext: DocumentPanelContext = documentPanelContext(session, tab, workspace.projectId)
   const panels = featureRegistry.documentPanels.filter((panel) => panel.matches(panelContext))
   const activePanel = panels.find((panel) => panel.id === activePanelId) ?? null
   const toolbarPanels = panels.filter((panel) => panel.placement !== 'viewer')
   const viewerPanels = panels.filter((panel) => panel.placement === 'viewer')
   const togglePanel = (panelId: string): void => {
-    setActivePanelId((current) => (current === panelId ? null : panelId))
+    const next = activePanelId === panelId ? null : panelId
+    perception.current?.action({
+      project_id: workspace.projectId ?? '',
+      context_project_id: workspace.projectId ?? '',
+      subject_type: 'panel',
+      subject_id: 'reader.panel',
+      action: 'change',
+      before: { panel: activePanelId },
+      after: { panel: next },
+    })
+    setActivePanelId(next)
   }
   return (
     <div
+      ref={perceptionElement}
       className={`has-[>.vds-document-toolbar>.vds-document-toolbar-spacer:only-child]:!grid-rows-[minmax(0,1fr)] vds-document-view${viewer?.toolbar === 'viewer' ? ' is-viewer-toolbar' : !showBreadcrumb ? ' !grid-rows-[auto_minmax(0,1fr)]' : ''}`}
     >
       {viewer?.toolbar !== 'viewer' && (
@@ -525,7 +544,18 @@ export function DocumentView({
           <DocumentPanelHost
             context={panelContext}
             panel={activePanel}
-            onClose={() => setActivePanelId(null)}
+            onClose={() => {
+              perception.current?.action({
+                project_id: workspace.projectId ?? '',
+                context_project_id: workspace.projectId ?? '',
+                subject_type: 'panel',
+                subject_id: 'reader.panel',
+                action: 'change',
+                before: { panel: activePanelId },
+                after: { panel: null },
+              })
+              setActivePanelId(null)
+            }}
           />
         )}
       </div>
@@ -555,7 +585,7 @@ function LeafView({
   const { state: appState } = useApp()
   return (
     <section
-      className={`vds-dock-leaf${state.focusedLeaf?.area === area && state.focusedLeaf.leafId === leaf.id ? ' is-focused' : ''}${showTabs ? ' !grid-rows-[auto_minmax(0,1fr)]' : ' is-tabless'}`}
+      className={`vds-dock-leaf [[data-theme=dark]_&]:!bg-[var(--vds-bg-page)]${state.focusedLeaf?.area === area && state.focusedLeaf.leafId === leaf.id ? ' is-focused' : ''}${showTabs ? ' !grid-rows-[auto_minmax(0,1fr)]' : ' is-tabless'}`}
       data-dock-area={area}
       data-dock-leaf={leaf.id}
       onPointerDownCapture={() => workspace.focusLeaf(area, leaf.id)}
@@ -765,7 +795,6 @@ export function DocumentDock({ hidden = false }: { hidden?: boolean }): React.JS
   const state = useDocumentWorkspace()
   const workspace = useWorkspaceController()
   const drag = useDocumentDrag()
-  const officeRuntime = useOfficeRuntime()
   const project = selectedProject(appState)?.id ?? ''
   const dockRef = useRef<HTMLDivElement>(null)
 
@@ -784,11 +813,6 @@ export function DocumentDock({ hidden = false }: { hidden?: boolean }): React.JS
   useEffect(() => {
     documentWorkspaces.reclaimResources()
   }, [state.sessions, state.tabs])
-
-  useEffect(() => {
-    officeRuntime.setInteractionBlocked(Boolean(drag.draggingTabId))
-    return () => officeRuntime.setInteractionBlocked(false)
-  }, [drag.draggingTabId, officeRuntime])
 
   useEffect(() => {
     if (hidden) return undefined
@@ -861,7 +885,12 @@ export function DocumentDock({ hidden = false }: { hidden?: boolean }): React.JS
   if (visibleAreas.length === 0) visibleAreas.push('primary')
 
   return (
-    <div className="vds-document-dock" data-testid="document-dock" ref={dockRef} hidden={hidden}>
+    <div
+      className="vds-document-dock [[data-theme=dark]_&]:!bg-[var(--vds-bg-page)]"
+      data-testid="document-dock"
+      ref={dockRef}
+      hidden={hidden}
+    >
       {!hidden && <SelectionActionHost />}
       <div
         className="vds-document-areas"
@@ -910,7 +939,7 @@ export function DocumentDock({ hidden = false }: { hidden?: boolean }): React.JS
           </AlertDialogHeader>
           <AlertDialogFooter>
             <Button
-              variant="outline"
+              variant="ghost"
               data-testid="document-close-cancel"
               onClick={() => void workspace.resolveClose('cancel')}
             >

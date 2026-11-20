@@ -93,6 +93,7 @@ export function Recorder(): React.JSX.Element {
   const { t } = useTranslation('components')
   const { state, act, set } = useApp()
   const internalEnabled = window.scholarseed.feedbackRecorderEnabled
+  const diagnosticsAvailable = !window.pdfe?.submitFeedback
   const { authenticated } = useAccountAccess(state.backendReady && internalEnabled)
   const rootRef = React.useRef<HTMLDivElement>(null)
   const leaseRef = React.useRef<RecorderLease | null>(null)
@@ -479,9 +480,8 @@ export function Recorder(): React.JSX.Element {
       setDescriptionTruncated(preparedDescription.truncated)
       const result = await submitFeedback({
         description: preparedDescription.description,
-        // 省略即 include_logs=false，serve 会整段跳过诊断收集，反馈包就只剩 recording report。
-        includeLogs: true,
-        includeTrace: true,
+        includeLogs: diagnosticsAvailable,
+        includeTrace: diagnosticsAvailable,
         sessionId: state.activeSession,
         images: selectFeedbackImages(session),
         recordingReport: reportFile(report),
@@ -678,6 +678,7 @@ export function Recorder(): React.JSX.Element {
       ) : null}
       {(phase === 'review' || phase === 'submitting') && session ? (
         <Review
+          diagnosticsAvailable={diagnosticsAvailable}
           page={reviewPage}
           onPageChange={setReviewPage}
           error={error}

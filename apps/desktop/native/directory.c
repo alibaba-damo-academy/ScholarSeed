@@ -1194,8 +1194,8 @@ static bool identity_acl(const struct identity_attributes *attrs, struct directo
   return false;
 }
 
-bool directory_persistent_file_identity_at(struct directory *directory, const char *name,
-                                           const char *expected, char identity[IDENTITY_BYTES],
+bool directory_named_file_identity(struct directory *directory, const char *name,
+                                           const char *expected, bool persistent, char identity[IDENTITY_BYTES],
                                            struct directory_error *error) {
   if (!leaf_name(name)) { failure(error, "ERR_LEASE_ARGUMENT", 0); return false; }
   int parent = directory->handles[directory->count - 1];
@@ -1247,6 +1247,11 @@ bool directory_persistent_file_identity_at(struct directory *directory, const ch
   if (faccessat(parent, name, R_OK | W_OK, AT_SYMLINK_NOFOLLOW | AT_EACCESS)) {
     failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno);
     return false;
+  }
+  if (!persistent) {
+    snprintf(identity, IDENTITY_BYTES, "posix:%016" PRIx64 ":%016" PRIx64,
+             (uint64_t)attrs.device, attrs.inode);
+    return true;
   }
   struct stat observed = { .st_ino = attrs.inode, .st_birthtimespec = attrs.birth };
   return persistent_file_identity(parent, &observed, identity, error);
