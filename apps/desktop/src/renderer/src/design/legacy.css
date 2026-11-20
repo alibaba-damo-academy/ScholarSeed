@@ -60,7 +60,7 @@
   --bg-3: #f3f3f2;
   --hover-bg: #e0e7df;
   --border: #dededb;
-  --border-soft: #ececea;
+  --border-soft: var(--vds-divider-default);
   --text: #171716;
   --text-1: #171716;
   --text-2: #30302e;

@@ -68,7 +68,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
   ImageStrip: {
     exports: ['ImageStrip'],
     intents: ['图片列表', '图片横向滚动', '图片翻页', '已发送图片', 'image strip', 'image gallery'],
-    use: '120px 等大图片单行列表，8px 圆角与 border-default 描边；sourceLabel 在左上角展示来源 Badge，未提供时不展示；隐藏滚动条，悬停或键盘聚焦显示可用方向的 24px 按钮（6px 圆角），按可见完整卡片数量平滑翻动；打开图片和加载失败由回调处理',
+    use: '120px 等大图片单行列表，8px 圆角与 divider-default 描边；sourceLabel 在左上角展示来源 Badge，未提供时不展示；隐藏滚动条，悬停或键盘聚焦显示可用方向的 24px 按钮（6px 圆角），按可见完整卡片数量平滑翻动；打开图片和加载失败由回调处理',
     replaces: ['button', 'div', 'img'],
     avoid: '不读取会话或加载文件；大图预览由调用方组合；输入框可删除缩略图使用 ImageAttachments',
   },

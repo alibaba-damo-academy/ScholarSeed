@@ -34,7 +34,7 @@ export function ReviewEvidenceTable({
     <Card
       padding="none"
       variant="tinted"
-      className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] !bg-transparent"
+      className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)] !bg-transparent"
     >
       <Table
         aria-label={t('review.referencesTitle')}

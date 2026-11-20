@@ -244,7 +244,7 @@ export function ResourceListing(): React.JSX.Element {
         {createMenu('')}
       </LibraryToolbar>
       <div
-        className="min-h-0 min-w-0 flex-1 overflow-auto rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)]"
+        className="min-h-0 min-w-0 flex-1 overflow-auto rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)]"
         role="region"
         aria-label={t('materials')}
         tabIndex={0}

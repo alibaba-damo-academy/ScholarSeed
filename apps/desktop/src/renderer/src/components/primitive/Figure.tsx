@@ -34,7 +34,7 @@ export function AnswerArtwork({
       <Button
         variant="ghost"
         size="content"
-        className="block w-full overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)]"
+        className="block w-full overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)]"
         aria-label={t('answer.enlarge')}
         onClick={() => setOpened(true)}
       >
@@ -88,7 +88,7 @@ export function AnswerFigure({
                   className="size-[var(--vds-icon-7)] text-[var(--vds-text-tertiary)]"
                 />
               )}
-              <div className="rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]">
+              <div className="rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]">
                 {node}
               </div>
             </div>
@@ -115,7 +115,7 @@ export function AnswerFigure({
     )
   return (
     <figure data-testid="answer-figure" className="m-0 min-w-0">
-      <div className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)]">
+      <div className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)]">
         <header className="flex flex-wrap items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)]">
           <span className="mr-auto text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)]">
             {title}

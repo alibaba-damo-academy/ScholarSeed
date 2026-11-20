@@ -6,11 +6,7 @@
 
 ## Font Weights
 
-**required**: Except for Markdown rendered as conversation content, all text on pages and in their overlays uses only regular 400 (`--vds-fw-regular`) or medium 500 (`--vds-fw-medium`). Weights of 600 and above are prohibited.
-
-**Required.** Except for Markdown rendered as conversation content, all text on pages and in
-their overlays uses only regular 400 (`--vds-fw-regular`) or bold 500 (`--vds-fw-medium`).
-Font weights of 600 or above are prohibited.
+**required**: Throughout the ScholarSeed client, regular text defaults to 400 (`--vds-fw-regular`) and bold or emphasized text defaults to 500 (`--vds-fw-medium`). Weights of 600 and above are prohibited in every UI state, including titles, navigation, controls, overlays, and conversation Markdown. Native `b`/`strong` text also uses 500. Do not introduce heavier numeric values, CSS `bold`/`bolder`, or semibold/bold utility classes. The legacy semibold token remains a compatibility alias for medium 500; new consumers use the medium token directly.
 
 <a id="图表配色与文字"></a>
 
@@ -34,6 +30,16 @@ Effective values are defined in `src/renderer/src/design/*.css` and its entry po
 ## Current / Required / Gap / Advisory
 
 - **required (model configuration layout)**: Keep the model name, reasoning, visibility, and context-window columns visible in the Settings content area without initial horizontal scrolling. The compact column allocation and 600px minimum table width are responsive layout derivations, not fixed artboard measurements. Reasoning selectors and context sliders fill their columns; longer model names truncate, and smaller containers retain horizontal scrolling.
+
+- **required (conversation spacing, 2026-11-19 user feedback)**: Conversation content keeps at least 24px of space on each inline side, including between the content and an open task overview panel. Use `--vds-conversation-inline-gutter` for the stream and its aligned controls/composer. Subtract only the actual reserved scrollbar gutter from stream padding; do not add scrollbar padding around the composer or reduce the visible minimum at narrower widths or when the task overview opens.
+
+- **required (result-card hover, 2026-11-19 user reference)**: Artifact and result receipts, including literature search, schedules, and review checks, do not add shadows on hover. On hover or keyboard focus, replace their description with “View details” or the explicitly configured opening action. Preserve the description when unavailable, retain keyboard focus feedback, and keep card geometry stable while switching text.
+
+- **required (navigation disclosure, 2026-11-19 user reference)**: Navigation selector disclosure chevrons use a 14px vector icon with a 1.1px stroke. Keep the stroke independent of inherited font weight and preserve its pixel width when the SVG scales.
+
+- **required (neutral outlines and separators, 2026-11-19 user feedback)**: Reserve `--vds-border-default` for input controls, buttons, and white card outlines. Table frames, table rows, lists, panel boundaries, content separators, and non-white or transparent containers use `--vds-divider-default`, including explicit and system dark themes. This also applies to shared Table, Divider, muted disclosure content, and legacy soft-divider aliases. Preserve semantic selection, focus, error, warning, and brand feedback.
+
+- **required (card outlines, 2026-11-19 user feedback)**: All card outlines use the divider semantic color through `--vds-card-border` → `--vds-divider-default` in light, explicit dark, and system themes. This includes paper discovery, skills, connectors, schedules, execution records, My Projects, and My Tasks. Card consumers must not override this with the standard control-border color; dashed suggestion cards retain their border style.
 
 - **required (off switches on selected rows, 2026-11-19 user reference)**: Shared Switch controls reuse the popover outline token `--vds-pophover-default` for their thin inset outline when off, including disabled controls. Do not add a Switch-specific token. Light-theme and checked tracks retain their existing appearance. Preserve dimensions, disabled behavior, and the keyboard focus ring.
 

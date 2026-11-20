@@ -866,7 +866,7 @@ export function ResourceSuggestion({
         aria-label={ui('floatingWindow.resize')}
         tabIndex={0}
         data-testid="resource-suggestion-resize"
-        className="absolute bottom-0 right-0 h-[var(--vds-space-4)] w-[var(--vds-space-4)] cursor-se-resize touch-none rounded-br-[var(--vds-radius-2)] border-b-[length:var(--vds-border-width-2)] border-r-[length:var(--vds-border-width-2)] border-[var(--vds-border-default)] focus-visible:shadow-[var(--vds-focus-ring)]"
+        className="absolute bottom-0 right-0 h-[var(--vds-space-4)] w-[var(--vds-space-4)] cursor-se-resize touch-none rounded-br-[var(--vds-radius-2)] border-b-[length:var(--vds-border-width-2)] border-r-[length:var(--vds-border-width-2)] border-[var(--vds-divider-default)] focus-visible:shadow-[var(--vds-focus-ring)]"
         onPointerDown={startResize}
         onPointerMove={moveResize}
         onPointerUp={stopResize}

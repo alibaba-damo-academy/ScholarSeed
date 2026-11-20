@@ -96,7 +96,7 @@ export function UserMessageText({ text }: { text: string }): React.JSX.Element {
               part.text
             )
             return part.strong ? (
-              <strong key={index} className="font-[var(--vds-fw-semibold)]">
+              <strong key={index} className="font-[var(--vds-fw-medium)]">
                 {value}
               </strong>
             ) : (

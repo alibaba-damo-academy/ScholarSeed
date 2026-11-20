@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import type { LiteratureExcerptSelection, LiteratureExcerptSource } from '../../contracts/resources'
 import {
   importLiteratureExcerpts,
-  type LiteratureExcerptImportMutation
+  type LiteratureExcerptImportMutation,
 } from '../../features/resources/api'
 import {
   Alert,
@@ -20,7 +20,7 @@ import {
   DialogTitle,
   DialogTrigger,
   Input,
-  ScrollArea
+  ScrollArea,
 } from '../ui'
 
 const DEFAULT_EXCERPT_PARENT = '文献摘录'
@@ -40,7 +40,7 @@ const IMPORT_ERROR_KEYS = {
   network_error: 'excerpts.errors.network_error',
   resource_excerpts_unavailable: 'excerpts.errors.resource_excerpts_unavailable',
   selections_required: 'excerpts.errors.selections_required',
-  unsupported_excerpt_source: 'excerpts.errors.unsupported_excerpt_source'
+  unsupported_excerpt_source: 'excerpts.errors.unsupported_excerpt_source',
 } as const
 
 type LiteratureExcerptImportSuccess = Extract<LiteratureExcerptImportMutation, { ok: true }>
@@ -63,16 +63,27 @@ function previewText(text: string): string {
   return `${normalized.slice(0, PREVIEW_TEXT_LIMIT)}…`
 }
 
-function successMessage(result: LiteratureExcerptImportSuccess, t: TFunction<'literature'>): string {
+function successMessage(
+  result: LiteratureExcerptImportSuccess,
+  t: TFunction<'literature'>
+): string {
   if (!result.added) return t('excerpts.resultSkipped', { count: result.skipped })
-  return t(result.operation === 'created' ? 'excerpts.resultCreatedSummary' : 'excerpts.resultAppendedSummary', {
-    added: result.added, skipped: result.skipped, total: result.total
-  })
+  return t(
+    result.operation === 'created'
+      ? 'excerpts.resultCreatedSummary'
+      : 'excerpts.resultAppendedSummary',
+    {
+      added: result.added,
+      skipped: result.skipped,
+      total: result.total,
+    }
+  )
 }
 
 function errorMessage(error: string, t: TFunction<'literature'>): string {
   const key = Object.prototype.hasOwnProperty.call(IMPORT_ERROR_KEYS, error)
-    ? IMPORT_ERROR_KEYS[error as keyof typeof IMPORT_ERROR_KEYS] : null
+    ? IMPORT_ERROR_KEYS[error as keyof typeof IMPORT_ERROR_KEYS]
+    : null
   return key ? t(key) : t('excerpts.saveFailedWithError', { error })
 }
 
@@ -91,16 +102,21 @@ export function LiteratureExcerptImport({
   defaultName,
   disabled = false,
   onImported,
-  onError
+  onError,
 }: LiteratureExcerptImportProps): React.JSX.Element {
   const { t } = useTranslation('literature')
   const [open, setOpen] = useState(false)
   const [name, setName] = useState(defaultName ?? source.title)
-  const [pendingSelections, setPendingSelections] = useState<readonly LiteratureExcerptSelection[]>([])
+  const [pendingSelections, setPendingSelections] = useState<readonly LiteratureExcerptSelection[]>(
+    []
+  )
   const [submitting, setSubmitting] = useState(false)
   const [outcome, setOutcome] = useState<LiteratureExcerptImportMutation | null>(null)
   const pages = useMemo(
-    () => Array.from(new Set(pendingSelections.map((selection) => selection.locator.page))).sort((a, b) => a - b),
+    () =>
+      Array.from(new Set(pendingSelections.map((selection) => selection.locator.page))).sort(
+        (a, b) => a - b
+      ),
     [pendingSelections]
   )
 
@@ -124,7 +140,7 @@ export function LiteratureExcerptImport({
       documentRevision,
       selections: pendingSelections,
       parent,
-      name: name.trim() || undefined
+      name: name.trim() || undefined,
     })
     setSubmitting(false)
     setOutcome(result)
@@ -133,7 +149,8 @@ export function LiteratureExcerptImport({
   }
 
   const triggerUnavailable = disabled || !projectId || !source.literatureId || !selections.length
-  const submitUnavailable = disabled || !projectId || !source.literatureId || !pendingSelections.length
+  const submitUnavailable =
+    disabled || !projectId || !source.literatureId || !pendingSelections.length
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
@@ -144,7 +161,9 @@ export function LiteratureExcerptImport({
           size="sm"
           variant="secondary"
         >
-          {selections.length ? t('excerpts.saveSelection', { count: selections.length }) : t('excerpts.save')}
+          {selections.length
+            ? t('excerpts.saveSelection', { count: selections.length })
+            : t('excerpts.save')}
         </Button>
       </DialogTrigger>
       <DialogContent
@@ -154,20 +173,26 @@ export function LiteratureExcerptImport({
       >
         <DialogHeader>
           <DialogTitle>{t('excerpts.saveTitle')}</DialogTitle>
-          <DialogDescription>
-            {t('excerpts.description')}
-          </DialogDescription>
+          <DialogDescription>{t('excerpts.description')}</DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-4">
-          <div className="grid gap-2 rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] p-3">
+          <div className="grid gap-2 rounded-[var(--vds-radius-3)] border border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)] p-3">
             <div className="min-w-0 text-sm font-medium text-[var(--vds-text-primary)]">
               {source.title}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge size="sm" tone="brand">{t('excerpts.count', { count: pendingSelections.length })}</Badge>
-              {pages.map((page) => <Badge key={page} size="sm" tone="neutral">{t('excerpts.page', { page })}</Badge>)}
-              <span className="text-xs text-[var(--vds-text-tertiary)]">{t('excerpts.libraryPath', { parent })}</span>
+              <Badge size="sm" tone="brand">
+                {t('excerpts.count', { count: pendingSelections.length })}
+              </Badge>
+              {pages.map((page) => (
+                <Badge key={page} size="sm" tone="neutral">
+                  {t('excerpts.page', { page })}
+                </Badge>
+              ))}
+              <span className="text-xs text-[var(--vds-text-tertiary)]">
+                {t('excerpts.libraryPath', { parent })}
+              </span>
             </div>
           </div>
 
@@ -185,12 +210,12 @@ export function LiteratureExcerptImport({
 
           <ScrollArea
             aria-label={t('excerpts.previewLabel')}
-            className="max-h-60 rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)]"
+            className="max-h-60 rounded-[var(--vds-radius-3)] border border-[var(--vds-divider-default)]"
             viewportClassName="grid gap-2 p-3"
           >
             {pendingSelections.map((selection, index) => (
               <div
-                className="grid gap-1 border-b border-[var(--vds-border-default)] pb-2 last:border-b-0 last:pb-0"
+                className="grid gap-1 border-b border-[var(--vds-divider-default)] pb-2 last:border-b-0 last:pb-0"
                 key={`${selection.locator.page}:${index}`}
               >
                 <span className="text-xs font-medium text-[var(--vds-text-secondary)]">
@@ -222,7 +247,9 @@ export function LiteratureExcerptImport({
 
         <DialogFooter>
           <DialogClose asChild>
-            <Button disabled={submitting} variant="ghost">{outcome?.ok ? t('excerpts.done') : t('excerpts.cancel')}</Button>
+            <Button disabled={submitting} variant="ghost">
+              {outcome?.ok ? t('excerpts.done') : t('excerpts.cancel')}
+            </Button>
           </DialogClose>
           {!outcome?.ok ? (
             <Button
