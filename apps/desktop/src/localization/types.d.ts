@@ -4973,7 +4973,7 @@ declare module 'i18next' {
             },
             "hot": {
                 "filter": "筛选类目",
-                "allCategories": "全部类目",
+                "allCategories": "全部学科",
                 "search": "搜索类目…",
                 "noMatches": "未找到匹配的类目",
                 "openPaper": "打开《{{name}}》",
@@ -4981,7 +4981,7 @@ declare module 'i18next' {
                 "related": "相关文献",
                 "relatedLoading": "正在加载相关文献…",
                 "relatedEmpty": "暂无相关文献",
-                "citations": "{{count}} 引用",
+                "citations": "引用 {{count}} 处",
                 "original": "原文",
                 "loadFailed": "热门论文加载失败",
                 "retry": "重试",
