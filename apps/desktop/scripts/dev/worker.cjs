@@ -8,6 +8,11 @@ const REFUSED_EXIT = 125
 const SIGNALS = new Set(['SIGINT', 'SIGTERM'])
 const LOOPBACK = '127.0.0.1'
 
+function electronArguments(root, settings) {
+  return [root, `--remote-debugging-port=${settings.port}`, `--remote-debugging-address=${LOOPBACK}`,
+    `--user-data-dir=${settings.profile}`, '--enable-blink-features=WebMCP', '--development-control']
+}
+
 function argumentsFor(argv) {
   if (argv.length !== 8 || argv[0] !== '--executable' || argv[2] !== '--root' ||
       argv[4] !== '--port' || argv[6] !== '--profile' || !/^[0-9]+$/.test(argv[5]) ||
@@ -75,9 +80,7 @@ function main(argv = process.argv.slice(2)) {
     delete env.NODE_CHANNEL_FD
     delete env.NODE_CHANNEL_SERIALIZATION_MODE
     delete env.NODE_UNIQUE_ID
-    child = spawn(settings.executable, [settings.root,
-      `--remote-debugging-port=${settings.port}`, `--remote-debugging-address=${LOOPBACK}`,
-      `--user-data-dir=${settings.profile}`, '--development-control'], {
+    child = spawn(settings.executable, electronArguments(settings.root, settings), {
       cwd: settings.root, env, stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true, detached: false
     })
     child.stdin.on('error', () => {})
@@ -102,7 +105,7 @@ function main(argv = process.argv.slice(2)) {
   report({ phase: 'waiting', pid: process.pid })
 }
 
-module.exports = { argumentsFor, main, START_BYTE, FRAME_BYTES }
+module.exports = { electronArguments, argumentsFor, main, START_BYTE, FRAME_BYTES }
 if (require.main === module) {
   try { main() }
   catch { process.exitCode = REFUSED_EXIT }
