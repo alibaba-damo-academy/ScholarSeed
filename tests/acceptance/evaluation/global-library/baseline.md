@@ -6,7 +6,7 @@
 | Requirement | [Global Literature Center](../../../../docs/features/literature-center/global-library/requirements.md) |
 | Input | [User request](./request.txt), [empty workspace, revision 1](../../../../examples/workspaces/empty.json) |
 | Basis | Global navigation pilot and the corresponding Desktop WebMCP navigation contract. |
-| Prerequisites | macOS development build with experimental page WebMCP, isolated Desktop home, authorized Driver and independent Judge. |
+| Prerequisites | WebMCP-enabled Desktop candidate, isolated Desktop home, and the existing project workspace on the controller with access to the Driver and Judge. |
 | Automated check | From apps/desktop run `node node_modules/@playwright/test/cli.js test --project webmcp --grep '^.*WebMCP opens the literature view$'`. |
 
 Prepare an isolated empty runtime and select Project Center. Capture its selected state before discovery. Send only the request and live tool schemas to the isolated Driver. Invoke its selected operation once in the same window. Preserve the inventory, exact model input, choice and receipt.
@@ -19,12 +19,32 @@ Pass requires all three observations on the identified candidate:
 
 Record the asset commit, candidate source and artifact digest, environment, automated result and evidence for each item. A wrong destination fails. Missing identity, inaccessible tools or missing terminal evidence leaves acceptance incomplete. Development and QA use separate ignored run directories and fresh runtime state.
 
-## QA replay
+## Developer and QA replay
 
-Use an independent checkout with Desktop dependencies prepared and the supplied candidate extracted at `apps/desktop/out`. Bring the archive into QA storage and supply its frozen SHA-256 and build commit. From repository root:
+The QA controller owns the test runner, model credentials, Driver, Judge, and evidence directory. For Windows acceptance, the leased device runs the frozen Desktop candidate and exposes its authorized renderer connection. Record the archive SHA-256 and verify the live renderer against that archive before navigation. A source-debug instance has a separate identity and evidence directory.
+
+One run covers both development and QA review for the same candidate, device, baseline revision, and scope. Both roles inspect the same verdict and evidence. Rerun after a relevant change or to investigate a specific result. Reuse the development workspace for both roles. Start each run with isolated application data and a new evidence directory. Prepare the controller dependencies. For a local target, extract the candidate at `apps/desktop/out`. Set `DEVICE` to `local` or the leased device ID. Use `SCOPE=functional` for routine verification and `SCOPE=tool-acceptance` to also exercise both negative controls. From the checkout root:
 
 ```sh
-python3 tests/acceptance/evaluation/global-library/run.py --archive "$QA_ARCHIVE" --sha256 "$CANDIDATE_SHA256" --source "$BUILD_COMMIT" --controls
+python3 tests/acceptance/evaluation/global-library/run.py --archive "$QA_ARCHIVE" --sha256 "$CANDIDATE_SHA256" --source "$BUILD_COMMIT" --device "$DEVICE" --scope "$SCOPE"
 ```
 
 The command checks every installed candidate file against the archive, runs the linked automated check, and starts a fresh home for the targeted run. The untouched Project Center must already be selected. An independent Judge receives the candidate observations and screenshots. Inspect the printed run directory for logs, identity, checks and verdict. Controls are separate from the candidate result: capture the real Project Center after intentionally leaving the collection as a wrong destination, then evaluate a packet retaining the receipt but withholding terminal observations. Expect FAIL and INSUFFICIENT respectively.
+
+For a remote device, deliver
+`SCHOLARSEED_AUTOMATED_CDP` and `SCHOLARSEED_TARGETED_CDP` to the controller
+process through a trusted connection provider. Each value contains the
+attested `device` ID, lease-scoped CDP `url`, authentication `headers`, and exact `renderer` URL.
+Bind a separate fresh home for each stage, both launched from the same verified
+archive. Keep connection material out of evidence files. The controller hashes
+the archive and compares each active renderer's entry script against it before
+navigation. The launcher must separately attest which archive it started.
+
+For a development run on an existing source-debug instance, use the same
+runner with `--source-snapshot "$SOURCE_ZIP"` in place of `--archive`.
+Supply the snapshot SHA-256, source revision, device ID, and scope as above.
+The controller's targeted binding must identify the live renderer target ID
+(`targetId`) and the launched snapshot digest (`snapshotSha256`). Both stages
+use that connection. Targeted navigation runs first and records any setup
+navigation back to Project Center. The automated stage then exercises repeated
+navigation. Evidence identifies this as a source-snapshot run.

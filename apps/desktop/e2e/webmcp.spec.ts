@@ -6,6 +6,7 @@ import { apiBase, DesktopSession, liveStatus, waitForFinishedTurn } from './fixt
 import { openAccountMenu } from './fixtures/menu'
 import { selectMarkdownMode } from './fixtures/markdown'
 import { createReadyProject, openProjectFile, openProjectMenu, projectOption } from './fixtures/projects'
+import { bindRemoteRenderer } from './fixtures/remote'
 import { createRuntime, seedLiveConfig } from './fixtures/runtime'
 import { importPdf, LONG_PDF_NAME, seedLongPdf } from './fixtures/workbench'
 import { startWorkbenchModel } from './fixtures/workbench-model'
@@ -31,16 +32,18 @@ function callPageTool(page: Page, name: string, input: Record<string, unknown> =
 }
 
 test('WebMCP opens the literature view', async ({}, testInfo) => {
+  const binding = process.env.SCHOLARSEED_AUTOMATED_CDP
+  const remote = binding ? await bindRemoteRenderer(binding) : undefined
   const runtime = createRuntime(testInfo)
   const desktop = new DesktopSession(runtime, testInfo, { webmcp: true, workbenchTimeoutMs: 180_000 })
   try {
-    const page = await desktop.launch()
+    const page = remote?.page ?? await desktop.launch()
     const skip = page.getByTestId('landing-skip')
     if (await skip.isVisible()) await skip.click()
     await expect(page.getByTestId('activity-literature')).toBeVisible()
     await page.getByTestId('activity-home').click()
     await expect(page.getByTestId('activity-home')).toHaveAttribute('aria-current', 'true')
-    const diagnostics = await desktop.app!.evaluate(({ app }) => ({
+    const diagnostics = remote ? remote.script : await desktop.app!.evaluate(({ app }) => ({
       features: app.commandLine.getSwitchValue('enable-features'),
       blink: app.commandLine.getSwitchValue('enable-blink-features'),
     }))
@@ -69,9 +72,15 @@ test('WebMCP opens the literature view', async ({}, testInfo) => {
       }
     }
     console.log(`Navigation comparison (milliseconds): ${JSON.stringify(timings)}`)
-    desktop.assertNoPageErrors()
+    if (remote) expect(remote.errors).toEqual([])
+    else desktop.assertNoPageErrors()
   } finally {
-    await desktop.attachArtifacts()
+    if (remote) {
+      try {
+        const out = process.env.SCHOLARSEED_EVALUATION_OUTPUT
+        if (out) writeFileSync(join(out, 'automated-instance.json'), JSON.stringify({ ...remote.script, errors: remote.errors }, null, 2))
+      } finally { await remote.disconnect() }
+    } else await desktop.attachArtifacts()
   }
 })
 

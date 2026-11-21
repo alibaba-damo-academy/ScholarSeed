@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { discover } from '../../../.agents/skills/webmcp/scripts/page.mjs'
 import { DesktopSession } from './fixtures/electron'
+import { bindRemoteRenderer } from './fixtures/remote'
 import { createRuntime } from './fixtures/runtime'
 
 test('targeted global library navigation', async ({}, info) => {
@@ -18,33 +19,54 @@ test('targeted global library navigation', async ({}, info) => {
   console.log('Evaluation evidence:', out)
   const save = (name: string, value: unknown) =>
     writeFileSync(join(out, name), JSON.stringify(value, null, 2))
+  const binding = process.env.SCHOLARSEED_TARGETED_CDP
+  delete process.env.SCHOLARSEED_TARGETED_CDP
+  delete process.env.SCHOLARSEED_AUTOMATED_CDP
+  const remote = binding ? await bindRemoteRenderer(binding) : undefined
   const runtime = createRuntime(info)
   const desktop = new DesktopSession(runtime, info, { preserveNavigation: true, webmcp: true, workbenchTimeoutMs: 180_000 })
   try {
-    const page = await desktop.launch()
-    const appRoot = await desktop.app!.evaluate(({ app }) => app.getAppPath())
-    expect(resolve(appRoot)).toBe(resolve(root, 'apps/desktop'))
-    const scriptUrl = await page.locator('script[type="module"][src]').first().evaluate(node => (node as HTMLScriptElement).src)
-    expect(new URL(scriptUrl).origin).toBe(new URL(page.url()).origin)
-    const served = await page.request.get(scriptUrl)
-    expect(served.ok()).toBeTruthy()
-    const relativeScript = new URL(scriptUrl).pathname.slice(1)
-    const digest = (data: Buffer) => createHash('sha256').update(data).digest('hex')
-    const scriptSha256 = digest(await served.body())
-    expect(scriptSha256).toBe(digest(readFileSync(join(appRoot, 'out/renderer', relativeScript))))
-    save('instance.json', { appRoot, relativeScript, scriptSha256, pid: desktop.app!.process().pid, url: page.url(), home: runtime.home, recipe })
+    const page = remote?.page ?? await desktop.launch()
+    if (remote) {
+      save('instance.json', { ...remote.script, url: page.url(), recipe })
+    } else {
+      const appRoot = await desktop.app!.evaluate(({ app }) => app.getAppPath())
+      expect(resolve(appRoot)).toBe(resolve(root, 'apps/desktop'))
+      const scriptUrl = await page.locator('script[type="module"][src]').first().evaluate(node => (node as HTMLScriptElement).src)
+      expect(new URL(scriptUrl).origin).toBe(new URL(page.url()).origin)
+      const served = await page.request.get(scriptUrl)
+      expect(served.ok()).toBeTruthy()
+      const relativeScript = new URL(scriptUrl).pathname.slice(1)
+      const digest = (data: Buffer) => createHash('sha256').update(data).digest('hex')
+      const scriptSha256 = digest(await served.body())
+      expect(scriptSha256).toBe(digest(readFileSync(join(appRoot, 'out/renderer', relativeScript))))
+      save('instance.json', { appRoot, relativeScript, scriptSha256, pid: desktop.app!.process().pid, url: page.url(), home: runtime.home, recipe })
+    }
     const skip = page.getByTestId('landing-skip')
     if (await skip.isVisible()) await skip.click()
     const home = page.getByTestId('activity-home')
-    // Assert the untouched launch destination before any navigation.
+    const setupNavigation: string[] = []
+    if (remote?.script.targetId && await home.getAttribute('aria-current') !== 'true') {
+      await home.click()
+      setupNavigation.push('home')
+    }
     await expect(home).toHaveAttribute('aria-current', 'true')
-    save('start.json', { selected: 'home', setupNavigation: [] })
+    save('start.json', { selected: 'home', setupNavigation })
     await page.screenshot({ path: join(out, 'before.png') })
+    const capability = await page.evaluate(() => ({
+      origin: location.origin, secure: isSecureContext, modelContext: Boolean(Reflect.get(document, 'modelContext')),
+    }))
+    const blinkFeatures = remote ? undefined : await desktop.app!.evaluate(({ app }) => app.commandLine.getSwitchValue('enable-blink-features'))
+    save('webmcp.json', { ...capability, blinkFeatures })
+    expect(capability, 'WebMCP requires a secure renderer and a WebMCP-enabled Electron launch').toMatchObject({
+      secure: true, modelContext: true,
+    })
     const discovery = await discover(page)
     try {
       save('inventory.json', discovery.inventory)
       const request = readFileSync(join(root, 'tests/acceptance/evaluation/global-library/request.txt'), 'utf8')
       const tools = discovery.inventory.filter((tool: { name: string }) => ['open_global_literature', 'open_settings_page', 'open_skill_center'].includes(tool.name))
+      expect(tools.filter(tool => tool.name === 'open_global_literature'), 'Global library tool registration').toHaveLength(1)
       const prompt = JSON.stringify({ instruction: 'Choose one navigation tool. Return only JSON with name and input. Do not use any other tools.', request, tools })
       writeFileSync(join(out, 'driver-input.json'), prompt)
       const driver = mkdtempSync(join(tmpdir(), 'library-driver-'))
@@ -66,19 +88,22 @@ test('targeted global library navigation', async ({}, info) => {
       await page.screenshot({ path: join(directory, 'after.png') })
       writeFileSync(join(directory, 'after.txt'), await page.locator('body').ariaSnapshot())
       const selected = await page.locator('[data-testid^="activity-"][aria-current="true"]').evaluateAll(nodes => nodes.length === 1 ? nodes[0].getAttribute('data-testid') : null)
-      const empty = page.locator('.vds-empty-state').filter({ hasText: '暂无文献' })
+      const empty = page.locator('.vds-empty-state').filter({ hasText: /暂无文献|No literature yet/i })
       writeFileSync(join(directory, 'terminal.json'), JSON.stringify({
         selected, empty: await empty.first().isVisible(),
-        importVisible: await empty.getByRole('button', { name: '导入文献', exact: true }).first().isVisible(),
+        importVisible: await empty.getByRole('button', { name: /^(导入文献|Import literature)$/i }).first().isVisible(),
       }))
     }
     try {
       await expect(page.getByTestId('activity-literature')).toHaveAttribute('aria-current', 'true')
-      await expect(page.getByText('暂无文献', { exact: true }).first()).toBeVisible()
+      await expect(page.locator(".vds-empty-state").filter({ hasText: /暂无文献|No literature yet/i }).first()).toBeVisible()
     } finally {
       await capture(out)
     }
-    desktop.assertNoPageErrors()
+    if (remote) {
+      save('page-errors.json', remote.errors)
+      expect(remote.errors).toEqual([])
+    } else desktop.assertNoPageErrors()
     if (process.env.SCHOLARSEED_EVALUATION_CONTROLS === '1') {
       const wrong = join(out, 'wrong-page')
       mkdirSync(wrong)
@@ -88,11 +113,12 @@ test('targeted global library navigation', async ({}, info) => {
     }
   } catch (error) {
     save('error.json', { message: String(error) })
-    if (desktop.page && !desktop.page.isClosed()) {
-      await desktop.page.screenshot({ path: join(out, 'failure.png'), timeout: 5000 }).catch(() => {})
-      await desktop.page.locator('body').ariaSnapshot({ timeout: 5000 })
+    const failedPage = remote?.page ?? desktop.page
+    if (failedPage && !failedPage.isClosed()) {
+      await failedPage.screenshot({ path: join(out, 'failure.png'), timeout: 5000 }).catch(() => {})
+      await failedPage.locator('body').ariaSnapshot({ timeout: 5000 })
         .then(snapshot => writeFileSync(join(out, 'failure.txt'), snapshot)).catch(() => {})
     }
     throw error
-  } finally { await desktop.attachArtifacts() }
+  } finally { if (remote) await remote.disconnect(); else await desktop.attachArtifacts() }
 })

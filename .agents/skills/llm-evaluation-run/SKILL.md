@@ -13,4 +13,4 @@ Use [desktop-control](../desktop-control/SKILL.md) to exercise the real interfac
 
 For a targeted global library run, load the [scenario entry](../../../tests/acceptance/evaluation/global-library/baseline.md). Verify candidate provenance and prepare a fresh isolated runtime. Use [webmcp](../webmcp/SKILL.md) for live discovery and invocation. Give the Driver only the request and authorized schemas. Preserve actual input, choice, receipt and visible terminal evidence. Have an independent Judge inspect screenshots, criteria and provenance. Keep each run under ignored tmp/evaluation/global-library with its own ID.
 
-For the global library QA handoff, run the baseline's single replay command against a QA-local candidate archive. Preserve the complete run directory, including failed attempts and control evidence.
+For the global library QA handoff, run the baseline's single replay command from the existing development workspace against the specified candidate archive. Preserve the complete run directory, including failed attempts and control evidence.

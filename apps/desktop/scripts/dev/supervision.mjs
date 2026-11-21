@@ -11,7 +11,7 @@ import { compileCandidate, publishCandidate, candidateNative, DevelopmentPublica
 import nativePolicy from '../../native/toolchain.json' with { type: 'json' }
 import { DevelopmentSupervisor } from '../../src/main/supervision.ts'
 import { BackendMaintenanceRejected } from '../../src/main/backend-control.ts'
-import { DEVELOPMENT_CONTROL_ARGUMENT, DEVELOPMENT_CONTROL_TIMEOUT_MS } from '../../src/main/development.ts'
+import { DEVELOPMENT_CONTROL_TIMEOUT_MS } from '../../src/main/development.ts'
 import debugging from '../../../../scripts/dev/desktop.cjs'
 import source from '../../../../scripts/shared/source.cjs'
 import execution from '../../../../scripts/shared/execution.cjs'
@@ -357,8 +357,7 @@ function launchElectron(root, settings, rendererUrl, environment, familyHost) {
       bootstrap, control, native: familyHost.native })
     let child
     try {
-      child = spawn(electron, [root, `--remote-debugging-port=${settings.port}`,
-        `--remote-debugging-address=${LOOPBACK}`, `--user-data-dir=${settings.profile}`, DEVELOPMENT_CONTROL_ARGUMENT], {
+      child = spawn(electron, worker.electronArguments(root, settings), {
         cwd: root, env, stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true,
         detached: process.platform !== 'win32'
       })
