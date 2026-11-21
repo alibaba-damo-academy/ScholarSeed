@@ -53,6 +53,7 @@ test('real worker cannot launch before grant and preserves exact child arguments
   const result = JSON.parse(await fs.readFile(evidence, 'utf8'))
   assert.equal(result.bytes, BOOTSTRAP.toString())
   assert.deepEqual(result.argv.slice(0, 2), ['--remote-debugging-port=9222', '--remote-debugging-address=127.0.0.1'])
+  assert.ok(result.argv.includes('--enable-blink-features=WebMCP'))
   assert.equal(result.argv.at(-1), '--development-control')
 })
 

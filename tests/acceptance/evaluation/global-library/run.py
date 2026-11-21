@@ -1,4 +1,4 @@
-"""Replay the frozen global library scenario against a prepared QA checkout."""
+"""Replay the frozen global library scenario against the selected candidate from the current workspace."""
 
 import argparse
 import hashlib
@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -29,7 +30,7 @@ def digest(stream):
     return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def verify_candidate(archive, expected):
+def verify_candidate(archive, expected, remote=False):
     with archive.open("rb") as stream:
         if digest(stream) != expected:
             raise ValueError("Candidate archive hash mismatch")
@@ -42,12 +43,18 @@ def verify_candidate(archive, expected):
             name = Path(member.name)
             if name.parts[0] != "out" or ".." in name.parts or member.name in manifest:
                 raise ValueError(f"Unexpected archive member: {name}")
-            with bundle.extractfile(member) as source, (DESKTOP / name).open("rb") as target:
+            with bundle.extractfile(member) as source:
                 checksum = digest(source)
-                if digest(target) != checksum:
-                    raise ValueError(f"Candidate file differs: {name}")
+                if not remote:
+                    with (DESKTOP / name).open("rb") as target:
+                        if digest(target) != checksum:
+                            raise ValueError(f"Candidate file differs: {name}")
                 manifest[member.name] = checksum
-    files = {str(path.relative_to(DESKTOP)) for path in installed.rglob("*") if path.is_file()}
+    if remote and manifest:
+        return manifest
+    files = {
+        path.relative_to(DESKTOP).as_posix() for path in installed.rglob("*") if path.is_file()
+    }
     if not files or files != set(manifest):
         raise ValueError("Candidate inventory differs")
     return manifest
@@ -75,42 +82,104 @@ def classify(directory):
 
 
 def execute(args, out):
-    manifest = verify_candidate(args.archive, args.sha256)
+    bindings = {key: os.environ.get(f"SCHOLARSEED_{key}_CDP") for key in ("AUTOMATED", "TARGETED")}
+    source_mode = bool(args.source_snapshot)
+    if source_mode:
+        if not args.remote or not bindings["TARGETED"]:
+            raise ValueError("Source replay requires the active source renderer binding")
+        bindings["AUTOMATED"] = bindings["TARGETED"]
+        binding = json.loads(bindings["TARGETED"])
+        if binding.get("snapshotSha256") != args.sha256 or not binding.get("targetId"):
+            raise ValueError("Missing matching launch receipt or renderer identity")
+    if args.remote and not all(bindings.values()):
+        raise ValueError("Remote replay requires two lease-bound fresh candidate renderers")
+    if args.device and args.remote:
+        for payload in bindings.values():
+            if json.loads(payload).get("device") != args.device:
+                raise ValueError("Connection provider device differs from the requested device")
+    if source_mode:
+        with args.source_snapshot.open("rb") as stream:
+            if digest(stream) != args.sha256:
+                raise ValueError("Source snapshot digest mismatch")
+        with zipfile.ZipFile(args.source_snapshot) as snapshot:
+            files = [
+                p
+                for p in snapshot.namelist()
+                if p.startswith("checkout/apps/desktop/src/") and not p.endswith("/")
+            ]
+            if not files:
+                raise ValueError("Source snapshot has no Desktop sources")
+            for name in files:
+                if snapshot.read(name) != (ROOT / name.removeprefix("checkout/")).read_bytes():
+                    raise ValueError(f"Workspace differs from source snapshot: {name}")
+        manifest = {}
+    else:
+        manifest = verify_candidate(args.archive, args.sha256, args.remote)
     save(
         out,
         "identity.json",
         {
+            "device": args.device or ("remote" if args.remote else "local"),
+            "scope": args.scope,
             "baselineSha256": hashlib.sha256(BASELINE.read_bytes()).hexdigest(),
             "assetCommit": subprocess.check_output(
                 ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
             ).strip(),
             "sourceCommit": args.source,
             "archiveSha256": args.sha256,
-            "files": len(manifest),
+            "candidateKind": "source-snapshot" if source_mode else "archive",
+            "files": len(files) if source_mode else len(manifest),
         },
     )
     command = ["node", "node_modules/@playwright/test/cli.js", "test"]
     env = dict(
         os.environ,
         SCHOLARSEED_EVALUATION_OUTPUT=str(out),
+        SCHOLARSEED_DEVTOOLS="0",
         SCHOLARSEED_EVALUATION_CONTROLS="1" if args.controls else "0",
     )
-    # Each command launches its own fresh Electron home.
-    for label, options in (
+    for key in bindings:
+        env.pop(f"SCHOLARSEED_{key}_CDP", None)
+    if source_mode:
+        env["SCHOLARSEED_SOURCE_TARGET"] = binding["targetId"]
+    elif args.remote:
+        save(
+            out,
+            "renderer-manifest.json",
+            {
+                name: checksum
+                for name, checksum in manifest.items()
+                if name.startswith("out/renderer/") and name.endswith(".js")
+            },
+        )
+        env["SCHOLARSEED_RENDERER_MANIFEST"] = str(out / "renderer-manifest.json")
+    # Each stage owns a separate fresh renderer.
+    stages = (
         ("automated", ["--project", "webmcp", "--grep", "WebMCP opens the literature view$"]),
         ("targeted", ["--config", "e2e/evaluation.config.ts"]),
-    ):
+    )
+    for label, options in (reversed(stages) if source_mode else stages):
         with (out / f"{label}.log").open("w") as log:
             subprocess.run(
-                command + options,
+                command + options + ["--output", str(out / (label + "-artifacts"))],
                 cwd=DESKTOP,
-                env=env,
+                env={
+                    **env,
+                    **(
+                        {f"SCHOLARSEED_{label.upper()}_CDP": bindings[label.upper()]}
+                        if args.remote
+                        else {}
+                    ),
+                },
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 check=True,
             )
     instance = read(out, "instance.json")
-    if instance.get("scriptSha256") != manifest["out/renderer/" + instance["relativeScript"]]:
+    if (
+        not source_mode
+        and instance.get("scriptSha256") != manifest["out/renderer/" + instance["relativeScript"]]
+    ):
         raise ValueError("Active renderer differs from the verified candidate")
     results = {"candidate": classify(out)}
     if args.controls:
@@ -164,6 +233,11 @@ def execute(args, out):
                 "-",
             ],
             cwd=cwd,
+            env={
+                k: v
+                for k, v in os.environ.items()
+                if k not in ("SCHOLARSEED_AUTOMATED_CDP", "SCHOLARSEED_TARGETED_CDP")
+            },
             input=prompt,
             text=True,
             stdout=log,
@@ -182,11 +256,25 @@ def execute(args, out):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--archive", required=True, type=Path)
+    candidate = parser.add_mutually_exclusive_group(required=True)
+    candidate.add_argument("--archive", type=Path)
+    candidate.add_argument("--source-snapshot", type=Path)
     parser.add_argument("--sha256", required=True)
     parser.add_argument("--source", required=True)
+    parser.add_argument("--remote", action="store_true")
     parser.add_argument("--controls", action="store_true")
+    parser.add_argument(
+        "--device", help="local or the device ID attested by the connection provider"
+    )
+    parser.add_argument("--scope", choices=("functional", "tool-acceptance"))
     args = parser.parse_args()
+    if args.device == "local" and args.remote:
+        parser.error("--device local conflicts with --remote")
+    if args.controls and args.scope == "functional":
+        parser.error("--controls conflicts with --scope functional")
+    args.remote = args.remote or args.device not in (None, "local")
+    args.scope = args.scope or ("tool-acceptance" if args.controls else "functional")
+    args.controls = args.scope == "tool-acceptance"
     parent = ROOT / "tmp/evaluation/global-library"
     parent.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix="qa-", dir=parent))
