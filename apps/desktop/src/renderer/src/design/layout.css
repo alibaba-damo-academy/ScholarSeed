@@ -284,6 +284,8 @@
   --vds-library-header-background: var(--vds-bg-gray-hover);
   --vds-library-tab-shadow: inset 0 -4px 0 var(--vds-brand-text-primary);
   --vds-task-overview-width: 240px;
+  /* Preserve 360px for conversation content beside the 240px panel and 32px gutter. */
+  --vds-task-overview-dock-min-width: 632px;
   --vds-conversation-find-width: 360px;
   --vds-task-overview-row-height: 30px;
   --vds-task-overview-directory-height: 28px;

@@ -234,6 +234,72 @@ test('fullscreen overview reserves room for its bubble, hides idle scrollbars an
   }
 })
 
+test('overview overlays narrow conversation bodies and restores docking without remounting', async () => {
+  const server = await servers.create({
+    configFile: false,
+    root: ROOT,
+    plugins: [plugin, react()],
+    cacheKey: 'actions',
+    optimizeDeps: { include: ['react', 'react-dom/client', 'lucide-react'] },
+    server: { host: '127.0.0.1', port: 0 },
+  })
+  await server.listen()
+  const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL })
+  try {
+    const page = await browser.newPage({ viewport: { width: 1040, height: 660 } })
+    await page.addInitScript(() => {
+      ;(window as unknown as { docked: boolean }).docked = true
+    })
+    await page.goto(`${server.resolvedUrls!.local[0]}__actions`)
+    const conversation = page.getByTestId('task-overview-conversation')
+    const workspace = page.getByTestId('workspace-conversation')
+    const dock = page.getByTestId('task-overview-dock')
+    const toggle = page.getByTestId('task-overview-toggle')
+    await toggle.click()
+    const overview = page.getByTestId('task-overview')
+    await expect(overview).toBeVisible()
+    const panel = await overview.elementHandle()
+    for (const width of [632, 631, 409, 600, 800]) {
+      await workspace.evaluate((element, value) => (element.style.width = `${value}px`), width)
+      const overlay = width < 632
+      await expect(dock).toHaveAttribute('data-layout', overlay ? 'overlay' : 'docked')
+      await expect
+        .poll(async () => (await conversation.boundingBox())!.width)
+        .toBe(overlay ? width : width - 272)
+      const content = (await conversation.boundingBox())!
+      const bounds = (await overview.boundingBox())!
+      assert.ok(bounds.x >= content.x)
+      assert.equal(bounds.x < content.x + content.width, overlay)
+      if (overlay) {
+        assert.ok(
+          await dock.evaluate((element) => {
+            const rect = element.getBoundingClientRect()
+            return !element.contains(document.elementFromPoint(rect.right - 8, rect.bottom - 8))
+          })
+        )
+        assert.ok(
+          await overview.evaluate((element) => {
+            const rect = element.getBoundingClientRect()
+            return element.contains(document.elementFromPoint(rect.x + 24, rect.y + 24))
+          })
+        )
+      }
+      assert.ok(await overview.evaluate((element, previous) => element === previous, panel))
+    }
+    await workspace.evaluate((element) => (element.style.width = '409px'))
+    await expect(dock).toHaveAttribute('data-layout', 'overlay')
+    await toggle.click()
+    await expect(overview).toHaveCount(0)
+    await expect.poll(async () => (await conversation.boundingBox())!.width).toBe(409)
+    await toggle.click()
+    await expect(overview).toBeVisible()
+    await expect.poll(async () => (await conversation.boundingBox())!.width).toBe(409)
+  } finally {
+    await browser.close()
+    await server.close()
+  }
+})
+
 test('scheduled overview opens after resolution, respects manual collapse and leaves ordinary sessions closed', async () => {
   const server = await servers.create({
     configFile: false,

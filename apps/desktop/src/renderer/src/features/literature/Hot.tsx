@@ -292,7 +292,7 @@ function HotCard({
             {paper.abstract}
           </EllipsisText>
         </p>
-        <div className={`relative flex min-w-0 items-center gap-[var(--vds-space-2)] ${META}`}>
+        <div className="relative flex min-w-0 items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
           {paper.venue_name && (
             <>
               <span className="shrink-0">{paper.venue_name}</span>
