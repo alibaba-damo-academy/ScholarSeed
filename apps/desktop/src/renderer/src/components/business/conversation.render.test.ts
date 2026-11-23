@@ -9,6 +9,26 @@ import { SKILLS_PATH } from '../../../../skills.ts'
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const FIXTURE = '/components/business/conversation.render.fixture.html'
 
+test('Escape after finding history preserves the reading position until following is resumed', async (context) => {
+  const fixture = await renderFixture(ROOT)
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL(FIXTURE, fixture.url).href)
+  await page.getByRole('button', { name: '短文献确认', exact: true }).click()
+  const stream = page.locator('.conversation-stream')
+  await page.getByRole('button', { name: 'Find conversation', exact: true }).click()
+  const input = page.getByTestId('conversation-find').getByRole('textbox')
+  await input.fill('历史消息 1')
+  await expect(page.getByTestId('scroll-to-bottom')).toBeVisible()
+  const top = await stream.evaluate((element) => element.scrollTop)
+  await input.press('Escape')
+  await expect(page.getByTestId('conversation-find')).toHaveCount(0)
+  await page.waitForTimeout(200)
+  expect(await stream.evaluate((element) => element.scrollTop)).toBe(top)
+  await page.getByTestId('scroll-to-bottom').click()
+  await expect(page.getByTestId('scroll-to-bottom')).toHaveCount(0)
+})
+
 for (const mode of ['answer', 'answerDark', 'answerOnly', 'artifactsOnly', 'running']) {
   test(`turn source summaries follow all artifacts once per completed turn: ${mode}`, async (context) => {
     const fixture = await renderFixture(ROOT)
