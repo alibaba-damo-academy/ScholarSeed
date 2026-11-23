@@ -344,6 +344,59 @@ test('native workbench right navigation, component modes and reference clipboard
   expect(errors).toEqual([])
 })
 
+test('native attachment categories expose independent before and after scenes', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(120_000)
+  const errors = []
+  product.on('pageerror', error => errors.push(error.message))
+  await product.getByTestId('component-open-conversation-images').click()
+  const input = product.getByRole('group', { name: '用户输入', exact: true })
+  await expect(input.getByRole('button')).toHaveText(['01文字消息', '02图片', '03文件', '04引用与上下文'])
+  for (const [label, id] of [['图片', 'images'], ['文件', 'files'], ['引用与上下文', 'context']]) {
+    await input.getByRole('button', { name: label, exact: true }).click()
+    const example = product.locator(`#conversation-${id}`)
+    const scenes = example.getByRole('group', { name: '使用场景', exact: true })
+    await expect(example.getByRole('tab')).toHaveCount(0)
+    await expect(example.locator('[data-attachment-scene] h3')).toHaveCount(0)
+    await expect(example.locator('[data-attachment-scene]')).not.toContainText('模拟打开')
+    await expect(example.locator('[data-attachment-scene]')).not.toContainText('重置')
+    await expect(scenes.getByRole('button', { name: '发送前', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(example.locator('[data-attachment-scene=before]')).toBeVisible()
+    await expect(example.getByRole('heading', { name: '发送后', exact: true })).toHaveCount(0)
+    await product.screenshot({ path: testInfo.outputPath(`${id}-before-light.png`) })
+    await scenes.getByRole('button', { name: '发送后', exact: true }).click()
+    await expect(scenes.getByRole('button', { name: '发送后', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(example.getByRole('heading', { name: '发送前', exact: true })).toHaveCount(0)
+    await expect(example.locator('[data-attachment-scene=after]')).toBeVisible()
+    await expect(example).toContainText('发送后')
+    await product.screenshot({ path: testInfo.outputPath(`${id}-after-light.png`) })
+    await scenes.getByRole('button', { name: '发送前', exact: true }).focus()
+    await product.keyboard.press('Enter')
+    await expect(scenes.getByRole('button', { name: '发送前', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    if (id === 'context') {
+      const selection = example.getByTestId('reference-attachment-example-selection')
+      await selection.getByRole('button', { name: /移除/ }).focus()
+      await product.keyboard.press('Enter')
+      await expect(selection).toHaveCount(0)
+      await scenes.getByRole('button', { name: '重置交互演示', exact: true }).click()
+      await expect(selection).toBeVisible()
+    }
+  }
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  await expect(product.locator('html')).toHaveAttribute('data-theme', 'dark')
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  for (const [label, id] of [['图片', 'images'], ['文件', 'files'], ['引用与上下文', 'context']]) {
+    await input.getByRole('button', { name: label, exact: true }).click()
+    const example = product.locator(`#conversation-${id}`)
+    await expect(example.getByRole('group', { name: '使用场景', exact: true })).toBeVisible()
+    await example.locator('[data-attachment-scene]').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`${id}-dark-minimum.png`) })
+  }
+  expect(errors).toEqual([])
+})
+
 test('native message revision edits inline and opens an independent branch', {
   annotation: { type: INITIAL_TARGET_ANNOTATION, description: JSON.stringify({ pageId: 'page-conversation', sceneId: 'conversation-editing' }) },
 }, async ({}, testInfo) => {
