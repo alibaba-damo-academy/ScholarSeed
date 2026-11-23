@@ -286,6 +286,7 @@ import {
   IconButton,
   Pagination,
   ScrollArea,
+  ScrollAreaScrollbar,
   Skeleton,
   Spinner,
   Textarea,
@@ -582,9 +583,11 @@ export function Stream({
   findRequest = 0,
   onFindClose,
   scrollControlTarget = null,
+  scrollbarTarget = null,
 }: {
   home?: boolean
   scrollControlTarget?: HTMLDivElement | null
+  scrollbarTarget?: HTMLDivElement | null
   onOpenDelivery?: (member: DeliveryCardMember) => void
   findBoundaryRef?: React.RefObject<HTMLElement | null>
   findHeaderTarget?: HTMLDivElement | null
@@ -615,6 +618,7 @@ export function Stream({
   const pendingHil = pendingHilItems(conv)
   const pendingTurnIds = new Set(pendingHil.map((item) => item.turnId))
   const streamRef = useRef<HTMLDivElement>(null)
+  const streamId = React.useId()
   const navigationRef = useRef<HTMLElement>(null)
   const navigationFocusRef = useRef<string | null>(null)
   const [currentNavigationKey, setCurrentNavigationKey] = useState<string>()
@@ -1401,6 +1405,8 @@ export function Stream({
       )}
       <div
         ref={streamRef}
+        id={streamId}
+        aria-label={t('stream.history')}
         onWheel={(event) => {
           focusedSessionRef.current = null
           followScroll.pause()
@@ -1421,6 +1427,7 @@ export function Stream({
           '[&::highlight(conversation-find-match)]:text-[var(--vds-text-highlight)] [&::highlight(conversation-find-active)]:text-[var(--vds-text-highlight)] [&::highlight(conversation-find-active)]:underline',
           'conversation-stream [--vds-card-radius:var(--vds-radius-6)] [container-name:conversation-stream] [container-type:inline-size] [scrollbar-gutter:stable_both-edges] [overflow-anchor:none] [&::-webkit-scrollbar]:w-[var(--vds-conversation-scrollbar-width)] [&_.vds-card:not([data-artifact-receipt])]:!shadow-none',
           home ? 'pt-0' : 'pt-[var(--vds-space-4)]',
+          scrollbarTarget && '![scrollbar-width:none] [&::-webkit-scrollbar]:!hidden',
           scrollOverlap &&
             '[mask-image:linear-gradient(to_bottom,black_calc(100%_-_2*var(--vds-space-8)),transparent)]',
           scrollbarVisible
@@ -1779,6 +1786,21 @@ export function Stream({
         {scrollControlPlacement && scrollControlTarget
           ? createPortal(scrollControl, scrollControlTarget)
           : scrollControl}
+        {scrollbarTarget &&
+          streamRef.current &&
+          createPortal(
+            <ScrollAreaScrollbar
+              viewport={streamRef.current}
+              orientation="vertical"
+              container={scrollbarTarget}
+              className={cx(
+                'pointer-events-auto',
+                !scrollbarVisible &&
+                  'opacity-0 focus:opacity-[var(--vds-opacity-full)] hover:opacity-[var(--vds-opacity-full)]'
+              )}
+            />,
+            scrollbarTarget
+          )}
       </div>
     </div>
   )

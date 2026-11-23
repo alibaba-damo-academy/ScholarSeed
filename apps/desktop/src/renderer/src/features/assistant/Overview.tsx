@@ -50,7 +50,13 @@ export function TaskOverviewLayout({
   )
 }
 
-export function TaskOverviewBody({ children }: { children: React.ReactNode }): React.JSX.Element {
+export function TaskOverviewBody({
+  children,
+  scrollbarRef,
+}: {
+  children: React.ReactNode
+  scrollbarRef?: React.Ref<HTMLDivElement>
+}): React.JSX.Element {
   const host = React.useContext(OverviewLayoutContext)
   const reserved = host?.reserveSpace ?? false
   const body = React.useRef<HTMLDivElement>(null)
@@ -70,7 +76,10 @@ export function TaskOverviewBody({ children }: { children: React.ReactNode }): R
     return () => observer.disconnect()
   }, [reserved])
   return (
-    <div ref={body} className={reserved ? 'relative flex min-h-0 min-w-0 flex-1' : 'contents'}>
+    <div
+      ref={body}
+      className={`relative flex min-h-0 min-w-0 flex-1${reserved ? '' : ' flex-col'}`}
+    >
       <div
         className={reserved ? 'flex min-h-0 min-w-0 flex-1 flex-col' : 'contents'}
         data-testid="task-overview-conversation"
@@ -86,6 +95,7 @@ export function TaskOverviewBody({ children }: { children: React.ReactNode }): R
           data-layout={overlay ? 'overlay' : 'docked'}
         />
       )}
+      <div ref={scrollbarRef} className="pointer-events-none absolute inset-0" />
     </div>
   )
 }

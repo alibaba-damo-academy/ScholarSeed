@@ -1989,6 +1989,7 @@ declare module 'i18next' {
             "predictionsDescription": "每轮回复后生成灰色建议，按 Tab 或右方向键接受为草稿，不自动发送。会产生额外模型用量。"
         },
         "stream": {
+            "history": "会话内容",
             "navigation": {
                 "label": "对话轮次导航",
                 "turn": "跳转到第 {{number}} 轮",
@@ -5215,7 +5216,7 @@ declare module 'i18next' {
                 "copied": "原文链接已复制",
                 "hide": "不感兴趣，减少展示",
                 "restore": "恢复隐藏的论文",
-                "subtitle": "探索感兴趣的研究方向，发现值得阅读的论文，数据更新于 {{date}}。",
+                "subtitle": "探索感兴趣的研究方向，发现值得阅读的论文。",
                 "edition": "更新于 {{date}}",
                 "configureHint": "去配置",
                 "new": "新",

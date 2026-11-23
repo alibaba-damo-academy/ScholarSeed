@@ -318,6 +318,7 @@ export function AiPanel({
   }, [compact, inlineComposer])
   // 输入框所在的会话内容列（由 Composer 透传）：历史浮层据此对齐，做到与输入框同宽同左。
   const [scrollControlTarget, setScrollControlTarget] = useState<HTMLDivElement | null>(null)
+  const [scrollbarTarget, setScrollbarTarget] = useState<HTMLDivElement | null>(null)
   const composerInputBoxRef = useRef<HTMLDivElement | null>(null)
   const [sessionFlyoutBounds, setSessionFlyoutBounds] = useState<{
     left: number
@@ -1417,7 +1418,7 @@ export function AiPanel({
           </div>
         </div>
 
-        <TaskOverviewBody>
+        <TaskOverviewBody scrollbarRef={setScrollbarTarget}>
           <div className={compact || inlineComposer || thread.readOnly ? 'hidden' : 'contents'}>
             <Translation />
           </div>
@@ -1474,6 +1475,7 @@ export function AiPanel({
               </div>
             ) : (
               <Stream
+                scrollbarTarget={scrollbarTarget}
                 findBoundaryRef={panelRef}
                 findHeaderTarget={findHeaderTarget}
                 findOpen={findOpen}

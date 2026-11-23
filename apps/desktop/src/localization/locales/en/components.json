@@ -844,6 +844,7 @@
     "predictionsDescription": "Generate a gray suggestion after each reply. Tab or Right Arrow accepts it as a draft without sending. Uses additional model tokens."
   },
   "stream": {
+    "history": "Conversation history",
     "navigation": {
       "label": "Conversation turns",
       "turn": "Go to turn {{number}}",
