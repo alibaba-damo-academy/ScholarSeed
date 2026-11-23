@@ -249,7 +249,7 @@ declare module 'i18next' {
             "shortcut": "对话内搜索（{{shortcut}}）",
             "placeholder": "搜索当前对话",
             "count": "{{current}} / {{total}}",
-            "empty": "无匹配",
+            "empty": "无结果",
             "previous": "上一个（Shift+Enter）",
             "next": "下一个（Enter）",
             "close": "关闭搜索（Esc）"
@@ -8608,6 +8608,8 @@ declare module 'i18next' {
             "systemAppearance": "系统（{{appearance}}）"
         },
         "navigation": {
+            "collapse": "缩小导航",
+            "expand": "展开导航",
             "activity": {
                 "home": "项目中心",
                 "discovery": "论文发现",

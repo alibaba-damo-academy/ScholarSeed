@@ -914,10 +914,12 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-layout-pdf-translation-select-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-button-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-layout-rail-collapsed-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-labeled-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-labeled-button-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-labeled-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-layout-rail-toggle-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-reading-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-search-row-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
