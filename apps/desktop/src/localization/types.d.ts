@@ -4050,6 +4050,18 @@ declare module 'i18next' {
         },
         "conversation": {
             "clarificationPending": "待填写",
+            "sceneDescriptions": {
+                "short": "展示简短的用户消息及对话回复。",
+                "long": "展示长文本消息的换行与阅读布局。",
+                "history": "展示包含多轮历史消息的对话。",
+                "pending": "展示待填写的澄清问题，可选择或填写答案后提交。",
+                "answered": "展示已回答的澄清问题及保留的答案。",
+                "skipped": "展示用户跳过澄清后的状态。",
+                "submitting": "展示澄清答案提交中的状态。",
+                "failed": "展示澄清答案提交失败后的提示与重试入口。",
+                "unknown": "展示澄清结果尚未确认的状态。",
+                "stale": "展示已过期的澄清问题。"
+            },
             "messages": "文字消息",
             "tools": "工具执行",
             "plan": "执行计划",

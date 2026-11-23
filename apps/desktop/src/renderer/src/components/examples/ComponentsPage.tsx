@@ -2379,6 +2379,77 @@ function NextStepsMaterialExample({
   )
 }
 
+function ConversationMaterialScenes({
+  material,
+  reference,
+}: {
+  material: 'messages' | 'clarification'
+  reference?: SceneReference
+}): ReactNode {
+  const { t } = useTranslation('examples')
+  const [scene, setScene] = useState<
+    (typeof conversationStates)['messages' | 'clarification'][number]
+  >(conversationStates[material][0])
+  const [revision, setRevision] = useState(0)
+  const descriptions = {
+    short: 'conversation.sceneDescriptions.short',
+    long: 'conversation.sceneDescriptions.long',
+    history: 'conversation.sceneDescriptions.history',
+    pending: 'conversation.sceneDescriptions.pending',
+    answered: 'conversation.sceneDescriptions.answered',
+    skipped: 'conversation.sceneDescriptions.skipped',
+    submitting: 'conversation.sceneDescriptions.submitting',
+    failed: 'conversation.sceneDescriptions.failed',
+    unknown: 'conversation.sceneDescriptions.unknown',
+    stale: 'conversation.sceneDescriptions.stale',
+  } as const
+  const label = (value: ConversationSampleState): string =>
+    t(
+      material === 'clarification' && value === 'pending'
+        ? 'conversation.clarificationPending'
+        : conversationStateLabels[value]
+    )
+  return (
+    <Scene
+      controls={
+        <div
+          role="group"
+          aria-label={t('conversation.states')}
+          className="flex flex-wrap gap-[var(--vds-space-2)]"
+        >
+          {conversationStates[material].map((value) => (
+            <Button
+              key={value}
+              size="sm"
+              variant={scene === value ? 'primary' : 'outline'}
+              aria-pressed={scene === value}
+              onClick={() => setScene(value)}
+            >
+              {label(value)}
+            </Button>
+          ))}
+        </div>
+      }
+      description={t(descriptions[scene])}
+      label={label(scene)}
+      code={instanceCode('ConversationMaterialExample', './ComponentsPage', {
+        material,
+        compact: true,
+        initialState: scene,
+      })}
+      reference={reference}
+      onReset={() => setRevision((value) => value + 1)}
+    >
+      <ConversationMaterialExample
+        key={`${scene}-${revision}`}
+        material={material}
+        compact
+        initialState={scene}
+      />
+    </Scene>
+  )
+}
+
 export function ConversationMaterialExample({
   material,
   compact = false,
@@ -3099,6 +3170,9 @@ export function ComponentsPage({
     Boolean(researchKind) ||
     activeExample.startsWith('markdown-') ||
     [
+      'conversation-messages',
+      'conversation-clarify',
+      'conversation-clarification',
       'conversation-tools',
       'conversation-plan',
       'conversation-exceptions',
@@ -3478,7 +3552,11 @@ export function ComponentsPage({
                     <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
                       {t(selectedConversationEntry?.labelKey ?? conversationLabels[material])}
                     </h2>
-                    <ConversationMaterialExample material={material} />
+                    {material === 'messages' || material === 'clarification' ? (
+                      <ConversationMaterialScenes material={material} reference={sceneReference} />
+                    ) : (
+                      <ConversationMaterialExample material={material} />
+                    )}
                   </section>
                 ) : null
               })}
