@@ -766,10 +766,10 @@ class SessionService:
         if record is None or not record.project_path:
             return None
         project = Path(record.project_path).expanduser().resolve()
-        self.require_memory_project(project, owner)
+        self.require_project_access(project, owner)
         return project
 
-    def require_memory_project(self, project: Path, owner: str) -> None:
+    def require_project_access(self, project: Path, owner: str) -> None:
         self._require_registered_project(project)
         if not self._workspaces.allows(
             principal_id=owner, active_workspace=self._cwd, requested_workspace=project
@@ -1029,6 +1029,10 @@ class SessionService:
                 and not (native_fork and record.project_path == record.runtime_workdir)
             ):
                 return {"ok": False, "error": SESSION_RUNNING_ERROR}, HTTP_CONFLICT
+            try:
+                record = await self._attach_default_project(record, principal)
+            except (ValueError, SessionStateConflictError) as error:
+                return {"ok": False, "error": str(error)}, HTTP_CONFLICT
             origin = SessionForkOrigin(
                 source_id,
                 binding.opaque_session_ref,
@@ -1522,12 +1526,13 @@ class SessionService:
             return {"ok": False, "error": SESSION_ARCHIVED_ERROR}, HTTP_CONFLICT
         with resume_stage(session_id, ResumeStage.PROJECT):
             try:
+                record = await self._attach_default_project(record, principal)
                 await self._activities.finish_thread(
                     ActivityDomain.RUNTIME,
                     self._require_registered_project,
                     Path(record.project_path) if record.project_path else None,
                 )
-            except ValueError as error:
+            except (ValueError, SessionStateConflictError) as error:
                 return {"ok": False, "error": str(error)}, HTTP_CONFLICT
         existing = self._sessions.get(session_id)
         if existing is not None:
@@ -1799,6 +1804,20 @@ class SessionService:
     def _require_registered_project(self, project: Path | None) -> None:
         if project is not None and not self._workspaces.is_project(project):
             raise ValueError(SESSION_PROJECT_NOT_REGISTERED_ERROR)
+
+    async def _attach_default_project(
+        self, record: SessionCatalogRecord, principal: SessionPrincipal
+    ) -> SessionCatalogRecord:
+        if record.project_path is not None or self._default_project is None:
+            return record
+        project = await self._default_project(principal.user_id)
+        return await self._activities.finish_thread(
+            ActivityDomain.RUNTIME,
+            self._relocate_record,
+            record.session_id,
+            principal,
+            project_path=str(project),
+        )
 
     def _new_paths(
         self,
@@ -3120,9 +3139,8 @@ class SessionService:
                 assigned = self._relocate_record(
                     session_id,
                     principal,
-                    runtime_workdir=str(target_workdir),
+                    workspace=(str(target_workdir), str(target_output)),
                     project_path=str(target),
-                    output_root=str(target_output),
                 )
             except SessionStateConflictError as error:
                 return {"ok": False, "error": str(error)}, HTTP_CONFLICT
@@ -3188,9 +3206,8 @@ class SessionService:
                         assigned = self._relocate_record(
                             session_id,
                             principal,
-                            runtime_workdir=str(target_workdir),
+                            workspace=(str(target_workdir), str(target_output)),
                             project_path=str(target),
-                            output_root=str(target_output),
                         )
                     except Exception:
                         await self._runtime.rebind(
@@ -4425,9 +4442,8 @@ class SessionService:
         session_id: str,
         principal: SessionPrincipal,
         *,
-        runtime_workdir: str,
         project_path: str,
-        output_root: str,
+        workspace: tuple[str, str] | None = None,
     ) -> SessionCatalogRecord:
         # The catalog still identifies the old scope here, including when the
         # live vendor thread has already rebound. Drain its durable outbox first.
@@ -4437,6 +4453,15 @@ class SessionService:
             record = self._access.get(session_id)
             if record is None:
                 raise SessionAccessError("session not found")
+            if workspace is None:
+                # Lazy membership backfill. The write transaction also serializes
+                # an explicit project assignment made after default resolution.
+                if record.archived:
+                    raise SessionStateConflictError(SESSION_ARCHIVED_ERROR)
+                if record.project_path is not None:
+                    return record
+                self.require_project_access(Path(project_path), principal.user_id)
+                workspace = record.runtime_workdir, record.output_root
             self._preflight_workspace(record)
             if self._project_relocation is not None:
                 if not self._project_relocation(session_id, connection):
@@ -4449,9 +4474,9 @@ class SessionService:
             assigned = self._access.relocate(
                 session_id,
                 principal,
-                runtime_workdir=runtime_workdir,
+                runtime_workdir=workspace[0],
                 project_path=project_path,
-                output_root=output_root,
+                output_root=workspace[1],
                 connection=connection,
             )
             self._events.bind_workspace(assigned, connection=connection)

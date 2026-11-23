@@ -3906,7 +3906,7 @@ def _compose_app(
             raise ValueError("memory_project_required") from error
         if project.id != project_id or not project.available:
             raise ValueError("memory_project_required")
-        app.state.session_service.require_memory_project(Path(project.root).resolve(), owner)
+        app.state.session_service.require_project_access(Path(project.root).resolve(), owner)
         return project.id
 
     def memory_owner(session_id: str) -> str:
