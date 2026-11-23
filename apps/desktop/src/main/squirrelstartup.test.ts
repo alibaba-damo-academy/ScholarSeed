@@ -16,7 +16,7 @@ import {
   readSquirrelFailure,
   bindSquirrelRequest,
   inspectSquirrelIdle,
-  inspectCancelledSquirrelPreparation,
+  inspectFinishedSquirrelRequest,
   verifySquirrelReplacement,
   squirrelHelpersAbsent,
   squirrelLaunchSuperseded,
@@ -596,7 +596,7 @@ test(
     }
     const ack = { ...native, code: osConstants.errno.ECANCELED }
     const inspect = (entry = current) =>
-      inspectCancelledSquirrelPreparation(cache, bundle, application, entry)
+      inspectFinishedSquirrelRequest(cache, bundle, application, entry)
     const requested = { ...current, state: 'requested' as const, nativeRequest: undefined }
 
     await writeFile(statePath, JSON.stringify(request), { mode: 0o600 })
@@ -674,7 +674,7 @@ test(
     }
     await writeFile(state, original[0])
     const inspectOrphan = (candidate: string, observed: boolean) =>
-      inspectSquirrelIdle(directory, bundle, application, null, async () => {}, false, {
+      inspectSquirrelIdle(directory, bundle, application, null, async () => {}, undefined, {
         candidate,
         observedLaunch: (requestedSource, requestedTarget) =>
           observed && requestedSource === source && requestedTarget === application,
@@ -781,7 +781,7 @@ test(
     const bundle = 'org.scholarseed.probe'
     const cache = join(directory, `${bundle}.ShipIt`)
     await mkdir(cache)
-    const source = join(directory, 'request', 'Example.app')
+    const source = join(cache, 'update.fixture', 'Example.app')
     await mkdir(source, { recursive: true })
     await chmod(dirname(source), 0o700)
     await writeFile(
@@ -813,6 +813,10 @@ test(
     }
     assert.equal(await inspectSquirrelStartup(current, directory, bundle, application), 'restoring')
     assert.equal(await inspectSquirrelIdle(directory, bundle, application, current), false)
+    assert.equal(
+      await inspectFinishedSquirrelRequest(directory, bundle, application, current),
+      null
+    )
     await rm(acknowledgement)
     assert.equal(
       await inspectSquirrelStartup(current, directory, bundle, application),
@@ -826,6 +830,8 @@ test(
     await exited
     assert.equal(await inspectSquirrelStartup(current, directory, bundle, application), 'failed')
     assert.equal(await inspectSquirrelIdle(directory, bundle, application, current), true)
+    const proof = await inspectFinishedSquirrelRequest(directory, bundle, application, current)
+    assert.equal(proof?.(), true)
     for (const [root, expected] of [
       [join(directory, 'Other App.app'), true],
       [source, false],

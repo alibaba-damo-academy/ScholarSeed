@@ -200,6 +200,10 @@ function fixture(context: test.TestContext) {
         }
       },
     }),
+    ensureLaunchDirectory: (_native: unknown, coordinator: string, directory: string) => {
+      mkdirSync(coordinator, { recursive: true, mode: 0o700 })
+      mkdirSync(directory, { recursive: true, mode: 0o700 })
+    },
     begin: () => ({
       occupy: () => {
         events.push('occupy')
@@ -296,7 +300,7 @@ function orphanFixture(context: test.TestContext, retirement = false, legacy = f
     JSON.stringify({
       binding: handoff.binding,
       bundleIdentifier: selection.bundleId,
-      updateBundleURL: pathToFileURL(source).href,
+      updateBundleURL: pathToFileURL(source + '/').href,
       targetBundleURL: pathToFileURL(current.options.application).href,
       installationAuthorized: false,
       launchAfterInstallation: false,
@@ -638,6 +642,47 @@ macosTest(
 )
 
 macosTest(
+  'a manually installed newer app recovers an unbound failed handoff with no coordination or launch directory',
+  async (context) => {
+    const current = orphanFixture(context)
+    const original = readFileSync(current.handoff)
+    const product = join(current.scope.application, 'Contents', 'Resources', 'product.json')
+    writeFileSync(
+      product,
+      JSON.stringify({
+        ...JSON.parse(readFileSync(product, 'utf8')),
+        build_number: '202611230951',
+      }),
+      { mode: 0o600 }
+    )
+    rmSync(dirname(current.contextPath), { recursive: true })
+    rmSync(current.scope.coordinator, { recursive: true })
+    const { home, userData, workspace } = current.selection
+    const project = join(workspace, 'existing-project')
+    writeFileSync(project, 'existing research data')
+    const scope = { ...current.scope, selection: { home, userData, workspace } }
+    current.interruptNative()
+    await assert.rejects(
+      repairInstalledUpdate(scope, current.runtime),
+      (error) =>
+        error instanceof TerminalRestorationError &&
+        error.phase === 'native-retirement' &&
+        error.mutationPerformed
+    )
+    assert.deepEqual(readFileSync(current.handoff), original)
+    assert.equal(existsSync(current.contextPath), false)
+    current.resumeNative()
+    const result = await repairInstalledUpdate(scope, current.runtime)
+    assert.equal(result.outcome, 'recovered')
+    assert.equal(result.sourceBuild, '202611230951')
+    assert.deepEqual(result.startup, { application: scope.application, home, userData, workspace })
+    assert.equal(readFileSync(project, 'utf8'), 'existing research data')
+    assert.equal(existsSync(current.handoff), false)
+    assert.equal(existsSync(current.contextPath), false)
+  }
+)
+
+macosTest(
   'handoff-only repair rejects nonnumeric target builds before native mutation',
   async (context) => {
     const current = orphanFixture(context)
@@ -763,6 +808,41 @@ macosTest(
     assert.equal(current.events.filter((event) => event === 'occupy').length, 1)
   }
 )
+
+for (const parkBeforeBusy of [false, true])
+  macosTest(
+    `native lock exhaustion preserves repair mutation evidence after parking=${parkBeforeBusy}`,
+    async (context) => {
+      const current = orphanFixture(context)
+      let opens = 0
+      const runtime = {
+        ...current.runtime,
+        load: (directory: string) => ({
+          ...current.runtime.load(directory),
+          open: () => {
+            const park = ++opens === 1 && parkBeforeBusy
+            throw Object.assign(new Error('native qualification busy'), {
+              code: park ? 'ERR_TERMINAL_PARK' : 'ERR_TERMINAL_OPEN',
+              systemCode: park ? constants.errno.EBUSY : constants.errno.EWOULDBLOCK,
+            })
+          },
+        }),
+      }
+      await assert.rejects(
+        repairInstalledUpdate(current.scope, runtime),
+        (error) =>
+          error instanceof TerminalRestorationError &&
+          error.phase === 'qualification' &&
+          error.code === (parkBeforeBusy ? 'recovery_incomplete' : 'qualification_refused') &&
+          error.nativeCode === 'ERR_TERMINAL_OPEN' &&
+          error.systemCode === constants.errno.EWOULDBLOCK &&
+          error.mutationPerformed === parkBeforeBusy
+      )
+      assert.equal(opens, 3)
+      assert.equal(existsSync(current.handoff), true)
+      assert.equal(current.events.includes('create:intent'), false)
+    }
+  )
 
 for (const legacy of [false, true])
   macosTest(

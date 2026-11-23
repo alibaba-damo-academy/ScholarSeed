@@ -6,6 +6,7 @@ import { runInNewContext } from 'node:vm'
 import test from 'node:test'
 import ts from 'typescript'
 import * as repair from './repair.ts'
+import { repairFailureEvidence, TerminalRestorationError } from './restoration.ts'
 
 function fixture(context: test.TestContext, options: { refuse?: boolean; busy?: boolean } = {}) {
   const root = mkdtempSync(join(realpathSync.native(tmpdir()), 'repair-entry-'))
@@ -52,13 +53,18 @@ function fixture(context: test.TestContext, options: { refuse?: boolean; busy?: 
       repairInstalledUpdate: async () => {
         events.push('repair')
         if (options.busy)
-          throw Object.assign(new Error('busy'), {
-            code: 'ERR_TERMINAL_PARK',
-            systemCode: constants.errno.EBUSY,
-          })
+          throw new TerminalRestorationError(
+            'qualification_refused',
+            false,
+            false,
+            'ERR_TERMINAL_OPEN',
+            constants.errno.EWOULDBLOCK,
+            'qualification'
+          )
         return { startup: {} }
       },
     },
+    './restoration.ts': { repairFailureEvidence },
   }
   runInNewContext(
     ts.transpileModule(readFileSync(new URL('./rescue.ts', import.meta.url), 'utf8'), {
@@ -136,6 +142,10 @@ test('wizard bounds explicit busy retries and never relaunches on refusal', asyn
   )
   assert.equal(current.events.filter((event) => event === 'repair').length, 3)
   assert.equal(logs.length, 3)
+  assert.match(
+    (current.messages.at(-1) as { detail: string }).detail,
+    /qualification \/ ERR_TERMINAL_OPEN/
+  )
 })
 
 test('only proven native occupancy permits another repair attempt', (context) => {
