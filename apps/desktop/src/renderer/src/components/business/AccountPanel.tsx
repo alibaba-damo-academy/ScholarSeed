@@ -5177,6 +5177,7 @@ export function AccountPanel({
                 variant="ghost"
                 className={cx(
                   SETTINGS_NAV_BUTTON_CLASS_NAME,
+                  'focus-visible:!shadow-none',
                   embedded ? SETTINGS_DIALOG_NAV_BUTTON_CLASS_NAME : undefined,
                   activePage === item.id ? SETTINGS_NAV_BUTTON_ACTIVE_CLASS_NAME : undefined
                 )}
