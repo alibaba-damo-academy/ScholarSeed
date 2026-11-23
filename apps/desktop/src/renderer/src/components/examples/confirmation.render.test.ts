@@ -255,11 +255,32 @@ test(
     const stage = root.locator(':scope > div').last()
     const initialHeight = (await stage.boundingBox())!.height
     assert.ok(initialHeight > 192)
+    const description = await root.locator(':scope > p').boundingBox()
+    assert.equal((await stage.boundingBox())!.y - description!.y - description!.height, 16)
     for (const label of ['普通权限', '高风险权限', '权限详情', '带勾选功能', '自定义内容']) {
       await variants.getByRole('button', { name: label, exact: true }).click()
       assert.equal((await stage.boundingBox())!.height, initialHeight)
       await root.getByRole('tab', { name: '查看代码', exact: true }).click()
       await expect(root.locator('pre code')).toContainText('export function Example')
+      const gutter = await root
+        .getByTestId('confirmation-example-scroll')
+        .evaluate((element) => (element as HTMLElement).offsetWidth - element.clientWidth)
+      assert.equal(gutter, 0)
+      const bounds = await stage.evaluate((element) => {
+        const viewport = element.querySelector('[data-testid="confirmation-example-scroll"]')!
+        const outer = element.getBoundingClientRect()
+        const inner = viewport.getBoundingClientRect()
+        return {
+          contained: inner.top >= outer.top && inner.bottom <= outer.bottom,
+          clipped: getComputedStyle(element).overflow === 'hidden',
+        }
+      })
+      assert.deepEqual(bounds, { contained: true, clipped: true })
+      assert.ok(
+        await root
+          .getByTestId('confirmation-example-scroll')
+          .evaluate((element) => element.scrollHeight > element.clientHeight)
+      )
       await expect(page.getByTestId('basic-sample')).toBeVisible()
       assert.equal((await stage.boundingBox())!.height, initialHeight)
       await root.getByRole('tab', { name: '组件预览', exact: true }).click()
