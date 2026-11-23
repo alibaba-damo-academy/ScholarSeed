@@ -346,6 +346,62 @@ test('native workbench right navigation, component modes and reference clipboard
   expect(errors).toEqual([])
 })
 
+test('native message and clarification examples share scene controls', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  await product.getByTestId('component-open-conversation-messages').click()
+  const menu = product.getByRole('navigation')
+  for (const [label, material, count] of [['文字消息', 'messages', 3], ['澄清', 'clarification', 7]]) {
+    await menu.getByRole('button', { name: label, exact: true }).click()
+    const scene = product.getByTestId('example-scene')
+    await expect(scene).toBeVisible()
+    const controls = scene.getByRole('group', { name: '示例状态', exact: true })
+    await expect(controls.getByRole('button')).toHaveCount(count)
+    await expect(product.getByTestId('component-detail').locator(':scope > .vds-card').first().getByRole('tab')).toHaveCount(0)
+    for (let index = 0; index < count; index++) {
+      const state = material === 'messages'
+        ? ['short', 'long', 'history'][index]
+        : ['pending', 'answered', 'skipped', 'submitting', 'failed', 'unknown', 'stale'][index]
+      await controls.getByRole('button').nth(index).click()
+      await scene.getByRole('tab', { name: '查看代码', exact: true }).click()
+      await expect(scene.getByTestId('scene-code')).toContainText(`material="${material}" compact={true} initialState="${state}"`)
+      await scene.getByRole('tab', { name: '组件预览', exact: true }).click()
+    }
+    await scene.getByRole('button', { name: '重置交互演示', exact: true }).focus()
+    await expect(product.getByRole('tooltip', { name: '重置交互演示', exact: true })).toBeVisible()
+    await product.keyboard.press('Enter')
+    await product.screenshot({ path: testInfo.outputPath(`${material}-scene.png`) })
+  }
+})
+
+test('native component overview has no space after its description', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  await product.getByTestId('component-open-conversation-exceptions').click()
+  // Exercise spare host height that would otherwise stretch the overview card.
+  await product.getByTestId('component-detail').evaluate(element => {
+    element.style.minHeight = '1600px'
+  })
+  const card = product.getByTestId('component-detail').locator(':scope > .vds-card').first()
+  const native = await app.browserWindow(product)
+  for (const size of [{ width: 1020, height: 752 }, { width: 1020, height: 1200 }, { width: 1600, height: 1000 }]) {
+    await native.evaluate((window, size) => window.setSize(size.width, size.height), size)
+    for (const scene of ['提示类', '警示类', '错误类']) {
+      await product.locator('#conversation-exceptions').getByRole('button', { name: scene, exact: true }).click()
+      const measured = await card.evaluate(element => ({
+        gap: element.getBoundingClientRect().bottom - element.querySelector('.vds-card__description').parentElement.getBoundingClientRect().bottom,
+        height: element.getBoundingClientRect().height,
+      }))
+      expect(measured.gap).toBeLessThanOrEqual(1)
+    }
+  }
+  const geometry = await card.evaluate(element => {
+    const description = element.querySelector('.vds-card__description').parentElement
+    const rect = element.getBoundingClientRect()
+    return {
+      gap: rect.bottom - description.getBoundingClientRect().bottom,
+    }
+  })
+  await product.screenshot({ path: testInfo.outputPath('component-description-spacing.png') })
+  expect(geometry.gap).toBeLessThanOrEqual(1)
+})
+
 test('native research examples retain representative conversation and sidebar scenes', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
   test.setTimeout(120_000)
   await product.getByTestId('component-open-conversation-results').click()
