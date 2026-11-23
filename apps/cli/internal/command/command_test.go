@@ -55,11 +55,26 @@ func TestUsageRecovery(t *testing.T) {
 		{[]string{"history", "list", "--bad"}, "scholarseed-cli help history list"},
 		{[]string{"history", "list", "--call-id", "invalid"}, "scholarseed-cli help history list"},
 		{[]string{"history", "list", "--stdin", "--json", "{}"}, "scholarseed-cli help history list"},
+		{[]string{"plugin", "verify-render", "--request-file", "render.json"}, "scholarseed-cli help plugin verify-render"},
 	} {
 		exit, stdout, stderr := invoke(tt.args...)
 		if exit != 2 || stdout != "" || !strings.Contains(stderr, "Run "+tt.help+".") {
 			t.Errorf("%v returned %d, %q, %q", tt.args, exit, stdout, stderr)
 		}
+	}
+}
+
+func TestRenderHelpAndHostRequirement(t *testing.T) {
+	t.Setenv(catalog.Load().Wire.ContextEnv, "")
+	t.Setenv(renderLaunchEnv, "")
+	exit, help, stderr := invoke("plugin", "verify-render", "--help")
+	if exit != 0 || stderr != "" ||
+		!strings.Contains(help, "--request-file") || !strings.Contains(help, "--output-dir") {
+		t.Fatalf("render help returned %d, %q, %q", exit, help, stderr)
+	}
+	exit, stdout, stderr := invoke("plugin", "verify-render", "--request-file", "render.json", "--output-dir", "result")
+	if exit != 2 || stdout != "" || !strings.Contains(stderr, "Desktop component verification is unavailable") {
+		t.Fatalf("render without Desktop returned %d, %q, %q", exit, stdout, stderr)
 	}
 }
 
