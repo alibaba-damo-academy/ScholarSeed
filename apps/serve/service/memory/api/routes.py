@@ -60,14 +60,16 @@ class SessionMemoryJobs:
         if len(json.dumps(snapshot, ensure_ascii=False).encode()) > MEMORY_INPUT_BYTES:
             raise ValueError("memory_input_too_large")
         model_scope = self.model_scope(session_id, owner)
-        key = fingerprint([
-            session_id,
-            snapshot,
-            self.service.prompt_hash,
-            scopes,
-            *([self.service.store.generation(owner, "global")] if "global" in scopes else []),
-            self.service.store.generation(owner, namespace),
-        ])
+        key = fingerprint(
+            [
+                session_id,
+                snapshot,
+                self.service.prompt_hash,
+                scopes,
+                *([self.service.store.generation(owner, "global")] if "global" in scopes else []),
+                self.service.store.generation(owner, namespace),
+            ]
+        )
         payload = {
             "session_id": session_id,
             "snapshot": snapshot,
@@ -199,6 +201,8 @@ def register_memory_routes(
     settings=None,
     projects=None,
     bind_sync=None,
+    scan_access=None,
+    scan_events=None,
     login_required=None,
 ) -> SessionMemoryJobs:
     service.store.recover_interrupted()
@@ -376,14 +380,16 @@ def register_memory_routes(
         request_owner_id(request)
         if settings is None:
             return JSONResponse({"ok": False, "error": "memory_settings_unavailable"}, 503)
-        enabled = settings.set_memory({
-            label: value
-            for label, value in (
-                ("global", payload.global_enabled),
-                ("project", payload.project_switch),
-            )
-            if value is not None
-        })
+        enabled = settings.set_memory(
+            {
+                label: value
+                for label, value in (
+                    ("global", payload.global_enabled),
+                    ("project", payload.project_switch),
+                )
+                if value is not None
+            }
+        )
         await jobs.cancel_scopes({scope for scope, value in enabled.items() if not value})
         return {"ok": True, "enabled": enabled}
 
@@ -458,7 +464,15 @@ def register_memory_routes(
         except (ValueError, ValidationError) as error:
             return JSONResponse({"ok": False, "error": str(error)}, 400)
 
-    reflection = MemoryReflection(synchronization, jobs, memory, sessions)
+    reflection = MemoryReflection(
+        synchronization,
+        jobs,
+        memory,
+        sessions,
+        scan_access=scan_access,
+        scan_events=scan_events,
+        settings=settings.memory if settings else None,
+    )
     app.state.memory_reflection = reflection
     prior_lifespan = app.router.lifespan_context
 

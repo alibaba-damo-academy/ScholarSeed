@@ -211,7 +211,7 @@ class SessionMemory:
         ):
             self.versions.retain_pins(session_id, pinned)
             return
-        self.bindings.replace_scopes(session_id, owner, pinned)
+        self.bindings.replace_scopes(session_id, owner, pinned, wake_idle=True)
         self.versions.retain_pins(session_id, pinned)
 
     def refresh(self, session_id: str) -> tuple:
