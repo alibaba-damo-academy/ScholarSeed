@@ -3129,6 +3129,12 @@ export function ComponentsPage({
             key={activeExample}
             title={selectedLabel ? t(selectedLabel) : activeExample}
             description={externalNavigation?.description?.(activeExample) ?? ''}
+            descriptionClassName={
+              activeExample === 'conversation-approval' ||
+              activeExample === 'conversation-confirmation'
+                ? '!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-text-primary)]'
+                : undefined
+            }
             sample={sample(activeExample)}
             code={sampleCode}
             usageLabel={externalNavigation?.usageLabel ?? t('shell.preview')}
