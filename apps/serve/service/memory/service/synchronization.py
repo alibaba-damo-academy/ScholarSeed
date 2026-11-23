@@ -18,17 +18,24 @@ class MemorySynchronization:
     def generate(
         self, session_id: str, owner: str, *, automatic=False, idle_before: float | None = None
     ) -> dict | None:
+        batches = self.prepare(session_id, owner, automatic=automatic, idle_before=idle_before)
+        result = None
+        for namespace, snapshot, scopes in batches:
+            result = self.submit(owner, namespace, session_id, snapshot, scopes)
+        return result
+
+    def prepare(self, session_id, owner, *, automatic=False, idle_before=None):
         if self.sessions.is_readonly(session_id):
-            return None
+            return []
         if idle_before is not None:
             last_activity = self.events.last_conversation_activity_at(session_id)
             if last_activity is None or last_activity > idle_before:
-                return None
+                return []
         switches = self.memory.switches(session_id)
         scopes = tuple(label for label in ("global", "project") if switches[f"{label}_enabled"])
         if not scopes:
             if automatic:
-                return None
+                return []
             raise ValueError("memory_generation_disabled")
         _, namespace = self.memory.scope(session_id, owner)
         activity = self.events.turn_activity_snapshot(session_id)
@@ -52,7 +59,7 @@ class MemorySynchronization:
             if pending and (not automatic or explicit or len(pending) >= MEMORY_SYNC_TURNS):
                 batches.setdefault(pending, []).append(scope)
         if not batches:
-            return None
+            return []
         if idle_before is not None:
             # Synchronize local edits only for eligible work, not on every idle poll.
             for binding in self.memory._scopes(session_id).values():
@@ -72,7 +79,7 @@ class MemorySynchronization:
             },
             activity,
         )
-        result = None
+        prepared = []
         for pending, batch_scopes in batches.items():
             batch_history = {
                 **history,
@@ -84,5 +91,5 @@ class MemorySynchronization:
                 "new_message_ids": [message["id"] for message in new_messages],
                 "completed_turn_ids": sorted(pending),
             }
-            result = self.submit(owner, namespace, session_id, snapshot, tuple(batch_scopes))
-        return result
+            prepared.append((namespace, snapshot, tuple(batch_scopes)))
+        return prepared

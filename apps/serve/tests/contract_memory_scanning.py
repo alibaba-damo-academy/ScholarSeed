@@ -2,6 +2,7 @@
 
 import asyncio
 import tempfile
+import threading
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -105,6 +106,15 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
     async def tick(self, hour, minute):
         self.now = datetime(2026, 11, 19, hour, minute)
         await self.scanner.tick(self.now)
+
+    async def test_scan_reads_do_not_run_on_the_request_loop(self):
+        self.session("a")
+        loop_thread = threading.get_ident()
+        threads = []
+        self.memory.owner_for_session = lambda _: threads.append(threading.get_ident()) or "owner"
+        await self.tick(10, 30)
+        self.assertTrue(threads)
+        self.assertNotIn(loop_thread, threads)
 
     async def test_each_session_waits_thirty_minutes_without_releasing_pins(self):
         self.session("a", 3)
@@ -274,26 +284,24 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
 
     async def test_scopes_already_processed_independently_do_not_repeat(self):
         self.session("a", 2)
-        self.jobs.extend(
-            [
-                {
-                    "session": "a",
-                    "state": "completed",
-                    "input": {
-                        "snapshot": {"completed_turn_ids": ["1"]},
-                        "maintenance_scopes": ("global",),
-                    },
+        self.jobs.extend([
+            {
+                "session": "a",
+                "state": "completed",
+                "input": {
+                    "snapshot": {"completed_turn_ids": ["1"]},
+                    "maintenance_scopes": ("global",),
                 },
-                {
-                    "session": "a",
-                    "state": "running",
-                    "input": {
-                        "snapshot": {"completed_turn_ids": ["1"]},
-                        "maintenance_scopes": ("project",),
-                    },
+            },
+            {
+                "session": "a",
+                "state": "running",
+                "input": {
+                    "snapshot": {"completed_turn_ids": ["1"]},
+                    "maintenance_scopes": ("project",),
                 },
-            ]
-        )
+            },
+        ])
         await self.tick(10, 30)
         self.assertEqual(len(self.jobs), 3)
         self.assertEqual(self.jobs[-1]["input"]["snapshot"]["completed_turn_ids"], ["2"])

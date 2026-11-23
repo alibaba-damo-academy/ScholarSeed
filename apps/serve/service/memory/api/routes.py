@@ -60,16 +60,14 @@ class SessionMemoryJobs:
         if len(json.dumps(snapshot, ensure_ascii=False).encode()) > MEMORY_INPUT_BYTES:
             raise ValueError("memory_input_too_large")
         model_scope = self.model_scope(session_id, owner)
-        key = fingerprint(
-            [
-                session_id,
-                snapshot,
-                self.service.prompt_hash,
-                scopes,
-                *([self.service.store.generation(owner, "global")] if "global" in scopes else []),
-                self.service.store.generation(owner, namespace),
-            ]
-        )
+        key = fingerprint([
+            session_id,
+            snapshot,
+            self.service.prompt_hash,
+            scopes,
+            *([self.service.store.generation(owner, "global")] if "global" in scopes else []),
+            self.service.store.generation(owner, namespace),
+        ])
         payload = {
             "session_id": session_id,
             "snapshot": snapshot,
@@ -378,16 +376,14 @@ def register_memory_routes(
         request_owner_id(request)
         if settings is None:
             return JSONResponse({"ok": False, "error": "memory_settings_unavailable"}, 503)
-        enabled = settings.set_memory(
-            {
-                label: value
-                for label, value in (
-                    ("global", payload.global_enabled),
-                    ("project", payload.project_switch),
-                )
-                if value is not None
-            }
-        )
+        enabled = settings.set_memory({
+            label: value
+            for label, value in (
+                ("global", payload.global_enabled),
+                ("project", payload.project_switch),
+            )
+            if value is not None
+        })
         await jobs.cancel_scopes({scope for scope, value in enabled.items() if not value})
         return {"ok": True, "enabled": enabled}
 
@@ -469,7 +465,6 @@ def register_memory_routes(
     @asynccontextmanager
     async def lifespan(application):
         async with prior_lifespan(application):
-            await reflection.tick()
             task = asyncio.create_task(reflection.run(), name="memory-reflection")
             try:
                 yield

@@ -50,11 +50,12 @@ class MemoryReflection:
             with self.jobs.activities.enter(ActivityDomain.IMPORT, root=True):
                 await self._reflect(now)
 
-    async def _reflect(self, now=None):
-        now = now or datetime.now().astimezone()
-        day = reflection_day(now)
-        due = self.versions.checkpoint(REFLECTION_CHECKPOINT) != day
-        registered = self.versions.sessions()
+    async def work(self, operation, *args, **kwargs):
+        return await self.jobs.activities.finish_thread(
+            ActivityDomain.IMPORT, operation, *args, **kwargs
+        )
+
+    def eligible(self, registered, day, due):
         rows = []
         for row in registered:
             if self.memory.owner_for_session:
@@ -71,24 +72,32 @@ class MemoryReflection:
                     self.versions.defer(row["session_id"], day)
                 continue
             rows.append(row)
+        return rows
+
+    def prepare(self, row, daily, idle_before):
+        sid, owner = row["session_id"], row["owner"]
+        if daily:
+            for binding in self.memory._scopes(sid).values():
+                self.memory.service.documents.synchronize(binding["owner"], binding["namespace"])
+        if self.busy(row) or not any(self.memory.switches(sid).values()):
+            return []
+        return self.synchronization.prepare(sid, owner, idle_before=None if daily else idle_before)
+
+    async def _reflect(self, now=None):
+        now = now or datetime.now().astimezone()
+        day = reflection_day(now)
+        due = await self.work(self.versions.checkpoint, REFLECTION_CHECKPOINT) != day
+        registered = await self.work(self.versions.sessions)
+        rows = await self.work(self.eligible, registered, day, due)
+        idle_before = now.timestamp() - MEMORY_IDLE_SECONDS
         for row in rows:
             daily = due or row["pending_release"] or row["pending_reflection"]
             try:
-                if daily:
-                    for binding in self.memory._scopes(row["session_id"]).values():
-                        self.memory.service.documents.synchronize(
-                            binding["owner"], binding["namespace"]
-                        )
-                if self.busy(row):
-                    continue
-                switches = self.memory.switches(row["session_id"])
-                if any(switches.values()):
-                    options = (
-                        {} if daily else {"idle_before": now.timestamp() - MEMORY_IDLE_SECONDS}
-                    )
-                    self.synchronization.generate(
-                        row["session_id"], row["owner"], automatic=False, **options
-                    )
+                batches = await self.work(self.prepare, row, daily, idle_before)
+                sid, owner = row["session_id"], row["owner"]
+                if batches and self.memory.access_allowed(sid) and not self.busy(row):
+                    for namespace, snapshot, scopes in batches:
+                        self.synchronization.submit(owner, namespace, sid, snapshot, scopes)
             except (ValueError, PermissionError, KeyError):
                 logger.exception(
                     "memory_reflection_session_failed session_id=%s", row["session_id"]
@@ -108,10 +117,10 @@ class MemoryReflection:
             if not due and not row["pending_release"] and not row["pending_reflection"]:
                 continue
             try:
-                if self.busy(row):
+                if await self.work(self.busy, row):
                     continue
-                switches = self.memory.switches(row["session_id"])
-                _, namespace = self.memory.scope(row["session_id"], row["owner"])
+                switches = await self.work(self.memory.switches, row["session_id"])
+                _, namespace = await self.work(self.memory.scope, row["session_id"], row["owner"])
                 scopes = tuple(
                     label
                     for label in ("global", "project")
@@ -119,7 +128,7 @@ class MemoryReflection:
                     and (row["owner"], "global" if label == "global" else namespace)
                     not in reflected
                 )
-                if scopes:
+                if scopes and self.memory.access_allowed(row["session_id"]) and not self.busy(row):
                     self.jobs.submit(
                         row["owner"],
                         namespace,
@@ -141,6 +150,7 @@ class MemoryReflection:
         for row in rows:
             if not due and not row["pending_release"] and not row["pending_reflection"]:
                 continue
+            await asyncio.sleep(0)
             try:
                 if self.busy(row):
                     if due or row["pending_release"]:
@@ -155,7 +165,7 @@ class MemoryReflection:
                 )
         if due:
             self.versions.checkpoint(REFLECTION_CHECKPOINT, day)
-        self.versions.collect()
+        await self.work(self.versions.collect)
 
     async def run(self):
         while True:
