@@ -23,6 +23,8 @@ import { Icon } from '../../icons'
 
 import componentsPageSource from './ComponentsPage.tsx?raw'
 import confirmationExampleSource from './Confirmation.tsx?raw'
+import artifactExampleSource from './Artifacts.tsx?raw'
+import { ArtifactSample, ArtifactScenes } from './Artifacts'
 import inlineAlertExampleSource from './Alert.tsx?raw'
 import { ConversationAlertExamples, InlineAlertExamples } from './Alert'
 import { ConfirmationExample } from './Confirmation'
@@ -608,16 +610,16 @@ function extractSectionCode(source: string, id: string): string {
     const end = source.indexOf('\nfunction ConversationMaterialExample(', start)
     return start >= 0 && end > start ? source.slice(start, end).trim() : ''
   }
-  if (id === 'conversation-context') {
-    const start = source.lastIndexOf("            {activeExample === 'conversation-context' && (")
-    const end = source.indexOf('\n            {(Object.keys(conversationStates)', start)
+  if (['conversation-images', 'conversation-files', 'conversation-context'].includes(id)) {
+    const start = source.indexOf('\nfunction AttachmentsExample(')
+    const end = source.indexOf('\nfunction AccountPanelExample(', start)
     return start >= 0 && end > start ? source.slice(start, end).trim() : ''
   }
   if (id === 'conversation-processing') {
     const start = source.lastIndexOf(
       "            {activeExample === 'conversation-processing' && ("
     )
-    const end = source.indexOf("\n            {activeExample === 'conversation-context'", start)
+    const end = source.indexOf("\n              {(['images', 'files', 'context']", start)
     return start >= 0 && end > start ? source.slice(start, end).trim() : ''
   }
   if (id.startsWith('conversation-')) {
@@ -684,11 +686,13 @@ function AttachmentsExample({
   imagesOnly = false,
   filesOnly = false,
   referencesOnly = false,
+  scene,
 }: {
   initialRefs?: ComposerReference[]
   imagesOnly?: boolean
   filesOnly?: boolean
   referencesOnly?: boolean
+  scene?: 'before' | 'after'
 }): React.JSX.Element {
   const [refs, setRefs] = useState<ComposerReference[]>(initialRefs)
   const initialImages = Array.from({ length: 10 }, (_, index) => ({
@@ -771,38 +775,61 @@ function AttachmentsExample({
   }
 
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]">
+    <div
+      data-attachment-scene={scene}
+      className={
+        scene
+          ? 'grid min-w-0 gap-[var(--vds-space-3)]'
+          : 'grid min-w-0 gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]'
+      }
+    >
       {!filesOnly && !referencesOnly && (
         <>
-          <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
-            {t(imagesOnly ? 'attachments.beforeSend' : 'attachments.imagesDraft')}
-          </h3>
-          <ImageAttachments
-            images={images}
-            onOpen={setSelectedImage}
-            onRemove={(index) => {
-              setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))
-              setMessage({ kind: 'removed', title: images[index].name })
-            }}
-          />
-          <p className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
-            {t('attachments.imagesHelp')}
-          </p>
-          <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
-            {t(imagesOnly ? 'attachments.afterSend' : 'attachments.imagesSent')}
-          </h3>
-          <ImageStrip
-            images={images.map((image) => ({
-              ...image,
-              sourceLabel:
-                image.source === 'resource'
-                  ? assistantText('queue.kinds.resource')
-                  : image.source === 'literature'
-                    ? assistantText('queue.kinds.literature')
-                    : undefined,
-            }))}
-            onOpen={setSelectedImage}
-          />
+          {scene !== 'after' && (
+            <>
+              {!scene && (
+                <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
+                  {t(imagesOnly ? 'attachments.beforeSend' : 'attachments.imagesDraft')}
+                </h3>
+              )}
+              <ScrollArea orientation="horizontal" className="min-w-0 max-w-full">
+                <ImageAttachments
+                  images={images}
+                  onOpen={setSelectedImage}
+                  onRemove={(index) => {
+                    setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))
+                    setMessage({ kind: 'removed', title: images[index].name })
+                  }}
+                />
+              </ScrollArea>
+              {!scene && (
+                <p className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+                  {t('attachments.imagesHelp')}
+                </p>
+              )}
+            </>
+          )}
+          {scene !== 'before' && (
+            <>
+              {!scene && (
+                <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
+                  {t(imagesOnly ? 'attachments.afterSend' : 'attachments.imagesSent')}
+                </h3>
+              )}
+              <ImageStrip
+                images={images.map((image) => ({
+                  ...image,
+                  sourceLabel:
+                    image.source === 'resource'
+                      ? assistantText('queue.kinds.resource')
+                      : image.source === 'literature'
+                        ? assistantText('queue.kinds.literature')
+                        : undefined,
+                }))}
+                onOpen={setSelectedImage}
+              />
+            </>
+          )}
           <ImagePreview
             images={images}
             open={selectedImage !== null}
@@ -818,291 +845,380 @@ function AttachmentsExample({
         <>
           {!referencesOnly && (
             <>
-              <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
-                {t(filesOnly ? 'attachments.beforeSend' : 'attachments.filesTitle')}
-              </h3>
-              <ScrollArea
-                orientation="horizontal"
-                className="min-w-0 max-w-full"
-                viewportClassName="![scrollbar-width:none] [&::-webkit-scrollbar]:!hidden"
-              >
-                <ComposerAttachments
-                  refs={refs}
-                  layout="row"
-                  onOpen={(target) => setMessage({ kind: 'opened', title: target.title })}
-                  onRemove={(index) => {
-                    const removed = refs[index]
-                    setRefs((current) => current.filter((_, itemIndex) => itemIndex !== index))
-                    setMessage({ kind: 'removed', title: removed?.title })
-                  }}
-                />
-              </ScrollArea>
-              <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
-                {t(filesOnly ? 'attachments.afterSend' : 'attachments.filesSent')}
-              </h3>
-              <ScrollArea
-                orientation="horizontal"
-                className="min-w-0 max-w-full"
-                viewportClassName="![scrollbar-width:none] [&::-webkit-scrollbar]:!hidden"
-                viewportProps={{
-                  'aria-label': t('attachments.filesSent'),
-                  'data-testid': 'sent-attachments-preview',
-                }}
-                horizontalControls={{
-                  previous: assistantText('attachments.scrollPrevious'),
-                  next: assistantText('attachments.scrollNext'),
-                  hoverOnly: true,
-                }}
-              >
-                <ComposerAttachments
-                  refs={sentAttachmentExampleRefs}
-                  presentation="card"
-                  layout="row"
-                  renderActions={(ref) => (
-                    <IconButton
-                      size="xs"
-                      variant="ghost"
-                      className="!rounded-[var(--vds-radius-2)] hover:!bg-[var(--vds-bg-white-hover-transparent)]"
-                      label={assistantText('attachments.actions', { title: ref.title })}
-                      icon={<EllipsisVertical size={12} strokeWidth={1.5} />}
-                      onClick={() => setMessage({ kind: 'opened', title: ref.title })}
-                    />
+              {scene !== 'after' && (
+                <>
+                  {!scene && (
+                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
+                      {t(filesOnly ? 'attachments.beforeSend' : 'attachments.filesTitle')}
+                    </h3>
                   )}
-                  onOpen={(target) => setMessage({ kind: 'opened', title: target.title })}
-                  onOpenDirectory={(ref) => setMessage({ kind: 'opened', title: ref.title })}
-                />
-              </ScrollArea>
-              <p className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
-                {t('attachments.filesSentHelp')}
-              </p>
+                  <ScrollArea
+                    orientation="horizontal"
+                    className="min-w-0 max-w-full"
+                    viewportClassName="![scrollbar-width:none] [&::-webkit-scrollbar]:!hidden"
+                  >
+                    <ComposerAttachments
+                      refs={refs}
+                      layout="row"
+                      onOpen={(target) => setMessage({ kind: 'opened', title: target.title })}
+                      onRemove={(index) => {
+                        const removed = refs[index]
+                        setRefs((current) => current.filter((_, itemIndex) => itemIndex !== index))
+                        setMessage({ kind: 'removed', title: removed?.title })
+                      }}
+                    />
+                  </ScrollArea>
+                </>
+              )}
+              {scene !== 'before' && (
+                <>
+                  {!scene && (
+                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
+                      {t(filesOnly ? 'attachments.afterSend' : 'attachments.filesSent')}
+                    </h3>
+                  )}
+                  <ScrollArea
+                    orientation="horizontal"
+                    className="min-w-0 max-w-full"
+                    viewportClassName="![scrollbar-width:none] [&::-webkit-scrollbar]:!hidden"
+                    viewportProps={{
+                      'aria-label': t('attachments.filesSent'),
+                      'data-testid': 'sent-attachments-preview',
+                    }}
+                    horizontalControls={{
+                      previous: assistantText('attachments.scrollPrevious'),
+                      next: assistantText('attachments.scrollNext'),
+                      hoverOnly: true,
+                    }}
+                  >
+                    <ComposerAttachments
+                      refs={sentAttachmentExampleRefs}
+                      presentation="card"
+                      layout="row"
+                      renderActions={(ref) => (
+                        <IconButton
+                          size="xs"
+                          variant="ghost"
+                          className="!rounded-[var(--vds-radius-2)] hover:!bg-[var(--vds-bg-white-hover-transparent)]"
+                          label={assistantText('attachments.actions', { title: ref.title })}
+                          icon={<EllipsisVertical size={12} strokeWidth={1.5} />}
+                          onClick={() => setMessage({ kind: 'opened', title: ref.title })}
+                        />
+                      )}
+                      onOpen={(target) => setMessage({ kind: 'opened', title: target.title })}
+                      onOpenDirectory={(ref) => setMessage({ kind: 'opened', title: ref.title })}
+                    />
+                  </ScrollArea>
+                  {!scene && (
+                    <p className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+                      {t('attachments.filesSentHelp')}
+                    </p>
+                  )}
+                </>
+              )}
             </>
           )}
           {!filesOnly && (
             <>
-              <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
-                {t(referencesOnly ? 'attachments.beforeSend' : 'attachments.referencesTitle')}
-              </h3>
-              <div className="flex min-w-0 flex-nowrap gap-[var(--vds-space-2)] overflow-x-auto p-[var(--vds-space-1)]">
-                {referenceTypes.map((kind) => {
-                  const label = referenceLabels[kind]
-                  const ReferencePreview =
-                    kind === 'annotation' ? HoverCardContent : SelectionPreview
-                  const attachment = (
-                    <ReferenceAttachment
-                      key={kind}
-                      variant={
-                        kind === 'annotation'
-                          ? 'annotation'
-                          : kind === 'session' || kind === 'skill'
-                            ? 'text'
-                            : 'default'
-                      }
-                      data-testid={`reference-attachment-example-${kind}`}
-                      previewTrigger={kind === 'annotation' || kind === 'selection'}
-                      icon={
-                        kind === 'selection' ? (
-                          <TextSelect />
-                        ) : kind === 'session' ? (
-                          <MessageCircle size={12} strokeWidth={1.5} />
-                        ) : kind === 'skill' ? (
-                          <Hammer size={12} strokeWidth={1.5} />
-                        ) : (
-                          <Icon name="quote" size={12} />
-                        )
-                      }
-                      description={
-                        kind === 'selection'
-                          ? selectionSample.source
-                          : kind === 'annotation'
-                            ? draftAnnotations[0]?.previewText
-                            : undefined
-                      }
-                      label={
-                        kind === 'annotation' ? (
-                          assistantText('contextGroups.annotations', {
-                            count: draftAnnotations.length,
-                          })
-                        ) : kind === 'selection' ? (
-                          assistantText('contextGroups.selections', {
-                            count: selectionSample.count,
-                          })
-                        ) : kind === 'skill' ? (
-                          label
-                        ) : (
-                          <Button
-                            unstyled
-                            onClick={() => setMessage({ kind: 'opened', title: label })}
+              {scene !== 'after' && (
+                <>
+                  {!scene && (
+                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
+                      {t(referencesOnly ? 'attachments.beforeSend' : 'attachments.referencesTitle')}
+                    </h3>
+                  )}
+                  <div className="flex min-w-0 flex-nowrap gap-[var(--vds-space-2)] overflow-x-auto p-[var(--vds-space-1)]">
+                    {referenceTypes.map((kind) => {
+                      const label = referenceLabels[kind]
+                      const ReferencePreview =
+                        kind === 'annotation' ? HoverCardContent : SelectionPreview
+                      const attachment = (
+                        <ReferenceAttachment
+                          key={kind}
+                          variant={
+                            kind === 'annotation'
+                              ? 'annotation'
+                              : kind === 'session' || kind === 'skill'
+                                ? 'text'
+                                : 'default'
+                          }
+                          data-testid={`reference-attachment-example-${kind}`}
+                          previewTrigger={kind === 'annotation' || kind === 'selection'}
+                          icon={
+                            kind === 'selection' ? (
+                              <TextSelect />
+                            ) : kind === 'session' ? (
+                              <MessageCircle size={12} strokeWidth={1.5} />
+                            ) : kind === 'skill' ? (
+                              <Hammer size={12} strokeWidth={1.5} />
+                            ) : (
+                              <Icon name="quote" size={12} />
+                            )
+                          }
+                          description={
+                            kind === 'selection'
+                              ? selectionSample.source
+                              : kind === 'annotation'
+                                ? draftAnnotations[0]?.previewText
+                                : undefined
+                          }
+                          label={
+                            kind === 'annotation' ? (
+                              assistantText('contextGroups.annotations', {
+                                count: draftAnnotations.length,
+                              })
+                            ) : kind === 'selection' ? (
+                              assistantText('contextGroups.selections', {
+                                count: selectionSample.count,
+                              })
+                            ) : kind === 'skill' ? (
+                              label
+                            ) : (
+                              <Button
+                                unstyled
+                                onClick={() => setMessage({ kind: 'opened', title: label })}
+                              >
+                                {label}
+                              </Button>
+                            )
+                          }
+                          closeLabel={t('conversation.contextRemove', { name: label })}
+                          onClose={() => {
+                            setReferenceTypes((current) =>
+                              current.filter((reference) => reference !== kind)
+                            )
+                            setMessage({ kind: 'removed', title: label })
+                          }}
+                        />
+                      )
+                      return kind === 'selection' || kind === 'annotation' ? (
+                        <HoverCard key={kind}>
+                          {attachment}
+                          <ReferencePreview
+                            side="top"
+                            className={
+                              kind === 'annotation'
+                                ? '!w-[var(--vds-assistant-notes-width)] !max-w-[var(--vds-assistant-notes-max-width)] overflow-hidden !rounded-[var(--vds-radius-6)] !border-0 !bg-[var(--vds-surface-raised)] !p-0 !shadow-[var(--vds-shadow-2-center)]'
+                                : undefined
+                            }
                           >
-                            {label}
-                          </Button>
-                        )
-                      }
-                      closeLabel={t('conversation.contextRemove', { name: label })}
-                      onClose={() => {
-                        setReferenceTypes((current) =>
-                          current.filter((reference) => reference !== kind)
-                        )
-                        setMessage({ kind: 'removed', title: label })
-                      }}
-                    />
-                  )
-                  return kind === 'selection' || kind === 'annotation' ? (
-                    <HoverCard key={kind}>
-                      {attachment}
-                      <ReferencePreview
-                        side="top"
-                        className={
-                          kind === 'annotation'
-                            ? '!w-[var(--vds-assistant-notes-width)] !max-w-[var(--vds-assistant-notes-max-width)] overflow-hidden !rounded-[var(--vds-radius-6)] !border-0 !bg-[var(--vds-surface-raised)] !p-0 !shadow-[var(--vds-shadow-2-center)]'
-                            : undefined
-                        }
-                      >
-                        {kind === 'annotation' ? (
-                          <AnnotationDetails
-                            annotations={draftAnnotations}
-                            onEdit={async (annotationId, comment) => {
-                              setAnnotationComments((current) => ({
-                                ...current,
-                                [annotationId]: comment,
-                              }))
-                              return true
-                            }}
-                            onRemove={(annotationId) => {
-                              setAnnotationSampleIds((current) =>
-                                current.filter((id) => String(id) !== annotationId)
-                              )
-                              if (draftAnnotations.length === 1)
-                                setReferenceTypes((current) =>
-                                  current.filter((item) => item !== kind)
-                                )
-                            }}
-                          />
-                        ) : (
-                          <div className="grid gap-[var(--vds-space-1)]">
-                            {selectionSampleIds.map((id) => (
-                              <SelectionQuote
-                                key={id}
-                                label={t('conversation.contextPreviewSample')}
-                                text={referenceDetails.selection}
-                                onOpen={() => setMessage({ kind: 'opened', title: label })}
-                                removeLabel={t('conversation.contextRemove', { name: label })}
-                                onRemove={() => {
-                                  setSelectionSampleIds((current) =>
-                                    current.filter((item) => item !== id)
+                            {kind === 'annotation' ? (
+                              <AnnotationDetails
+                                annotations={draftAnnotations}
+                                onEdit={async (annotationId, comment) => {
+                                  setAnnotationComments((current) => ({
+                                    ...current,
+                                    [annotationId]: comment,
+                                  }))
+                                  return true
+                                }}
+                                onRemove={(annotationId) => {
+                                  setAnnotationSampleIds((current) =>
+                                    current.filter((id) => String(id) !== annotationId)
                                   )
-                                  if (selectionSampleIds.length === 1)
+                                  if (draftAnnotations.length === 1)
                                     setReferenceTypes((current) =>
                                       current.filter((item) => item !== kind)
                                     )
                                 }}
                               />
-                            ))}
-                          </div>
-                        )}
-                      </ReferencePreview>
-                    </HoverCard>
-                  ) : (
-                    attachment
-                  )
-                })}
-              </div>
-              <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
-                {t(referencesOnly ? 'attachments.afterSend' : 'attachments.referencesSent')}
-              </h3>
-              <div className="flex min-w-0 flex-nowrap gap-[var(--vds-space-2)] overflow-x-auto p-[var(--vds-space-1)]">
-                {referenceKinds.map((kind) => (
-                  <SentReferenceAttachment
-                    key={kind}
-                    variant={
-                      kind === 'annotation'
-                        ? 'annotation'
-                        : kind === 'session' || kind === 'skill'
-                          ? 'text'
-                          : 'default'
-                    }
-                    data-testid={`sent-reference-attachment-example-${kind}`}
-                    icon={
-                      kind === 'selection' ? (
-                        <TextSelect />
-                      ) : kind === 'session' ? (
-                        <MessageCircle size={12} strokeWidth={1.5} />
-                      ) : kind === 'skill' ? (
-                        <Hammer size={12} strokeWidth={1.5} />
+                            ) : (
+                              <div className="grid gap-[var(--vds-space-1)]">
+                                {selectionSampleIds.map((id) => (
+                                  <SelectionQuote
+                                    key={id}
+                                    label={t('conversation.contextPreviewSample')}
+                                    text={referenceDetails.selection}
+                                    onOpen={() => setMessage({ kind: 'opened', title: label })}
+                                    removeLabel={t('conversation.contextRemove', { name: label })}
+                                    onRemove={() => {
+                                      setSelectionSampleIds((current) =>
+                                        current.filter((item) => item !== id)
+                                      )
+                                      if (selectionSampleIds.length === 1)
+                                        setReferenceTypes((current) =>
+                                          current.filter((item) => item !== kind)
+                                        )
+                                    }}
+                                  />
+                                ))}
+                              </div>
+                            )}
+                          </ReferencePreview>
+                        </HoverCard>
                       ) : (
-                        <Icon name="quote" size={12} />
+                        attachment
                       )
-                    }
-                    label={
-                      kind === 'selection'
-                        ? assistantText('contextGroups.selections', {
-                            count: sentSelectionSampleIds.length,
-                          })
-                        : kind === 'annotation'
-                          ? assistantText('contextGroups.annotations', {
-                              count: annotationSamples.length,
-                            })
-                          : referenceLabels[kind]
-                    }
-                    description={
-                      kind === 'selection'
-                        ? selectionSample.source
-                        : kind === 'annotation'
-                          ? annotationSamples[0].previewText
-                          : undefined
-                    }
-                    onOpen={
-                      kind === 'session'
-                        ? () => setMessage({ kind: 'opened', title: referenceLabels[kind] })
-                        : undefined
-                    }
-                    details={
-                      kind === 'selection' ? (
-                        <div
-                          data-testid="sent-reference-attachment-details-selection"
-                          className="grid gap-[var(--vds-space-1)]"
-                        >
-                          {sentSelectionSampleIds.map((id) => (
-                            <SelectionQuote
-                              key={id}
-                              text={referenceDetails.selection}
-                              label={t('conversation.contextPreviewSample')}
-                              onOpen={() =>
-                                setMessage({ kind: 'opened', title: referenceLabels.selection })
-                              }
-                            />
-                          ))}
-                        </div>
-                      ) : kind === 'annotation' ? (
-                        <AnnotationDetails annotations={annotationSamples} />
-                      ) : undefined
-                    }
-                  />
-                ))}
-              </div>
+                    })}
+                  </div>
+                </>
+              )}
+              {scene !== 'before' && (
+                <>
+                  {!scene && (
+                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
+                      {t(referencesOnly ? 'attachments.afterSend' : 'attachments.referencesSent')}
+                    </h3>
+                  )}
+                  <div className="flex min-w-0 flex-nowrap gap-[var(--vds-space-2)] overflow-x-auto p-[var(--vds-space-1)]">
+                    {referenceKinds.map((kind) => (
+                      <SentReferenceAttachment
+                        key={kind}
+                        variant={
+                          kind === 'annotation'
+                            ? 'annotation'
+                            : kind === 'session' || kind === 'skill'
+                              ? 'text'
+                              : 'default'
+                        }
+                        data-testid={`sent-reference-attachment-example-${kind}`}
+                        icon={
+                          kind === 'selection' ? (
+                            <TextSelect />
+                          ) : kind === 'session' ? (
+                            <MessageCircle size={12} strokeWidth={1.5} />
+                          ) : kind === 'skill' ? (
+                            <Hammer size={12} strokeWidth={1.5} />
+                          ) : (
+                            <Icon name="quote" size={12} />
+                          )
+                        }
+                        label={
+                          kind === 'selection'
+                            ? assistantText('contextGroups.selections', {
+                                count: sentSelectionSampleIds.length,
+                              })
+                            : kind === 'annotation'
+                              ? assistantText('contextGroups.annotations', {
+                                  count: annotationSamples.length,
+                                })
+                              : referenceLabels[kind]
+                        }
+                        description={
+                          kind === 'selection'
+                            ? selectionSample.source
+                            : kind === 'annotation'
+                              ? annotationSamples[0].previewText
+                              : undefined
+                        }
+                        onOpen={
+                          kind === 'session'
+                            ? () => setMessage({ kind: 'opened', title: referenceLabels[kind] })
+                            : undefined
+                        }
+                        details={
+                          kind === 'selection' ? (
+                            <div
+                              data-testid="sent-reference-attachment-details-selection"
+                              className="grid gap-[var(--vds-space-1)]"
+                            >
+                              {sentSelectionSampleIds.map((id) => (
+                                <SelectionQuote
+                                  key={id}
+                                  text={referenceDetails.selection}
+                                  label={t('conversation.contextPreviewSample')}
+                                  onOpen={() =>
+                                    setMessage({ kind: 'opened', title: referenceLabels.selection })
+                                  }
+                                />
+                              ))}
+                            </div>
+                          ) : kind === 'annotation' ? (
+                            <AnnotationDetails annotations={annotationSamples} />
+                          ) : undefined
+                        }
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
             </>
           )}
         </>
       )}
-      <div className="flex min-w-0 items-center justify-between gap-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
-        <span className="min-w-0 truncate">{messageText}</span>
+      {!scene && (
+        <div className="flex min-w-0 items-center justify-between gap-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
+          <span className="min-w-0 truncate">{messageText}</span>
+          <Button
+            size="sm"
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setRefs(initialRefs)
+              setReferenceTypes(referenceKinds)
+              setSelectionSampleIds([0, 1, 2])
+              setSentSelectionSampleIds([0, 1, 2])
+              setAnnotationSampleIds([0, 1])
+              setAnnotationComments({})
+              setImages(initialImages)
+              setSelectedImage(null)
+              setMessage({ kind: 'reset' })
+            }}
+          >
+            {t('attachments.reset')}
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function AttachmentScenes({ kind }: { kind: 'images' | 'files' | 'context' }): React.JSX.Element {
+  const { t } = useTranslation('examples')
+  const descriptions = {
+    images: {
+      before: 'attachments.usage.images.before',
+      after: 'attachments.usage.images.after',
+    },
+    files: {
+      before: 'attachments.usage.files.before',
+      after: 'attachments.usage.files.after',
+    },
+    context: {
+      before: 'attachments.usage.context.before',
+      after: 'attachments.usage.context.after',
+    },
+  } as const
+  const [scene, setScene] = useState<'before' | 'after'>('before')
+  const [revision, setRevision] = useState(0)
+  return (
+    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+      <div
+        role="group"
+        aria-label={t('attachments.scenes')}
+        className="flex flex-wrap items-center gap-[var(--vds-space-2)]"
+      >
+        {(['before', 'after'] as const).map((value) => (
+          <Button
+            key={value}
+            size="sm"
+            variant={scene === value ? 'primary' : 'outline'}
+            aria-pressed={scene === value}
+            onClick={() => setScene(value)}
+          >
+            {t(value === 'before' ? 'attachments.beforeSend' : 'attachments.afterSend')}
+          </Button>
+        ))}
         <Button
+          className="ml-auto w-fit shrink-0"
           size="sm"
-          type="button"
           variant="outline"
-          onClick={() => {
-            setRefs(initialRefs)
-            setReferenceTypes(referenceKinds)
-            setSelectionSampleIds([0, 1, 2])
-            setSentSelectionSampleIds([0, 1, 2])
-            setAnnotationSampleIds([0, 1])
-            setAnnotationComments({})
-            setImages(initialImages)
-            setSelectedImage(null)
-            setMessage({ kind: 'reset' })
-          }}
+          onClick={() => setRevision((value) => value + 1)}
         >
-          {t('attachments.reset')}
+          {t('authorization.reset')}
         </Button>
+      </div>
+      <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+        {t(descriptions[kind][scene])}
+      </p>
+      <div className="grid min-h-[var(--vds-component-preview-height)] min-w-0 content-center rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-4)]">
+        <AttachmentsExample
+          key={`${kind}-${scene}-${revision}`}
+          imagesOnly={kind === 'images'}
+          filesOnly={kind === 'files'}
+          referencesOnly={kind === 'context'}
+          scene={scene}
+        />
       </div>
     </div>
   )
@@ -2951,9 +3067,12 @@ export function ComponentsPage({
   const activeExampleCode =
     activeExample === 'conversation-approval' || activeExample === 'conversation-confirmation'
       ? confirmationExampleSource
-      : activeExample === 'alert'
-        ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
-        : extractSectionCode(componentsPageSource, activeExample)
+      : activeExample === 'conversation-artifact-files' ||
+          activeExample === 'conversation-artifact-images'
+        ? artifactExampleSource
+        : activeExample === 'alert'
+          ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
+          : extractSectionCode(componentsPageSource, activeExample)
   const closeNavigationTab = (id: string): void => {
     setNavigationTabsItems((items) => items.filter((item) => item.id !== id))
     if (navigationTabsValue === id) {
@@ -3011,7 +3130,11 @@ export function ComponentsPage({
       'image-preview': <ImagePreviewExample />,
       attachments: <AttachmentsExample filesOnly />,
       'conversation-messages': <Message text={t('conversation.sampleText')} />,
-      'conversation-context': <AttachmentsExample filesOnly />,
+      'conversation-artifact-files': <ArtifactSample kind="files" />,
+      'conversation-artifact-images': <ArtifactSample kind="images" />,
+      'conversation-images': <AttachmentsExample imagesOnly scene="before" />,
+      'conversation-files': <AttachmentsExample filesOnly scene="before" />,
+      'conversation-context': <AttachmentsExample referencesOnly scene="before" />,
       'conversation-clarify': <ConversationMaterialExample material="clarification" compact />,
       'conversation-openui': <OpenUIPreview name={openUIEntries[0].name} />,
       chart: <ExampleBarChart />,
@@ -3116,25 +3239,39 @@ export function ComponentsPage({
           </nav>
         </aside>
 
-        <div
-          className={
+        <ScrollArea
+          overlay
+          className="h-full min-h-0 min-w-0"
+          viewportClassName={
             !externalNavigation &&
             (selectedOfficialEntry || selectedOpenUIEntry || selectedConversationPreview)
-              ? 'h-full min-h-0 min-w-0 overflow-hidden'
-              : 'h-full min-h-0 min-w-0 overflow-y-auto pr-[var(--vds-space-1)]'
+              ? 'h-full min-h-0 !overflow-hidden'
+              : 'h-full min-h-0'
           }
           aria-label={t('shell.preview')}
         >
           <Showcase
             key={activeExample}
+            previewOnly={
+              activeExample === 'conversation-approval' ||
+              activeExample === 'conversation-confirmation'
+            }
             title={selectedLabel ? t(selectedLabel) : activeExample}
             description={externalNavigation?.description?.(activeExample) ?? ''}
+            descriptionClassName={
+              activeExample === 'conversation-approval' ||
+              activeExample === 'conversation-confirmation'
+                ? '!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-text-primary)]'
+                : undefined
+            }
             sample={sample(activeExample)}
             code={sampleCode}
             usageLabel={externalNavigation?.usageLabel ?? t('shell.preview')}
             reference={externalNavigation?.renderReference?.(activeExample, undefined, sampleCode)}
             usageReference={
-              externalNavigation?.renderReference
+              externalNavigation?.renderReference &&
+              activeExample !== 'conversation-approval' &&
+              activeExample !== 'conversation-confirmation'
                 ? (selected) =>
                     externalNavigation.renderReference!(activeExample, selected, activeExampleCode)
                 : undefined
@@ -3208,7 +3345,18 @@ export function ComponentsPage({
                   <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
                     {t('conversation.approval')}
                   </h2>
-                  <ConfirmationExample />
+                  <ConfirmationExample
+                    reference={
+                      externalNavigation?.renderReference
+                        ? (selected, code) =>
+                            externalNavigation.renderReference!(
+                              activeExample,
+                              selected,
+                              code ?? activeExampleCode
+                            )
+                        : undefined
+                    }
+                  />
                 </section>
               )}
               {activeExample === 'conversation-processing' && (
@@ -3241,32 +3389,22 @@ export function ComponentsPage({
                   </Tabs>
                 </section>
               )}
-              {activeExample === 'conversation-context' && (
-                <section
-                  id="conversation-context"
-                  className={exampleSectionClass('conversation-context', activeExample)}
-                >
-                  <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
-                    {t('conversation.context')}
-                  </h2>
-                  <Tabs defaultValue="images">
-                    <TabsList aria-label={t('conversation.context')}>
-                      <TabsTrigger value="images">{t('prototype.images')}</TabsTrigger>
-                      <TabsTrigger value="files">{t('prototype.files')}</TabsTrigger>
-                      <TabsTrigger value="context">{t('conversation.context')}</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="images" className="mt-[var(--vds-space-4)]">
-                      <AttachmentsExample imagesOnly />
-                    </TabsContent>
-                    <TabsContent value="files" className="mt-[var(--vds-space-4)]">
-                      <AttachmentsExample filesOnly />
-                    </TabsContent>
-                    <TabsContent value="context" className="mt-[var(--vds-space-4)]">
-                      <ConversationMaterialExample material="context" />
-                    </TabsContent>
-                  </Tabs>
-                </section>
-              )}
+              {(['files', 'images'] as const).map((kind) => {
+                const id = `conversation-artifact-${kind}`
+                return activeExample === id ? (
+                  <section key={id} id={id} className={exampleSectionClass(id, activeExample)}>
+                    <ArtifactScenes kind={kind} />
+                  </section>
+                ) : null
+              })}
+              {(['images', 'files', 'context'] as const).map((kind) => {
+                const id = `conversation-${kind}`
+                return activeExample === id ? (
+                  <section key={id} id={id} className={exampleSectionClass(id, activeExample)}>
+                    <AttachmentScenes kind={kind} />
+                  </section>
+                ) : null
+              })}
               {(Object.keys(conversationStates) as ConversationMaterial[]).map((material) => {
                 const id = `conversation-${material}`
                 const selected =
@@ -6245,7 +6383,7 @@ export function ComponentsPage({
                 <CodePreview code={activeExampleCode} />
               )}
           </Showcase>
-        </div>
+        </ScrollArea>
       </div>
     </main>
   )

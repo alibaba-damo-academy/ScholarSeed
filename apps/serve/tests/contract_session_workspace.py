@@ -63,7 +63,7 @@ from service.identity.service.skill_credentials import (  # noqa: E402
     skill_credentials_from_env,
 )
 from service.persistence.notifications import NotificationConnection  # noqa: E402
-from service.platform.activity import ActivityDomain, MaintenanceActive  # noqa: E402
+from service.platform.activity import ActivityDomain  # noqa: E402
 from service.platform.notifications import ChangeHub  # noqa: E402
 
 PASS = 0
@@ -828,9 +828,13 @@ class ResumeIOContracts(unittest.IsolatedAsyncioTestCase):
         )
         self.owner = SessionPrincipal("resume-owner")
         self.loop_thread = threading.get_ident()
-        payload, status = await self.service.open(
-            {"project_path": str(self.project)}, self.owner, actor_id=self.owner.user_id
-        )
+        await self.prepare_cold_source({"project_path": str(self.project)})
+        self.hub = ChangeHub("resume-io")
+        self.catalog.observe = lambda connection: observe_chat(connection, self.hub, shared=True)
+        self.service._events.observe = self.catalog.observe
+
+    async def prepare_cold_source(self, request: dict, thread: str = "retained-thread") -> None:
+        payload, status = await self.service.open(request, self.owner, actor_id=self.owner.user_id)
         self.assertEqual(status, 200)
         self.session_id = payload["session_id"]
         record = self.catalog.get(self.session_id)
@@ -848,15 +852,12 @@ class ResumeIOContracts(unittest.IsolatedAsyncioTestCase):
                 runtime_version="0.147.0",
                 protocol_version="2",
                 protocol_schema_hash="resume-io-schema",
-                opaque_session_ref="retained-thread",
+                opaque_session_ref=thread,
                 capabilities=CapabilitySet(),
             ),
         )
         self.sessions.pop(self.session_id)
         self.runtime.opens.clear()
-        self.hub = ChangeHub("resume-io")
-        self.catalog.observe = lambda connection: observe_chat(connection, self.hub, shared=True)
-        self.service._events.observe = self.catalog.observe
 
     async def resume(self, principal: SessionPrincipal | None = None):
         return await self.service.open(
@@ -864,6 +865,50 @@ class ResumeIOContracts(unittest.IsolatedAsyncioTestCase):
             principal or self.owner,
             actor_id="gateway-actor",
         )
+
+    async def test_resume_attaches_legacy_session_once_and_preserves_workdir(self) -> None:
+        assigned_id = self.session_id
+        with patch("service.chat.service.sessions.SESSION_RUNTIME_DIR", self.root / "legacy"):
+            await self.prepare_cold_source({}, thread="unassigned-thread")
+        before = self.catalog.get(self.session_id)
+        assert before is not None
+        self.assertIsNone(before.project_path)
+        resolver = AsyncMock(return_value=self.project)
+        self.service.bind_default_project(resolver)
+        for _ in range(2):
+            payload, status = await self.resume()
+            self.assertEqual(status, 200, payload)
+            self.assertEqual(payload["project_path"], str(self.project))
+            self.assertEqual(payload["runtime_workdir"], before.runtime_workdir)
+        after = self.catalog.get(self.session_id)
+        assert after is not None
+        self.assertEqual(after.project_path, str(self.project))
+        self.assertEqual(after.output_root, before.output_root)
+        self.assertEqual(self.runtime.opens[-1]["output_root"], Path(before.output_root))
+        self.assertEqual(self.runtime.opens[-1]["cwd"], Path(before.runtime_workdir))
+        self.session_id = assigned_id
+        self.assertEqual((await self.resume())[1], 200)
+        resolver.assert_awaited_once_with(self.owner.user_id)
+
+    async def test_explicit_project_assignment_wins_during_default_resolution(self) -> None:
+        with patch("service.chat.service.sessions.SESSION_RUNTIME_DIR", self.root / "legacy"):
+            await self.prepare_cold_source({}, thread="concurrent-thread")
+
+        async def resolve_default(_owner: str) -> Path:
+            self.catalog.relocate(
+                self.session_id,
+                self.owner,
+                project_path=str(self.project),
+                runtime_workdir=str(self.project),
+                output_root=str(self.project),
+            )
+            return self.root / "literature"
+
+        self.service.bind_default_project(resolve_default)
+        payload, status = await self.resume()
+        self.assertEqual(status, 200, payload)
+        self.assertEqual(payload["project_path"], str(self.project))
+        self.assertEqual(payload["runtime_workdir"], str(self.project))
 
     async def test_cold_and_warm_restore_keep_sqlite_and_validation_off_loop(self) -> None:
         observed_threads = []

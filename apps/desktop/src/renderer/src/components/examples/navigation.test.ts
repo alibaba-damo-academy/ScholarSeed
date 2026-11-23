@@ -12,8 +12,11 @@ test('conversation directory merges permission and literature confirmation into 
     [
       'prototype-overview',
       'conversation-messages',
+      'conversation-images',
+      'conversation-files',
       'conversation-context',
-      'conversation-artifacts',
+      'conversation-artifact-files',
+      'conversation-artifact-images',
       'conversation-citations',
       'conversation-body',
       'conversation-confirmation',
@@ -28,7 +31,7 @@ test('conversation directory merges permission and literature confirmation into 
   )
   assert.deepEqual(
     conversationEntries.slice(1).map((entry) => entry.number),
-    ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13']
+    ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16']
   )
 })
 
@@ -38,14 +41,14 @@ test('A2UI follows workbench with the existing Canvas and OpenUI directory', () 
     {
       id: 'conversation-canvas',
       labelKey: 'a2uiPreview.canvas',
-      number: '12',
+      number: '15',
       status: 'available',
       preview: 'Canvas',
     },
     {
       id: 'conversation-openui',
       labelKey: 'a2uiPreview.components',
-      number: '13',
+      number: '16',
       status: 'available',
       directory: 'openui',
     },
@@ -69,7 +72,7 @@ test('charts is a separate category reusing the official Plot preview', () => {
     {
       id: 'conversation-chart',
       labelKey: 'chartPreview.general',
-      number: '09',
+      number: '12',
       status: 'available',
       preview: 'Plot',
     },
@@ -80,19 +83,20 @@ test('dialogue components keep artifacts, citations, body, confirmation and clar
   assert.deepEqual(
     conversationSections[1].items.map(({ id, number }) => ({ id, number })),
     [
-      { id: 'conversation-artifacts', number: '03' },
-      { id: 'conversation-citations', number: '04' },
-      { id: 'conversation-body', number: '05' },
-      { id: 'conversation-confirmation', number: '06' },
-      { id: 'conversation-clarify', number: '07' },
-      { id: 'conversation-processing', number: '08' },
+      { id: 'conversation-artifact-files', number: '05' },
+      { id: 'conversation-artifact-images', number: '06' },
+      { id: 'conversation-citations', number: '07' },
+      { id: 'conversation-body', number: '08' },
+      { id: 'conversation-confirmation', number: '09' },
+      { id: 'conversation-clarify', number: '10' },
+      { id: 'conversation-processing', number: '11' },
     ]
   )
 })
 
-test('user input groups attachments under reference context', () => {
+test('user input exposes images, files and references as independent entries', () => {
   assert.deepEqual(
     conversationSections[0].items.map((entry) => entry.id),
-    ['conversation-messages', 'conversation-context']
+    ['conversation-messages', 'conversation-images', 'conversation-files', 'conversation-context']
   )
 })

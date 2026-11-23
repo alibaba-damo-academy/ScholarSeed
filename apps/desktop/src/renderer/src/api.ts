@@ -890,6 +890,8 @@ export interface ServeSession {
   recovery_pending?: boolean
   /** A live run is blocked on a user question or permission decision. */
   waiting?: boolean
+  display_child_count?: number
+  display_group_pinned?: boolean
   pinned?: boolean
   kind?: string
   match?: {
@@ -1117,18 +1119,18 @@ export async function loadSessionCatalog(
   return requestSessionCatalog(options, true)
 }
 
-export async function listAllSessions(
+export async function* sessionCatalogPages(
   options: SessionListOptions = {},
   active: () => boolean = () => true,
   behavior: { synchronizeRoots?: boolean } = {}
-): Promise<ServeSession[] | null> {
+): AsyncGenerator<{ rows: ReadonlyMap<string, ServeSession>; hasMore: boolean }, void> {
   const sessions = new Map<string, ServeSession>()
   const cursors = new Set<string>()
   let cursor = options.cursor
   let restarted = false
   for (;;) {
     const result = await requestSessionCatalog({ ...options, cursor })
-    if (!active()) return null
+    if (!active()) return
     if (!result.ok) {
       if (result.failure.code === SESSION_CATALOG_CURSOR_INVALID_CODE && cursor && !restarted) {
         restarted = true
@@ -1137,23 +1139,33 @@ export async function listAllSessions(
         cursor = undefined
         continue
       }
-      return null
+      throw new Error('Session catalog request failed')
     }
     for (const session of result.catalog.sessions) {
       if (!sessions.has(session.session_id)) sessions.set(session.session_id, session)
     }
     cursor = result.catalog.next_cursor || undefined
-    if (!cursor) break
-    if (cursor && cursors.has(cursor)) return null
+    if (cursor && cursors.has(cursor)) throw new Error('Repeated session catalog cursor')
     if (cursor) cursors.add(cursor)
+    else if (behavior.synchronizeRoots !== false) syncSessionRoots([...sessions.values()])
+    yield { rows: sessions, hasMore: Boolean(cursor) }
+    if (!cursor) return
   }
-  const rows = [...sessions.values()]
+}
+
+export async function listAllSessions(
+  options: SessionListOptions = {},
+  active: () => boolean = () => true,
+  behavior: { synchronizeRoots?: boolean } = {}
+): Promise<ServeSession[] | null> {
   try {
-    if (behavior.synchronizeRoots !== false) syncSessionRoots(rows)
-    return rows
+    for await (const page of sessionCatalogPages(options, active, behavior)) {
+      if (!page.hasMore) return [...page.rows.values()]
+    }
   } catch {
     return null
   }
+  return null
 }
 
 export async function listSessionCatalog(

@@ -16,8 +16,11 @@ const PREFIX = '\0navigation-probe:'
 const ENTRY = 'navigation-entry'
 const HOST = '/features/project/Navigation.tsx'
 const TIMEOUT = 10000
+const NAVIGATION_DEPS = {
+  include: ['react', 'react-dom/client', '@tanstack/react-virtual', 'lucide-react'],
+}
 const PROJECT_PANEL_WIDTH = 264
-const CATALOG_PAGE_SIZE = 500
+const CATALOG_PAGE_SIZE = 60
 const DRAG_VIEWPORT = { width: 1040, height: 660 }
 const modules: Record<string, string> = {
   'react-i18next': `export const useTranslation = () => ({ t: key => key === 'sessionOrderFailed' ? window.probe.failureLabel ?? key : key })`,
@@ -34,6 +37,13 @@ const modules: Record<string, string> = {
       if (window.probe.deferArchiveLoads) await new Promise(resolve => { window.probe.releaseArchiveLoad = resolve })
       if (window.probe.failArchiveLoads) return null
       return projectPath === '/a' ? archives.map(row => ({...row})) : []
+    }
+    export async function* sessionCatalogPages({projectPath, limit}, active) {
+      const catalog = await listSessionCatalog({projectPath, complete:true})
+      for (let n = limit; active(); n += limit) {
+        yield {rows: new Map(catalog.sessions.slice(0,n).map(row => [row.session_id,row])), hasMore:n < catalog.sessions.length}
+        if (n >= catalog.sessions.length) return
+      }
     }
     export function setSessionArchived(id, archived) {
       window.probe.restoreCalls.push({id, archived})
@@ -88,7 +98,7 @@ const modules: Record<string, string> = {
   `,
   '../../store': `
     import { useSyncExternalStore } from 'react'
-    let project = { path: '/a', name: 'Project A' }
+    let project = { id:'project-alpha', path: '/a', name: 'Project A' }
     let revision = 0
     let state = { homeSelectedProjectId: 'project-alpha', globalSearchOpen: false, globalSearchMode: 'files', sessions: [], threads: {}, activeSession: null, archivedSession: null, aiPanel: {}, sessionActivitySeen: {}, collapsedSessionIds: {}, sessionCatalogRevision: 0, workbenchLayout: {} }
     const subscribers = new Set()
@@ -98,10 +108,10 @@ const modules: Record<string, string> = {
     export function useApp() {
       const sessionCatalogRevision = useSyncExternalStore(subscribe, () => revision)
       window.probe.refreshCatalog = () => { state.sessionCatalogRevision++; refresh() }
-      window.probe.switchProject = path => { project = { path, name: path }; state = {...state, archivedSession:null}; window.probe.refreshCatalog() }
+      window.probe.switchProject = path => { project = { id:path, path, name: path }; state = {...state, archivedSession:null}; window.probe.refreshCatalog() }
       window.probe.state = () => state
       const set = patch => { state = {...state, ...(typeof patch === 'function' ? patch(state) : patch)}; refresh() }
-      return { state, set, act: { openWorkbenchView() {}, startPanelDraft() {}, toggleSessionChildren(id) { set({collapsedSessionIds:{...state.collapsedSessionIds,[id]:!state.collapsedSessionIds[id]}}) }, openSession(id, focus, intent) { window.probe.opened.push(id); window.probe.openIntent = intent; set({activeSession:id, archivedSession:null}) } } }
+      return { state, set, act: { openWorkbenchView() {}, startPanelDraft() {}, toggleSessionChildren(id) { set({collapsedSessionIds:{...state.collapsedSessionIds,[id]:!state.collapsedSessionIds[id]}}) }, openSession(target, focus, intent) { const id = typeof target === "string" ? target : target.id; window.probe.opened.push(id); window.probe.openIntent = intent; set({activeSession:id, archivedSession:null}) } } }
     }
   `,
   '../../session': `export const sessionDisplayTitle = row => row.title`,
@@ -149,6 +159,7 @@ for (const parentPinned of [true, false]) {
       root: ROOT,
       plugins: [probePlugin(), react()],
       cacheKey: 'navigation',
+      optimizeDeps: NAVIGATION_DEPS,
       server: { host: '127.0.0.1', port: 0 },
     })
     let browser: Browser | undefined
@@ -308,6 +319,7 @@ test('project tasks preserve pinning and support isolated archived previews, res
     root: ROOT,
     plugins: [probePlugin(), react()],
     cacheKey: 'navigation',
+    optimizeDeps: NAVIGATION_DEPS,
     server: { host: '127.0.0.1', port: 0 },
   })
   let browser: Browser | undefined
@@ -836,9 +848,16 @@ test('project tasks preserve pinning and support isolated archived previews, res
         },
       ])
     }, CATALOG_PAGE_SIZE)
-    await expect(page.locator('[data-testid^="project-task-"][draggable]')).toHaveCount(
-      CATALOG_PAGE_SIZE + 2
-    )
+    await expect(page.getByTestId('project-task-page-0')).toBeAttached()
+    await expect(page.getByTestId('project-task-last-child')).toHaveCount(0)
+    const more = page.getByRole('button', { name: 'loadMore' })
+    await more.scrollIntoViewIfNeeded()
+    await expect(more).toHaveCount(0)
+    const viewport = page.locator('.vds-scroll-area__viewport[aria-label="tasks"]')
+    await viewport.evaluate((element) => {
+      element.scrollTop = element.scrollHeight
+    })
+    await expect(page.getByTestId('project-task-page-0')).toHaveCount(0)
     await expect(page.getByTestId('project-task-last-child')).toBeAttached()
     await expect(
       page
@@ -875,6 +894,7 @@ test('project list directly detaches children without shifting the drag source',
     root: ROOT,
     plugins: [probePlugin(), react()],
     cacheKey: 'navigation',
+    optimizeDeps: NAVIGATION_DEPS,
     server: { host: '127.0.0.1', port: 0 },
   })
   let browser: Browser | undefined

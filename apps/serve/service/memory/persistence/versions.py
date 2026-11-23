@@ -14,6 +14,9 @@ VERSION_DDL = (
     "CREATE TABLE IF NOT EXISTS memory_file_current(owner TEXT NOT NULL,namespace TEXT NOT NULL,version INTEGER NOT NULL REFERENCES memory_file_versions(id),state TEXT NOT NULL,PRIMARY KEY(owner,namespace))",
     "CREATE TABLE IF NOT EXISTS memory_file_pins(session_id TEXT NOT NULL,scope TEXT NOT NULL,version INTEGER NOT NULL REFERENCES memory_file_versions(id),PRIMARY KEY(session_id,scope))",
     "CREATE TABLE IF NOT EXISTS memory_session_lifecycle(session_id TEXT PRIMARY KEY,owner TEXT NOT NULL,pending_release INTEGER NOT NULL DEFAULT 0,pending_reflection TEXT NOT NULL DEFAULT '')",
+    "CREATE TABLE IF NOT EXISTS memory_idle_schedule(session_id TEXT PRIMARY KEY REFERENCES memory_session_lifecycle(session_id) ON DELETE CASCADE,due_at REAL,generation INTEGER NOT NULL DEFAULT 0)",
+    "CREATE INDEX IF NOT EXISTS memory_idle_due ON memory_idle_schedule(due_at,session_id) WHERE due_at IS NOT NULL",
+    "CREATE INDEX IF NOT EXISTS memory_deferred_sessions ON memory_session_lifecycle(session_id) WHERE pending_release=1 OR pending_reflection != ''",
     "CREATE TABLE IF NOT EXISTS memory_reflection_state(key TEXT PRIMARY KEY,value TEXT NOT NULL)",
 )
 
@@ -98,6 +101,73 @@ class MemoryVersions:
                 (session_id, owner),
             )
 
+            db.execute(
+                "INSERT INTO memory_idle_schedule(session_id,due_at) VALUES (?,0) ON CONFLICT(session_id) DO UPDATE SET generation=generation+1",
+                (session_id,),
+            )
+
+    def scan_page(self, after, now, daily, limit):
+        with reader(self.path) as db:
+            candidates = (
+                ""
+                if daily
+                else """
+                AND l.session_id IN (
+                    SELECT session_id FROM memory_idle_schedule WHERE due_at <= ?
+                    UNION ALL SELECT session_id FROM memory_session_lifecycle
+                    WHERE pending_release=1 OR pending_reflection != ''
+                )"""
+            )
+            return [
+                dict(row)
+                for row in db.execute(
+                    f"""SELECT l.*, s.generation, s.due_at FROM memory_session_lifecycle l
+                    JOIN memory_idle_schedule s USING(session_id)
+                    WHERE l.session_id > ? {candidates}
+                    ORDER BY l.session_id LIMIT ?""",
+                    (after, limit) if daily else (after, now, limit),
+                )
+            ]
+
+    def finish_checks(self, results):
+        if results:
+            with transaction(self.path, immediate=True, private=True) as db:
+                db.executemany(
+                    "UPDATE memory_idle_schedule SET due_at=? WHERE session_id=? AND generation=?",
+                    results,
+                )
+
+    @staticmethod
+    def wake_in(db, session_id):
+        db.execute(
+            "UPDATE memory_idle_schedule SET due_at=0,generation=generation+1 WHERE session_id=?",
+            (session_id,),
+        )
+
+    def apply_activity(self, cursor, deadlines, *, reset=False):
+        with transaction(self.path, immediate=True, private=True) as db:
+            if reset:
+                db.execute("UPDATE memory_idle_schedule SET due_at=0,generation=generation+1")
+            db.executemany(
+                "UPDATE memory_idle_schedule SET due_at=?,generation=generation+1 WHERE session_id=?",
+                deadlines,
+            )
+            db.execute(
+                "INSERT OR REPLACE INTO memory_reflection_state(key,value) VALUES ('activity_cursor',?)",
+                (str(cursor),),
+            )
+
+    def check_settings(self, settings):
+        signature = encoded(settings)
+        if self.checkpoint("scan_settings") == signature:
+            return
+        with transaction(self.path, immediate=True, private=True) as db:
+            db.execute("UPDATE memory_idle_schedule SET due_at=0,generation=generation+1")
+            db.execute(
+                "INSERT OR REPLACE INTO memory_reflection_state(key,value) VALUES ('scan_settings',?)",
+                (signature,),
+            )
+
     def pin(self, session_id, owner, scope, version):
         with transaction(self.path, immediate=True, private=True) as db:
             row = db.execute(
@@ -180,21 +250,53 @@ class MemoryVersions:
             db.execute("DELETE FROM memory_session_lifecycle WHERE session_id=?", (session_id,))
 
     def defer(self, session_id, day=None):
-        with transaction(self.path, immediate=True, private=True) as db:
-            db.execute(
-                "UPDATE memory_session_lifecycle SET pending_release=1,pending_reflection=COALESCE(?,pending_reflection) WHERE session_id=?",
-                (day, session_id),
-            )
+        self.defer_many([session_id], day)
 
-    def reflected(self, session_id):
+    def defer_many(self, ids, day):
+        if ids:
+            with transaction(self.path, immediate=True, private=True) as db:
+                db.executemany(
+                    "UPDATE memory_session_lifecycle SET pending_release=1,pending_reflection=COALESCE(?,pending_reflection) WHERE session_id=?",
+                    ((day, sid) for sid in ids),
+                )
+
+    def finish_reflection(self, row, day, release, busy, replace_scopes):
+        """Check the binding generation and release both bindings and pins atomically."""
+        sid = row["session_id"]
         with transaction(self.path, immediate=True, private=True) as db:
+            current = db.execute(
+                "SELECT generation FROM memory_idle_schedule WHERE session_id=?", (sid,)
+            ).fetchone()
+            if current is None:
+                return
+            if current[0] != row["generation"]:
+                # A new binding owns its pins; retry consolidation with the new state.
+                db.execute(
+                    "UPDATE memory_session_lifecycle SET pending_reflection=? WHERE session_id=?",
+                    (day, sid),
+                )
+                return
+            if busy:
+                if release:
+                    db.execute(
+                        "UPDATE memory_session_lifecycle SET pending_release=1,pending_reflection=? WHERE session_id=?",
+                        (day, sid),
+                    )
+                return
+            if release:
+                replace_scopes(db, sid, row["owner"], {})
+                db.execute("DELETE FROM memory_file_pins WHERE session_id=?", (sid,))
             db.execute(
-                "UPDATE memory_session_lifecycle SET pending_reflection='' WHERE session_id=?",
-                (session_id,),
+                "UPDATE memory_session_lifecycle SET pending_release=0,pending_reflection='' WHERE session_id=?",
+                (sid,),
             )
 
     def checkpoint(self, key, value=None):
-        with transaction(self.path, immediate=True, private=True) as db:
+        with (
+            reader(self.path)
+            if value is None
+            else transaction(self.path, immediate=True, private=True)
+        ) as db:
             if value is not None:
                 db.execute(
                     "INSERT INTO memory_reflection_state(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
