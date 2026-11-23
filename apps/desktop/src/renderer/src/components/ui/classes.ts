@@ -1387,7 +1387,7 @@ export const selectTriggerValueClassName =
 export const selectTriggerIconClassName =
   'vds-select__trigger-icon inline-flex items-center justify-center flex-none [color:var(--vds-icon-outline-muted)] [font-size:14px] [line-height:1] transition-transform duration-[var(--vds-duration-fast)] ease-[var(--vds-ease-standard)] group-data-[state=open]:![transform:rotate(180deg)]'
 export const selectSeparatorClassName =
-  'vds-select__separator [height:var(--vds-border-width-1)] [margin:var(--vds-space-1)_0] [background:var(--vds-divider-default)]'
+  'vds-select__separator [height:var(--vds-border-width-1)] [margin:var(--vds-space-1)_0] [background:var(--vds-divider-menu)]'
 export const selectScrollButtonClassName =
   'vds-select__scroll-button flex items-center justify-center [min-height:var(--vds-control-height-sm)] [color:var(--vds-text-tertiary)]'
 export const sliderLabelClassName =

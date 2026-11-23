@@ -1497,7 +1497,7 @@ export function AiPanel({
             {inlineComposer && !compact && (
               <div
                 aria-hidden="true"
-                className="mx-[var(--vds-space-3)] h-[var(--vds-border-width-1)] shrink-0 bg-[var(--vds-divider-default)]"
+                className="mx-[var(--vds-space-3)] h-[var(--vds-border-width-1)] shrink-0 bg-[var(--vds-divider-menu)]"
               />
             )}
             <ConversationControls
