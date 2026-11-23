@@ -1066,6 +1066,7 @@ const HOME_RESET: Partial<AppState> = {
 }
 
 const SESSION_META = 'Codex'
+const RESTORED_MODEL_UNAVAILABLE = 'models.restoredUnavailable'
 const ANSWER_ANNOTATION_MUTATION_TOAST_ID = 'answer-annotation-mutation-failed'
 const ANSWER_ANNOTATION_REMOVE_TOAST_ID = 'answer-annotation-remove-failed'
 
@@ -1782,7 +1783,25 @@ export function StoreProvider({
       const projected = preferenceWriter.current?.isFrozen()
         ? preserveFrozenPreferences(current, next)
         : projectLayoutTransition(current, next)
-      return observeNavigation(current, followCanvasSession(current, projected), cause)
+      const result = observeNavigation(current, followCanvasSession(current, projected), cause)
+      const error = result.foregroundError
+      if (
+        typeof error === 'object' &&
+        error?.ns === 'components' &&
+        error.key === RESTORED_MODEL_UNAVAILABLE
+      ) {
+        const modelId = activeThread(result).runtime?.model_id
+        const catalogIsCurrent =
+          result.modelCatalogInstanceId !== null &&
+          result.modelCatalogInstanceId === result.serviceInstanceId
+        if (
+          result.activeSession !== current.activeSession ||
+          (catalogIsCurrent &&
+            result.catalog.models.some((model) => model.key === modelId && !model.disabled))
+        )
+          return { ...result, foregroundError: null }
+      }
+      return result
     })
   }, [])
   const observedNavigation = useRef(
@@ -2115,10 +2134,11 @@ export function StoreProvider({
     if (!model || model.disabled) {
       if (intent.sessionId) {
         intent.started = true
-        setState((current) => ({
-          ...current,
-          foregroundError: feedback('components', 'runtimePreparation.failed'),
-        }))
+        setState((current) =>
+          current.activeSession === intent.sessionId
+            ? { ...current, foregroundError: feedback('components', RESTORED_MODEL_UNAVAILABLE) }
+            : current
+        )
       }
       return
     }

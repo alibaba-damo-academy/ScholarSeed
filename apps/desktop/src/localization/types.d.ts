@@ -1257,6 +1257,7 @@ declare module 'i18next' {
             "builtin": "内置",
             "empty": "后端未返回模型。",
             "unavailable": "{{model}}（不可用）",
+            "restoredUnavailable": "此会话原用的模型当前不可用。请在输入框底部的模型菜单中选择一个可用模型。",
             "switchingTo": "正在切换至 {{model}}",
             "deferred": "模型与思考深度将在下一轮生效。",
             "defaultEffort": "模型默认",

@@ -107,6 +107,7 @@
     "builtin": "Built-in",
     "empty": "No models available.",
     "unavailable": "{{model}} (unavailable)",
+    "restoredUnavailable": "This conversation’s original model is unavailable. Choose an available model from the model menu at the bottom of the message box.",
     "switchingTo": "Switching to {{model}}",
     "deferred": "Model and reasoning effort apply next turn.",
     "defaultEffort": "Model default",
