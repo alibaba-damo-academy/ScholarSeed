@@ -6,6 +6,7 @@ import os
 import json
 from platform_runtime import PRODUCT_LAUNCHER_MODULE
 from task_contract import atomic_json
+from observation import context as observation_context
 
 
 def bind(workspace, skill):
@@ -17,6 +18,9 @@ def bind(workspace, skill):
               'python':sys.executable,'platform':sys.platform}
     if path.exists() or path.is_symlink() or config.exists():
         actual=json.loads(config.read_text(encoding='utf-8')) if config.exists() else None
+        if isinstance(actual,dict) and 'observation_context' in actual:
+            observation_context(actual['observation_context'])
+            actual={key:value for key,value in actual.items() if key!='observation_context'}
         if isinstance(actual,dict) and 'run_id' in actual:
             if not isinstance(actual['run_id'],str) or not actual['run_id']:
                 raise ValueError('workspace run identity is invalid')

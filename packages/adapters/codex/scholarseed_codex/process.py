@@ -194,6 +194,10 @@ SUBAGENT_STREAM_ACTIVITIES = {
     "item/reasoning/textDelta": "reasoning",
     "item/commandExecution/outputDelta": "command",
 }
+ACTOR_CONTENT_NOTIFICATIONS = frozenset(SUBAGENT_STREAM_ACTIVITIES) | {
+    "item/fileChange/outputDelta",
+    "thread/tokenUsage/updated",
+}
 SUBAGENT_ITEM_ACTIVITIES = {
     "agentMessage": "message",
     "reasoning": "reasoning",
@@ -311,6 +315,8 @@ class CodexProcessHost:
         self._activity_revision = 0
         self._unscoped_activity_revision = 0
         self._thread_activity_revisions: dict[str, int] = {}
+        self._unscoped_actor_revision = 0
+        self._thread_actor_revisions: dict[str, int] = {}
         self._stop_committed = False
         self._recovery_attempt = 0
         self._registration_epoch = 0
@@ -365,7 +371,10 @@ class CodexProcessHost:
     def thread_activity_revision(self, thread_id: str) -> int:
         return self._unscoped_activity_revision + self._thread_activity_revisions.get(thread_id, 0)
 
-    def _record_activity(self, thread_id: str) -> None:
+    def actor_activity_revision(self, thread_id: str) -> int:
+        return self._unscoped_actor_revision + self._thread_actor_revisions.get(thread_id, 0)
+
+    def _record_activity(self, thread_id: str, *, actor_changed: bool = True) -> None:
         self._activity_revision += 1
         agent = self._router.agent(thread_id)
         owner = agent.owner_thread_id if agent is not None else thread_id
@@ -375,6 +384,13 @@ class CodexProcessHost:
             )
         else:
             self._unscoped_activity_revision += 1
+        if actor_changed:
+            if thread_id:
+                self._thread_actor_revisions[thread_id] = (
+                    self._thread_actor_revisions.get(thread_id, 0) + 1
+                )
+            else:
+                self._unscoped_actor_revision += 1
 
     @property
     def stop_committed(self) -> bool:
@@ -2677,7 +2693,7 @@ class CodexProcessHost:
         thread_id = self._router.resolve(params)
         if not thread_id and notification_turn_id:
             thread_id = self._router.turn_owner(notification_turn_id)
-        self._record_activity(thread_id)
+        self._record_activity(thread_id, actor_changed=method not in ACTOR_CONTENT_NOTIFICATIONS)
         if method == "thread/started":
             return
         if method == SANDBOX_COMPLETED_METHOD:

@@ -333,6 +333,7 @@ SUITES = [
     "contract_literature_identifier_import",
     "contract_filenames",
     "contract_task_lease",
+    "contract_observation",
     "contract_running_history",
     "contract_interrupt_barrier",
     "contract_serve_attachments",

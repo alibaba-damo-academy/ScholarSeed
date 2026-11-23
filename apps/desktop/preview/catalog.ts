@@ -799,6 +799,19 @@ const CONVERSATION_SCENARIOS: readonly PreviewScenario[] = [
   },
   {
     ...scenario(
+      'conversation-subagents',
+      zh.conversationSubagents,
+      ['running', 'disconnected', 'reconnecting', 'cancelled', 'recovered', 'completed'],
+      [zh.conversationSubagentsStart, zh.conversationSubagentsResume],
+      [zh.conversationSubagentsScope]
+    ),
+    titleKey: 'conversationSubagents',
+    expectedKeys: ['conversationSubagentsStart', 'conversationSubagentsResume'],
+    limitationKeys: ['conversationSubagentsScope'],
+    simulation: { conversation: { mode: 'subagents', disconnectAfterDeltas: 1 } },
+  },
+  {
+    ...scenario(
       'conversation-recovery',
       '断线、失败与恢复',
       ['disconnected', 'reconnecting', 'failed', 'recovered'],

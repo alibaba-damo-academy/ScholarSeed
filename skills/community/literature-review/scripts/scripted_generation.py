@@ -74,13 +74,18 @@ async def _invoke(ws, stage, messages, cfg, identity=None, client=None, json_out
             raise GenerationError('SCHEMA_INVALID', 'max_attempts must be 1–3')
         for number in range(1, maximum+1):
             started = time.monotonic(); capture = {}; text = ''; error = None; retry = False
+            started_at = None; completed_at = None
             try:
                 from stream_progress import StreamProgress
                 async with StreamProgress(ws,stage,folder,number) as progress:
                     async with asyncio.timeout(cfg.get('request_deadline_sec',1800)):
-                        text = await client.chat_stream(messages, _capture=capture, _capture_raw=True,
-                            _on_chunk=progress.chunk, **({'response_format':{'type':'json_object'}} if json_output else {}),
-                            max_tokens=cfg['max_tokens'],temperature=cfg.get('temperature',.2))
+                        started_at = time.time()
+                        try:
+                            text = await client.chat_stream(messages, _capture=capture, _capture_raw=True,
+                                _on_chunk=progress.chunk, **({'response_format':{'type':'json_object'}} if json_output else {}),
+                                max_tokens=cfg['max_tokens'],temperature=cfg.get('temperature',.2))
+                        finally:
+                            completed_at = time.time()
                 if capture.get('finish_reason') == 'length':
                     raise GenerationError('OUTPUT_TRUNCATED', 'generation reached output capacity; main must decide the next action')
                 if capture.get('finish_reason') is None:
@@ -107,6 +112,7 @@ async def _invoke(ws, stage, messages, cfg, identity=None, client=None, json_out
                 if capture.get('raw_chunks') is not None:
                     save(folder/f'attempt-{number}.chunks.json', capture['raw_chunks'])
                 item = {'attempt':number, 'elapsed_sec':round(time.monotonic()-started,3),
+                        'started_at':started_at, 'completed_at':completed_at,
                         'finish_reason':capture.get('finish_reason'), 'usage':capture.get('usage'),
                         'response_models':capture.get('response_models', []), 'error':error.report() if error else None}
                 if getattr(client,'uses_runtime',False):
@@ -136,12 +142,12 @@ async def _invoke(ws, stage, messages, cfg, identity=None, client=None, json_out
             await client.async_client.close()
 
 
-async def generate(ws, stage, request=None, cfg=None, client=None):
+async def generate(ws, stage, request=None, cfg=None, client=None, execution_ref=None):
     stage_started = time.monotonic()
     ws = Path(ws)
     if stage=='manuscript':
         from chapter_pipeline import generate as generate_chapters
-        return await generate_chapters(ws,chapter_cfg=cfg,refine_cfg=cfg,client=client)
+        return await generate_chapters(ws,chapter_cfg=cfg,refine_cfg=cfg,client=client,execution_ref=execution_ref)
     task = task_input(ws, request)
     if stage == 'outline' and read_request(ws).get('execution', {}).get('mode') == 'quick':
         raise GenerationError(
@@ -230,9 +236,10 @@ async def generate(ws, stage, request=None, cfg=None, client=None):
 def main():
     p = argparse.ArgumentParser(); p.add_argument('stage', choices=['outline','manuscript'])
     p.add_argument('--workspace', required=True); p.add_argument('--request')
+    p.add_argument('--execution-ref')
     args = p.parse_args()
     ws = Path(args.workspace).resolve()
-    try: result = asyncio.run(generate(ws, args.stage, __import__('task_contract').json_input(args.request) if args.request else None))
+    try: result = asyncio.run(generate(ws, args.stage, __import__('task_contract').json_input(args.request) if args.request else None, execution_ref=args.execution_ref))
     except (ValueError, OSError, TypeError, KeyError, RuntimeError) as exc:
         result = diagnostic(exc); save(ws/f'_logs/{args.stage}_generation.json', result)
     print(json.dumps(result, ensure_ascii=False)); return int(result['status']=='FAILED')

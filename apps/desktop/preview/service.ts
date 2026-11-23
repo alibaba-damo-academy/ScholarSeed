@@ -22,6 +22,7 @@ import type {
   OpenResp,
   ProductEvent,
   ProductHilData,
+  ProductSubagentData,
   ServeSession,
   SkillInfo,
 } from '../src/renderer/src/api.ts'
@@ -91,11 +92,12 @@ import { PreviewRoots, PREVIEW_ROOTS_PATH } from './roots.ts'
 import { PreviewDeveloper, PreviewDeveloperError, PREVIEW_DEVELOPER } from './developer.ts'
 import {
   PREVIEW_CONVERSATION,
+  PREVIEW_SUBAGENTS,
   previewConversationPolicy,
   previewConversationStream,
   previewConversationTool,
 } from './conversation.ts'
-import type { PreviewConversationPolicy } from './conversation.ts'
+import type { PreviewConversationPolicy, PreviewSubagentAssignment } from './conversation.ts'
 import {
   PreviewAuthorization,
   PreviewAuthorizationError,
@@ -356,6 +358,10 @@ interface Session {
   artifactEnabled?: boolean
   deliver?: () => void
   authorization?: PreviewAuthorization
+  subagents?: {
+    active: Set<PreviewSubagentAssignment>
+    completed: Set<PreviewSubagentAssignment>
+  }
 }
 
 interface Instance {
@@ -1325,6 +1331,11 @@ function captureArtifacts(owner: PreviewArtifacts, session: Session, files: Prev
 function finish(session: Session, outcome: 'completed' | 'failed' | 'interrupted', interruptionReason?: string): void {
   if (!session.activeTurn) return
   clearTimers(session)
+  if (outcome === 'interrupted' && session.subagents) {
+    for (const assignment of session.subagents.active)
+      publishSubagent(session, 'subagent_interrupted', assignment, 'interrupted')
+    session.subagents.active.clear()
+  }
   if (outcome === 'completed' && session.deliver) {
     try {
       session.deliver()
@@ -1398,8 +1409,70 @@ function answer(session: Session, text: string): void {
   finish(session, 'completed')
 }
 
+function publishSubagent(
+  session: Session,
+  type: 'subagent_started' | 'subagent_status_changed' | 'subagent_completed' | 'subagent_interrupted',
+  assignment: PreviewSubagentAssignment,
+  status: 'running' | 'completed' | 'interrupted',
+  details?: ProductSubagentData['details']
+): void {
+  const root = session.activeTurn!
+  const id = `${root}-${assignment.id}`
+  publish(session, type, {
+    subagent_id: id,
+    parent_agent_id: session.id,
+    root_turn_id: root,
+    display_name: assignment.name,
+    actor_kind: 'subagent',
+    actor_id: id,
+    parent_actor_id: session.id,
+    status,
+    details,
+  }, id)
+}
+
+function runSubagentPreview(session: Session, { active, completed }: NonNullable<Session['subagents']>): void {
+  const reusedCheckpoint = completed.size > 0
+  for (const assignment of PREVIEW_SUBAGENTS.assignments) {
+    if (completed.has(assignment)) continue
+    active.add(assignment)
+    const item = {
+      recent_activity: assignment.activity,
+      activity_item_id: assignment.id,
+    }
+    publishSubagent(session, 'subagent_started', assignment, 'running')
+    publishSubagent(session, 'subagent_status_changed', assignment, 'running', {
+      ...item,
+      activity_phase: 'started',
+      public_summary: assignment.progress,
+    })
+    later(session, () => {
+      active.delete(assignment)
+      completed.add(assignment)
+      publishSubagent(session, 'subagent_completed', assignment, 'completed', {
+        ...item,
+        activity_phase: 'completed',
+        public_summary: assignment.result,
+      })
+      if (active.size === 0) answer(session, PREVIEW_SUBAGENTS.completed)
+    }, reusedCheckpoint ? PREVIEW_SUBAGENTS.resumedWorkMs : assignment.durationMs)
+  }
+  later(session, () => {
+    appendAnswer(session, reusedCheckpoint ? PREVIEW_SUBAGENTS.resumed : PREVIEW_SUBAGENTS.started)
+  }, PREVIEW_SUBAGENTS.disconnectAtMs)
+}
+
 function startTurn(instance: Instance, session: Session, body: Record<string, unknown>, references?: HistoryMessageReference[]): void {
   const scene = instance.conversation.mode
+  const text = Array.isArray(body.input)
+    ? body.input.map((item: { text?: string }) => item.text ?? '').join('\n')
+    : ''
+  const resumeSubagents = session.lastStatus === 'interrupted' && PREVIEW_SUBAGENTS.continuePrompt.test(text.trim())
+  const subagents = scene === 'subagents' ? {
+    active: new Set<PreviewSubagentAssignment>(),
+    completed: new Set(resumeSubagents ? session.subagents?.completed : undefined),
+  } : undefined
+  session.subagents = subagents
   session.artifactEnabled = Boolean(instance.artifacts)
   session.deliver =
     instance.artifacts && instance.artifactDelivery
@@ -1415,9 +1488,6 @@ function startTurn(instance: Instance, session: Session, body: Record<string, un
   session.activeTurn = `turn-${randomUUID()}`
   session.lastTurn = session.activeTurn
   session.lastStatus = 'running'
-  const text = Array.isArray(body.input)
-    ? body.input.map((item: { text?: string }) => item.text ?? '').join('\n')
-    : ''
   const userItem =
     typeof body.client_user_message_id === 'string'
       ? body.client_user_message_id
@@ -1512,6 +1582,8 @@ function startTurn(instance: Instance, session: Session, body: Record<string, un
         runtime_id: 'codex',
         active_turn_id: session.activeTurn!,
       })
+    } else if (subagents) {
+      runSubagentPreview(session, subagents)
     } else if (scene === 'failure' && session.turns === 1) finish(session, 'failed')
     else if (scene === 'tools') {
       const execution = previewConversationTool(instance.conversation)

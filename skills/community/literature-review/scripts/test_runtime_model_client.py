@@ -151,6 +151,8 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual(data,b'png from framework');self.assertEqual(error,'')
         self.assertEqual(calls,[('image-model','Actual drawing prompt','1536x1024')])
         self.assertEqual(attempts[0]['transport'],'runtime')
+        self.assertGreater(attempts[0].get('started_at', -1), 0)
+        self.assertGreaterEqual(attempts[0].get('completed_at', -1), attempts[0]['started_at'])
         class Failed(Client):
             def image(self,**kwargs):raise RuntimeError('request failed')
         with self.installed(Failed),patch.object(generate_images,'_request_one',side_effect=AssertionError('fallback')):

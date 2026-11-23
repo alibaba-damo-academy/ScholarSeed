@@ -81,6 +81,8 @@ def describe_contract(
         "response_schema": entry.response_type.model_json_schema() if entry.response_type else None,
         "response_schema_status": REGISTERED if entry.response_type else NOT_DECLARED,
     }
+    if entry.cli_only:
+        contract["cli_only"] = True
     encoded = json.dumps(
         contract, sort_keys=True, separators=(",", ":"), ensure_ascii=False
     ).encode()

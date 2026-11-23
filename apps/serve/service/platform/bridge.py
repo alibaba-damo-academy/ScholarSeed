@@ -77,6 +77,7 @@ class BridgeOperation:
     response_type: type[BaseModel] | None = None
     requires_turn_context: bool = False
     guidance: str = ""
+    cli_only: bool = False
 
 
 BRIDGE_COMMAND = "scholarseed-bridge"
@@ -98,6 +99,8 @@ MCP_BRIDGE_SCOPE = "current_conversation_product_configuration"
 MCP_PLAN_EFFECT = "prepare"
 MCP_APPLY_EFFECT = "configure"
 TASK_ACTIVATE_ROUTE = BRIDGE_ROUTE_PREFIX + "task/activate"
+TASK_OBSERVE_ROUTE = BRIDGE_ROUTE_PREFIX + "task/observe"
+TASK_EXECUTION_REF_PATTERN = r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}"
 HISTORY_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "history/"
 ARTIFACT_PUBLISH_ROUTE = BRIDGE_ROUTE_PREFIX + "artifact/publish"
 DISPLAY_CARD_ROUTE = BRIDGE_ROUTE_PREFIX + "display-card"
@@ -599,6 +602,23 @@ class TaskActivate(BaseModel):
     run_id: str | None = Field(default=None, min_length=1, max_length=RUN_ID_CHARS)
 
 
+class TaskObservationContext(BaseModel):
+    """Public identity only; authentication belongs to the dedicated capability."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    turn_id: str = Field(min_length=1, max_length=TASK_NAME_CHARS)
+    generation: int = Field(ge=1)
+    lease_revision: int = Field(ge=1)
+    scope: str = Field(min_length=1, max_length=TASK_NAME_CHARS)
+
+
+class TaskObserve(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    context: TaskObservationContext
+    key: str = Field(pattern=r"^[a-z][a-z0-9_.-]{0,79}$")
+    execution_ref: str = Field(pattern="^" + TASK_EXECUTION_REF_PATTERN + "$")
+
+
 PDF_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "pdf/"
 PDF_READ_LIMIT = 8
 PDF_MAX_LIMIT = 20
@@ -1025,6 +1045,16 @@ BRIDGE_REQUESTS[("task", "activate")] = BridgeOperation(
         "Do not reconstruct or save the response in the agent. The preparation "
         "contains bibliography/original abstracts and is separate from full-text authorization."
     ),
+)
+BRIDGE_REQUESTS[("task", "observe")] = BridgeOperation(
+    TaskObserve,
+    TASK_OBSERVE_ROUTE,
+    "Observe one recorded execution through the dedicated read-only task capability.",
+    effect=READ_EFFECT,
+    approval=NO_APPROVAL,
+    requires_turn_context=True,
+    cli_only=True,
+    guidance="CLI-only: call service.cli.bridge task observe --json using the activation observation_context and the exact unique execution_ref from the native subtask assignment. This operation is not callable through the model Bridge tool. The dedicated CLI capability reads status only; it cannot activate or mutate a task. Unknown observations do not establish active execution.",
 )
 BRIDGE_REQUESTS[(SKILL_CAPABILITY, SKILL_ADMISSION_OPERATION)] = BridgeOperation(
     SkillAdmission,

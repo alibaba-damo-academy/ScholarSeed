@@ -71,6 +71,7 @@ PACKAGES = [
      "required deterministic vertical cropping and bottom-right watermarking before generated images can be published"),
     ("pysbd", "pysbd", True, "sentence segmentation in the current full-text parser"),
     ("filelock", "filelock", True, "cross-platform workspace operation locks"),
+    ("packaging", "packaging", True, "PEP 440 validation of the renderer lease dependency"),
     ("docx", "python-docx", True, "Standard DOCX export"),
     ("markdown_it", "markdown-it-py", True, "native Markdown and DOCX publication"),
 ]

@@ -13,8 +13,8 @@ description_zh: >-
   快速模式基于摘要生成Markdown，不含图片；标准模式支持全文分析、
   图表及Markdown、PDF或DOCX交付。
 metadata:
-  version: "2026.11.17+1"
-version: "2026.11.17+1"
+  version: "2026.11.23+3"
+version: "2026.11.23+3"
 ---
 # Literature review
 
@@ -265,7 +265,8 @@ layouts include IEEE Transactions, ICLR, ICML and AAAI; use the returned templat
    `capability=task`, `operation=activate`. Preserve actual `literature:<id>` and
    `literature_collection:<id>` selections; activation expands collections and prepares the batch.
 3. The product saves the original activation result before returning `receipt_ref`. Run the bound
-   `writing plan-packet --receipt <receipt_ref>` to consume its selected materials and produce the plan together.
+   `writing plan-packet --receipt <receipt_ref>` to consume its selected materials, save the public
+   `observation_context` in the workspace binding and produce the plan together.
    Pass the reference directly from the session working directory; do not save or reconstruct response JSON.
    Describe actionable pending sources without manually rebuilding their metadata.
 4. Present the structured plan and call the bridge with `capability=literature`, `operation=review`,
@@ -398,8 +399,15 @@ role](references/roles/slr-searcher.md) in its own context. Give it the followin
 - The exact `search_target` and the supplied titles or DOIs.
 - The topical exclusions and year policy.
 
-Record the subagent's identity and reuse it after interruption. A zero target needs no search subagent. A usable search
-shortfall should be reported, not filled by an unrequested search. If there is no usable evidence, do not begin writing.
+On ScholarSeed, start the spawn message with this exact header format, followed by a newline and the actual assignment:
+
+```text
+ScholarSeed subtask: {"key":"literature-review.search","title":"Search papers"}
+```
+
+Use the review language for the title (for example, "检索论文"). Keep the key across attempts in the same review.
+On continuation, follow the [search recovery procedure](#search-delegation-was-interrupted) before delegating or waiting.
+A zero target needs no search subagent. Report a usable search shortfall. Begin writing only when usable evidence exists.
 
 ### Freeze the corpus and obtain the applicable checkpoint
 
@@ -460,13 +468,44 @@ Once Quick evidence is ready or the Standard outline is confirmed, complete `evi
 3. In Standard, if prepared figures exist, delegate one fresh-context figure subagent for all prepared
    figure IDs. Ask it to read [the figure-author role](references/roles/slr-figure-planner.md) in its
    own context. Use the prepared figure IDs and `figure_brief` from the writing-ready inventory; supply
-   caller directory, bound launcher and Skill path with that brief.
-4. Run `manuscript generate` in the foreground while the figure assignment supplies independent concurrency. Reuse
-   that subagent's identity while it remains responsible.
+   caller directory, bound launcher and Skill path with that brief. Before spawning, choose a unique
+   nonsecret `execution_ref` for this actor. On ScholarSeed, prefix the spawn message with
+   `ScholarSeed subtask: {"key":"literature-review.figures","title":"Prepare figures","execution_ref":"<chosen reference>"}`
+   on its own first line, using the review language for the title. Include that exact reference in the
+   initial figure assignment and require `figures plan-generate --execution-ref <reference>`.
+   Keep it for command retries in this same actor; choose a new reference for a fresh actor.
+4. Run `manuscript generate --execution-ref <same reference>` in the foreground and keep the figure assignment active. The script first
+   completes chapters needed by the prepared figures, including their prerequisite closure, using the
+   selected writing strategy. It then reports `waiting_figure_dispatch` until the current preparation's
+   validated renderer holds its preparation/reference/nonce lease, and starts the remaining unfinished
+   chapters while rendering continues. The actual rendering process owns that lease through cleanup;
+   a status file or parent CLI process alone is insufficient.
+   With independent figures, no prerequisite chapter wave is needed. Spawning the subagent alone is not
+   this handoff. If no chapters remain, the script joins completed figures without a dispatch wait or
+   a claim of concurrent writing. Assembly and refinement always join completed assets.
+   Reuse that subagent's identity while it remains responsible.
 5. If the tool yields a running session, wait on that same session. Use this rule for workflow commands
    too, rather than starting another copy of the command.
 6. Inspect the editable `full_draft_v2` for requested structure, citation identities and concrete content
    concerns before publication.
+
+Dispatch and final asset waits are bounded. A command failure is preserved in the writing diagnostics.
+When the Host freshly confirms that the exact assigned actor is still active, the foreground command
+keeps waiting for its supported retry; the figure actor retains responsibility and uses the normal
+permission flow. New validated rendering releases the remaining chapters. A valid completed receipt
+and all assets for this preparation/reference can still join when an actor finishes during observation.
+Without that success evidence, terminal/unknown ownership exits; stale, superseded or unavailable
+observation also exits explicitly. Do not infer activity from a busy task tree.
+The dedicated read-only Host CLI uses the saved public activation context, never copied credentials.
+Each manuscript invocation freezes that context before its prerequisite wave. A changed activation
+requires an explicit new invocation; completed scientific inputs, chapters and figure outputs remain reusable.
+If the command exited, arrange the supported retry and immediately resume the foreground manuscript
+command with the responsible actor's reference, allowing it to wait for dispatch. Final assembly still
+joins completed assets. Never suppress errors or fabricate dispatch or completion status.
+
+At spawn, report only that the figure task was delegated. Claim actual parallel model work only from
+successful image/text request intervals (`started_at`/`completed_at`, UTC epoch seconds) that overlap;
+actor or lease lifetime alone does not prove overlapping model calls or a speed improvement.
 
 The selected mode determines writing. Quick produces the requested Markdown in one call.
 Standard assembles the completed chapters and assets, then applies one complete-source delta refinement.
@@ -532,12 +571,37 @@ that a publication card exists when the call failed.
 
 ## 12. Recover an interrupted or failed task
 
+When continuing figure/manuscript work in a new turn, activate the original task binding in this turn,
+then run `writing plan-packet --receipt <this activation's receipt_ref>` to refresh its public
+observation context. Use the newly returned receipt, never an old activation receipt. With unchanged
+frozen sources and an approved plan, this reuses the plan identity and approval; continue the existing
+stage without reopening its confirmation or overwriting the outline, chapters or assets. A changed
+frozen source remains a reported conflict. Reuse the same execution_ref only for the same actor;
+a freshly delegated actor needs a new reference in its annotation and both commands.
+
 Use the command's diagnostic, named logs and `next_action` to select the recovery. Preserve completed sibling tasks and raw
 responses. `--from` runs the named stage and later stages; `--from review-packet` reuses an existing outline.
 Use `workflow evidence --resume` when the command reports that the task can resume. Scripts determine whether
 prior work can be reused and whether execution is safe to restart. If recovery is blocked, report the returned
 reason and next action rather than inspecting processes or editing internal state. Recovery does not grant new
 source permissions or change the agreed task.
+
+### Search delegation was interrupted
+
+When the user asks to continue, use the original bound workspace and confirmed plan. Before any agent wait or spawn,
+if external search was authorized and needed, run the bound `import-search --resume`. `SUCCESS` means the prior search
+result is available, including a completed snapshot whose import was interrupted. Use its corpus at the first unfinished
+checkpoint. Run `run retrieval_adapt` if that stage is unfinished. Resolve a validation failure through the command's
+diagnostic. Preserve a usable shortfall and all completed material or evidence stages.
+
+On `ABSENT`, read the `Recorded subtask attempts` in ScholarSeed's current task recovery context.
+For `literature-review.search` with status `interrupted`, `failed`, or `completed`, reuse the confirmed scope and launch
+one fresh search attempt with the same task key and a fresh result directory. An `unconfirmed` attempt with
+`retry_safe: true` has a verified idle execution tree and can also be retried. An already finished search with a known
+valid result directory can be imported through the bound launcher before deciding to search again.
+Only wait for an earlier attempt if the current runtime confirms it is active. A wait timeout provides no such
+confirmation. If an earlier attempt's outcome is unconfirmed and its current status cannot be established, report
+that specific blocker before starting another writer for the same corpus.
 
 ### A receipt consumption is interrupted or fails
 

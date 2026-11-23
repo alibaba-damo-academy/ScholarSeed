@@ -137,6 +137,14 @@
     "running": "Running",
     "numbered": "Subagent {{number}}",
     "named": "Subagent · {{name}}",
+    "priorAttempt": "Attempt {{number}}",
+    "attemptStatus": {
+      "running": "Running",
+      "interrupted": "Interrupted",
+      "failed": "Failed",
+      "completed": "Completed",
+      "unconfirmed": "Status unconfirmed"
+    },
     "call": {
       "spawning": "Spawn call running",
       "waiting": "Wait call running",
@@ -148,6 +156,8 @@
     },
     "waiting": "Awaiting response",
     "elapsed": "Running for {{duration}}",
+    "duration": "Took {{duration}}",
+    "observedDuration": "Observed for {{duration}}",
     "lastObserved": "Last confirmed: {{activity}} · {{age}} ago",
     "action": {
       "message": "Writing a response",

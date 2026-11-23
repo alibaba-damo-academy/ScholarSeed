@@ -390,6 +390,15 @@ class RuntimeDriver:
             if self._consumer_error is not None or self._closed or self._consumer is None:
                 raise RuntimeDriverError("runtime projection did not complete")
 
+    async def wait_for_projection(self, watermark: int) -> int:
+        """Wait until the current consumer durably projects an admitted event watermark."""
+        if type(watermark) is not int or watermark < 0:
+            raise RuntimeDriverError("runtime projection watermark must be a non-negative integer")
+        if self._closed or self._consumer is None or self._consumer.done():
+            raise RuntimeDriverError("runtime event consumer is unavailable")
+        await self._wait_projection(watermark)
+        return self._projected_sequence
+
     async def drain_observations(self) -> int:
         if self._closed or self._consumer is None:
             raise RuntimeDriverError("runtime event consumer is unavailable")
@@ -560,6 +569,9 @@ class RuntimeDriver:
                 if ended:
                     raise RuntimeDriverError("runtime event stream ended before detach")
         except asyncio.CancelledError:
+            self._closed = True
+            async with self._projection_changed:
+                self._projection_changed.notify_all()
             raise
         except Exception as error:
             self._closed = True

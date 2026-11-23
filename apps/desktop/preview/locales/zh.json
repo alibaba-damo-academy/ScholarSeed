@@ -1,4 +1,8 @@
 {
+  "conversationSubagents": "子代理并行与恢复",
+  "conversationSubagentsStart": "发送一条文献综述请求，展开活动查看两个子代理。预览会断开一次事件流，重连后继续显示同一轮次。",
+  "conversationSubagentsResume": "等章节证据核查完成后点击停止，再发送“继续未完成的综述”。新轮次只启动方法图规划。",
+  "conversationSubagentsScope": "本场景使用模拟子代理和会话内检查点，可检查界面、断线回放和停止后继续的交互。",
   "principlesDo": "Do · 推荐做法",
   "principlesDont": "Don’t · 避免这样做",
   "materialsPrinciples": "设计原则",
