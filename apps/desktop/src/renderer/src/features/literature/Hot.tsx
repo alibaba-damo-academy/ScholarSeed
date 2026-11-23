@@ -4,6 +4,7 @@ import {
   Check,
   ChevronLeft,
   EyeOff,
+  Globe,
   MessageCircle,
   MoreVertical,
   Plus,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  Avatar,
   Button,
   Card,
   Divider,
@@ -36,6 +38,7 @@ import {
 } from '../../components/ui'
 import { useApp } from '../../store'
 import { WebNavigationContext } from '../../contracts/navigation'
+import { webSearchSiteIconUrl } from '../resources/api'
 import type { LiteratureErrorMessage } from './error'
 import { JoinLibraryMenu } from './JoinMenu'
 import { JoinedIcon, JoinedLabel } from './Joining'
@@ -223,6 +226,17 @@ export function HotSubjects({
   )
 }
 
+function VenueIcon({ url }: { url: string }): React.JSX.Element {
+  return (
+    <Avatar
+      aria-hidden
+      image={webSearchSiteIconUrl(url)}
+      fallback={<Globe className="size-[var(--vds-icon-6)]" />}
+      className="!size-[var(--vds-icon-7)] shrink-0 p-[var(--vds-border-width-1)] !bg-[var(--vds-surface-raised)] text-[var(--vds-text-tertiary)] ring-[length:calc(var(--vds-border-width-1)/2)] ring-inset ring-[var(--vds-divider-default)]"
+    />
+  )
+}
+
 function HotCard({
   paper,
   language,
@@ -305,7 +319,10 @@ function HotCard({
         <div className="relative flex min-w-0 items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
           {paper.venue_name && (
             <>
-              <span className="shrink-0">{paper.venue_name}</span>
+              <span className="flex shrink-0 items-center gap-[var(--vds-space-1)]">
+                <VenueIcon url={paper.url} />
+                <span>{paper.venue_name}</span>
+              </span>
               <Divider
                 aria-hidden="true"
                 orientation="vertical"
@@ -451,7 +468,10 @@ export function HotDetail({
             <div className={`flex flex-wrap items-center gap-[var(--vds-space-2)] ${META}`}>
               {paper.venue_name && (
                 <>
-                  <span>{paper.venue_name}</span>
+                  <span className="flex items-center gap-[var(--vds-space-1)]">
+                    <VenueIcon url={paper.url} />
+                    <span>{paper.venue_name}</span>
+                  </span>
                   <Divider
                     aria-hidden="true"
                     orientation="vertical"
@@ -593,12 +613,19 @@ export function HotDetail({
                                 className="!m-0 !min-h-0 !h-[var(--vds-space-2)] !self-center [--vds-divider-color:var(--vds-border-default)]"
                               />
                             )}
-                            <EllipsisText
-                              tooltipPortalled
-                              wrapperClassName={index < 2 ? 'shrink-0' : 'min-w-0'}
-                            >
-                              {value}
-                            </EllipsisText>
+                            {index === 0 && item.venue_name ? (
+                              <span className="flex shrink-0 items-center gap-[var(--vds-space-1)]">
+                                <VenueIcon url={item.url} />
+                                <span>{value}</span>
+                              </span>
+                            ) : (
+                              <EllipsisText
+                                tooltipPortalled
+                                wrapperClassName={index < 2 ? 'shrink-0' : 'min-w-0'}
+                              >
+                                {value}
+                              </EllipsisText>
+                            )}
                           </React.Fragment>
                         ))}
                     </span>
