@@ -81,6 +81,101 @@ def classify(directory):
     return "PASS" if terminal["empty"] and terminal["importVisible"] else "FAIL"
 
 
+def verify_startup(snapshot, workspace):
+    directory = "apps/desktop/scripts/dev/"
+    fixed = {
+        "scripts/dev/desktop.cjs",
+        "scripts/shared/desktop.cjs",
+        "scripts/shared/execution.cjs",
+        "apps/desktop/package.json",
+    }
+    expected = fixed | {
+        path.relative_to(workspace).as_posix()
+        for path in (workspace / directory).rglob("*")
+        if path.is_file() and "__tests__" not in path.parts
+    }
+    matched = {}
+    for member in snapshot.infolist():
+        if member.is_dir() or not member.filename.startswith("checkout/"):
+            continue
+        name = member.filename.removeprefix("checkout/")
+        if name not in fixed and not (
+            name.startswith(directory) and "__tests__" not in Path(name).parts
+        ):
+            continue
+        if name not in expected or name in matched:
+            raise ValueError(f"Unexpected candidate startup file: {name}")
+        data = snapshot.read(member)
+        if data != (workspace / name).read_bytes():
+            raise ValueError(f"Workspace differs from candidate startup file: {name}")
+        matched[name] = hashlib.sha256(data).hexdigest()
+    if missing := expected - matched.keys():
+        raise ValueError(f"Candidate missing startup files: {sorted(missing)}")
+    return matched
+
+
+def judge_evidence(evidence, output):
+    packet = {
+        key: read(evidence, key)
+        for key in (
+            "identity.json",
+            "instance.json",
+            "start.json",
+            "choice.json",
+            "receipt.json",
+            "terminal.json",
+        )
+        if (evidence / key).is_file()
+    }
+    prompt = (
+        "Independently judge LIT-GLOBAL-OPEN-01. Check the original screenshots and "
+        "observations for Project Center start, completed global library navigation, and "
+        "selected Literature Center with empty collection and import button. Return JSON "
+        "with verdict PASS for proven criteria, FAIL for observed contradictions, or "
+        "INSUFFICIENT for missing required evidence, and reasons. Use no tools.\n"
+        + json.dumps(packet)
+    )
+    (output / "judge-input.txt").write_text(prompt)
+    with tempfile.TemporaryDirectory() as cwd, (output / "judge.log").open("w") as log:
+        attachments = []
+        for name in ("before.png", "after.png"):
+            if (evidence / name).is_file():
+                shutil.copyfile(evidence / name, Path(cwd) / name)
+                attachments.extend(["-i", name])
+        subprocess.run(
+            [
+                "codex",
+                "exec",
+                "--ephemeral",
+                "--ignore-user-config",
+                "--disable",
+                "plugins",
+                "--disable",
+                "apps",
+                "--skip-git-repo-check",
+                "-s",
+                "read-only",
+                *attachments,
+                "-o",
+                "decision.json",
+                "-",
+            ],
+            cwd=cwd,
+            env={
+                k: v
+                for k, v in os.environ.items()
+                if k not in ("SCHOLARSEED_AUTOMATED_CDP", "SCHOLARSEED_TARGETED_CDP")
+            },
+            input=prompt,
+            text=True,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            check=True,
+        )
+        shutil.copyfile(Path(cwd) / "decision.json", output / "judge.json")
+    return read(output, "judge.json").get("verdict")
+
+
 def execute(args, out):
     bindings = {key: os.environ.get(f"SCHOLARSEED_{key}_CDP") for key in ("AUTOMATED", "TARGETED")}
     source_mode = bool(args.source_snapshot)
@@ -102,6 +197,8 @@ def execute(args, out):
             if digest(stream) != args.sha256:
                 raise ValueError("Source snapshot digest mismatch")
         with zipfile.ZipFile(args.source_snapshot) as snapshot:
+            startup = verify_startup(snapshot, ROOT)
+            save(out, "startup-files.json", startup)
             files = [
                 p
                 for p in snapshot.namelist()
@@ -186,64 +283,22 @@ def execute(args, out):
         for case in ("wrong-page", "missing-terminal"):
             case_dir = out / case
             case_dir.mkdir(exist_ok=True)
-            for name in ("start.json", "before.png", "receipt.json"):
+            for name in (
+                "identity.json",
+                "instance.json",
+                "choice.json",
+                "start.json",
+                "before.png",
+                "receipt.json",
+            ):
                 shutil.copyfile(out / name, case_dir / name)
             results[case] = classify(case_dir)
             save(case_dir, "verdict.json", {"control": case, "result": results[case]})
     save(out, "checks.json", results)
-    # A fresh Judge sees only this evidence packet. It has no need to scan a checkout.
-    packet = {
-        key: read(out, key)
-        for key in (
-            "identity.json",
-            "instance.json",
-            "start.json",
-            "choice.json",
-            "receipt.json",
-            "terminal.json",
-        )
-    }
-    prompt = (
-        "Independently judge LIT-GLOBAL-OPEN-01. Check the original screenshots and "
-        "observations for Project Center start, completed global library navigation, and "
-        "selected Literature Center with empty collection and import button. Return JSON "
-        "with verdict PASS, FAIL or INSUFFICIENT and reasons. Use no tools.\n" + json.dumps(packet)
-    )
-    (out / "judge-input.txt").write_text(prompt)
-    with tempfile.TemporaryDirectory() as cwd, (out / "judge.log").open("w") as log:
-        subprocess.run(
-            [
-                "codex",
-                "exec",
-                "--ephemeral",
-                "--ignore-user-config",
-                "--disable",
-                "plugins",
-                "--disable",
-                "apps",
-                "--skip-git-repo-check",
-                "-s",
-                "read-only",
-                "-i",
-                str(out / "before.png"),
-                "-i",
-                str(out / "after.png"),
-                "-o",
-                str(out / "judge.json"),
-                "-",
-            ],
-            cwd=cwd,
-            env={
-                k: v
-                for k, v in os.environ.items()
-                if k not in ("SCHOLARSEED_AUTOMATED_CDP", "SCHOLARSEED_TARGETED_CDP")
-            },
-            input=prompt,
-            text=True,
-            stdout=log,
-            stderr=subprocess.STDOUT,
-            check=True,
-        )
+    for case, expected in results.items():
+        evidence = out if case == "candidate" else out / case
+        if judge_evidence(evidence, evidence) != expected:
+            raise ValueError(f"Independent Judge disagrees with deterministic checks: {case}")
     judge = read(out, "judge.json")
     if judge.get("verdict") != "PASS" or results["candidate"] != "PASS":
         raise ValueError("Candidate criteria did not pass")

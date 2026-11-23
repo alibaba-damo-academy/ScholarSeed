@@ -42,24 +42,33 @@ sequenceDiagram
     participant Q as QA
     P->>D: Confirm requirement
     D->>D: Build baseline and automated tests
-    D->>D: Run self-check
-    D->>Q: Deliver candidate and baseline
-    Q->>Q: Run tests and evaluation
-    Q->>Q: Record verdict and gaps
+    alt Development runs
+        D->>D: Run selected checks
+        D->>Q: Share report
+    else QA runs
+        D->>Q: Share candidate and baseline
+        Q->>Q: Run selected checks
+    end
+    Q->>Q: Review evidence and coverage
 ```
 
-**Finding ownership**. Each row is a separate outcome of verification. After a change, QA reruns the affected checks against the identified candidate and baseline revision.
+**Finding ownership**. Each row is a separate outcome of verification. Either role can verify affected scenarios after a fix, a coverage change, or an evidence gap. Preserve the original report.
 
 ```mermaid
 sequenceDiagram
     participant P as Product
     participant D as Development
     participant Q as QA
-    Q-->>D: Product defect
-    D->>Q: Fixed candidate
-    Q->>Q: Coverage gap - add scenario or test
-    Q-->>P: Unclear expectation
-    P->>Q: Confirm expected outcome
+    alt Product defect
+        Q-->>D: Product defect
+        D->>Q: Fixed candidate
+    else Coverage gap
+        Q->>Q: Add scenario or test
+    else Unclear expectation
+        Q-->>P: Clarify expectation
+        P->>Q: Confirm expected outcome
+    end
+    Note over D,Q: Rerun affected checks as needed
 ```
 
 ### Skill Responsibilities
@@ -115,8 +124,8 @@ Use one traceable chain per user outcome. A requirement can cover multiple scena
 | --- | --- | --- |
 | Recover or specify intent | Product Manager, assisted by development | Use a PRD when available. Otherwise observe a named product version, capture a representative action and outcome, and separate observations, suspected defects, and open questions. The Product Manager adopts, changes, or rejects each proposed expectation and records its scope and revision. Pending decisions remain exploratory. |
 | Design coverage | Developer and QA | For each confirmed requirement, link the applicable positive, negative, or boundary scenarios to project tests and real product evaluations. Supply reproducible raw data, isolated starting conditions, and an independent expected result. Identify any uncovered risk. |
-| Implement and self-check | Developer | Add or update deterministic tests at the owning layer and run affected checks. Run adopted scenarios against the identified development build. Attach per-check results and evidence to the change. The review Skill inspects the diff, impact, and missing evidence. |
-| Verify the candidate | QA | Freeze the candidate artifact, baseline revision, environment, and required scope. Independently run the selected automated suites and real evaluations on fresh data. For packaging, include the complete packaging smoke gate defined in the testing strategy. Record the result of each required item against the same candidate. |
+| Run selected checks | Developer or QA | Freeze the candidate, environment, baseline, inputs and scope. Either role runs the selected automated checks and adopted scenarios once and shares the per-check evidence. The review Skill inspects the diff and coverage. |
+| Review the candidate | QA | Review the shared results against the required scope. Check provenance, coverage and evidence for every required item. For packaging, include the complete packaging smoke gate defined in the testing strategy. |
 | Decide and improve | QA, developer, Product Manager | QA reports quality for the declared scope. Route product failures to development, ambiguous expectations to Product, and let QA or development correct coverage and test defects. Keep the original report and rerun affected checks after a fix. |
 
 QA reports the scope as passed only when every applicable required item has sufficient passing evidence. An observed violation fails its item. A missing baseline, an unexpected skip, or inconclusive evidence leaves verification incomplete. Report both known failures and outstanding gaps when they coexist. A product release decision remains with its authorized owner.
@@ -133,9 +142,9 @@ Organize reusable requirements and evaluation scenarios under the five user-faci
 | --- | --- | --- |
 | Page requirements | Product Owner confirms developer- or product-authored proposals. | User intent, prerequisites, observable behavior, applicability, requirement IDs, confirmation rationale, and approved reference images. Product review establishes the expected behavior. |
 | Evaluation baseline | Developers and QA maintain affected scenarios with the baseline-building Skill; the evaluation Owner reviews coverage. | Links to confirmed requirement revisions, scenario IDs, raw inputs, independent initial-state preparation, allowed actions, observation methods, and judgment criteria. The execution Skill consumes the frozen baseline. |
-| Run report | Developers produce self-check reports; QA produces independent rerun reports. | Baseline revision, actual build and environment, selected and unrun scope, observations, screenshots, deterministic checks, independent review, and unresolved gaps. Each run retains its own result. |
+| Run report | The operator shares one report with development and QA. | Candidate, environment, baseline and data revisions, selected and unrun scope, per-check results, screenshots, independent judgment and unresolved gaps. Link any subsequent affected-check run to the original. |
 
-#### Global Literature Center assets and clean-checkout replay
+#### Global Literature Center assets and run evidence
 
 All paths below are relative to the ScholarSeed repository root. The baseline is the portable entry point for development and QA.
 
@@ -147,9 +156,9 @@ All paths below are relative to the ScholarSeed repository root. The baseline is
 | Synthetic inputs | `examples/workspaces/empty.json` and `examples/projects/literature-ris/files/sample.ris` | Commit reusable inputs. If Product adopts cross-project visibility, register `examples/workspaces/global-library-pair.json` and its distinguishable project materials in the examples catalog. |
 | Run evidence | `tmp/evaluation/global-library/<run-id>/` | Keep reports, screenshots, receipts and diagnostics in each checkout's ignored run directory. Local planning notes belong in the ignored `.ai/work-records/`. |
 
-Hand off the asset commit, baseline path, candidate source SHA, retrievable candidate artifact and SHA-256. Both operators can reuse the existing development workspace. Verify the evaluation asset revision and candidate artifact, install declared prerequisites as needed, and prepare fresh isolated application data from tracked inputs for each run. The tracked baseline must contain enough instructions to invoke the targeted Skill and the associated automated cases without access to local planning notes or previous runs. The Driver receives the user goal and live tool schemas in isolation.
+Hand off the asset commit, baseline path, candidate source SHA, selected source snapshot or build artifact and its digest. Either operator can use the existing development workspace. Verify the evaluation asset revision and candidate artifact, install declared prerequisites as needed, and prepare fresh isolated application data from tracked inputs for each run. The tracked baseline must contain enough instructions to invoke the targeted Skill and the associated automated cases without access to local planning notes or previous runs. The Driver receives the user goal and live tool schemas in isolation.
 
-Verify the starting page and fixture state before navigation. Check global navigation and the visible collection on the real candidate. Verify cross-project membership separately if adopted. Compare independently produced reports by scenario, fixture revision, baseline revision, artifact hash, platform and observed outcomes. Different candidate artifacts require separate conclusions. Missing assets, credentials, compatible environment or candidate provenance leave replay unverified.
+Verify the starting page and fixture state before navigation. Check global navigation and the visible collection on the real candidate. Verify cross-project membership separately if adopted. When comparing runs after a relevant change, identify the scenario, fixture revision, baseline revision, artifact hash, platform and observed outcomes. Different candidate artifacts require separate conclusions. Missing assets, credentials, compatible environment or candidate provenance leave replay unverified.
 
 A page may use a concise requirements document and a baseline document that links to it. Keep business expectations authoritative in the requirements and reference them from evaluation criteria. Keep build hashes, temporary paths, execution timestamps, and current data values in run records. Reference screenshots carry source, version, platform, and dynamic-region notes; record product approval before adopting them. Use relative image links starting with `./` and retain original execution evidence.
 
@@ -157,8 +166,8 @@ The normal collaboration flow is:
 
 1. A developer or product author drafts affected page requirements, marks unresolved behavior, and requests Product Owner confirmation through the existing review process.
 2. Developers and QA use the baseline-building Skill to construct or update scenarios and independent test inputs against those confirmed requirements. Each scenario links to the requirement ID and revision.
-3. The developer invokes the execution Skill with the scenario entry, baseline revision, candidate build, environment, and authorized scope. The delivery links the baseline and self-check report.
-4. QA invokes the same execution entry with the adopted baseline and its own candidate environment and isolated input copy. QA records a fresh report and preserves earlier self-check results.
+3. Development or QA invokes the execution Skill once for the selected candidate, environment, baseline, inputs and scope. Both use the resulting report.
+4. QA reviews the shared evidence and coverage. When inputs or conditions change, a check misses a case, or evidence is insufficient, either role runs the affected scenarios and links the new results.
 5. Product deviations go to the feature Owner. Expectation disputes go to the Product Owner. Missing inputs or execution capabilities remain explicit evaluation gaps. Confirmed requirement changes produce a new baseline revision before rerunning.
 
 For the global Literature Center navigation example, the product expectation is arrival at the cross-project collection with a visible collection area. Empty input data should expose the empty collection and import entry. The baseline binds this requirement to a homepage starting state and independent visible-state checks. A WebMCP completion receipt provides additional navigation evidence. The developer and QA can rerun that same scenario against different identified builds without changing its expected behavior.
@@ -371,7 +380,7 @@ An established overview design does not mean the target Skill has been implement
 | Checkpoint | Evidence for confirmation |
 | --- | --- |
 | Product confirms intent | The requirement identifies an observable outcome, its applicable conditions, and the adoption decision. |
-| Development demonstrates the change | The handoff links the requirement to versioned scenarios, automated checks, reproducible inputs, and a self-check on the identified build. |
-| QA assesses the candidate | A fresh report identifies the candidate, baseline revision, selected scope, and result for each required check. Failures and missing evidence remain visible. |
+| Development prepares coverage | The handoff links the requirement to versioned scenarios, automated checks and reproducible inputs. |
+| QA assesses the candidate | The shared report identifies the candidate, baseline revision, scope and result for each required check. QA records evidence gaps and coverage decisions. |
 
 Start with one feature and trace a requirement through all three checkpoints. Expand to change, smoke, or full evaluation according to the decision the next run needs to support.
