@@ -38,7 +38,7 @@ from service.persistence.project import (
     schema_transaction,
     table_clauses,
 )
-from service.platform.content import AssetKind, ProjectLayout
+from service.platform.content import AssetKind, BuiltinProjectRole, ProjectLayout
 from service.platform.notifications import ChangeHub, ChangeTopic
 
 #: 表名。
@@ -239,6 +239,7 @@ class ProjectCreation:
     plan: ProjectRow
     nonce: str
     directory_identity: str | None
+    role: BuiltinProjectRole | None = None
 
 
 @dataclass(frozen=True)
@@ -567,12 +568,14 @@ class ContentCatalog:
             ).fetchone()
             return row[0] if row else None
 
-    def name_project(self, role: str, project_id: str) -> None:
-        with closing(self._connect()) as connection, connection:
-            connection.execute(
-                f"INSERT INTO {NAMED_PROJECTS_TABLE}(role,project_id) VALUES (?,?) ON CONFLICT(role) DO UPDATE SET project_id=excluded.project_id",
-                (role, project_id),
-            )
+    def builtin_project_roles(self) -> dict[str, BuiltinProjectRole]:
+        with closing(self._connect()) as connection:
+            rows = connection.execute(f"SELECT project_id, role FROM {NAMED_PROJECTS_TABLE}")
+            return {
+                project: BuiltinProjectRole(role)
+                for project, role in rows
+                if role in BuiltinProjectRole
+            }
 
     @classmethod
     def initialize_schema(cls, connection: sqlite3.Connection) -> None:
@@ -775,6 +778,11 @@ class ContentCatalog:
                 row.seeded_from,
             ),
         )
+        if creations and creations[0].role is not None:
+            connection.execute(
+                f"INSERT INTO {NAMED_PROJECTS_TABLE}(role,project_id) VALUES (?,?)",
+                (creations[0].role.value, row.project_id),
+            )
         if effect is not None:
             cls._record_operation_effect(connection, *effect)
         return row
@@ -885,6 +893,8 @@ class ContentCatalog:
                 ):
                     raise ValueError("invalid creation record")
                 _inventory_path(plan.dir_root)
+                raw_role = command["parameters"].get("role")
+                role = BuiltinProjectRole(raw_role) if raw_role is not None else None
                 if (
                     connection.execute(
                         f"SELECT 1 FROM {PROJECTS_TABLE} WHERE project_id = ? OR dir_root = ?",
@@ -907,6 +917,7 @@ class ContentCatalog:
                     plan,
                     record["nonce"],
                     record["directory_identity"],
+                    role,
                 )
             )
         return tuple(creations)
