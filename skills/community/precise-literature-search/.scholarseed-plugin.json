@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "id": "precise-literature-search",
-  "version": "2026.11.23+cli.7",
+  "version": "2026.11.23+cli.8",
   "host": ">=0.2.0,<0.4.0",
   "skill": "SKILL.md",
   "ui": { "compatibility": "2.0", "exports": ["Conversation", "createLiteraturePorts"] },
