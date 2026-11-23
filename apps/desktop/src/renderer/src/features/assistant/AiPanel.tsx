@@ -954,6 +954,41 @@ export function AiPanel({
     </div>
   )
 
+  const taskInitialization = (
+    <div
+      data-ob={
+        embedded && state.homeSelectedProjectId ? PROJECT_GUIDE_ANCHORS.capabilities : undefined
+      }
+    >
+      <h3 className="m-0 mb-[var(--vds-space-2)] font-[family-name:var(--vds-font-serif)] text-[length:var(--vds-assistant-stream-empty-heading-size)] font-[var(--vds-fw-medium)] leading-[var(--vds-space-8)] text-[var(--vds-text-primary)]">
+        {t('panel.startTitle')}
+      </h3>
+      <p className="m-0 text-[length:var(--vds-assistant-stream-empty-description-size)] font-[var(--vds-fw-regular)] leading-[var(--vds-assistant-stream-empty-line-height)] text-[var(--vds-text-tertiary)]">
+        {t('panel.startDescription')}
+      </p>
+      <div className="vds-ai-task-starters mt-[var(--vds-space-4)] grid w-full grid-cols-[minmax(0,1fr)] gap-[var(--vds-ai-task-starters-gap)]">
+        {AI_TASK_STARTERS.map((starter) => (
+          <Button
+            key={starter.titleKey}
+            variant="ghost"
+            size="content"
+            className="vds-ai-task-starter !flex !min-h-[var(--vds-ai-task-starter-min-height)] !min-w-0 !flex-col !items-start !justify-center !gap-[var(--vds-ai-task-starter-content-gap)] !rounded-[var(--vds-ai-task-starter-radius)] !border !border-[var(--vds-border-default)] !bg-[var(--vds-bg-white-default)] !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !text-left !text-[var(--vds-text-primary)] !whitespace-normal hover:!bg-[var(--vds-bg-white-hover)] active:!bg-[var(--vds-bg-white-active)] [&>span]:text-[length:var(--vds-font-body-lv1)] [&>span]:leading-[var(--vds-lh-body-lv1)] [&>span]:text-[var(--vds-text-tertiary)]"
+            data-testid={`ai-task-starter-${starter.taskType}`}
+            disabled={thread.readOnly}
+            loading={taskStarterPending === starter.skillName}
+            aria-busy={taskStarterPending === starter.skillName}
+            onClick={() => void startTask(starter)}
+          >
+            <strong className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)]">
+              {t(starter.titleKey)}
+            </strong>
+            <span>{t(starter.descriptionKey)}</span>
+          </Button>
+        ))}
+      </div>
+    </div>
+  )
+
   return (
     <aside
       className={
@@ -1439,43 +1474,12 @@ export function AiPanel({
               <div
                 className={`vds-ai-stream-empty mx-auto w-[calc(100%-2*(var(--vds-conversation-inline-gutter)+var(--vds-conversation-scrollbar-width)))] flex flex-col !px-0 py-[calc(var(--vds-space-3)+var(--vds-space-half))] px-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-assistant-stream-empty-line-height)] text-[var(--vds-text-tertiary)] ${floatingContent ? '!w-[calc(100%-var(--vds-space-8))] min-h-0 overflow-y-auto !justify-start !pt-[var(--vds-space-10)] pb-[var(--vds-space-4)]' : embedded ? '!w-[calc(100%-2*(var(--vds-conversation-inline-gutter)+var(--vds-conversation-scrollbar-width)))] min-h-full max-w-[var(--vds-conversation-content-width)] !justify-start !pt-[var(--vds-project-welcome-top)] pb-[var(--vds-space-8)]' : 'min-h-full max-w-[var(--vds-conversation-content-width)] justify-center pt-[26px] pb-[34px]'}`}
               >
-                <div
-                  data-ob={
-                    embedded && state.homeSelectedProjectId
-                      ? PROJECT_GUIDE_ANCHORS.capabilities
-                      : undefined
-                  }
-                >
-                  <h3 className="m-0 mb-[var(--vds-space-2)] font-[family-name:var(--vds-font-serif)] text-[length:var(--vds-assistant-stream-empty-heading-size)] font-[var(--vds-fw-medium)] leading-[var(--vds-space-8)] text-[var(--vds-text-primary)]">
-                    {t('panel.startTitle')}
-                  </h3>
-                  <p className="m-0 text-[length:var(--vds-assistant-stream-empty-description-size)] font-[var(--vds-fw-regular)] leading-[var(--vds-assistant-stream-empty-line-height)] text-[var(--vds-text-tertiary)]">
-                    {t('panel.startDescription')}
-                  </p>
-                  <div className="vds-ai-task-starters mt-[var(--vds-space-4)] grid w-full grid-cols-[minmax(0,1fr)] gap-[var(--vds-ai-task-starters-gap)]">
-                    {AI_TASK_STARTERS.map((starter) => (
-                      <Button
-                        key={starter.titleKey}
-                        variant="ghost"
-                        size="content"
-                        className="vds-ai-task-starter !flex !min-h-[var(--vds-ai-task-starter-min-height)] !min-w-0 !flex-col !items-start !justify-center !gap-[var(--vds-ai-task-starter-content-gap)] !rounded-[var(--vds-ai-task-starter-radius)] !border !border-[var(--vds-border-default)] !bg-[var(--vds-bg-white-default)] !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !text-left !text-[var(--vds-text-primary)] !whitespace-normal hover:!bg-[var(--vds-bg-white-hover)] active:!bg-[var(--vds-bg-white-active)] [&>span]:text-[length:var(--vds-font-body-lv1)] [&>span]:leading-[var(--vds-lh-body-lv1)] [&>span]:text-[var(--vds-text-tertiary)]"
-                        data-testid={`ai-task-starter-${starter.taskType}`}
-                        loading={taskStarterPending === starter.skillName}
-                        aria-busy={taskStarterPending === starter.skillName}
-                        onClick={() => void startTask(starter)}
-                      >
-                        <strong className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-medium">
-                          {t(starter.titleKey)}
-                        </strong>
-                        <span>{t(starter.descriptionKey)}</span>
-                      </Button>
-                    ))}
-                  </div>
-                </div>
+                {taskInitialization}
               </div>
             ) : (
               <Stream
                 scrollbarTarget={scrollbarTarget}
+                emptyContent={taskInitialization}
                 findBoundaryRef={panelRef}
                 findHeaderTarget={findHeaderTarget}
                 findOpen={findOpen}

@@ -576,6 +576,7 @@ interface MessageEditing {
 
 export function Stream({
   home = false,
+  emptyContent,
   onOpenDelivery,
   findBoundaryRef,
   findHeaderTarget,
@@ -586,6 +587,7 @@ export function Stream({
   scrollbarTarget = null,
 }: {
   home?: boolean
+  emptyContent?: React.ReactNode
   scrollControlTarget?: HTMLDivElement | null
   scrollbarTarget?: HTMLDivElement | null
   onOpenDelivery?: (member: DeliveryCardMember) => void
@@ -1491,6 +1493,10 @@ export function Stream({
               {conv.length === 0 &&
                 (thread.resumeState === 'pending' || busy || admitting ? (
                   <Loading />
+                ) : emptyContent ? (
+                  <div className="pt-[var(--vds-project-welcome-top)] pb-[var(--vds-space-8)]">
+                    {emptyContent}
+                  </div>
                 ) : (
                   <Empty home={home} />
                 ))}
