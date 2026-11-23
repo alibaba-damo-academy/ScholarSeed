@@ -76,7 +76,7 @@ const GRID = 'grid grid-cols-1 gap-[var(--vds-space-4)] @[480px]:grid-cols-2 @[6
 const HISTORY_FILTER_TRIGGER =
   '!h-[var(--vds-control-height-md)] !px-[var(--vds-space-2)] !leading-[var(--vds-control-label-line-height)]'
 const HISTORY_FILTER_ITEM =
-  'aria-selected:!bg-transparent aria-selected:!text-[var(--vds-text-primary)] [&>.vds-select__item-indicator]:!text-[var(--vds-brand-text-primary)]'
+  'aria-selected:!text-[var(--vds-text-primary)] [&>.vds-select__item-indicator]:!text-[var(--vds-brand-text-primary)]'
 // Reserve twenty full-width glyphs, an ellipsis, selection marker and menu padding.
 const CARD_TITLE =
   'text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]'

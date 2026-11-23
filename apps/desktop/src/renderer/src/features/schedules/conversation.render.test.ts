@@ -204,6 +204,28 @@ test('overview records separate execution time from titles and keep navigation a
   }, 'batches')
 })
 
+test('batch archive confirmation uses danger actions and preserves selection on cancel', async () => {
+  await withOverview(async (page) => {
+    await page.getByRole('button', { name: 'batchActions', exact: true }).first().click()
+    await page.getByRole('menuitem', { name: 'batchSelect', exact: true }).click()
+    const archive = page.getByRole('button', { name: 'archiveSelected', exact: true })
+    await expect(archive.locator('svg')).toHaveClass(/text-\[var\(--vds-error-text-primary\)\]/)
+    await archive.click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByRole('button', { name: 'archiveBatch', exact: true })).toHaveClass(
+      /vds-button--danger/
+    )
+    await dialog.getByRole('button', { name: 'cancel', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(
+      page.getByRole('checkbox', { name: 'selectBatch', exact: true }).first()
+    ).toBeChecked()
+    await archive.click()
+    await dialog.getByRole('button', { name: 'close', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+  }, 'batches')
+})
+
 test('list switches use the save response without waiting for another full list read', async () => {
   await withOverview(async (page) => {
     const toggle = page.getByRole('switch')
