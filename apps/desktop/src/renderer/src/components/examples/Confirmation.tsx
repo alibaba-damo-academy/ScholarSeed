@@ -5,11 +5,19 @@ import { LiteratureAuthorizationCard } from '../../features/literature/Scope'
 import { Button, Tabs, TabsList, TabsTrigger } from '../ui'
 
 const CONFIRMATION_VARIANTS = [
-  { value: 'normal', labelKey: 'confirmation.normal' },
-  { value: 'high', labelKey: 'confirmation.high' },
-  { value: 'details', labelKey: 'confirmation.details' },
-  { value: 'selection', labelKey: 'confirmation.selection' },
-  { value: 'custom', labelKey: 'confirmation.custom' },
+  { value: 'normal', labelKey: 'confirmation.normal', descriptionKey: 'confirmation.usage.normal' },
+  { value: 'high', labelKey: 'confirmation.high', descriptionKey: 'confirmation.usage.high' },
+  {
+    value: 'details',
+    labelKey: 'confirmation.details',
+    descriptionKey: 'confirmation.usage.details',
+  },
+  {
+    value: 'selection',
+    labelKey: 'confirmation.selection',
+    descriptionKey: 'confirmation.usage.selection',
+  },
+  { value: 'custom', labelKey: 'confirmation.custom', descriptionKey: 'confirmation.usage.custom' },
 ] as const
 type ConfirmationVariant = (typeof CONFIRMATION_VARIANTS)[number]['value']
 const SAMPLE_PAPERS = ['paper-a', 'paper-b', 'paper-c'] as const
@@ -53,7 +61,7 @@ export function ConfirmationExample(): JSX.Element {
         </Button>
       </div>
       <p className="m-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
-        {t('confirmation.description')}
+        {t(CONFIRMATION_VARIANTS.find(({ value }) => value === variant)!.descriptionKey)}
       </p>
       <div className="grid min-w-0 rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-4)]">
         {open && variant === 'selection' && (
