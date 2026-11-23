@@ -313,6 +313,8 @@
   --vds-navigation-button-icon-size: 14px;
   --vds-navigation-button-disclosure-stroke: 1.1;
   --vds-layout-rail-width: 80px;
+  --vds-layout-rail-collapsed-width: 56px;
+  --vds-layout-rail-toggle-icon-size: 8px;
   --vds-layout-window-controls-end: 74px;
   --vds-layout-overview-title-inset: calc(
     var(--vds-layout-window-controls-end) + var(--vds-space-3) - var(--vds-layout-rail-width)
