@@ -38,8 +38,7 @@ import {
   filterRuns,
   HISTORY_PREVIEW_LIMIT,
   previewRuns,
-  runDate,
-  overviewRunDate,
+  overviewRunTitle,
   runStatus,
   remainingSession,
 } from './history'
@@ -92,7 +91,7 @@ export function Batches({
   const displayed = selecting ? visible : previewRuns(visible, sessionId, expanded)
   const eligible = archivableRuns(visible)
   const chosen = eligible.filter((run) => selected.includes(run.id))
-  const label = (run: ScheduledRun): string => run.title || runDate(run.started_at, i18n.language)
+  const label = (run: ScheduledRun): string => overviewRunTitle(run, i18n.language)
   const navigateAfterRemoval = (removed: string[]): void => {
     const next = remainingSession(runs, removed)
     if (next) act.openSession(next, undefined, 'task')
@@ -202,7 +201,7 @@ export function Batches({
             >
               <span className="flex min-w-0 items-center justify-between gap-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]">
                 <span className="min-w-0 truncate" data-testid="schedule-overview-run-time">
-                  {overviewRunDate(run.started_at, i18n.language)}
+                  {label(run)}
                 </span>
                 <span
                   aria-hidden="true"
@@ -216,9 +215,7 @@ export function Batches({
                 className="block min-w-0 truncate text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-placeholder)]"
                 data-testid="schedule-overview-run-description"
               >
-                {run.status === 'completed' && run.title?.trim()
-                  ? run.title
-                  : descriptions[run.status]}
+                {descriptions[run.status]}
               </span>
             </Button>
             {!selecting && run.session_id && (
