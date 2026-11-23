@@ -463,8 +463,16 @@ export const ComposerEditor = React.memo(function ComposerEditor({
                 !host.contains(field)
               ) {
                 const next = templateText(host)
-                plainCaret.current = next.length
-                draft.set(next)
+                const selection = host.ownerDocument.getSelection()
+                plainCaret.current = null
+                if (selection?.focusNode && host.contains(selection.focusNode)) {
+                  const before = host.ownerDocument.createRange()
+                  before.selectNodeContents(host)
+                  before.setEnd(selection.focusNode, selection.focusOffset)
+                  plainCaret.current = before.toString().replace(TEMPLATE_FIELD_CARET, '').length
+                }
+                if (next === text) draft.reset(next)
+                else draft.set(next)
               } else {
                 const value = templateText(field)
                 const first = field.firstChild
