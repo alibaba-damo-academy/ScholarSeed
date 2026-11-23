@@ -2,6 +2,7 @@ import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Artifact, ArtifactGroup, type ArtifactProps } from '../business/Artifact'
 import { Button } from '../ui'
+import { Scene, instanceCode, type SceneReference } from './Scene'
 import type { SessionArtifact } from '../../model'
 import previewFirst from '../../assets/banner2.webp'
 import previewSecond from '../../assets/banner3.webp'
@@ -118,47 +119,47 @@ export function ArtifactSample({
   )
 }
 
-export function ArtifactScenes({ kind }: { kind: ArtifactKind }): JSX.Element {
+export function ArtifactScenes({
+  kind,
+  reference,
+}: {
+  kind: ArtifactKind
+  reference?: SceneReference
+}): JSX.Element {
   const { t } = useTranslation('examples')
   const [scene, setScene] = useState<ArtifactScene>('single')
   const [revision, setRevision] = useState(0)
   const selected = SCENES[kind].find((item) => item.id === scene) ?? SCENES[kind][0]
+  const code = instanceCode('ArtifactSample', './Artifacts', { kind, scene })
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
-      <div
-        role="group"
-        aria-label={t('artifactPreview.scenes')}
-        className="flex flex-wrap items-center gap-[var(--vds-space-2)]"
-      >
-        {SCENES[kind].map((item) => (
-          <Button
-            key={item.id}
-            size="sm"
-            variant={scene === item.id ? 'primary' : 'outline'}
-            aria-pressed={scene === item.id}
-            onClick={() => setScene(item.id)}
-          >
-            {t(item.labelKey)}
-          </Button>
-        ))}
-        <Button
-          className="ml-auto w-fit shrink-0"
-          size="sm"
-          variant="outline"
-          onClick={() => setRevision((value) => value + 1)}
+    <Scene
+      controls={
+        <div
+          role="group"
+          aria-label={t('artifactPreview.scenes')}
+          className="flex flex-wrap items-center gap-[var(--vds-space-2)]"
         >
-          {t('authorization.reset')}
-        </Button>
-      </div>
-      <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-        {t(selected.descriptionKey)}
-      </p>
-      <div
-        data-testid="artifact-scene"
-        className="min-h-[var(--vds-component-preview-height)] min-w-0 content-center rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-4)]"
-      >
-        <ArtifactSample key={`${scene}-${revision}`} kind={kind} scene={scene} />
-      </div>
-    </div>
+          {SCENES[kind].map((item) => (
+            <Button
+              key={item.id}
+              size="sm"
+              variant={scene === item.id ? 'primary' : 'outline'}
+              aria-pressed={scene === item.id}
+              onClick={() => setScene(item.id)}
+            >
+              {t(item.labelKey)}
+            </Button>
+          ))}
+        </div>
+      }
+      description={t(selected.descriptionKey)}
+      code={code}
+      label={t(selected.labelKey)}
+      reference={reference}
+      onReset={() => setRevision((value) => value + 1)}
+      testId="artifact-scene"
+    >
+      <ArtifactSample key={`${scene}-${revision}`} kind={kind} scene={scene} />
+    </Scene>
   )
 }

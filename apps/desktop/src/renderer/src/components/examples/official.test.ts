@@ -76,7 +76,7 @@ test(
         await entry.click()
         await expect(entry).toHaveAttribute('aria-current', 'page')
         const example = page.locator(`#conversation-${id}`)
-        await expect(example.getByRole('tab')).toHaveCount(0)
+        await expect(example.getByRole('tab')).toHaveCount(2)
         const scenes = example.getByRole('group', { name: '使用场景', exact: true })
         await expect(scenes.getByRole('button', { name: '发送前', exact: true })).toHaveAttribute(
           'aria-pressed',
@@ -111,7 +111,7 @@ test(
       const dialogue = page.getByRole('group', { name: '对话组件', exact: true })
       await dialogue.getByRole('button', { name: '引用来源', exact: true }).click()
       const citations = page.locator('#conversation-citation-sources')
-      await expect(citations.getByRole('tab')).toHaveCount(0)
+      await expect(citations.getByRole('tab')).toHaveCount(2)
       await citations.getByRole('button', { name: '3 个来源', exact: true }).click()
       const sourcePanel = page.locator('[data-citation-source-panel]')
       await expect(sourcePanel).toBeVisible()
@@ -121,7 +121,7 @@ test(
       const markers = page.locator('#conversation-citation-markers')
       await expect(
         markers.getByRole('group', { name: '引用场景', exact: true }).getByRole('button')
-      ).toHaveCount(6)
+      ).toHaveCount(5)
       await markers.getByRole('button', { name: '文件标记', exact: true }).click()
       await expect(markers.getByTestId('citation-scene')).toContainText('研究笔记.md')
       await dialogue.getByRole('button', { name: '文件产物', exact: true }).click()

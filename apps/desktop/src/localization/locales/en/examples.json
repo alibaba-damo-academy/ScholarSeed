@@ -522,6 +522,7 @@
     }
   },
   "shell": {
+    "copyCode": "Copy code",
     "menu": "Component menu",
     "preview": "Component preview",
     "code": "View code"

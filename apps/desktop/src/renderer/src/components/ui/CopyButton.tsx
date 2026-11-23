@@ -158,8 +158,12 @@ export const CopyButton = forwardRef<HTMLButtonElement, CopyButtonProps>(functio
   }
 
   const button = (
-    <Button {...buttonProps} icon={icon} size={size ?? 'sm'}>
-      {(status === 'success' && copiedIcon ? copiedIcon : children) ??
+    <Button
+      {...buttonProps}
+      icon={status === 'success' && copiedIcon && icon ? copiedIcon : icon}
+      size={size ?? 'sm'}
+    >
+      {(status === 'success' && copiedIcon && !icon ? copiedIcon : children) ??
         (stableLabelWidth ? (
           <span className="grid">
             <span className="invisible col-start-1 row-start-1">{idleText}</span>
