@@ -619,6 +619,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-reader-title-line` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-reader-top` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-reader-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-discovery-reflow-duration` | `src/renderer/src/design/motion.css` · `:root` | single |
 | `--vds-discovery-robot-bg` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-robot-ink` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-rule-width` | `src/renderer/src/design/layout.css` · `:root` | single |

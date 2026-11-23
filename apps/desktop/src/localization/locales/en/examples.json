@@ -90,7 +90,9 @@
     "conversation-images": "Manage image attachments before sending and view images with their sources after sending.",
     "conversation-files": "Manage file attachments before sending and view files and folders after sending.",
     "conversation-artifact-files": "Display generated files and folders with open and import actions.",
-    "conversation-artifact-images": "Display generated images with grouped browsing and image previews."
+    "conversation-artifact-images": "Display generated images with grouped browsing and image previews.",
+    "conversation-citation-sources": "Summarize web, literature and file references and inspect their sources.",
+    "conversation-citation-markers": "Link answer text to evidence and preview citations on hover."
   },
   "confirmation": {
     "details": "Permission details",
@@ -181,7 +183,35 @@
   "citationPreview": {
     "title": "Citations",
     "sources": "Citation sources",
-    "markers": "Citation markers"
+    "markers": "Citation markers",
+    "web": "Web marker",
+    "paper": "Literature marker",
+    "file": "File marker",
+    "group": "Grouped marker",
+    "scenes": "Citation scenarios",
+    "sample": {
+      "file": "Research notes.md",
+      "secondFile": "Experiment records.md",
+      "paper": "Research review.pdf",
+      "author": "Example author",
+      "publication": "Example journal",
+      "web": "Research reference page",
+      "quote": "Sample citation text for inspecting source information and excerpts.",
+      "pageQuote": "Page {{page}} excerpt: sample text for citation styles.",
+      "longFile": "Research reading notes and experiment comparisons for testing long filename truncation and extensions.md"
+    },
+    "usage": {
+      "sources": "Summarize separate web, literature and file sources. Click to inspect each source and excerpt; source names share the same styles.",
+      "web": "Show a site icon and name, with details on hover. Different sites share this style.",
+      "paper": "Show author and year, with bibliography and excerpts on hover. Different papers and pages share this style.",
+      "file": "Show a file icon and name, with excerpts on hover. File formats, library items, session attachments, selections and managed full text share this style.",
+      "group": "Combine sources of one type into a marker with a count and browse each source on hover. Web and literature groups retain their respective marker styles.",
+      "repeated": "Group multiple citations of one paper into one source and show its page excerpts together. Papers and page numbers share this structure.",
+      "long": "Truncate long filenames at the component limit while keeping the extension. Hover for the full name and excerpt."
+    },
+    "mixed": "Mixed sources",
+    "repeated": "Repeated source excerpts",
+    "long": "Long filename"
   },
   "prototype": {
     "overview": "Overview and conventions",

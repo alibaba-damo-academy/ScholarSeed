@@ -344,6 +344,104 @@ test('native workbench right navigation, component modes and reference clipboard
   expect(errors).toEqual([])
 })
 
+test('native citation examples separate source summaries and marker scenes', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(120_000)
+  await product.getByTestId('component-open-conversation-citation-sources').click()
+  const dialogue = product.getByRole('group', { name: '对话组件', exact: true })
+  await expect(dialogue.getByRole('button', { name: '引用', exact: true })).toHaveCount(0)
+  const sources = product.locator('#conversation-citation-sources')
+  await expect(sources.getByRole('tab')).toHaveCount(0)
+  await expect(sources.getByRole('group', { name: '引用场景', exact: true }).getByRole('button')).toHaveText(['多类型来源', '同源多处引用', '重置交互演示'])
+  await sources.getByTestId('citation-scene').scrollIntoViewIfNeeded()
+  await sources.getByRole('button', { name: '3 个来源', exact: true }).click()
+  const panel = product.locator('[data-citation-source-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('[data-citation-source-entry]')).toHaveCount(3)
+  await expect(panel).toContainText('研究笔记.md')
+  await product.screenshot({ path: testInfo.outputPath('citation-sources-light.png') })
+  await product.keyboard.press('Escape')
+  await sources.getByRole('button', { name: '同源多处引用', exact: true }).click()
+  await sources.getByRole('button', { name: '1 个来源', exact: true }).click()
+  await expect(panel.locator('[data-citation-source-entry]')).toHaveCount(1)
+  await expect(panel.locator('[data-citation-excerpt]')).toHaveCount(2)
+  await product.screenshot({ path: testInfo.outputPath('citation-source-excerpts-light.png') })
+  await product.keyboard.press('Escape')
+  await dialogue.getByRole('button', { name: '引用标记', exact: true }).click()
+  const markers = product.locator('#conversation-citation-markers')
+  const scenes = markers.getByRole('group', { name: '引用场景', exact: true })
+  await expect(scenes.getByRole('button')).toHaveText(['网页标记', '文献标记', '文件标记', '分组标记', '长文件名', '重置交互演示'])
+  const bottomGap = await product.getByTestId('component-detail').locator(':scope > .vds-card').first().evaluate(card => {
+    const description = card.querySelector('.vds-card__description').parentElement
+    return {
+      gap: card.getBoundingClientRect().bottom - description.getBoundingClientRect().bottom,
+      padding: getComputedStyle(card).paddingBottom,
+      display: getComputedStyle(card.firstElementChild).display,
+      tabsGap: getComputedStyle(card.firstElementChild).gap,
+    }
+  })
+  expect(bottomGap, 'Description should end at the preview card border').toMatchObject({ gap: 1 })
+  const stage = markers.getByTestId('citation-scene')
+  const expectIntrinsicWidth = async (marker) => {
+    const sizes = await marker.evaluate(element => {
+      const style = getComputedStyle(element)
+      return {
+        width: element.getBoundingClientRect().width,
+        content: element.querySelector('[data-citation-label]').getBoundingClientRect().width +
+          parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) +
+          parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth),
+      }
+    })
+    expect(Math.abs(sizes.width - sizes.content)).toBeLessThanOrEqual(1)
+  }
+  await expect(stage).toContainText('example')
+  await expectIntrinsicWidth(stage.getByRole('button'))
+  await expectIntrinsicWidth(product.getByTestId('component-core').getByRole('button'))
+  await scenes.getByRole('button', { name: '文献标记', exact: true }).click()
+  await expect(stage).toContainText('2026')
+  await expectIntrinsicWidth(stage.getByRole('button'))
+  await scenes.getByRole('button', { name: '文件标记', exact: true }).click()
+  await expect(stage).toContainText('研究笔记.md')
+  await expectIntrinsicWidth(stage.getByRole('button'))
+  await expect(markers).toContainText('资料库、会话附件、选区及受管全文复用此样式')
+  await stage.scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('citation-marker-light.png') })
+  await scenes.getByRole('button', { name: '分组标记', exact: true }).focus()
+  await product.keyboard.press('Enter')
+  await expect(stage).toContainText('+1')
+  await expectIntrinsicWidth(stage.getByRole('button'))
+  await stage.getByRole('button', { name: /研究笔记/ }).hover()
+  const preview = product.getByLabel('引用预览', { exact: true })
+  await expect(preview).toBeVisible()
+  await preview.getByRole('button', { name: '下一个来源', exact: true }).click()
+  await expect(preview).toContainText('实验记录.md')
+  await preview.hover()
+  await expect(preview).toHaveCSS('opacity', '1')
+  await product.screenshot({ path: testInfo.outputPath('citation-group-preview.png') })
+  await product.keyboard.press('Escape')
+  await scenes.getByRole('button', { name: '长文件名', exact: true }).click()
+  const longMarker = stage.getByRole('button', { name: /长文件名/ })
+  await expectIntrinsicWidth(longMarker)
+  await expect.poll(() => longMarker.locator('.truncate').evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true)
+  await expect(longMarker.getByText('.md', { exact: true })).toBeVisible()
+  await longMarker.hover()
+  await expect(preview).toContainText('用于验证长文件名截断与扩展名保留的研究阅读笔记及实验对比汇总.md')
+  await expect(preview).toHaveCSS('opacity', '1')
+  await product.screenshot({ path: testInfo.outputPath('citation-long-name-light.png') })
+  await product.keyboard.press('Escape')
+  await expect(markers.getByText('编辑 JSON', { exact: true })).toHaveCount(0)
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  await markers.getByRole('button', { name: '文件标记', exact: true }).click()
+  await markers.getByTestId('citation-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('citation-marker-dark-minimum.png') })
+  await dialogue.getByRole('button', { name: '引用来源', exact: true }).click()
+  await sources.getByTestId('citation-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('citation-sources-dark-minimum.png') })
+})
+
 test('native artifact examples separate file and image scenes without preview editors', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
   test.setTimeout(120_000)
   await product.getByTestId('component-open-conversation-artifact-files').click()
