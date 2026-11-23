@@ -7,11 +7,9 @@
     "conversation-context": "Manage annotation, selection, skill and conversation references before sending and inspect their details after sending.",
     "conversation-artifacts": "Present generated files and provide an entry to open them.",
     "conversation-citations": "Connect answers to evidence and inspect their sources.",
-    "conversation-body": "Display answer text, formulas, tables and Markdown.",
     "conversation-confirmation": "Explain an operation and request permission before executing it.",
     "conversation-clarify": "Clarify intent with questions, choices and additional input.",
     "conversation-processing": "Show tool activity, task plans and exception feedback.",
-    "conversation-chart": "Visualize data relationships and trends.",
     "conversation-results": "Organize search results for comparison and inspection.",
     "conversation-review": "Present literature reviews and research resources.",
     "button": "Trigger an action with clear primary and secondary emphasis.",
@@ -169,10 +167,6 @@
     "results": "Research results",
     "review": "Research review"
   },
-  "chartPreview": {
-    "title": "Charts",
-    "general": "General chart"
-  },
   "processingPreview": {
     "title": "Processing",
     "exceptions": "Errors and interruptions",
@@ -220,12 +214,6 @@
         "action": "Retry"
       }
     }
-  },
-  "bodyPreview": {
-    "title": "Body content",
-    "formula": "Formula",
-    "table": "Simple table",
-    "markdown": "Markdown"
   },
   "citationPreview": {
     "title": "Citations",
