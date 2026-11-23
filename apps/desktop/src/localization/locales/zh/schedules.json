@@ -151,6 +151,8 @@
   "chooseDay": "请至少选择一天。",
   "monthDay": "每月执行日期",
   "date": "执行日期",
+  "dateFormat": "YYYY-MM-DD",
+  "chooseDate": "选择执行日期",
   "interval": "间隔分钟数",
   "minutes": "分",
   "hourMinute": "每小时执行分钟",

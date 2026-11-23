@@ -8406,6 +8406,8 @@ declare module 'i18next' {
         "chooseDay": "请至少选择一天。",
         "monthDay": "每月执行日期",
         "date": "执行日期",
+        "dateFormat": "YYYY-MM-DD",
+        "chooseDate": "选择执行日期",
         "interval": "间隔分钟数",
         "minutes": "分",
         "hourMinute": "每小时执行分钟",
@@ -9215,6 +9217,16 @@ declare module 'i18next' {
             "noDocument": "该版本未提供可读的技能说明。"
         },
         "classification": {
+            "categories": {
+                "evidence": "信息发现与证据综合",
+                "design": "研究设计与方法审查",
+                "analysis": "数据处理与实证分析",
+                "modeling": "建模、仿真与计算发现",
+                "laboratory": "实验执行与实验室",
+                "writing": "学术写作与研究传播",
+                "infrastructure": "研究工程与计算基础设施",
+                "workflows": "研究项目与工作流编排"
+            },
             "more": "更多",
             "collapse": "收起",
             "label": "科研分类",
@@ -9537,7 +9549,17 @@ declare module 'i18next' {
             "close": "关闭标签"
         },
         "calendar": {
-            "caption": "2026 年 9 月"
+            "caption": "2026 年 9 月",
+            "previousMonth": "上个月",
+            "nextMonth": "下个月",
+            "year": "年份",
+            "month": "月份",
+            "clear": "清除",
+            "today": "今天",
+            "previousYear": "上一年",
+            "nextYear": "下一年",
+            "previousYears": "上一组年份",
+            "nextYears": "下一组年份"
         },
         "otp": {
             "slot": "验证码第 {{position}} 位"
