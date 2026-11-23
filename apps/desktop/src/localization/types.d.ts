@@ -4199,6 +4199,7 @@ declare module 'i18next' {
             }
         },
         "shell": {
+            "copyCode": "复制代码",
             "menu": "组件菜单",
             "preview": "组件预览",
             "code": "查看代码"

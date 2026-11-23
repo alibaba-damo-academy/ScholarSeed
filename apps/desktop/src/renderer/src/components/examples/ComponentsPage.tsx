@@ -43,6 +43,7 @@ import {
 import { ExampleNavigationContext } from './context'
 import { CoreExample, coreCode } from './Core'
 import { Showcase } from './Showcase'
+import { Scene, instanceCode, type SceneReference } from './Scene'
 import { OfficialCore, conversationCoreName, officialCoreData } from './Official'
 import {
   ConversationPreview,
@@ -613,7 +614,7 @@ function extractSectionCode(source: string, id: string): string {
     return start >= 0 && end > start ? source.slice(start, end).trim() : ''
   }
   if (['conversation-images', 'conversation-files', 'conversation-context'].includes(id)) {
-    const start = source.indexOf('\nfunction AttachmentsExample(')
+    const start = source.indexOf('\nexport function AttachmentsExample(')
     const end = source.indexOf('\nfunction AccountPanelExample(', start)
     return start >= 0 && end > start ? source.slice(start, end).trim() : ''
   }
@@ -683,7 +684,7 @@ const attachmentExampleRefs: ComposerReference[] = [
 
 const IMAGE_SOURCE_SAMPLES = ['local', 'resource', 'resource', 'literature', 'local'] as const
 
-function AttachmentsExample({
+export function AttachmentsExample({
   initialRefs = attachmentExampleRefs,
   imagesOnly = false,
   filesOnly = false,
@@ -1165,7 +1166,13 @@ function AttachmentsExample({
   )
 }
 
-function AttachmentScenes({ kind }: { kind: 'images' | 'files' | 'context' }): React.JSX.Element {
+function AttachmentScenes({
+  kind,
+  reference,
+}: {
+  kind: 'images' | 'files' | 'context'
+  reference?: SceneReference
+}): React.JSX.Element {
   const { t } = useTranslation('examples')
   const descriptions = {
     images: {
@@ -1183,46 +1190,47 @@ function AttachmentScenes({ kind }: { kind: 'images' | 'files' | 'context' }): R
   } as const
   const [scene, setScene] = useState<'before' | 'after'>('before')
   const [revision, setRevision] = useState(0)
+  const code = instanceCode('AttachmentsExample', './ComponentsPage', {
+    imagesOnly: kind === 'images',
+    filesOnly: kind === 'files',
+    referencesOnly: kind === 'context',
+    scene,
+  })
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
-      <div
-        role="group"
-        aria-label={t('attachments.scenes')}
-        className="flex flex-wrap items-center gap-[var(--vds-space-2)]"
-      >
-        {(['before', 'after'] as const).map((value) => (
-          <Button
-            key={value}
-            size="sm"
-            variant={scene === value ? 'primary' : 'outline'}
-            aria-pressed={scene === value}
-            onClick={() => setScene(value)}
-          >
-            {t(value === 'before' ? 'attachments.beforeSend' : 'attachments.afterSend')}
-          </Button>
-        ))}
-        <Button
-          className="ml-auto w-fit shrink-0"
-          size="sm"
-          variant="outline"
-          onClick={() => setRevision((value) => value + 1)}
+    <Scene
+      controls={
+        <div
+          role="group"
+          aria-label={t('attachments.scenes')}
+          className="flex flex-wrap items-center gap-[var(--vds-space-2)]"
         >
-          {t('authorization.reset')}
-        </Button>
-      </div>
-      <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-        {t(descriptions[kind][scene])}
-      </p>
-      <div className="grid min-h-[var(--vds-component-preview-height)] min-w-0 content-center rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-4)]">
-        <AttachmentsExample
-          key={`${kind}-${scene}-${revision}`}
-          imagesOnly={kind === 'images'}
-          filesOnly={kind === 'files'}
-          referencesOnly={kind === 'context'}
-          scene={scene}
-        />
-      </div>
-    </div>
+          {(['before', 'after'] as const).map((value) => (
+            <Button
+              key={value}
+              size="sm"
+              variant={scene === value ? 'primary' : 'outline'}
+              aria-pressed={scene === value}
+              onClick={() => setScene(value)}
+            >
+              {t(value === 'before' ? 'attachments.beforeSend' : 'attachments.afterSend')}
+            </Button>
+          ))}
+        </div>
+      }
+      description={t(descriptions[kind][scene])}
+      code={code}
+      label={t(scene === 'before' ? 'attachments.beforeSend' : 'attachments.afterSend')}
+      reference={reference}
+      onReset={() => setRevision((value) => value + 1)}
+    >
+      <AttachmentsExample
+        key={`${kind}-${scene}-${revision}`}
+        imagesOnly={kind === 'images'}
+        filesOnly={kind === 'files'}
+        referencesOnly={kind === 'context'}
+        scene={scene}
+      />
+    </Scene>
   )
 }
 
@@ -3078,6 +3086,18 @@ export function ComponentsPage({
           : activeExample === 'alert'
             ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
             : extractSectionCode(componentsPageSource, activeExample)
+  const sceneExample = [
+    'conversation-images',
+    'conversation-files',
+    'conversation-context',
+    'conversation-artifact-files',
+    'conversation-artifact-images',
+    'conversation-citation-sources',
+    'conversation-citation-markers',
+  ].includes(activeExample)
+  const sceneReference: SceneReference | undefined = externalNavigation?.renderReference
+    ? (selected, code) => externalNavigation.renderReference!(activeExample, selected, code)
+    : undefined
   const closeNavigationTab = (id: string): void => {
     setNavigationTabsItems((items) => items.filter((item) => item.id !== id))
     if (navigationTabsValue === id) {
@@ -3260,6 +3280,7 @@ export function ComponentsPage({
           <Showcase
             key={activeExample}
             previewOnly={
+              sceneExample ||
               activeExample === 'conversation-approval' ||
               activeExample === 'conversation-confirmation'
             }
@@ -3277,6 +3298,7 @@ export function ComponentsPage({
             reference={externalNavigation?.renderReference?.(activeExample, undefined, sampleCode)}
             usageReference={
               externalNavigation?.renderReference &&
+              !sceneExample &&
               activeExample !== 'conversation-approval' &&
               activeExample !== 'conversation-confirmation'
                 ? (selected) =>
@@ -3400,7 +3422,7 @@ export function ComponentsPage({
                 const id = `conversation-citation-${kind}`
                 return activeExample === id ? (
                   <section key={id} id={id} className={exampleSectionClass(id, activeExample)}>
-                    <CitationScenes kind={kind} />
+                    <CitationScenes kind={kind} reference={sceneReference} />
                   </section>
                 ) : null
               })}
@@ -3408,7 +3430,7 @@ export function ComponentsPage({
                 const id = `conversation-artifact-${kind}`
                 return activeExample === id ? (
                   <section key={id} id={id} className={exampleSectionClass(id, activeExample)}>
-                    <ArtifactScenes kind={kind} />
+                    <ArtifactScenes kind={kind} reference={sceneReference} />
                   </section>
                 ) : null
               })}
@@ -3416,7 +3438,7 @@ export function ComponentsPage({
                 const id = `conversation-${kind}`
                 return activeExample === id ? (
                   <section key={id} id={id} className={exampleSectionClass(id, activeExample)}>
-                    <AttachmentScenes kind={kind} />
+                    <AttachmentScenes kind={kind} reference={sceneReference} />
                   </section>
                 ) : null
               })}
