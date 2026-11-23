@@ -237,7 +237,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
   }
   return (
     <div className="@container h-full min-h-0 overflow-auto" data-testid="schedules-page">
-      <Page className="max-w-[var(--vds-schedule-page-width)] !min-h-full !gap-[var(--vds-space-8)] !p-[var(--vds-space-5)]">
+      <Page className="max-w-[var(--vds-schedule-page-width)] !min-h-full !gap-[var(--vds-space-8)] !px-[var(--vds-space-5)] !pt-[var(--vds-space-6)] !pb-[var(--vds-space-5)]">
         <PageHeader
           title={t('title')}
           description={t('description')}
