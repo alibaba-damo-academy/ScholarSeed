@@ -463,7 +463,7 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
       )
     case 'transition-progress':
       return <TransitionProgress title={t('theme.sync')} detail={t('theme.description')} />
-    case 'conversation-processing':
+    case 'conversation-tools':
       return (
         <ToolExecution
           data={{

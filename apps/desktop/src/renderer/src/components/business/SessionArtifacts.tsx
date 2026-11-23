@@ -82,10 +82,13 @@ export function SessionArtifacts({
         (current ? absoluteSessionFilePath(current.root, artifact.path) : artifact.path)
     )
   )
+  // A project-root listing includes files shared with other sessions.
   const workingFiles =
-    current?.items.filter(
-      (item) => !item.dir && !indexedPaths.has(absoluteSessionFilePath(current.root, item.name))
-    ) ?? []
+    current && current.project_path !== '.'
+      ? current.items.filter(
+          (item) => !item.dir && !indexedPaths.has(absoluteSessionFilePath(current.root, item.name))
+        )
+      : []
   const hasArtifacts =
     groups.outputs.length > 0 ||
     groups.process.length > 0 ||
