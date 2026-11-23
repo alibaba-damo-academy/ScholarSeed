@@ -17,11 +17,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'lib'))
 sys.path.insert(0, str(ROOT / 'scripts' / 'processing'))
 import run_pipeline  # noqa: E402
-from paper_materials import readiness, source_identity  # noqa: E402
+from paper_materials import readiness, retry_extraction, source_identity  # noqa: E402
 from progress import FatalLLMError, PipelineStop, PipelineStoppedError  # noqa: E402
 from step0_load import load_inputs  # noqa: E402
 from task_contract import atomic_json  # noqa: E402
 from diagnostics import EvidenceLog  # noqa: E402
+from product_materials import prepare_cards  # noqa: E402
+from service.literature.domain.material import MATERIAL_REQUEST, material_source, material_result, review_source_digest
 
 TEXT = '#1 Direct result\n  dataset | score\n  Example | 12%\n#2 Necessary conditions'
 PAPER = {'title': 'Example', 'abstract': 'First sentence. Second sentence.', 'relevance_level': 'L1', 'paper_type': 'method'}
@@ -49,6 +51,43 @@ class ScriptedClient:
 
 
 class ExtractionTests(unittest.IsolatedAsyncioTestCase):
+    def test_checkpoint_stages_exact_pdf_and_keeps_completed_sibling_on_resume(self):
+        from hashlib import sha256
+        with tempfile.TemporaryDirectory() as folder:
+            workspace = Path(folder).resolve()
+            pdf = workspace / 'source.pdf'
+            pdf.write_bytes(b'review input')
+            revision = sha256(pdf.read_bytes()).hexdigest()
+            papers = {'ready': PAPER, 'missing': {**PAPER, 'title': 'Other paper'}}
+            atomic_json(workspace / '02_retrieval/selected_paper.json', papers)
+            parsed = {'source_sha256': revision, 'reading_input': {'snapshot': {'source_revision': 'sha256:' + revision}}}
+            info = {'info_type': 'origin_pdf', 'sentences': TEXT, 'source_file': str(pdf), 'parse_report': parsed}
+            atomic_json(workspace / '02_retrieval/paper_info.json', {
+                'ready': info, 'missing': {**info, 'source_file': str(workspace / 'absent.pdf')}})
+            self.assertEqual(prepare_cards(workspace), ({'ready': revision, 'missing': None}, {}))
+            self.assertEqual((workspace / material_source(revision)).read_bytes(), pdf.read_bytes())
+            card = {**ASSET['l1'], 'paperId': 'ready', 'asset_revision': revision}
+            atomic_json(workspace / material_result('ready'), {
+                'pdf_sha256': revision, 'source_digest': review_source_digest('ready', PAPER), 'card': card})
+            self.assertEqual(prepare_cards(workspace), ({'missing': None}, {}))
+            self.assertEqual(json.loads((workspace / '03_process/paper_cards.json').read_text())['ready']['material_state'], 'fulltext')
+            atomic_json(workspace / '02_retrieval/selected_paper.json', {'ready': PAPER})
+            self.assertEqual(prepare_cards(workspace), ({}, {}))
+            self.assertEqual(json.loads((workspace / MATERIAL_REQUEST).read_text()), {})
+
+    def test_failed_checkpoint_stops_until_named_retry(self):
+        with tempfile.TemporaryDirectory() as folder:
+            workspace = Path(folder)
+            atomic_json(workspace / '02_retrieval/selected_paper.json', {'p': PAPER})
+            problems = ['card.problem is required for type=benchmark']
+            atomic_json(workspace / material_result('p'), {
+                'pdf_sha256': '', 'source_digest': review_source_digest('p', PAPER),
+                'failure': 'pdf_ai_l1_incomplete', 'errors': problems})
+            self.assertEqual(prepare_cards(workspace), ({}, {'p': {'reason': 'pdf_ai_l1_incomplete', 'errors': problems}}))
+            self.assertEqual(json.loads((workspace / MATERIAL_REQUEST).read_text()), {})
+            retry_extraction(workspace, ['p'])
+            self.assertEqual(prepare_cards(workspace), ({'p': ''}, {}))
+
     async def test_block_responses_keep_structured_diagnostics(self):
         payload = {'card': {'problem': 'actual problem'}, 'common_fields': {'tldr': 'actual summary'}, 'source_map': {}}
 
