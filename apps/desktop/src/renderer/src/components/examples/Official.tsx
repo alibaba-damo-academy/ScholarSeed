@@ -103,19 +103,6 @@ export function OfficialPreview({
 }
 
 const conversationPreviews = {
-  artifacts: {
-    titleKey: 'artifactPreview.title',
-    tabs: [
-      { value: 'file', labelKey: 'artifactPreview.file', name: 'Artifact', example: 'md' },
-      {
-        value: 'images',
-        labelKey: 'artifactPreview.images',
-        name: 'ArtifactGroup',
-        example: 'images-4',
-      },
-      { value: 'combined', labelKey: 'artifactPreview.combined', name: 'ArtifactGroup' },
-    ],
-  },
   citations: {
     titleKey: 'citationPreview.title',
     tabs: [
@@ -138,13 +125,11 @@ export function OfficialCore({ name }: { name: string }): JSX.Element {
   return <CorePreview name={name} />
 }
 export function conversationCoreName(id: string): string | undefined {
-  return id === 'conversation-artifacts'
-    ? 'Artifact'
-    : id === 'conversation-citations'
-      ? 'CitationSources'
-      : id === 'conversation-body'
-        ? 'Markdown'
-        : undefined
+  return id === 'conversation-citations'
+    ? 'CitationSources'
+    : id === 'conversation-body'
+      ? 'Markdown'
+      : undefined
 }
 
 export function conversationPreviewKind(id: string): keyof typeof conversationPreviews | undefined {
@@ -186,7 +171,7 @@ export function ConversationPreview({
             value={tab.value}
             className="mt-[var(--vds-space-4)] min-h-0 flex-1 overflow-hidden"
           >
-            <OfficialPreview name={tab.name} example={'example' in tab ? tab.example : undefined} />
+            <OfficialPreview name={tab.name} />
           </TabsContent>
         ))}
       </Tabs>

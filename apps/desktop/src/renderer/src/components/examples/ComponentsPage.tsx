@@ -23,6 +23,8 @@ import { Icon } from '../../icons'
 
 import componentsPageSource from './ComponentsPage.tsx?raw'
 import confirmationExampleSource from './Confirmation.tsx?raw'
+import artifactExampleSource from './Artifacts.tsx?raw'
+import { ArtifactSample, ArtifactScenes } from './Artifacts'
 import inlineAlertExampleSource from './Alert.tsx?raw'
 import { ConversationAlertExamples, InlineAlertExamples } from './Alert'
 import { ConfirmationExample } from './Confirmation'
@@ -3065,9 +3067,12 @@ export function ComponentsPage({
   const activeExampleCode =
     activeExample === 'conversation-approval' || activeExample === 'conversation-confirmation'
       ? confirmationExampleSource
-      : activeExample === 'alert'
-        ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
-        : extractSectionCode(componentsPageSource, activeExample)
+      : activeExample === 'conversation-artifact-files' ||
+          activeExample === 'conversation-artifact-images'
+        ? artifactExampleSource
+        : activeExample === 'alert'
+          ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
+          : extractSectionCode(componentsPageSource, activeExample)
   const closeNavigationTab = (id: string): void => {
     setNavigationTabsItems((items) => items.filter((item) => item.id !== id))
     if (navigationTabsValue === id) {
@@ -3125,6 +3130,8 @@ export function ComponentsPage({
       'image-preview': <ImagePreviewExample />,
       attachments: <AttachmentsExample filesOnly />,
       'conversation-messages': <Message text={t('conversation.sampleText')} />,
+      'conversation-artifact-files': <ArtifactSample kind="files" />,
+      'conversation-artifact-images': <ArtifactSample kind="images" />,
       'conversation-images': <AttachmentsExample imagesOnly scene="before" />,
       'conversation-files': <AttachmentsExample filesOnly scene="before" />,
       'conversation-context': <AttachmentsExample referencesOnly scene="before" />,
@@ -3382,6 +3389,14 @@ export function ComponentsPage({
                   </Tabs>
                 </section>
               )}
+              {(['files', 'images'] as const).map((kind) => {
+                const id = `conversation-artifact-${kind}`
+                return activeExample === id ? (
+                  <section key={id} id={id} className={exampleSectionClass(id, activeExample)}>
+                    <ArtifactScenes kind={kind} />
+                  </section>
+                ) : null
+              })}
               {(['images', 'files', 'context'] as const).map((kind) => {
                 const id = `conversation-${kind}`
                 return activeExample === id ? (
