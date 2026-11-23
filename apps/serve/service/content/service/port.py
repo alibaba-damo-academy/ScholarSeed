@@ -97,6 +97,7 @@ from service.platform.content import (
     AssetKind,
     AssetOrigin,
     AssetPage,
+    BuiltinProjectRole,
     ContentImportCancellation,
     ContentImportObserver,
     ContentImportProgress,
@@ -2455,6 +2456,9 @@ class ContentService:
 
     def projects(self) -> tuple[ProjectRef, ...]:
         return self._registry.projects()
+
+    def builtin_project_roles(self) -> dict[str, BuiltinProjectRole]:
+        return self._catalog.builtin_project_roles()
 
     def plan_project_creation(
         self, name: str, *, preserve_display_name: bool = False

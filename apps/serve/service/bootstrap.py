@@ -3689,7 +3689,9 @@ def create_app(
     )
     app.state.content_operations = operations
     builtin_projects = BuiltinProjects(app.state.content_catalog, app.state.content, operations)
-    app.state.session_service.bind_default_project(builtin_projects.literature)
+    app.state.session_service.bind_builtin_projects(
+        builtin_projects.ensure, builtin_projects.lookup
+    )
 
     async def link_import(job: ImportJob) -> None:
         await operations.execute(

@@ -21,6 +21,11 @@ IMPORT_CANCELLED_ERROR = "import_cancelled"
 DISK_FULL_ERROR = "disk_full"
 
 
+class BuiltinProjectRole(str, Enum):
+    LITERATURE = "literature-overview"
+    DISCOVERY = "paper-discovery"
+
+
 class ArtifactSnapshotFailure(str, Enum):
     BUSY = "artifact_snapshot_busy"
     ACCESS_DENIED = "artifact_snapshot_access_denied"
@@ -1002,6 +1007,10 @@ class ContentPort(Protocol):
 
     def projects(self) -> tuple[ProjectRef, ...]:
         """已登记的全部项目。"""
+        ...
+
+    def builtin_project_roles(self) -> dict[str, BuiltinProjectRole]:
+        """Registered project identities dedicated to built-in workspaces."""
         ...
 
     def create_project(self, name: str) -> ProjectRef:

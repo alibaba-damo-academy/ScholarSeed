@@ -29,7 +29,8 @@ import { findSessionNode, serveSessionNode } from '../../tree'
 import { sessionNeedsAttention } from '../../attention'
 import { useAttention } from '../assistant/attention'
 import { createFormatters } from '../../../../localization/format'
-import { isProjectAvailable } from '../../project'
+import { isProjectAvailable, registeredProjects } from '../../project'
+import { builtinProjectView } from '../workbench/scope'
 import { sessionDisplayTitle } from '../../session'
 import { useApp } from '../../store'
 import { PROJECT_POPOVER_CONTENT_CLASS, ProjectMenu } from '../../shell/ProjectMenu'
@@ -75,9 +76,10 @@ export function HomeOverview(): React.JSX.Element {
   }, [state.backendReady, state.sessionCatalogRevision, revision])
   const activity = projectActivity(sessions)
   const projects = orderedProjects(state.projects, query, activity)
-  const recent = recentTasks(state.projects, sessions, '')
+  const registry = registeredProjects(state)
+  const recent = recentTasks(registry, sessions, '')
   const emptyProjects = state.projects.length === 0
-  const showTasks = !emptyProjects && (phase !== 'ready' || recent.length > 0)
+  const showTasks = registry.length > 0 && (phase !== 'ready' || recent.length > 0)
   const lastProjectPage = Math.max(0, Math.ceil(projects.length / HOME_PROJECT_PAGE_SIZE) - 1)
   const currentProjectPage = Math.min(projectPage, lastProjectPage)
   const lastTaskPage = Math.max(0, Math.ceil(recent.length / HOME_TASK_PAGE_SIZE) - 1)
@@ -354,9 +356,7 @@ export function HomeOverview(): React.JSX.Element {
                       (currentTaskPage + 1) * HOME_TASK_PAGE_SIZE
                     )
                     .map((session) => {
-                      const project = state.projects.find(
-                        (entry) => entry.path === session.project_path
-                      )!
+                      const project = registry.find((entry) => entry.path === session.project_path)!
                       const node =
                         findSessionNode(state.sessions ?? [], session.session_id) ??
                         serveSessionNode(
@@ -372,7 +372,9 @@ export function HomeOverview(): React.JSX.Element {
                           size="content"
                           className="relative w-full !h-[var(--vds-layout-home-task-height)] !items-start !justify-start !gap-[var(--vds-layout-home-task-gap)] !rounded-none !border-0 !px-[var(--vds-space-3)] !py-[var(--vds-space-3)] text-left !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-layout-home-task-title-line-height)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-primary)] after:absolute after:inset-x-[var(--vds-space-3)] after:bottom-0 after:h-[var(--vds-border-width-1)] after:bg-[var(--vds-divider-default)] last:after:hidden"
                           onClick={() => {
-                            openProject(project)
+                            if (project.role) {
+                              act.openWorkbenchView(builtinProjectView(project.role))
+                            } else openProject(project)
                             act.openSession(session.session_id)
                           }}
                         >
