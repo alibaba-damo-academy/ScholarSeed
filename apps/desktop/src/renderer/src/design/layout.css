@@ -100,6 +100,7 @@
   --vds-preview-width: min(var(--vds-layout-reading-width), 90vw);
   /* Component overview cards share one preview stage across all categories. */
   --vds-component-preview-height: 192px;
+  --vds-confirmation-example-height: 384px;
   --vds-preview-content-max-height: 60dvh;
   --vds-pdfe-copy-action-opacity: 1;
   --vds-pdfe-principles-width: 80rem;
