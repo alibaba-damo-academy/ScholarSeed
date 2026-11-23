@@ -93,6 +93,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+from rendering import execution as rendering_execution
 
 pass
 pass
@@ -371,7 +372,8 @@ def _request_one(cfg: dict, prompt: str, size: str, attempts=None) -> tuple[byte
     for attempt in range(1, maximum + 1):
         began = time.monotonic()
         record = {'attempt': attempt, 'stage': cfg.get('_stage'), 'model': cfg.get('model'),
-                  'size': size, 'ok': False, 'http_status': None, 'usage': None}
+                  'size': size, 'ok': False, 'http_status': None, 'usage': None,
+                  'started_at': time.time()}
         last = ''
         try:
             transport = _image_http_transport(httpx)
@@ -412,6 +414,7 @@ def _request_one(cfg: dict, prompt: str, size: str, attempts=None) -> tuple[byte
             if not retryable:
                 return None, last
         finally:
+            record['completed_at'] = time.time()
             record['elapsed_sec'] = round(time.monotonic() - began, 3)
             if not record['ok']:
                 record['error'] = last or 'response contained no valid image'
@@ -439,11 +442,14 @@ def _request_image(cfg: dict, prompt: str, preset: str
     attempts = []
     from runtime_model_client import runtime_image,RuntimeModelError
     started=time.monotonic()
+    started_at=time.time()
     try:
         result=runtime_image(cfg,prompt,size)
+        completed_at=time.time()
     except RuntimeModelError as exc:
         attempts.append({'attempt':1,'stage':cfg.get('_stage'),'model':cfg.get('model'),'size':size,
                          'ok':False,'transport':'runtime','retry_owner':'runtime','code':exc.code,
+                         'started_at':started_at,'completed_at':time.time(),
                          'error':str(exc),'elapsed_sec':round(time.monotonic()-started,3)})
         if cfg.get('_attempt_log'):
             Path(cfg['_attempt_log']).write_text(json.dumps(attempts,ensure_ascii=False),encoding='utf-8')
@@ -452,6 +458,7 @@ def _request_image(cfg: dict, prompt: str, preset: str
         data,metadata=result
         attempts.append({'attempt':1,'stage':cfg.get('_stage'),'model':cfg.get('model'),'size':size,
                          'ok':True,'transport':'runtime','retry_owner':'runtime',**metadata,
+                         'started_at':started_at,'completed_at':completed_at,
                          'elapsed_sec':round(time.monotonic()-started,3)})
         if cfg.get('_attempt_log'):
             Path(cfg['_attempt_log']).write_text(json.dumps(attempts,ensure_ascii=False),encoding='utf-8')
@@ -497,10 +504,21 @@ def main() -> int:
     p.add_argument("--resume-only", action="store_true",
                    help="reuse successful early renders and do not repeat image-model "
                         "requests that already failed during plan-generate")
+    p.add_argument('--preparation-id')
+    p.add_argument('--execution-ref')
+    p.add_argument('--render-nonce')
     args = p.parse_args()
-
-    started = time.time()
     ws = Workspace()
+    if args.render_nonce:
+        with rendering_execution(ws.root, args.preparation_id, args.execution_ref, args.render_nonce):
+            return render(ws, args)
+    if args.preparation_id or args.execution_ref:
+        raise ValueError('bound rendering requires its validated nonce')
+    return render(ws, args)
+
+
+def render(ws, args):
+    started = time.time()
     img_cfg = _image_config()
     log_script_start(ws, "generate_images",
                      image_generation=("enabled" if img_cfg else "disabled"),

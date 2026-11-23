@@ -1,4 +1,8 @@
 {
+  "conversationSubagents": "Parallel subagents and recovery",
+  "conversationSubagentsStart": "Send a literature review request and expand the activity to see both subagents. The preview drops the event stream once and reconnects to the same turn.",
+  "conversationSubagentsResume": "Stop after the chapter evidence check completes, then send ‘Continue the review.’ The next turn starts only the figure planning assignment.",
+  "conversationSubagentsScope": "This scenario uses simulated subagents and an in-session checkpoint to demonstrate activity, reconnect replay, and continuation after stopping.",
   "principlesDo": "Do",
   "principlesDont": "Don’t",
   "materialsPrinciples": "Design principles",

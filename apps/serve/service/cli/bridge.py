@@ -25,6 +25,7 @@ from service.platform.bridge import (
     RESOURCE_REQUESTS,
     DisplayCard,
     TaskActivate,
+    TaskObserve,
 )
 from service.platform.channel import (
     BRIDGE_CONTEXT_RECOVERY,
@@ -32,6 +33,7 @@ from service.platform.channel import (
     BridgeResponseError,
     decode,
     request,
+    request_observation,
 )
 
 EXIT_FAILURE = 1
@@ -213,6 +215,16 @@ def parser() -> argparse.ArgumentParser:
     activate = task_verbs.add_parser("activate")
     activate.add_argument("--json", required=True, help="由绑定 skill launcher 生成的任务身份")
     activate.epilog = json.dumps(TaskActivate.model_json_schema(), ensure_ascii=False)
+    observe = task_verbs.add_parser(
+        "observe",
+        help="Read one exact subtask execution using its dedicated observation capability",
+    )
+    observe.add_argument(
+        "--json",
+        required=True,
+        help="Public activation context, key and exact execution_ref; credentials stay in the tool environment",
+    )
+    observe.epilog = json.dumps(TaskObserve.model_json_schema(), ensure_ascii=False)
     task.set_defaults(capability_parser=task)
     display_card = groups.add_parser(
         "display-card",
@@ -245,6 +257,8 @@ def parser() -> argparse.ArgumentParser:
 def execute(capability: str, operation: str, raw: str) -> dict:
     entry = BRIDGE_REQUESTS[(capability, operation)]
     payload = decode(raw, entry.request_type)
+    if (capability, operation) == ("task", "observe"):
+        return request_observation(payload)
     blocking = (capability, operation) in BLOCKING_OPERATIONS or payload.get(
         "checkpoint"
     ) in BLOCKING_CHECKPOINTS.get((capability, operation), ())

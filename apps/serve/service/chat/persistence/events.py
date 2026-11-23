@@ -1559,13 +1559,20 @@ class ProductEventStore:
         return len(slots), size
 
     def replay(
-        self, session_id: str, *, after_seq: int = 0, limit: int = MAXIMUM_REPLAY_LIMIT
+        self,
+        session_id: str,
+        *,
+        after_seq: int = 0,
+        limit: int = MAXIMUM_REPLAY_LIMIT,
+        kinds: Sequence[str] | None = None,
     ) -> tuple[ProductEventRecord, ...]:
         bounded_limit = min(MAXIMUM_REPLAY_LIMIT, max(MINIMUM_REPLAY_LIMIT, int(limit)))
         with (
             self._snapshot() as connection,
             closing(
-                self._rows(connection, session_id=session_id, after_seq=max(0, int(after_seq)))
+                self._rows(
+                    connection, session_id=session_id, after_seq=max(0, int(after_seq)), kinds=kinds
+                )
             ) as rows,
         ):
             return tuple(self._record(row) for row in islice(rows, bounded_limit))

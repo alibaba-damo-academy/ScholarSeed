@@ -23,12 +23,16 @@ from strategy import policy
 from paper_materials import is_quick
 from quick import generate as generate_quick
 from platform_io import file_lock
+from rendering import (active as render_active, FIGURE_RENDERING, FIGURE_REPORT,
+                       FIGURE_WAIT_TIMEOUT_KEY, FIGURE_WAIT_TIMEOUT_SECONDS, WAITING_FIGURE_DISPATCH)
+from observation import observe as observe_owner, load_context, OBSERVE_TIMEOUT_SECONDS
 from bibliography_contract import inspect_bibliography
 from templates import LATEX_AUTHORING_GUIDANCE
 from manuscript_publication import precompile
 from usage import summarize, accumulate, WRITING_STAGES
 from abstract_contract import (ABSTRACT_GUIDANCE, ABSTRACT_CHAPTER_GUIDANCE,
                                ABSTRACT_REPAIR_GUIDANCE, inspect_abstracts)
+from figure_dependencies import context as figure_context, POLL_SECONDS
 
 PUBLISH_ACTION = (
     'After inspecting v2 and before workflow publish, read host update_plan/get and finish the actual writing step. '
@@ -270,16 +274,95 @@ def prepare_packets(ws,contract,outline,assets,cards,keys,task,spec):
     return entries
 
 
-async def generate(workspace,chapter_cfg=None,refine_cfg=None,client=None):
+async def generate(workspace,chapter_cfg=None,refine_cfg=None,client=None,execution_ref=None):
     if is_quick(workspace):
         return await generate_quick(workspace,config=chapter_cfg,client=client)
     ws=Path(workspace).resolve();internal=ws/'05_generation/_internal'
+    expected_context = load_context(ws) if execution_ref else None
     internal.mkdir(parents=True,exist_ok=True)
     with file_lock(internal/'chapter_pipeline.lock'):
-        return await _generate(ws,chapter_cfg,refine_cfg,client)
+        return await _generate(ws,chapter_cfg,refine_cfg,client,execution_ref,expected_context)
 
 
-async def _generate(ws,chapter_cfg,refine_cfg,client):
+async def wait_figures(ws, preparation_id, figures, timeout, dispatch=False,
+                       execution_ref=None, failure=None, owner_state=None, expected_context=None):
+    """Join the current worker's dispatch or completed assets, preserving old completed runs."""
+    deadline = time.monotonic() + timeout
+    owner_state = owner_state if owner_state is not None else {}
+
+    def snapshot():
+        worklist = read(ws/'05_generation/_internal/figures_worklist.json')
+        if worklist.get('preparation_id') != preparation_id:
+            raise GenerationError('PREPARATION_CHANGED', 'Figure preparation changed while waiting; preserve completed work and inspect the current inventory.')
+        path = ws / FIGURE_REPORT
+        return worklist['items'], read(path) if path.exists() else {}
+
+    def complete(items, report, exact=False):
+        current = report.get('preparation_id') == preparation_id
+        compatible = current if exact else current or 'preparation_id' not in report
+        return (compatible and (not exact or report.get('execution_ref') == execution_ref)
+                and report.get('status') == 'SUCCESS' and not figure_files(ws, items))
+
+    def retain(report):
+        if (failure and report.get('preparation_id') == preparation_id
+                and report.get('status') in ('FAILED', 'PARTIAL_SUCCESS', 'CANCELLED')):
+            failure(report)
+
+    while figures:
+        figures, report = snapshot()
+        current = bool(preparation_id) and report.get('preparation_id') == preparation_id
+        # Historical SUCCESS receipts had no preparation ID. They are reusable
+        # only with every prepared asset present; unbound active work is not a handoff.
+        if complete(figures, report):
+            return figures
+        assigned = current and report.get('execution_ref') == execution_ref
+        if current and not assigned and execution_ref is None:
+            raise GenerationError('FIGURE_EXECUTION_CHANGED', 'Figure execution reference changed; do not follow another actor or attempt.')
+        if current and report.get('status') in ('FAILED', 'PARTIAL_SUCCESS', 'CANCELLED'):
+            retain(report)
+            if assigned and not execution_ref:
+                raise GenerationError('FIGURES_FAILED', 'Figure command failed without a bound Host observation capability; preserve its diagnostic and completed work.')
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            code = 'FIGURES_DISPATCH_TIMEOUT' if dispatch else 'FIGURES_WAIT_TIMEOUT'
+            reason = ('Prepared figure rendering was not dispatched for this preparation; '
+                      if dispatch else 'Figures are not complete; ')
+            raise GenerationError(code, reason + 'arrange a supported figure retry and immediately resume manuscript generate while the figure task continues; completed work remains.')
+        if execution_ref:
+            try:
+                observation = await asyncio.to_thread(observe_owner, ws, execution_ref,
+                                                       timeout=min(remaining, OBSERVE_TIMEOUT_SECONDS),
+                                                       expected_context=expected_context)
+            except GenerationError as exc:
+                if exc.code in ('FIGURE_OWNER_TERMINAL', 'FIGURE_OWNER_UNKNOWN'):
+                    latest, receipt = snapshot()
+                    retain(receipt)
+                    if complete(latest, receipt, exact=True):
+                        return latest
+                raise
+            attempt = observation['subtask']['attempt_id']
+            if owner_state.get('attempt_id', attempt) != attempt:
+                raise GenerationError('FIGURE_EXECUTION_CHANGED', 'The assigned figure attempt was superseded; preserve the original task diagnostics.')
+            owner_state.update(execution_ref=execution_ref, attempt_id=attempt,
+                               observation=observation['observation'])
+            # The RPC is an async boundary: neither the old report nor an old
+            # held-lease probe proves that rendering still exists afterwards.
+            latest, receipt = snapshot()
+            retain(receipt)
+            if complete(latest, receipt, exact=True):
+                return latest
+            if receipt.get('render_nonce') != report.get('render_nonce'):
+                continue
+            figures, report = latest, receipt
+            assigned = report.get('preparation_id') == preparation_id and report.get('execution_ref') == execution_ref
+        if (dispatch and assigned and report.get('status') == 'RUNNING'
+                and report.get('stage') == FIGURE_RENDERING and render_active(ws, report) is True):
+            return figures
+        await asyncio.sleep(min(POLL_SECONDS, max(0, deadline-time.monotonic())))
+    return figures
+
+
+async def _generate(ws,chapter_cfg,refine_cfg,client,execution_ref=None,expected_context=None):
     from manuscript import prepare
     from scripted_generation import invoke, parse_response
     from load_model_config import load_stage_config
@@ -319,7 +402,10 @@ async def _generate(ws,chapter_cfg,refine_cfg,client):
     started=time.monotonic();status_path=ws/'_status/writing.json'
     previous=read(status_path) if status_path.exists() else {}
     status={'status':'RUNNING','state':'drafting','pipeline':'native_v2','model_calls':0,
-            'jobs':previous.get('jobs',{})}
+            'jobs':previous.get('jobs',{}), 'execution_ref':execution_ref,
+            'figure_command_failures':previous.get('figure_command_failures',[])}
+    owner_state = previous.get('figure_owner', {}) if previous.get('execution_ref') == execution_ref else {}
+    status['figure_owner'] = owner_state
     def update(state=None):
         if state:status['state']=state
         report={**status,**accumulate(previous,status,time.monotonic()-started),
@@ -328,10 +414,19 @@ async def _generate(ws,chapter_cfg,refine_cfg,client):
         report['model_calls']=report['model_usage']['totals']['attempts']
         save(status_path,report)
     update()
+    def figure_failure(report):
+        if report not in status['figure_command_failures']:
+            status['figure_command_failures'].append(report)
+        update()
     semaphore=asyncio.Semaphore(read_request(ws)['chapter_concurrency'])
+    def completed(packet):
+        sid = packet['chapter_ids'][0]
+        return (status['jobs'].get(sid, {}).get('state') == 'complete'
+                and (gen/'chapters'/f'{sid}.{suffix}').exists())
+
     async def author(packet):
         sid=packet['chapter_ids'][0];path=gen/'chapters'/f'{sid}.{suffix}'
-        if status['jobs'].get(sid,{}).get('state')=='complete' and path.exists():
+        if completed(packet):
             return
         status['jobs'][sid]={'state':'running'};update()
         messages=chapter_messages(packet, cite_key_map)
@@ -348,35 +443,57 @@ async def _generate(ws,chapter_cfg,refine_cfg,client):
             raise
         finally:update()
     try:
-        # All siblings finish; only failed calls are attempted on a later resume.
+        figure_path = gen/'_internal/figures_worklist.json'
+        figures = read(figure_path)['items'] if figure_path.exists() else []
         refinement_scheduled = policy(read_request(ws))['refine']
         body_packets = [packet for packet in packets if packet.get('section_role') not in TERMINAL]
         synthesis_packets = [packet for packet in packets if packet.get('section_role') in TERMINAL]
         groups = [packets] if refinement_scheduled else [body_packets, synthesis_packets]
-        for group in groups:
-            if not refinement_scheduled and group is synthesis_packets:
-                body = [{'section_id': packet['chapter_ids'][0],
-                         'content': (gen/'chapters'/f"{packet['chapter_ids'][0]}.{suffix}").read_text()}
-                        for packet in body_packets]
-                group = [{**packet, 'completed_dependency_sections': body} for packet in group]
-            results = await asyncio.gather(*(author(packet) for packet in group), return_exceptions=True)
-            failures = [result for result in results if isinstance(result, BaseException)]
-            if failures:
-                raise failures[0]
+
+        async def author_selected(selected):
+            # Preserve each strategy's scheduling within both waves. Without
+            # refinement, synthesis always receives the complete actual body.
+            for group in groups:
+                current = [packet for packet in group if packet['chapter_ids'][0] in selected]
+                if not current:
+                    continue
+                if not refinement_scheduled and group is synthesis_packets:
+                    body = [{'section_id': packet['chapter_ids'][0],
+                             'content': (gen/'chapters'/f"{packet['chapter_ids'][0]}.{suffix}").read_text()}
+                            for packet in body_packets]
+                    current = [{**packet, 'completed_dependency_sections': body} for packet in current]
+                # All siblings finish; only incomplete calls run on resume.
+                results = await asyncio.gather(*(author(packet) for packet in current), return_exceptions=True)
+                failures = [result for result in results if isinstance(result, BaseException)]
+                if failures:
+                    raise failures[0]
+
+        producers = {sid for item in figures for sid in figure_context(ws, item['figure_id'])['dependencies']}
+        if producers:
+            outline = read(gen/'_internal/manuscript_outline.json')['outline']
+            jobs = {job['section_id']: job for job in compile_plan(outline, set(cite_key_map))['jobs']}
+            pending = list(producers)
+            while pending:
+                dependencies = set(jobs[pending.pop()]['dependencies']) - producers
+                producers.update(dependencies)
+                pending.extend(dependencies)
+        # The renderer validates the whole batch. Materialize its prerequisite
+        # closure first, leaving all other unfinished chapters for render overlap.
+        await author_selected(producers)
+        remainder = {packet['chapter_ids'][0] for packet in packets} - producers
+        if figures and any(packet['chapter_ids'][0] in remainder and not completed(packet) for packet in packets):
+            update(WAITING_FIGURE_DISPATCH)
+            await wait_figures(ws, contract.get('preparation_id'), figures,
+                               refine_cfg.get(FIGURE_WAIT_TIMEOUT_KEY, FIGURE_WAIT_TIMEOUT_SECONDS), dispatch=True,
+                               execution_ref=execution_ref, failure=figure_failure, owner_state=owner_state,
+                               expected_context=expected_context)
+            update('drafting')
+        await author_selected(remainder)
         update('waiting_figures')
-        deadline=time.monotonic()+refine_cfg.get('figure_wait_timeout_sec',1800)
-        while True:
-            figure_path=gen/'_internal/figures_worklist.json'
-            figures=read(figure_path)['items'] if figure_path.exists() else []
-            if not figures:break
-            report_path=gen/'_status/figures_plan_generate.json'
-            report=read(report_path) if report_path.exists() else {}
-            if report.get('status')=='SUCCESS' and not figure_files(ws,figures):break
-            if report.get('status') in ('FAILED','PARTIAL_SUCCESS'):
-                raise GenerationError('FIGURES_FAILED','Retry the failed figure task, then resume manuscript generate; completed chapters remain.')
-            if time.monotonic()>=deadline:
-                raise GenerationError('FIGURES_WAIT_TIMEOUT','Figures are not complete; finish the figure task and resume manuscript generate.')
-            await asyncio.sleep(.5)
+        figures = await wait_figures(ws, contract.get('preparation_id'), figures,
+                                     refine_cfg.get(FIGURE_WAIT_TIMEOUT_KEY, FIGURE_WAIT_TIMEOUT_SECONDS),
+                                     execution_ref=execution_ref, failure=figure_failure, owner_state=owner_state,
+                                     expected_context=expected_context)
         v1=gen/f'full_draft_v1.{suffix}';v2=gen/f'full_draft_v2.{suffix}'
         if not v1.exists():
             update('assembling')

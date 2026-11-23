@@ -94,6 +94,7 @@ HTTP_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
 ARTIFACT_EDITABLE_HEADER = "X-ScholarSeed-Artifact-Editable"
 MCP_CONTROL_FAILED = "mcp_control_failed"
 CONTINUATION_CACHE_HEADERS = {"Cache-Control": "no-store"}
+ARTIFACT_RESOURCE_CACHE_HEADERS = {"Cache-Control": "no-store"}
 PERMISSION_CONTINUATION_CONTEXT_FIELDS = (
     "client_user_message_id",
     "assistant_context_revision",
@@ -624,6 +625,29 @@ def mount_session_routes(
             return artifacts.document_projection(session_id, artifact_id, member)
         except ArtifactReadError as error:
             return artifact_failure(error)
+
+    @app.get("/api/serve/sessions/{session_id}/files/image", dependencies=session_guard)
+    def session_file_image(session_id: str, path: str, revision: str, href: str) -> Response:
+        try:
+            document = artifacts.read_file_image(session_id, path, revision, href)
+        except ArtifactReadError as error:
+            return artifact_failure(error)
+        response = _artifact_response(document)
+        response.headers.update(ARTIFACT_RESOURCE_CACHE_HEADERS)
+        return response
+
+    @app.get(
+        "/api/serve/sessions/{session_id}/artifacts/{artifact_id}/image",
+        dependencies=session_guard,
+    )
+    def artifact_image(session_id: str, artifact_id: str, revision: str, href: str) -> Response:
+        try:
+            document = artifacts.read_relative_image(session_id, artifact_id, revision, href)
+        except ArtifactReadError as error:
+            return artifact_failure(error)
+        response = _artifact_response(document)
+        response.headers.update(ARTIFACT_RESOURCE_CACHE_HEADERS)
+        return response
 
     @app.get(
         "/api/serve/sessions/{session_id}/artifacts/{artifact_id}/raw",

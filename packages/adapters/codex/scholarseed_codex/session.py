@@ -146,6 +146,7 @@ from scholarseed_runtime.contract.permission import PermissionIntent, Permission
 from scholarseed_runtime.contract.resource import ResourceEvidence
 from scholarseed_runtime.contract.session import (
     RUNTIME_ACTIVITY_CHANGED,
+    RUNTIME_ACTOR_OBSERVATION_CHANGED,
     RUNTIME_CONFIRMATION_BUSY,
     RUNTIME_CONFIRMATION_STALE,
     RUNTIME_CONFIRMATION_UNPERSISTED,
@@ -158,6 +159,8 @@ from scholarseed_runtime.contract.session import (
     RUNTIME_THREAD_REPLACEMENT_BUSY,
     RUNTIME_THREAD_REPLACEMENT_STALE,
     RUNTIME_THREAD_REPLACEMENT_UNPERSISTED,
+    ActorActivityState,
+    ActorObservation,
     RuntimeActivitySnapshot,
     SuspendReceipt,
     SuspendState,
@@ -208,6 +211,28 @@ GENERATION_ONLY_REJECTED_EVENTS = frozenset(
     }
 )
 ACTIVITY_COMMAND_PENDING = "runtime_command_pending"
+ACTOR_PROVENANCE_EVENTS = frozenset(
+    {
+        CodexSessionEventKind.OPENED,
+        CodexSessionEventKind.ATTACHED,
+        CodexSessionEventKind.RESUMED,
+        CodexSessionEventKind.CLOSED,
+        CodexSessionEventKind.SNAPSHOT,
+        CodexSessionEventKind.INTERRUPTED,
+        CodexSessionEventKind.TURN_STARTED,
+        CodexSessionEventKind.TURN_COMPLETED,
+        CodexSessionEventKind.TURN_FAILED,
+        CodexSessionEventKind.TURN_INTERRUPTED,
+        CodexSessionEventKind.TURN_UNKNOWN,
+        CodexSessionEventKind.RUNTIME_ERROR,
+        CodexSessionEventKind.RUNTIME_STATUS,
+        CodexSessionEventKind.RUNTIME_WARNING,
+        CodexSessionEventKind.RUNTIME_INCIDENT,
+        CodexSessionEventKind.MODEL_REROUTED,
+        CodexSessionEventKind.CONTEXT_COMPACTED,
+        CodexSessionEventKind.SKILLS_CHANGED,
+    }
+)
 ACTIVITY_OPERATION_PENDING = "runtime_operation_pending"
 SUBAGENT_LIFECYCLE_KINDS = frozenset(
     {
@@ -235,11 +260,13 @@ def _admitted(method):
                 raise AppServerError(RUNTIME_SUSPEND_BUSY, safe_error=RUNTIME_SUSPEND_BUSY)
             self._active_operations += 1
             self._activity_revision += 1
+            self._actor_observation_revision += 1
         try:
             return await method(self, *args, **kwargs)
         finally:
             self._active_operations -= 1
             self._activity_revision += 1
+            self._actor_observation_revision += 1
 
     return guarded
 
@@ -377,6 +404,7 @@ class CodexRuntimeSession:
         self._interrupt_lock = asyncio.Lock()
         self._active_operations = 0
         self._activity_revision = 0
+        self._actor_observation_revision = 0
         self._watermark = 0
         self._suspend_receipt: SuspendReceipt | None = None
         self._confirmation_ticket: TurnConfirmationTicket | None = None
@@ -569,6 +597,36 @@ class CodexRuntimeSession:
                 (native.complete and revision_changed)
                 or NativeActivityBlocker.LOADED_THREADS_CHANGED.value in native.blockers
             ),
+        )
+
+    async def observe_actor(self, actor_id: str) -> ActorObservation:
+        native = self._native
+        host = native.host
+        root = native.session_id
+        generation = f"{self._event_namespace}:{host.process_generation}"
+        revision = self._actor_observation_revision
+        observed = await NativeActivity(host, root, known_roots=host.known_roots).inspect_actor(
+            actor_id, activity_revision=host.actor_activity_revision
+        )
+        state = ActorActivityState.UNKNOWN
+        reason = next(iter(observed.blockers), "")
+        if (
+            self._native is not native
+            or self._native.host is not host
+            or self._native.session_id != root
+            or generation != f"{self._event_namespace}:{host.process_generation}"
+            or revision != self._actor_observation_revision
+        ):
+            reason = RUNTIME_ACTOR_OBSERVATION_CHANGED
+        elif observed.complete:
+            state = (
+                ActorActivityState.ACTIVE
+                if observed.execution_tree_blockers
+                else ActorActivityState.INACTIVE
+            )
+            reason = ""
+        return ActorObservation(
+            actor_id, state, generation, revision + observed.revision, self._watermark, reason
         )
 
     def _confirmation_idle(self) -> bool:
@@ -1104,6 +1162,8 @@ class CodexRuntimeSession:
 
     async def _on_native_event(self, event: CodexSessionEvent) -> None:
         self._activity_revision += 1
+        if event.kind in ACTOR_PROVENANCE_EVENTS:
+            self._actor_observation_revision += 1
         await self._observe_evidence(event)
         process_exit_unknown = (
             event.kind is CodexSessionEventKind.TURN_UNKNOWN
@@ -1447,6 +1507,7 @@ class CodexRuntimeSession:
         if admission is not None:
             self._check_turn_admission(admission)
         self._activity_revision += 1
+        self._actor_observation_revision += 1
         if admission is not None:
             admission = replace(admission, revision=self._current_activity_revision())
             fence = admission

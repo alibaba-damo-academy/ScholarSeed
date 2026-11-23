@@ -286,7 +286,11 @@ class BridgeToolContracts(unittest.TestCase):
             operation = fields["operation"]
             for name in operation.get("enum", [operation.get("const")]):
                 pairs.add((fields["capability"]["const"], name))
-        self.assertEqual(pairs, set(BRIDGE_REQUESTS) | {("contract", "describe")})
+        self.assertEqual(
+            pairs,
+            {key for key, entry in BRIDGE_REQUESTS.items() if not entry.cli_only}
+            | {("contract", "describe")},
+        )
         self.assertNotIn("TaskActivate", schema.get("$defs", {}))
         for request in (self.activation(), self.activation(workspace=42), {}):
             validator.validate({"capability": "task", "operation": "activate", "request": request})

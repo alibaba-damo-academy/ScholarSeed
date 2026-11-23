@@ -60,8 +60,11 @@ BRIDGE_ENDPOINT_GUIDANCE = (
 
 def service_tool_schema() -> dict[str, Any]:
     operations_by_capability: dict[str, list[str]] = defaultdict(list)
-    for capability, operation in BRIDGE_REQUESTS:
-        if (capability, operation) != (CONTRACT_CAPABILITY, CONTRACT_DESCRIBE_OPERATION):
+    for (capability, operation), entry in BRIDGE_REQUESTS.items():
+        if not entry.cli_only and (capability, operation) != (
+            CONTRACT_CAPABILITY,
+            CONTRACT_DESCRIBE_OPERATION,
+        ):
             operations_by_capability[capability].append(operation)
     return {
         "type": "object",
@@ -274,6 +277,8 @@ async def execute_service_tool(
     entry = BRIDGE_REQUESTS.get((capability, operation))
     if entry is None:
         return operation_choices(capability)
+    if entry.cli_only:
+        return {"ok": False, "error": "bridge_operation_cli_only", "next_action": entry.guidance}
     request_type, route = entry.request_type, entry.route
     if ("request" in arguments) == ("request_file" in arguments):
         return {

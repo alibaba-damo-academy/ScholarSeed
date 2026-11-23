@@ -4133,6 +4133,36 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
                 )
             )
 
+    async def test_open_and_resume_bind_observation_secret_only_to_session_tools(self) -> None:
+        runtime, _provider = self.runtime_service()
+        original = self.catalog.activation(self.live.id)
+        self.live.retarget_environment(
+            {"SCHOLARSEED_OBSERVATION_TOKEN": "foreign-inherited-secret"}
+        )
+        for state in (runtime_module.OpenState.UNSUBMITTED, runtime_module.OpenState.BOUND):
+            with (
+                self.subTest(state=state),
+                patch.object(
+                    self.catalog, "activation", return_value=replace(original, open_state=state)
+                ),
+            ):
+                request = runtime._activation_plan(self.live).request
+                values = {
+                    (binding.scope, binding.name): (
+                        await request.secret_port.resolve(binding.secret_ref)
+                    ).value
+                    for binding in request.launch_secrets.bindings
+                }
+                self.assertEqual(
+                    values[(LaunchSecretScope.TOOL, "SCHOLARSEED_OBSERVATION_TOKEN")],
+                    self.live.observation_token,
+                )
+                self.assertNotIn(
+                    (LaunchSecretScope.PROCESS, "SCHOLARSEED_OBSERVATION_TOKEN"), values
+                )
+                self.assertNotIn((LaunchSecretScope.TOOL, "SCHOLARSEED_BRIDGE_TOKEN"), values)
+                self.assertNotIn(self.live.observation_token, repr(request.launch_secrets))
+
     async def test_activation_separates_user_sharing_domain_from_session_identity(self) -> None:
         runtime, _provider = self.runtime_service()
         original = self.catalog.activation(self.live.id)
@@ -8157,6 +8187,81 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(completed.kind, PRODUCT_EVENT_NATIVE_ACTIVITY_COMPLETED)
         self.assertTrue(completed.payload["success"])
         self.assertEqual(completed.payload["details"]["saved_path"], "/tmp/chart.png")
+
+    async def test_named_subtask_records_spawn_and_reads_terminal_per_attempt(self) -> None:
+        async def spawn(seq: int, turn: str, child: str, *, operation="spawnAgent") -> None:
+            await self.emit(
+                "native_activity_completed",
+                sequence=seq,
+                turn_id=turn,
+                item_id=f"spawn:{child}",
+                payload={
+                    "activity_type": "agent_collaboration",
+                    "category": "collaboration",
+                    "details": {
+                        "operation": operation,
+                        "agent_thread_id": child,
+                        "prompt": 'ScholarSeed subtask: {"key":"review.search","title":"Search papers"}\nFind papers.',
+                    },
+                    "ok": True,
+                },
+            )
+
+        await spawn(1, "first", "child-a")
+        await self.emit(
+            RuntimeEventKind.SUBAGENT_INTERRUPTED,
+            sequence=2,
+            turn_id="first",
+            item_id="child-a",
+            payload={"subagent_id": "child-a"},
+        )
+        await spawn(3, "second", "child-b")
+        await spawn(4, "second", "child-a", operation="wait")
+        await self.emit(
+            RuntimeEventKind.SUBAGENT_COMPLETED,
+            sequence=5,
+            turn_id="first",
+            item_id="child-b",
+            payload={"subagent_id": "child-b"},
+        )
+
+        first, interrupted, second, wait, late = self.events.replay(PRODUCT_SESSION_ID)
+        self.assertEqual(first.payload["subtask"]["id"], second.payload["subtask"]["id"])
+        self.assertEqual(first.payload["subtask"]["attempt_id"], "child-a")
+        self.assertEqual(second.payload["subtask"]["attempt_id"], "child-b")
+        self.assertEqual(first.payload["details"]["prompt"], "Find papers.")
+        self.assertNotIn("subtask", wait.payload)
+        self.assertEqual(
+            self.live.subtask_recovery(),
+            [{"key": "review.search", "attempt_id": "child-b", "status": "unconfirmed"}],
+        )
+        await self.live.publish(
+            PRODUCT_EVENT_TURN_INTERRUPTED,
+            {"execution_tree_idle": True},
+            turn_id="second",
+        )
+        self.assertEqual(
+            self.live.subtask_recovery(),
+            [
+                {
+                    "key": "review.search",
+                    "attempt_id": "child-b",
+                    "status": "unconfirmed",
+                    "retry_safe": True,
+                }
+            ],
+        )
+        await self.emit(
+            RuntimeEventKind.SUBAGENT_COMPLETED,
+            sequence=6,
+            turn_id="second",
+            item_id="child-b",
+            payload={"subagent_id": "child-b"},
+        )
+        self.assertEqual(
+            self.live.subtask_recovery(),
+            [{"key": "review.search", "attempt_id": "child-b", "status": "completed"}],
+        )
 
     async def test_attachment_is_written_under_bound_session_root(self) -> None:
         service = SessionService(

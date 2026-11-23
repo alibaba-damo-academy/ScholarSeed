@@ -63,6 +63,7 @@ from service.chat.runtime.projection import (
     PRODUCT_EVENT_KEY_PREFIX,
     TERMINAL_TURN_OUTCOMES,
 )
+from service.chat.service.subtasks import EXECUTION_TREE_IDLE_FIELD
 
 
 class SessionLedger:
@@ -946,6 +947,12 @@ class SessionLedger:
                         )
                     ),
                     **({"confirmed": True} if confirmed_unknown else {}),
+                    **(
+                        {EXECUTION_TREE_IDLE_FIELD: True}
+                        if outcome == PRODUCT_TURN_OUTCOME_INTERRUPTED
+                        and payload.get(EXECUTION_TREE_IDLE_FIELD) is True
+                        else {}
+                    ),
                     **(
                         {
                             "code": str(payload.get("error_code") or RUNTIME_LEGACY_ERROR),

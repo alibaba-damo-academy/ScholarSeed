@@ -52,7 +52,6 @@ from scholarseed_runtime.contract.command import (
     SkillConfigurationRequest,
     ThreadReplacementProof,
 )
-from scholarseed_runtime.contract.resource import ResourceLease
 from scholarseed_runtime.contract.evidence import NOOP_RUNTIME_TIMING, RuntimeTimingPort
 from scholarseed_runtime.contract.incident import RuntimeRetryability
 from scholarseed_runtime.contract.input import TurnAdmission as RuntimeTurnAdmission
@@ -72,6 +71,7 @@ from scholarseed_runtime.contract.resource import (
     RESOURCE_HOST_CONFIGURATION_CONFLICT,
     RESOURCE_HOST_CONFIGURATION_UNCERTAIN,
     RESOURCE_HOST_CONTEXT_REQUIRED,
+    ResourceLease,
     ResourcePurpose,
     ResourceRequest,
 )
@@ -133,7 +133,7 @@ from service.chat.runtime.projection import (
     RUNTIME_DEFAULT_MODEL_UNAVAILABLE_ERROR,
 )
 from service.chat.runtime.reconfiguration import RECONFIGURATION_STALE, HostReconfiguration
-from service.chat.runtime.secrets import _launch_secret_contract
+from service.chat.runtime.secrets import _launch_secret_contract, observation_environment
 from service.chat.runtime.selection import RuntimeDiscovery, RuntimeGateway
 from service.chat.runtime.timing import ActivationStage, InvocationTiming
 from service.chat.runtime.tools import (
@@ -172,6 +172,7 @@ from service.platform.vocabulary import (
     BRIDGE_SOCKET_ENV,
     BRIDGE_TOKEN_ENV,
     INTERNAL_BASE_URL_ENV,
+    OBSERVATION_ENVIRONMENT_KEYS,
 )
 from service.settings.capabilities import REASONING_EFFORT_LEVELS
 
@@ -1849,6 +1850,9 @@ class LiveSessionService:
         )
         launch_secrets, secret_port = _launch_secret_contract(
             launch_environment,
+            tool_environment=observation_environment(
+                live.id, live.observation_token, local_socket=self._local_socket
+            ),
             execution_environment=execution_environment,
             include_skill_credentials=True,
             cwd=live.runtime_workdir,
@@ -2749,7 +2753,13 @@ class LiveSessionService:
     def _launch_environment(live: LiveSession) -> dict[str, str]:
         """Keep session-scoped bridge identity out of the shared App Server process."""
 
-        blocked = {BRIDGE_SESSION_ENV, BRIDGE_TOKEN_ENV, BRIDGE_SOCKET_ENV, INTERNAL_BASE_URL_ENV}
+        blocked = {
+            BRIDGE_SESSION_ENV,
+            BRIDGE_TOKEN_ENV,
+            BRIDGE_SOCKET_ENV,
+            INTERNAL_BASE_URL_ENV,
+            *OBSERVATION_ENVIRONMENT_KEYS,
+        }
         return {
             name: value for name, value in live.process_environment.items() if name not in blocked
         }

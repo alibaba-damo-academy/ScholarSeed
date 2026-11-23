@@ -39,8 +39,8 @@
     },
     "literature-review": {
       "skills": ["agentic-search"],
-      "python": ["matplotlib==3.10.8", "pysbd==0.3.4", "socksio==1.0.0"],
-      "imports": ["openai", "httpx", "socksio", "pypdfium2", "pdfplumber", "pypdf", "matplotlib", "PIL", "pysbd", "filelock", "knowledge_layer.comprehend", "service.literature.service.atomic", "docx", "markdown_it"],
+      "python": ["matplotlib==3.10.8", "pysbd==0.3.4", "socksio==1.0.0", "filelock==3.32.5", "packaging==26.2"],
+      "imports": ["openai", "httpx", "socksio", "pypdfium2", "pdfplumber", "pypdf", "matplotlib", "PIL", "pysbd", "filelock", "packaging", "knowledge_layer.comprehend", "service.literature.service.atomic", "docx", "markdown_it"],
       "bundled_executables": ["xelatex", "pdflatex", "bibtex", "kpsewhich"]
     },
     "highlights-to-insights": {

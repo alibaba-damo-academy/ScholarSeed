@@ -23,6 +23,11 @@ from service.platform.vocabulary import (
     BRIDGE_SOCKET_ENV,
     BRIDGE_TOKEN_ENV,
     INTERNAL_BASE_URL_ENV,
+    OBSERVATION_BASE_URL_ENV,
+    OBSERVATION_ENVIRONMENT_KEYS,
+    OBSERVATION_SESSION_ENV,
+    OBSERVATION_SOCKET_ENV,
+    OBSERVATION_TOKEN_ENV,
 )
 
 BRIDGE_ENVIRONMENT_KEYS = (
@@ -31,7 +36,22 @@ BRIDGE_ENVIRONMENT_KEYS = (
     BRIDGE_TOKEN_ENV,
     INTERNAL_BASE_URL_ENV,
     HOST_PROCESS_KEY_ENV,
+    *OBSERVATION_ENVIRONMENT_KEYS,
 )
+
+
+def observation_environment(
+    session_id: str, token: str, *, local_socket: Path | None
+) -> dict[str, str]:
+    """Project only the dedicated read capability using the existing local endpoint."""
+    environment = {OBSERVATION_SESSION_ENV: session_id, OBSERVATION_TOKEN_ENV: token}
+    if local_socket is not None:
+        environment[OBSERVATION_SOCKET_ENV] = str(local_socket)
+    else:
+        # This preserves the existing Windows transport and network permission policy.
+        # A missing endpoint remains unavailable; it never enables general networking.
+        environment[OBSERVATION_BASE_URL_ENV] = os.environ.get(INTERNAL_BASE_URL_ENV, "")
+    return environment
 
 
 class SessionRuntimeSecretPort(RuntimeSecretPort):

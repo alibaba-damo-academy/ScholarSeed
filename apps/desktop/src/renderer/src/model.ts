@@ -223,6 +223,30 @@ export interface RuntimeSnapshot {
   active_reasoning_effort?: string
 }
 
+export interface SubtaskIdentity {
+  id: string
+  title: string
+  attempt_id: string
+}
+
+export type SubtaskAttemptStatus =
+  'running' | 'interrupted' | 'failed' | 'completed' | 'unconfirmed'
+
+export const SUBAGENT_UNCONFIRMED = 'unconfirmed'
+
+interface NativeActivityFields {
+  kind: 'native_activity'
+  activityId: string
+  activityType: string
+  category: NativeActivityCategory
+  status: 'running' | 'done' | 'error'
+  nativeStatus: string
+  details: Record<string, unknown>
+  progress?: SubagentProgress[]
+  subtask?: SubtaskIdentity
+  priorAttempts?: (TurnOwned & NativeActivityFields)[]
+}
+
 /** A durable file attributable to exactly one product session and Codex item. */
 export interface SessionArtifact {
   artifact_id: string
@@ -715,16 +739,7 @@ export type ConvItem = TurnOwned &
         nativeStatus: string
         estimate?: SkillDurationEstimate
       }
-    | {
-        kind: 'native_activity'
-        activityId: string
-        activityType: string
-        category: NativeActivityCategory
-        status: 'running' | 'done' | 'error'
-        nativeStatus: string
-        details: Record<string, unknown>
-        progress?: SubagentProgress[]
-      }
+    | NativeActivityFields
     | {
         kind: 'hil'
         decisionSource?: string
