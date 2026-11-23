@@ -94,8 +94,12 @@ class SchemaOwner:
 
     @classmethod
     def initialize_schema(cls, db: sqlite3.Connection) -> None:
-        cls.inspect_connection(db)
+        missing = cls.inspect_connection(db).missing_objects
         cls._create_schema(db)
+        if "memory_idle_schedule" in missing:
+            db.execute(
+                "INSERT INTO memory_idle_schedule(session_id,due_at) SELECT session_id,0 FROM memory_session_lifecycle"
+            )
         if cls.inspect_connection(db).needs_write:
             raise RuntimeError("memory schema initialization incomplete")
 
