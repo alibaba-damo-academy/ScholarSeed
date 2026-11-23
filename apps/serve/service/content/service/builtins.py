@@ -42,9 +42,8 @@ class BuiltinProjects:
         return await asyncio.shield(pending)
 
     async def _create(self, owner: str, role: BuiltinProjectRole) -> Path:
-        result = await self.operations.execute(owner, CreateProject(PROJECT_NAMES[role]))
+        result = await self.operations.execute(owner, CreateProject(PROJECT_NAMES[role], role))
         project_id = str(result["id"])
-        self.catalog.name_project(role.value, project_id)
         return Path(self.content.project(project_id).root)
 
     async def aclose(self) -> None:

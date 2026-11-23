@@ -1,6 +1,10 @@
 import type { MainView } from '../../../../navigation'
 import type { BuiltinProjectRole } from '../../api'
 
+export function builtinProjectView(role: BuiltinProjectRole): 'discovery' | 'literature' {
+  return role === 'paper-discovery' ? 'discovery' : 'literature'
+}
+
 export function pageProjectRole(
   view: MainView,
   selectedProjectId: string | null

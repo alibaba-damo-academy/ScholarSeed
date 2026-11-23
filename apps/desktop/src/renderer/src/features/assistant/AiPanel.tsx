@@ -1,3 +1,4 @@
+import { registeredProjects } from '../../project'
 import { PROJECT_GUIDE_ANCHORS } from '../../contracts/onboarding'
 import { pageProjectRole } from '../workbench/scope'
 import { sessionDisplayTitle } from '../../session'
@@ -335,7 +336,8 @@ export function AiPanel({
   const projectPath = assistantProject(state).projectPath
   const pageRole = pageProjectRole(state.mainView, state.homeSelectedProjectId)
   const historyScope = pageRole ?? projectPath ?? 'unassigned'
-  const projectName = state.projects.find((project) => project.path === projectPath)?.name ?? null
+  const projectName =
+    registeredProjects(state).find((project) => project.path === projectPath)?.name ?? null
   const headingScope = assistantHeadingScope(
     ai.cover || embedded,
     sidebarVisible && (!embedded || state.modulePanelOpen),

@@ -6,6 +6,7 @@ import {
 } from './app/api/content.ts'
 import { feedback, type FeedbackDescriptor } from './contracts/feedback.ts'
 import { apiBase, apiFetch, getJson, postJson, LIVE_CATALOG_REQUEST } from './app/api/client.ts'
+import { registeredProjects } from './project.ts'
 import { flushApiDiagnostics, reportApiFailure } from './app/api/diagnostics.ts'
 import { readApiJson, reportCatalogReady, reportCatalogFailure } from './app/api/timing.ts'
 import {
@@ -3195,6 +3196,8 @@ export function streamEvents(
 // ── ScholarSeed projects ────────────────────────────────────────────────────────
 
 export interface Project {
+  role?: BuiltinProjectRole
+  layout?: string
   description?: string
   pinned?: boolean
   /**
@@ -3220,6 +3223,7 @@ export interface Project {
 export interface ProjectsResp {
   default: string
   projects: Project[]
+  sessionProjects?: Project[]
 }
 async function deleteJson<T>(path: string, timeoutMs?: number): Promise<T | null> {
   const ctl = timeoutMs ? new AbortController() : null
@@ -3253,19 +3257,22 @@ export async function listProjects(
   confirmation?: { attemptId: string; onStatus: (status: number) => void }
 ): Promise<ProjectsResp | null> {
   const query = includeArchived ? '?includeArchived=true' : ''
+  type ProjectRow = {
+    id: string
+    name: string
+    root: string
+    layout: string
+    available: boolean
+    created_at?: number | null
+    directory_created_at?: number | null
+    archived_at?: number | null
+    description?: string
+    pinned?: boolean
+    role?: BuiltinProjectRole
+  }
   const payload = await getJson<{
-    projects: {
-      id: string
-      name: string
-      root: string
-      layout: string
-      available: boolean
-      created_at?: number | null
-      directory_created_at?: number | null
-      archived_at?: number | null
-      description?: string
-      pinned?: boolean
-    }[]
+    projects: ProjectRow[]
+    sessionProjects?: ProjectRow[]
     current: string
     workspaceRoot: string
   }>(
@@ -3277,24 +3284,27 @@ export async function listProjects(
     confirmation?.onStatus
   )
   if (!payload) return null
+  const toProject = (project: ProjectRow): Project => ({
+    id: project.id,
+    name: project.name,
+    path: project.root,
+    added_at: project.created_at ?? 0,
+    directory_created_at: project.directory_created_at ?? null,
+    layout: project.layout,
+    available: project.available,
+    archived_at: project.archived_at ?? null,
+    description: project.description ?? '',
+    pinned: project.pinned ?? false,
+    ...(project.role ? { role: project.role } : {}),
+  })
   const result: ProjectsResp = {
     default: payload.workspaceRoot,
-    projects: payload.projects.map((project) => ({
-      id: project.id,
-      name: project.name,
-      path: project.root,
-      added_at: project.created_at ?? 0,
-      directory_created_at: project.directory_created_at ?? null,
-      layout: project.layout,
-      available: project.available,
-      archived_at: project.archived_at ?? null,
-      description: project.description ?? '',
-      pinned: project.pinned ?? false,
-    })),
+    projects: payload.projects.map(toProject),
+    sessionProjects: (payload.sessionProjects ?? []).map(toProject),
   }
   void window.scholarseed.syncAuthorizedRoots(
     'workspace',
-    [result.default, ...result.projects.map((project) => project.path)].filter(Boolean)
+    [result.default, ...registeredProjects(result).map((project) => project.path)].filter(Boolean)
   )
   return result
 }

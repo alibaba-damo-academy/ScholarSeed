@@ -1,3 +1,4 @@
+import { registeredProjects } from '../project'
 import { sessionDisplayTitle } from '../session'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
@@ -95,7 +96,7 @@ export function Conversation(): React.JSX.Element {
   const blockedReadiness = blocksRuntimePreflight(surfaceReadiness) ? surfaceReadiness : null
   const [taskMonitorOpen, setTaskMonitorOpen] = React.useState(true)
   const threadProject = thread.projectPath
-    ? state.projects.find((project) => project.path === thread.projectPath)?.name
+    ? registeredProjects(state).find((project) => project.path === thread.projectPath)?.name
     : null
   const openDelivery = (member: DeliveryCardMember): void => {
     if (!member.workspacePath) return

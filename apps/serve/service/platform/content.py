@@ -1009,6 +1009,10 @@ class ContentPort(Protocol):
         """已登记的全部项目。"""
         ...
 
+    def builtin_project_roles(self) -> dict[str, BuiltinProjectRole]:
+        """Registered project identities dedicated to built-in workspaces."""
+        ...
+
     def create_project(self, name: str) -> ProjectRef:
         """新建项目。只需显示名: 目录名与身份都由 content 生成。"""
         ...
