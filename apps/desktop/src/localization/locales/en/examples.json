@@ -1378,5 +1378,20 @@
       "third": "Example C",
       "pending": "Pending"
     }
+  },
+  "researchPreview": {
+    "conversation": "Conversation",
+    "sidebar": "Sidebar",
+    "scenes": "Research scenarios",
+    "usage": {
+      "results": {
+        "conversation": "Show a 40-paper search receipt with a scrollable preview; open the sidebar to inspect the results.",
+        "sidebar": "Inspect the same 40-paper list with selection and batch addition."
+      },
+      "review": {
+        "conversation": "Show an entry card for the six-paper review; open the sidebar to inspect its details.",
+        "sidebar": "Inspect the same review outline, references and verification issues, preserving its unchecked status."
+      }
+    }
   }
 }

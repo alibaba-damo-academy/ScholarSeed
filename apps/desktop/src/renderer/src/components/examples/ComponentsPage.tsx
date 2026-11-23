@@ -34,6 +34,8 @@ import processingExampleSource from './Processing.tsx?raw'
 import { MarkdownSample, MarkdownScenes } from './Markdown'
 import { markdownTypes } from './prose'
 import markdownExampleSource from './Markdown.tsx?raw'
+import { ResearchSample, ResearchScenes } from './Research'
+import researchExampleSource from './Research.tsx?raw'
 import { ConfirmationExample } from './Confirmation'
 import { AnnotationDetails, type AnnotationDisplay } from '../../features/assistant/Notes'
 import { ConversationDirectory } from './Directory'
@@ -3032,13 +3034,19 @@ export function ComponentsPage({
     externalNavigation?.onSelect?.(id)
     setActiveExample(id)
   }
+  const researchKind =
+    activeExample === 'conversation-results'
+      ? 'results'
+      : activeExample === 'conversation-review'
+        ? 'review'
+        : undefined
   const selectedConversationEntry = conversationEntries.find((item) => item.id === activeExample)
   const officialPreview =
     selectedConversationEntry && 'preview' in selectedConversationEntry
       ? selectedConversationEntry.preview
       : undefined
   const selectedOfficialEntry = officialEntries.find(
-    (item) => item.id === activeExample || item.name === officialPreview
+    (item) => item.id === activeExample || (!researchKind && item.name === officialPreview)
   )
   const selectedOpenUIEntry =
     openUIEntries.find((item) => item.id === activeExample) ??
@@ -3068,22 +3076,27 @@ export function ComponentsPage({
   const [sliderVolume, setSliderVolume] = useState([34])
   const [sliderPrice, setSliderPrice] = useState([21, 75])
   const [themePreview, setThemePreview] = useState<Exclude<Theme, 'system'>>('light')
-  const activeExampleCode = activeExample.startsWith('markdown-')
-    ? markdownExampleSource
-    : ['conversation-tools', 'conversation-plan', 'conversation-exceptions'].includes(activeExample)
-      ? processingExampleSource
-      : activeExample === 'conversation-approval' || activeExample === 'conversation-confirmation'
-        ? confirmationExampleSource
-        : activeExample === 'conversation-artifact-files' ||
-            activeExample === 'conversation-artifact-images'
-          ? artifactExampleSource
-          : activeExample === 'conversation-citation-sources' ||
-              activeExample === 'conversation-citation-markers'
-            ? citationExampleSource
-            : activeExample === 'alert'
-              ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
-              : extractSectionCode(componentsPageSource, activeExample)
+  const activeExampleCode = researchKind
+    ? researchExampleSource
+    : activeExample.startsWith('markdown-')
+      ? markdownExampleSource
+      : ['conversation-tools', 'conversation-plan', 'conversation-exceptions'].includes(
+            activeExample
+          )
+        ? processingExampleSource
+        : activeExample === 'conversation-approval' || activeExample === 'conversation-confirmation'
+          ? confirmationExampleSource
+          : activeExample === 'conversation-artifact-files' ||
+              activeExample === 'conversation-artifact-images'
+            ? artifactExampleSource
+            : activeExample === 'conversation-citation-sources' ||
+                activeExample === 'conversation-citation-markers'
+              ? citationExampleSource
+              : activeExample === 'alert'
+                ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
+                : extractSectionCode(componentsPageSource, activeExample)
   const sceneExample =
+    Boolean(researchKind) ||
     activeExample.startsWith('markdown-') ||
     [
       'conversation-tools',
@@ -3115,6 +3128,8 @@ export function ComponentsPage({
   useThemeEffect(externalNavigation ? state.theme : themePreview)
 
   const sample = (id: string): ReactNode => {
+    if (id === 'conversation-results' || id === 'conversation-review')
+      return <ResearchSample kind={id === 'conversation-results' ? 'results' : 'review'} />
     const markdown = markdownTypes.find((item) => `markdown-${item.id}` === id)
     if (markdown) return <MarkdownSample kind={markdown.id} />
     const entry = conversationEntries.find((item) => item.id === id)
@@ -3387,6 +3402,14 @@ export function ComponentsPage({
                         : undefined
                     }
                   />
+                </section>
+              )}
+              {researchKind && (
+                <section
+                  id={activeExample}
+                  className={exampleSectionClass(activeExample, activeExample)}
+                >
+                  <ResearchScenes kind={researchKind} reference={sceneReference} />
                 </section>
               )}
               {markdownTypes.map((item) => {
