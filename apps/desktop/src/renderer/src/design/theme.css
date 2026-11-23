@@ -276,7 +276,6 @@
   --vds-execution-batch-leading: 1.45;
   --vds-execution-batch-transition: 150ms;
   --vds-execution-disclosure-size: 24px;
-  --vds-execution-approval-icon-stroke: 1;
   --vds-execution-tone-running: var(--c-fact);
   --vds-execution-tone-done: var(--c-experience);
   --vds-execution-tone-error: var(--c-tension);

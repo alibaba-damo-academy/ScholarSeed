@@ -694,8 +694,6 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 :root[data-theme='light']` | single |
 | `--vds-example-scroll-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-execution-approval-icon-stroke` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
 | `--vds-execution-batch-font` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-execution-batch-leading` | `src/renderer/src/design/theme.css` · `:root,
