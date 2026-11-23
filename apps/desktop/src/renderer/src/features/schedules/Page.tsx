@@ -75,6 +75,8 @@ import {
 const GRID = 'grid grid-cols-1 gap-[var(--vds-space-4)] @[480px]:grid-cols-2 @[640px]:grid-cols-3'
 const HISTORY_FILTER_TRIGGER =
   '!h-[var(--vds-control-height-md)] !px-[var(--vds-space-2)] !leading-[var(--vds-control-label-line-height)]'
+const HISTORY_FILTER_ITEM =
+  'aria-selected:!bg-transparent aria-selected:!text-[var(--vds-text-primary)] [&>.vds-select__item-indicator]:!text-[var(--vds-brand-text-primary)]'
 // Reserve twenty full-width glyphs, an ellipsis, selection marker and menu padding.
 const CARD_TITLE =
   'text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]'
@@ -319,12 +321,14 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     </span>
                   </SelectTrigger>
                   <SelectContent align="end" sizing="content" minWidth={0}>
-                    <SelectItem value={ALL_FILTER}>{t('allTasks')}</SelectItem>
+                    <SelectItem value={ALL_FILTER} className={HISTORY_FILTER_ITEM}>
+                      {t('allTasks')}
+                    </SelectItem>
                     {taskOptions.map((task) => (
                       <SelectItem
                         key={task.id}
                         value={task.id}
-                        className="min-w-0 whitespace-nowrap"
+                        className={`min-w-0 whitespace-nowrap ${HISTORY_FILTER_ITEM}`}
                       >
                         <Tooltip
                           content={task.name}
@@ -356,9 +360,11 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     </span>
                   </SelectTrigger>
                   <SelectContent align="end">
-                    <SelectItem value={ALL_FILTER}>{t('allStatuses')}</SelectItem>
+                    <SelectItem value={ALL_FILTER} className={HISTORY_FILTER_ITEM}>
+                      {t('allStatuses')}
+                    </SelectItem>
                     {RUN_STATUSES.map((status) => (
-                      <SelectItem key={status} value={status}>
+                      <SelectItem key={status} value={status} className={HISTORY_FILTER_ITEM}>
                         {labels.statuses[status]}
                       </SelectItem>
                     ))}
