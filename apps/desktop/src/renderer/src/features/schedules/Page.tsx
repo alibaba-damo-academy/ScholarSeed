@@ -216,7 +216,8 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
   const taskOptions = historyTasks(snapshot?.tasks ?? [], snapshot?.runs ?? [])
   const runs = filterRuns(snapshot?.runs ?? [], taskFilter, statusFilter)
   const filteringRuns = taskFilter !== ALL_FILTER || statusFilter !== ALL_FILTER
-  const showTaskEmptyState = tab === 'tasks' && filtered.length === 0 && Boolean(snapshot || failed)
+  const showEmptyState =
+    (tab === 'tasks' ? filtered.length === 0 : runs.length === 0) && Boolean(snapshot || failed)
   const openRun = (sessionId: string): void => {
     act.openWorkbenchView('resource', { preserveProject: true })
     act.openSession(sessionId, undefined, 'task')
@@ -277,7 +278,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
             </DropdownMenu>
           }
         />
-        <PageBody className={showTaskEmptyState ? '!flex flex-1 flex-col' : undefined}>
+        <PageBody className={showEmptyState ? '!flex flex-1 flex-col' : undefined}>
           <Suggestions onChoose={create} />
           <div className="mt-[var(--vds-space-4)] flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
             <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
@@ -297,7 +298,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                   placeholder={t('search')}
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  className="!w-auto max-w-full !ps-[var(--vds-space-8)] !text-[length:var(--vds-font-body-lv1)]"
+                  className="!w-auto max-w-full !ps-[var(--vds-space-8)] !text-[length:var(--vds-font-body-lv2)]"
                 />
               </div>
             ) : (

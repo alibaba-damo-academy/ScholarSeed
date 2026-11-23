@@ -251,6 +251,7 @@ SUITES = [
     "contract_literature_import",
     "contract_literature_zotero",
     "contract_literature_search",
+    "contract_literature_hotpapers",
     "contract_file_workbench",
     "contract_references",
     "contract_spreadsheet_processors",

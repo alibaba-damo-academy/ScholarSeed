@@ -44,6 +44,7 @@ type OperationFailure =
   | 'search.importFailed'
   | 'search.loadFailed'
   | 'search.reconnecting'
+  | 'discovery.hot.loadFailed'
   | 'panel.error.nameRequired'
   | 'panel.error.createFailed'
   | 'panel.error.deleteFailed'
