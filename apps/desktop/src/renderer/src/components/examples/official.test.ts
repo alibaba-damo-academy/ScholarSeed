@@ -66,29 +66,28 @@ test(
         ['用户输入', '对话组件', '图表', '工作台', 'A2UI']
       )
       const userInput = page.getByRole('group', { name: '用户输入', exact: true })
-      await expect(userInput.getByRole('button')).toHaveCount(2)
-      await userInput.getByRole('button', { name: '引用与上下文', exact: true }).click()
-      const selectedContext = userInput.getByRole('button', { name: '引用与上下文', exact: true })
-      await page.locator('#conversation-context h2').click()
-      await expect(selectedContext).toHaveAttribute('aria-current', 'page')
-      await expect(selectedContext).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-      await expect(
-        userInput.getByRole('button', { name: '文字消息', exact: true })
-      ).not.toHaveAttribute('aria-current', 'page')
-      const context = page.locator('#conversation-context')
-      await expect(context.getByRole('tab')).toHaveCount(3)
-      await expect(context.getByRole('tab', { name: '图片', exact: true })).toHaveAttribute(
-        'aria-selected',
-        'true'
-      )
-      await context.getByRole('tab', { name: '文件', exact: true }).click()
-      await expect(context.getByRole('tabpanel')).toBeVisible()
-      await context.getByRole('tab', { name: '引用与上下文', exact: true }).click()
-      await expect(context.getByRole('tabpanel')).toBeVisible()
-      await expect(context.getByRole('tab', { name: '引用与上下文', exact: true })).toHaveAttribute(
-        'aria-selected',
-        'true'
-      )
+      await expect(userInput.getByRole('button')).toHaveCount(4)
+      for (const [label, id] of [
+        ['图片', 'images'],
+        ['文件', 'files'],
+        ['引用与上下文', 'context'],
+      ]) {
+        const entry = userInput.getByRole('button', { name: label, exact: true })
+        await entry.click()
+        await expect(entry).toHaveAttribute('aria-current', 'page')
+        const example = page.locator(`#conversation-${id}`)
+        await expect(example.getByRole('tab')).toHaveCount(0)
+        const scenes = example.getByRole('group', { name: '使用场景', exact: true })
+        await expect(scenes.getByRole('button', { name: '发送前', exact: true })).toHaveAttribute(
+          'aria-pressed',
+          'true'
+        )
+        await expect(example.locator('[data-attachment-scene=before]')).toBeVisible()
+        await expect(example.getByRole('heading', { name: '发送后', exact: true })).toHaveCount(0)
+        await scenes.getByRole('button', { name: '发送后', exact: true }).click()
+        await expect(example.locator('[data-attachment-scene=after]')).toBeVisible()
+        await expect(example.getByRole('heading', { name: '发送前', exact: true })).toHaveCount(0)
+      }
       await userInput.getByRole('button', { name: '文字消息', exact: true }).click()
       await expect(page.locator('#conversation-messages')).toBeVisible()
       await expect(page.locator('#conversation-messages').getByRole('tab')).toHaveCount(0)
