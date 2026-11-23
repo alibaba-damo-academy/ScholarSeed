@@ -29,6 +29,13 @@ import citationExampleSource from './Citations.tsx?raw'
 import { CitationSample, CitationScenes } from './Citations'
 import inlineAlertExampleSource from './Alert.tsx?raw'
 import { ConversationAlertExamples, InlineAlertExamples } from './Alert'
+import { ProcessingSample, ProcessingScenes } from './Processing'
+import processingExampleSource from './Processing.tsx?raw'
+import { MarkdownSample, MarkdownScenes } from './Markdown'
+import { markdownTypes } from './prose'
+import markdownExampleSource from './Markdown.tsx?raw'
+import { ResearchSample, ResearchScenes } from './Research'
+import researchExampleSource from './Research.tsx?raw'
 import { ConfirmationExample } from './Confirmation'
 import { AnnotationDetails, type AnnotationDisplay } from '../../features/assistant/Notes'
 import { ConversationDirectory } from './Directory'
@@ -43,13 +50,8 @@ import {
 import { ExampleNavigationContext } from './context'
 import { CoreExample, coreCode } from './Core'
 import { Showcase } from './Showcase'
-import { OfficialCore, conversationCoreName, officialCoreData } from './Official'
-import {
-  ConversationPreview,
-  OfficialPreview,
-  conversationPreviewKind,
-  officialEntries,
-} from './Official'
+import { Scene, instanceCode, type SceneReference } from './Scene'
+import { OfficialCore, officialCoreData, OfficialPreview, officialEntries } from './Official'
 import { OpenUIPreview, openUIEntries } from './OpenUI'
 import { exampleSectionCode, materialSessionRead } from './utils'
 import aiThinking from '../../assets/ai-thinking.gif'
@@ -609,23 +611,17 @@ function extractSectionCode(source: string, id: string): string {
   }
   if (id === 'conversation-suggestions') {
     const start = source.indexOf('\nfunction NextStepsMaterialContent(')
-    const end = source.indexOf('\nfunction ConversationMaterialExample(', start)
+    const end = source.indexOf('\nexport function ConversationMaterialExample(', start)
     return start >= 0 && end > start ? source.slice(start, end).trim() : ''
   }
   if (['conversation-images', 'conversation-files', 'conversation-context'].includes(id)) {
-    const start = source.indexOf('\nfunction AttachmentsExample(')
+    const start = source.indexOf('\nexport function AttachmentsExample(')
     const end = source.indexOf('\nfunction AccountPanelExample(', start)
     return start >= 0 && end > start ? source.slice(start, end).trim() : ''
   }
-  if (id === 'conversation-processing') {
-    const start = source.lastIndexOf(
-      "            {activeExample === 'conversation-processing' && ("
-    )
-    const end = source.indexOf("\n              {(['images', 'files', 'context']", start)
-    return start >= 0 && end > start ? source.slice(start, end).trim() : ''
-  }
+
   if (id.startsWith('conversation-')) {
-    const start = source.indexOf('\nfunction ConversationMaterialExample(')
+    const start = source.indexOf('\nexport function ConversationMaterialExample(')
     const end = source.indexOf('\nfunction TaskMonitorExample(', start)
     return start >= 0 && end > start ? source.slice(start, end).trim() : ''
   }
@@ -683,7 +679,7 @@ const attachmentExampleRefs: ComposerReference[] = [
 
 const IMAGE_SOURCE_SAMPLES = ['local', 'resource', 'resource', 'literature', 'local'] as const
 
-function AttachmentsExample({
+export function AttachmentsExample({
   initialRefs = attachmentExampleRefs,
   imagesOnly = false,
   filesOnly = false,
@@ -1165,7 +1161,13 @@ function AttachmentsExample({
   )
 }
 
-function AttachmentScenes({ kind }: { kind: 'images' | 'files' | 'context' }): React.JSX.Element {
+function AttachmentScenes({
+  kind,
+  reference,
+}: {
+  kind: 'images' | 'files' | 'context'
+  reference?: SceneReference
+}): React.JSX.Element {
   const { t } = useTranslation('examples')
   const descriptions = {
     images: {
@@ -1183,46 +1185,47 @@ function AttachmentScenes({ kind }: { kind: 'images' | 'files' | 'context' }): R
   } as const
   const [scene, setScene] = useState<'before' | 'after'>('before')
   const [revision, setRevision] = useState(0)
+  const code = instanceCode('AttachmentsExample', './ComponentsPage', {
+    imagesOnly: kind === 'images',
+    filesOnly: kind === 'files',
+    referencesOnly: kind === 'context',
+    scene,
+  })
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
-      <div
-        role="group"
-        aria-label={t('attachments.scenes')}
-        className="flex flex-wrap items-center gap-[var(--vds-space-2)]"
-      >
-        {(['before', 'after'] as const).map((value) => (
-          <Button
-            key={value}
-            size="sm"
-            variant={scene === value ? 'primary' : 'outline'}
-            aria-pressed={scene === value}
-            onClick={() => setScene(value)}
-          >
-            {t(value === 'before' ? 'attachments.beforeSend' : 'attachments.afterSend')}
-          </Button>
-        ))}
-        <Button
-          className="ml-auto w-fit shrink-0"
-          size="sm"
-          variant="outline"
-          onClick={() => setRevision((value) => value + 1)}
+    <Scene
+      controls={
+        <div
+          role="group"
+          aria-label={t('attachments.scenes')}
+          className="flex flex-wrap items-center gap-[var(--vds-space-2)]"
         >
-          {t('authorization.reset')}
-        </Button>
-      </div>
-      <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-        {t(descriptions[kind][scene])}
-      </p>
-      <div className="grid min-h-[var(--vds-component-preview-height)] min-w-0 content-center rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-4)]">
-        <AttachmentsExample
-          key={`${kind}-${scene}-${revision}`}
-          imagesOnly={kind === 'images'}
-          filesOnly={kind === 'files'}
-          referencesOnly={kind === 'context'}
-          scene={scene}
-        />
-      </div>
-    </div>
+          {(['before', 'after'] as const).map((value) => (
+            <Button
+              key={value}
+              size="sm"
+              variant={scene === value ? 'primary' : 'outline'}
+              aria-pressed={scene === value}
+              onClick={() => setScene(value)}
+            >
+              {t(value === 'before' ? 'attachments.beforeSend' : 'attachments.afterSend')}
+            </Button>
+          ))}
+        </div>
+      }
+      description={t(descriptions[kind][scene])}
+      code={code}
+      label={t(scene === 'before' ? 'attachments.beforeSend' : 'attachments.afterSend')}
+      reference={reference}
+      onReset={() => setRevision((value) => value + 1)}
+    >
+      <AttachmentsExample
+        key={`${kind}-${scene}-${revision}`}
+        imagesOnly={kind === 'images'}
+        filesOnly={kind === 'files'}
+        referencesOnly={kind === 'context'}
+        scene={scene}
+      />
+    </Scene>
   )
 }
 
@@ -2376,16 +2379,89 @@ function NextStepsMaterialExample({
   )
 }
 
-function ConversationMaterialExample({
+function ConversationMaterialScenes({
+  material,
+  reference,
+}: {
+  material: 'messages' | 'clarification'
+  reference?: SceneReference
+}): ReactNode {
+  const { t } = useTranslation('examples')
+  const [scene, setScene] = useState<
+    (typeof conversationStates)['messages' | 'clarification'][number]
+  >(conversationStates[material][0])
+  const [revision, setRevision] = useState(0)
+  const descriptions = {
+    short: 'conversation.sceneDescriptions.short',
+    long: 'conversation.sceneDescriptions.long',
+    history: 'conversation.sceneDescriptions.history',
+    pending: 'conversation.sceneDescriptions.pending',
+    answered: 'conversation.sceneDescriptions.answered',
+    skipped: 'conversation.sceneDescriptions.skipped',
+    submitting: 'conversation.sceneDescriptions.submitting',
+    failed: 'conversation.sceneDescriptions.failed',
+    unknown: 'conversation.sceneDescriptions.unknown',
+    stale: 'conversation.sceneDescriptions.stale',
+  } as const
+  const label = (value: ConversationSampleState): string =>
+    t(
+      material === 'clarification' && value === 'pending'
+        ? 'conversation.clarificationPending'
+        : conversationStateLabels[value]
+    )
+  return (
+    <Scene
+      controls={
+        <div
+          role="group"
+          aria-label={t('conversation.states')}
+          className="flex flex-wrap gap-[var(--vds-space-2)]"
+        >
+          {conversationStates[material].map((value) => (
+            <Button
+              key={value}
+              size="sm"
+              variant={scene === value ? 'primary' : 'outline'}
+              aria-pressed={scene === value}
+              onClick={() => setScene(value)}
+            >
+              {label(value)}
+            </Button>
+          ))}
+        </div>
+      }
+      description={t(descriptions[scene])}
+      label={label(scene)}
+      code={instanceCode('ConversationMaterialExample', './ComponentsPage', {
+        material,
+        compact: true,
+        initialState: scene,
+      })}
+      reference={reference}
+      onReset={() => setRevision((value) => value + 1)}
+    >
+      <ConversationMaterialExample
+        key={`${scene}-${revision}`}
+        material={material}
+        compact
+        initialState={scene}
+      />
+    </Scene>
+  )
+}
+
+export function ConversationMaterialExample({
   material,
   compact = false,
+  initialState,
 }: {
   material: ConversationMaterial
   compact?: boolean
+  initialState?: ConversationSampleState
 }): React.JSX.Element {
   const { t, i18n } = useTranslation('examples')
   const [sampleState, setSampleState] = useState<ConversationSampleState>(
-    conversationStates[material][0]
+    initialState ?? conversationStates[material][0]
   )
   const [generation, setGeneration] = useState(0)
   const interactive = material === 'clarification'
@@ -3029,18 +3105,23 @@ export function ComponentsPage({
     externalNavigation?.onSelect?.(id)
     setActiveExample(id)
   }
+  const researchKind =
+    activeExample === 'conversation-results'
+      ? 'results'
+      : activeExample === 'conversation-review'
+        ? 'review'
+        : undefined
   const selectedConversationEntry = conversationEntries.find((item) => item.id === activeExample)
   const officialPreview =
     selectedConversationEntry && 'preview' in selectedConversationEntry
       ? selectedConversationEntry.preview
       : undefined
   const selectedOfficialEntry = officialEntries.find(
-    (item) => item.id === activeExample || item.name === officialPreview
+    (item) => item.id === activeExample || (!researchKind && item.name === officialPreview)
   )
   const selectedOpenUIEntry =
     openUIEntries.find((item) => item.id === activeExample) ??
     (activeExample === 'conversation-openui' ? openUIEntries[0] : undefined)
-  const selectedConversationPreview = conversationPreviewKind(activeExample)
   const [floatingToolbarOffset, setFloatingToolbarOffset] = useState({ x: 0, y: 0 })
   const [openMenuGroup, setOpenMenuGroup] = useState<ComponentMenuGroupId | null>('conversation')
   const [closedAlertIds, setClosedAlertIds] = useState<ReadonlySet<string>>(new Set())
@@ -3066,18 +3147,46 @@ export function ComponentsPage({
   const [sliderVolume, setSliderVolume] = useState([34])
   const [sliderPrice, setSliderPrice] = useState([21, 75])
   const [themePreview, setThemePreview] = useState<Exclude<Theme, 'system'>>('light')
-  const activeExampleCode =
-    activeExample === 'conversation-approval' || activeExample === 'conversation-confirmation'
-      ? confirmationExampleSource
-      : activeExample === 'conversation-artifact-files' ||
-          activeExample === 'conversation-artifact-images'
-        ? artifactExampleSource
-        : activeExample === 'conversation-citation-sources' ||
-            activeExample === 'conversation-citation-markers'
-          ? citationExampleSource
-          : activeExample === 'alert'
-            ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
-            : extractSectionCode(componentsPageSource, activeExample)
+  const activeExampleCode = researchKind
+    ? researchExampleSource
+    : activeExample.startsWith('markdown-')
+      ? markdownExampleSource
+      : ['conversation-tools', 'conversation-plan', 'conversation-exceptions'].includes(
+            activeExample
+          )
+        ? processingExampleSource
+        : activeExample === 'conversation-approval' || activeExample === 'conversation-confirmation'
+          ? confirmationExampleSource
+          : activeExample === 'conversation-artifact-files' ||
+              activeExample === 'conversation-artifact-images'
+            ? artifactExampleSource
+            : activeExample === 'conversation-citation-sources' ||
+                activeExample === 'conversation-citation-markers'
+              ? citationExampleSource
+              : activeExample === 'alert'
+                ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
+                : extractSectionCode(componentsPageSource, activeExample)
+  const sceneExample =
+    Boolean(researchKind) ||
+    activeExample.startsWith('markdown-') ||
+    [
+      'conversation-messages',
+      'conversation-clarify',
+      'conversation-clarification',
+      'conversation-tools',
+      'conversation-plan',
+      'conversation-exceptions',
+      'conversation-images',
+      'conversation-files',
+      'conversation-context',
+      'conversation-artifact-files',
+      'conversation-artifact-images',
+      'conversation-citation-sources',
+      'conversation-citation-markers',
+    ].includes(activeExample)
+  const sceneReference: SceneReference | undefined = externalNavigation?.renderReference
+    ? (selected, code) => externalNavigation.renderReference!(activeExample, selected, code)
+    : undefined
   const closeNavigationTab = (id: string): void => {
     setNavigationTabsItems((items) => items.filter((item) => item.id !== id))
     if (navigationTabsValue === id) {
@@ -3093,9 +3202,12 @@ export function ComponentsPage({
   useThemeEffect(externalNavigation ? state.theme : themePreview)
 
   const sample = (id: string): ReactNode => {
+    if (id === 'conversation-results' || id === 'conversation-review')
+      return <ResearchSample kind={id === 'conversation-results' ? 'results' : 'review'} />
+    const markdown = markdownTypes.find((item) => `markdown-${item.id}` === id)
+    if (markdown) return <MarkdownSample kind={markdown.id} />
     const entry = conversationEntries.find((item) => item.id === id)
     const officialName =
-      conversationCoreName(id) ??
       (entry && 'preview' in entry ? entry.preview : undefined) ??
       officialEntries.find((item) => item.id === id)?.name
     if (officialName) return <OfficialCore name={officialName} />
@@ -3135,6 +3247,8 @@ export function ComponentsPage({
       'image-preview': <ImagePreviewExample />,
       attachments: <AttachmentsExample filesOnly />,
       'conversation-messages': <Message text={t('conversation.sampleText')} />,
+      'conversation-plan': <ProcessingSample kind="plan" />,
+      'conversation-exceptions': <ProcessingSample kind="exceptions" scene="info" />,
       'conversation-citation-sources': <CitationSample kind="sources" />,
       'conversation-citation-markers': <CitationSample kind="markers" />,
       'conversation-artifact-files': <ArtifactSample kind="files" />,
@@ -3167,7 +3281,7 @@ export function ComponentsPage({
     ...primitiveMenuItems,
     ...businessMenuItems,
   ].find((item) => item.id === activeExample)?.labelKey
-  const coreName = conversationCoreName(activeExample) ?? selectedOfficialEntry?.name
+  const coreName = selectedOfficialEntry?.name
   const sampleCode = coreName
     ? `<${coreName}\n  {...${JSON.stringify(officialCoreData(coreName), null, 2)}}\n/>`
     : coreCode(activeExample) || activeExampleCode
@@ -3250,8 +3364,7 @@ export function ComponentsPage({
           overlay
           className="h-full min-h-0 min-w-0"
           viewportClassName={
-            !externalNavigation &&
-            (selectedOfficialEntry || selectedOpenUIEntry || selectedConversationPreview)
+            !externalNavigation && (selectedOfficialEntry || selectedOpenUIEntry)
               ? 'h-full min-h-0 !overflow-hidden'
               : 'h-full min-h-0'
           }
@@ -3260,6 +3373,7 @@ export function ComponentsPage({
           <Showcase
             key={activeExample}
             previewOnly={
+              sceneExample ||
               activeExample === 'conversation-approval' ||
               activeExample === 'conversation-confirmation'
             }
@@ -3277,6 +3391,7 @@ export function ComponentsPage({
             reference={externalNavigation?.renderReference?.(activeExample, undefined, sampleCode)}
             usageReference={
               externalNavigation?.renderReference &&
+              !sceneExample &&
               activeExample !== 'conversation-approval' &&
               activeExample !== 'conversation-confirmation'
                 ? (selected) =>
@@ -3287,14 +3402,11 @@ export function ComponentsPage({
           >
             <div
               className={
-                selectedOfficialEntry || selectedOpenUIEntry || selectedConversationPreview
+                selectedOfficialEntry || selectedOpenUIEntry
                   ? 'flex h-[700px] min-h-0 min-w-0 flex-col'
                   : 'mb-[var(--vds-space-4)] grid min-h-0 grid-cols-[minmax(0,1fr)] gap-[var(--vds-space-4)]'
               }
             >
-              {selectedConversationPreview && (
-                <ConversationPreview kind={selectedConversationPreview} />
-              )}
               {selectedOfficialEntry && (
                 <OfficialPreview name={selectedOfficialEntry.name} onOpened={onExitPreview} />
               )}
@@ -3366,41 +3478,45 @@ export function ComponentsPage({
                   />
                 </section>
               )}
-              {activeExample === 'conversation-processing' && (
+              {researchKind && (
                 <section
-                  id="conversation-processing"
-                  className={exampleSectionClass('conversation-processing', activeExample)}
+                  id={activeExample}
+                  className={exampleSectionClass(activeExample, activeExample)}
                 >
-                  <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
-                    {t('processingPreview.title')}
-                  </h2>
-                  <Tabs defaultValue="tools">
-                    <TabsList aria-label={t('processingPreview.title')}>
-                      <TabsTrigger value="tools">{t('conversation.tools')}</TabsTrigger>
-                      <TabsTrigger value="plan">{t('conversation.plan')}</TabsTrigger>
-                      <TabsTrigger value="exceptions">
-                        {t('processingPreview.exceptions')}
-                      </TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="tools" className="mt-[var(--vds-space-4)]">
-                      <ConversationMaterialExample material="tools" />
-                    </TabsContent>
-                    <TabsContent value="plan" className="mt-[var(--vds-space-4)]">
-                      <ConversationMaterialExample material="plan" />
-                    </TabsContent>
-                    <TabsContent value="exceptions" className="mt-[var(--vds-space-4)]">
-                      <div className="grid gap-[var(--vds-space-3)]">
-                        <ConversationAlertExamples />
-                      </div>
-                    </TabsContent>
-                  </Tabs>
+                  <ResearchScenes kind={researchKind} reference={sceneReference} />
                 </section>
               )}
+              {markdownTypes.map((item) => {
+                const id = `markdown-${item.id}`
+                return activeExample === id ? (
+                  <section key={id} id={id} className={exampleSectionClass(id, activeExample)}>
+                    <MarkdownScenes kind={item.id} reference={sceneReference} />
+                  </section>
+                ) : null
+              })}
+              {(['tools', 'plan', 'exceptions'] as const).map((kind) => {
+                const id = `conversation-${kind}`
+                return activeExample === id ? (
+                  <section key={id} id={id} className={exampleSectionClass(id, activeExample)}>
+                    <ProcessingScenes
+                      kind={kind}
+                      reference={sceneReference}
+                      renderMaterial={(material, scene) => (
+                        <ConversationMaterialExample
+                          material={material}
+                          compact
+                          initialState={scene}
+                        />
+                      )}
+                    />
+                  </section>
+                ) : null
+              })}
               {(['sources', 'markers'] as const).map((kind) => {
                 const id = `conversation-citation-${kind}`
                 return activeExample === id ? (
                   <section key={id} id={id} className={exampleSectionClass(id, activeExample)}>
-                    <CitationScenes kind={kind} />
+                    <CitationScenes kind={kind} reference={sceneReference} />
                   </section>
                 ) : null
               })}
@@ -3408,7 +3524,7 @@ export function ComponentsPage({
                 const id = `conversation-artifact-${kind}`
                 return activeExample === id ? (
                   <section key={id} id={id} className={exampleSectionClass(id, activeExample)}>
-                    <ArtifactScenes kind={kind} />
+                    <ArtifactScenes kind={kind} reference={sceneReference} />
                   </section>
                 ) : null
               })}
@@ -3416,7 +3532,7 @@ export function ComponentsPage({
                 const id = `conversation-${kind}`
                 return activeExample === id ? (
                   <section key={id} id={id} className={exampleSectionClass(id, activeExample)}>
-                    <AttachmentScenes kind={kind} />
+                    <AttachmentScenes kind={kind} reference={sceneReference} />
                   </section>
                 ) : null
               })}
@@ -3424,7 +3540,10 @@ export function ComponentsPage({
                 const id = `conversation-${material}`
                 const selected =
                   activeExample === id || activeExample === conversationMaterialAliases[material]
-                return material !== 'context' && selected ? (
+                return material !== 'context' &&
+                  material !== 'tools' &&
+                  material !== 'plan' &&
+                  selected ? (
                   <section
                     key={activeExample}
                     id={activeExample}
@@ -3433,7 +3552,11 @@ export function ComponentsPage({
                     <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
                       {t(selectedConversationEntry?.labelKey ?? conversationLabels[material])}
                     </h2>
-                    <ConversationMaterialExample material={material} />
+                    {material === 'messages' || material === 'clarification' ? (
+                      <ConversationMaterialScenes material={material} reference={sceneReference} />
+                    ) : (
+                      <ConversationMaterialExample material={material} />
+                    )}
                   </section>
                 ) : null
               })}
@@ -6393,7 +6516,6 @@ export function ComponentsPage({
             {!externalNavigation &&
               !selectedOfficialEntry &&
               !selectedOpenUIEntry &&
-              !selectedConversationPreview &&
               selectedConversationEntry?.status !== 'unbuilt' && (
                 <CodePreview code={activeExampleCode} />
               )}

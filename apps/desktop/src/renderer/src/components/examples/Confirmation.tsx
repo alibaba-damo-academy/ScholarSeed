@@ -1,10 +1,9 @@
 import { useState, type JSX, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { RotateCcw } from 'lucide-react'
 import { ConfirmationCard } from '../primitive/Confirmation'
 import { LiteratureAuthorizationCard } from '../../features/literature/Scope'
-import { Button, IconButton, ScrollArea, Tabs, TabsList, TabsTrigger } from '../ui'
-import { ExampleCode } from './Showcase'
+import { Button, ScrollArea, Tabs, TabsList, TabsTrigger } from '../ui'
+import { ResetExample, SceneCode } from './Scene'
 
 const CONFIRMATION_VARIANTS = [
   { value: 'normal', labelKey: 'confirmation.normal', descriptionKey: 'confirmation.usage.normal' },
@@ -132,7 +131,7 @@ export function Example() {
       <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
         {t(CONFIRMATION_VARIANTS.find(({ value }) => value === variant)!.descriptionKey)}
       </p>
-      <div className="group/confirmation-stage relative grid h-[var(--vds-confirmation-example-height)] min-h-[var(--vds-component-preview-height)] min-w-0 grid-rows-[minmax(0,1fr)] justify-items-center overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-4)] pb-[calc(var(--vds-control-height-sm)+var(--vds-space-4))]">
+      <div className="group/code-stage group/confirmation-stage relative grid h-[var(--vds-confirmation-example-height)] min-h-[var(--vds-component-preview-height)] min-w-0 grid-rows-[minmax(0,1fr)] justify-items-center overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-4)] pb-[calc(var(--vds-control-height-sm)+var(--vds-space-4))]">
         <ScrollArea
           overlay
           className="h-full min-h-0 w-full min-w-0 max-w-4xl overflow-hidden"
@@ -143,7 +142,7 @@ export function Example() {
           }}
         >
           <div className="grid min-h-full content-center justify-items-center [&>div]:w-full [&>div]:max-w-[var(--vds-conversation-content-width)]">
-            {mode === 'code' && <ExampleCode code={code} />}
+            {mode === 'code' && <SceneCode key={code} code={code} />}
             {mode === 'preview' && open && variant === 'selection' && (
               <LiteratureAuthorizationCard
                 selectable
@@ -179,13 +178,7 @@ export function Example() {
             () => [t(CONFIRMATION_VARIANTS.find(({ value }) => value === variant)!.labelKey)],
             code
           )}
-          <IconButton
-            size="sm"
-            variant="outline"
-            label={t('authorization.reset')}
-            icon={<RotateCcw />}
-            onClick={reset}
-          />
+          <ResetExample onReset={reset} />
         </div>
       </div>
     </div>

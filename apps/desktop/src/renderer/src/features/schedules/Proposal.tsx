@@ -1,3 +1,4 @@
+import { registeredProjects } from '../../project'
 import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Timer } from 'lucide-react'
@@ -22,7 +23,9 @@ export function Proposal({
   const execute = useScheduleExecution()
   const { toast } = useToast()
   const thread = activeThread(state)
-  const project = state.projects.find((candidate) => candidate.path === thread.projectPath)
+  const project = registeredProjects(state).find(
+    (candidate) => candidate.path === thread.projectPath
+  )
   const identity =
     typeof content.task_id === 'string' ? content.task_id : `card:${thread.sessionId}:${cardId}`
   const warm = project ? cachedSchedules(project.id) : undefined

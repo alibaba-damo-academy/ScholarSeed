@@ -7,11 +7,9 @@
     "conversation-context": "在发送前管理注释、划词、技能与对话引用，在发送后查看引用详情。",
     "conversation-artifacts": "展示生成的文件与成果，并提供打开入口。",
     "conversation-citations": "关联回答与证据来源，便于查看和核对引用。",
-    "conversation-body": "呈现回答正文、公式、表格和 Markdown 内容。",
     "conversation-confirmation": "在执行需要授权的操作前，说明请求内容并由用户确认。",
     "conversation-clarify": "通过问题和选项澄清用户意图，保留补充输入。",
     "conversation-processing": "展示工具执行、任务计划和异常反馈。",
-    "conversation-chart": "用图表呈现数据关系与趋势。",
     "conversation-results": "组织检索结果，帮助用户比较和继续查看。",
     "conversation-review": "呈现文献综述与研究材料。",
     "button": "触发明确操作，区分主要动作与次要动作。",
@@ -92,7 +90,10 @@
     "conversation-artifact-files": "展示生成的文件与文件夹，提供打开与导入入口。",
     "conversation-artifact-images": "展示生成的图片，支持分组浏览与大图预览。",
     "conversation-citation-sources": "汇总回答引用的网页、文献与文件，展开查看来源详情。",
-    "conversation-citation-markers": "在正文中关联证据来源，悬停查看引用内容。"
+    "conversation-citation-markers": "在正文中关联证据来源，悬停查看引用内容。",
+    "conversation-tools": "展示工具执行状态，支持展开处理过程、工具组与输入输出。",
+    "conversation-plan": "展示执行计划的步骤、进度和完成状态。",
+    "conversation-exceptions": "按警示、提示和错误分类展示异常与中断状态。"
   },
   "confirmation": {
     "details": "权限详情",
@@ -166,19 +167,53 @@
     "results": "科研结果",
     "review": "科研综述"
   },
-  "chartPreview": {
-    "title": "图表",
-    "general": "通用图表"
-  },
   "processingPreview": {
     "title": "处理过程",
-    "exceptions": "异常与中断"
-  },
-  "bodyPreview": {
-    "title": "正文",
-    "formula": "公式",
-    "table": "简表",
-    "markdown": "Markdown"
+    "exceptions": "异常与中断",
+    "scenes": "处理过程场景",
+    "labels": {
+      "running": "进行中",
+      "completed": "已完成",
+      "failed": "失败",
+      "paused": "已暂停",
+      "info": "提示类",
+      "warning": "警示类",
+      "error": "错误类",
+      "streaming": "回答输出中",
+      "search": "网页检索"
+    },
+    "planSummary": {
+      "running": "正在检索相关研究",
+      "done": "研究计划已完成",
+      "failed": "检索步骤失败"
+    },
+    "usage": {
+      "tools": {
+        "running": "工具执行中，可展开工具组与参数查看执行内容；示例不运行真实命令。",
+        "completed": "工具已完成，可展开处理过程、工具组及输入输出；同类工具复用此样式。",
+        "failed": "工具执行失败，展开查看错误说明与排查信息。",
+        "paused": "工具被主动中断，保留已执行内容并显示取消状态。",
+        "streaming": "工具完成后继续输出回答，可展开查看已完成工具的执行详情。",
+        "search": "保留原网页检索分镜，可展开处理过程与检索工具组，查看其他结果、收起结果或展开工具详情；查询与结果均为本地示例。"
+      },
+      "plan": {
+        "running": "按最新执行计划样式展示当前步骤与整体进度，展开查看步骤详情。",
+        "completed": "所有步骤完成，展开查看各步骤的完成状态。",
+        "failed": "计划含失败步骤，展开定位失败位置与尚未执行的步骤。"
+      },
+      "exceptions": {
+        "info": "蓝色提示用于告知可恢复内容或需要注意的状态，可选择恢复；操作仅作用于本地示例。",
+        "warning": "橙色警示用于任务中断、暂停或重试等需用户关注的状态，可模拟继续。",
+        "error": "红色错误用于执行失败或无法继续的状态，说明原因并提供重试入口；点击仅演示重试中状态。"
+      }
+    },
+    "alerts": {
+      "error": {
+        "title": "任务执行失败",
+        "description": "执行过程中发生错误，请检查输入与连接后重试。",
+        "action": "重试"
+      }
+    }
   },
   "citationPreview": {
     "title": "引用",
@@ -338,6 +373,18 @@
   },
   "conversation": {
     "clarificationPending": "待填写",
+    "sceneDescriptions": {
+      "short": "展示简短的用户消息及对话回复。",
+      "long": "展示长文本消息的换行与阅读布局。",
+      "history": "展示包含多轮历史消息的对话。",
+      "pending": "展示待填写的澄清问题，可选择或填写答案后提交。",
+      "answered": "展示已回答的澄清问题及保留的答案。",
+      "skipped": "展示用户跳过澄清后的状态。",
+      "submitting": "展示澄清答案提交中的状态。",
+      "failed": "展示澄清答案提交失败后的提示与重试入口。",
+      "unknown": "展示澄清结果尚未确认的状态。",
+      "stale": "展示已过期的澄清问题。"
+    },
     "messages": "文字消息",
     "tools": "工具执行",
     "plan": "执行计划",
@@ -522,6 +569,7 @@
     }
   },
   "shell": {
+    "copyCode": "复制代码",
     "menu": "组件菜单",
     "preview": "组件预览",
     "code": "查看代码"
@@ -1090,5 +1138,272 @@
     "title": "图片预览",
     "description": "全屏遮罩、图片切换、滚轮缩放、双击与拖拽；第三张展示加载失败。文件操作由使用方接入。",
     "open": "打开图片预览"
+  },
+  "markdownExamples": {
+    "title": "Markdown",
+    "sceneLabel": "Markdown 场景",
+    "types": {
+      "text": "文本（标题 / 正文）",
+      "lists": "列表",
+      "quotes": "引用段落",
+      "links": "链接",
+      "images": "图片",
+      "formulas": "公式",
+      "tables": "表格",
+      "charts": "图表",
+      "citations": "来源引用",
+      "code": "代码",
+      "mermaid": "Mermaid",
+      "divider": "分隔线"
+    },
+    "descriptions": {
+      "text": "展示标题层级、正文段落与行内强调样式。",
+      "lists": "展示无序、有序、嵌套和任务列表。",
+      "quotes": "展示带左侧引导线的引用段落，区别于来源引用标记。",
+      "links": "展示文字链接、直接网址和文件路径链接。",
+      "images": "展示 Markdown 图片语法、替代文字与多图排版。",
+      "formulas": "展示行内、独立、矩阵及长公式。",
+      "tables": "展示普通表格、宽表、缺失值与表格内引用。",
+      "charts": "复用现有图表组件，展示正文配套的数据图表；图表不是 Markdown 原生语法。",
+      "citations": "展示正文内来源标记及分组，区别于引用段落。",
+      "code": "展示行内代码、代码块、长代码、终端命令和输出文本。",
+      "mermaid": "展示 Mermaid 流程图、时序图、状态图及原文兜底。",
+      "divider": "在正文内容之间显示分隔线。"
+    },
+    "scenes": {
+      "text": {
+        "headings": "标题层级",
+        "paragraphs": "正文段落",
+        "emphasis": "强调样式"
+      },
+      "lists": {
+        "unordered": "无序列表",
+        "ordered": "有序列表",
+        "nested": "嵌套列表",
+        "tasks": "任务列表"
+      },
+      "quotes": {
+        "single": "普通引用",
+        "nested": "嵌套引用"
+      },
+      "links": {
+        "text": "文字链接",
+        "url": "直接网址",
+        "file": "文件路径"
+      },
+      "images": {
+        "single": "单张图片",
+        "multiple": "多张图片"
+      },
+      "formulas": {
+        "inline": "行内公式",
+        "block": "独立公式",
+        "matrix": "矩阵 / 多行",
+        "long": "长公式",
+        "fallback": "公式解析失败"
+      },
+      "tables": {
+        "basic": "普通表格",
+        "wide": "宽表",
+        "citations": "引用与缺失值"
+      },
+      "charts": {
+        "bar": "柱状图",
+        "grouped": "分组柱状图",
+        "stacked": "堆叠柱状图",
+        "line": "折线图",
+        "area": "面积图",
+        "scatter": "散点图",
+        "pie": "饼图",
+        "donut": "环图",
+        "histogram": "直方图",
+        "box": "箱线图",
+        "heatmap": "热力图"
+      },
+      "citations": {
+        "web": "网页引用",
+        "paper": "文献引用",
+        "file": "文件引用",
+        "group": "分组引用",
+        "long": "长文件名"
+      },
+      "code": {
+        "inline": "行内代码",
+        "block": "代码块",
+        "long": "长代码",
+        "command": "终端命令",
+        "output": "输出文本"
+      },
+      "mermaid": {
+        "flow": "流程图",
+        "sequence": "时序图",
+        "state": "状态图",
+        "fallback": "解析失败兜底"
+      },
+      "divider": {
+        "default": "段落分隔"
+      }
+    },
+    "usage": {
+      "text": {
+        "headings": "对照 H1～H6 的真实字号、字重与层级。",
+        "paragraphs": "展示普通正文、段落间距、中英文混排与长文本换行。",
+        "emphasis": "展示加粗、斜体、加粗斜体和删除线，可与普通文字对照。"
+      },
+      "lists": {
+        "unordered": "用于并列信息，各条目支持多行内容。",
+        "ordered": "用于有先后顺序的步骤与编号条目。",
+        "nested": "展示多层级列表与有序、无序条目的混合。",
+        "tasks": "展示已完成与未完成的只读任务复选框。"
+      },
+      "quotes": {
+        "single": "用于从正文中区分引用段落。",
+        "nested": "用于多层引用，保留嵌套引导线与段落关系。"
+      },
+      "links": {
+        "text": "用可读名称展示网页链接；本地示例不打开外部网站。",
+        "url": "展示自动识别的网址与中英文标点边界。",
+        "file": "展示会话文件路径链接；只展示入口，不读取真实文件。"
+      },
+      "images": {
+        "single": "使用原有示例图片展示正文内图片，点击可预览。",
+        "multiple": "按正文顺序展示多张图片，保留各自替代文字。"
+      },
+      "formulas": {
+        "inline": "公式与正文同行，包含上下标、单位和化学式。",
+        "block": "公式独立成块展示，保留公式组件的原有交互。",
+        "matrix": "展示矩阵与多行对齐公式的布局。",
+        "long": "公式超出容器宽度时使用原组件的横向阅读方式。",
+        "fallback": "公式无法解析时，保留原文并显示警示，便于检查和修正。"
+      },
+      "tables": {
+        "basic": "展示表头、文字列与数值列。",
+        "wide": "列较多时保留宽表的横向阅读行为。",
+        "citations": "展示单元格引用与缺失值，表格底部保留说明；有引用时显示来源汇总。"
+      },
+      "charts": {
+        "bar": "比较不同类别的数值。",
+        "grouped": "比较同一类别下的多组数值。",
+        "stacked": "展示各类别的组成与总量。",
+        "line": "展示数值随序列变化的趋势。",
+        "area": "复用现有面积图展示趋势与量级。",
+        "scatter": "展示两组数值的对应关系。",
+        "pie": "展示类别占比。",
+        "donut": "展示环形布局中的类别占比。",
+        "histogram": "展示数值分布与分箱。",
+        "box": "展示中位数、四分位数与范围。",
+        "heatmap": "用颜色展示矩阵数值。"
+      },
+      "citations": {
+        "web": "展示正文内网页来源标记，悬停查看来源信息。",
+        "paper": "展示正文内文献作者与年份标记。",
+        "file": "展示正文内文件来源标记。",
+        "group": "同类型来源分组为一个标记，保留来源切换。",
+        "long": "长文件名保留原有截断、扩展名与完整名称悬停预览。"
+      },
+      "code": {
+        "inline": "用于正文中的变量、命令或路径短片段。",
+        "block": "保留代码语言标识与原有复制操作。",
+        "long": "保留长代码的展开、收起与滚动行为。",
+        "command": "展示命令文本，示例不会执行命令。",
+        "output": "展示纯文本输出与换行。"
+      },
+      "mermaid": {
+        "flow": "以节点和连线展示流程关系。",
+        "sequence": "展示参与者之间按时间顺序发生的交互。",
+        "state": "展示状态与状态间的转换关系。",
+        "fallback": "语法无效时保留原图表组件的错误提示与原文入口。"
+      },
+      "divider": {
+        "default": "使用分隔线区分前后两段内容。"
+      }
+    },
+    "samples": {
+      "text": {
+        "headings": "# 一级标题\n\n## 二级标题\n\n### 三级标题\n\n#### 四级标题\n\n##### 五级标题\n\n###### 六级标题",
+        "paragraphs": "这是第一段正文，用于观察默认字号、行高与段落间距。\n\n第二段包含 Markdown、AI 与 2026 等混排内容。较长的句子会随容器宽度自动换行，保持完整可读。\n下一行展示正文中的换行。",
+        "emphasis": "普通文字，**加粗文字**，*斜体文字*，***加粗斜体***，~~删除线文字~~。"
+      },
+      "lists": {
+        "unordered": "- 第一项内容\n- 第二项内容，较长文字会在条目内换行\n- 第三项内容",
+        "ordered": "1. 确认研究范围\n2. 整理资料\n3. 汇总结果",
+        "nested": "1. 第一阶段\n    - 收集材料\n    - 检查内容\n        - 标记待确认项\n2. 第二阶段\n    - 汇总结果",
+        "tasks": "- [x] 已完成：整理资料\n- [ ] 未完成：检查结果\n- [ ] 未完成：汇总说明"
+      },
+      "quotes": {
+        "single": "> 这是一段引用内容。\n>\n> 引用中的第二段，保留段落层级。",
+        "nested": "> 外层引用内容。\n>\n> > 内层引用内容。\n> >\n> > 内层第二段。"
+      },
+      "links": {
+        "text": "查看[示例资料](https://example.org/research)，继续阅读正文。",
+        "url": "资料地址：https://example.org/research。另一个地址：https://example.org/notes",
+        "file": "阅读[研究笔记](preview/notes.md)，或查看[资料目录](preview/research/)。"
+      },
+      "images": {
+        "single": "![研究示意图](preview/banner2.webp)",
+        "multiple": "![第一张示意图](preview/banner2.webp)\n\n![第二张示意图](preview/banner3.webp)"
+      },
+      "formulas": {
+        "inline": "模型拟合为 $R^2 = 0.62$；面积单位为 $\\mathrm{m}^2$；化学式为 $\\mathrm{CO}_2$。",
+        "block": "$$\n\\int_0^1 x^2\\,dx = \\frac{1}{3}\n$$",
+        "matrix": "$$\n\\begin{aligned}\n\\mathbf{X} &= \\begin{bmatrix}1 & x_1 \\\\ 1 & x_2\\end{bmatrix} \\\\\n\\hat\\beta &= (\\mathbf{X}^{\\top}\\mathbf{X})^{-1}\\mathbf{X}^{\\top}\\mathbf{y}\n\\end{aligned}\n$$",
+        "long": "$$\n\\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y}\n$$",
+        "fallback": "\\%\\Delta = \\left(e^{\\hat{\\beta}} - 1\\right \\times 100\\%"
+      },
+      "tables": {
+        "basic": "| 项目 | 数量 | 状态 |\n| --- | ---: | --- |\n| 资料整理 | 12 | 已完成 |\n| 结果检查 | 8 | 进行中 |",
+        "wide": "| 项目 | 第一季度 | 第二季度 | 第三季度 | 第四季度 | 合计 | 备注 |\n| --- | ---: | ---: | ---: | ---: | ---: | --- |\n| 示例 A | 12 | 18 | 15 | 20 | 65 | 仅为展示数据 |\n| 示例 B | 10 | 16 | 19 | 22 | 67 | 仅为展示数据 |"
+      },
+      "charts": {},
+      "citations": {
+        "web": "这条说明有相应资料作为依据 [1](https://example.org/research)，可悬停查看来源。",
+        "paper": "这条说明有相应资料作为依据 [1](https://example.org/research)，可悬停查看来源。",
+        "file": "这条说明有相应资料作为依据 [1](https://example.org/research)，可悬停查看来源。",
+        "group": "这条说明有相应资料作为依据 [1](https://example.org/research)，可悬停查看来源。",
+        "long": "这条说明有相应资料作为依据 [1](https://example.org/research)，可悬停查看来源。"
+      },
+      "code": {
+        "inline": "使用 `npm run typecheck` 检查类型，配置文件位于 `preview/settings.json`。",
+        "block": "```python\ndef summarize(values):\n    return sum(values) / len(values)\n```",
+        "long": "```python\nvalue_1 = 1\nvalue_2 = 2\nvalue_3 = 3\nvalue_4 = 4\nvalue_5 = 5\nvalue_6 = 6\nvalue_7 = 7\nvalue_8 = 8\nvalue_9 = 9\nvalue_10 = 10\nvalue_11 = 11\nvalue_12 = 12\nvalue_13 = 13\nvalue_14 = 14\nvalue_15 = 15\nvalue_16 = 16\nvalue_17 = 17\nvalue_18 = 18\nvalue_19 = 19\nvalue_20 = 20\nvalue_21 = 21\nvalue_22 = 22\nvalue_23 = 23\nvalue_24 = 24\n```",
+        "command": "```bash\npython analyze.py --input sample.csv\n```",
+        "output": "```text\nRows: 24\nStatus: completed\nOutput: summary.md\n```"
+      },
+      "mermaid": {
+        "flow": "```mermaid\nflowchart LR\n  A[开始] --> B[检查资料]\n  B --> C[汇总结果]\n```",
+        "sequence": "```mermaid\nsequenceDiagram\n  participant U as 用户\n  participant A as 助手\n  U->>A: 提出问题\n  A-->>U: 返回结果\n```",
+        "state": "```mermaid\nstateDiagram-v2\n  [*] --> Pending\n  Pending --> Running\n  Running --> Completed\n  Completed --> [*]\n```",
+        "fallback": "```mermaid\nflowchart LR\n A[unfinished\n```"
+      },
+      "divider": {
+        "default": "第一部分正文。\n\n---\n\n第二部分正文。"
+      }
+    },
+    "formulaCaption": "百分比换算",
+    "tableExample": {
+      "notes": "— 表示材料未提供该项数据，不表示 0；空白项仍待补充。",
+      "item": "项目",
+      "value": "数值",
+      "source": "来源",
+      "first": "示例 A",
+      "second": "示例 B",
+      "third": "示例 C",
+      "pending": "待补充"
+    }
+  },
+  "researchPreview": {
+    "conversation": "对话展示",
+    "sidebar": "侧窗展示",
+    "scenes": "科研场景",
+    "usage": {
+      "results": {
+        "conversation": "展示 40 篇文献的检索结果卡片与滚动预览，点击“查看”进入侧窗结果。",
+        "sidebar": "展示同一组 40 篇文献的结果列表，支持勾选文献与批量加入。"
+      },
+      "review": {
+        "conversation": "展示六篇公开文献综述的入口卡片，点击“查看”进入侧窗详情。",
+        "sidebar": "展示同一份综述的大纲、文献引用和核对问题，保留原有未检查状态。"
+      }
+    }
   }
 }

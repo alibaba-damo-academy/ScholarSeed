@@ -102,6 +102,11 @@ cards, common fields, and source maps without a human-facing reading or display
 summary. The review consumes only the content projection and ordinary paper
 citation keys.
 
+In an authorized Standard review, the skill stages PDF bytes in the task workspace.
+The `materials` checkpoint lets Serve check the source grant, reuse or generate each
+missing card, and save successful extractions. The skill reads the returned cards
+from its workspace. Standalone processing uses task-local results.
+
 The framework cache distinguishes assets by full-text version independently of
 visible literature records. Reuse valid cards. Generate cards only when missing
 or when extraction has failed, and save successful results without replacing a

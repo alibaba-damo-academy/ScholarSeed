@@ -1,4 +1,5 @@
 import { captureWorkbenchTurn } from '../../workbench-turn'
+import { pageProjectRole } from '../../features/workbench/scope'
 import { draftSessionTitle } from '../../session'
 import { assistantContextFailure } from '../../features/assistant/state'
 import {
@@ -2046,6 +2047,7 @@ export function Composer({
       const openingPermissionMode = pendingMode ?? state.globalPermissionMode
       const opened = await openSession({
         projectPath,
+        projectRole: pageProjectRole(state.mainView, state.homeSelectedProjectId),
         modelId: exactDraftModelId || state.model || undefined,
         reasoningEffort: selectedEffort,
         permissionMode: openingPermissionMode,

@@ -560,6 +560,7 @@ export type RuntimeStatusMessage = (
         | 'resume.modelSelectionUnknown'
         | 'runtime.retrying'
         | 'runtime.providerRetrying'
+        | 'runtime.providerRecovered'
         | 'runtime.recovered'
         | 'runtime.recoveryFailed'
         | 'runtime.failed'

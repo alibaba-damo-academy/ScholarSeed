@@ -1,3 +1,5 @@
+import { markdownTypes } from './prose.ts'
+
 /** Order and numbering follow AI 对话区.html, GROUPS and SCENES_RAW. Available means a preview, not product acceptance. */
 export const conversationOverview = {
   id: 'prototype-overview',
@@ -66,41 +68,45 @@ export const conversationSections = [
         status: 'available',
       },
       {
-        id: 'conversation-body',
-        labelKey: 'bodyPreview.title',
-        number: '09',
-        status: 'available',
-      },
-      {
         id: 'conversation-confirmation',
         labelKey: 'conversation.approval',
-        number: '10',
+        number: '09',
         status: 'available',
       },
       {
         id: 'conversation-clarify',
         labelKey: 'prototype.clarify',
-        number: '11',
-        status: 'available',
-      },
-      {
-        id: 'conversation-processing',
-        labelKey: 'processingPreview.title',
-        number: '12',
+        number: '10',
         status: 'available',
       },
     ],
   },
   {
-    id: 'charts',
-    labelKey: 'chartPreview.title',
+    id: 'markdown',
+    labelKey: 'markdownExamples.title',
+    items: markdownTypes.map((item, index) => ({
+      id: `markdown-${item.id}` as const,
+      labelKey: item.labelKey,
+      number: String(index + 11).padStart(2, '0'),
+      status: 'available' as const,
+    })),
+  },
+  {
+    id: 'processing',
+    labelKey: 'processingPreview.title',
     items: [
       {
-        id: 'conversation-chart',
-        labelKey: 'chartPreview.general',
-        number: '13',
+        id: 'conversation-tools',
+        labelKey: 'conversation.tools',
+        number: '23',
         status: 'available',
-        preview: 'Plot',
+      },
+      { id: 'conversation-plan', labelKey: 'conversation.plan', number: '24', status: 'available' },
+      {
+        id: 'conversation-exceptions',
+        labelKey: 'processingPreview.exceptions',
+        number: '25',
+        status: 'available',
       },
     ],
   },
@@ -111,14 +117,14 @@ export const conversationSections = [
       {
         id: 'conversation-results',
         labelKey: 'workbenchPreview.results',
-        number: '14',
+        number: '26',
         status: 'available',
         preview: 'Results',
       },
       {
         id: 'conversation-review',
         labelKey: 'workbenchPreview.review',
-        number: '15',
+        number: '27',
         status: 'available',
         preview: 'Review',
       },
@@ -131,14 +137,14 @@ export const conversationSections = [
       {
         id: 'conversation-canvas',
         labelKey: 'a2uiPreview.canvas',
-        number: '16',
+        number: '28',
         status: 'available',
         preview: 'Canvas',
       },
       {
         id: 'conversation-openui',
         labelKey: 'a2uiPreview.components',
-        number: '17',
+        number: '29',
         status: 'available',
         directory: 'openui',
       },

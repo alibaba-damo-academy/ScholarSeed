@@ -7,11 +7,9 @@
     "conversation-context": "Manage annotation, selection, skill and conversation references before sending and inspect their details after sending.",
     "conversation-artifacts": "Present generated files and provide an entry to open them.",
     "conversation-citations": "Connect answers to evidence and inspect their sources.",
-    "conversation-body": "Display answer text, formulas, tables and Markdown.",
     "conversation-confirmation": "Explain an operation and request permission before executing it.",
     "conversation-clarify": "Clarify intent with questions, choices and additional input.",
     "conversation-processing": "Show tool activity, task plans and exception feedback.",
-    "conversation-chart": "Visualize data relationships and trends.",
     "conversation-results": "Organize search results for comparison and inspection.",
     "conversation-review": "Present literature reviews and research resources.",
     "button": "Trigger an action with clear primary and secondary emphasis.",
@@ -92,7 +90,10 @@
     "conversation-artifact-files": "Display generated files and folders with open and import actions.",
     "conversation-artifact-images": "Display generated images with grouped browsing and image previews.",
     "conversation-citation-sources": "Summarize web, literature and file references and inspect their sources.",
-    "conversation-citation-markers": "Link answer text to evidence and preview citations on hover."
+    "conversation-citation-markers": "Link answer text to evidence and preview citations on hover.",
+    "conversation-tools": "Inspect tool execution states, grouped steps and input/output.",
+    "conversation-plan": "Inspect execution plan steps, progress and outcomes.",
+    "conversation-exceptions": "Inspect notices, warnings and errors for exceptions and interruptions."
   },
   "confirmation": {
     "details": "Permission details",
@@ -166,19 +167,53 @@
     "results": "Research results",
     "review": "Research review"
   },
-  "chartPreview": {
-    "title": "Charts",
-    "general": "General chart"
-  },
   "processingPreview": {
     "title": "Processing",
-    "exceptions": "Errors and interruptions"
-  },
-  "bodyPreview": {
-    "title": "Body content",
-    "formula": "Formula",
-    "table": "Simple table",
-    "markdown": "Markdown"
+    "exceptions": "Errors and interruptions",
+    "scenes": "Processing scenarios",
+    "labels": {
+      "running": "Running",
+      "completed": "Completed",
+      "failed": "Failed",
+      "paused": "Paused",
+      "info": "Notice",
+      "warning": "Warning",
+      "error": "Error",
+      "streaming": "Streaming answer",
+      "search": "Web search"
+    },
+    "planSummary": {
+      "running": "Searching related research",
+      "done": "Research plan completed",
+      "failed": "Search step failed"
+    },
+    "usage": {
+      "tools": {
+        "running": "A running tool with expandable groups and arguments. No real commands are executed.",
+        "completed": "Expand the process, tool group and input/output to inspect the completed execution. Other tools share this style.",
+        "failed": "Expand a failed tool to inspect the error and troubleshooting information.",
+        "paused": "A tool interrupted by the user keeps its execution details and shows a cancelled status.",
+        "streaming": "The answer continues streaming after tool execution. Expand completed tools to inspect their details.",
+        "search": "Retain the original web search scenario. Expand the process and search group, browse more results, collapse results and inspect tool details. Queries and results are local samples."
+      },
+      "plan": {
+        "running": "Show the current step and overall progress using the latest plan component. Expand for step details.",
+        "completed": "All steps are complete. Expand to inspect their final states.",
+        "failed": "Expand a failed plan to locate the failed step and steps that have not started."
+      },
+      "exceptions": {
+        "info": "Blue notices identify recoverable content or states needing attention. Recovery affects only this local example.",
+        "warning": "Orange warnings identify interruptions, pauses or retries requiring attention. Continue simulates a local action.",
+        "error": "Red errors explain a failure that prevents progress and provide a retry action. Clicking only demonstrates the retrying state."
+      }
+    },
+    "alerts": {
+      "error": {
+        "title": "Task execution failed",
+        "description": "An execution error occurred. Check the input and connection before retrying.",
+        "action": "Retry"
+      }
+    }
   },
   "citationPreview": {
     "title": "Citations",
@@ -338,6 +373,18 @@
   },
   "conversation": {
     "clarificationPending": "Pending",
+    "sceneDescriptions": {
+      "short": "Shows a short user message and its reply.",
+      "long": "Shows wrapping and reading layout for long messages.",
+      "history": "Shows a conversation with multiple previous turns.",
+      "pending": "Shows unanswered clarification questions with answer and submit controls.",
+      "answered": "Shows answered clarification questions and their retained answers.",
+      "skipped": "Shows clarification after the user skips it.",
+      "submitting": "Shows clarification answers being submitted.",
+      "failed": "Shows a failed clarification submission with a retry action.",
+      "unknown": "Shows a clarification whose result is not yet confirmed.",
+      "stale": "Shows expired clarification questions."
+    },
     "messages": "Text messages",
     "tools": "Tool execution",
     "plan": "Execution plan",
@@ -522,6 +569,7 @@
     }
   },
   "shell": {
+    "copyCode": "Copy code",
     "menu": "Component menu",
     "preview": "Component preview",
     "code": "View code"
@@ -1090,5 +1138,272 @@
     "title": "Image preview",
     "description": "Full-screen overlay, navigation, wheel zoom, double-click and drag. The third image demonstrates an error. File actions are supplied by the consumer.",
     "open": "Open image preview"
+  },
+  "markdownExamples": {
+    "title": "Markdown",
+    "sceneLabel": "Markdown scenarios",
+    "types": {
+      "text": "Text (headings / body)",
+      "lists": "Lists",
+      "quotes": "Blockquotes",
+      "links": "Links",
+      "images": "Images",
+      "formulas": "Formulas",
+      "tables": "Tables",
+      "charts": "Charts",
+      "citations": "Source citations",
+      "code": "Code",
+      "mermaid": "Mermaid",
+      "divider": "Thematic break"
+    },
+    "descriptions": {
+      "text": "Inspect heading levels, body paragraphs and inline emphasis.",
+      "lists": "Inspect unordered, ordered, nested and task lists.",
+      "quotes": "Inspect blockquotes with a left rule, distinct from source citation markers.",
+      "links": "Inspect text links, bare URLs and file path links.",
+      "images": "Inspect Markdown image syntax, alt text and multiple-image layout.",
+      "formulas": "Inspect inline, display, matrix and long formulas.",
+      "tables": "Inspect basic and wide tables, missing values and citations.",
+      "charts": "Reuse existing chart components alongside body content; charts are not native Markdown syntax.",
+      "citations": "Inspect inline source markers and groups, distinct from blockquotes.",
+      "code": "Inspect inline code, fenced code, long snippets, commands and output.",
+      "mermaid": "Inspect Mermaid flowcharts, sequence diagrams, state diagrams and source fallback.",
+      "divider": "Separate sections of body content with a thematic break."
+    },
+    "scenes": {
+      "text": {
+        "headings": "Heading levels",
+        "paragraphs": "Body paragraphs",
+        "emphasis": "Emphasis"
+      },
+      "lists": {
+        "unordered": "Unordered",
+        "ordered": "Ordered",
+        "nested": "Nested",
+        "tasks": "Tasks"
+      },
+      "quotes": {
+        "single": "Simple quote",
+        "nested": "Nested quote"
+      },
+      "links": {
+        "text": "Text link",
+        "url": "Bare URL",
+        "file": "File link"
+      },
+      "images": {
+        "single": "Single image",
+        "multiple": "Multiple images"
+      },
+      "formulas": {
+        "inline": "Inline",
+        "block": "Display",
+        "matrix": "Matrix / aligned",
+        "long": "Long formula",
+        "fallback": "Formula parse failure"
+      },
+      "tables": {
+        "basic": "Basic table",
+        "wide": "Wide table",
+        "citations": "Citations / missing values"
+      },
+      "charts": {
+        "bar": "Bar",
+        "grouped": "Grouped bar",
+        "stacked": "Stacked bar",
+        "line": "Line",
+        "area": "Area",
+        "scatter": "Scatter",
+        "pie": "Pie",
+        "donut": "Donut",
+        "histogram": "Histogram",
+        "box": "Box plot",
+        "heatmap": "Heatmap"
+      },
+      "citations": {
+        "web": "Web",
+        "paper": "Literature",
+        "file": "File",
+        "group": "Grouped",
+        "long": "Long filename"
+      },
+      "code": {
+        "inline": "Inline code",
+        "block": "Fenced code",
+        "long": "Long code",
+        "command": "Commands",
+        "output": "Output"
+      },
+      "mermaid": {
+        "flow": "Flowchart",
+        "sequence": "Sequence",
+        "state": "State diagram",
+        "fallback": "Parse fallback"
+      },
+      "divider": {
+        "default": "Section break"
+      }
+    },
+    "usage": {
+      "text": {
+        "headings": "Compare the actual sizes, weights and hierarchy of H1–H6.",
+        "paragraphs": "Inspect paragraph spacing, mixed text and long-line wrapping.",
+        "emphasis": "Compare bold, italic, bold italic and strikethrough with normal text."
+      },
+      "lists": {
+        "unordered": "Present parallel items with multiline content.",
+        "ordered": "Present numbered steps in order.",
+        "nested": "Inspect nested lists and mixed ordered and unordered items.",
+        "tasks": "Inspect read-only completed and incomplete task checkboxes."
+      },
+      "quotes": {
+        "single": "Distinguish a quoted passage from surrounding text.",
+        "nested": "Inspect nested quotation levels and their left rules."
+      },
+      "links": {
+        "text": "Present a web link with a readable label; this local example does not open a website.",
+        "url": "Inspect automatic URL recognition and adjacent punctuation.",
+        "file": "Inspect a session file link without reading a real file."
+      },
+      "images": {
+        "single": "Display an existing sample image in the body with image preview.",
+        "multiple": "Display multiple images in body order with their individual alt text."
+      },
+      "formulas": {
+        "inline": "Inspect inline formulas, subscripts, superscripts, units and chemical notation.",
+        "block": "Display a formula as a separate block with the original formula controls.",
+        "matrix": "Inspect matrices and aligned multiline formulas.",
+        "long": "Inspect the component's horizontal reading behavior for wide formulas.",
+        "fallback": "When parsing fails, preserve the original source with a warning for inspection and correction."
+      },
+      "tables": {
+        "basic": "Inspect headers, text columns and numeric columns.",
+        "wide": "Inspect horizontal reading behavior when many columns are present.",
+        "citations": "Inspect citations and missing values with notes below the table; show source summaries when citations exist."
+      },
+      "charts": {
+        "bar": "Compare values across categories.",
+        "grouped": "Compare multiple series within each category.",
+        "stacked": "Inspect composition and totals by category.",
+        "line": "Inspect trends across a sequence.",
+        "area": "Reuse the existing area chart to inspect trends and magnitude.",
+        "scatter": "Inspect relationships between two numeric variables.",
+        "pie": "Inspect category proportions.",
+        "donut": "Inspect category proportions in a donut layout.",
+        "histogram": "Inspect numeric distributions and bins.",
+        "box": "Inspect medians, quartiles and ranges.",
+        "heatmap": "Inspect matrix values through color."
+      },
+      "citations": {
+        "web": "Inspect inline web citations and their hover previews.",
+        "paper": "Inspect author and year markers within body text.",
+        "file": "Inspect file source markers within body text.",
+        "group": "Inspect grouped source markers and source navigation.",
+        "long": "Inspect filename truncation, extension preservation and full-name hover previews."
+      },
+      "code": {
+        "inline": "Inspect short variables, commands and paths within text.",
+        "block": "Inspect the language label and original code copy control.",
+        "long": "Inspect expansion, collapse and scrolling for longer code.",
+        "command": "Display command text without executing it.",
+        "output": "Inspect plain-text output and line breaks."
+      },
+      "mermaid": {
+        "flow": "Inspect process relationships with nodes and edges.",
+        "sequence": "Inspect time-ordered interactions between participants.",
+        "state": "Inspect states and transitions.",
+        "fallback": "Inspect the original diagram error notice and source access for invalid syntax."
+      },
+      "divider": {
+        "default": "Separate two passages with a thematic break."
+      }
+    },
+    "samples": {
+      "text": {
+        "headings": "# Heading 1\n\n## Heading 2\n\n### Heading 3\n\n#### Heading 4\n\n##### Heading 5\n\n###### Heading 6",
+        "paragraphs": "This first paragraph demonstrates the default font size, line height and paragraph spacing.\n\nThis paragraph mixes Markdown, AI and 2026 with longer text that wraps naturally within the available width.\nA new line demonstrates a line break.",
+        "emphasis": "Normal text, **bold text**, *italic text*, ***bold italic*** and ~~strikethrough~~."
+      },
+      "lists": {
+        "unordered": "- First item\n- A longer second item that can wrap within the list\n- Third item",
+        "ordered": "1. Define the scope\n2. Organize materials\n3. Summarize the results",
+        "nested": "1. First stage\n    - Collect materials\n    - Check content\n        - Mark open questions\n2. Second stage\n    - Summarize results",
+        "tasks": "- [x] Completed: organize materials\n- [ ] Incomplete: check results\n- [ ] Incomplete: write a summary"
+      },
+      "quotes": {
+        "single": "> This is a quoted passage.\n>\n> A second quoted paragraph preserves paragraph structure.",
+        "nested": "> Outer quotation.\n>\n> > Inner quotation.\n> >\n> > Another inner paragraph."
+      },
+      "links": {
+        "text": "Read the [sample reference](https://example.org/research) and continue reading.",
+        "url": "Reference: https://example.org/research. Another address: https://example.org/notes",
+        "file": "Read [research notes](preview/notes.md) or inspect the [materials folder](preview/research/)."
+      },
+      "images": {
+        "single": "![Research illustration](preview/banner2.webp)",
+        "multiple": "![First illustration](preview/banner2.webp)\n\n![Second illustration](preview/banner3.webp)"
+      },
+      "formulas": {
+        "inline": "The model fit is $R^2 = 0.62$; area is measured in $\\mathrm{m}^2$; a chemical formula is $\\mathrm{CO}_2$.",
+        "block": "$$\n\\int_0^1 x^2\\,dx = \\frac{1}{3}\n$$",
+        "matrix": "$$\n\\begin{aligned}\n\\mathbf{X} &= \\begin{bmatrix}1 & x_1 \\\\ 1 & x_2\\end{bmatrix} \\\\\n\\hat\\beta &= (\\mathbf{X}^{\\top}\\mathbf{X})^{-1}\\mathbf{X}^{\\top}\\mathbf{y}\n\\end{aligned}\n$$",
+        "long": "$$\n\\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y}\n$$",
+        "fallback": "\\%\\Delta = \\left(e^{\\hat{\\beta}} - 1\\right \\times 100\\%"
+      },
+      "tables": {
+        "basic": "| Item | Count | Status |\n| --- | ---: | --- |\n| Materials | 12 | Done |\n| Results | 8 | In progress |",
+        "wide": "| Item | Quarter 1 | Quarter 2 | Quarter 3 | Quarter 4 | Total | Notes |\n| --- | ---: | ---: | ---: | ---: | ---: | --- |\n| Sample A | 12 | 18 | 15 | 20 | 65 | Display data |\n| Sample B | 10 | 16 | 19 | 22 | 67 | Display data |"
+      },
+      "charts": {},
+      "citations": {
+        "web": "This statement has a supporting source [1](https://example.org/research). Hover to inspect it.",
+        "paper": "This statement has a supporting source [1](https://example.org/research). Hover to inspect it.",
+        "file": "This statement has a supporting source [1](https://example.org/research). Hover to inspect it.",
+        "group": "This statement has a supporting source [1](https://example.org/research). Hover to inspect it.",
+        "long": "This statement has a supporting source [1](https://example.org/research). Hover to inspect it."
+      },
+      "code": {
+        "inline": "Run `npm run typecheck`; the configuration is at `preview/settings.json`.",
+        "block": "```python\ndef summarize(values):\n    return sum(values) / len(values)\n```",
+        "long": "```python\nvalue_1 = 1\nvalue_2 = 2\nvalue_3 = 3\nvalue_4 = 4\nvalue_5 = 5\nvalue_6 = 6\nvalue_7 = 7\nvalue_8 = 8\nvalue_9 = 9\nvalue_10 = 10\nvalue_11 = 11\nvalue_12 = 12\nvalue_13 = 13\nvalue_14 = 14\nvalue_15 = 15\nvalue_16 = 16\nvalue_17 = 17\nvalue_18 = 18\nvalue_19 = 19\nvalue_20 = 20\nvalue_21 = 21\nvalue_22 = 22\nvalue_23 = 23\nvalue_24 = 24\n```",
+        "command": "```bash\npython analyze.py --input sample.csv\n```",
+        "output": "```text\nRows: 24\nStatus: completed\nOutput: summary.md\n```"
+      },
+      "mermaid": {
+        "flow": "```mermaid\nflowchart LR\n  A[Start] --> B[Check materials]\n  B --> C[Summarize]\n```",
+        "sequence": "```mermaid\nsequenceDiagram\n  participant U as User\n  participant A as Assistant\n  U->>A: Ask a question\n  A-->>U: Return the result\n```",
+        "state": "```mermaid\nstateDiagram-v2\n  [*] --> Pending\n  Pending --> Running\n  Running --> Completed\n  Completed --> [*]\n```",
+        "fallback": "```mermaid\nflowchart LR\n A[unfinished\n```"
+      },
+      "divider": {
+        "default": "First section.\n\n---\n\nSecond section."
+      }
+    },
+    "formulaCaption": "Percentage conversion",
+    "tableExample": {
+      "notes": "— means the material does not provide this value, rather than zero. Empty cells are pending.",
+      "item": "Item",
+      "value": "Value",
+      "source": "Source",
+      "first": "Example A",
+      "second": "Example B",
+      "third": "Example C",
+      "pending": "Pending"
+    }
+  },
+  "researchPreview": {
+    "conversation": "Conversation",
+    "sidebar": "Sidebar",
+    "scenes": "Research scenarios",
+    "usage": {
+      "results": {
+        "conversation": "Show a 40-paper search receipt with a scrollable preview; open the sidebar to inspect the results.",
+        "sidebar": "Inspect the same 40-paper list with selection and batch addition."
+      },
+      "review": {
+        "conversation": "Show an entry card for the six-paper review; open the sidebar to inspect its details.",
+        "sidebar": "Inspect the same review outline, references and verification issues, preserving its unchecked status."
+      }
+    }
   }
 }

@@ -1,3 +1,4 @@
+import { registeredProjects } from '../../project'
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EllipsisVertical, MoreHorizontal } from 'lucide-react'
@@ -99,7 +100,7 @@ export function OverviewLiteratureActions({
   const { t: assistantText } = useTranslation('assistant')
   const { state, act } = useApp()
   const thread = activeThread(state)
-  const project = state.projects.find((item) => item.path === thread.projectPath)
+  const project = registeredProjects(state).find((item) => item.path === thread.projectPath)
   const { toast } = useToast()
   const [open, setOpen] = useState(false)
   const rowAnchorRef = React.useRef<HTMLElement | null>(null)
@@ -553,11 +554,13 @@ export function ArtifactEntry({
   }
 
   const sessionProject =
-    state.projects.find((project) => project.path === thread.projectPath) ?? null
+    registeredProjects(state).find((project) => project.path === thread.projectPath) ?? null
   const currentProject = state.homeSelectedProjectId
-    ? (state.projects.find((project) => project.id === state.homeSelectedProjectId) ?? null)
+    ? (registeredProjects(state).find((project) => project.id === state.homeSelectedProjectId) ??
+      null)
     : null
-  const targetProject = state.projects.find((project) => project.id === targetProjectId) ?? null
+  const targetProject =
+    registeredProjects(state).find((project) => project.id === targetProjectId) ?? null
 
   const download = async (): Promise<void> => {
     if (!thread.sessionId || downloading) return
@@ -725,7 +728,7 @@ export function ArtifactEntry({
     Boolean(thread.sessionId) &&
     !saving &&
     !savingLiterature &&
-    state.projects.length > 0
+    (Boolean(sessionProject) || state.projects.length > 0)
   const menuProps = {
     apps: openWithApps,
     appsLoading: openWithLoading,

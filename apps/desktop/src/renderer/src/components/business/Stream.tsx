@@ -1,3 +1,4 @@
+import { registeredProjects } from '../../project'
 import { captureWorkbenchTurn } from '../../workbench-turn'
 import { PluginInteraction } from './Frame'
 import {
@@ -604,7 +605,9 @@ export function Stream({
   const [recoveryChecking, setRecoveryChecking] = useState(false)
   const [failedRecovery, setFailedRecovery] = useState<RecoveryCheckIdentity | null>(null)
   const recoveryError = failedRecovery !== null && recoveryCheckIsCurrent(thread, failedRecovery)
-  const resourceProject = state.projects.find((project) => project.path === thread.projectPath)
+  const resourceProject = registeredProjects(state).find(
+    (project) => project.path === thread.projectPath
+  )
   const conv =
     state.activeSession === null && state.turnLaunch
       ? [state.turnLaunch.optimisticUserMessage]
@@ -6768,7 +6771,7 @@ function UserBubble({
       ((reference.type !== 'file' && reference.type !== 'directory') || !reference.path)
   )
   const selectionGroups = selectionReferenceGroups(contextRefs)
-  const project = state.projects.find(
+  const project = registeredProjects(state).find(
     (candidate) => candidate.path === activeThread(state).projectPath
   )
   const openContextSource = (reference: MessageReference): void => {

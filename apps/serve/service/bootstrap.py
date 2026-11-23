@@ -219,6 +219,7 @@ from service.literature.service.evidence import LiteratureEvidenceService
 from service.literature.service.fulltexts import ManagedFulltexts, task_documents
 from service.literature.service.materials import prepare_index_materials
 from service.literature.service.pdf import LiteraturePdf
+from service.literature.service.preparation import ReviewMaterials
 from service.literature.service.queries import LiteratureQueries
 from service.literature.service.records import AttachmentRecords
 from service.literature.service.reference import LiteratureReferenceService
@@ -3689,7 +3690,9 @@ def create_app(
     )
     app.state.content_operations = operations
     builtin_projects = BuiltinProjects(app.state.content_catalog, app.state.content, operations)
-    app.state.session_service.bind_default_project(builtin_projects.literature)
+    app.state.session_service.bind_builtin_projects(
+        builtin_projects.ensure, builtin_projects.lookup
+    )
 
     async def link_import(job: ImportJob) -> None:
         await operations.execute(
@@ -4620,12 +4623,18 @@ def _compose_app(
     task_router = register_task_routes(
         app, app.state.session_service, activities=activities, prepare_inputs=task_inputs
     )
+    app.state.assistant_actions = AssistantActionService(
+        assistant_invocations, activities=activities, model=direct_model
+    )
     review_router = register_literature_review_routes(
         app,
         app.state.session_service,
         app.state.fulltext_gate,
         activities=activities,
         reading_reuse=ReadingReuse(literature_repository, literature_analysis),
+        materials=ReviewMaterials(
+            literature_repository.database, app.state.assistant_actions, activities
+        ),
     )
     citation_router = register_citation_bridge(
         app,
@@ -4783,11 +4792,6 @@ def _compose_app(
                     application.state.runtime_service.bind_local_socket(None)
 
         app.router.lifespan_context = lifespan
-    app.state.assistant_actions = AssistantActionService(
-        assistant_invocations,
-        activities=activities,
-        model=direct_model,
-    )
     app.state.turn_service.bind_context_source(app.state.assistant)
     app.state.runtime_service.bind_project_resolver(
         lambda path: (
