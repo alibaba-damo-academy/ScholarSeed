@@ -41,6 +41,13 @@
       "describe": {"summary":"Read one operation's current request schema, scope, effect and prerequisites.","result":"Returns the schema and version or available alternatives.","example":{"target_capability":"history","target_operation":"list"}}
     }
   },
+  "discovery": {
+    "summary": "Discover hot papers and related research from PaperHub.",
+    "operations": {
+      "list": {"result":"Returns the PaperHub category counts and matching hot paper records.","example":{}},
+      "detail": {"result":"Returns the PaperHub paper record and related papers.","example":{"id":"arxiv:2401.00001"}}
+    }
+  },
   "display-card": {
     "summary": "Publish a typed conversation card.",
     "operations": {
@@ -117,12 +124,15 @@
     }
   },
   "memory": {
-    "summary": "Read authorized memory evidence and request memory synchronization.",
+    "summary": "Inspect conversation and project memory, read evidence and request synchronization.",
     "operations": {
       "read": {"result":"Returns memory evidence for the supplied references.","example":{"refs":["memory-123"]}},
       "remember": {"result":"Returns acknowledgement of synchronization scheduling.","example":{}},
       "search": {"result":"Returns matching memory references for subsequent reads.","example":{"query":"graph neural networks"}},
-      "source": {"result":"Returns authorized source messages for the supplied IDs.","example":{"source_ids":["message-123"]}}
+      "source": {"result":"Returns authorized source messages for the supplied IDs.","example":{"source_ids":["message-123"]}},
+      "status": {"result":"Returns the current conversation's switches, revision, and latest memory job.","example":{}},
+      "overview": {"result":"Returns the current project library overview, file status and revision.","example":{}},
+      "changes": {"result":"Returns memory changes attributed to this conversation.","example":{}}
     }
   },
   "pdf": {
@@ -178,9 +188,16 @@
     }
   },
   "schedule": {
-    "summary": "Create project-scoped scheduled tasks.",
+    "summary": "Create and manage scheduled tasks in the current project.",
     "operations": {
-      "create": {"result":"Returns the stored schedule and its identity.","example":{"request_id":"request-123","schedule":{"name":"Weekly bibliography review","prompt":"Summarize new project papers.","time":"09:00","timezone":"Asia/Shanghai"}}}
+      "create": {"result":"Returns the new scheduled task identity.","example":{"request_id":"request-123","schedule":{"name":"Weekly bibliography review","prompt":"Summarize new project papers.","time":"09:00","timezone":"Asia/Shanghai"}}},
+      "list": {"result":"Returns current project tasks with revisions and recent runs.","example":{}},
+      "history": {"result":"Returns the selected task, run records and latest execution conversation.","example":{"task_id":"schedule-123"}},
+      "update": {"result":"Returns the saved task and its new revision.","example":{"task_id":"schedule-123","revision":1,"schedule":{"name":"Weekly bibliography review","prompt":"Summarize and cite new project papers.","frequency":"weekly","time":"10:30","timezone":"Asia/Shanghai"}}},
+      "enable": {"result":"Returns the enabled task and its new revision.","example":{"task_id":"schedule-123","revision":1}},
+      "disable": {"result":"Returns the disabled task and its new revision.","example":{"task_id":"schedule-123","revision":1}},
+      "delete": {"result":"Returns the deleted task identity after confirmation.","example":{"task_id":"schedule-123","revision":1}},
+      "run": {"result":"Returns an accepted run identity for follow-up through history.","example":{"task_id":"schedule-123","revision":1,"request_id":"manual-run-123"}}
     }
   },
   "search": {

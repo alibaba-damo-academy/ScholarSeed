@@ -730,7 +730,14 @@ class SearchRouteContract(unittest.TestCase):
         self.service.run.assert_not_awaited()
 
     def test_invalid_request_never_runs_search(self):
-        for body in ("not JSON", '{"query": ""}', '{"query": 1}'):
+        for body in (
+            "not JSON",
+            "{}",
+            '{"purpose": "find evidence"}',
+            '{"query": ""}',
+            '{"query": []}',
+            '{"query": 1}',
+        ):
             with self.subTest(body=body):
                 response = self.client.post(SEARCH_ROUTE, headers=self.headers, content=body)
                 self.assertEqual(response.status_code, 400)
