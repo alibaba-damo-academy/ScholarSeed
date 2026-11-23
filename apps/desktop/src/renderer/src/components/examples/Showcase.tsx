@@ -17,6 +17,7 @@ import {
 export function Showcase({
   title,
   description,
+  descriptionClassName,
   sample,
   code,
   children,
@@ -27,6 +28,7 @@ export function Showcase({
 }: {
   title: string
   description: string
+  descriptionClassName?: string
   sample: ReactNode
   code: string
   children: ReactNode
@@ -39,7 +41,11 @@ export function Showcase({
   const [mode, setMode] = useState('preview')
   const usage = useRef<HTMLDivElement>(null)
   const selectedUsage = () =>
-    [...(usage.current?.querySelectorAll('[role="tab"][aria-selected="true"]') ?? [])]
+    [
+      ...(usage.current?.querySelectorAll(
+        '[role="tab"][aria-selected="true"], button[aria-pressed="true"]'
+      ) ?? []),
+    ]
       .filter((element) => element.getClientRects().length > 0)
       .map((element) => element.textContent?.trim() ?? '')
       .filter(Boolean)
@@ -79,7 +85,7 @@ export function Showcase({
                 <TabsTrigger value="code">{t('shell.code')}</TabsTrigger>
               </TabsList>
             </div>
-            <CardDescription>{description}</CardDescription>
+            <CardDescription className={descriptionClassName}>{description}</CardDescription>
           </div>
         </Tabs>
       </Card>
