@@ -346,6 +346,36 @@ test('native workbench right navigation, component modes and reference clipboard
   expect(errors).toEqual([])
 })
 
+test('native component overview has no space after its description', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  await product.getByTestId('component-open-conversation-exceptions').click()
+  // Exercise spare host height that would otherwise stretch the overview card.
+  await product.getByTestId('component-detail').evaluate(element => {
+    element.style.minHeight = '1600px'
+  })
+  const card = product.getByTestId('component-detail').locator(':scope > .vds-card').first()
+  const native = await app.browserWindow(product)
+  for (const size of [{ width: 1020, height: 752 }, { width: 1020, height: 1200 }, { width: 1600, height: 1000 }]) {
+    await native.evaluate((window, size) => window.setSize(size.width, size.height), size)
+    for (const scene of ['提示类', '警示类', '错误类']) {
+      await product.locator('#conversation-exceptions').getByRole('button', { name: scene, exact: true }).click()
+      const measured = await card.evaluate(element => ({
+        gap: element.getBoundingClientRect().bottom - element.querySelector('.vds-card__description').parentElement.getBoundingClientRect().bottom,
+        height: element.getBoundingClientRect().height,
+      }))
+      expect(measured.gap).toBeLessThanOrEqual(1)
+    }
+  }
+  const geometry = await card.evaluate(element => {
+    const description = element.querySelector('.vds-card__description').parentElement
+    const rect = element.getBoundingClientRect()
+    return {
+      gap: rect.bottom - description.getBoundingClientRect().bottom,
+    }
+  })
+  await product.screenshot({ path: testInfo.outputPath('component-description-spacing.png') })
+  expect(geometry.gap).toBeLessThanOrEqual(1)
+})
+
 test('native research examples retain representative conversation and sidebar scenes', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
   test.setTimeout(120_000)
   await product.getByTestId('component-open-conversation-results').click()
