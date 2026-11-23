@@ -288,7 +288,7 @@ class ForkTests(unittest.TestCase):
         project.mkdir()
         marker = project / "existing.txt"
         marker.write_text("keep", encoding="utf-8")
-        self.service.bind_default_project(AsyncMock(return_value=project))
+        self.service.bind_builtin_projects(AsyncMock(return_value=project), lambda _: project)
         self.service._runtime.recover_publications = Mock()
         self.service._workspaces = SimpleNamespace(
             is_project=lambda path: path == project, allows=lambda **_: True

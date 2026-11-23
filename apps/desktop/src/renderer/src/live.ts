@@ -1874,6 +1874,7 @@ export function useLiveSession(): void {
           ...(projects
             ? {
                 projects: projects.projects,
+                sessionProjects: projects.sessionProjects,
                 projectsLoaded: true,
                 defaultWorkspacePath: projects.default || current.defaultWorkspacePath,
               }
