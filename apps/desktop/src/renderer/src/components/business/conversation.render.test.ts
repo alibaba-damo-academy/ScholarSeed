@@ -65,6 +65,16 @@ for (const mode of ['answer', 'answerDark', 'answerOnly', 'artifactsOnly', 'runn
     const turn = mode === 'answerOnly' ? ['sources', footer] : ['artifacts', 'sources', footer]
     assert.deepEqual(order, [...turn, ...turn])
     await expect(page.getByTestId('turn-duration')).toHaveCount(2)
+    if (mode !== 'answerOnly') {
+      const gaps = await page.getByTestId('conversation-content').evaluate((element) => {
+        const artifacts = [...element.querySelectorAll('[data-testid=turn-artifacts]')]
+        return [...element.querySelectorAll('[data-answer-source-list]')].map(
+          (source, index) =>
+            source.getBoundingClientRect().top - artifacts[index].getBoundingClientRect().bottom
+        )
+      })
+      assert.deepEqual(gaps, [12, 12])
+    }
   })
 }
 
