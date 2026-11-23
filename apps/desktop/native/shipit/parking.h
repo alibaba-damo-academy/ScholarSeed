@@ -1,6 +1,7 @@
 #import <ServiceManagement/ServiceManagement.h>
 #import "succession.h"
 #include <limits.h>
+#include <signal.h>
 
 static const NSUInteger SSParkingArguments = 3;
 static NSString * const SSParkingHelperPath = @"Contents/Frameworks/Squirrel.framework/Resources/ShipIt";
@@ -66,8 +67,16 @@ static inline BOOL SSParkingMatches(NSDictionary *job, NSString *helper, NSStrin
   return realpath([arguments[0] fileSystemRepresentation], canonical) && [@(canonical) isEqual:helper];
 }
 
-static inline BOOL SSParkSuccession(NSDictionary *config, NSError **error) {
+static inline BOOL SSParkingPublisherExited(NSDictionary *config) {
+  id publisher = config[@"publisher"];
+  return SSObservationInteger(publisher) && [publisher longLongValue] > 0 &&
+    [publisher longLongValue] <= INT_MAX && kill([publisher intValue], 0) == -1 && errno == ESRCH;
+}
+
+static inline BOOL SSParkRequestJob(NSDictionary *config, NSString *expectedBundle,
+    NSDictionary **parkedRequest, NSError **error) {
   BOOL retirement = [config[@"mode"] isEqual:@"retire"];
+  BOOL abandon = parkedRequest != NULL;
   NSString *label = nil;
   NSURL *state = [NSURL fileURLWithPath:config[@"state"]];
   int parent = SSObservationOpenDirectory(state.path.stringByDeletingLastPathComponent);
@@ -95,8 +104,11 @@ static inline BOOL SSParkSuccession(NSDictionary *config, NSError **error) {
   }
   label = SSParkingLabel(request[@"bundleIdentifier"]);
   if (!label) return SSObservationFail(error, EINVAL);
+  if (abandon && ![request[@"bundleIdentifier"] isEqual:expectedBundle])
+    return SSObservationFail(error, EPERM);
   if (!SSParkingSystemAbsent(label, error)) return NO;
   BOOL (^verify)(NSError **) = ^BOOL(NSError **failure) {
+    if (abandon && !SSParkingPublisherExited(config)) return SSObservationFail(failure, EBUSY);
     if (!retirement) return SSVerifySuccession(request, state, label, SSSuccessionRollbackKey, failure);
     int directory = SSObservationOpenDirectory(state.path.stringByDeletingLastPathComponent);
     if (directory < 0) return SSObservationFail(failure, errno);
@@ -107,7 +119,11 @@ static inline BOOL SSParkSuccession(NSDictionary *config, NSError **error) {
   };
   NSDictionary *job = SSParkingJob(label, error);
   if (!job) return NO;
-  if (!job.count) return YES;
+  if (!job.count) {
+    if (abandon && !verify(error)) return NO;
+    if (abandon) *parkedRequest = request;
+    return YES;
+  }
   NSString *path = [config[@"target"] stringByAppendingPathComponent:SSParkingHelperPath];
   char canonical[PATH_MAX];
   if (!realpath(path.fileSystemRepresentation, canonical)) return SSObservationFail(error, errno);
@@ -131,14 +147,31 @@ static inline BOOL SSParkSuccession(NSDictionary *config, NSError **error) {
     }
   }
   NSURL *source = request[@"updateBundleURL"], *target = request[@"targetBundleURL"];
-  NSDictionary *proof = retirement
-    ? SSPreparationRetirementSnapshot(source, target, config[@"binding"], state, config[@"expected"],
-        ^SSPreparationActivity { return SSParkingActivity(config, config[@"expected"], exemption); }, error)
-    : SSPreparationOrphanSnapshot(source, target, config[@"binding"], state, config[@"expected"],
-        ^SSPreparationActivity { return SSParkingActivity(config, config[@"expected"], exemption); }, error);
-  if (!proof || !SSPreparationArchiveSnapshot(proof, error)) return NO;
+  if (!abandon) {
+    NSDictionary *proof = retirement
+      ? SSPreparationRetirementSnapshot(source, target, config[@"binding"], state, config[@"expected"],
+          ^SSPreparationActivity { return SSParkingActivity(config, config[@"expected"], exemption); }, error)
+      : SSPreparationOrphanSnapshot(source, target, config[@"binding"], state, config[@"expected"],
+          ^SSPreparationActivity { return SSParkingActivity(config, config[@"expected"], exemption); }, error);
+    if (!proof || !SSPreparationArchiveSnapshot(proof, error)) return NO;
+  } else if (process && [process intValue] > 0 && !exemption) {
+    // The inventory can race a respawn. Re-observe on the next recovery attempt.
+    return SSObservationFail(error, ESTALE);
+  } else if (exemption) {
+    SSProcessIdentity identity;
+    BOOL present = NO;
+    if (!ObserveIdentity([process intValue], &identity, &present) || !present)
+      return SSObservationFail(error, ESTALE);
+    NSString *image = nil;
+    BOOL exited = NO;
+    if (!ObserveImage(identity, ^BOOL(pid_t pid, SSProcessIdentity *current, BOOL *found) {
+          return ObserveIdentity(pid, current, found);
+        }, ^NSString *(pid_t pid) { return ObserveExecutable(pid); }, &image, &exited) ||
+        exited || !image || !exemption(identity, image)) return SSObservationFail(error, ESTALE);
+  }
   NSDictionary *fresh = SSParkingJob(label, error);
   if (!fresh || !SSParkingMatches(fresh, helper, label, state.path) ||
+      (abandon && ![(fresh[@"PID"] ?: @0) isEqual:process ?: @0]) ||
       !verify(error)) return SSObservationFail(error, ESTALE);
   CFErrorRef failure = NULL;
   if (!SMJobRemove(kSMDomainUserLaunchd, (__bridge CFStringRef)label, NULL, true, &failure)) {
@@ -147,6 +180,11 @@ static inline BOOL SSParkSuccession(NSDictionary *config, NSError **error) {
   }
   NSDictionary *remaining = SSParkingJob(label, error);
   if (!remaining || remaining.count || !verify(error)) return SSObservationFail(error, ESTALE);
+  if (abandon) *parkedRequest = request;
   NSLog(@"[shipit-preparation] event=legacy-user-job-parked label=%@", label);
   return YES;
+}
+
+static inline BOOL SSParkSuccession(NSDictionary *config, NSError **error) {
+  return SSParkRequestJob(config, nil, NULL, error);
 }

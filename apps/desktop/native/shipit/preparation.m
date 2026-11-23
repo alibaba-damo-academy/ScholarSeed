@@ -977,8 +977,19 @@ BOOL SSPreparationRepair(NSURL *source, NSURL *target, NSDictionary *binding, NS
   if (!consumed) return Fail(error, code ?: ESTALE);
   return SSPreparationOrphanSnapshot(source, target, binding, state, expected, activity, error) != nil;
 }
-NSDictionary *SSPreparationFailureSnapshot(NSURL *source, NSURL *target, NSDictionary *binding,
-    NSURL *state, SSPreparationActivity (^activity)(void), NSError **error) {
+static id FailureAcknowledgement(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger code,
+    BOOL allowMissing, NSError **error) {
+    BOOL missing = NO;
+    NSDictionary *ack = SSReadinessFailureSnapshot(source, target, binding, code, &missing, error);
+    if (!ack && missing && allowMissing) {
+        if (error) *error = nil;
+        return NSNull.null;
+    }
+    return ack;
+}
+
+static NSDictionary *FailureSnapshot(NSURL *source, NSURL *target, NSDictionary *binding,
+    NSURL *state, SSPreparationActivity (^activity)(void), BOOL retry, NSError **error) {
     if (SSPreparationCloseUncertain) { Fail(error, SSPreparationUncertaintyCode()); return nil; }
     if (!SSPreparationReadOnly || SSPreparationFD < 0 || SSPreparationLockFD < 0 || getuid() != geteuid()) { Fail(error, EBADF); return nil; }
     NSDictionary *cleanup = SSCleanupReadOnlySnapshot(error);
@@ -997,7 +1008,8 @@ NSDictionary *SSPreparationFailureSnapshot(NSURL *source, NSURL *target, NSDicti
         Fail(error, ESTALE); return nil;
     }
     NSInteger code = [failure[@"code"] integerValue];
-    NSDictionary *ack = SSReadinessFailureSnapshot(source, target, binding, code, error);
+    BOOL allowMissing = retry && PublishedFailure(SSPreparationRecord);
+    id ack = FailureAcknowledgement(source, target, binding, code, allowMissing, error);
     NSDictionary *observedState = ObserveState(state, error);
     NSDictionary *request = observedState ? [NSJSONSerialization JSONObjectWithData:observedState[@"data"] options:0 error:NULL] : nil;
     if (!ack || ![request isKindOfClass:NSDictionary.class] || request.count != 7 ||
@@ -1013,13 +1025,21 @@ NSDictionary *SSPreparationFailureSnapshot(NSURL *source, NSURL *target, NSDicti
     if (activity() != SSPreparationActivityAbsent ||
         ![SSCleanupReadOnlySnapshot(error) isEqual:cleanup] ||
         ![SSObservationReadAt(SSPreparationFD, SSPreparationJournal, (NSUInteger)SSPreparationMaximumBytes, YES, NO, error)[@"snapshot"] isEqual:journal[@"snapshot"]] ||
-        ![SSReadinessFailureSnapshot(source, target, binding, code, error) isEqual:ack] ||
+        ![FailureAcknowledgement(source, target, binding, code, allowMissing, error) isEqual:ack] ||
         ![ObserveState(state, error)[@"snapshot"] isEqual:observedState[@"snapshot"]] ||
         ![SSObservationDirectorySnapshot(SSPreparationFD, SSPreparationLockFD, SSPreparationLock, SSPreparationObservedDirectory, error) isEqual:qualification] ||
         !FailureTrusted(source, error) || !FailureTargetRestored()) { Fail(error, ESTALE); return nil; }
     return @{@"kind":@"terminal-failure-observation", @"binding":binding, @"code":@(code), @"bundleIdentifier":request[@"bundleIdentifier"], @"source":SSPreparationRecord[@"source"],
         @"target":SSPreparationRecord[@"target"], @"journal":journal[@"snapshot"], @"ack":ack, @"state":observedState[@"snapshot"],
         @"cleanup":cleanup, @"qualification":qualification};
+}
+NSDictionary *SSPreparationFailureSnapshot(NSURL *source, NSURL *target, NSDictionary *binding,
+    NSURL *state, SSPreparationActivity (^activity)(void), NSError **error) {
+    return FailureSnapshot(source, target, binding, state, activity, NO, error);
+}
+NSDictionary *SSPreparationRetrySnapshot(NSURL *source, NSURL *target, NSDictionary *binding,
+    NSURL *state, SSPreparationActivity (^activity)(void), NSError **error) {
+    return FailureSnapshot(source, target, binding, state, activity, YES, error);
 }
 BOOL SSPreparationRecordFailure(NSURL *source, NSURL *actualTarget, NSDictionary *binding, NSInteger code, NSError **error) {
     if (SSPreparationCloseUncertain) return Fail(error, SSPreparationUncertaintyCode());
@@ -1128,6 +1148,25 @@ BOOL SSPreparationFinishFailure(NSURL *source, NSURL *target, NSDictionary *bind
     if (Save(error)) return YES;
     SSPreparationRecord[@"failure"] = before;
     return NO;
+}
+BOOL SSPreparationAbandon(NSURL *source, NSURL *target, NSDictionary *binding,
+    SSPreparationActivity (^activity)(void), BOOL (^verify)(NSError **), NSError **error) {
+    if (SSPreparationCloseUncertain) return Fail(error, SSPreparationUncertaintyCode());
+    if (SSPreparationReadOnly || SSPreparationFD < 0 || !activity || !verify) return Fail(error, EBADF);
+    NSDictionary *cleanup = SSCleanupIdleMaintenanceSnapshot(error);
+    if (!cleanup) return NO;
+    if (activity() != SSPreparationActivityAbsent) return Fail(error, EBUSY);
+    if (!SSBindingValid(binding) || ![binding isEqual:SSPreparationRecord[@"binding"]] ||
+        ![SSPreparationRecord[@"state"] isEqual:SSPreparationReady] ||
+        ![Capture(source.path, YES) isEqual:SSPreparationRecord[@"source"]] ||
+        ![Capture(target.path, YES) isEqual:SSPreparationRecord[@"target"]]) return Fail(error, ESTALE);
+    if (!verify(error) || activity() != SSPreparationActivityAbsent ||
+        ![cleanup isEqual:SSCleanupIdleMaintenanceSnapshot(error)]) return Fail(error, ESTALE);
+    // A durable cancellation is consumed by the same successor protocol as
+    // normal termination. Preserve the native request and never relaunch it.
+    if (!SSPreparationRecord[@"failure"] &&
+        !SSPreparationRecordFailure(source, target, binding, ECANCELED, error)) return NO;
+    return SSPreparationFinishFailure(source, target, binding, NO, nil, nil, error);
 }
 BOOL SSPreparationRetire(NSURL *sourceURL, NSURL *targetURL, NSError **error) {
     if (SSPreparationCloseUncertain) return Fail(error, SSPreparationUncertaintyCode());
