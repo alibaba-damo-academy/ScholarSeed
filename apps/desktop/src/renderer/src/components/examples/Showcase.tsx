@@ -52,8 +52,8 @@ export function Showcase({
   return (
     <div className="grid min-w-0 gap-[var(--vds-space-6)]" data-testid="component-detail">
       <Card className="!gap-0 !p-0 !shadow-none overflow-hidden">
-        <Tabs value={mode} onValueChange={setMode}>
-          <div className="group/component relative p-[var(--vds-space-6)]">
+        <Tabs value={mode} onValueChange={setMode} className="!gap-0">
+          <div className="group/component relative bg-[var(--vds-bg-page)] p-[var(--vds-space-6)]">
             <div className="pointer-events-none absolute bottom-[var(--vds-space-2)] right-[var(--vds-space-2)] z-[var(--vds-z-local-control)] opacity-0 group-hover/component:pointer-events-auto group-hover/component:opacity-[var(--vds-opacity-full)] group-focus-within/component:pointer-events-auto group-focus-within/component:opacity-[var(--vds-opacity-full)]">
               {reference}
             </div>
