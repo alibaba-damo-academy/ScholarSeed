@@ -61,6 +61,7 @@ import { writeClipboard } from '../../components/primitive/clipboard'
 import { Reader } from './Reader'
 import { HotDetail, HotGrid, HotSubjects } from './Hot'
 import { hotSearchPaper, useHotPapers, type HotPaper } from './hotpapers'
+import { addHotDislike, hotDislikeIds } from './dislikes'
 import { Interests } from './Interests'
 import { ScheduleCreationContext, WebNavigationContext } from '../../contracts/navigation'
 import { catalogue, useCatalogue } from './catalog'
@@ -164,6 +165,7 @@ export function Discovery(): React.JSX.Element {
   }
   const createSchedule = useContext(ScheduleCreationContext)
   const [hidden, setHidden] = useState<string[]>([])
+  const [disliked, setDisliked] = useState<string[]>(() => hotDislikeIds())
   const [dismissals, setDismissals] = useState<Record<string, 'leaving' | 'feedback' | 'closing'>>(
     {}
   )
@@ -193,6 +195,10 @@ export function Discovery(): React.JSX.Element {
       }, DISMISS_ANIMATION_MS)
     )
   }
+  const dismissHotPaper = (id: string): void => {
+    addHotDislike(id)
+    dismissPaper(id)
+  }
   const [votes, setVotes] = useState<Record<string, 'like' | undefined>>({})
   const navigateWeb = useContext(WebNavigationContext)
   const { reload, discovery } = useCatalogue()
@@ -204,7 +210,12 @@ export function Discovery(): React.JSX.Element {
   const hotFeed = useHotPapers(topic, mode === 'hot')
   const [hotPaper, setHotPaper] = useState<HotPaper | null>(null)
   const [hotSaved, setHotSaved] = useState<string[]>([])
-  const hotPapers = (hotFeed.data?.papers ?? []).filter((item) => !hidden.includes(item.id))
+  const hotPapers = (hotFeed.data?.papers ?? []).filter(
+    (item) => !hidden.includes(item.id) && !disliked.includes(item.id)
+  )
+  useEffect(() => {
+    setDisliked(hotDislikeIds())
+  }, [hotFeed.data])
   useEffect(() => {
     if (mode !== 'hot') setHotPaper(null)
   }, [mode])
@@ -691,7 +702,7 @@ export function Discovery(): React.JSX.Element {
                 onJoined={(item) => setHotSaved((current) => [...new Set([...current, item.id])])}
                 onRetry={hotFeed.reload}
                 dismissals={dismissals}
-                onDismiss={dismissPaper}
+                onDismiss={dismissHotPaper}
               />
             )}
             {mode !== 'hot' && !visible.length && (
