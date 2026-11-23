@@ -3996,9 +3996,9 @@ function BrowserApprovalCard({
   }
 
   const approvalIcon = (
-    <Icon
-      name="hand"
-      className="size-[var(--vds-icon-6)] [stroke-width:var(--vds-execution-approval-icon-stroke)] [&>path]:[vector-effect:non-scaling-stroke]"
+    <IconFont
+      type="icon-qingqiupizhun"
+      className="inline-flex size-[var(--vds-icon-6)] items-center justify-center !text-[length:var(--vds-icon-6)] leading-none text-[var(--vds-icon-outline-default)]"
     />
   )
   const confirmation = (

@@ -15,7 +15,7 @@ async function openApproval(page: Page, url: string): Promise<void> {
   await page.getByRole('button', { name: 'Open approval', exact: true }).waitFor()
 }
 
-test('browser approval activity icons retain 12px size and 1px stroke across outcomes and themes', async (context) => {
+test('browser approval uses the catalog approval icon at 12px with semantic color across outcomes and themes', async (context) => {
   const fixture = await renderFixture(ROOT)
   context.after(() => fixture.close())
   const page = await fixture.page(context)
@@ -29,6 +29,14 @@ test('browser approval activity icons retain 12px size and 1px stroke across out
         ).href
       )
       await page.getByRole('button', { name: 'Open approval', exact: true }).click()
+      const expectedColor = await page.evaluate(() => {
+        const probe = document.createElement('span')
+        probe.style.color = 'var(--vds-icon-outline-default)'
+        document.body.append(probe)
+        const color = getComputedStyle(probe).color
+        probe.remove()
+        return color
+      })
       if (outcome !== 'expired')
         await page
           .getByRole('alertdialog')
@@ -37,20 +45,23 @@ test('browser approval activity icons retain 12px size and 1px stroke across out
       const toggle = page
         .locator('[data-hil-kind=browser_approval]')
         .getByTestId('turn-activity-trigger')
-      const icon = toggle.locator('.vds-badge svg')
+      const icon = toggle.locator('.vds-badge .icon-qingqiupizhun')
       for (const expanded of [false, true]) {
         await expect(toggle).toHaveAttribute('aria-expanded', String(expanded))
         await expect(icon).toHaveCSS('width', '12px')
         await expect(icon).toHaveCSS('height', '12px')
-        await expect(icon).toHaveCSS('stroke-width', '1px')
-        for (const path of await icon.locator('path').all())
-          await expect(path).toHaveCSS('vector-effect', 'non-scaling-stroke')
+        await expect(icon).toHaveCSS('font-size', '12px')
+        await expect(icon).toHaveCSS('color', expectedColor)
+        await expect(icon).toHaveAttribute('data-icon-glyph', /.+/)
         await expect(toggle.locator('.vds-badge')).toHaveCSS('width', '24px')
         if (expanded) {
-          const cardIcon = page.locator('[data-hil-kind=browser_approval] svg.vds-icon').last()
+          const cardIcon = page
+            .locator('[data-hil-kind=browser_approval] .icon-qingqiupizhun')
+            .last()
           await expect(cardIcon).toHaveCSS('width', '12px')
           await expect(cardIcon).toHaveCSS('height', '12px')
-          await expect(cardIcon).toHaveCSS('stroke-width', '1px')
+          await expect(cardIcon).toHaveCSS('font-size', '12px')
+          await expect(cardIcon).toHaveCSS('color', expectedColor)
         }
         if (!expanded) await toggle.click()
       }
