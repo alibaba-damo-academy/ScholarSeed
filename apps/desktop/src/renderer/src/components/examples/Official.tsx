@@ -103,13 +103,6 @@ export function OfficialPreview({
 }
 
 const conversationPreviews = {
-  citations: {
-    titleKey: 'citationPreview.title',
-    tabs: [
-      { value: 'sources', labelKey: 'citationPreview.sources', name: 'CitationSources' },
-      { value: 'markers', labelKey: 'citationPreview.markers', name: 'CitationLink' },
-    ],
-  },
   body: {
     titleKey: 'bodyPreview.title',
     tabs: [
@@ -125,11 +118,7 @@ export function OfficialCore({ name }: { name: string }): JSX.Element {
   return <CorePreview name={name} />
 }
 export function conversationCoreName(id: string): string | undefined {
-  return id === 'conversation-citations'
-    ? 'CitationSources'
-    : id === 'conversation-body'
-      ? 'Markdown'
-      : undefined
+  return id === 'conversation-body' ? 'Markdown' : undefined
 }
 
 export function conversationPreviewKind(id: string): keyof typeof conversationPreviews | undefined {

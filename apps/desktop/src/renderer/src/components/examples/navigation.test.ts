@@ -17,7 +17,8 @@ test('conversation directory merges permission and literature confirmation into 
       'conversation-context',
       'conversation-artifact-files',
       'conversation-artifact-images',
-      'conversation-citations',
+      'conversation-citation-sources',
+      'conversation-citation-markers',
       'conversation-body',
       'conversation-confirmation',
       'conversation-clarify',
@@ -31,7 +32,25 @@ test('conversation directory merges permission and literature confirmation into 
   )
   assert.deepEqual(
     conversationEntries.slice(1).map((entry) => entry.number),
-    ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16']
+    [
+      '01',
+      '02',
+      '03',
+      '04',
+      '05',
+      '06',
+      '07',
+      '08',
+      '09',
+      '10',
+      '11',
+      '12',
+      '13',
+      '14',
+      '15',
+      '16',
+      '17',
+    ]
   )
 })
 
@@ -41,14 +60,14 @@ test('A2UI follows workbench with the existing Canvas and OpenUI directory', () 
     {
       id: 'conversation-canvas',
       labelKey: 'a2uiPreview.canvas',
-      number: '15',
+      number: '16',
       status: 'available',
       preview: 'Canvas',
     },
     {
       id: 'conversation-openui',
       labelKey: 'a2uiPreview.components',
-      number: '16',
+      number: '17',
       status: 'available',
       directory: 'openui',
     },
@@ -72,7 +91,7 @@ test('charts is a separate category reusing the official Plot preview', () => {
     {
       id: 'conversation-chart',
       labelKey: 'chartPreview.general',
-      number: '12',
+      number: '13',
       status: 'available',
       preview: 'Plot',
     },
@@ -85,11 +104,12 @@ test('dialogue components keep artifacts, citations, body, confirmation and clar
     [
       { id: 'conversation-artifact-files', number: '05' },
       { id: 'conversation-artifact-images', number: '06' },
-      { id: 'conversation-citations', number: '07' },
-      { id: 'conversation-body', number: '08' },
-      { id: 'conversation-confirmation', number: '09' },
-      { id: 'conversation-clarify', number: '10' },
-      { id: 'conversation-processing', number: '11' },
+      { id: 'conversation-citation-sources', number: '07' },
+      { id: 'conversation-citation-markers', number: '08' },
+      { id: 'conversation-body', number: '09' },
+      { id: 'conversation-confirmation', number: '10' },
+      { id: 'conversation-clarify', number: '11' },
+      { id: 'conversation-processing', number: '12' },
     ]
   )
 })
