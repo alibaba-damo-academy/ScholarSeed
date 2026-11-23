@@ -12,8 +12,51 @@ const BOOTSTRAP_FAILURE = 'injected-browser-startup-failure'
 
 async function openApproval(page: Page, url: string): Promise<void> {
   await page.goto(url)
-  await page.evaluate('window.approvalReady')
+  await page.getByRole('button', { name: 'Open approval', exact: true }).waitFor()
 }
+
+test('browser approval activity icons retain 12px size and 1px stroke across outcomes and themes', async (context) => {
+  const fixture = await renderFixture(ROOT)
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    for (const outcome of ['allowed', 'denied', 'expired']) {
+      await page.goto(
+        new URL(
+          `/components/browser-approval.render.fixture.html?history${outcome === 'expired' ? '&expired' : ''}`,
+          fixture.url
+        ).href
+      )
+      await page.getByRole('button', { name: 'Open approval', exact: true }).click()
+      if (outcome !== 'expired')
+        await page
+          .getByRole('alertdialog')
+          .getByTestId(outcome === 'allowed' ? 'hil-browser-allow-once' : 'hil-browser-deny')
+          .click()
+      const toggle = page
+        .locator('[data-hil-kind=browser_approval]')
+        .getByTestId('turn-activity-trigger')
+      const icon = toggle.locator('.vds-badge svg')
+      for (const expanded of [false, true]) {
+        await expect(toggle).toHaveAttribute('aria-expanded', String(expanded))
+        await expect(icon).toHaveCSS('width', '12px')
+        await expect(icon).toHaveCSS('height', '12px')
+        await expect(icon).toHaveCSS('stroke-width', '1px')
+        for (const path of await icon.locator('path').all())
+          await expect(path).toHaveCSS('vector-effect', 'non-scaling-stroke')
+        await expect(toggle.locator('.vds-badge')).toHaveCSS('width', '24px')
+        if (expanded) {
+          const cardIcon = page.locator('[data-hil-kind=browser_approval] svg.vds-icon').last()
+          await expect(cardIcon).toHaveCSS('width', '12px')
+          await expect(cardIcon).toHaveCSS('height', '12px')
+          await expect(cardIcon).toHaveCSS('stroke-width', '1px')
+        }
+        if (!expanded) await toggle.click()
+      }
+    }
+  }
+})
 
 test('browser approval bootstrap failure exits without retaining its Vite listener', () => {
   const hook =
