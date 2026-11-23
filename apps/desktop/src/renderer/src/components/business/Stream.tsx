@@ -4005,7 +4005,6 @@ function BrowserApprovalCard({
     <ConfirmationCard
       compact
       title={t('approval.title')}
-      icon={approvalIcon}
       description={t(
         approval?.action === 'navigate' ? 'approval.description' : 'approval.operationDescription'
       )}

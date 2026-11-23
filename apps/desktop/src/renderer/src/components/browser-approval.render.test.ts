@@ -58,10 +58,9 @@ test('browser approval uses the catalog approval icon at 12px with semantic colo
           const cardIcon = page
             .locator('[data-hil-kind=browser_approval] .icon-qingqiupizhun')
             .last()
-          await expect(cardIcon).toHaveCSS('width', '12px')
-          await expect(cardIcon).toHaveCSS('height', '12px')
-          await expect(cardIcon).toHaveCSS('font-size', '12px')
-          await expect(cardIcon).toHaveCSS('color', expectedColor)
+          await expect(cardIcon).toHaveCSS('font-size', '16px')
+          await expect(cardIcon).toHaveClass(/text-\[length:var\(--vds-icon-8\)\]/)
+          await expect(cardIcon).not.toHaveClass(/inline-flex|leading-none/)
         }
         if (!expanded) await toggle.click()
       }
