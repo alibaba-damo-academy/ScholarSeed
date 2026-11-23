@@ -291,7 +291,11 @@ python -m service.cli.plugins describe
 
 ### 从源码构建
 
-需要 Git、**Node.js 24.16.0**、**pnpm 12.14.0**、**uv ≥ 0.12.11**，以及对应平台的原生构建工具。在 macOS 上：
+需要 Git、**Node.js 24.16.0**、**pnpm 12.14.0**、**uv ≥ 0.12.11**，以及对应平台的原生构建工具。
+
+桌面端开发和打包会自动准备并校验 **Go 1.27.1**。`scholarseed-cli` 模块声明的最低版本是 **Go 1.22**。在 macOS 或 Windows 上单独编译 CLI 时，使用仓库的 [CLI 构建命令](apps/cli/README.md)可复用桌面端所用的固定版本。见 [SDK 清单](apps/desktop/updater/toolchain.json)和 [CLI 模块声明](apps/cli/go.mod)。
+
+在 macOS 上，请安装 Xcode 命令行工具。
 
 ```bash
 xcode-select --install
