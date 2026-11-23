@@ -204,7 +204,7 @@ export function Discovery(): React.JSX.Element {
   const hotFeed = useHotPapers(topic, mode === 'hot')
   const [hotPaper, setHotPaper] = useState<HotPaper | null>(null)
   const [hotSaved, setHotSaved] = useState<string[]>([])
-  const hotPapers = hotFeed.data?.papers ?? []
+  const hotPapers = (hotFeed.data?.papers ?? []).filter((item) => !hidden.includes(item.id))
   useEffect(() => {
     if (mode !== 'hot') setHotPaper(null)
   }, [mode])
@@ -690,6 +690,8 @@ export function Discovery(): React.JSX.Element {
                 onOpen={setHotPaper}
                 onJoined={(item) => setHotSaved((current) => [...new Set([...current, item.id])])}
                 onRetry={hotFeed.reload}
+                dismissals={dismissals}
+                onDismiss={dismissPaper}
               />
             )}
             {mode !== 'hot' && !visible.length && (
