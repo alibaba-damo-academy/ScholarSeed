@@ -212,7 +212,7 @@ Once an existing family is identified, read its implementation and types directl
 **current**: Composed `SelectContent` is left-aligned by default; `align="end"` aligns it with the trigger's right edge. The overlay's width and horizontal position are constrained to the viewport. The Markdown view-mode selector uses right alignment without changing the mode value or keyboard selection behavior.
 
 Cancel actions default to `outline`: `DialogClose` and `AlertDialogCancel` retain a neutral surface instead of using the brand-light `secondary`. When Input has `required` and a label, it also displays the required-field asterisk.
-The selected Select item and its hover/focus states use `--vds-brand-light-bg-default`, distinct from the hover background of an unselected item.
+Selected Select items have no persistent background. Selected and unselected items share the `--vds-bg-gray-default-transparent` background on hover and keyboard focus; the selection indicator remains visible independently of those interaction states.
 
 **current**: Button, Input (including PasswordInput), and Select support `size="standard"`, with a height of 36px and a label line height of 20px. The design basis is the current HTTP properties of file 203335358980331, nodes 25:36281/25:36288/25:36297. Button sizes `md/sm/xs` correspond to design sizes M/S/XS: heights 32/28/24px, body text 14/14/12px, and icons 16/14/12px. Select's existing md size was already 36px; md on the other form controls remains 32px. The composed Select Trigger inherits its size from the root.
 
