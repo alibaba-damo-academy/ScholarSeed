@@ -61,10 +61,54 @@ function evaluateExpression(
   visit(parsedSearch)
   assert.equal(expressions.length, 1, 'expected one production expression')
   const js = ts.transpileModule(`const value = ${expressions[0].getText(parsedSearch)};`, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+    fileName: 'expression.tsx',
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.React,
+    },
   }).outputText
   return new Function(...Object.keys(bindings), js + '\nreturn value;')(...Object.values(bindings))
 }
+
+test('pending searches render feedback before recent files or empty results', () => {
+  const render = (loading: boolean, hits: unknown[] | null) =>
+    evaluateExpression(
+      (node) =>
+        ts.isConditionalExpression(node) &&
+        ts.isJsxExpression(node.parent) &&
+        node.getText(parsedSearch).includes('data-testid="search-recent"')
+          ? node
+          : undefined,
+      {
+        loading,
+        hits,
+        grouped: [],
+        recentRows: [],
+        SEARCH_HINT_CLASS: 'hint',
+        SEARCH_GROUP_CLASS: 'group',
+        SEARCH_GROUP_HEADING_CLASS: 'heading',
+        t: (key: string) => key,
+        Clock3: 'clock',
+        EmptyState: 'empty',
+        React: {
+          createElement: (type: unknown, props: unknown, ...children: unknown[]) => ({
+            type,
+            props,
+            children,
+          }),
+        },
+      }
+    ) as { props: Record<string, unknown>; children: unknown[] }
+
+  for (const hits of [null, [], [{ id: 'previous-query' }]]) {
+    const pending = render(true, hits)
+    assert.deepEqual(pending.children, ['search.project.loading'])
+    assert.notEqual(pending.props['data-testid'], 'search-recent')
+  }
+  assert.equal(render(false, null).props['data-testid'], 'search-recent')
+  assert.equal(render(false, []).props['data-testid'], 'search-empty')
+})
 
 test('typing is debounced and every superseded request is cancelled', () => {
   assert.match(searchSource, /const SEARCH_DEBOUNCE_MS = 240/)

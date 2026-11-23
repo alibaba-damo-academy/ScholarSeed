@@ -907,6 +907,12 @@ export function Stream({
     focusBoundsRef.current = null
   }, [followScroll, thread.sessionId])
 
+  useLayoutEffect(() => {
+    if (!findOpen) return
+    followScroll.pause()
+    resumeFollowOnScroll.current = false
+  }, [findOpen, followScroll, thread.sessionId])
+
   const continueTurn = async (failure: Extract<ConvItem, { kind: 'error' }>): Promise<void> => {
     const sessionId = thread.sessionId
     if (
