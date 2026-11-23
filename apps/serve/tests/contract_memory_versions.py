@@ -81,7 +81,7 @@ class DocumentLifecycleTest(unittest.IsolatedAsyncioTestCase):
         sessions = SimpleNamespace(status=lambda *_: {"sessions": [{"running": False}]})
         jobs = SessionMemoryJobs(self.service, self.fixture.bindings, Activities())
         reflection = MemoryReflection(
-            SimpleNamespace(generate=lambda *args, **kwargs: submissions.append(args)),
+            SimpleNamespace(prepare=lambda *args, **kwargs: submissions.append(args) or []),
             jobs,
             memory,
             sessions,
@@ -258,7 +258,7 @@ class DocumentLifecycleTest(unittest.IsolatedAsyncioTestCase):
         )
         submissions = []
         sync = SimpleNamespace(
-            generate=lambda sid, owner, **kwargs: submissions.append((sid, kwargs))
+            prepare=lambda sid, owner, **kwargs: submissions.append((sid, kwargs)) or []
         )
         jobs = SessionMemoryJobs(self.service, self.fixture.bindings, Activities())
         reflection = MemoryReflection(sync, jobs, memory, sessions)
@@ -269,7 +269,7 @@ class DocumentLifecycleTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(memory.revision("idle"))
         self.assertEqual(memory.revision("busy"), pinned)
         self.assertTrue(memory.versions.pending("busy"))
-        self.assertIn(("idle", {"automatic": False}), submissions)
+        self.assertIn(("idle", {"idle_before": None}), submissions)
         self.assertTrue(
             any(
                 row["purpose"] == "maintenance"

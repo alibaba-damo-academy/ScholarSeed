@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from typing import Any, Callable, Mapping
 
 from service.memory.domain.model import COUNTING, character_count, fingerprint
@@ -80,6 +81,7 @@ class SessionMemory:
         self.access_allowed = access_allowed or (lambda _session: True)
         self.versions = self.service.documents.versions
         self._owners: dict[str, str] = {}
+        self._sync_request_lock = threading.Lock()
         self._sync_requests: set[tuple[str, str]] = set()
 
     def scope(self, session_id: str, owner: str) -> tuple[str | None, str]:
@@ -247,11 +249,14 @@ class SessionMemory:
         return bool(self._scopes(session_id))
 
     def consume_sync_request(self, session_id: str, completed: set[str]) -> bool:
-        matches = {
-            (sid, tid) for sid, tid in self._sync_requests if sid == session_id and tid in completed
-        }
-        self._sync_requests.difference_update(matches)
-        return bool(matches)
+        with self._sync_request_lock:
+            matches = {
+                (sid, tid)
+                for sid, tid in self._sync_requests
+                if sid == session_id and tid in completed
+            }
+            self._sync_requests.difference_update(matches)
+            return bool(matches)
 
     @staticmethod
     def _overview(snapshot: Mapping[str, Any]) -> str:
@@ -335,7 +340,8 @@ class SessionMemory:
         if not scopes:
             return {"ok": True, "status": "empty", "records": [], "reason": "no_memory_binding"}
         if operation == "remember":
-            self._sync_requests.add((session_id, turn_id))
+            with self._sync_request_lock:
+                self._sync_requests.add((session_id, turn_id))
             return {"ok": True, "status": "scheduled_after_turn"}
         if any(row["counting"] != COUNTING for row in scopes.values()):
             raise ValueError("memory_budget_counting_changed_rebind_required")
