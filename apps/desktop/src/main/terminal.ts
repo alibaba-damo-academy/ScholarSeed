@@ -10,7 +10,7 @@ import {
   readSync,
   realpathSync,
 } from 'node:fs'
-import { dirname, isAbsolute, join, normalize, relative } from 'node:path'
+import { dirname, isAbsolute, join, normalize, relative, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { classifyMacosTrust, parseCodesignIdentity } from './codesign.ts'
@@ -333,7 +333,7 @@ export function orphanSource(
     reject('invalid_records')
   return absolute(
     options.recovery === 'retire'
-      ? fileURLToPath(state.updateBundleURL)
+      ? resolve(absolute(fileURLToPath(state.updateBundleURL)))
       : realpathSync.native(fileURLToPath(state.updateBundleURL))
   )
 }

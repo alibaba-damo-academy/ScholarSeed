@@ -77,7 +77,7 @@ export function SettingsGroup({
       {...props}
       padding="none"
       className={cx(
-        'overflow-hidden rounded-[var(--vds-radius-4)] bg-[var(--vds-bg-white-default)] shadow-none [&>*+*]:border-t [&>*+*]:border-[var(--vds-divider-default)]',
+        'overflow-hidden rounded-[var(--vds-radius-4)] bg-[var(--vds-bg-white-default)] shadow-none [&>*+*]:border-t [&>*+*]:border-[var(--vds-divider-menu)]',
         className
       )}
     >

@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import {
   applyTerminalRecovery,
   pendingOrphanRecovery,
@@ -219,11 +219,22 @@ export async function repairInstalledUpdate(
     for (const path of [
       scope.application,
       scope.repairApplication,
-      scope.coordinator,
       scope.applicationSupport,
       scope.cache,
     ])
       if (realpathSync.native(path) !== path) throw new Error('ERR_UPDATE_REPAIR_SCOPE')
+    try {
+      if (realpathSync.native(scope.coordinator) !== scope.coordinator)
+        throw new Error('ERR_UPDATE_REPAIR_SCOPE')
+    } catch (error) {
+      const parent = dirname(scope.coordinator)
+      if (
+        !scope.selection ||
+        (error as NodeJS.ErrnoException).code !== 'ENOENT' ||
+        realpathSync.native(parent) !== parent
+      )
+        throw error
+    }
   } catch (error) {
     throw new Error('ERR_UPDATE_REPAIR_SCOPE', { cause: error })
   }

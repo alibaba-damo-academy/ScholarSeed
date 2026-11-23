@@ -52,6 +52,7 @@ if (new URLSearchParams(location.search).has('dark'))
 export function Fixture(): React.JSX.Element {
   const { set, patchThread } = useApp()
   const [streamRevision, setStreamRevision] = useState(0)
+  const [findOpen, setFindOpen] = useState(false)
   const [scrollControlTarget, setScrollControlTarget] = useState<HTMLDivElement | null>(null)
   const [scrollbarTarget, setScrollbarTarget] = useState<HTMLDivElement | null>(null)
   const externalScrollbar = new URLSearchParams(location.search).has('externalScrollbar')
@@ -564,6 +565,9 @@ export function Fixture(): React.JSX.Element {
       >
         <Stream
           key={streamRevision}
+          findOpen={findOpen}
+          findRequest={1}
+          onFindClose={() => setFindOpen(false)}
           scrollControlTarget={scrollControlTarget}
           scrollbarTarget={externalScrollbar ? scrollbarTarget : null}
           emptyContent={
@@ -581,6 +585,7 @@ export function Fixture(): React.JSX.Element {
       style={compact ? { height: COMPACT_HEIGHT } : undefined}
     >
       <div className={compact ? 'hidden' : 'flex-none'}>
+        <Button onClick={() => setFindOpen(true)}>Find conversation</Button>
         {new URLSearchParams(location.search).has('turnSources') && (
           <Button
             onClick={() => {

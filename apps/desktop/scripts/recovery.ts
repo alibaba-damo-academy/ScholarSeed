@@ -14,6 +14,7 @@ import {
 } from '../src/main/terminal.ts'
 import {
   applyTerminalRecovery,
+  ensureRepairLaunchDirectory,
   TerminalRestorationError,
   type TerminalRestorationOptions,
   type TerminalRestorationRuntime,
@@ -213,6 +214,7 @@ const maintenance: TerminalRestorationRuntime = {
     return { native, open: terminal.open }
   },
   begin: (native, coordinator, roots) => beginDomains(native, coordinator, roots, true),
+  ensureLaunchDirectory: ensureRepairLaunchDirectory,
   verifyApplication,
 }
 
