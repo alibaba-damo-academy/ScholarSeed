@@ -80,12 +80,7 @@ import { literatureTasks } from './tasks'
 import { fulltextFailureMessageKey } from './error'
 import { pushLibItem } from './join'
 import { resolveReadingRecord } from './continuation'
-import {
-  CURATED_PAPERS,
-  TOPIC_LABELS,
-  DISCOVERY_EDITION,
-  type CuratedPaper,
-} from './recommendations'
+import { CURATED_PAPERS, TOPIC_LABELS, type CuratedPaper } from './recommendations'
 
 const ICON = 'size-[var(--vds-icon-8)] shrink-0'
 const SECONDARY = 'text-[var(--vds-text-secondary)]'
@@ -539,7 +534,7 @@ export function Discovery(): React.JSX.Element {
                   {t('discovery.title')}
                 </h1>
                 <p className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
-                  {t('discovery.prototype.subtitle', { date: DISCOVERY_EDITION })}
+                  {t('discovery.prototype.subtitle')}
                 </p>
               </div>
               {scheduleEntry()}
