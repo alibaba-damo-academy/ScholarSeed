@@ -109,57 +109,21 @@ test(
       await images.getByRole('button', { name: '多张图片', exact: true }).click()
       await expect(images.getByTestId('artifact-image-group').locator('img')).toHaveCount(3)
       const dialogue = page.getByRole('group', { name: '对话组件', exact: true })
-      await dialogue.getByRole('button', { name: '引用', exact: true }).click()
-      const citations = page.locator('#conversation-citations')
-      await expect(citations.getByRole('tab')).toHaveCount(2)
-      await expect(citations.getByRole('tab', { name: '引用来源', exact: true })).toHaveAttribute(
-        'aria-selected',
-        'true'
-      )
-      await expect(
-        citations.getByRole('tabpanel').locator('[data-sample="CitationSources"]')
-      ).toBeVisible()
-      await citations
-        .getByRole('button', { name: '研究对照：网页、PDF 与本地文件', exact: true })
-        .click()
-      await citations.getByRole('button', { name: '7 个来源', exact: true }).hover()
-      const sourcePanel = page.locator('[data-citation-source-panel][data-state="open"]')
-      await expect(sourcePanel).toHaveCSS('display', 'flex')
-      const sourceViewport = sourcePanel.getByRole('list', { name: '7 个来源', exact: true })
-      await expect
-        .poll(() =>
-          sourceViewport.evaluate((element) => element.scrollHeight > element.clientHeight)
-        )
-        .toBe(true)
-      await sourceViewport.hover()
-      await page.mouse.wheel(0, 600)
-      await expect
-        .poll(() => sourceViewport.evaluate((element) => element.scrollTop))
-        .toBeGreaterThan(0)
-      await expect(sourcePanel.getByText('阅读笔记.md', { exact: true })).toBeInViewport()
-      const scrollbar = sourcePanel.getByRole('scrollbar')
-      await expect(scrollbar).toHaveCSS('width', '6px')
-      const [panelBounds, scrollbarBounds] = await Promise.all([
-        sourcePanel.boundingBox(),
-        scrollbar.boundingBox(),
-      ])
-      assert.ok(panelBounds && scrollbarBounds)
-      assert.ok(
-        Math.abs(panelBounds.x + panelBounds.width - scrollbarBounds.x - scrollbarBounds.width) < 1
-      )
-      if (process.env.CITATION_SCROLL_SCREENSHOT) {
-        await sourcePanel.screenshot({ path: process.env.CITATION_SCROLL_SCREENSHOT })
-      }
-      await expect
-        .poll(() =>
-          sourcePanel.evaluate((element) => parseFloat(getComputedStyle(element).paddingBottom))
-        )
-        .toBeGreaterThan(4)
+      await dialogue.getByRole('button', { name: '引用来源', exact: true }).click()
+      const citations = page.locator('#conversation-citation-sources')
+      await expect(citations.getByRole('tab')).toHaveCount(0)
+      await citations.getByRole('button', { name: '3 个来源', exact: true }).click()
+      const sourcePanel = page.locator('[data-citation-source-panel]')
+      await expect(sourcePanel).toBeVisible()
+      await expect(sourcePanel.locator('[data-citation-source-entry]')).toHaveCount(3)
       await page.keyboard.press('Escape')
-      await citations.getByRole('tab', { name: '引用标记', exact: true }).click()
+      await dialogue.getByRole('button', { name: '引用标记', exact: true }).click()
+      const markers = page.locator('#conversation-citation-markers')
       await expect(
-        citations.getByRole('tabpanel').locator('[data-sample="CitationLink"]')
-      ).toBeVisible()
+        markers.getByRole('group', { name: '引用场景', exact: true }).getByRole('button')
+      ).toHaveCount(6)
+      await markers.getByRole('button', { name: '文件标记', exact: true }).click()
+      await expect(markers.getByTestId('citation-scene')).toContainText('研究笔记.md')
       await dialogue.getByRole('button', { name: '文件产物', exact: true }).click()
       await expect(files.getByRole('button', { name: '单个文件', exact: true })).toHaveAttribute(
         'aria-pressed',

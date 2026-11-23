@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
 import { basename, dirname, isAbsolute, join, normalize } from 'node:path'
-import { readdirSync } from 'node:fs'
+import { lstatSync, readdirSync } from 'node:fs'
 import { constants } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
+import { ensureDirectories } from '../../native/domains.cjs'
 import type { DomainNative, Domains } from '../../native/domains.cjs'
 import type { QualifiedRecordConsumer } from './journal.ts'
 import {
@@ -66,18 +67,28 @@ export interface MaintenanceTools {
   open(configuration: string): Qualification
 }
 
-async function qualify(tools: MaintenanceTools, configuration: string, orphan: boolean) {
+async function qualify(
+  tools: MaintenanceTools,
+  configuration: string,
+  parkingMayWrite?: () => void
+) {
   for (let attempt = 1; ; attempt++) {
     try {
-      return tools.open(configuration)
+      const qualification = tools.open(configuration)
+      parkingMayWrite?.()
+      return qualification
     } catch (error) {
       const native = error as { code?: string; systemCode?: number }
+      // The bridge reports OPEN before parking. Once any attempt reaches
+      // parking or a later stage, a subsequent open failure cannot undo it.
+      const beforeParking = ['ERR_TERMINAL_ARGUMENT', 'ERR_TERMINAL_BUSY', 'ERR_TERMINAL_OPEN']
+      if (!beforeParking.includes(native.code ?? '')) parkingMayWrite?.()
       const busy =
         native.code === 'ERR_TERMINAL_OPEN' && native.systemCode === constants.errno.EWOULDBLOCK
       const parking =
         native.code === 'ERR_TERMINAL_PARK' &&
         [constants.errno.EBUSY, constants.errno.ESTALE].includes(native.systemCode ?? -1)
-      if (!orphan || attempt >= QUALIFICATION_ATTEMPTS || (!busy && !parking)) throw error
+      if (!parkingMayWrite || attempt >= QUALIFICATION_ATTEMPTS || (!busy && !parking)) throw error
       await delay(QUALIFICATION_RETRY_MS)
     }
   }
@@ -88,7 +99,17 @@ export interface TerminalRestorationRuntime {
   uid: number
   load(directory: string): MaintenanceTools
   begin(native: DomainNative, coordinator: string, roots: string[]): Domains
+  ensureLaunchDirectory(native: DomainNative, coordinator: string, directory: string): void
   verifyApplication(application: string, bundle: string, team: string): Promise<void>
+}
+
+export function ensureRepairLaunchDirectory(
+  native: DomainNative,
+  coordinator: string,
+  directory: string
+): void {
+  native.release(native.pin(coordinator, true))
+  ensureDirectories(native, coordinator, [directory])
 }
 
 export interface TerminalRestorationOptions extends TerminalRecoveryOptions {
@@ -105,16 +126,35 @@ type RestorationCode =
   | 'recovery_incomplete'
   | 'release_uncertain'
 
+type RepairPhase =
+  'directories' | 'qualification' | 'intent' | 'native-retirement' | 'desktop-retirement'
+
 export class TerminalRestorationError extends Error {
   constructor(
     readonly code: RestorationCode,
     readonly mutationPerformed = false,
     readonly committed = false,
     readonly nativeCode?: string,
-    readonly systemCode?: number
+    readonly systemCode?: number,
+    readonly phase?: RepairPhase
   ) {
     super(code)
     this.name = 'TerminalRestorationError'
+  }
+}
+
+export function repairFailureEvidence(error: unknown) {
+  const failure = error as Partial<TerminalRestorationError> | null
+  const code = (value: unknown) =>
+    typeof value === 'string' && /^[A-Za-z0-9_-]+$/.test(value) ? value : undefined
+  return {
+    code: code(failure?.code),
+    nativeCode: code(failure?.nativeCode),
+    systemCode: Number.isSafeInteger(failure?.systemCode) ? failure?.systemCode : undefined,
+    phase: code(failure?.phase),
+    mutationPerformed:
+      typeof failure?.mutationPerformed === 'boolean' ? failure.mutationPerformed : undefined,
+    committed: typeof failure?.committed === 'boolean' ? failure.committed : undefined,
   }
 }
 
@@ -452,7 +492,13 @@ export async function applyTerminalRecovery(
       typeof policy.build_number !== 'string' ||
       !BUILD_NUMBER_PATTERN.test(policy.build_number) ||
       !BUILD_NUMBER_PATTERN.test(handoff.buildNumber) ||
-      (options.recovery !== 'retire' && handoff.buildNumber <= policy.build_number)
+      (options.recovery !== 'retire' &&
+        handoff.buildNumber <= policy.build_number &&
+        !(
+          handoff.buildNumber < policy.build_number &&
+          handoff.state === 'failed' &&
+          !handoff.nativeRequest
+        ))
     )
       throw new TerminalRestorationError('invalid_scope')
     context = {
@@ -498,6 +544,7 @@ export async function applyTerminalRecovery(
   let committed = false
   let failure: unknown
   let releaseUncertain = false
+  let phase: RepairPhase = 'directories'
   let result:
     | {
         schema: number
@@ -521,6 +568,23 @@ export async function applyTerminalRecovery(
       }
     | undefined
   try {
+    const launchDirectory = dirname(contextPath)
+    let needsLaunchDirectory = false
+    if (!contextRecord && options.selection) {
+      try {
+        lstatSync(options.coordinator)
+        lstatSync(launchDirectory)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+        needsLaunchDirectory = true
+      }
+    }
+    if (needsLaunchDirectory) {
+      await runtime.verifyApplication(options.application, context.bundleId, options.expectedTeam)
+      // A created prefix may survive an interrupted directory preparation.
+      writesStarted = true
+      runtime.ensureLaunchDirectory(tools.native, options.coordinator, launchDirectory)
+    }
     domains = runtime.begin(tools.native, options.coordinator, [
       ...new Set([
         context.home,
@@ -536,6 +600,7 @@ export async function applyTerminalRecovery(
     const handoffPin = tools.native.pin(dirname(options.handoff), false)
     pins.push(handoffPin)
     recordLock = acquireUpdateLaunchRecordLock(tools.native, contextPin)
+    phase = 'qualification'
     await runtime.verifyApplication(options.application, context.bundleId, options.expectedTeam)
     if (options.recovery === 'retire')
       await verifyRetirementCapability(options.application, runtime.uid)
@@ -560,7 +625,6 @@ export async function applyTerminalRecovery(
         handoff.nativeRequest.target.path !== options.application)
     )
       throw new TerminalRestorationError('invalid_scope')
-    if (options.recovery) writesStarted = true // Native parking may persist archives before returning.
     qualification = await qualify(
       tools,
       JSON.stringify({
@@ -580,7 +644,11 @@ export async function applyTerminalRecovery(
           ? { mode: options.recovery, park: true, ...(intent ? { expected: intent.proof } : {}) }
           : {}),
       }),
-      options.recovery !== undefined
+      options.recovery === undefined
+        ? undefined
+        : () => {
+            writesStarted = true
+          }
     )
     let recoveryPin: unknown
     const currentProof = proof(qualification)
@@ -656,6 +724,7 @@ export async function applyTerminalRecovery(
       }
     }
     await verifySignature()
+    phase = 'intent'
     const intentBytes = originalIntent?.bytes ?? Buffer.from(canonical(intent) + '\n')
     const intentSha256 = digest(intentBytes)
     if (intentBytes.length > INTENT_BYTES) throw new TerminalRestorationError('invalid_intent')
@@ -746,11 +815,13 @@ export async function applyTerminalRecovery(
     writesStarted = true
     verifyNative()
     if (options.recovery !== undefined) {
+      phase = 'native-retirement'
       if (typeof qualification.repair !== 'function')
         throw new TerminalRestorationError('qualification_refused')
       qualification.repair()
       verifyNative()
     }
+    phase = 'desktop-retirement'
     marker('context', true)
     if (
       contextRecord &&
@@ -768,11 +839,13 @@ export async function applyTerminalRecovery(
     validateRecords()
     await verifySignature()
     if (options.recovery === 'orphan') {
+      phase = 'native-retirement'
       if (typeof qualification.repair !== 'function')
         throw new TerminalRestorationError('qualification_refused')
       qualification.repair()
       verifyNative()
     }
+    phase = 'desktop-retirement'
     marker('handoff', true)
     if (
       tools.native.readAt(handoffPin, basename(options.handoff), TERMINAL_RECORD_LIMITS.handoff) !==
@@ -834,7 +907,14 @@ export async function applyTerminalRecovery(
   }
   if (releaseUncertain) {
     retained.push({ tools, qualification, domains, pins, recordLock })
-    throw new TerminalRestorationError('release_uncertain', writesStarted, committed)
+    throw new TerminalRestorationError(
+      'release_uncertain',
+      writesStarted,
+      committed,
+      undefined,
+      undefined,
+      phase
+    )
   }
   if (failure)
     throw new TerminalRestorationError(
@@ -850,7 +930,8 @@ export async function applyTerminalRecovery(
         : undefined,
       Number.isSafeInteger((failure as { systemCode?: unknown }).systemCode)
         ? Number((failure as { systemCode?: unknown }).systemCode)
-        : undefined
+        : undefined,
+      phase
     )
   return result!
 }

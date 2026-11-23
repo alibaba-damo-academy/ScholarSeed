@@ -1257,6 +1257,7 @@ declare module 'i18next' {
             "builtin": "内置",
             "empty": "后端未返回模型。",
             "unavailable": "{{model}}（不可用）",
+            "restoredUnavailable": "此会话原用的模型当前不可用。请在输入框底部的模型菜单中选择一个可用模型。",
             "switchingTo": "正在切换至 {{model}}",
             "deferred": "模型与思考深度将在下一轮生效。",
             "defaultEffort": "模型默认",
@@ -3767,7 +3768,9 @@ declare module 'i18next' {
             "conversation-images": "在发送前管理图片附件，在发送后查看图片与来源。",
             "conversation-files": "在发送前管理文件附件，在发送后查看文件与文件夹。",
             "conversation-artifact-files": "展示生成的文件与文件夹，提供打开与导入入口。",
-            "conversation-artifact-images": "展示生成的图片，支持分组浏览与大图预览。"
+            "conversation-artifact-images": "展示生成的图片，支持分组浏览与大图预览。",
+            "conversation-citation-sources": "汇总回答引用的网页、文献与文件，展开查看来源详情。",
+            "conversation-citation-markers": "在正文中关联证据来源，悬停查看引用内容。"
         },
         "confirmation": {
             "details": "权限详情",
@@ -3858,7 +3861,35 @@ declare module 'i18next' {
         "citationPreview": {
             "title": "引用",
             "sources": "引用来源",
-            "markers": "引用标记"
+            "markers": "引用标记",
+            "web": "网页标记",
+            "paper": "文献标记",
+            "file": "文件标记",
+            "group": "分组标记",
+            "scenes": "引用场景",
+            "sample": {
+                "file": "研究笔记.md",
+                "secondFile": "实验记录.md",
+                "paper": "研究综述.pdf",
+                "author": "示例作者",
+                "publication": "示例期刊",
+                "web": "研究资料网页",
+                "quote": "本段为引用展示示例，用于查看原文摘录与来源信息。",
+                "pageQuote": "第 {{page}} 页摘录：本段为引用样式示例。",
+                "longFile": "用于验证长文件名截断与扩展名保留的研究阅读笔记及实验对比汇总.md"
+            },
+            "usage": {
+                "sources": "汇总网页、文献与文件等独立来源，点击展开各自的信息与摘录；不同来源名称复用同一样式。",
+                "web": "展示网站标识与名称，悬停查看网页信息；不同网站复用同一样式。",
+                "paper": "展示作者与年份，悬停查看文献信息与摘录；不同论文和页码复用同一样式。",
+                "file": "展示文件图标与名称，悬停查看摘录。不同文件格式、资料库、会话附件、选区及受管全文复用此样式。",
+                "group": "多个同类型来源合并为一个标记并显示数量，悬停可逐一查看；网页与文献分组复用对应的标记样式。",
+                "repeated": "同一文献的多处引用合并为一个来源，展开后按页展示摘录；不同文献及页码复用同样结构。",
+                "long": "长文件名按原组件最大宽度省略，保留扩展名；悬停可查看完整名称与摘录。"
+            },
+            "mixed": "多类型来源",
+            "repeated": "同源多处引用",
+            "long": "长文件名"
         },
         "prototype": {
             "overview": "总览与通用约定",
@@ -6565,13 +6596,13 @@ declare module 'i18next' {
             "quitTarget": "请先正常退出已安装的书深，再继续",
             "selectionDetail": "以上依次为原有数据、桌面配置和工作区目录。修复保留现有数据。请勿删除更新记录或强制终止进程。",
             "complete": "更新恢复已完成",
-            "completeDetail": "中断事务已安全退役，将使用原有数据与工作区重新打开旧应用。请在旧应用中检查更新并安装新版；恢复成功不代表更新已经安装。",
+            "completeDetail": "中断事务已安全退役。已安装应用将使用原有数据与工作区重新打开。你可以在打开后检查更新。",
             "failed": "暂时无法安全继续修复",
             "failedDetail": "没有绕过任何安全检查。请使用支持更新修复的官方签名应用，并选择原有目录。保留应用及更新记录；若仍失败，请携带更新诊断联系支持。",
             "busy": "安装仍在使用中",
             "busyDetail": "请正常退出已安装的书深，等待其后台任务结束后重新检查。请勿强制终止安装助手或删除文件。",
             "startup": "上次更新需要独立修复",
-            "startupDetail": "当前应用尚未打开你的数据。继续后请选择旧的已安装应用及其原有数据、配置和工作区目录。修复需要支持此功能的官方签名应用。"
+            "startupDetail": "当前应用尚未打开你的数据。继续后请选择要修复的已安装应用及其原有数据、配置和工作区目录。修复需要支持此功能的官方签名应用。"
         },
         "plugin": {
             "preview": "隔离预览",

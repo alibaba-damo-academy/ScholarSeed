@@ -1,5 +1,14 @@
 import React, { useContext, useMemo, useState } from 'react'
-import { ArrowLeft, Check, ChevronLeft, MessageCircle, Plus, Tags } from 'lucide-react'
+import {
+  ArrowLeft,
+  Check,
+  ChevronLeft,
+  EyeOff,
+  MessageCircle,
+  MoreVertical,
+  Plus,
+  Tags,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   Button,
@@ -7,6 +16,7 @@ import {
   Divider,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuRadioItem,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -218,12 +228,16 @@ function HotCard({
   saved,
   onOpen,
   onJoined,
+  dismissing,
+  onDismiss,
 }: {
   paper: HotPaper
   language: HotLanguage
   saved: boolean
   onOpen: (paper: HotPaper) => void
   onJoined: (paper: HotPaper) => void
+  dismissing: boolean
+  onDismiss: (id: string) => void
 }): React.JSX.Element {
   const { t } = useTranslation('literature')
   const categories = paperCategories(paper, language)
@@ -232,7 +246,9 @@ function HotCard({
   return (
     <Card
       data-testid={`hot-paper-${paper.id}`}
-      className="group/hot-card relative isolate flex min-w-0 flex-row overflow-hidden !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-transparent !p-0 !shadow-none"
+      inert={dismissing || undefined}
+      data-dismissing={dismissing}
+      className="group/hot-card relative isolate flex min-w-0 flex-row overflow-hidden !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-transparent !p-0 !shadow-none transition-[opacity,transform] duration-[var(--vds-discovery-dismiss-duration)] ease-[var(--vds-ease-standard)] data-[dismissing=true]:opacity-0 data-[dismissing=true]:-translate-y-[var(--vds-space-4)] motion-reduce:transition-none"
     >
       <Button
         unstyled
@@ -279,6 +295,7 @@ function HotCard({
             {paper.title}
           </EllipsisText>
         </h2>
+        {/* Future one-sentence interpretation belongs here; retain this existing typography and truncation. */}
         <p className="relative m-0 h-[var(--vds-lh-body-lv1)] shrink-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
           <EllipsisText tooltipPortalled wrapperClassName="pointer-events-auto !block !w-full">
             {paper.abstract}
@@ -312,11 +329,31 @@ function HotCard({
           )}
         </div>
         {categories.length > 0 && (
-          <span className="pointer-events-auto relative flex min-w-0 items-center gap-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
+          <span className="pointer-events-auto relative flex min-w-0 items-center gap-[var(--vds-space-1)] pr-[var(--vds-space-8)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
             <Tags className="size-[var(--vds-icon-6)] shrink-0" aria-hidden />
             {categories.join(', ')}
           </span>
         )}
+      </div>
+      <div className="absolute bottom-[var(--vds-space-3)] right-[var(--vds-space-4)] z-[var(--vds-z-local-control)] opacity-0 group-hover/hot-card:opacity-[var(--vds-opacity-full)] group-focus-within/hot-card:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)]">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <IconButton
+              variant="ghost"
+              size="xs"
+              label={t('discovery.prototype.more')}
+              icon={<MoreVertical />}
+              disabled={dismissing}
+              className="!text-[var(--vds-icon-outline-default)]"
+            />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => onDismiss(paper.id)}>
+              <EyeOff className={ICON} />
+              {t('discovery.prototype.hide')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </Card>
   )
@@ -407,6 +444,9 @@ export function HotDetail({
             <h1 className="m-0 break-words !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-display-lv1)] !leading-[var(--vds-lh-display-lv1)] !font-[var(--vds-fw-medium)] !text-[var(--vds-brand-text-primary)]">
               {paper.title}
             </h1>
+            {/* Future interpretation goes between the titles and bibliographic metadata.
+                Reuse Reader's reading-summary body-lv2 typography and secondary text color;
+                do not restyle the header or abstract. */}
             <div className={`flex flex-wrap items-center gap-[var(--vds-space-2)] ${META}`}>
               {paper.venue_name && (
                 <>
@@ -560,6 +600,79 @@ export function HotDetail({
   )
 }
 
+interface HotLayoutProps {
+  ids: readonly string[]
+  children: React.ReactNode
+}
+
+/** Capture positions before React removes a card, then animate surviving cards into place. */
+class HotLayout extends React.Component<
+  HotLayoutProps,
+  Record<string, never>,
+  Map<string, DOMRect> | null
+> {
+  private root = React.createRef<HTMLDivElement>()
+  private animations = new Set<Animation>()
+
+  getSnapshotBeforeUpdate(previous: HotLayoutProps): Map<string, DOMRect> | null {
+    const removed = previous.ids.some((id) => !this.props.ids.includes(id))
+    const onlyRemoved = this.props.ids.every((id) => previous.ids.includes(id))
+    if (!removed || !onlyRemoved || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      return null
+    return new Map(
+      Array.from(this.root.current?.children ?? []).flatMap((child) => {
+        const id = child.getAttribute('data-layout-key')
+        const rect = child.getBoundingClientRect()
+        return id && rect.bottom > 0 && rect.top < window.innerHeight ? [[id, rect] as const] : []
+      })
+    )
+  }
+
+  componentDidUpdate(
+    _previous: HotLayoutProps,
+    _state: Record<string, never>,
+    snapshot: Map<string, DOMRect> | null
+  ): void {
+    if (!snapshot || !this.root.current) return
+    this.animations.forEach((animation) => animation.cancel())
+    this.animations.clear()
+    const style = getComputedStyle(this.root.current)
+    const duration = parseFloat(style.getPropertyValue('--vds-discovery-reflow-duration'))
+    const easing = style.getPropertyValue('--vds-ease-standard').trim()
+    for (const child of Array.from(this.root.current.children)) {
+      if (!(child instanceof HTMLElement)) continue
+      const before = snapshot.get(child.dataset.layoutKey ?? '')
+      if (!before) continue
+      const after = child.getBoundingClientRect()
+      const x = before.left - after.left
+      const y = before.top - after.top
+      if (!x && !y) continue
+      const animation = child.animate(
+        [{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }],
+        { duration, easing }
+      )
+      this.animations.add(animation)
+      animation.onfinish = () => this.animations.delete(animation)
+    }
+  }
+
+  componentWillUnmount(): void {
+    this.animations.forEach((animation) => animation.cancel())
+  }
+
+  render(): React.JSX.Element {
+    return (
+      <div
+        ref={this.root}
+        data-testid="hot-paper-grid"
+        className="grid grid-cols-1 items-start gap-x-[var(--vds-space-4)] discovery-wide:grid-cols-2"
+      >
+        {this.props.children}
+      </div>
+    )
+  }
+}
+
 /** The hot-topics card grid (loading / error / empty / cards); detail is owned by the host. */
 export function HotGrid({
   papers,
@@ -571,6 +684,8 @@ export function HotGrid({
   onOpen,
   onJoined,
   onRetry,
+  dismissals,
+  onDismiss,
 }: {
   papers: HotPaper[]
   loading: boolean
@@ -581,6 +696,8 @@ export function HotGrid({
   onOpen: (paper: HotPaper) => void
   onJoined: (paper: HotPaper) => void
   onRetry: () => void
+  dismissals: Readonly<Record<string, 'leaving' | 'feedback' | 'closing'>>
+  onDismiss: (id: string) => void
 }): React.JSX.Element {
   const { t } = useTranslation('literature')
   if (loading && !hasData) {
@@ -610,20 +727,52 @@ export function HotGrid({
     )
   }
   return (
-    <div
-      data-testid="hot-paper-grid"
-      className="grid grid-cols-1 gap-[var(--vds-space-4)] discovery-wide:grid-cols-2"
-    >
+    <HotLayout ids={papers.map((paper) => paper.id)}>
       {papers.map((paper) => (
-        <HotCard
+        <div
           key={paper.id}
-          paper={paper}
-          language={language}
-          saved={saved.includes(paper.id)}
-          onOpen={onOpen}
-          onJoined={onJoined}
-        />
+          data-layout-key={paper.id}
+          data-testid={`hot-dismissal-${paper.id}`}
+          data-phase={dismissals[paper.id] ?? 'visible'}
+          className="min-w-0 pb-[var(--vds-space-4)] transition-[padding-bottom] duration-[var(--vds-discovery-dismiss-duration)] ease-[var(--vds-ease-standard)] data-[phase=closing]:pb-0 motion-reduce:transition-none"
+        >
+          <div
+            data-collapsed={
+              dismissals[paper.id] === 'feedback' || dismissals[paper.id] === 'closing'
+            }
+            className="grid grid-rows-[1fr] transition-[grid-template-rows] duration-[var(--vds-discovery-dismiss-duration)] ease-[var(--vds-ease-standard)] data-[collapsed=true]:grid-rows-[0fr] motion-reduce:transition-none"
+          >
+            <div className="min-h-0 overflow-hidden">
+              <HotCard
+                paper={paper}
+                language={language}
+                saved={saved.includes(paper.id)}
+                onOpen={onOpen}
+                onJoined={onJoined}
+                dismissing={!!dismissals[paper.id]}
+                onDismiss={onDismiss}
+              />
+            </div>
+          </div>
+          <div
+            aria-hidden={dismissals[paper.id] !== 'feedback'}
+            data-expanded={dismissals[paper.id] === 'feedback'}
+            data-visible={dismissals[paper.id] === 'feedback'}
+            className="grid grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-[var(--vds-discovery-dismiss-duration)] ease-[var(--vds-ease-standard)] data-[expanded=true]:grid-rows-[1fr] data-[visible=true]:opacity-[var(--vds-opacity-full)] motion-reduce:transition-none"
+          >
+            <div className="min-h-0 overflow-hidden">
+              {dismissals[paper.id] && (
+                <p
+                  role="status"
+                  className={`m-0 py-[var(--vds-space-1)] text-center font-[var(--vds-fw-regular)] ${META}`}
+                >
+                  {t('discovery.prototype.hidden')}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
       ))}
-    </div>
+    </HotLayout>
   )
 }
