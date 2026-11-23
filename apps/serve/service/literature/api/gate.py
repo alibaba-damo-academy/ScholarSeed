@@ -13,6 +13,7 @@ from typing import Any, Mapping
 
 from service.assistant.service.authorization import (
     AUTHORIZATION_REQUIRED,
+    LITERATURE_REVIEW_FULLTEXT,
     AuthorizationDisposition,
     FulltextAuthorization,
     FulltextAuthorizer,
@@ -349,6 +350,28 @@ class FulltextGate:
             client_turn_id=getattr(live, "active_product_turn_id", ""),
             task_context=task_context,
         ).allowed
+
+    def require_review_source(self, live, turn_id, context, paper_ref, artifact_ref, library_refs):
+        """Bind both the selected identity and its unchanged metadata to the same grant."""
+        scope = self._authorizer.effective_scope(
+            session_id=live.id,
+            snapshot_id=live.active_assistant_snapshot_id,
+            turn_id=turn_id,
+            authorization_type=LITERATURE_REVIEW_FULLTEXT,
+            refs=(paper_ref, *library_refs),
+            client_turn_id=live.active_product_turn_id,
+            task_context=context,
+        )
+        grant = scope.grants.get(paper_ref)
+        if (
+            not grant
+            or not set(library_refs).issubset(scope.allowed)
+            or not any(
+                record.authorization_id == grant and artifact_ref in record.refs
+                for record in scope.authorizations
+            )
+        ):
+            raise PermissionError("review_material_not_authorized")
 
     async def _authorize_bridge(
         self,

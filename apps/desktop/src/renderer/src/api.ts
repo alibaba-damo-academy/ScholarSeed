@@ -6,6 +6,7 @@ import {
 } from './app/api/content.ts'
 import { feedback, type FeedbackDescriptor } from './contracts/feedback.ts'
 import { apiBase, apiFetch, getJson, postJson, LIVE_CATALOG_REQUEST } from './app/api/client.ts'
+import { registeredProjects } from './project.ts'
 import { flushApiDiagnostics, reportApiFailure } from './app/api/diagnostics.ts'
 import { readApiJson, reportCatalogReady, reportCatalogFailure } from './app/api/timing.ts'
 import {
@@ -690,6 +691,7 @@ export async function getSessionContinuation(
 export interface SessionOpenOptions {
   memory?: { global_enabled: boolean; project_enabled: boolean }
   projectPath?: string | null
+  projectRole?: BuiltinProjectRole
   resumeSessionId?: string
   forkSessionId?: string
   forkTurnId?: string
@@ -706,7 +708,9 @@ export interface SessionOpenOptions {
 /** Project the frozen product-owned session-open contract at one boundary. */
 export function buildSessionOpenRequest(opts: SessionOpenOptions = {}): Record<string, unknown> {
   const request: Record<string, unknown> = {}
-  if (Object.prototype.hasOwnProperty.call(opts, 'projectPath'))
+  if (opts.projectRole && !opts.projectPath && !opts.resumeSessionId && !opts.forkSessionId)
+    request.project_role = opts.projectRole
+  else if (Object.prototype.hasOwnProperty.call(opts, 'projectPath'))
     request.project_path = opts.projectPath ?? null
   if (opts.resumeSessionId) request.resume_session_id = opts.resumeSessionId
   if (opts.forkSessionId) request.fork_session_id = opts.forkSessionId
@@ -985,7 +989,8 @@ export interface SessionCatalogFailure {
 export type SessionCatalogLoadResult =
   { ok: true; catalog: ServeSessionCatalog } | { ok: false; failure: SessionCatalogFailure }
 
-export type SessionListScope = 'all' | 'project' | 'unassigned'
+export type BuiltinProjectRole = 'literature-overview' | 'paper-discovery'
+export type SessionListScope = 'all' | 'project' | 'unassigned' | BuiltinProjectRole
 
 export interface SessionListOptions {
   archived?: boolean
@@ -3191,6 +3196,8 @@ export function streamEvents(
 // ── ScholarSeed projects ────────────────────────────────────────────────────────
 
 export interface Project {
+  role?: BuiltinProjectRole
+  layout?: string
   description?: string
   pinned?: boolean
   /**
@@ -3216,6 +3223,7 @@ export interface Project {
 export interface ProjectsResp {
   default: string
   projects: Project[]
+  sessionProjects?: Project[]
 }
 async function deleteJson<T>(path: string, timeoutMs?: number): Promise<T | null> {
   const ctl = timeoutMs ? new AbortController() : null
@@ -3249,19 +3257,22 @@ export async function listProjects(
   confirmation?: { attemptId: string; onStatus: (status: number) => void }
 ): Promise<ProjectsResp | null> {
   const query = includeArchived ? '?includeArchived=true' : ''
+  type ProjectRow = {
+    id: string
+    name: string
+    root: string
+    layout: string
+    available: boolean
+    created_at?: number | null
+    directory_created_at?: number | null
+    archived_at?: number | null
+    description?: string
+    pinned?: boolean
+    role?: BuiltinProjectRole
+  }
   const payload = await getJson<{
-    projects: {
-      id: string
-      name: string
-      root: string
-      layout: string
-      available: boolean
-      created_at?: number | null
-      directory_created_at?: number | null
-      archived_at?: number | null
-      description?: string
-      pinned?: boolean
-    }[]
+    projects: ProjectRow[]
+    sessionProjects?: ProjectRow[]
     current: string
     workspaceRoot: string
   }>(
@@ -3273,24 +3284,27 @@ export async function listProjects(
     confirmation?.onStatus
   )
   if (!payload) return null
+  const toProject = (project: ProjectRow): Project => ({
+    id: project.id,
+    name: project.name,
+    path: project.root,
+    added_at: project.created_at ?? 0,
+    directory_created_at: project.directory_created_at ?? null,
+    layout: project.layout,
+    available: project.available,
+    archived_at: project.archived_at ?? null,
+    description: project.description ?? '',
+    pinned: project.pinned ?? false,
+    ...(project.role ? { role: project.role } : {}),
+  })
   const result: ProjectsResp = {
     default: payload.workspaceRoot,
-    projects: payload.projects.map((project) => ({
-      id: project.id,
-      name: project.name,
-      path: project.root,
-      added_at: project.created_at ?? 0,
-      directory_created_at: project.directory_created_at ?? null,
-      layout: project.layout,
-      available: project.available,
-      archived_at: project.archived_at ?? null,
-      description: project.description ?? '',
-      pinned: project.pinned ?? false,
-    })),
+    projects: payload.projects.map(toProject),
+    sessionProjects: (payload.sessionProjects ?? []).map(toProject),
   }
   void window.scholarseed.syncAuthorizedRoots(
     'workspace',
-    [result.default, ...result.projects.map((project) => project.path)].filter(Boolean)
+    [result.default, ...registeredProjects(result).map((project) => project.path)].filter(Boolean)
   )
   return result
 }

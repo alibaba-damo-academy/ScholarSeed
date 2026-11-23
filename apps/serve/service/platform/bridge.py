@@ -170,7 +170,7 @@ BLOCKING_OPERATIONS = frozenset(
 )
 BROWSER_BRIDGE_TIMEOUT_SECONDS = 130
 BLOCKING_CHECKPOINTS = {
-    ("literature", "review"): frozenset(("plan", "retrieval", "outline")),
+    ("literature", "review"): frozenset(("plan", "retrieval", "materials", "outline")),
     ("literature", "result"): frozenset(("selection", "candidates")),
 }
 BRIDGE_TOKEN_BYTES = 32
@@ -1210,7 +1210,7 @@ class LiteratureReviewPublish(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     workspace: str = Field(min_length=1, max_length=ARTIFACT_PATH_CHARS)
-    checkpoint: Literal["plan", "retrieval", "outline", "result"]
+    checkpoint: Literal["plan", "retrieval", "materials", "outline", "result"]
     run_id: str | None = Field(default=None, min_length=1, max_length=RUN_ID_CHARS)
     manifest: str | None = Field(default=None, min_length=1, max_length=ARTIFACT_PATH_CHARS)
     manifest_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")

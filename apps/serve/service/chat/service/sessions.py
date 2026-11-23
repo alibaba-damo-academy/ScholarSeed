@@ -220,6 +220,7 @@ from service.platform.activity import (
 from service.platform.bridge import (
     COMPONENT_REQUEST_MARKER,
 )
+from service.platform.content import BuiltinProjectRole
 from service.platform.files import (
     MAX_DIRECTORY_ITEMS,
     guess_media_type,
@@ -349,6 +350,7 @@ SESSION_OPEN_FIELDS = frozenset(
         "memory",
         "permission_mode",
         "project_path",
+        "project_role",
         "resume_session_id",
         "fork_session_id",
         "fork_turn_id",
@@ -574,10 +576,16 @@ class SessionService:
         self._storage_check: Callable[[], None] | None = None
         self._task_documents: Callable[[str, str], tuple[dict, ...]] = lambda _session, _project: ()
         self._memory_binding: Callable[[str, str, object, str], None] | None = None
-        self._default_project: Callable[[str], Awaitable[Path]] | None = None
+        self._ensure_project: Callable[[str, BuiltinProjectRole], Awaitable[Path]] | None = None
+        self._lookup_project: Callable[[BuiltinProjectRole], Path | None] | None = None
 
-    def bind_default_project(self, callback: Callable[[str], Awaitable[Path]]) -> None:
-        self._default_project = callback
+    def bind_builtin_projects(
+        self,
+        ensure: Callable[[str, BuiltinProjectRole], Awaitable[Path]],
+        lookup: Callable[[BuiltinProjectRole], Path | None],
+    ) -> None:
+        self._ensure_project = ensure
+        self._lookup_project = lookup
 
     def bind_memory(self, callback: Callable[[str, str, object, str], None]) -> None:
         self._memory_binding = callback
@@ -912,7 +920,7 @@ class SessionService:
         if resume_id:
             mutable_resume_fields = sorted(
                 name
-                for name in ("model_id", "permission_mode", "project_path", "memory")
+                for name in ("model_id", "permission_mode", "project_path", "project_role", "memory")
                 if body.get(name)
             )
             if SESSION_REQUIRED_CAPABILITIES_FIELD in body:
@@ -1251,8 +1259,17 @@ class SessionService:
                 "capabilities": list(missing),
             }, HTTP_UNAVAILABLE
         try:
-            if not body.get("project_path") and self._default_project is not None:
-                body = {**body, "project_path": str(await self._default_project(principal.user_id))}
+            role = BuiltinProjectRole.LITERATURE
+            if "project_role" in body:
+                try:
+                    role = BuiltinProjectRole(body["project_role"])
+                except ValueError:
+                    return {"ok": False, "error": "invalid_project_role"}, HTTP_BAD_REQUEST
+                if body.get("project_path") or self._ensure_project is None:
+                    return {"ok": False, "error": "invalid_project_role"}, HTTP_BAD_REQUEST
+            if not body.get("project_path") and self._ensure_project is not None:
+                project = await self._ensure_project(principal.user_id, role)
+                body = {**body, "project_path": str(project)}
             runtime_workdir, project_path, output_root = await self._activities.finish(
                 ActivityDomain.RESOURCE,
                 lambda: self._activities.to_thread(
@@ -1808,9 +1825,9 @@ class SessionService:
     async def _attach_default_project(
         self, record: SessionCatalogRecord, principal: SessionPrincipal
     ) -> SessionCatalogRecord:
-        if record.project_path is not None or self._default_project is None:
+        if record.project_path is not None or self._ensure_project is None:
             return record
-        project = await self._default_project(principal.user_id)
+        project = await self._ensure_project(principal.user_id, BuiltinProjectRole.LITERATURE)
         return await self._activities.finish_thread(
             ActivityDomain.RUNTIME,
             self._relocate_record,
@@ -2103,11 +2120,18 @@ class SessionService:
         bounded = min(SESSION_LIST_MAX_LIMIT, max(1, int(limit or SESSION_LIST_DEFAULT_LIMIT)))
         normalized_query = str(query or "").strip()[:SESSION_SEARCH_QUERY_MAX_LENGTH]
         normalized_project: str | None = None
-        if scope is SessionListScope.PROJECT:
-            raw_project = str(project_path or "").strip()
-            if not raw_project:
+        if scope in (SessionListScope.LITERATURE, SessionListScope.DISCOVERY):
+            role = BuiltinProjectRole(scope.value)
+            registered = self._lookup_project(role) if self._lookup_project else None
+            project_path = str(registered) if registered is not None else None
+        elif scope is SessionListScope.PROJECT:
+            project_path = str(project_path or "").strip()
+            if not project_path:
                 raise SessionAccessError("project not found")
-            project = Path(raw_project).expanduser().resolve()
+        else:
+            project_path = None
+        if project_path:
+            project = Path(project_path).expanduser().resolve()
             if not self._workspaces.is_project(project) or not self._workspaces.allows(
                 principal_id=principal.user_id,
                 active_workspace=self._cwd,

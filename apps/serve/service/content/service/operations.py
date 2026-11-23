@@ -29,7 +29,7 @@ from service.content.persistence.catalog import (
     ProjectCreationActive,
 )
 from service.platform.activity import Activities, ActivityDomain, ActivityPhase, MaintenanceActive
-from service.platform.content import ProjectRef
+from service.platform.content import BuiltinProjectRole, ProjectRef
 from service.platform.domains import measure_directory_validation
 
 OPERATION_LIMIT = 128
@@ -99,6 +99,7 @@ class AdoptProject:
 @dataclass(frozen=True)
 class CreateProject:
     name: str
+    role: BuiltinProjectRole | None = None
 
 
 @dataclass(frozen=True)
