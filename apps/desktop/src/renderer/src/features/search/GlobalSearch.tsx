@@ -225,7 +225,7 @@ export function GlobalSearch(): React.JSX.Element {
     <div className="vds-modal-scrim" data-testid="global-search">
       <div className="vds-modal-backdrop" onClick={close} />
       <div className="vds-search-modal relative flex flex-col gap-[var(--vds-space-4)] self-start mt-[var(--vds-global-search-panel-offset-top)] w-[var(--vds-global-search-panel-width)] max-h-[var(--vds-global-search-panel-max-height)] pb-[var(--vds-space-3)] border border-[var(--vds-border-default)] rounded-[var(--vds-radius-8)] bg-[var(--vds-bg-white-default)] shadow-[var(--vds-global-search-panel-shadow)]">
-        <label className="vds-search-field flex items-center gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] text-[var(--vds-text-placeholder)] [&>.vds-field]:min-w-0 [&>.vds-field]:flex-1">
+        <label className="vds-search-field flex items-center gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] border-b border-[var(--vds-divider-menu)] text-[var(--vds-text-placeholder)] [&>.vds-field]:min-w-0 [&>.vds-field]:flex-1">
           <Input
             autoFocus
             unstyled
@@ -247,7 +247,9 @@ export function GlobalSearch(): React.JSX.Element {
           data-testid="global-search-results"
           ref={resultsRef}
         >
-          {hits === null ? (
+          {loading ? (
+            <div className={SEARCH_HINT_CLASS}>{t('search.project.loading')}</div>
+          ) : hits === null ? (
             <div className={SEARCH_GROUP_CLASS} data-testid="search-recent">
               <div className={SEARCH_GROUP_HEADING_CLASS}>
                 <Clock3 size={14} strokeWidth={1.45} />
@@ -305,8 +307,6 @@ export function GlobalSearch(): React.JSX.Element {
                 />
               )}
             </div>
-          ) : loading ? (
-            <div className={SEARCH_HINT_CLASS}>{t('search.project.loading')}</div>
           ) : grouped.length === 0 ? (
             <EmptyState variant="compact" data-testid="search-empty" title={t('search.noHits')} />
           ) : (
