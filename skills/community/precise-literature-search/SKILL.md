@@ -3,7 +3,7 @@ name: precise-literature-search
 display_name_zh: 精确文献检索
 description: Iteratively search a precise research question, present candidate papers for review and selection, download authorized full texts, verify PDFs, and synthesize evidence grounded in the verified files. Use when the user emphasizes finding specific papers to answer specific research questions that may need fulltext screening. It may run unattended when explicitly requested after this skill is selected. Do not use when the user primarily wants an autonomous narrative literature review, asks broad research questions, or simply wants to download specific papers. The host must be a ScholarSeed product session, where full-text acquisition and reading happen only through the host-authorized `scholarseed-bridge` CLI, so other hosts cannot download or read full texts.
 description_zh: 围绕明确的研究问题开展迭代检索，展示候选论文供审阅和筛选，下载具有访问授权的全文，核验 PDF，并基于已核验文件中的证据形成综合分析。适用于用户强调查找特定论文来回答可能需要阅读全文才能回答的具体研究问题。选定本技能后，用户明确要求时可无人值守运行。如果用户的主要需求是自主撰写叙述性文献综述，提出宽泛的研究问题，或者下载具体文章，则不应使用本技能。宿主必须是书深（ScholarSeed）产品会话：全文获取与阅读只通过服务进程内的 `scholarseed-bridge` 产品工具完成，其他宿主不能下载或阅读全文。
-version: "2026.11.19+cli.2"
+version: "2026.11.23+cli.6"
 ---
 
 # Precise Literature Search
@@ -222,6 +222,10 @@ can proceed to authorized download without proving every clue at search time.
 Allow refinement, metadata-only stopping or acceptance. Do not infer download
 permission from accepting the candidate set.
 
+When the user explicitly requests full-text evidence and relevant candidates are
+available, continue to Phase 4 in the same turn. If the user asks to review
+first, share the results and wait for feedback.
+
 Distinguish the user's requested outcome without adding a mandatory question.
 Use the user's language for any labels. The English examples describe the
 same choices in every language:
@@ -263,10 +267,10 @@ accepting the candidate set. Some sources need login, subscription or human
 verification. Use arXiv/non-arXiv in messages;
 `download_open` and `download_paid` are the two internal route fields.
 
-Save the exact selection to `selection.json`, bound to the current round's
+Save the proposed candidates to `selection.json`, bound to the current round's
 `metadata.json`, as described in [selection input](references/integration-contracts.md).
 The search worker's `search/round-NNN/work/selection.json` is a ranked search
-artifact, not the confirmed download selection. First pass the confirmed input to
+artifact, not the authorized download subset. Pass the proposed candidates to
 `stage.py authorize-download`; this validates and registers the run-level
 `selection.json`. In a ScholarSeed conversation, activate this turn's task lease
 (see Product task identity), then publish that registered
@@ -396,6 +400,16 @@ gap and a different retrieval direction; stop when further work is unlikely to
 add useful evidence. Preserve source limitations, including no-answer outcomes.
 
 ## Resume and errors
+
+Use the selection response or a fresh `literature receipt` for the same run
+after activating the turn's lease to explain the authorization status and
+granted scope. The `card_id` from either checkpoint identifies the search-result
+card. Direct the user to select papers only when the product confirms an open
+full-text authorization request. Publishing results, preparing candidates, or
+receiving a `pending` receipt alone does not establish an open request. Report an
+actual failure if the request failed. After a decision, report the outcome and
+any granted papers. Answer location questions without guessing a location or
+issuing or retrying authorization.
 
 ScholarSeed observes the run artifacts and may interrupt an unauthorized download.
 If its continuation message grants authorization, resume the saved run immediately
