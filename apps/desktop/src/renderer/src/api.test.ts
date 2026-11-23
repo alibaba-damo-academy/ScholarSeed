@@ -823,8 +823,17 @@ test('project catalogs preserve directory creation independently from registrati
       directory_created_at: 10,
     }
     globalThis.fetch = async () =>
-      Response.json({ projects: [project], workspaceRoot: '/workspace' })
+      Response.json({
+        projects: [project],
+        sessionProjects: [{ ...project, id: 'discovery', role: 'paper-discovery' }],
+        workspaceRoot: '/workspace',
+      })
     const listing = await listProjects()
+    assert.deepEqual(
+      listing?.projects.map((entry) => entry.id),
+      ['imported']
+    )
+    assert.equal(listing?.sessionProjects?.[0].role, 'paper-discovery')
     assert.equal(listing?.projects[0].added_at, 200)
     assert.equal(listing?.projects[0].directory_created_at, 10)
     globalThis.fetch = async () => Response.json(project)

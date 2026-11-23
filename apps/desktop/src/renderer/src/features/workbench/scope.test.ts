@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
-import { resolveDocumentWorkspaceProject } from './scope.ts'
+import { pageProjectRole, resolveDocumentWorkspaceProject } from './scope.ts'
 
 const dockSource = readFileSync(new URL('./Dock.tsx', import.meta.url), 'utf8')
 const mainSource = readFileSync(new URL('../../app/root.tsx', import.meta.url), 'utf8')
@@ -304,10 +304,10 @@ test('workbench navigation preserves the assistant inside one project and resets
     action,
     /const targetProjectId = leavesProjectScope \? null : current\.homeSelectedProjectId/
   )
-  assert.match(
-    action,
-    /const changesAssistantScope = assistantProject\(current\)\.projectId !== targetProjectId/
-  )
+  assert.equal(pageProjectRole('discovery', null), 'paper-discovery')
+  assert.equal(pageProjectRole('literature', null), 'literature-overview')
+  assert.equal(pageProjectRole('literature', 'project-id'), undefined)
+  assert.equal(pageProjectRole('home', null), undefined)
   assert.match(action, /changesAssistantScope \? assistantScopeReset\(current\) : \{\}/)
   assert.doesNotMatch(action, /activeSession: null/)
 })
