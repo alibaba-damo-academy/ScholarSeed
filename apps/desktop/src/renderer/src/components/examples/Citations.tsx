@@ -27,7 +27,7 @@ const SOURCE_SCENES = [
   },
 ] as const
 type CitationScene = (typeof SCENES)[number]['id']
-type SourceScene = (typeof SOURCE_SCENES)[number]['id']
+type SourceScene = (typeof SOURCE_SCENES)[number]['id'] | 'web'
 type CitationKind = 'sources' | 'markers'
 const ignoreOpen = (): void => undefined
 const ignoreReveal = async (): Promise<void> => undefined
@@ -107,12 +107,14 @@ export function CitationSample({
               text: t('citationPreview.sample.pageQuote', { page }),
             },
           }))
-        : [paper, file]
+        : sourceScene === 'web'
+          ? []
+          : [paper, file]
     return (
       <CitationSources
         sourceKey={JSON.stringify([web, resolutions])}
         answerSources={[
-          ...(sourceScene === 'mixed' ? [web] : []),
+          ...(sourceScene !== 'repeated' ? [web] : []),
           ...resolutions.map((source, index) => ({
             number: index + (sourceScene === 'mixed' ? 2 : 1),
             kind: 'receipt' as const,

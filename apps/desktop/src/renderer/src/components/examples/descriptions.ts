@@ -1,4 +1,17 @@
 export const descriptionKeys = {
+  'markdown-text': 'markdownExamples.descriptions.text',
+  'markdown-lists': 'markdownExamples.descriptions.lists',
+  'markdown-quotes': 'markdownExamples.descriptions.quotes',
+  'markdown-links': 'markdownExamples.descriptions.links',
+  'markdown-images': 'markdownExamples.descriptions.images',
+  'markdown-formulas': 'markdownExamples.descriptions.formulas',
+  'markdown-tables': 'markdownExamples.descriptions.tables',
+  'markdown-charts': 'markdownExamples.descriptions.charts',
+  'markdown-citations': 'markdownExamples.descriptions.citations',
+  'markdown-code': 'markdownExamples.descriptions.code',
+  'markdown-mermaid': 'markdownExamples.descriptions.mermaid',
+  'markdown-divider': 'markdownExamples.descriptions.divider',
+
   'conversation-canvas': 'canvasCoreDescription',
   'conversation-openui': 'openuiCoreDescription',
   'conversation-messages': 'designDescriptions.conversation-messages',

@@ -11,6 +11,8 @@ import { PDFE_ITERATION_FILENAME, PDFE_ITERATION_WORKTREE_ENV } from '../src/ite
 import { PREVIEW_HOME } from './home.ts'
 import { PREVIEW_ARCHIVE } from './archive.ts'
 import { conversationEntries } from '../src/renderer/src/components/examples/navigation.ts'
+import { markdownTypes } from '../src/renderer/src/components/examples/prose.ts'
+import examplesZh from '../src/localization/locales/zh/examples.json' with { type: 'json' }
 import { exampleMenuItems, primitiveMenuItems } from '../src/renderer/src/components/examples/catalog.ts'
 import { API_DIAGNOSTIC_PREFIX, SESSION_CATALOG_PATH } from '../src/requests.ts'
 import { NOTIFICATION_PATH } from '../src/notifications.ts'
@@ -344,11 +346,100 @@ test('native workbench right navigation, component modes and reference clipboard
   expect(errors).toEqual([])
 })
 
+test('native Markdown directory renders independent scenarios and preserves body', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(240_000)
+  await product.getByTestId('component-open-markdown-text').click()
+  const directory = product.getByRole('group', { name: 'Markdown', exact: true })
+  await expect(directory.getByRole('button')).toHaveCount(12)
+  const label = key => key.split('.').reduce((value, part) => value[part], examplesZh)
+  for (const definition of markdownTypes) {
+    await directory.getByRole('button', { name: label(definition.labelKey), exact: true }).click()
+    const example = product.locator(`#markdown-${definition.id}`)
+    await expect(example.getByRole('tablist', { name: '组件预览', exact: true }).getByRole('tab')).toHaveCount(2)
+    for (const scene of definition.scenes) {
+      if (definition.scenes.length > 1) {
+        await example.getByRole('group', { name: 'Markdown 场景', exact: true }).getByRole('button', { name: label(scene.labelKey), exact: true }).click()
+      }
+      const sample = example.getByTestId('markdown-scene')
+      await expect(sample).toBeVisible()
+      if (definition.id === 'text' && scene.id === 'headings') await expect(sample.locator('h1,h2,h3,h4,h5,h6')).toHaveCount(6)
+      if (definition.id === 'text' && scene.id === 'emphasis') await expect(sample.locator('del')).toHaveCount(1)
+      if (definition.id === 'lists') await expect(sample.locator('li').first()).toBeVisible()
+      if (definition.id === 'quotes') await expect(sample.locator('blockquote').first()).toBeVisible()
+      if (definition.id === 'links') await expect(sample.locator(scene.id === 'file' ? 'button' : 'a').first()).toBeVisible()
+      if (definition.id === 'images') {
+        await expect(sample.locator('img')).toHaveCount(scene.id === 'single' ? 1 : 2)
+        expect(await sample.locator('img').evaluateAll(images => images.every(image => image.complete && image.naturalWidth > 0))).toBe(true)
+      }
+      if (definition.id === 'formulas' && scene.id !== 'fallback') await expect(sample.locator('.katex').first()).toBeVisible()
+      if (definition.id === 'formulas' && scene.id === 'fallback') {
+        await expect(sample.getByRole('status')).toHaveText('公式有误，已显示原文')
+        await expect(sample.locator('pre')).toContainText('\\right \\times')
+        await sample.scrollIntoViewIfNeeded()
+        await product.screenshot({ path: testInfo.outputPath('markdown-formulas-fallback.png') })
+      }
+      if (definition.id === 'tables') await expect(sample.locator('table')).toBeVisible()
+      if (definition.id === 'tables') {
+        await expect(sample.locator('[data-answer-source-list]')).toHaveCount(scene.id === 'citations' ? 1 : 0)
+        if (scene.id === 'citations') {
+          await expect(sample.locator('[data-testid="conversation-table"] [role="note"]')).toContainText('不表示 0')
+          await sample.getByRole('button', { name: '1 个来源', exact: true }).click()
+          await expect(product.locator('[data-citation-source-panel] [data-citation-source-entry]')).toHaveCount(1)
+          await product.keyboard.press('Escape')
+          await sample.scrollIntoViewIfNeeded()
+          await product.screenshot({ path: testInfo.outputPath('markdown-table-citations.png') })
+        }
+      }
+      if (definition.id === 'charts') await expect(sample.getByTestId('markdown-chart').locator('[role="img"],svg.recharts-surface').first()).toBeVisible()
+      if (definition.id === 'citations') await expect(sample.locator('button').first()).toBeVisible()
+      if (definition.id === 'citations' && scene.id === 'long') {
+        const geometry = await sample.getByTestId('markdown-citation').evaluate(element => ({
+          wrapper: element.getBoundingClientRect().width,
+          marker: element.querySelector('button').getBoundingClientRect().width,
+        }))
+        expect(Math.abs(geometry.wrapper - geometry.marker)).toBeLessThan(2)
+        await sample.scrollIntoViewIfNeeded()
+        await product.screenshot({ path: testInfo.outputPath('markdown-citations-long.png') })
+      }
+      if (definition.id === 'code') await expect(sample.locator('code').first()).toBeVisible()
+      if (definition.id === 'mermaid' && scene.id !== 'fallback') await expect(sample.locator('img').first()).toBeVisible()
+      if (definition.id === 'mermaid' && scene.id === 'fallback') await expect(sample.locator('pre:visible').first()).toBeVisible()
+      if (definition.id === 'divider') await expect(sample.locator('hr')).toHaveCount(1)
+      if (scene === definition.scenes[0] || scene.id === 'area') {
+        await sample.scrollIntoViewIfNeeded()
+        await product.screenshot({ path: testInfo.outputPath(`markdown-${definition.id}-${scene.id}.png`) })
+      }
+      await example.getByRole('tab', { name: '查看代码', exact: true }).click()
+      await expect(example.getByTestId('scene-code')).toContainText(`kind="${definition.id}" scene="${scene.id}"`)
+      await example.getByRole('tab', { name: '组件预览', exact: true }).focus()
+      await product.keyboard.press('Enter')
+    }
+  }
+  const divider = product.locator('#markdown-divider')
+  await divider.getByRole('tab', { name: '查看代码', exact: true }).click()
+  await divider.getByTestId('component-copy-code').focus()
+  await product.keyboard.press('Enter')
+  await expect(divider.getByTestId('component-copy-code')).toHaveAccessibleName('已复制')
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toContain('kind="divider" scene="default"')
+  await product.getByRole('group', { name: '对话组件', exact: true }).getByRole('button', { name: '正文', exact: true }).click()
+  await expect(product.locator('#conversation-body').getByRole('tablist', { name: '正文', exact: true }).getByRole('tab')).toHaveText(['公式', '简表', 'Markdown'])
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  for (const kind of ['text', 'tables', 'code']) {
+    await directory.getByRole('button', { name: examplesZh.markdownExamples.types[kind], exact: true }).click()
+    await product.locator(`#markdown-${kind}`).getByTestId('markdown-scene').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`markdown-${kind}-dark-minimum.png`) })
+  }
+})
+
 test('native processing group separates tools plans and classified exceptions', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
   test.setTimeout(120_000)
   await product.getByTestId('component-open-conversation-tools').click()
   const processing = product.getByRole('group', { name: '处理过程', exact: true })
-  await expect(processing.getByRole('button')).toHaveText(['12工具执行', '13执行计划', '14异常与中断'])
+  await expect(processing.getByRole('button')).toHaveText(['24工具执行', '25执行计划', '26异常与中断'])
   await expect(product.getByRole('group', { name: '对话组件', exact: true }).getByRole('button', { name: '处理过程', exact: true })).toHaveCount(0)
   const tools = product.locator('#conversation-tools')
   await expect(tools.getByRole('tab')).toHaveCount(2)

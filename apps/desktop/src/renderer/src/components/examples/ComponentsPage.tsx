@@ -31,6 +31,9 @@ import inlineAlertExampleSource from './Alert.tsx?raw'
 import { ConversationAlertExamples, InlineAlertExamples } from './Alert'
 import { ProcessingSample, ProcessingScenes } from './Processing'
 import processingExampleSource from './Processing.tsx?raw'
+import { MarkdownSample, MarkdownScenes } from './Markdown'
+import { markdownTypes } from './prose'
+import markdownExampleSource from './Markdown.tsx?raw'
 import { ConfirmationExample } from './Confirmation'
 import { AnnotationDetails, type AnnotationDisplay } from '../../features/assistant/Notes'
 import { ConversationDirectory } from './Directory'
@@ -3072,35 +3075,35 @@ export function ComponentsPage({
   const [sliderVolume, setSliderVolume] = useState([34])
   const [sliderPrice, setSliderPrice] = useState([21, 75])
   const [themePreview, setThemePreview] = useState<Exclude<Theme, 'system'>>('light')
-  const activeExampleCode = [
-    'conversation-tools',
-    'conversation-plan',
-    'conversation-exceptions',
-  ].includes(activeExample)
-    ? processingExampleSource
-    : activeExample === 'conversation-approval' || activeExample === 'conversation-confirmation'
-      ? confirmationExampleSource
-      : activeExample === 'conversation-artifact-files' ||
-          activeExample === 'conversation-artifact-images'
-        ? artifactExampleSource
-        : activeExample === 'conversation-citation-sources' ||
-            activeExample === 'conversation-citation-markers'
-          ? citationExampleSource
-          : activeExample === 'alert'
-            ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
-            : extractSectionCode(componentsPageSource, activeExample)
-  const sceneExample = [
-    'conversation-tools',
-    'conversation-plan',
-    'conversation-exceptions',
-    'conversation-images',
-    'conversation-files',
-    'conversation-context',
-    'conversation-artifact-files',
-    'conversation-artifact-images',
-    'conversation-citation-sources',
-    'conversation-citation-markers',
-  ].includes(activeExample)
+  const activeExampleCode = activeExample.startsWith('markdown-')
+    ? markdownExampleSource
+    : ['conversation-tools', 'conversation-plan', 'conversation-exceptions'].includes(activeExample)
+      ? processingExampleSource
+      : activeExample === 'conversation-approval' || activeExample === 'conversation-confirmation'
+        ? confirmationExampleSource
+        : activeExample === 'conversation-artifact-files' ||
+            activeExample === 'conversation-artifact-images'
+          ? artifactExampleSource
+          : activeExample === 'conversation-citation-sources' ||
+              activeExample === 'conversation-citation-markers'
+            ? citationExampleSource
+            : activeExample === 'alert'
+              ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
+              : extractSectionCode(componentsPageSource, activeExample)
+  const sceneExample =
+    activeExample.startsWith('markdown-') ||
+    [
+      'conversation-tools',
+      'conversation-plan',
+      'conversation-exceptions',
+      'conversation-images',
+      'conversation-files',
+      'conversation-context',
+      'conversation-artifact-files',
+      'conversation-artifact-images',
+      'conversation-citation-sources',
+      'conversation-citation-markers',
+    ].includes(activeExample)
   const sceneReference: SceneReference | undefined = externalNavigation?.renderReference
     ? (selected, code) => externalNavigation.renderReference!(activeExample, selected, code)
     : undefined
@@ -3119,6 +3122,8 @@ export function ComponentsPage({
   useThemeEffect(externalNavigation ? state.theme : themePreview)
 
   const sample = (id: string): ReactNode => {
+    const markdown = markdownTypes.find((item) => `markdown-${item.id}` === id)
+    if (markdown) return <MarkdownSample kind={markdown.id} />
     const entry = conversationEntries.find((item) => item.id === id)
     const officialName =
       conversationCoreName(id) ??
@@ -3396,6 +3401,14 @@ export function ComponentsPage({
                   />
                 </section>
               )}
+              {markdownTypes.map((item) => {
+                const id = `markdown-${item.id}`
+                return activeExample === id ? (
+                  <section key={id} id={id} className={exampleSectionClass(id, activeExample)}>
+                    <MarkdownScenes kind={item.id} reference={sceneReference} />
+                  </section>
+                ) : null
+              })}
               {(['tools', 'plan', 'exceptions'] as const).map((kind) => {
                 const id = `conversation-${kind}`
                 return activeExample === id ? (
