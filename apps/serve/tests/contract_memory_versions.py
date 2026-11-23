@@ -12,6 +12,7 @@ from service.memory.persistence.store import MemoryStore
 from service.memory.persistence.versions import MemoryVersions
 from service.memory.service.binding import SessionMemory
 from service.memory.service.reflection import MemoryReflection, reflection_day
+from service.memory.service.synchronization import PreparedMemory
 from service.perception.files import publish_directory
 from service.platform.activity import Activities
 
@@ -81,7 +82,11 @@ class DocumentLifecycleTest(unittest.IsolatedAsyncioTestCase):
         sessions = SimpleNamespace(status=lambda *_: {"sessions": [{"running": False}]})
         jobs = SessionMemoryJobs(self.service, self.fixture.bindings, Activities())
         reflection = MemoryReflection(
-            SimpleNamespace(prepare=lambda *args, **kwargs: submissions.append(args) or []),
+            SimpleNamespace(
+                prepare=lambda *args, **kwargs: (
+                    submissions.append(args) or PreparedMemory(next_check=0)
+                )
+            ),
             jobs,
             memory,
             sessions,
@@ -258,7 +263,9 @@ class DocumentLifecycleTest(unittest.IsolatedAsyncioTestCase):
         )
         submissions = []
         sync = SimpleNamespace(
-            prepare=lambda sid, owner, **kwargs: submissions.append((sid, kwargs)) or []
+            prepare=lambda sid, owner, **kwargs: (
+                submissions.append((sid, kwargs)) or PreparedMemory(next_check=0)
+            )
         )
         jobs = SessionMemoryJobs(self.service, self.fixture.bindings, Activities())
         reflection = MemoryReflection(sync, jobs, memory, sessions)

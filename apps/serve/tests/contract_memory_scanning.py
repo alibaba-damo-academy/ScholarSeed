@@ -1,9 +1,11 @@
 """Per-session idle scanning and cross-trigger, per-scope deduplication."""
 
 import asyncio
+import sqlite3
 import tempfile
 import threading
 import unittest
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -26,6 +28,7 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
         self.store = MemoryStore(Path(temporary.name).resolve() / "memory.sqlite3")
         self.versions = MemoryVersions(self.store.path)
         self.versions.checkpoint("daily_reflection", "2026-11-19")
+        self.activity = []
         self.data = {}
         self.jobs = []
         self.explicit = set()
@@ -33,6 +36,9 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
         self.now = datetime(2026, 11, 19, 10, 0)
         self.memory = SimpleNamespace(
             versions=self.versions,
+            bindings=SimpleNamespace(
+                replace_scopes_in=lambda db, sid, owner, scopes: self.released.append(sid)
+            ),
             owner_for_session=lambda _: "owner",
             access_allowed=lambda sid: self.data[sid]["access"],
             switches=lambda sid: self.data[sid]["switches"],
@@ -52,6 +58,10 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
             status=lambda ids, *_: {"sessions": [self.data[sid]["status"] for sid in ids]},
         )
         events = SimpleNamespace(
+            conversation_activity_changes=self.changes,
+            last_conversation_activity_times=lambda ids: {
+                sid: self.data[sid]["last_activity"] for sid in ids
+            },
             last_conversation_activity_at=lambda sid: self.data[sid]["last_activity"],
             turn_activity_snapshot=lambda sid: self.data[sid]["turns"],
             decorate_history=lambda _, rows: rows,
@@ -64,7 +74,15 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
         )
         self.sync = MemorySynchronization(self.sessions, events, self.memory, bindings, self.submit)
         self.worker = SimpleNamespace(activities=Activities(), tasks={}, submit=self.submit)
-        self.scanner = MemoryReflection(self.sync, self.worker, self.memory, self.sessions)
+        self.scanner = MemoryReflection(
+            self.sync, self.worker, self.memory, self.sessions, scan_events=self.sync.events
+        )
+
+    def changes(self, after, limit):
+        if after is None:
+            return len(self.activity), {}, len(self.activity)
+        page = self.activity[after : after + limit]
+        return after + len(page), dict(page), len(self.activity)
 
     def consume(self, sid, _):
         explicit = sid in self.explicit
@@ -96,6 +114,7 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
             self.turn(sid)
 
     def turn(self, sid):
+        self.activity.append((sid, self.now.timestamp()))
         data = self.data[sid]
         data["last_activity"] = self.now.timestamp()
         tid = str(len(data["turns"]) + 1)
@@ -115,6 +134,51 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
         await self.tick(10, 30)
         self.assertTrue(threads)
         self.assertNotIn(loop_thread, threads)
+
+    async def test_no_catalog_checks_after_empty_sessions_are_examined(self):
+        for index in range(20):
+            self.session(str(index), 0)
+        await self.tick(10, 0)
+        examined = []
+        self.memory.owner_for_session = lambda sid: examined.append(sid) or "owner"
+        await self.tick(10, 1)
+        self.assertEqual(examined, [])
+
+    async def test_upgrade_backfills_and_a_wakeup_wins_over_stale_scan(self):
+        self.session("old")
+        with closing(sqlite3.connect(self.store.path)) as db:
+            db.execute("DROP TABLE memory_idle_schedule")
+            db.commit()
+        MemoryStore.ensure_schema(self.store.path)
+        (row,) = self.versions.scan_page("", 0, False, 5)
+        self.versions.apply_activity(7, [(100, "old")])
+        self.versions.finish_checks([(None, "old", row["generation"])])
+        self.assertFalse(self.versions.scan_page("", 99, False, 5))
+        self.assertEqual(self.versions.scan_page("", 100, False, 5)[0]["session_id"], "old")
+        self.assertEqual(self.versions.checkpoint("activity_cursor"), "7")
+
+    async def test_daily_worker_cannot_release_a_newer_binding(self):
+        self.session("active")
+        (row,) = self.versions.scan_page("", 0, True, 1)
+        self.versions.register("active", "owner")
+        self.scanner.finish_session(row, "2026-11-19", True)
+        self.assertFalse(self.released)
+        (saved,) = self.versions.sessions()
+        self.assertEqual(saved["pending_reflection"], "2026-11-19")
+        self.assertFalse(saved["pending_release"])
+
+    async def test_quiet_sessions_wake_only_for_new_conversation_activity(self):
+        self.session("a", 0)
+        self.session("b", 0)
+        await self.tick(10, 0)
+        self.turn("b")
+        examined = []
+        self.memory.owner_for_session = lambda sid: examined.append(sid) or "owner"
+        await self.tick(10, 29)
+        self.assertEqual(examined, [])
+        await self.tick(10, 30)
+        self.assertEqual(examined, ["b"])
+        self.assertEqual([job["session"] for job in self.jobs], ["b"])
 
     async def test_each_session_waits_thirty_minutes_without_releasing_pins(self):
         self.session("a", 3)
@@ -158,7 +222,9 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
         self.jobs[0]["finished_at"] = datetime(2026, 11, 19, 10, 31).timestamp()
         await self.tick(10, 32)
         self.assertEqual(len(self.jobs), 1)
-        self.scanner = MemoryReflection(self.sync, self.worker, self.memory, self.sessions)
+        self.scanner = MemoryReflection(
+            self.sync, self.worker, self.memory, self.sessions, scan_events=self.sync.events
+        )
         await self.tick(11, 0)
         self.assertEqual(len(self.jobs), 1)
         await self.tick(11, 1)
@@ -196,7 +262,9 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
         await self.tick(12, 7)
         self.assertEqual(len(self.jobs), 1)
         self.turn("a")
-        self.scanner = MemoryReflection(self.sync, self.worker, self.memory, self.sessions)
+        self.scanner = MemoryReflection(
+            self.sync, self.worker, self.memory, self.sessions, scan_events=self.sync.events
+        )
         await self.tick(12, 8)
         self.assertEqual(len(self.jobs), 1)
         await self.tick(12, 36)
@@ -224,7 +292,9 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
         self.data["restoring"]["access"] = False
         await self.tick(12, 7)
         self.assertFalse(self.jobs)
-        self.scanner = MemoryReflection(self.sync, self.worker, self.memory, self.sessions)
+        self.scanner = MemoryReflection(
+            self.sync, self.worker, self.memory, self.sessions, scan_events=self.sync.events
+        )
         self.data["restoring"]["access"] = True
         await self.tick(12, 8)
         self.assertEqual(len(self.jobs), 1)
@@ -284,24 +354,26 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
 
     async def test_scopes_already_processed_independently_do_not_repeat(self):
         self.session("a", 2)
-        self.jobs.extend([
-            {
-                "session": "a",
-                "state": "completed",
-                "input": {
-                    "snapshot": {"completed_turn_ids": ["1"]},
-                    "maintenance_scopes": ("global",),
+        self.jobs.extend(
+            [
+                {
+                    "session": "a",
+                    "state": "completed",
+                    "input": {
+                        "snapshot": {"completed_turn_ids": ["1"]},
+                        "maintenance_scopes": ("global",),
+                    },
                 },
-            },
-            {
-                "session": "a",
-                "state": "running",
-                "input": {
-                    "snapshot": {"completed_turn_ids": ["1"]},
-                    "maintenance_scopes": ("project",),
+                {
+                    "session": "a",
+                    "state": "running",
+                    "input": {
+                        "snapshot": {"completed_turn_ids": ["1"]},
+                        "maintenance_scopes": ("project",),
+                    },
                 },
-            },
-        ])
+            ]
+        )
         await self.tick(10, 30)
         self.assertEqual(len(self.jobs), 3)
         self.assertEqual(self.jobs[-1]["input"]["snapshot"]["completed_turn_ids"], ["2"])
@@ -372,10 +444,22 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
             self.sessions, self.sync.events, memory, fixture.bindings, jobs.submit
         )
         scanner = MemoryReflection(sync, jobs, memory, self.sessions)
-        await scanner.tick(datetime(2026, 11, 19, 10, 30))
-        self.assertEqual(jobs.latest(fixture.owner, fixture.a, "a")["state"], "queued")
-        # A simultaneous manual/explicit trigger sees the durable queued receipt.
-        self.assertIsNone(sync.generate("a", fixture.owner))
+        release = asyncio.Event()
+        complete = fixture.model.complete
+
+        async def hold_model(*args, **kwargs):
+            await release.wait()
+            return await complete(*args, **kwargs)
+
+        fixture.model.complete = hold_model
+        try:
+            await scanner.tick(datetime(2026, 11, 19, 10, 30))
+            self.assertIn(
+                jobs.latest(fixture.owner, fixture.a, "a")["state"], ("queued", "running")
+            )
+            self.assertIsNone(sync.generate("a", fixture.owner))
+        finally:
+            release.set()
         await asyncio.gather(*tuple(jobs.tasks))
         self.assertEqual(jobs.latest(fixture.owner, fixture.a, "a")["state"], "completed")
         self.assertEqual(fixture.model.extractions, 1)

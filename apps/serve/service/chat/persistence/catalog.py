@@ -6254,8 +6254,20 @@ class SessionCatalogStore:
             )
             return dataclasses.replace(source, display_order=reordered.index(session_id))
 
+    def principals_for_sessions(self, session_ids):
+        if not session_ids:
+            return {}
+        with reader(self._database) as db:
+            placeholders = ",".join("?" for _ in session_ids)
+            return dict(
+                db.execute(
+                    f"SELECT session_id,principal_id FROM {SESSION_CATALOG_TABLE} WHERE session_id IN ({placeholders})",
+                    session_ids,
+                )
+            )
+
     def get(self, session_id: str) -> SessionCatalogRecord | None:
-        with closing(self._connect()) as connection, connection:
+        with reader(self._database) as connection:
             row = connection.execute(
                 f"SELECT * FROM {SESSION_CATALOG_TABLE} WHERE session_id = ?",
                 (session_id,),
