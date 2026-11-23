@@ -308,6 +308,7 @@ import {
   canCommitDataHome,
   StorageConfigError,
 } from './storage'
+import { loginNavigation } from './lease-navigation.ts'
 import { DesktopHandoff, type AdoptOutcome, type DesktopAuthSnapshot } from './handoff'
 import {
   drainInbox,
@@ -2964,7 +2965,7 @@ const desktopHandoff = new DesktopHandoff({
   },
   publish: publishDesktopAuth,
   revealWindow: (reason) => revealMainWindow(reason),
-  openExternal: (url) => shell.openExternal(url),
+  openExternal: loginNavigation((url) => shell.openExternal(url)),
   loopback: listenForLoginCallback,
   // 87515374：orphaned/失败相位落身份账（实例 id / app 路径 / home），下次同类反馈能直接
   // 判定「哪份副本、哪个 home 收到深链」。SCHOLARSEED_PROTOCOL 在闭包调用时才求值，

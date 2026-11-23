@@ -167,6 +167,7 @@
   },
   "loginFailure": {
     "account_base_unavailable": "The account service address is unavailable. Try again later.",
+    "lease_navigation_failed": "Could not send this sign-in request to the managed browser. Check the device lease and browser, then sign in again.",
     "open_browser_failed": "Could not open the system browser. Try again.",
     "bad_callback": "The sign-in callback is invalid. Start sign-in again.",
     "state_mismatch": "This sign-in could not be matched to the current app. Start sign-in again.",
