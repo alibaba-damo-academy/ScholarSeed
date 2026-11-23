@@ -3685,11 +3685,9 @@ declare module 'i18next' {
             "conversation-context": "在发送前管理注释、划词、技能与对话引用，在发送后查看引用详情。",
             "conversation-artifacts": "展示生成的文件与成果，并提供打开入口。",
             "conversation-citations": "关联回答与证据来源，便于查看和核对引用。",
-            "conversation-body": "呈现回答正文、公式、表格和 Markdown 内容。",
             "conversation-confirmation": "在执行需要授权的操作前，说明请求内容并由用户确认。",
             "conversation-clarify": "通过问题和选项澄清用户意图，保留补充输入。",
             "conversation-processing": "展示工具执行、任务计划和异常反馈。",
-            "conversation-chart": "用图表呈现数据关系与趋势。",
             "conversation-results": "组织检索结果，帮助用户比较和继续查看。",
             "conversation-review": "呈现文献综述与研究材料。",
             "button": "触发明确操作，区分主要动作与次要动作。",
@@ -3847,10 +3845,6 @@ declare module 'i18next' {
             "results": "科研结果",
             "review": "科研综述"
         },
-        "chartPreview": {
-            "title": "图表",
-            "general": "通用图表"
-        },
         "processingPreview": {
             "title": "处理过程",
             "exceptions": "异常与中断",
@@ -3898,12 +3892,6 @@ declare module 'i18next' {
                     "action": "重试"
                 }
             }
-        },
-        "bodyPreview": {
-            "title": "正文",
-            "formula": "公式",
-            "table": "简表",
-            "markdown": "Markdown"
         },
         "citationPreview": {
             "title": "引用",
@@ -5067,6 +5055,21 @@ declare module 'i18next' {
                 "second": "示例 B",
                 "third": "示例 C",
                 "pending": "待补充"
+            }
+        },
+        "researchPreview": {
+            "conversation": "对话展示",
+            "sidebar": "侧窗展示",
+            "scenes": "科研场景",
+            "usage": {
+                "results": {
+                    "conversation": "展示 40 篇文献的检索结果卡片与滚动预览，点击“查看”进入侧窗结果。",
+                    "sidebar": "展示同一组 40 篇文献的结果列表，支持勾选文献与批量加入。"
+                },
+                "review": {
+                    "conversation": "展示六篇公开文献综述的入口卡片，点击“查看”进入侧窗详情。",
+                    "sidebar": "展示同一份综述的大纲、文献引用和核对问题，保留原有未检查状态。"
+                }
             }
         }
     },

@@ -34,6 +34,8 @@ import processingExampleSource from './Processing.tsx?raw'
 import { MarkdownSample, MarkdownScenes } from './Markdown'
 import { markdownTypes } from './prose'
 import markdownExampleSource from './Markdown.tsx?raw'
+import { ResearchSample, ResearchScenes } from './Research'
+import researchExampleSource from './Research.tsx?raw'
 import { ConfirmationExample } from './Confirmation'
 import { AnnotationDetails, type AnnotationDisplay } from '../../features/assistant/Notes'
 import { ConversationDirectory } from './Directory'
@@ -49,13 +51,7 @@ import { ExampleNavigationContext } from './context'
 import { CoreExample, coreCode } from './Core'
 import { Showcase } from './Showcase'
 import { Scene, instanceCode, type SceneReference } from './Scene'
-import { OfficialCore, conversationCoreName, officialCoreData } from './Official'
-import {
-  ConversationPreview,
-  OfficialPreview,
-  conversationPreviewKind,
-  officialEntries,
-} from './Official'
+import { OfficialCore, officialCoreData, OfficialPreview, officialEntries } from './Official'
 import { OpenUIPreview, openUIEntries } from './OpenUI'
 import { exampleSectionCode, materialSessionRead } from './utils'
 import aiThinking from '../../assets/ai-thinking.gif'
@@ -3038,18 +3034,23 @@ export function ComponentsPage({
     externalNavigation?.onSelect?.(id)
     setActiveExample(id)
   }
+  const researchKind =
+    activeExample === 'conversation-results'
+      ? 'results'
+      : activeExample === 'conversation-review'
+        ? 'review'
+        : undefined
   const selectedConversationEntry = conversationEntries.find((item) => item.id === activeExample)
   const officialPreview =
     selectedConversationEntry && 'preview' in selectedConversationEntry
       ? selectedConversationEntry.preview
       : undefined
   const selectedOfficialEntry = officialEntries.find(
-    (item) => item.id === activeExample || item.name === officialPreview
+    (item) => item.id === activeExample || (!researchKind && item.name === officialPreview)
   )
   const selectedOpenUIEntry =
     openUIEntries.find((item) => item.id === activeExample) ??
     (activeExample === 'conversation-openui' ? openUIEntries[0] : undefined)
-  const selectedConversationPreview = conversationPreviewKind(activeExample)
   const [floatingToolbarOffset, setFloatingToolbarOffset] = useState({ x: 0, y: 0 })
   const [openMenuGroup, setOpenMenuGroup] = useState<ComponentMenuGroupId | null>('conversation')
   const [closedAlertIds, setClosedAlertIds] = useState<ReadonlySet<string>>(new Set())
@@ -3075,22 +3076,27 @@ export function ComponentsPage({
   const [sliderVolume, setSliderVolume] = useState([34])
   const [sliderPrice, setSliderPrice] = useState([21, 75])
   const [themePreview, setThemePreview] = useState<Exclude<Theme, 'system'>>('light')
-  const activeExampleCode = activeExample.startsWith('markdown-')
-    ? markdownExampleSource
-    : ['conversation-tools', 'conversation-plan', 'conversation-exceptions'].includes(activeExample)
-      ? processingExampleSource
-      : activeExample === 'conversation-approval' || activeExample === 'conversation-confirmation'
-        ? confirmationExampleSource
-        : activeExample === 'conversation-artifact-files' ||
-            activeExample === 'conversation-artifact-images'
-          ? artifactExampleSource
-          : activeExample === 'conversation-citation-sources' ||
-              activeExample === 'conversation-citation-markers'
-            ? citationExampleSource
-            : activeExample === 'alert'
-              ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
-              : extractSectionCode(componentsPageSource, activeExample)
+  const activeExampleCode = researchKind
+    ? researchExampleSource
+    : activeExample.startsWith('markdown-')
+      ? markdownExampleSource
+      : ['conversation-tools', 'conversation-plan', 'conversation-exceptions'].includes(
+            activeExample
+          )
+        ? processingExampleSource
+        : activeExample === 'conversation-approval' || activeExample === 'conversation-confirmation'
+          ? confirmationExampleSource
+          : activeExample === 'conversation-artifact-files' ||
+              activeExample === 'conversation-artifact-images'
+            ? artifactExampleSource
+            : activeExample === 'conversation-citation-sources' ||
+                activeExample === 'conversation-citation-markers'
+              ? citationExampleSource
+              : activeExample === 'alert'
+                ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
+                : extractSectionCode(componentsPageSource, activeExample)
   const sceneExample =
+    Boolean(researchKind) ||
     activeExample.startsWith('markdown-') ||
     [
       'conversation-tools',
@@ -3122,11 +3128,12 @@ export function ComponentsPage({
   useThemeEffect(externalNavigation ? state.theme : themePreview)
 
   const sample = (id: string): ReactNode => {
+    if (id === 'conversation-results' || id === 'conversation-review')
+      return <ResearchSample kind={id === 'conversation-results' ? 'results' : 'review'} />
     const markdown = markdownTypes.find((item) => `markdown-${item.id}` === id)
     if (markdown) return <MarkdownSample kind={markdown.id} />
     const entry = conversationEntries.find((item) => item.id === id)
     const officialName =
-      conversationCoreName(id) ??
       (entry && 'preview' in entry ? entry.preview : undefined) ??
       officialEntries.find((item) => item.id === id)?.name
     if (officialName) return <OfficialCore name={officialName} />
@@ -3200,7 +3207,7 @@ export function ComponentsPage({
     ...primitiveMenuItems,
     ...businessMenuItems,
   ].find((item) => item.id === activeExample)?.labelKey
-  const coreName = conversationCoreName(activeExample) ?? selectedOfficialEntry?.name
+  const coreName = selectedOfficialEntry?.name
   const sampleCode = coreName
     ? `<${coreName}\n  {...${JSON.stringify(officialCoreData(coreName), null, 2)}}\n/>`
     : coreCode(activeExample) || activeExampleCode
@@ -3283,8 +3290,7 @@ export function ComponentsPage({
           overlay
           className="h-full min-h-0 min-w-0"
           viewportClassName={
-            !externalNavigation &&
-            (selectedOfficialEntry || selectedOpenUIEntry || selectedConversationPreview)
+            !externalNavigation && (selectedOfficialEntry || selectedOpenUIEntry)
               ? 'h-full min-h-0 !overflow-hidden'
               : 'h-full min-h-0'
           }
@@ -3322,14 +3328,11 @@ export function ComponentsPage({
           >
             <div
               className={
-                selectedOfficialEntry || selectedOpenUIEntry || selectedConversationPreview
+                selectedOfficialEntry || selectedOpenUIEntry
                   ? 'flex h-[700px] min-h-0 min-w-0 flex-col'
                   : 'mb-[var(--vds-space-4)] grid min-h-0 grid-cols-[minmax(0,1fr)] gap-[var(--vds-space-4)]'
               }
             >
-              {selectedConversationPreview && (
-                <ConversationPreview kind={selectedConversationPreview} />
-              )}
               {selectedOfficialEntry && (
                 <OfficialPreview name={selectedOfficialEntry.name} onOpened={onExitPreview} />
               )}
@@ -3399,6 +3402,14 @@ export function ComponentsPage({
                         : undefined
                     }
                   />
+                </section>
+              )}
+              {researchKind && (
+                <section
+                  id={activeExample}
+                  className={exampleSectionClass(activeExample, activeExample)}
+                >
+                  <ResearchScenes kind={researchKind} reference={sceneReference} />
                 </section>
               )}
               {markdownTypes.map((item) => {
@@ -6427,7 +6438,6 @@ export function ComponentsPage({
             {!externalNavigation &&
               !selectedOfficialEntry &&
               !selectedOpenUIEntry &&
-              !selectedConversationPreview &&
               selectedConversationEntry?.status !== 'unbuilt' && (
                 <CodePreview code={activeExampleCode} />
               )}
