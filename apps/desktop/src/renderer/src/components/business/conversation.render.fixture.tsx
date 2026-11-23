@@ -566,6 +566,11 @@ export function Fixture(): React.JSX.Element {
           key={streamRevision}
           scrollControlTarget={scrollControlTarget}
           scrollbarTarget={externalScrollbar ? scrollbarTarget : null}
+          emptyContent={
+            new URLSearchParams(location.search).has('initialization') ? (
+              <Button data-testid="task-initialization">Start a research task</Button>
+            ) : undefined
+          }
         />
       </DisplayCardProvider>
     </DocumentWorkspaceContext.Provider>

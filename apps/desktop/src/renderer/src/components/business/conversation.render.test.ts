@@ -63,6 +63,22 @@ test('accepted empty executions retain skeletons until content or terminal state
   await expect(page.getByTestId('conversation-loading')).toHaveCount(0)
 })
 
+test('conversation initialization replaces the empty page only after loading ends', async (context) => {
+  const fixture = await renderFixture(ROOT)
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL(`${FIXTURE}?emptyExecution&initialization`, fixture.url).href)
+  for (const mode of ['resuming', 'running', 'waiting', 'queued', 'completed', 'failed']) {
+    await page.getByRole('button', { name: `Empty execution ${mode}`, exact: true }).click()
+    const loading = !['completed', 'failed'].includes(mode)
+    await expect(page.getByTestId('conversation-loading')).toHaveCount(loading ? 1 : 0)
+    await expect(page.getByTestId('task-initialization')).toHaveCount(loading ? 0 : 1)
+    await expect(page.getByText('开始一项科研任务', { exact: true })).toHaveCount(0)
+  }
+  await page.getByRole('button', { name: '已完成回答', exact: true }).click()
+  await expect(page.getByTestId('task-initialization')).toHaveCount(0)
+})
+
 test('runtime notice is hidden only after its own failure card enters the rendered stream', async (context) => {
   const fixture = await renderFixture(ROOT, {
     launch: () => chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL }),
