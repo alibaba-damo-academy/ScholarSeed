@@ -598,22 +598,30 @@ export function Fixture(): React.JSX.Element {
                     turnOutcomes: Object.fromEntries(
                       turns.map((turn) => [turn, mode === 'running' ? 'running' : 'completed'])
                     ),
+                    turnTimings: Object.fromEntries(
+                      turns.map((turn) => [
+                        turn,
+                        { startedAt: 1000, ...(mode === 'running' ? {} : { completedAt: 2000 }) },
+                      ])
+                    ),
                     conversation: turns.flatMap((turn): ConvItem[] => [
                       { kind: 'user', text: `${turn} question`, turnId: turn },
                       ...(mode === 'artifactsOnly'
                         ? []
                         : [{ kind: 'agent' as const, text: `${turn} answer`, turnId: turn }]),
-                      ...['report', 'notes'].map((name): ConvItem => ({
-                        kind: 'artifact',
-                        turnId: turn,
-                        artifact: {
-                          artifact_id: `${turn}-${name}`,
-                          publication_id: `${turn}-${name}`,
-                          path: `output/${turn}-${name}.md`,
-                          name: `${turn}-${name}.md`,
-                          role: 'final',
-                        },
-                      })),
+                      ...(mode === 'answerOnly' ? [] : ['report', 'notes']).map(
+                        (name): ConvItem => ({
+                          kind: 'artifact',
+                          turnId: turn,
+                          artifact: {
+                            artifact_id: `${turn}-${name}`,
+                            publication_id: `${turn}-${name}`,
+                            path: `output/${turn}-${name}.md`,
+                            name: `${turn}-${name}.md`,
+                            role: 'final',
+                          },
+                        })
+                      ),
                     ]),
                   },
                 },

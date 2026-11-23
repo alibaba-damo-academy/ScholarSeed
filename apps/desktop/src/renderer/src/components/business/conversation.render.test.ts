@@ -9,7 +9,7 @@ import { SKILLS_PATH } from '../../../../skills.ts'
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const FIXTURE = '/components/business/conversation.render.fixture.html'
 
-for (const mode of ['answer', 'answerDark', 'artifactsOnly', 'running']) {
+for (const mode of ['answer', 'answerDark', 'answerOnly', 'artifactsOnly', 'running']) {
   test(`turn source summaries follow all artifacts once per completed turn: ${mode}`, async (context) => {
     const fixture = await renderFixture(ROOT)
     context.after(() => fixture.close())
@@ -39,21 +39,32 @@ for (const mode of ['answer', 'answerDark', 'artifactsOnly', 'running']) {
     )
     await page.getByRole('button', { name: 'Turn sources', exact: true }).click()
     await expect(page.getByTestId('conversation-content')).toContainText('second question')
-    await expect(page.getByTestId('artifact-open')).toHaveCount(mode === 'running' ? 0 : 4)
+    await expect(page.getByTestId('artifact-open')).toHaveCount(
+      mode === 'running' || mode === 'answerOnly' ? 0 : 4
+    )
     const summaries = page.locator('[data-answer-source-list]')
     await expect(summaries).toHaveCount(mode === 'running' ? 0 : 2)
     if (mode === 'running') return
     const order = await page.getByTestId('conversation-content').evaluate((element) => {
       const nodes = [
         ...element.querySelectorAll(
-          '[data-artifact-list]:not([data-artifact-list] [data-artifact-list]), [data-answer-source-list]'
+          '[data-artifact-list]:not([data-artifact-list] [data-artifact-list]), [data-answer-source-list], [data-testid=turn-actions], [data-testid=turn-duration]:not([data-testid=turn-actions] [data-testid=turn-duration])'
         ),
       ]
       return nodes.map((node) =>
-        node.hasAttribute('data-answer-source-list') ? 'sources' : 'artifacts'
+        node.hasAttribute('data-answer-source-list')
+          ? 'sources'
+          : node.getAttribute('data-testid') === 'turn-actions'
+            ? 'actions'
+            : node.getAttribute('data-testid') === 'turn-duration'
+              ? 'duration'
+              : 'artifacts'
       )
     })
-    assert.deepEqual(order, ['artifacts', 'sources', 'artifacts', 'sources'])
+    const footer = mode === 'artifactsOnly' ? 'duration' : 'actions'
+    const turn = mode === 'answerOnly' ? ['sources', footer] : ['artifacts', 'sources', footer]
+    assert.deepEqual(order, [...turn, ...turn])
+    await expect(page.getByTestId('turn-duration')).toHaveCount(2)
   })
 }
 
