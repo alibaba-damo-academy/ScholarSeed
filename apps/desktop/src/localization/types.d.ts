@@ -3764,7 +3764,9 @@ declare module 'i18next' {
             "todo-panel": "查看任务计划与各步骤状态。",
             "workspace-files": "浏览工作区内的文件。",
             "conversation-images": "在发送前管理图片附件，在发送后查看图片与来源。",
-            "conversation-files": "在发送前管理文件附件，在发送后查看文件与文件夹。"
+            "conversation-files": "在发送前管理文件附件，在发送后查看文件与文件夹。",
+            "conversation-artifact-files": "展示生成的文件与文件夹，提供打开与导入入口。",
+            "conversation-artifact-images": "展示生成的图片，支持分组浏览与大图预览。"
         },
         "confirmation": {
             "details": "权限详情",
@@ -3805,7 +3807,28 @@ declare module 'i18next' {
             "title": "产物",
             "file": "文件产物",
             "images": "图片产物",
-            "combined": "组合示例"
+            "combined": "组合示例",
+            "singleFile": "单个文件",
+            "fileGroup": "文件分组",
+            "singleImage": "单张图片",
+            "imageGroup": "多张图片",
+            "scrolling": "横向滚动",
+            "scenes": "产物场景",
+            "imageName": "图片产物 {{index}}",
+            "report": "研究简报.md",
+            "data": "实验数据.csv",
+            "folder": "研究资料",
+            "reportMeta": "1.2 KB · Markdown",
+            "dataMeta": "4 行 · CSV",
+            "folderMeta": "文件夹",
+            "reveal": "显示文件位置",
+            "usage": {
+                "file": "展示单个文件的名称、格式及打开、导入入口。示例不读写真实文件。",
+                "files": "分组展示文件与文件夹，支持打开和文件导入入口。示例不读写真实文件。",
+                "image": "展示单张图片，点击可预览、缩放和拖动。",
+                "images": "分组展示多张图片，点击可打开预览并切换图片。",
+                "scroll": "图片较多时横向滚动浏览，点击可打开同组预览。"
+            }
         },
         "a2uiPreview": {
             "title": "A2UI",
