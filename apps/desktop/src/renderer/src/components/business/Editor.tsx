@@ -1,6 +1,7 @@
 import React from 'react'
+import { X } from 'lucide-react'
 import type { ComposerDraftStore } from '../../draft'
-import { Input, Textarea, type TextareaProps } from '../ui'
+import { IconButton, Input, Textarea, type TextareaProps } from '../ui'
 import { acceptsPrediction } from '../../prediction'
 
 const COMPOSITION_KEY_CODE = 229
@@ -12,6 +13,18 @@ const TEMPLATE_FIELD_CARET = '\u200b'
 function templateText(span: HTMLElement): string {
   if (span.childNodes.length === 1 && span.firstChild?.nodeName === 'BR') return ''
   return span.innerText.replace(TEMPLATE_FIELD_CARET, '')
+}
+
+function focusTemplateField(field: HTMLSpanElement): void {
+  const selection = field.ownerDocument.getSelection()
+  if (selection) {
+    const range = field.ownerDocument.createRange()
+    range.selectNodeContents(field)
+    range.collapse(false)
+    selection.removeAllRanges()
+    selection.addRange(range)
+  }
+  field.focus()
 }
 
 function referenceBounds(element: Element): DOMRect[] {
@@ -30,6 +43,7 @@ export interface ComposerEditorReference {
   key: string
   content: React.ReactNode
   onRemove?: () => void
+  removeLabel?: string
 }
 
 interface ComposerEditorProps extends Omit<
@@ -143,11 +157,7 @@ export const ComposerEditor = React.memo(function ComposerEditor({
   React.useEffect(() => {
     const field = templateInput.current
     if (!field?.isContentEditable) return
-    const frame = window.requestAnimationFrame(() => {
-      field.focus()
-      const selection = field.ownerDocument.getSelection()
-      if (field.firstChild) selection?.collapse(field.firstChild, field.textContent?.length ?? 0)
-    })
+    const frame = window.requestAnimationFrame(() => focusTemplateField(field))
     return () => window.cancelAnimationFrame(frame)
   }, [template?.generation])
   const composing = React.useRef(false)
@@ -426,9 +436,23 @@ export const ComposerEditor = React.memo(function ComposerEditor({
           {references?.map((reference) => (
             <div
               key={reference.key}
-              className="mr-[var(--vds-space-2)] inline-flex max-w-full align-baseline"
+              className="mr-[var(--vds-space-2)] inline-flex max-w-full items-center align-baseline"
             >
               {reference.content}
+              {editable && reference.onRemove && reference.removeLabel && (
+                <IconButton
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  icon={<X />}
+                  label={reference.removeLabel}
+                  onClick={() => {
+                    reference.onRemove?.()
+                    const field = templateInput.current
+                    if (field) focusTemplateField(field)
+                  }}
+                />
+              )}
             </div>
           ))}
           <span
