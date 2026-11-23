@@ -1,0 +1,571 @@
+import React, { useContext, useMemo, useState } from 'react'
+import { ArrowLeft, Check, MessageCircle, Plus, SquareLibrary, Tags } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import {
+  Button,
+  Card,
+  Divider,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+  EllipsisText,
+  EmptyState,
+  IconButton,
+  Link,
+  PageBody,
+  ScrollArea,
+  SearchBox,
+  Skeleton,
+  Spinner,
+  Tooltip,
+} from '../../components/ui'
+import { useApp } from '../../store'
+import { WebNavigationContext } from '../../contracts/navigation'
+import type { LiteratureErrorMessage } from './error'
+import { JoinLibraryMenu } from './JoinMenu'
+import { JoinedIcon, JoinedLabel } from './Joining'
+import { PaperThumbnail } from './Thumbnail'
+import {
+  HOT_ALL,
+  categoryLabel,
+  hotPaperDate,
+  hotSearchPaper,
+  paperCategories,
+  relatedSearchPaper,
+  useHotDetail,
+  type HotLanguage,
+  type HotPaper,
+} from './hotpapers'
+
+const ICON = 'size-[var(--vds-icon-8)] shrink-0'
+const META =
+  'text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]'
+const HEADING =
+  'm-0 flex min-h-[var(--vds-space-8)] items-center gap-[var(--vds-space-2)] !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !leading-[var(--vds-lh-subhead)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)]'
+
+/** Category filter driven by the upstream bilingual category_list (raw value is the cat param). */
+export function HotSubjects({
+  categories,
+  value,
+  onChange,
+  language,
+}: {
+  categories: Record<string, number>
+  value: string
+  onChange: (value: string) => void
+  language: HotLanguage
+}): React.JSX.Element {
+  const { t } = useTranslation('literature')
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const entries = useMemo(
+    () =>
+      Object.keys(categories)
+        .filter((raw) => raw !== HOT_ALL)
+        .map((raw) => ({ raw, label: categoryLabel(raw, language) }))
+        .sort((left, right) => left.label.localeCompare(right.label)),
+    [categories, language]
+  )
+  const search = query.trim().toLocaleLowerCase()
+  const visible = entries.filter((entry) => entry.label.toLocaleLowerCase().includes(search))
+  const selected = entries.find((entry) => entry.raw === value)
+  const choose = (raw: string): void => {
+    onChange(raw)
+    setOpen(false)
+  }
+  return (
+    <DropdownMenu
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setQuery('')
+        setOpen(next)
+      }}
+    >
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="md"
+          className={`!gap-[calc(var(--vds-space-3)/2)] !px-[var(--vds-space-2)] !py-[calc(var(--vds-space-3)/2)] ${value === HOT_ALL ? '!text-[var(--vds-text-tertiary)]' : '!text-[var(--vds-brand-text-primary)]'}`}
+          icon={<Tags className={`${ICON} text-[var(--vds-icon-outline-default)]`} />}
+          aria-label={t('discovery.hot.filter')}
+        >
+          {selected ? selected.label : t('discovery.hot.allCategories')}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        autoFocus={false}
+        className="w-[var(--vds-popover-width-md)]"
+      >
+        <div className="p-[var(--vds-space-2)]">
+          <SearchBox
+            autoFocus
+            size="sm"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t('discovery.hot.search')}
+            aria-label={t('discovery.hot.search')}
+          />
+        </div>
+        <ScrollArea
+          className="max-h-[var(--vds-command-list-max-height)] [&>[role=scrollbar]]:opacity-0 hover:[&>[role=scrollbar]]:opacity-[var(--vds-opacity-full)]"
+          overlay
+        >
+          <DropdownMenuRadioItem
+            variant="select"
+            className="aria-checked:!bg-transparent aria-checked:!text-[var(--vds-text-primary)] [&>svg]:!text-[var(--vds-brand-text-primary)]"
+            checked={value === HOT_ALL}
+            onSelect={() => choose(HOT_ALL)}
+          >
+            {t('discovery.hot.allCategories')}
+          </DropdownMenuRadioItem>
+          {visible.map((entry) => (
+            <DropdownMenuRadioItem
+              key={entry.raw}
+              variant="select"
+              className="aria-checked:!bg-transparent aria-checked:!text-[var(--vds-text-primary)] [&>svg]:!text-[var(--vds-brand-text-primary)]"
+              checked={value === entry.raw}
+              onSelect={() => choose(entry.raw)}
+            >
+              <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+            </DropdownMenuRadioItem>
+          ))}
+          {!visible.length && (
+            <p className={`m-0 px-[var(--vds-space-3)] py-[var(--vds-space-2)] ${META}`}>
+              {t('discovery.hot.noMatches')}
+            </p>
+          )}
+        </ScrollArea>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function HotCard({
+  paper,
+  language,
+  saved,
+  onOpen,
+  onJoined,
+}: {
+  paper: HotPaper
+  language: HotLanguage
+  saved: boolean
+  onOpen: (paper: HotPaper) => void
+  onJoined: (paper: HotPaper) => void
+}): React.JSX.Element {
+  const { t } = useTranslation('literature')
+  const categories = paperCategories(paper, language)
+  const metadata = hotSearchPaper(paper)
+  const date = hotPaperDate(paper.pubdate)
+  return (
+    <Card
+      data-testid={`hot-paper-${paper.id}`}
+      className="group/hot-card relative isolate flex min-w-0 flex-row overflow-hidden !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-transparent !p-0 !shadow-none"
+    >
+      <Button
+        unstyled
+        aria-label={t('discovery.hot.openPaper', { name: paper.title })}
+        className="absolute inset-0 rounded-[var(--vds-radius-6)] focus-visible:shadow-[var(--vds-discovery-focus-shadow)]"
+        onClick={() => onOpen(paper)}
+      />
+      <PaperThumbnail paper={metadata} compact />
+      <div
+        data-testid="hot-card-actions"
+        data-joined={saved}
+        className="data-[joined=true]:opacity-[var(--vds-opacity-full)] pointer-events-none absolute right-[var(--vds-space-4)] top-[calc(var(--vds-space-3)+var(--vds-lh-body-lv2)/2)] -translate-y-1/2 z-[var(--vds-z-local-control)] flex gap-[var(--vds-space-1)] opacity-0 group-hover/hot-card:pointer-events-auto group-hover/hot-card:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/hot-card:pointer-events-auto group-has-[:focus-visible]/hot-card:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)]"
+      >
+        {saved ? (
+          <JoinedIcon />
+        ) : (
+          <JoinLibraryMenu
+            papers={[metadata]}
+            label={t('discovery.prototype.joinLibrary')}
+            icon={<Plus className={ICON} />}
+            variant="secondary"
+            size="sm"
+            align="end"
+            iconOnly
+            className="!size-[var(--vds-control-height-sm)] !min-w-[var(--vds-control-height-sm)] !p-0 [&_svg]:!size-[var(--vds-icon-8)] !border !border-[var(--vds-divider-default)] !rounded-[var(--vds-radius-4)] !text-[var(--vds-text-tertiary)] !bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-hover)]"
+            showChevron={false}
+            onJoined={() => onJoined(paper)}
+          />
+        )}
+      </div>
+      <div
+        onClick={() => onOpen(paper)}
+        className="relative flex min-w-0 flex-1 cursor-pointer flex-col gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] font-[var(--vds-fw-regular)]"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[var(--vds-z-local-raised)] bg-[var(--vds-bg-white-hover-transparent)] opacity-0 group-hover/hot-card:opacity-[var(--vds-opacity-full)]"
+        />
+        <h2
+          data-joined={saved}
+          className="relative m-0 group-hover/hot-card:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] group-has-[:focus-visible]/hot-card:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] group-has-[[aria-expanded=true]]/hot-card:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] data-[joined=true]:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)] !text-[var(--vds-brand-text-primary)]"
+        >
+          <EllipsisText tooltipPortalled wrapperClassName="pointer-events-auto !block !w-full">
+            {paper.title}
+          </EllipsisText>
+        </h2>
+        <p className="relative m-0 h-[var(--vds-lh-body-lv1)] shrink-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
+          <EllipsisText tooltipPortalled wrapperClassName="pointer-events-auto !block !w-full">
+            {paper.abstract}
+          </EllipsisText>
+        </p>
+        <div className={`relative flex min-w-0 items-center gap-[var(--vds-space-2)] ${META}`}>
+          {paper.venue_name && (
+            <>
+              <span className="shrink-0">{paper.venue_name}</span>
+              <Divider
+                aria-hidden="true"
+                orientation="vertical"
+                className="!m-0 !min-h-0 !h-[calc(var(--vds-font-body-lv1)-var(--vds-space-1))] !self-center"
+              />
+            </>
+          )}
+          {date && (
+            <>
+              <span className="shrink-0">{date}</span>
+              <Divider
+                aria-hidden="true"
+                orientation="vertical"
+                className="!m-0 !min-h-0 !h-[calc(var(--vds-font-body-lv1)-var(--vds-space-1))] !self-center"
+              />
+            </>
+          )}
+          {paper.authors.length > 0 && (
+            <EllipsisText tooltipPortalled wrapperClassName="pointer-events-auto min-w-0">
+              {paper.authors.join(', ')}
+            </EllipsisText>
+          )}
+        </div>
+        {categories.length > 0 && (
+          <span className="pointer-events-auto relative flex min-w-0 items-center gap-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
+            <Tags className="size-[var(--vds-icon-6)] shrink-0" aria-hidden />
+            {categories.join(', ')}
+          </span>
+        )}
+      </div>
+    </Card>
+  )
+}
+
+export function HotDetail({
+  paper,
+  language,
+  saved,
+  onBack,
+  onJoined,
+}: {
+  paper: HotPaper
+  language: HotLanguage
+  saved: boolean
+  onBack: () => void
+  onJoined: (paper: HotPaper) => void
+}): React.JSX.Element {
+  const { t } = useTranslation('literature')
+  const { act } = useApp()
+  const navigateWeb = useContext(WebNavigationContext)
+  const { detail, loading } = useHotDetail(paper.id)
+  const [joinedRelated, setJoinedRelated] = useState<string[]>([])
+  const categories = paperCategories(paper, language)
+  const metadata = hotSearchPaper(paper)
+  const date = hotPaperDate(paper.pubdate)
+  const related = detail?.related_papers ?? []
+  const originalUrl = paper.doi ? `https://doi.org/${paper.doi}` : paper.url
+  const openOriginal = (url: string): void => {
+    try {
+      navigateWeb(url)
+    } catch {
+      void navigateWeb(url)
+    }
+  }
+  return (
+    <PageBody scroll="content" data-testid="hot-paper-detail" className="!block">
+      <div className="mx-auto flex w-full max-w-[calc(var(--vds-discovery-reader-width)+var(--vds-space-8)*2)] flex-col gap-[var(--vds-space-4)] px-[var(--vds-space-5)] pt-[var(--vds-space-5)] pb-[var(--vds-space-8)] @[900px]:px-[var(--vds-space-8)] font-[var(--vds-fw-regular)]">
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-4)]">
+          <Button
+            variant="ghost"
+            size="md"
+            className="!gap-[calc(var(--vds-space-3)/2)] !pl-0 !pr-[var(--vds-space-2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)]"
+            icon={<ArrowLeft className="size-[var(--vds-icon-8)]" />}
+            onClick={onBack}
+          >
+            {t('discovery.curated.back')}
+          </Button>
+          <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
+            <Tooltip content={t('discovery.discussPaper')} portalled side="top">
+              <IconButton
+                variant="icon"
+                size="md"
+                label={t('discovery.discussPaper')}
+                title={undefined}
+                icon={<MessageCircle className="size-[var(--vds-icon-8)]" />}
+                onClick={() =>
+                  act.startPanelDraft({
+                    composerText: t('discovery.hot.discussPrompt', {
+                      title: paper.title,
+                      authors: paper.authors.join(', '),
+                      url: originalUrl,
+                    }),
+                  })
+                }
+              />
+            </Tooltip>
+            {saved ? (
+              <Button variant="primary" size="md" disabled icon={<Check />}>
+                {t('discovery.prototype.joinedLibrary')}
+              </Button>
+            ) : (
+              <JoinLibraryMenu
+                papers={[metadata]}
+                label={t('discovery.prototype.joinLibrary')}
+                icon={<Plus className={ICON} />}
+                variant="primary"
+                size="md"
+                align="end"
+                showChevron={false}
+                onJoined={() => onJoined(paper)}
+              />
+            )}
+          </div>
+        </header>
+        <article className="flex w-full min-w-0 flex-col gap-[var(--vds-space-4)]">
+          <header className="flex flex-col gap-[var(--vds-space-2)] border-b border-[var(--vds-border-default)] pb-[var(--vds-space-4)]">
+            <h1 className="m-0 break-words !font-[family-name:var(--vds-font-serif)] !text-[length:var(--vds-font-display-lv1)] !leading-[var(--vds-lh-display-lv1)] !font-[var(--vds-fw-medium)] !text-[var(--vds-brand-text-primary)]">
+              {paper.title}
+            </h1>
+            <div className={`flex flex-wrap items-center gap-[var(--vds-space-2)] ${META}`}>
+              {paper.venue_name && (
+                <>
+                  <span>{paper.venue_name}</span>
+                  <Divider
+                    aria-hidden="true"
+                    orientation="vertical"
+                    className="!m-0 !min-h-0 !h-[var(--vds-space-2)] !self-center [--vds-divider-color:var(--vds-border-default)]"
+                  />
+                </>
+              )}
+              {date && (
+                <>
+                  <span>{date}</span>
+                  <Divider
+                    aria-hidden="true"
+                    orientation="vertical"
+                    className="!m-0 !min-h-0 !h-[var(--vds-space-2)] !self-center [--vds-divider-color:var(--vds-border-default)]"
+                  />
+                </>
+              )}
+              <span className="min-w-0">{paper.authors.join(', ')}</span>
+              {originalUrl && (
+                <>
+                  <Divider
+                    aria-hidden="true"
+                    orientation="vertical"
+                    className="!m-0 !min-h-0 !h-[var(--vds-space-2)] !self-center [--vds-divider-color:var(--vds-border-default)]"
+                  />
+                  <Link
+                    href={originalUrl}
+                    className="max-w-full !text-[var(--vds-link)] !no-underline hover:!underline"
+                    onClick={(event) => {
+                      event.preventDefault()
+                      openOriginal(originalUrl)
+                    }}
+                  >
+                    {t('discovery.hot.original')}
+                  </Link>
+                </>
+              )}
+            </div>
+            {categories.length > 0 && (
+              <span className={`inline-flex items-center gap-[var(--vds-space-1)] ${META}`}>
+                <Tags
+                  className="size-[var(--vds-icon-6)] text-[var(--vds-icon-outline-default)]"
+                  aria-hidden
+                />
+                {categories.join(', ')}
+              </span>
+            )}
+          </header>
+          <section className="flex flex-col gap-[var(--vds-space-3)]">
+            <h2 className={`${HEADING} gap-[var(--vds-space-2)]`}>
+              <SquareLibrary
+                className={`${ICON} text-[var(--vds-icon-outline-default)]`}
+                aria-hidden
+              />
+              {t('discovery.hot.abstract')}
+            </h2>
+            <Card className="!rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-[var(--vds-bg-component)] !px-[var(--vds-space-5)] !py-[var(--vds-space-4)] !shadow-none">
+              <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]">
+                {paper.abstract}
+              </p>
+            </Card>
+          </section>
+          <section className="flex flex-col gap-[var(--vds-space-3)]">
+            <h2 className={`${HEADING} gap-[var(--vds-space-2)]`}>
+              <SquareLibrary
+                className={`${ICON} text-[var(--vds-icon-outline-default)]`}
+                aria-hidden
+              />
+              {t('discovery.hot.related')}
+            </h2>
+            {loading && (
+              <div className="flex items-center gap-[var(--vds-space-2)]">
+                <Spinner size="sm" />
+                <span className={META}>{t('discovery.hot.relatedLoading')}</span>
+              </div>
+            )}
+            {!loading && !related.length && (
+              <p className={`m-0 ${META}`}>{t('discovery.hot.relatedEmpty')}</p>
+            )}
+            <div className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)] px-[var(--vds-space-3)] divide-y divide-[var(--vds-divider-default)]">
+              {related.map((item) => {
+                const relatedKey = item.url || item.title
+                const joined = joinedRelated.includes(relatedKey)
+                return (
+                  <div
+                    key={relatedKey}
+                    data-testid="hot-related-paper"
+                    className="group/related-card -mx-[var(--vds-space-3)] grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-[var(--vds-space-3)] gap-y-[var(--vds-space-1)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] hover:bg-[var(--vds-bg-gray-default-transparent)]"
+                  >
+                    <Link
+                      href={item.url}
+                      className="min-w-0 !font-[family-name:var(--vds-font-main)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-link)] !no-underline hover:!underline hover:!text-[var(--vds-brand-text-primary)]"
+                      onClick={(event) => {
+                        event.preventDefault()
+                        if (item.url) openOriginal(item.url)
+                      }}
+                    >
+                      <EllipsisText tooltipPortalled wrapperClassName="!flex !w-full">
+                        {item.title}
+                      </EllipsisText>
+                    </Link>
+                    <div className="col-start-2 row-start-1 -my-[var(--vds-space-half)] hidden shrink-0 items-start group-hover/related-card:flex group-focus-within/related-card:flex has-[[aria-expanded=true]]:flex [@media(hover:none)]:flex">
+                      {joined ? (
+                        <JoinedLabel />
+                      ) : (
+                        <JoinLibraryMenu
+                          papers={[relatedSearchPaper(item)]}
+                          label={t('discovery.prototype.joinLibrary')}
+                          variant="ghost"
+                          icon={<Plus className={ICON} />}
+                          className="!h-auto !min-h-0 !gap-[var(--vds-space-1)] !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !text-[var(--vds-brand-text-primary)] !border-0 !px-[var(--vds-space-2)] !py-[var(--vds-space-half)] !leading-[var(--vds-lh-body-lv2)]"
+                          size="sm"
+                          align="start"
+                          showChevron={false}
+                          onJoined={() =>
+                            setJoinedRelated((current) => [...new Set([...current, relatedKey])])
+                          }
+                        />
+                      )}
+                    </div>
+                    {item.abstract && (
+                      <span className="col-span-2 min-w-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+                        <EllipsisText tooltipPortalled wrapperClassName="!block !w-full">
+                          {item.abstract}
+                        </EllipsisText>
+                      </span>
+                    )}
+                    <span
+                      className={`col-span-2 flex min-w-0 items-center gap-[var(--vds-space-2)] ${META}`}
+                    >
+                      {[item.venue_name, hotPaperDate(item.pubdate), item.authors.join(', ')]
+                        .filter(Boolean)
+                        .map((value, index) => (
+                          <React.Fragment key={index}>
+                            {index > 0 && (
+                              <Divider
+                                aria-hidden="true"
+                                orientation="vertical"
+                                className="!m-0 !min-h-0 !h-[var(--vds-space-2)] !self-center [--vds-divider-color:var(--vds-border-default)]"
+                              />
+                            )}
+                            <EllipsisText
+                              tooltipPortalled
+                              wrapperClassName={index < 2 ? 'shrink-0' : 'min-w-0'}
+                            >
+                              {value}
+                            </EllipsisText>
+                          </React.Fragment>
+                        ))}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        </article>
+      </div>
+    </PageBody>
+  )
+}
+
+/** The hot-topics card grid (loading / error / empty / cards); detail is owned by the host. */
+export function HotGrid({
+  papers,
+  loading,
+  error,
+  hasData,
+  language,
+  saved,
+  onOpen,
+  onJoined,
+  onRetry,
+}: {
+  papers: HotPaper[]
+  loading: boolean
+  error: LiteratureErrorMessage | null
+  hasData: boolean
+  language: HotLanguage
+  saved: readonly string[]
+  onOpen: (paper: HotPaper) => void
+  onJoined: (paper: HotPaper) => void
+  onRetry: () => void
+}): React.JSX.Element {
+  const { t } = useTranslation('literature')
+  if (loading && !hasData) {
+    return (
+      <div className="grid grid-cols-1 gap-[var(--vds-space-4)] discovery-wide:grid-cols-2">
+        {Array.from({ length: 6 }, (_, index) => (
+          <Skeleton key={index} className="h-[var(--vds-discovery-card-height)] w-full" />
+        ))}
+      </div>
+    )
+  }
+  if (error) {
+    return (
+      <EmptyState
+        title={t(error.key)}
+        action={
+          <Button variant="primary" onClick={onRetry}>
+            {t('discovery.hot.retry')}
+          </Button>
+        }
+      />
+    )
+  }
+  if (!papers.length) {
+    return (
+      <EmptyState title={t('discovery.hot.empty')} description={t('discovery.hot.emptyHint')} />
+    )
+  }
+  return (
+    <div
+      data-testid="hot-paper-grid"
+      className="grid grid-cols-1 gap-[var(--vds-space-4)] discovery-wide:grid-cols-2"
+    >
+      {papers.map((paper) => (
+        <HotCard
+          key={paper.id}
+          paper={paper}
+          language={language}
+          saved={saved.includes(paper.id)}
+          onOpen={onOpen}
+          onJoined={onJoined}
+        />
+      ))}
+    </div>
+  )
+}

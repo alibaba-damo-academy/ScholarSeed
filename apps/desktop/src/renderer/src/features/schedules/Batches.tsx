@@ -168,7 +168,7 @@ export function Batches({
         {displayed.map((run, index) => (
           <div
             key={run.id}
-            className="group/batch relative flex min-w-0 items-center rounded-[var(--vds-radius-2)] after:pointer-events-none after:absolute after:inset-x-[calc(var(--vds-space-1)+var(--vds-space-half))] after:bottom-0 after:h-[var(--vds-border-width-1)] after:bg-[var(--vds-divider-default)] data-[last=true]:after:hidden hover:bg-[var(--vds-bg-white-hover-transparent)]"
+            className="group/batch relative flex min-w-0 items-center rounded-[var(--vds-radius-2)] after:pointer-events-none after:absolute after:inset-x-[calc(var(--vds-space-1)+var(--vds-space-half))] after:bottom-0 after:h-[var(--vds-border-width-1)] after:bg-[var(--vds-divider-menu)] data-[last=true]:after:hidden hover:bg-[var(--vds-bg-white-hover-transparent)]"
             aria-current={run.session_id === sessionId ? 'true' : undefined}
             data-testid="schedule-overview-run"
             data-last={index === displayed.length - 1}
@@ -206,14 +206,14 @@ export function Batches({
                 </span>
                 <span
                   aria-hidden="true"
-                  className={`flex size-[var(--vds-icon-6)] shrink-0 items-center justify-center [&_svg]:!size-full ${run.status === 'completed' ? 'invisible' : ''} ${!selecting && run.session_id ? 'group-hover/batch:invisible group-focus-within/batch:invisible' : ''}`}
+                  className={`flex size-[var(--vds-icon-6)] -translate-x-[var(--vds-space-half)] shrink-0 items-center justify-center [&_svg]:!size-full ${run.status === 'completed' ? 'invisible' : ''} ${!selecting && run.session_id ? 'group-hover/batch:invisible group-focus-within/batch:invisible' : ''}`}
                 >
                   {RUN_INDICATORS[runStatus(run)]}
                 </span>
               </span>
               <span className="sr-only">{scheduleLabels(t).statuses[runStatus(run)]}</span>
               <span
-                className="block min-w-0 truncate text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] font-[var(--vds-fw-regular)] text-[var(--vds-text-placeholder)]"
+                className="block min-w-0 truncate text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-placeholder)]"
                 data-testid="schedule-overview-run-description"
               >
                 {run.status === 'completed' && run.title?.trim()
@@ -228,7 +228,7 @@ export function Batches({
                     icon={<EllipsisVertical />}
                     size="xs"
                     variant="ghostIcon"
-                    className="absolute top-[calc((var(--vds-lh-body-lv1)-var(--vds-icon-6))/2)] right-0 opacity-0 group-hover/batch:opacity-[var(--vds-opacity-full)] group-focus-within/batch:opacity-[var(--vds-opacity-full)] data-[state=open]:opacity-[var(--vds-opacity-full)] [&_svg]:!size-[var(--vds-icon-6)]"
+                    className="absolute top-[calc((var(--vds-lh-body-lv1)-var(--vds-icon-6))/2)] right-[var(--vds-space-1)] opacity-0 group-hover/batch:opacity-[var(--vds-opacity-full)] group-focus-within/batch:opacity-[var(--vds-opacity-full)] data-[state=open]:opacity-[var(--vds-opacity-full)] [&_svg]:!size-[var(--vds-icon-6)]"
                     label={t('batchActions', { name: label(run) })}
                   />
                 </DropdownMenuTrigger>

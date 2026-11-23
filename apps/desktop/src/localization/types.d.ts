@@ -1212,7 +1212,7 @@ declare module 'i18next' {
             "sourceUnavailable": "无法打开来源，来源可能已删除或不可用。",
             "empty": "暂无",
             "directory": "在文件夹中打开",
-            "directoryMac": "访达中打开",
+            "directoryMac": "在访达打开",
             "directoryFailed": "无法打开产物工作目录，请重试。"
         },
         "loginPrompt": {
@@ -1268,6 +1268,7 @@ declare module 'i18next' {
         "project": {
             "required": "请填写项目名",
             "createFailed": "无法创建项目，请重试。",
+            "folderBusy": "所选文件夹或其上级、下级目录可能已被其他项目占用。请选择其他文件夹，或移除占用目录的项目后重试。",
             "saveFailed": "保存失败",
             "removeFailed": "移除失败",
             "created": "已创建项目 {{name}}",
@@ -4970,6 +4971,24 @@ declare module 'i18next' {
                 "empty": "「{{topic}}」暂无推荐论文",
                 "emptyHint": "可以选择其他学科，或查看全部论文。"
             },
+            "hot": {
+                "filter": "筛选类目",
+                "allCategories": "全部学科",
+                "search": "搜索类目…",
+                "noMatches": "未找到匹配的类目",
+                "openPaper": "打开《{{name}}》",
+                "abstract": "论文摘要",
+                "related": "参考文献",
+                "relatedLoading": "正在加载参考文献…",
+                "relatedEmpty": "暂无参考文献",
+                "citations": "引用 {{count}} 处",
+                "original": "原文",
+                "loadFailed": "热门论文加载失败",
+                "retry": "重试",
+                "empty": "暂无热门论文",
+                "emptyHint": "换个类目试试，或查看全部类目。",
+                "discussPrompt": "请结合下面这篇论文，帮我理解它的核心方法、关键发现与局限，并标明依据；若无法获取全文，请明确说明。\n\n论文：{{title}}\n作者：{{authors}}\n原文：{{url}}"
+            },
             "guide": {
                 "emptyHint": "可加入文献库，开启书深 AI 解读",
                 "hint": "加入文献库，开启书深 AI 解读",
@@ -4984,8 +5003,10 @@ declare module 'i18next' {
                 "interests": "感兴趣的研究主题",
                 "coldStart": "添加感兴趣的研究领域或关键词，用于完善推荐偏好，不会筛选论文。",
                 "preferencesTitle": "论文推荐偏好",
-                "addKeywordTitle": "添加关键词",
-                "keywordName": "名称",
+                "addKeywordTitle": "论文推荐偏好",
+                "keywordName": "输入关键词",
+                "keywordHint": "输入后按 Enter 生成标签，可连续输入多个关键词。",
+                "keywordInvalid": "每个关键词请输入 1–{{count}} 个字符。",
                 "dismiss": "我知道了",
                 "addNow": "立即添加",
                 "cancel": "取消",
@@ -7459,6 +7480,7 @@ declare module 'i18next' {
         },
         "notices": {
             "removeFailed": "未能移除项目（{{code}}），请确认原因后重试。",
+            "removeBusy": "书深正在处理任务或文件，请等待完成后重试移除。",
             "archivesReadFailed": "无法读取已归档的项目，请重试。",
             "renamed": "已改名（本地目录名不变）",
             "archived": "已归档，项目从默认列表收起，可随时在归档区恢复",
@@ -8232,6 +8254,7 @@ declare module 'i18next' {
         }
     },
     "schedules": {
+        "overviewTitle": "定时任务：{{name}}",
         "enabled": "已启用",
         "noNextRun": "暂无下一次执行",
         "notExecuted": "尚无可查看的执行批次，可编辑计划或立即执行。",
@@ -8382,6 +8405,8 @@ declare module 'i18next' {
         "chooseDay": "请至少选择一天。",
         "monthDay": "每月执行日期",
         "date": "执行日期",
+        "dateFormat": "YYYY-MM-DD",
+        "chooseDate": "选择执行日期",
         "interval": "间隔分钟数",
         "minutes": "分",
         "hourMinute": "每小时执行分钟",
@@ -8443,8 +8468,10 @@ declare module 'i18next' {
         "retry": "重试",
         "actionFailed": "操作未完成，请刷新后重试。任务正在运行时不能重复运行或删除。",
         "pauseTask": "暂停{{name}}",
-        "turnOffTask": "关闭定时任务",
-        "turnOnTask": "打开定时任务",
+        "turnOffTask": "停用定时任务",
+        "turnOnTask": "启用定时任务",
+        "taskEnabled": "定时任务已启用",
+        "taskDisabled": "定时任务已停用",
         "enableTask": "启用{{name}}",
         "next": "下次执行：{{time}}",
         "paused": "已暂停",
@@ -8498,6 +8525,9 @@ declare module 'i18next' {
         "invalidCard": "任务信息不完整，请在对话中补充执行时间和任务内容。"
     },
     "shell": {
+        "accountMenu": {
+            "systemAppearance": "系统（{{appearance}}）"
+        },
         "navigation": {
             "activity": {
                 "home": "项目中心",
@@ -9186,6 +9216,16 @@ declare module 'i18next' {
             "noDocument": "该版本未提供可读的技能说明。"
         },
         "classification": {
+            "categories": {
+                "evidence": "信息发现与证据综合",
+                "design": "研究设计与方法审查",
+                "analysis": "数据处理与实证分析",
+                "modeling": "建模、仿真与计算发现",
+                "laboratory": "实验执行与实验室",
+                "writing": "学术写作与研究传播",
+                "infrastructure": "研究工程与计算基础设施",
+                "workflows": "研究项目与工作流编排"
+            },
             "more": "更多",
             "collapse": "收起",
             "label": "科研分类",
@@ -9508,7 +9548,17 @@ declare module 'i18next' {
             "close": "关闭标签"
         },
         "calendar": {
-            "caption": "2026 年 9 月"
+            "caption": "2026 年 9 月",
+            "previousMonth": "上个月",
+            "nextMonth": "下个月",
+            "year": "年份",
+            "month": "月份",
+            "clear": "清除",
+            "today": "今天",
+            "previousYear": "上一年",
+            "nextYear": "下一年",
+            "previousYears": "上一组年份",
+            "nextYears": "下一组年份"
         },
         "otp": {
             "slot": "验证码第 {{position}} 位"

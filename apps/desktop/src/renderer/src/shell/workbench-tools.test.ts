@@ -295,6 +295,9 @@ test('page tool registration changes preserve a running tool which remains avail
     modelContext: {
       registerTool: (tool: PageTool, { signal }: { signal: AbortSignal }) => {
         registrations.set(tool.name, { tool, signal })
+        return new Promise<void>((_, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+        })
       },
     },
   } as unknown as Document

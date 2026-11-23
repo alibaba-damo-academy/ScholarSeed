@@ -28,7 +28,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '../ui'
-import { accountMenuItems, accountMenuText } from './accountview'
+import { accountAppearanceText, accountMenuItems, accountMenuText } from './accountview'
+import { useAppliedTheme } from '../../theme'
 
 const ACCOUNT_ICONS = {
   [MENU_ACTION.login]: GraduationCap,
@@ -53,6 +54,7 @@ export function AccountMenuPanel({
   const [openSubmenu, setOpenSubmenu] = useState<string | null>(null)
   const languageTrigger = useRef<HTMLButtonElement | null>(null)
   const translate = accountMenuText(view.locale)
+  const appliedTheme = useAppliedTheme()
   const credits = view.credits
   const balance =
     credits.phase === 'loading'
@@ -102,7 +104,7 @@ export function AccountMenuPanel({
                   {translate(appearance ? 'preferences.appearance' : 'preferences.language')}
                 </span>
                 <span className="min-w-0 truncate text-right text-[var(--vds-text-tertiary)]">
-                  {selected?.label}
+                  {appearance ? accountAppearanceText(view, appliedTheme) : selected?.label}
                 </span>
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent

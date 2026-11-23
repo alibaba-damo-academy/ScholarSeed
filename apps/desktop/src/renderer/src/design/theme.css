@@ -21,6 +21,7 @@
   /* 多选筛选里「没被选中」的降透明度：比 disabled 更淡，用于把选中项从密集色块里衬出来。 */
   --vds-opacity-deemphasized: 0.3;
   --vds-opacity-calendar-picker: 0.6;
+  --vds-calendar-width: 280px;
   --vds-opacity-disabled: 0.5;
   --vds-opacity-menu-disabled: 0.45;
   --vds-opacity-navigation-disabled: 0.35;

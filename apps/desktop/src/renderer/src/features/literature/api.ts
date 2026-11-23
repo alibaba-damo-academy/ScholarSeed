@@ -19,6 +19,7 @@ import type {
   ResultLibraryState,
 } from '../../contracts/literature'
 import type { PaperMetaPayload, PaperMetaQuery } from './metadata'
+import type { HotList, HotPaperDetail } from './hotpapers'
 import type { InsightRequest } from './insights'
 import type { NoteSourceCandidates, NoteSourceGroup, ResolvedNoteSource } from './sources'
 import type { LiteratureCollection, LiteratureItem, LiteratureTag } from './state'
@@ -41,6 +42,8 @@ const REQUEST_FAILED = 'REQUEST_FAILED'
 /** serve 代理端点不在 /api/v1 之下, 与 searches 一样自成一个根。 */
 const PAPER_META_ROOT = '/api/literature/papermeta'
 const PAPER_META_REQUEST_FAILED = 'PAPER_META_REQUEST_FAILED'
+const HOT_PAPERS_ROOT = '/api/literature/hotpapers'
+const HOT_PAPERS_REQUEST_FAILED = 'HOTPAPERS_REQUEST_FAILED'
 export const ZOTERO_LIBRARY_ROOT_KEY = '__library__'
 export class LiteratureApiError extends Error {
   constructor(readonly failure: ApiFailure) {
@@ -398,6 +401,27 @@ export async function fetchPaperMeta(query: PaperMetaQuery): Promise<PaperMetaPa
   })
   if (!response.ok) throw await apiFailure(response, PAPER_META_REQUEST_FAILED)
   return (await response.json()) as PaperMetaPayload
+}
+
+/**
+ * 热门主题真实数据源: 经 serve 代理匿名读取 PaperHub 公开端点 (渲染层直连会被 CORS 拦截)。
+ * ``category`` 传类目原值 (中英文竖线连接); 空串取全部类目。失败折成 ``LiteratureApiError``。
+ */
+export async function fetchHotPapers(category: string, signal?: AbortSignal): Promise<HotList> {
+  const endpoint = new URL(`${base()}${HOT_PAPERS_ROOT}`, window.location.href)
+  if (category) endpoint.searchParams.set('cat', category)
+  const response = await fetch(endpoint, { credentials: 'include', signal })
+  if (!response.ok) throw await apiFailure(response, HOT_PAPERS_REQUEST_FAILED)
+  return (await response.json()) as HotList
+}
+
+/** 单篇热门论文详情: 在列表记录字段之外补 ``related_papers`` (相关文献)。 */
+export async function fetchHotPaper(id: string, signal?: AbortSignal): Promise<HotPaperDetail> {
+  const endpoint = new URL(`${base()}${HOT_PAPERS_ROOT}`, window.location.href)
+  endpoint.searchParams.set('id', id)
+  const response = await fetch(endpoint, { credentials: 'include', signal })
+  if (!response.ok) throw await apiFailure(response, HOT_PAPERS_REQUEST_FAILED)
+  return (await response.json()) as HotPaperDetail
 }
 export interface AttachmentImportOptions {
   project: string
