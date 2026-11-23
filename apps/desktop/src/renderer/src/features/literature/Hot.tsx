@@ -1,13 +1,5 @@
 import React, { useContext, useMemo, useState } from 'react'
-import {
-  ArrowLeft,
-  Check,
-  ChevronLeft,
-  MessageCircle,
-  Plus,
-  SquareLibrary,
-  Tags,
-} from 'lucide-react'
+import { ArrowLeft, Check, ChevronLeft, MessageCircle, Plus, Tags } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   Button,
@@ -468,13 +460,7 @@ export function HotDetail({
             )}
           </header>
           <section className="flex flex-col gap-[var(--vds-space-3)]">
-            <h2 className={`${HEADING} gap-[var(--vds-space-2)]`}>
-              <SquareLibrary
-                className={`${ICON} text-[var(--vds-icon-outline-default)]`}
-                aria-hidden
-              />
-              {t('discovery.hot.abstract')}
-            </h2>
+            <h2 className={`${HEADING} gap-[var(--vds-space-2)]`}>{t('discovery.hot.abstract')}</h2>
             <Card className="!rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-[var(--vds-bg-component)] !px-[var(--vds-space-5)] !py-[var(--vds-space-4)] !shadow-none">
               <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]">
                 {paper.abstract}
@@ -482,13 +468,7 @@ export function HotDetail({
             </Card>
           </section>
           <section className="flex flex-col gap-[var(--vds-space-3)]">
-            <h2 className={`${HEADING} gap-[var(--vds-space-2)]`}>
-              <SquareLibrary
-                className={`${ICON} text-[var(--vds-icon-outline-default)]`}
-                aria-hidden
-              />
-              {t('discovery.hot.related')}
-            </h2>
+            <h2 className={`${HEADING} gap-[var(--vds-space-2)]`}>{t('discovery.hot.related')}</h2>
             {loading && (
               <div className="flex items-center gap-[var(--vds-space-2)]">
                 <Spinner size="sm" />
