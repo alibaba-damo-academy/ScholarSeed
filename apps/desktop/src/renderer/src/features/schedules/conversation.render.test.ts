@@ -16,7 +16,7 @@ const modules: Record<string, string> = {
     const state = {projects: [{id: 'project', path: '/project'}]}
     export const activeThread = () => ({sessionId: window.probe.session, projectPath: '/project'})
     export const selectedProject = () => state.projects[0]
-    export const useApp = () => ({state, act: {openSession: id => window.probe.opened = id}})
+    export const useApp = () => ({state, set: patch => Object.assign(window.probe, patch), act: {openSession: id => window.probe.opened = id}})
   `,
   './api': `
     export const cachedSchedules = () => ({tasks: [], runs: []})
@@ -96,7 +96,7 @@ const plugin: Plugin = {
       const root = createRoot(document.getElementById('root'))
       const ScheduleOverview = () => <ToastProvider><OverviewContent/><Toaster/></ToastProvider>
       const Shared = () => { const [open, setOpen] = React.useState(false); return <ToastProvider><ScheduleOverviewAnchor requestOverviewOpen={() => setOpen(true)}/>{open && <ScheduleOverview/>}</ToastProvider> }
-      const runs = Array.from({length: 7}, (_, index) => ({id: 'run-' + index, task_id: 'a', session_id: 'session-' + index, name: 'Task A', title: 'Result title ' + index, status: index === 1 ? 'interrupted' : 'completed', started_at: Date.now() / 1000 - index * 86400, finished_at: Date.now() / 1000, error: null}))
+      const runs = Array.from({length: 7}, (_, index) => ({id: 'run-' + index, task_id: 'a', session_id: 'session-' + index, name: 'Task A', title: index === 2 ? undefined : 'Result title ' + index, status: index === 1 ? 'interrupted' : 'completed', started_at: Date.now() / 1000 - index * 86400, finished_at: Date.now() / 1000, error: null}))
       const render = () => root.render(location.search.includes('toolbar') ? <><ScheduleConversationTitle>Conversation title</ScheduleConversationTitle><ScheduleConversationEdit/></> : location.search.includes('records') ? <Records runs={[{...runs[0], status:'missed', error:'schedule_missed_offline', session_id:null}]} tasks={[task]} busy={false} isTaskRunning={()=>false} onOpen={()=>{window.probe.opened='unexpected'}} onRetry={()=>{}} onStop={()=>{}}/> : location.search.includes('batches') ? <Batches projectId='project' runs={runs} sessionId='session-0'/> : location.search.includes('receipt') ? <ToastProvider><Proposal cardId='new' content={{task_id: 'a'}}/></ToastProvider> : location.search.includes('draft') ? <ToastProvider><Proposal cardId='old' content={task}/></ToastProvider> : location.search.includes('shared') ? <Shared/> : location.search.includes('page') ? <ToastProvider><SchedulesPage/></ToastProvider> : <ScheduleOverview/>)
       window.probe = {session: 'a', tasks: {a: {...task, id: 'a'}, b: {...task, id: 'b', name: 'Task B'}},
         reads: [], attempts: [], listReads: 0, groupReads: 0, conversationReads: 0, holdReads: false, save: null,
@@ -175,15 +175,15 @@ async function withOverview(
   }
 }
 
-test('overview records separate execution time from titles and keep navigation and expansion', async () => {
+test('overview records show names above status descriptions and keep navigation and expansion', async () => {
   await withOverview(async (page) => {
     const rows = page.getByTestId('schedule-overview-run')
     await expect(rows).toHaveCount(5)
-    await expect(rows.first().getByTestId('schedule-overview-run-time')).not.toContainText(
-      'Result title'
+    await expect(rows.first().getByTestId('schedule-overview-run-time')).toHaveText(
+      'Result title 0'
     )
     await expect(rows.first().getByTestId('schedule-overview-run-description')).toHaveText(
-      'Result title 0'
+      'overviewDescriptions.completed'
     )
     await expect(rows.nth(1).getByTestId('schedule-overview-run-description')).toHaveText(
       'overviewDescriptions.interrupted'
@@ -201,6 +201,25 @@ test('overview records separate execution time from titles and keep navigation a
     await expect(rows).toHaveCount(7)
     await page.getByRole('button', { name: 'showLessHistory', exact: true }).click()
     await expect(rows).toHaveCount(5)
+  }, 'batches')
+})
+
+test('batch rename receives the displayed name for renamed and default date records', async () => {
+  await withOverview(async (page) => {
+    const rows = page.getByTestId('schedule-overview-run')
+    for (const index of [0, 1, 2]) {
+      const row = rows.nth(index)
+      const title = await row.getByTestId('schedule-overview-run-time').textContent()
+      assert.ok(title)
+      await row.getByRole('button', { name: /^batchActions$/ }).click()
+      await page.getByRole('menuitem', { name: 'renameBatch', exact: true }).click()
+      assert.deepEqual(
+        await page.evaluate(
+          () => (window as unknown as { probe: { sessionRename: unknown } }).probe.sessionRename
+        ),
+        { sessionId: `session-${index}`, originalTitle: title, mode: 'dialog' }
+      )
+    }
   }, 'batches')
 })
 
