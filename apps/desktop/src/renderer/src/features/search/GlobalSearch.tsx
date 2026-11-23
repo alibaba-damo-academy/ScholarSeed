@@ -247,7 +247,9 @@ export function GlobalSearch(): React.JSX.Element {
           data-testid="global-search-results"
           ref={resultsRef}
         >
-          {hits === null ? (
+          {loading ? (
+            <div className={SEARCH_HINT_CLASS}>{t('search.project.loading')}</div>
+          ) : hits === null ? (
             <div className={SEARCH_GROUP_CLASS} data-testid="search-recent">
               <div className={SEARCH_GROUP_HEADING_CLASS}>
                 <Clock3 size={14} strokeWidth={1.45} />
@@ -305,8 +307,6 @@ export function GlobalSearch(): React.JSX.Element {
                 />
               )}
             </div>
-          ) : loading ? (
-            <div className={SEARCH_HINT_CLASS}>{t('search.project.loading')}</div>
           ) : grouped.length === 0 ? (
             <EmptyState variant="compact" data-testid="search-empty" title={t('search.noHits')} />
           ) : (
