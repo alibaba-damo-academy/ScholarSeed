@@ -12,8 +12,61 @@ const BOOTSTRAP_FAILURE = 'injected-browser-startup-failure'
 
 async function openApproval(page: Page, url: string): Promise<void> {
   await page.goto(url)
-  await page.evaluate('window.approvalReady')
+  await page.getByRole('button', { name: 'Open approval', exact: true }).waitFor()
 }
+
+test('browser approval uses the catalog approval icon at 12px with semantic color across outcomes and themes', async (context) => {
+  const fixture = await renderFixture(ROOT)
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    for (const outcome of ['allowed', 'denied', 'expired']) {
+      await page.goto(
+        new URL(
+          `/components/browser-approval.render.fixture.html?history${outcome === 'expired' ? '&expired' : ''}`,
+          fixture.url
+        ).href
+      )
+      await page.getByRole('button', { name: 'Open approval', exact: true }).click()
+      const expectedColor = await page.evaluate(() => {
+        const probe = document.createElement('span')
+        probe.style.color = 'var(--vds-icon-outline-default)'
+        document.body.append(probe)
+        const color = getComputedStyle(probe).color
+        probe.remove()
+        return color
+      })
+      if (outcome !== 'expired')
+        await page
+          .getByRole('alertdialog')
+          .getByTestId(outcome === 'allowed' ? 'hil-browser-allow-once' : 'hil-browser-deny')
+          .click()
+      const toggle = page
+        .locator('[data-hil-kind=browser_approval]')
+        .getByTestId('turn-activity-trigger')
+      const icon = toggle.locator('.vds-badge .icon-qingqiupizhun')
+      for (const expanded of [false, true]) {
+        await expect(toggle).toHaveAttribute('aria-expanded', String(expanded))
+        await expect(icon).toHaveCSS('width', '12px')
+        await expect(icon).toHaveCSS('height', '12px')
+        await expect(icon).toHaveCSS('font-size', '12px')
+        await expect(icon).toHaveCSS('color', expectedColor)
+        await expect(icon).toHaveAttribute('data-icon-glyph', /.+/)
+        await expect(toggle.locator('.vds-badge')).toHaveCSS('width', '24px')
+        if (expanded) {
+          const cardIcon = page
+            .locator('[data-hil-kind=browser_approval] .icon-qingqiupizhun')
+            .last()
+          await expect(cardIcon).toHaveCSS('font-size', '16px')
+          await expect(cardIcon).toHaveClass(/text-\[length:var\(--vds-icon-8\)\]/)
+          await expect(cardIcon).not.toHaveClass(/inline-flex|leading-none/)
+        }
+        if (!expanded) await toggle.click()
+      }
+    }
+  }
+})
 
 test('browser approval bootstrap failure exits without retaining its Vite listener', () => {
   const hook =
