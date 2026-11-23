@@ -52,9 +52,11 @@ import {
   readSquirrelHandoff,
   decodeSquirrelHandoff,
   abandonedSquirrelRequest,
+  validSquirrelBinding,
   type SquirrelArchive,
   type SquirrelHandoff,
   type SquirrelNativeCapture,
+  type SquirrelNativeRequest,
   type SquirrelLaunchCleanup,
   shipItDiagnostics,
   squirrelHandoffRecordPath,
@@ -65,7 +67,7 @@ import {
   inspectSquirrelStartup,
   settleSquirrelStartup,
   inspectSquirrelIdle,
-  inspectCancelledSquirrelPreparation,
+  inspectFinishedSquirrelRequest,
   inspectLegacySquirrelPublisher,
   squirrelPreparedDevice,
   squirrelNativeRequestAbsent,
@@ -77,6 +79,7 @@ import {
 } from './squirrelstartup.ts'
 import { retryMacCleanup } from './squirrelcleanup.ts'
 import { repairNativePaths } from './repair.ts'
+import type { Qualification } from './restoration.ts'
 import { RotatingFileLog } from './logfile'
 import { redactUpdateLog } from './redaction.ts'
 import { readRecord, writeJson } from './journal.ts'
@@ -168,7 +171,10 @@ const nativeNotarization: OfflineNotarization | undefined =
 
 const macLaunchObserver =
   process.platform === MACOS_PLATFORM
-    ? (require('./repair.node') as { observedLaunch(configuration: string): boolean })
+    ? (require('./repair.node') as {
+        observedLaunch(configuration: string): boolean
+        open(configuration: string): Qualification
+      })
     : undefined
 
 // macOS 安装准备链的外部命令上限（bug 87253073）：hdiutil/codesign 任一条挂起
@@ -1494,7 +1500,7 @@ export async function macStartupAdmission(
               config.expectedTeamId,
               current.buildNumber
             ),
-          false,
+          undefined,
           {
             candidate: expected.candidate,
             observedLaunch: (source, target) => {
@@ -1562,7 +1568,7 @@ export async function macStartupAdmission(
       !expected &&
       !!handoff &&
       (handoff.state === 'requested' || handoff.state === 'downloaded') &&
-      !!(await inspectCancelledSquirrelPreparation(
+      !!(await inspectFinishedSquirrelRequest(
         systemCacheDir(),
         config.bundleId,
         realpathSync(resolve(dirname(process.execPath), '..', '..')),
@@ -2232,6 +2238,51 @@ function canPrepareMacUpdateWithoutInteraction(): boolean {
   }
 }
 
+function qualifyMacRetry(
+  failure: SquirrelNativeRequest,
+  recheck: (stateSha256: string) => boolean,
+  log: LogSink
+): Qualification | undefined {
+  const { bundleId } = resolveDesktopConfig(log)
+  const { nativeState, cleanup, preparation } = repairNativePaths({
+    bundleId,
+    cache: systemCacheDir(),
+    applicationSupport: app.getPath('appData'),
+  })
+  let holder: Qualification | undefined
+  try {
+    holder = macLaunchObserver?.open(
+      JSON.stringify({
+        schema: 1,
+        mode: 'retry',
+        cleanup,
+        preparation,
+        state: nativeState,
+        source: failure.source.path,
+        target: failure.target.path,
+        binding: failure.binding,
+      })
+    )
+    if (!holder) return undefined
+    const { proof } = JSON.parse(holder.observe())
+    if (
+      proof?.kind === 'terminal-failure-observation' &&
+      proof.bundleIdentifier === bundleId &&
+      typeof proof.state?.sha256 === 'string' &&
+      recheck(proof.state.sha256)
+    ) {
+      const qualified = holder
+      holder = undefined
+      return qualified
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ERR_TERMINAL_RELEASE') throw error
+  } finally {
+    holder?.close()
+  }
+  return undefined
+}
+
 /** Verify the staged candidate and obtain the bound, unauthorized native receipt. */
 export async function prepareMacUpdate(
   expectedId: string,
@@ -2314,14 +2365,18 @@ export async function prepareMacUpdate(
         : false
     const cancelled =
       prior && (prior.state === 'requested' || prior.state === 'downloaded')
-        ? await inspectCancelledSquirrelPreparation(
+        ? await inspectFinishedSquirrelRequest(
             systemCacheDir(),
             resolveDesktopConfig(log).bundleId,
             realpathSync(resolve(dirname(process.execPath), '..', '..')),
             prior
           )
         : null
-    signal?.throwIfAborted()
+    const previousFailure =
+      prior?.state === 'installing' ? prior.nativeRequest : prior?.previousFailure
+    let failedInstallation: ((stateSha256: string) => boolean) | null = null
+    let retryQualification: Qualification | undefined
+    signal.throwIfAborted()
     squirrel ??= new SquirrelInstallation(
       autoUpdater,
       squirrelHandoffPath(),
@@ -2357,27 +2412,40 @@ export async function prepareMacUpdate(
             )
           )
         } finally {
-          writer.close()
+          try {
+            retryQualification?.close()
+          } finally {
+            retryQualification = undefined
+            writer.close()
+          }
         }
       },
       (current) => {
         const evidence = startup?.evidence
-        return (
-          startup?.admission === 'failed' &&
-          (current.state === 'failed' ||
-            ((current.state === 'requested' || current.state === 'downloaded') &&
-              cancelled?.() === true) ||
-            (unstarted &&
-              !!recoveryCache &&
-              !!recoveryBundle &&
-              abandonedSquirrelRequest(current, legacyPublisherAbsent) &&
-              squirrelNativeRequestAbsent(recoveryCache, recoveryBundle))) &&
-          evidence?.home === desktopHome() &&
-          !!evidence.record &&
-          sameRecord(squirrelHandoffPath(), evidence.record, TERMINAL_RECORD_LIMITS.handoff, [
+        if (
+          startup?.admission !== 'failed' ||
+          evidence?.home !== desktopHome() ||
+          !evidence.record ||
+          !sameRecord(squirrelHandoffPath(), evidence.record, TERMINAL_RECORD_LIMITS.handoff, [
             process.getuid!(),
           ])
         )
+          return false
+        if (current.state === 'failed') return current.previousFailure ?? true
+        if (cancelled?.()) return true
+        if (
+          unstarted &&
+          recoveryCache &&
+          recoveryBundle &&
+          abandonedSquirrelRequest(current, legacyPublisherAbsent) &&
+          squirrelNativeRequestAbsent(recoveryCache, recoveryBundle)
+        )
+          return true
+        if (!failedInstallation || !previousFailure) return false
+        retryQualification = qualifyMacRetry(previousFailure, failedInstallation, log)
+        if (!retryQualification) return false
+        const { source, target, binding } = previousFailure
+        return { source, target, binding }
       }
     )
     installation.step('helper')
@@ -2390,6 +2458,21 @@ export async function prepareMacUpdate(
       },
       async () => {
         const guard = await retryUpdate(() => authorizeActivation(staged.meta, log, signal), signal)
+        // Take the native observation after the network request, then recheck its
+        // file identities together with the old handoff under the record lock.
+        if (prior && previousFailure && validSquirrelBinding(previousFailure.binding))
+          failedInstallation = await inspectFinishedSquirrelRequest(
+            systemCacheDir(),
+            resolveDesktopConfig(log).bundleId,
+            realpathSync(resolve(dirname(process.execPath), '..', '..')),
+            {
+              ...prior,
+              state: 'installing',
+              candidate: previousFailure.binding.candidate,
+              binding: previousFailure.binding,
+              nativeRequest: previousFailure,
+            }
+          )
         return () => {
           signal.throwIfAborted()
           const current = readReadyState()

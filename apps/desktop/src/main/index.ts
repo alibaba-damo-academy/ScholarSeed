@@ -14,7 +14,11 @@ import { prepareRepair, runRepairWizard } from './rescue.ts'
 import { verifyApplication } from './terminal.ts'
 import { beginDomains } from '../../native/domains.cjs'
 import { removeLegacyCoordination } from '../../native/registry.cjs'
-import type { RecoveryNative, TerminalRestorationRuntime } from './restoration.ts'
+import {
+  ensureRepairLaunchDirectory,
+  type RecoveryNative,
+  type TerminalRestorationRuntime,
+} from './restoration.ts'
 import { systemCacheDir } from './cachedir.ts'
 import { TRAY_CHANNEL } from '../tray'
 import {
@@ -1459,7 +1463,9 @@ const updatePreparation = new UpdatePreparation(
         progress,
         pushLog,
         signal,
-        macStartupDecision,
+        // A failed source must retain its handoff while its original launch
+        // context can still be needed to resume before workbench readiness.
+        completeUpdateLaunch ? undefined : macStartupDecision,
         attempt.origin === 'manual'
       )
       if (!isCurrent()) {
@@ -5596,6 +5602,7 @@ function repairRuntime(): TerminalRestorationRuntime {
       open: (configuration) => nativeRepair.open(configuration),
     }),
     begin: (native, coordinator, roots) => beginDomains(native, coordinator, roots, true),
+    ensureLaunchDirectory: ensureRepairLaunchDirectory,
     verifyApplication,
   }
 }
