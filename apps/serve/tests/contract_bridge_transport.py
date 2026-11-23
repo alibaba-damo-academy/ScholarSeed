@@ -208,7 +208,7 @@ class BridgeTransportContract(unittest.TestCase):
             self.assertEqual(received_requests, [payload, payload])
 
     def test_cli_search_requires_query_before_dispatch(self):
-        with patch("service.cli.bridge.request", return_value={"ok": True}) as send:
+        with patch(f"{cli_main.__module__}.request", return_value={"ok": True}) as send:
             for request in ({}, {"purpose": "find evidence"}, {"query": ""}, {"query": []}):
                 with self.subTest(request=request), redirect_stdout(io.StringIO()) as output:
                     self.assertNotEqual(

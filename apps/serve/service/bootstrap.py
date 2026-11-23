@@ -195,7 +195,7 @@ from service.literature.api.catalogue import register_global_routes
 from service.literature.api.curation import register_curation_bridge
 from service.literature.api.evidence import register_card_bridge
 from service.literature.api.gate import FulltextGate
-from service.literature.api.hotpapers import register_hotpapers_routes
+from service.literature.api.hotpapers import register_hotpapers_bridge, register_hotpapers_routes
 from service.literature.api.insights import register_insight_routes
 from service.literature.api.papermeta import register_papermeta_routes
 from service.literature.api.reading import register_reading_routes
@@ -3951,6 +3951,7 @@ def _compose_app(
     app.state.runtime_service.bind_memory(
         session_memory.instructions, session_memory.refresh, session_memory.revision
     )
+    memory_management_router = APIRouter()
     app.state.memory_imports = register_memory_routes(
         app,
         memory_service,
@@ -3964,6 +3965,7 @@ def _compose_app(
         login_required=memory_access.require_request,
         settings=app.state.settings_service,
         projects=content.projects,
+        management_router=memory_management_router,
         bind_sync=lambda callback: app.state.turn_service.bind_memory_sync(
             lambda session_id, _actor: callback(session_id, memory_owner(session_id))
         ),
@@ -4715,8 +4717,21 @@ def _compose_app(
         app, app.state.session_service, app.state.browser_host_client, activities=activities
     )
     schedule_store = ScheduleStore(content)
+    scheduler = Scheduler(
+        schedule_store,
+        ScheduledExecution(
+            schedule_store,
+            app.state.session_service,
+            app.state.turn_service,
+            app.state.assistant,
+            app.state.runtime_service.toolchain,
+        ),
+    )
     schedule_router = mount_schedule_bridge(
-        app, schedule_store, app.state.session_service, activities
+        app, schedule_store, scheduler, app.state.session_service, activities
+    )
+    discovery_router = register_hotpapers_bridge(
+        app, app.state.session_service, activities=activities
     )
     workbench_tools_router = workbench_tool_router(app.state.session_service, activities)
     app.include_router(workbench_tools_router)
@@ -4725,6 +4740,8 @@ def _compose_app(
         bridge_router.include_router(schedule_router)
         bridge_router.include_router(history_router)
         bridge_router.include_router(memory_router)
+        bridge_router.include_router(memory_management_router)
+        bridge_router.include_router(discovery_router)
         bridge_router.include_router(mcp_router)
         bridge_router.include_router(artifact_router)
         bridge_router.include_router(skill_router)
@@ -4793,16 +4810,7 @@ def _compose_app(
     mount_schedules(
         app,
         schedule_store,
-        Scheduler(
-            schedule_store,
-            ScheduledExecution(
-                schedule_store,
-                app.state.session_service,
-                app.state.turn_service,
-                app.state.assistant,
-                app.state.runtime_service.toolchain,
-            ),
-        ),
+        scheduler,
         ScheduledConversations(schedule_store, app.state.session_service).open,
     )
     register_resource_routes(app)

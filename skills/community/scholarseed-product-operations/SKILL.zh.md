@@ -13,11 +13,12 @@
 | 读取或管理项目资源 | [资源](references/scholarseed-cli/guides/resources.md) |
 | 解读 PDF 或检索证据 | [证据](references/scholarseed-cli/guides/retrieval.zh.md) |
 | 读取历史或附加会话 | [历史](references/scholarseed-cli/guides/history.md) |
-| 检索相关记忆或明确要求记住偏好 | [记忆](references/scholarseed-cli/guides/memory.md) |
+| 查看记忆状态、检索相关记忆或明确要求记住偏好 | [记忆](references/scholarseed-cli/guides/memory.md) |
 | 传输、处理、发布文件或目录 | [产物](references/scholarseed-cli/guides/artifacts.zh.md) |
 | 明确要求入库 | [入库](references/scholarseed-cli/guides/imports.zh.md) |
 | 管理产品计划 | [计划](references/scholarseed-cli/guides/plans.zh.md) |
-| 为当前项目创建定时任务 | [定时任务](references/schedules.md) |
+| 创建、查询或管理当前项目的定时任务 | [定时任务](references/schedules.md) |
+| 浏览热门论文和相关论文 | [论文发现](references/scholarseed-cli/guides/discovery.md) |
 | 查看或修改 MCP | [MCP](references/scholarseed-cli/guides/mcp.md) |
 | 打开网页，包括外部浏览器请求 | [浏览器](references/scholarseed-cli/guides/browser.zh.md) |
 | 提供可点击来源、结果或文件入口 | [链接](references/scholarseed-frontend/README.md) |

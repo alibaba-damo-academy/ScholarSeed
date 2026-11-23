@@ -13,6 +13,19 @@ Each invocation submits one request. Its JSON receipt appears on stdout
 with exit status 0 for success or 1 for failure. Command usage errors are
 reported on stderr with exit status 2.
 
+## Manage schedules, memory and paper discovery
+
+| Commands | Scope and receipt |
+| --- | --- |
+| `schedule list`, `schedule history` | List tasks and recent runs, or look up a task and its execution history in the current project. |
+| `schedule update`, `schedule enable`, `schedule disable` | Update the task using its `task_id` and observed `revision`. Use the new revision from the receipt for subsequent changes. |
+| `schedule delete`, `schedule run` | Wait for the user's decision in Desktop. Manual runs return a `run_id`. Look it up with `schedule history` to see the actual run outcome. |
+| `memory status`, `memory overview`, `memory changes` | Inspect the signed-in user's current conversation state, current project overview and changes attributed to the conversation. |
+| `discovery list`, `discovery detail` | Read the PaperHub feed. Pass a category returned in `category_list` as `cat` or pass a paper's `id` to read its details and related papers. |
+
+Use `scholarseed-cli <group> --help` to find the operations in a group and
+`scholarseed-cli <group> <operation> --help` for its request and receipt.
+
 ## Maintain the catalog
 
 Edit the [Serve operation registry](../serve/service/platform/bridge.py) and
