@@ -197,11 +197,11 @@ retain structured business receipts, including per-item errors on a batch.
 
 The channel uses a private file located by `SCHOLARSEED_BRIDGE_CONTEXT`, Unix
 socket on macOS and loopback HTTP on Windows. System proxies and redirects
-are disabled. The decoded response limit is 65,536 bytes. Ordinary operations
-use a 30-second network inactivity limit and browser operations use 130
-seconds. Operations or checkpoints registered as blocking retain the
-connect and write limit while waiting for confirmation without a read
-deadline. Interruption can leave a write outcome unknown.
+are disabled. Serve applies response budgets at its operation boundaries.
+Ordinary operations use a 30-second network inactivity limit and browser
+operations use 130 seconds. Operations or checkpoints registered as blocking
+retain the connect and write limit while waiting for confirmation without a
+read deadline. Interruption can leave a write outcome unknown.
 
 [The Bridge registry](../../apps/serve/service/platform/bridge.py) owns operations, request models and routing. The [Go CLI](../../apps/cli/README.md) embeds the operation catalog generated from that registry and sends the business JSON to Serve for validation. Run `scholarseed-cli help` for offline discovery, or `scholarseed-cli contract describe` for the live contract. Serve grants authorization only when a call meets its current turn and domain checks. The dedicated `update_plan` and `publish_artifacts` tools retain their callback contracts.
 

@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -9,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -96,24 +98,38 @@ func TestBlockingWaitAndCancellation(t *testing.T) {
 	}
 }
 
-func TestRedirectAndResponseLimit(t *testing.T) {
+func TestRejectsRedirect(t *testing.T) {
 	wire := catalog.Load().Wire
-	wire.ResponseLimit = 32
+	op := catalog.Operation{Route: "/redirect", Timeout: 1}
 	grant := server(t, func(response http.ResponseWriter, request *http.Request) {
-		switch request.URL.Path {
-		case "/redirect":
-			http.Redirect(response, request, "/should-not-run", http.StatusTemporaryRedirect)
-		case "/large":
-			io.WriteString(response, `{"ok":true,"overflow":"12345678901"}`)
-		default:
+		if request.URL.Path != op.Route {
 			t.Error("followed redirect")
+			return
+		}
+		http.Redirect(response, request, "/should-not-run", http.StatusTemporaryRedirect)
+	})
+	_, err := Execute(context.Background(), wire, grant, op, []byte("{}"), "id", false)
+	var failure Failure
+	if !errors.As(err, &failure) || failure.Code != "bridge_response_invalid" {
+		t.Errorf("redirect got %v", err)
+	}
+}
+
+func TestReadsLargeReceipt(t *testing.T) {
+	wire := catalog.Load().Wire
+	op := catalog.Operation{Route: "/receipt", Timeout: 1}
+	text := strings.Repeat("文", 23_000)
+	grant := server(t, func(response http.ResponseWriter, request *http.Request) {
+		if err := json.NewEncoder(response).Encode(map[string]any{"ok": true, "text": text}); err != nil {
+			t.Errorf("write receipt: %v", err)
 		}
 	})
-	for path, code := range map[string]string{"/redirect": "bridge_response_invalid", "/large": "bridge_response_too_large"} {
-		_, err := Execute(context.Background(), wire, grant, catalog.Operation{Route: path, Timeout: 1}, []byte("{}"), "id", false)
-		var failure Failure
-		if !errors.As(err, &failure) || failure.Code != code {
-			t.Errorf("%s got %v", path, err)
-		}
+	result, err := Execute(context.Background(), wire, grant, op, []byte("{}"), "id", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded string
+	if err := json.Unmarshal(result["text"], &decoded); err != nil || decoded != text {
+		t.Fatalf("receipt text was not preserved: got %d bytes, %v", len(decoded), err)
 	}
 }
