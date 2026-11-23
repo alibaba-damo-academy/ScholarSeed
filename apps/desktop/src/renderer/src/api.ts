@@ -235,6 +235,7 @@ export interface OpenResp {
   recovery_incident_id?: string | null
   recovery_source_seq?: number | null
   recovery_pending?: boolean
+  resource_finalizing?: boolean
   interrupting?: boolean
   last_interrupt_succeeded?: boolean | null
   todos?: TodoItemUI[]
@@ -530,6 +531,8 @@ export function parseOpenSessionResponse(value: unknown): OpenResp | OpenErrorRe
         value.recovery_source_seq < 0)) ||
     (value.recovery_pending !== undefined && typeof value.recovery_pending !== 'boolean') ||
     (value.recovery_blocked === true && (value.recovery_pending !== true || value.running)) ||
+    (value.resource_finalizing !== undefined && typeof value.resource_finalizing !== 'boolean') ||
+    (value.resource_finalizing === true && value.recovery_pending !== true) ||
     (value.active_turn_id !== null &&
       (typeof value.active_turn_id !== 'string' || !value.active_turn_id)) ||
     (typeof value.active_turn_id === 'string' && !value.running) ||
@@ -888,6 +891,7 @@ export interface ServeSession {
   recovery_incident_id?: string | null
   recovery_source_seq?: number | null
   recovery_pending?: boolean
+  resource_finalizing?: boolean
   /** A live run is blocked on a user question or permission decision. */
   waiting?: boolean
   pinned?: boolean
@@ -1263,6 +1267,7 @@ export interface HistoryResult {
   recovery_incident_id?: string | null
   recovery_source_seq?: number | null
   recovery_pending?: boolean
+  resource_finalizing?: boolean
   /** Persisted complete plan snapshot. */
   todos: TodoItemUI[]
   /** Turn that owns the persisted complete plan snapshot. */
@@ -1297,6 +1302,7 @@ export async function getHistoryWithTodos(sid: string): Promise<HistoryResult | 
       recovery_incident_id?: string | null
       recovery_source_seq?: number | null
       recovery_pending?: boolean
+      resource_finalizing?: boolean
       todos?: TodoItemUI[]
       todo_turn_id?: string | null
       artifacts?: SessionArtifact[]
@@ -1309,6 +1315,7 @@ export async function getHistoryWithTodos(sid: string): Promise<HistoryResult | 
       recovery_incident_id: data.recovery_incident_id ?? null,
       recovery_source_seq: data.recovery_source_seq ?? null,
       recovery_pending: data.recovery_pending === true,
+      resource_finalizing: data.resource_finalizing === true,
       todos: Array.isArray(data.todos) ? data.todos : [],
       todo_turn_id: data.todo_turn_id ?? null,
       artifacts: Array.isArray(data.artifacts) ? data.artifacts : [],
@@ -2722,6 +2729,7 @@ export type ProductEvent =
         recovery_blocked?: boolean
         incident_id?: string | null
         recovery_pending?: boolean
+        resource_finalizing?: boolean
       }
     >
   | ProductEventBase<
@@ -2910,7 +2918,7 @@ export type ProductEvent =
       'context_compacted',
       { phase: 'started' | 'completed' | 'failed'; message?: string }
     >
-  | ProductEventBase<'turn_completed', { stop_reason?: string }>
+  | ProductEventBase<'turn_completed', { stop_reason?: string; resource_finalizing?: boolean }>
   | ProductEventBase<
       'turn_failed',
       {
