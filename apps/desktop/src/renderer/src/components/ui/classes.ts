@@ -1381,7 +1381,7 @@ export const selectItemSelectedClassName =
   'vds-select__item--selected [background:var(--vds-brand-light-bg-default)] hover:[background:var(--vds-brand-light-bg-default)] focus-visible:[background:var(--vds-brand-light-bg-default)] [color:var(--vds-brand-text-primary)]'
 export const selectItemLabelClassName = 'vds-select__item-label min-w-0'
 export const selectItemIndicatorClassName =
-  'vds-select__item-indicator absolute [top:50%] [right:var(--vds-space-2)] [color:var(--vds-brand-bg-default)] [font-size:16px] [line-height:1] [transform:translateY(-50%)]'
+  'vds-select__item-indicator absolute size-[var(--vds-icon-7)] [top:50%] [right:var(--vds-space-2)] [color:var(--vds-brand-bg-default)] !text-[length:var(--vds-icon-7)] [line-height:1] [transform:translateY(-50%)]'
 export const selectTriggerValueClassName =
   'vds-select__trigger-value min-w-0 overflow-hidden text-ellipsis whitespace-nowrap'
 export const selectTriggerIconClassName =
