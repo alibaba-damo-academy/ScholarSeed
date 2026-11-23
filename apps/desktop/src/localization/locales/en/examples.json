@@ -4,7 +4,7 @@
   "openuiCoreDescription": "Display generated interfaces combining forms, charts, and content components.",
   "designDescriptions": {
     "conversation-messages": "Present user input and assistant replies in a clear reading order.",
-    "conversation-context": "Show files, images and referenced context before sending.",
+    "conversation-context": "Manage annotation, selection, skill and conversation references before sending and inspect their details after sending.",
     "conversation-artifacts": "Present generated files and provide an entry to open them.",
     "conversation-citations": "Connect answers to evidence and inspect their sources.",
     "conversation-body": "Display answer text, formulas, tables and Markdown.",
@@ -86,7 +86,9 @@
     "stream": "Display conversation messages and execution in order.",
     "task-monitor": "Track the progress of background tasks.",
     "todo-panel": "Inspect a task plan and the status of each step.",
-    "workspace-files": "Browse files in the workspace."
+    "workspace-files": "Browse files in the workspace.",
+    "conversation-images": "Manage image attachments before sending and view images with their sources after sending.",
+    "conversation-files": "Manage file attachments before sending and view files and folders after sending."
   },
   "confirmation": {
     "details": "Permission details",
@@ -926,7 +928,22 @@
     "context": "Right-click to preview",
     "add": "Add attachment",
     "filter": "Filter",
-    "settings": "Settings"
+    "settings": "Settings",
+    "scenes": "Usage scenarios",
+    "usage": {
+      "images": {
+        "before": "Review images before sending. Hover to remove, or click to browse, zoom and pan. Removal and reset affect this example only.",
+        "after": "View sent images and their sources. Click to browse, zoom and pan."
+      },
+      "files": {
+        "before": "Check or remove files before sending. Click to simulate opening; actions affect this example only.",
+        "after": "Browse sent files and folders with horizontal scrolling or the keyboard. Clicks simulate opening."
+      },
+      "context": {
+        "before": "Review references and context before sending. Preview, edit or remove annotations and selections; actions affect this example only.",
+        "after": "Review sent references and expand source text or annotation details."
+      }
+    }
   },
   "transition": {
     "connecting": "Connecting to the local service and syncing project state...",
