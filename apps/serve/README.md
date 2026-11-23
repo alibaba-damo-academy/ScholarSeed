@@ -71,7 +71,8 @@ Memory uses the existing personalization database. The latest Markdown files liv
 `<ScholarSeed Home>/memory/` for personal background and `<project>/memory/` for the
 other four dimensions, alongside the project's `sessions/` directory. New sessions
 without an explicit project use the registered Literature Overview project; its stable
-role survives display-name changes. Historical session assignments are not migrated.
+role survives display-name changes. Resuming or branching an unassigned historical
+session attaches it to that project while preserving its working and output directories.
 
 The first question pins one global and one project file index. Resuming a session,
 switching tabs, five-turn synchronization and explicit remember requests keep those
@@ -430,7 +431,7 @@ The packaged default configuration source for a Windows per-user installation us
 <a id="windows-会话目录属性权限"></a>
 ## Windows Session Directory Attribute Permissions
 
-Historical unassigned sessions continue to use Home/service/sessions/session-ID; they are not migrated. New unassigned sessions use the registered Literature Overview project. The composition root passes only the three product directories Home, service, and sessions to sandbox permission preparation, adding non-inheritable read-attributes permission to each directory itself. It does not grant permissions recursively, expose directory listing or private file contents, or change UAC. Private-directory validation accepts this exact metadata permission; file permissions and inherited/content permissions remain strictly rejected. Home/projects remains in use for Trace ledger lookup and is not repurposed as the session workspace.
+Historical unassigned sessions continue to use Home/service/sessions/session-ID after acquiring Literature Overview project membership. Their branches receive independent session directories in the project. New unassigned sessions use the registered Literature Overview project. The composition root passes only the three product directories Home, service, and sessions to sandbox permission preparation, adding non-inheritable read-attributes permission to each directory itself. It does not grant permissions recursively, expose directory listing or private file contents, or change UAC. Private-directory validation accepts this exact metadata permission; file permissions and inherited/content permissions remain strictly rejected. Home/projects remains in use for Trace ledger lookup and is not repurposed as the session workspace.
 <a id="启动健康与能力"></a>
 ## Startup Health and Capabilities
 
