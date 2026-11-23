@@ -70,6 +70,7 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	for _, op := range registry.Operations {
 		groups[op.Capability].AddCommand(operation(registry.Wire, op, &exit))
 	}
+	groups["plugin"].AddCommand(renderCommand(&exit))
 
 	current, err := root.ExecuteContextC(ctx)
 	if err == nil {

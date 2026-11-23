@@ -13,6 +13,13 @@ Each invocation submits one request. Its JSON receipt appears on stdout
 with exit status 0 for success or 1 for failure. Command usage errors are
 reported on stderr with exit status 2.
 
+## Verify a plugin render
+
+In the Desktop shell, run `scholarseed-cli plugin verify-render --request-file work/render.json --output-dir work/render-result`.
+The local command validates the candidate and renders it in hidden Electron.
+Each run uses a fresh output directory for `component.png` and `result.json`.
+Use `scholarseed-cli plugin verify-render --help` for the request fields and exit codes.
+
 ## Maintain the catalog
 
 Edit the [Serve operation registry](../serve/service/platform/bridge.py) and
