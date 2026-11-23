@@ -4,7 +4,7 @@
   "openuiCoreDescription": "展示会话生成的结构化界面，组合表单、图表与内容组件。",
   "designDescriptions": {
     "conversation-messages": "呈现用户输入与助手回复，保持消息层级和阅读顺序清晰。",
-    "conversation-context": "在发送前展示文件、图片和引用上下文。",
+    "conversation-context": "在发送前管理注释、划词、技能与对话引用，在发送后查看引用详情。",
     "conversation-artifacts": "展示生成的文件与成果，并提供打开入口。",
     "conversation-citations": "关联回答与证据来源，便于查看和核对引用。",
     "conversation-body": "呈现回答正文、公式、表格和 Markdown 内容。",
@@ -86,7 +86,11 @@
     "stream": "按顺序展示会话消息与执行过程。",
     "task-monitor": "跟踪后台任务的运行情况。",
     "todo-panel": "查看任务计划与各步骤状态。",
-    "workspace-files": "浏览工作区内的文件。"
+    "workspace-files": "浏览工作区内的文件。",
+    "conversation-images": "在发送前管理图片附件，在发送后查看图片与来源。",
+    "conversation-files": "在发送前管理文件附件，在发送后查看文件与文件夹。",
+    "conversation-artifact-files": "展示生成的文件与文件夹，提供打开与导入入口。",
+    "conversation-artifact-images": "展示生成的图片，支持分组浏览与大图预览。"
   },
   "confirmation": {
     "details": "权限详情",
@@ -95,7 +99,13 @@
     "normal": "普通权限",
     "high": "高风险权限",
     "custom": "自定义内容",
-    "description": "按使用场景查看普通请求、高风险请求、权限详情、文献勾选和文件访问确认。",
+    "usage": {
+      "normal": "适用于请求内容简短、授权范围明确，用户可直接选择允许或拒绝的普通权限确认场景。",
+      "high": "适用于操作涉及较高风险，需要突出风险提示，并由用户明确确认后再继续执行的场景。",
+      "details": "适用于用户需要核对具体路径、操作内容和授权范围后，再决定是否允许的权限确认场景。",
+      "selection": "适用于批量文献授权等需要逐项勾选或取消，由用户调整本次授权范围后再确认的场景。",
+      "custom": "适用于文件访问等需要自定义标题、说明、操作文案和详情，明确本次任务及指定路径授权范围的确认场景。"
+    },
     "paper": "研究文献 {{index}}.pdf",
     "fileTitle": "请求文件访问权限",
     "fileDescription": "当前文件操作已暂停。允许后，仅在本次任务执行中授权访问下方路径，并继续当前文件操作。",
@@ -121,7 +131,28 @@
     "title": "产物",
     "file": "文件产物",
     "images": "图片产物",
-    "combined": "组合示例"
+    "combined": "组合示例",
+    "singleFile": "单个文件",
+    "fileGroup": "文件分组",
+    "singleImage": "单张图片",
+    "imageGroup": "多张图片",
+    "scrolling": "横向滚动",
+    "scenes": "产物场景",
+    "imageName": "图片产物 {{index}}",
+    "report": "研究简报.md",
+    "data": "实验数据.csv",
+    "folder": "研究资料",
+    "reportMeta": "1.2 KB · Markdown",
+    "dataMeta": "4 行 · CSV",
+    "folderMeta": "文件夹",
+    "reveal": "显示文件位置",
+    "usage": {
+      "file": "展示单个文件的名称、格式及打开、导入入口。示例不读写真实文件。",
+      "files": "分组展示文件与文件夹，支持打开和文件导入入口。示例不读写真实文件。",
+      "image": "展示单张图片，点击可预览、缩放和拖动。",
+      "images": "分组展示多张图片，点击可打开预览并切换图片。",
+      "scroll": "图片较多时横向滚动浏览，点击可打开同组预览。"
+    }
   },
   "a2uiPreview": {
     "title": "A2UI",
@@ -920,7 +951,22 @@
     "context": "右键预览",
     "add": "添加附件",
     "filter": "筛选",
-    "settings": "设置"
+    "settings": "设置",
+    "scenes": "使用场景",
+    "usage": {
+      "images": {
+        "before": "发送前查看图片，悬停可移除，点击可预览、切换、缩放和拖动。移除与重置仅影响本地示例。",
+        "after": "发送后查看图片及来源，点击可预览、切换、缩放和拖动。"
+      },
+      "files": {
+        "before": "发送前检查或移除文件附件，点击可模拟打开。操作仅影响本地示例。",
+        "after": "发送后展示文件与文件夹，支持横向滚动和键盘浏览；点击仅模拟打开。"
+      },
+      "context": {
+        "before": "发送前检查引用与上下文，支持预览、编辑和移除注释或划词。操作仅影响本地示例。",
+        "after": "发送后回看引用内容，展开原文与注释详情。"
+      }
+    }
   },
   "transition": {
     "connecting": "连接本地服务并同步项目状态...",

@@ -10,7 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from scholarseed_runtime.contract import CapabilitySet, RuntimeBinding, RuntimePermissionMode
 from service.assistant.persistence.citations import CitationStore
@@ -281,14 +281,39 @@ class ForkTests(unittest.TestCase):
         self.assertEqual((grandchild / "outputs" / "报告.md").read_text(encoding="utf-8"), "branch")
 
     def test_sequential_non_project_forks_keep_independent_outputs(self) -> None:
+        self.check_sequential_forks(project=None)
+
+    def test_legacy_forks_attach_to_literature_and_keep_source_files(self) -> None:
+        project = self.root / "renamed-literature"
+        project.mkdir()
+        marker = project / "existing.txt"
+        marker.write_text("keep", encoding="utf-8")
+        self.service.bind_default_project(AsyncMock(return_value=project))
+        self.service._runtime.recover_publications = Mock()
+        self.service._workspaces = SimpleNamespace(
+            is_project=lambda path: path == project, allows=lambda **_: True
+        )
+        self.service.bind_session_directory(lambda scope, child: scope / "sessions" / child)
+        self.check_sequential_forks(project=project)
+        self.assertEqual(marker.read_text(encoding="utf-8"), "keep")
+
+    def check_sequential_forks(self, project: Path | None) -> None:
         source_id = "fork-source"
         source = self.root / source_id
         outputs = source / SESSION_OUTPUT_DIRNAME
         outputs.mkdir(parents=True)
         source_report = outputs / "report.md"
         source_report.write_text("original", encoding="utf-8")
+        attachment = source / SESSION_ATTACHMENT_DIRNAME / "paper.pdf"
+        attachment.parent.mkdir()
+        attachment.write_bytes(b"original attachment")
         self.register(source_id, source, output_root=outputs)
-        self.append("done", PRODUCT_EVENT_USER_MESSAGE, {"text": "question"}, source_id=source_id)
+        self.append(
+            "done",
+            PRODUCT_EVENT_USER_MESSAGE,
+            {"text": "question", "refs": [{"type": "file", "id": "paper", "path": str(attachment)}]},
+            source_id=source_id,
+        )
         self.append(
             "done", PRODUCT_EVENT_TURN_COMPLETED, {"status": "completed"}, source_id=source_id
         )
@@ -342,7 +367,18 @@ class ForkTests(unittest.TestCase):
                 )
                 child = self.catalog.get(child_id)
                 self.assertEqual(child.title, f"{source_id}({number})")
-                report = Path(child.output_root) / source_report.name
+                expected_project = str(project) if project else None
+                self.assertEqual(child.project_path, expected_project)
+                if project:
+                    self.assertEqual(Path(child.runtime_workdir), project / "sessions" / child_id)
+                report = Path(child.runtime_workdir) / source_report.relative_to(source)
+                child_attachment = AttachmentService(self.catalog, self.events).source_path(
+                    child_id, "paper"
+                )
+                self.assertEqual(
+                    Path(child_attachment), Path(child.runtime_workdir) / attachment.relative_to(source)
+                )
+                self.assertEqual(Path(child_attachment).read_bytes(), b"original attachment")
                 self.assertEqual(report.read_text(encoding="utf-8"), "original")
                 report.write_text(content, encoding="utf-8")
                 reports.append(report)
@@ -352,6 +388,14 @@ class ForkTests(unittest.TestCase):
         self.assertEqual(reports[1].read_text(encoding="utf-8"), "second branch")
         self.assertEqual(source_report.read_text(encoding="utf-8"), "original")
         self.assertEqual(self.events.portable_history(source_id), source_history)
+        parent = self.catalog.get(source_id)
+        self.assertEqual(parent.project_path, str(project) if project else None)
+        self.assertEqual(parent.runtime_workdir, str(source))
+        self.assertEqual(parent.output_root, str(outputs))
+        self.assertEqual(
+            AttachmentService(self.catalog, self.events).source_path(source_id, "paper"),
+            str(attachment),
+        )
 
     def test_workspace_copy_rejects_links_and_removes_partial_target(self) -> None:
         source = self.root / "workspace"

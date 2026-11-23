@@ -4,7 +4,7 @@
   "openuiCoreDescription": "Display generated interfaces combining forms, charts, and content components.",
   "designDescriptions": {
     "conversation-messages": "Present user input and assistant replies in a clear reading order.",
-    "conversation-context": "Show files, images and referenced context before sending.",
+    "conversation-context": "Manage annotation, selection, skill and conversation references before sending and inspect their details after sending.",
     "conversation-artifacts": "Present generated files and provide an entry to open them.",
     "conversation-citations": "Connect answers to evidence and inspect their sources.",
     "conversation-body": "Display answer text, formulas, tables and Markdown.",
@@ -86,7 +86,11 @@
     "stream": "Display conversation messages and execution in order.",
     "task-monitor": "Track the progress of background tasks.",
     "todo-panel": "Inspect a task plan and the status of each step.",
-    "workspace-files": "Browse files in the workspace."
+    "workspace-files": "Browse files in the workspace.",
+    "conversation-images": "Manage image attachments before sending and view images with their sources after sending.",
+    "conversation-files": "Manage file attachments before sending and view files and folders after sending.",
+    "conversation-artifact-files": "Display generated files and folders with open and import actions.",
+    "conversation-artifact-images": "Display generated images with grouped browsing and image previews."
   },
   "confirmation": {
     "details": "Permission details",
@@ -95,7 +99,13 @@
     "normal": "Normal permission",
     "high": "High-risk permission",
     "custom": "Custom content",
-    "description": "Explore standard requests, high-risk requests, permission details, paper selection and file access confirmation.",
+    "usage": {
+      "normal": "Use for ordinary permission requests with a brief description and a clear scope, where users can directly allow or deny the request.",
+      "high": "Use for higher-risk operations that need a prominent risk indicator and explicit user confirmation before execution continues.",
+      "details": "Use when users need to review the specific path, operation and permission scope before deciding whether to allow the request.",
+      "selection": "Use for batch paper authorization and similar requests where users select or deselect individual items to adjust the authorization scope before confirming.",
+      "custom": "Use for file access and similar confirmations that need custom titles, descriptions, action labels and details to clarify authorization for the current task and specified path."
+    },
     "paper": "Research paper {{index}}.pdf",
     "fileTitle": "Request file access",
     "fileDescription": "The file operation is paused. Allow access only to the path below for this task execution, then continue the current file operation.",
@@ -121,7 +131,28 @@
     "title": "Artifacts",
     "file": "File artifacts",
     "images": "Image artifacts",
-    "combined": "Combined example"
+    "combined": "Combined example",
+    "singleFile": "Single file",
+    "fileGroup": "File group",
+    "singleImage": "Single image",
+    "imageGroup": "Multiple images",
+    "scrolling": "Horizontal scrolling",
+    "scenes": "Artifact scenarios",
+    "imageName": "Image artifact {{index}}",
+    "report": "Research brief.md",
+    "data": "Experiment data.csv",
+    "folder": "Research materials",
+    "reportMeta": "1.2 KB · Markdown",
+    "dataMeta": "4 rows · CSV",
+    "folderMeta": "Folder",
+    "reveal": "Show file location",
+    "usage": {
+      "file": "Show one file with its name, format, open and import actions. This example does not access real files.",
+      "files": "Group files and folders with open and file import actions. This example does not access real files.",
+      "image": "Display one image. Click to preview, zoom and pan.",
+      "images": "Display a group of images. Click to preview and switch between them.",
+      "scroll": "Scroll horizontally through larger image groups. Click to open the group preview."
+    }
   },
   "a2uiPreview": {
     "title": "A2UI",
@@ -920,7 +951,22 @@
     "context": "Right-click to preview",
     "add": "Add attachment",
     "filter": "Filter",
-    "settings": "Settings"
+    "settings": "Settings",
+    "scenes": "Usage scenarios",
+    "usage": {
+      "images": {
+        "before": "Review images before sending. Hover to remove, or click to browse, zoom and pan. Removal and reset affect this example only.",
+        "after": "View sent images and their sources. Click to browse, zoom and pan."
+      },
+      "files": {
+        "before": "Check or remove files before sending. Click to simulate opening; actions affect this example only.",
+        "after": "Browse sent files and folders with horizontal scrolling or the keyboard. Clicks simulate opening."
+      },
+      "context": {
+        "before": "Review references and context before sending. Preview, edit or remove annotations and selections; actions affect this example only.",
+        "after": "Review sent references and expand source text or annotation details."
+      }
+    }
   },
   "transition": {
     "connecting": "Connecting to the local service and syncing project state...",
