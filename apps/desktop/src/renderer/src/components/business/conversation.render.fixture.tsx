@@ -581,6 +581,48 @@ export function Fixture(): React.JSX.Element {
       style={compact ? { height: COMPACT_HEIGHT } : undefined}
     >
       <div className={compact ? 'hidden' : 'flex-none'}>
+        {new URLSearchParams(location.search).has('turnSources') && (
+          <Button
+            onClick={() => {
+              const mode = new URLSearchParams(location.search).get('turnSources')
+              const turns = ['first', 'second']
+              set({
+                activeSession: SESSION_ID,
+                threads: {
+                  [SESSION_ID]: {
+                    id: SESSION_ID,
+                    sessionId: SESSION_ID,
+                    title: 'Turn sources',
+                    lastSeq: 0,
+                    running: mode === 'running',
+                    turnOutcomes: Object.fromEntries(
+                      turns.map((turn) => [turn, mode === 'running' ? 'running' : 'completed'])
+                    ),
+                    conversation: turns.flatMap((turn): ConvItem[] => [
+                      { kind: 'user', text: `${turn} question`, turnId: turn },
+                      ...(mode === 'artifactsOnly'
+                        ? []
+                        : [{ kind: 'agent' as const, text: `${turn} answer`, turnId: turn }]),
+                      ...['report', 'notes'].map((name): ConvItem => ({
+                        kind: 'artifact',
+                        turnId: turn,
+                        artifact: {
+                          artifact_id: `${turn}-${name}`,
+                          publication_id: `${turn}-${name}`,
+                          path: `output/${turn}-${name}.md`,
+                          name: `${turn}-${name}.md`,
+                          role: 'final',
+                        },
+                      })),
+                    ]),
+                  },
+                },
+              })
+            }}
+          >
+            Turn sources
+          </Button>
+        )}
         {new URLSearchParams(location.search).has('forkAnchor') && (
           <Button
             onClick={() =>
