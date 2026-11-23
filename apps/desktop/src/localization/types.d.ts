@@ -4974,6 +4974,7 @@ declare module 'i18next' {
             "hot": {
                 "filter": "筛选类目",
                 "allCategories": "全部学科",
+                "allSubcategories": "全部",
                 "search": "搜索类目…",
                 "noMatches": "未找到匹配的类目",
                 "openPaper": "打开《{{name}}》",

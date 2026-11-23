@@ -1,5 +1,13 @@
 import React, { useContext, useMemo, useState } from 'react'
-import { ArrowLeft, Check, MessageCircle, Plus, SquareLibrary, Tags } from 'lucide-react'
+import {
+  ArrowLeft,
+  Check,
+  ChevronLeft,
+  MessageCircle,
+  Plus,
+  SquareLibrary,
+  Tags,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   Button,
@@ -8,6 +16,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   EllipsisText,
   EmptyState,
@@ -59,16 +70,31 @@ export function HotSubjects({
   const { t } = useTranslation('literature')
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const [primary, setPrimary] = useState('')
   const entries = useMemo(
     () =>
       Object.keys(categories)
         .filter((raw) => raw !== HOT_ALL)
-        .map((raw) => ({ raw, label: categoryLabel(raw, language) }))
+        .map((raw) => {
+          const label = categoryLabel(raw, language)
+          const separator = label.indexOf('/')
+          return {
+            raw,
+            label,
+            parent: separator < 0 ? label : label.slice(0, separator).trim(),
+            child: separator < 0 ? '' : label.slice(separator + 1).trim(),
+          }
+        })
         .sort((left, right) => left.label.localeCompare(right.label)),
     [categories, language]
   )
   const search = query.trim().toLocaleLowerCase()
   const visible = entries.filter((entry) => entry.label.toLocaleLowerCase().includes(search))
+  const groups = [...new Set(visible.map((entry) => entry.parent))].map((parent) => ({
+    parent,
+    entries: visible.filter((entry) => entry.parent === parent),
+    hasChildren: entries.some((entry) => entry.parent === parent && entry.child),
+  }))
   const selected = entries.find((entry) => entry.raw === value)
   const choose = (raw: string): void => {
     onChange(raw)
@@ -78,7 +104,10 @@ export function HotSubjects({
     <DropdownMenu
       open={open}
       onOpenChange={(next) => {
-        if (next) setQuery('')
+        if (next) {
+          setQuery('')
+          setPrimary('')
+        }
         setOpen(next)
       }}
     >
@@ -98,12 +127,15 @@ export function HotSubjects({
         autoFocus={false}
         className="w-[var(--vds-popover-width-md)]"
       >
-        <div className="p-[var(--vds-space-2)]">
+        <div className="border-b border-[var(--vds-divider-default)] p-[var(--vds-space-2)]">
           <SearchBox
             autoFocus
             size="sm"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              setPrimary('')
+            }}
             placeholder={t('discovery.hot.search')}
             aria-label={t('discovery.hot.search')}
           />
@@ -120,17 +152,63 @@ export function HotSubjects({
           >
             {t('discovery.hot.allCategories')}
           </DropdownMenuRadioItem>
-          {visible.map((entry) => (
-            <DropdownMenuRadioItem
-              key={entry.raw}
-              variant="select"
-              className="aria-checked:!bg-transparent aria-checked:!text-[var(--vds-text-primary)] [&>svg]:!text-[var(--vds-brand-text-primary)]"
-              checked={value === entry.raw}
-              onSelect={() => choose(entry.raw)}
-            >
-              <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-            </DropdownMenuRadioItem>
-          ))}
+          {groups.map((group) =>
+            group.hasChildren ? (
+              <DropdownMenuSub
+                key={group.parent}
+                open={primary === group.parent}
+                onOpenChange={(next) =>
+                  setPrimary((current) =>
+                    next ? group.parent : current === group.parent ? '' : current
+                  )
+                }
+              >
+                <DropdownMenuSubTrigger openOnHover showArrow={false}>
+                  <ChevronLeft className="size-[var(--vds-icon-6)] shrink-0" />
+                  <span className="min-w-0 flex-1 whitespace-normal">{group.parent}</span>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent
+                  side="left"
+                  align="start"
+                  autoFocus={false}
+                  className="w-[var(--vds-popover-width-md)]"
+                  aria-label={group.parent}
+                >
+                  <ScrollArea
+                    overlay
+                    className="max-h-[var(--vds-command-list-max-height)]"
+                    aria-label={group.parent}
+                  >
+                    {group.entries.map((entry) => (
+                      <DropdownMenuRadioItem
+                        key={entry.raw}
+                        variant="select"
+                        className="aria-checked:!bg-transparent aria-checked:!text-[var(--vds-text-primary)] [&>svg]:!text-[var(--vds-brand-text-primary)]"
+                        checked={value === entry.raw}
+                        onSelect={() => choose(entry.raw)}
+                      >
+                        <span className="min-w-0 flex-1 whitespace-normal">
+                          {entry.child || t('discovery.hot.allSubcategories')}
+                        </span>
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </ScrollArea>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            ) : (
+              group.entries.map((entry) => (
+                <DropdownMenuRadioItem
+                  key={entry.raw}
+                  variant="select"
+                  className="aria-checked:!bg-transparent aria-checked:!text-[var(--vds-text-primary)] [&>svg]:!text-[var(--vds-brand-text-primary)]"
+                  checked={value === entry.raw}
+                  onSelect={() => choose(entry.raw)}
+                >
+                  <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+                </DropdownMenuRadioItem>
+              ))
+            )
+          )}
           {!visible.length && (
             <p className={`m-0 px-[var(--vds-space-3)] py-[var(--vds-space-2)] ${META}`}>
               {t('discovery.hot.noMatches')}
