@@ -89,6 +89,9 @@ const META =
 const FEED_TAB =
   '!h-[var(--vds-space-8)] !gap-[calc(var(--vds-space-3)/2)] !py-[calc(var(--vds-space-3)/2)] !ps-[var(--vds-space-2)] !pe-[var(--vds-space-3)] !rounded-[var(--vds-radius-4)] !shadow-none [font-family:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !font-[var(--vds-fw-medium)] !leading-[var(--vds-space-5)] !text-[var(--vds-text-tertiary)] data-[state=active]:!bg-[var(--vds-brand-light-bg-default)] data-[state=active]:!text-[var(--vds-brand-text-primary)]'
 
+// Personal recommendations are deferred from this release.
+const SHOW_PERSONAL_RECOMMENDATIONS = false
+
 const DISMISS_ANIMATION_MS = 300
 const DISMISS_FEEDBACK_MS = 3000
 
@@ -144,7 +147,7 @@ export function Discovery(): React.JSX.Element {
     setInterestInvalid(false)
     setAddingInterest(true)
   }
-  const mode = visibleFeedMode(requestedMode, feed)
+  const mode = visibleFeedMode(SHOW_PERSONAL_RECOMMENDATIONS ? requestedMode : 'hot', feed)
   const { toast } = useToast()
   const search = async (): Promise<void> => {
     if (!query.trim() || searchPending.current) return
@@ -576,10 +579,12 @@ export function Discovery(): React.JSX.Element {
                   aria-label={t('discovery.feed.label')}
                   className="!gap-[var(--vds-space-2)] !bg-transparent !p-0 [&>.vds-tabs\_\_indicator]:hidden"
                 >
-                  <TabsTrigger value="personal" className={FEED_TAB}>
-                    <HandHelping className={ICON} />
-                    {t('discovery.feed.personal')}
-                  </TabsTrigger>
+                  {SHOW_PERSONAL_RECOMMENDATIONS && (
+                    <TabsTrigger value="personal" className={FEED_TAB}>
+                      <HandHelping className={ICON} />
+                      {t('discovery.feed.personal')}
+                    </TabsTrigger>
+                  )}
                   <TabsTrigger value="hot" className={FEED_TAB}>
                     <Compass className={ICON} />
                     {t('discovery.feed.hot')}

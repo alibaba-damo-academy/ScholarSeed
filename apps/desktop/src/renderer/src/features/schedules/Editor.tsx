@@ -7,6 +7,7 @@ import { effectiveSessionModelKey } from '../../catalog'
 import { modelDefaultEffort } from '../../reasoning'
 import { scheduleLabels } from './labels'
 import { Timing } from './Timing'
+import { ScheduleDate } from './Date'
 import { Configuration } from './Configuration'
 import {
   Alert,
@@ -203,14 +204,10 @@ export function Editor({
                   </SelectContent>
                 </Select>
                 {value.frequency === 'once' && (
-                  <Input
-                    type="date"
-                    aria-label={t('date')}
+                  <ScheduleDate
                     value={value.once_date ?? ''}
-                    onChange={(event) => update({ once_date: event.target.value })}
-                    required
+                    onChange={(once_date) => update({ once_date })}
                     disabled={busy}
-                    className="!w-auto [&::-webkit-datetime-edit]:[font-weight:var(--vds-fw-regular)] [&::-webkit-datetime-edit]:tabular-nums [&::-webkit-calendar-picker-indicator]:opacity-[var(--vds-opacity-calendar-picker)]"
                   />
                 )}
                 {value.frequency === 'interval' && (
@@ -265,7 +262,9 @@ export function Editor({
               )}
               {value.frequency === 'custom' && (
                 <div className="grid w-full gap-[var(--vds-space-2)]">
-                  <Label htmlFor={`${id}-cron`}>{t('cron')}</Label>
+                  <Label required htmlFor={`${id}-cron`}>
+                    {t('cron')}
+                  </Label>
                   <Input
                     id={`${id}-cron`}
                     value={value.cron ?? ''}

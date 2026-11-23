@@ -27,11 +27,18 @@ Desktop defaults to the pnpm version declared by the repository and `pnpm-lock.y
 
 ### Experimental WebMCP navigation
 
-When the renderer exposes WebMCP, the workbench registers `open_literature` for the literature view and `open_prompt_settings` for the AI prompts settings page. Both tools reuse the existing workbench navigation actions. Normal launches leave the experimental Chromium feature disabled. To exercise the experiment after preparing the normal Desktop runtime and building the app, run from `apps/desktop`:
+When the renderer exposes WebMCP, the workbench registers `open_global_literature` for the global literature view and `open_prompt_settings` for the AI prompts settings page. Both tools reuse the existing workbench navigation actions. To exercise the experiment after preparing the normal Desktop runtime and building the app, run from `apps/desktop`:
 
 ```sh
 node node_modules/@playwright/test/cli.js test e2e/webmcp.spec.ts --project=webmcp
 ```
+
+On macOS and Windows, `pnpm ops dev` enables WebMCP by default, including
+source-debug instances launched by Device Hub. Restart Electron to pick up a
+launcher change. Set `SCHOLARSEED_DEVTOOLS=0` to keep DevTools closed.
+Once the workbench is ready, verify that
+the secure product page exposes `document.modelContext` and that `getTools()`
+includes `open_global_literature` before starting the Driver.
 
 The tests launch isolated Electron instances with `--enable-blink-features=WebMCP` and verify the visible destination. The AI prompts case alternates one WebMCP execution with three Playwright clicks from the same home state and attaches raw timings and screenshots. The scripted comparison measures the action paths and page assertions. A model-driven evaluation needs a separate agent run and per-call usage records.
 
