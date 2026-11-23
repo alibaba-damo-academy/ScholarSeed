@@ -1989,6 +1989,7 @@ declare module 'i18next' {
             "predictionsDescription": "每轮回复后生成灰色建议，按 Tab 或右方向键接受为草稿，不自动发送。会产生额外模型用量。"
         },
         "stream": {
+            "history": "会话内容",
             "navigation": {
                 "label": "对话轮次导航",
                 "turn": "跳转到第 {{number}} 轮",
