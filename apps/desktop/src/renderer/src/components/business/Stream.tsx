@@ -1681,7 +1681,8 @@ export function Stream({
                     <div
                       className={cx(
                         'group/message empty:hidden',
-                        finalAgentRow && 'mb-[var(--vds-space-7)]'
+                        finalAgentRow && 'mb-[var(--vds-space-7)]',
+                        row.kind === 'artifacts' && '[&_[data-answer-source-list]]:mt-0'
                       )}
                     >
                       {turnId &&
