@@ -29,6 +29,8 @@ import citationExampleSource from './Citations.tsx?raw'
 import { CitationSample, CitationScenes } from './Citations'
 import inlineAlertExampleSource from './Alert.tsx?raw'
 import { ConversationAlertExamples, InlineAlertExamples } from './Alert'
+import { ProcessingSample, ProcessingScenes } from './Processing'
+import processingExampleSource from './Processing.tsx?raw'
 import { ConfirmationExample } from './Confirmation'
 import { AnnotationDetails, type AnnotationDisplay } from '../../features/assistant/Notes'
 import { ConversationDirectory } from './Directory'
@@ -610,7 +612,7 @@ function extractSectionCode(source: string, id: string): string {
   }
   if (id === 'conversation-suggestions') {
     const start = source.indexOf('\nfunction NextStepsMaterialContent(')
-    const end = source.indexOf('\nfunction ConversationMaterialExample(', start)
+    const end = source.indexOf('\nexport function ConversationMaterialExample(', start)
     return start >= 0 && end > start ? source.slice(start, end).trim() : ''
   }
   if (['conversation-images', 'conversation-files', 'conversation-context'].includes(id)) {
@@ -618,15 +620,9 @@ function extractSectionCode(source: string, id: string): string {
     const end = source.indexOf('\nfunction AccountPanelExample(', start)
     return start >= 0 && end > start ? source.slice(start, end).trim() : ''
   }
-  if (id === 'conversation-processing') {
-    const start = source.lastIndexOf(
-      "            {activeExample === 'conversation-processing' && ("
-    )
-    const end = source.indexOf("\n              {(['images', 'files', 'context']", start)
-    return start >= 0 && end > start ? source.slice(start, end).trim() : ''
-  }
+
   if (id.startsWith('conversation-')) {
-    const start = source.indexOf('\nfunction ConversationMaterialExample(')
+    const start = source.indexOf('\nexport function ConversationMaterialExample(')
     const end = source.indexOf('\nfunction TaskMonitorExample(', start)
     return start >= 0 && end > start ? source.slice(start, end).trim() : ''
   }
@@ -2384,16 +2380,18 @@ function NextStepsMaterialExample({
   )
 }
 
-function ConversationMaterialExample({
+export function ConversationMaterialExample({
   material,
   compact = false,
+  initialState,
 }: {
   material: ConversationMaterial
   compact?: boolean
+  initialState?: ConversationSampleState
 }): React.JSX.Element {
   const { t, i18n } = useTranslation('examples')
   const [sampleState, setSampleState] = useState<ConversationSampleState>(
-    conversationStates[material][0]
+    initialState ?? conversationStates[material][0]
   )
   const [generation, setGeneration] = useState(0)
   const interactive = material === 'clarification'
@@ -3074,8 +3072,13 @@ export function ComponentsPage({
   const [sliderVolume, setSliderVolume] = useState([34])
   const [sliderPrice, setSliderPrice] = useState([21, 75])
   const [themePreview, setThemePreview] = useState<Exclude<Theme, 'system'>>('light')
-  const activeExampleCode =
-    activeExample === 'conversation-approval' || activeExample === 'conversation-confirmation'
+  const activeExampleCode = [
+    'conversation-tools',
+    'conversation-plan',
+    'conversation-exceptions',
+  ].includes(activeExample)
+    ? processingExampleSource
+    : activeExample === 'conversation-approval' || activeExample === 'conversation-confirmation'
       ? confirmationExampleSource
       : activeExample === 'conversation-artifact-files' ||
           activeExample === 'conversation-artifact-images'
@@ -3087,6 +3090,9 @@ export function ComponentsPage({
             ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
             : extractSectionCode(componentsPageSource, activeExample)
   const sceneExample = [
+    'conversation-tools',
+    'conversation-plan',
+    'conversation-exceptions',
     'conversation-images',
     'conversation-files',
     'conversation-context',
@@ -3155,6 +3161,8 @@ export function ComponentsPage({
       'image-preview': <ImagePreviewExample />,
       attachments: <AttachmentsExample filesOnly />,
       'conversation-messages': <Message text={t('conversation.sampleText')} />,
+      'conversation-plan': <ProcessingSample kind="plan" />,
+      'conversation-exceptions': <ProcessingSample kind="exceptions" scene="info" />,
       'conversation-citation-sources': <CitationSample kind="sources" />,
       'conversation-citation-markers': <CitationSample kind="markers" />,
       'conversation-artifact-files': <ArtifactSample kind="files" />,
@@ -3388,36 +3396,24 @@ export function ComponentsPage({
                   />
                 </section>
               )}
-              {activeExample === 'conversation-processing' && (
-                <section
-                  id="conversation-processing"
-                  className={exampleSectionClass('conversation-processing', activeExample)}
-                >
-                  <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
-                    {t('processingPreview.title')}
-                  </h2>
-                  <Tabs defaultValue="tools">
-                    <TabsList aria-label={t('processingPreview.title')}>
-                      <TabsTrigger value="tools">{t('conversation.tools')}</TabsTrigger>
-                      <TabsTrigger value="plan">{t('conversation.plan')}</TabsTrigger>
-                      <TabsTrigger value="exceptions">
-                        {t('processingPreview.exceptions')}
-                      </TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="tools" className="mt-[var(--vds-space-4)]">
-                      <ConversationMaterialExample material="tools" />
-                    </TabsContent>
-                    <TabsContent value="plan" className="mt-[var(--vds-space-4)]">
-                      <ConversationMaterialExample material="plan" />
-                    </TabsContent>
-                    <TabsContent value="exceptions" className="mt-[var(--vds-space-4)]">
-                      <div className="grid gap-[var(--vds-space-3)]">
-                        <ConversationAlertExamples />
-                      </div>
-                    </TabsContent>
-                  </Tabs>
-                </section>
-              )}
+              {(['tools', 'plan', 'exceptions'] as const).map((kind) => {
+                const id = `conversation-${kind}`
+                return activeExample === id ? (
+                  <section key={id} id={id} className={exampleSectionClass(id, activeExample)}>
+                    <ProcessingScenes
+                      kind={kind}
+                      reference={sceneReference}
+                      renderMaterial={(material, scene) => (
+                        <ConversationMaterialExample
+                          material={material}
+                          compact
+                          initialState={scene}
+                        />
+                      )}
+                    />
+                  </section>
+                ) : null
+              })}
               {(['sources', 'markers'] as const).map((kind) => {
                 const id = `conversation-citation-${kind}`
                 return activeExample === id ? (
@@ -3446,7 +3442,10 @@ export function ComponentsPage({
                 const id = `conversation-${material}`
                 const selected =
                   activeExample === id || activeExample === conversationMaterialAliases[material]
-                return material !== 'context' && selected ? (
+                return material !== 'context' &&
+                  material !== 'tools' &&
+                  material !== 'plan' &&
+                  selected ? (
                   <section
                     key={activeExample}
                     id={activeExample}

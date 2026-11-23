@@ -3769,7 +3769,10 @@ declare module 'i18next' {
             "conversation-artifact-files": "展示生成的文件与文件夹，提供打开与导入入口。",
             "conversation-artifact-images": "展示生成的图片，支持分组浏览与大图预览。",
             "conversation-citation-sources": "汇总回答引用的网页、文献与文件，展开查看来源详情。",
-            "conversation-citation-markers": "在正文中关联证据来源，悬停查看引用内容。"
+            "conversation-citation-markers": "在正文中关联证据来源，悬停查看引用内容。",
+            "conversation-tools": "展示工具执行状态，支持展开处理过程、工具组与输入输出。",
+            "conversation-plan": "展示执行计划的步骤、进度和完成状态。",
+            "conversation-exceptions": "按警示、提示和错误分类展示异常与中断状态。"
         },
         "confirmation": {
             "details": "权限详情",
@@ -3849,7 +3852,51 @@ declare module 'i18next' {
         },
         "processingPreview": {
             "title": "处理过程",
-            "exceptions": "异常与中断"
+            "exceptions": "异常与中断",
+            "scenes": "处理过程场景",
+            "labels": {
+                "running": "进行中",
+                "completed": "已完成",
+                "failed": "失败",
+                "paused": "已暂停",
+                "info": "提示类",
+                "warning": "警示类",
+                "error": "错误类",
+                "streaming": "回答输出中",
+                "search": "网页检索"
+            },
+            "planSummary": {
+                "running": "正在检索相关研究",
+                "done": "研究计划已完成",
+                "failed": "检索步骤失败"
+            },
+            "usage": {
+                "tools": {
+                    "running": "工具执行中，可展开工具组与参数查看执行内容；示例不运行真实命令。",
+                    "completed": "工具已完成，可展开处理过程、工具组及输入输出；同类工具复用此样式。",
+                    "failed": "工具执行失败，展开查看错误说明与排查信息。",
+                    "paused": "工具被主动中断，保留已执行内容并显示取消状态。",
+                    "streaming": "工具完成后继续输出回答，可展开查看已完成工具的执行详情。",
+                    "search": "保留原网页检索分镜，可展开处理过程与检索工具组，查看其他结果、收起结果或展开工具详情；查询与结果均为本地示例。"
+                },
+                "plan": {
+                    "running": "按最新执行计划样式展示当前步骤与整体进度，展开查看步骤详情。",
+                    "completed": "所有步骤完成，展开查看各步骤的完成状态。",
+                    "failed": "计划含失败步骤，展开定位失败位置与尚未执行的步骤。"
+                },
+                "exceptions": {
+                    "info": "蓝色提示用于告知可恢复内容或需要注意的状态，可选择恢复；操作仅作用于本地示例。",
+                    "warning": "橙色警示用于任务中断、暂停或重试等需用户关注的状态，可模拟继续。",
+                    "error": "红色错误用于执行失败或无法继续的状态，说明原因并提供重试入口；点击仅演示重试中状态。"
+                }
+            },
+            "alerts": {
+                "error": {
+                    "title": "任务执行失败",
+                    "description": "执行过程中发生错误，请检查输入与连接后重试。",
+                    "action": "重试"
+                }
+            }
         },
         "bodyPreview": {
             "title": "正文",

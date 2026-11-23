@@ -92,7 +92,10 @@
     "conversation-artifact-files": "Display generated files and folders with open and import actions.",
     "conversation-artifact-images": "Display generated images with grouped browsing and image previews.",
     "conversation-citation-sources": "Summarize web, literature and file references and inspect their sources.",
-    "conversation-citation-markers": "Link answer text to evidence and preview citations on hover."
+    "conversation-citation-markers": "Link answer text to evidence and preview citations on hover.",
+    "conversation-tools": "Inspect tool execution states, grouped steps and input/output.",
+    "conversation-plan": "Inspect execution plan steps, progress and outcomes.",
+    "conversation-exceptions": "Inspect notices, warnings and errors for exceptions and interruptions."
   },
   "confirmation": {
     "details": "Permission details",
@@ -172,7 +175,51 @@
   },
   "processingPreview": {
     "title": "Processing",
-    "exceptions": "Errors and interruptions"
+    "exceptions": "Errors and interruptions",
+    "scenes": "Processing scenarios",
+    "labels": {
+      "running": "Running",
+      "completed": "Completed",
+      "failed": "Failed",
+      "paused": "Paused",
+      "info": "Notice",
+      "warning": "Warning",
+      "error": "Error",
+      "streaming": "Streaming answer",
+      "search": "Web search"
+    },
+    "planSummary": {
+      "running": "Searching related research",
+      "done": "Research plan completed",
+      "failed": "Search step failed"
+    },
+    "usage": {
+      "tools": {
+        "running": "A running tool with expandable groups and arguments. No real commands are executed.",
+        "completed": "Expand the process, tool group and input/output to inspect the completed execution. Other tools share this style.",
+        "failed": "Expand a failed tool to inspect the error and troubleshooting information.",
+        "paused": "A tool interrupted by the user keeps its execution details and shows a cancelled status.",
+        "streaming": "The answer continues streaming after tool execution. Expand completed tools to inspect their details.",
+        "search": "Retain the original web search scenario. Expand the process and search group, browse more results, collapse results and inspect tool details. Queries and results are local samples."
+      },
+      "plan": {
+        "running": "Show the current step and overall progress using the latest plan component. Expand for step details.",
+        "completed": "All steps are complete. Expand to inspect their final states.",
+        "failed": "Expand a failed plan to locate the failed step and steps that have not started."
+      },
+      "exceptions": {
+        "info": "Blue notices identify recoverable content or states needing attention. Recovery affects only this local example.",
+        "warning": "Orange warnings identify interruptions, pauses or retries requiring attention. Continue simulates a local action.",
+        "error": "Red errors explain a failure that prevents progress and provide a retry action. Clicking only demonstrates the retrying state."
+      }
+    },
+    "alerts": {
+      "error": {
+        "title": "Task execution failed",
+        "description": "An execution error occurred. Check the input and connection before retrying.",
+        "action": "Retry"
+      }
+    }
   },
   "bodyPreview": {
     "title": "Body content",
