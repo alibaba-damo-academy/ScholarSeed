@@ -428,6 +428,13 @@ captures remain bound; extant identities must match and known collection must be
 proved through the owning no-follow namespace checks, not inferred from a failed
 read. Permission failures or changed namespaces remain Unknown.
 
+The installed Desktop uses the read-only `retry` qualification when replacing a
+failed handoff. It holds the existing Cleanup and Preparation locks during the
+handoff write. The restored Desktop may be running, while the observer still
+checks for ShipIt in the installed, original source and privately prepared
+application trees. The existing failure snapshot owns validation of both the
+publication and its acknowledgement.
+
 While the failed record remains current, its same-source request cannot resume an
 old installation. An independently authorized new source may advance preparation;
 this is not a permanent replay ledger across all subsequent journal replacements.
@@ -440,6 +447,15 @@ recovery; neither clearing an arbitrary journal nor rebuilding an acknowledgemen
 is permitted. Signed-source update acceptance remains independent of native contracts.
 
 ## Automatic legacy orphan supersession
+
+The independently confirmed repair flow also handles a published historical
+failure followed by a different unauthorized request for the same installed
+application. It validates the historical publication and ownership state, checks
+the old and new application trees for activity, and verifies the selected
+installed app and pending source. It archives the exact journal and request
+bytes and records both source retirements before removing the pending request.
+The existing Desktop intent resumes with the same archives and retirement
+entries. The automatic legacy supersession path still uses its legacy predicate.
 
 **current (source)**: before installation authorization, ShipIt may supersede an
 exactly qualified legacy failed preparation while handling a fresh request. This

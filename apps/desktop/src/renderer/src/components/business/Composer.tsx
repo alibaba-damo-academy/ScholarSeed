@@ -3651,7 +3651,7 @@ export function Composer({
                       </div>
                     )}
                     {(showsNextTurn || currentModeInfo?.switch_warning) && running && (
-                      <div className="mt-[var(--vds-space-2)] mb-[var(--vds-space-1)] flex items-center justify-between gap-[var(--vds-space-2)] border-t border-solid border-[var(--vds-divider-default)] pt-[var(--vds-space-2)]">
+                      <div className="mt-[var(--vds-space-2)] mb-[var(--vds-space-1)] flex items-center justify-between gap-[var(--vds-space-2)] border-t border-solid border-[var(--vds-divider-menu)] pt-[var(--vds-space-2)]">
                         <p className="m-0 min-w-0 flex-1 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-6)]">
                           {t('composer.modeCurrentTask', { mode: activeModeMeta.label })}
                         </p>

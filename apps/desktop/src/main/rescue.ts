@@ -11,7 +11,7 @@ import {
   UPDATE_REPAIR_SELECTION,
   type UpdateRepairScope,
 } from './repair.ts'
-import type { TerminalRestorationRuntime } from './restoration.ts'
+import { repairFailureEvidence, type TerminalRestorationRuntime } from './restoration.ts'
 
 const ACCEPT = 0
 const CANCEL = 1
@@ -149,20 +149,21 @@ export async function runRepairWizard(
     }
     return false
   } catch (error) {
-    const diagnostic = error as {
-      code?: string
-      nativeCode?: string
-      systemCode?: number
-      mutationPerformed?: boolean
-      committed?: boolean
-    }
-    log(
-      `[update] repair refused without bypass: ${String(error)} ${JSON.stringify({ code: diagnostic?.code, nativeCode: diagnostic?.nativeCode, systemCode: diagnostic?.systemCode, mutationPerformed: diagnostic?.mutationPerformed, committed: diagnostic?.committed })}\n`
-    )
+    const diagnostic = repairFailureEvidence(error)
+    log(`[update] repair refused: ${JSON.stringify(diagnostic)}\n`)
+    const reference = [
+      diagnostic.phase,
+      diagnostic.nativeCode ?? diagnostic.code,
+      diagnostic.systemCode,
+    ]
+      .filter((value) => value !== undefined)
+      .join(' / ')
     await dialog.showMessageBox({
       type: 'error',
       message: t('repair.failed'),
-      detail: t('repair.failedDetail'),
+      detail: reference
+        ? `${t('repair.failedDetail')}\n\n[${reference}]`
+        : t('repair.failedDetail'),
       buttons: [t('repair.cancel')],
     })
     return false
