@@ -373,6 +373,18 @@
   },
   "conversation": {
     "clarificationPending": "Pending",
+    "sceneDescriptions": {
+      "short": "Shows a short user message and its reply.",
+      "long": "Shows wrapping and reading layout for long messages.",
+      "history": "Shows a conversation with multiple previous turns.",
+      "pending": "Shows unanswered clarification questions with answer and submit controls.",
+      "answered": "Shows answered clarification questions and their retained answers.",
+      "skipped": "Shows clarification after the user skips it.",
+      "submitting": "Shows clarification answers being submitted.",
+      "failed": "Shows a failed clarification submission with a retry action.",
+      "unknown": "Shows a clarification whose result is not yet confirmed.",
+      "stale": "Shows expired clarification questions."
+    },
     "messages": "Text messages",
     "tools": "Tool execution",
     "plan": "Execution plan",
