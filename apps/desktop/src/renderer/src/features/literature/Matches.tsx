@@ -595,17 +595,21 @@ function SearchContents({
           viewportClassName="min-h-0 flex-1 px-[var(--vds-space-4)] pb-[var(--vds-space-4)] [&>div]:flex [&>div]:flex-col [&>div]:gap-[var(--vds-space-4)]"
           viewportProps={{ 'aria-label': t('result.receipt') }}
         >
-          {streamError ? (
-            <Alert tone="error" title={t('search.streamFailed')} description={streamError} />
+          {streamError || error || warning ? (
+            <div className="-mb-[var(--vds-space-4)] grid gap-[var(--vds-space-3)] pt-[var(--vds-space-3)]">
+              {streamError ? (
+                <Alert tone="error" title={t('search.streamFailed')} description={streamError} />
+              ) : null}
+              {error ? (
+                <Alert
+                  tone="error"
+                  title={t('search.incomplete')}
+                  description={failureMessage ?? error}
+                />
+              ) : null}
+              {warning ? <Alert tone="warning" description={warning} /> : null}
+            </div>
           ) : null}
-          {error ? (
-            <Alert
-              tone="error"
-              title={t('search.incomplete')}
-              description={failureMessage ?? error}
-            />
-          ) : null}
-          {warning ? <Alert tone="warning" description={warning} /> : null}
 
           <Collapsible
             data-testid="search-process"
