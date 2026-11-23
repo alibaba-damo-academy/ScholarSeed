@@ -7,6 +7,7 @@ from reading import MARKER, imported_problem, validation_context
 from strategy import QUICK
 from bibliography import project as citation_metadata, read_information
 from service.literature.service.atomic import prepare_abstract
+from service.literature.domain.material import material_result
 
 EMPTY={'','n/a','none','null','not available','not found','未找到信息','no abstract available','abstract unavailable'}
 QUALITY_READY = 'READY'
@@ -37,6 +38,10 @@ def retry_extraction(workspace, ids):
     if any(identity not in selected or cards.get(identity) and not quality_problem(cards[identity])
            for identity in identities):
         raise ValueError('Existing valid cards are reused, not re-extracted')
+    for identity in identities:
+        path = ws / material_result(identity)
+        if load(path, {}).get('failure'):
+            path.unlink(missing_ok=True)
     return {'status': 'SUCCESS', 'retry_ids': identities, 'model_calls': 0,
             'next_action': 'Resume workflow evidence --from processing; successful results are reused.'}
 
@@ -128,7 +133,8 @@ def card_problem(pid,paper,info,card,workspace=None,reading_context=None):
         if reason: return reason
     if material_state(paper,info)=='no_text': return 'no_usable_source_text'
     if isinstance(card, dict) and card.get('asset_revision'):
-        revision = ((info or {}).get('parse_report') or {}).get('reading_input', {}).get('snapshot', {}).get('source_revision')
+        report = (info or {}).get('parse_report') or {}
+        revision = report.get('source_sha256') or report.get('reading_input', {}).get('snapshot', {}).get('source_revision')
         if not revision and material_state(paper, info) == ABSTRACT_ONLY:
             revision = prepare_abstract(paper.get('title') or '', paper.get('abstract') or '').snapshot['source_revision']
         if revision and revision.removeprefix('sha256:') != card['asset_revision']:

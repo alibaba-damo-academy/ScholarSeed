@@ -147,6 +147,8 @@ def _advance(ws, phase, start, runner, attempt):
         rc, report = runner(ws, command)
         result['steps'].append({'stage': stage, 'status': report.get('status'),
                                 'detail': report})
+        if report.get('code') == 'REVIEW_MATERIALS_REQUIRED':
+            return finish('materials', report, 'PARTIAL_SUCCESS')
         if rc or report.get('status') not in ('SUCCESS', 'PARTIAL_SUCCESS'):
             return finish('error', report, report['status'] if report.get('status') in ('INTERRUPTED', 'RECOVERY_REQUIRED') else 'FAILED')
         if phase == 'evidence':
