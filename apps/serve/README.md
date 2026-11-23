@@ -72,7 +72,8 @@ Memory uses the existing personalization database. The latest Markdown files liv
 other four dimensions, alongside the project's `sessions/` directory. New sessions
 from Paper Discovery use its registered project (论文发现). Other new sessions
 without an explicit project use Literature Overview (文献全览). Both roles survive
-display-name changes. Each page searches its own project's session history. Literature
+display-name changes. Project lists and pickers hide these registered roles. A user-created
+project with the same display name remains visible. Each page searches its own project's session history. Literature
 Overview also lists unassigned historical sessions. Resuming or branching one attaches
 it to Literature Overview while preserving its working and output directories.
 

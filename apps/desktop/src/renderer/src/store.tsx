@@ -1,4 +1,5 @@
 import { perception } from './contracts/perception'
+import { registeredProjects } from './project'
 import { CITATION_VIEW_STATE_KEY, type CitationFocus } from './contracts/citations'
 import { reconcileReferenceOrder } from './reference'
 import { ANNOTATION_VIEW_STATE_KEY, type AnnotationFocus } from './contracts/workbench'
@@ -599,6 +600,7 @@ export interface AppState {
   /** Stable ScholarSeed default used by every unassigned draft, independent of active project. */
   defaultWorkspacePath: string | null
   projects: Project[]
+  sessionProjects?: Project[]
   /** Primary product surface shown while no conversation is selected. */
   mainView: MainView
   navigationObservation?: NavigationObservation
@@ -1092,7 +1094,8 @@ export const activeThread = (state: AppState): Thread =>
 /** 已选项目的完整记录。项目目录是 content 域下发的那一份，不另存副本。 */
 export const selectedProject = (state: AppState): Project | null =>
   state.homeSelectedProjectId
-    ? (state.projects.find((project) => project.id === state.homeSelectedProjectId) ?? null)
+    ? (registeredProjects(state).find((project) => project.id === state.homeSelectedProjectId) ??
+      null)
     : null
 
 /**
@@ -1106,7 +1109,7 @@ export const assistantProject = (state: AppState) =>
     state.activeSession,
     activeThread(state).projectPath,
     state.homeSelectedProjectId,
-    state.projects
+    registeredProjects(state)
   )
 
 export const selectedProjectPath = (state: AppState): string | null =>
@@ -1269,7 +1272,7 @@ function currentScopeKey(current: AppState): string | null {
     threadProjectPath: activeThread(current).projectPath,
     homeSelectedProjectId: current.homeSelectedProjectId,
     mainView: current.mainView,
-    projects: current.projects,
+    projects: registeredProjects(current),
   })
 }
 
@@ -1316,7 +1319,7 @@ function rememberOpenedConversation(
     threadProjectPath: projectPath,
     homeSelectedProjectId: null,
     mainView: current.mainView,
-    projects: current.projects,
+    projects: registeredProjects(current),
   })
   if (!scopeKey) return
   const storage = window.localStorage
@@ -7283,7 +7286,7 @@ export function StoreProvider({
         !saved.projectId || snapshot.projects.some((project) => project.id === saved.projectId)
       const sessionProjectAvailable =
         !saved.sessionProjectId ||
-        snapshot.projects.some((project) => project.id === saved.sessionProjectId)
+        registeredProjects(snapshot).some((project) => project.id === saved.sessionProjectId)
       if (
         projectAvailable &&
         sessionProjectAvailable &&
@@ -7310,7 +7313,7 @@ export function StoreProvider({
           return
         }
       }
-      const location = resolveNavigationLocation(saved, snapshot.projects, (id) =>
+      const location = resolveNavigationLocation(saved, registeredProjects(snapshot), (id) =>
         findSessionNode(snapshot.sessions, id)
       )
       const workspace = documentWorkspaces.forProject(location.projectId)

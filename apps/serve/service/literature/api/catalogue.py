@@ -480,11 +480,15 @@ def tag_facets_payload(
     return {"tags": [_tag_facet(entry) for entry in entries]}
 
 
-def project_names(content: Any) -> dict[str, str]:
+def project_names(content: Any, *, listed_only: bool = False) -> dict[str, str]:
     if content is None:
         return {}
+    projects = content.projects()
+    internal = content.builtin_project_roles() if listed_only else {}
     return {
-        project.id: project.name for project in content.projects() if project.archived_at is None
+        project.id: project.name
+        for project in projects
+        if project.archived_at is None and project.id not in internal
     }
 
 
@@ -496,7 +500,7 @@ def projects_payload(
 ) -> dict[str, Any]:
     if content is None:
         raise HTTPException(status_code=503, detail="content_unavailable")
-    names = project_names(content)
+    names = project_names(content, listed_only=True)
     navigation = repository.project_navigation(tuple(names))
     current = current_project
     if current is None:
