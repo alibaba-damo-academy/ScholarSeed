@@ -205,6 +205,44 @@ test('session and skill text share the editor typography and line position on bo
   }
 })
 
+test('template reference removal preserves the draft and restores the topic caret', async (context) => {
+  const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(
+    new URL('/components/business/editor.render.fixture.html?references', fixture.url).href
+  )
+  await expect(page.getByTestId('editor')).toBeVisible()
+  await page.evaluate(() =>
+    Reflect.get(window, 'editorDraft').setTemplate({
+      prefix: 'Study: ',
+      suffix: ', with citations.',
+      label: 'Topic',
+      placeholder: 'Enter a topic',
+    })
+  )
+  const field = page.getByRole('textbox', { name: 'Topic' })
+  await field.click()
+  await page.keyboard.insertText('Forests')
+  await expect(field).toHaveText('Forests')
+
+  await page.getByRole('button', { name: 'Remove 精确检索文献' }).click()
+  await expect(page.getByText('精确检索文献', { exact: true })).toHaveCount(0)
+  const remaining = page.getByRole('button', { name: 'Remove 书深产品操作' })
+  await expect(remaining).toBeVisible()
+  await expect(field).toBeFocused()
+  await page.getByRole('button', { name: '会话滚动按钮与长任务引用换行验证任务' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(remaining).toBeFocused()
+  await remaining.press('Enter')
+  await expect(page.getByText('书深产品操作', { exact: true })).toHaveCount(0)
+  await expect(field).toBeFocused()
+  await page.keyboard.insertText(' and grasslands')
+  await expect(page.getByTestId('composer-template')).toContainText(
+    'Study: Forests and grasslands, with citations.'
+  )
+})
+
 test('reference gaps accept a caret and delete only the adjacent reference', async (context) => {
   const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
   context.after(() => fixture.close())
