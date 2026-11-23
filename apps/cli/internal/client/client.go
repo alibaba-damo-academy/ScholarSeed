@@ -152,16 +152,13 @@ func Execute(ctx context.Context, wire catalog.Wire, grant Grant, op catalog.Ope
 		}
 	}
 	defer response.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(response.Body, wire.ResponseLimit+1))
+	raw, err := io.ReadAll(response.Body)
 	if err != nil {
 		var netError net.Error
 		if errors.As(err, &netError) && netError.Timeout() {
 			return nil, Failure{"bridge_transport_timeout", recovery}
 		}
 		return nil, Failure{"bridge_transport_failed", recovery}
-	}
-	if int64(len(raw)) > wire.ResponseLimit {
-		return nil, Failure{"bridge_response_too_large", recovery}
 	}
 	var result map[string]json.RawMessage
 	if response.StatusCode >= 300 && response.StatusCode < 400 ||

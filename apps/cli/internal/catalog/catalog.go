@@ -32,7 +32,6 @@ type Wire struct {
 	ContextEnv       string `json:"context_env"`
 	ContextVersion   int    `json:"context_version"`
 	ContextLimit     int64  `json:"context_limit"`
-	ResponseLimit    int64  `json:"response_limit"`
 	UnixBaseURL      string `json:"unix_base_url"`
 	SessionHeader    string `json:"session_header"`
 	TokenHeader      string `json:"token_header"`

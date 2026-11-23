@@ -13,6 +13,7 @@ from pydantic import ValidationError
 
 from service.chat.persistence.catalog import SessionPrincipal
 from service.identity.utils import request_owner_id
+from service.memory.api.bridge import register_memory_management_bridge
 from service.memory.domain.model import fingerprint
 from service.memory.domain.utils import OVERVIEW_FILENAME, OVERVIEW_FORMAT, overview_groups
 from service.memory.persistence.bindings import MemoryBindings
@@ -202,6 +203,7 @@ def register_memory_routes(
     projects=None,
     bind_sync=None,
     login_required=None,
+    management_router: APIRouter | None = None,
 ) -> SessionMemoryJobs:
     service.store.recover_interrupted()
     bindings.recover()
@@ -267,9 +269,8 @@ def register_memory_routes(
             "can_clear": not busy and stored["has_data"],
         }
 
-    def state(session_id: str, request: Request) -> dict:
-        owner, principal = owned(session_id, request)
-        busy = session_busy(session_id, principal)
+    def state(session_id: str, owner: str) -> dict:
+        busy = session_busy(session_id, SessionPrincipal(owner))
         history = sessions.history(session_id)
         try:
             project_id, namespace = memory.scope(session_id, owner)
@@ -301,35 +302,39 @@ def register_memory_routes(
 
     @router.get("/sessions/{session_id}")
     async def get_state(session_id: str, request: Request) -> Any:
-        return state(session_id, request)
+        owner, _ = owned(session_id, request)
+        return state(session_id, owner)
 
-    @router.get("/sessions/{session_id}/changes")
-    async def session_changes(session_id: str, request: Request) -> Any:
-        try:
-            owner, _ = owned(session_id, request)
-            project_id, _ = memory.scope(session_id, owner)
-            if project_id:
-                project_scope(project_id, request)
-        except (ValueError, PermissionError) as error:
-            return JSONResponse(
-                {"ok": False, "error": str(error)},
-                403 if isinstance(error, PermissionError) else 400,
-            )
+    def changes(session_id: str, owner: str) -> dict:
+        project_id, _ = memory.scope(session_id, owner)
+        if project_id:
+            project_scope(project_id, owner)
         groups = [session_group(service, owner, session_id)]
         if project_id:
             groups.append(session_group(service, owner, session_id, project_id))
         return {"ok": True, "groups": groups}
 
+    @router.get("/sessions/{session_id}/changes")
+    async def session_changes(session_id: str, request: Request) -> Any:
+        try:
+            owner, _ = owned(session_id, request)
+            return changes(session_id, owner)
+        except (ValueError, PermissionError) as error:
+            return JSONResponse(
+                {"ok": False, "error": str(error)},
+                403 if isinstance(error, PermissionError) else 400,
+            )
+
     @router.put("/sessions/{session_id}", dependencies=[admission])
     async def toggle(session_id: str, payload: MemoryBindingRequest, request: Request) -> Any:
         owner, _ = owned(session_id, request)
-        if state(session_id, request)["busy"] or sessions.is_readonly(session_id):
+        if state(session_id, owner)["busy"] or sessions.is_readonly(session_id):
             return JSONResponse({"ok": False, "error": "memory_session_busy"}, 409)
         try:
             memory.set_switches(session_id, owner, payload)
         except ValueError as error:
             return JSONResponse({"ok": False, "error": str(error)}, 400)
-        return state(session_id, request)
+        return state(session_id, owner)
 
     def clear_library(owner: str, project_id: str | None) -> dict:
         current = library_state(owner, project_id)
@@ -346,14 +351,13 @@ def register_memory_routes(
             )
         return library_state(owner, project_id)
 
-    def project_scope(project_id: str, request: Request) -> tuple[str, str]:
-        owner = request_owner_id(request)
+    def project_scope(project_id: str, owner: str) -> str:
         if authorize_project is None:
             raise ValueError("memory_project_required")
         resolved = authorize_project(project_id, owner)
         if resolved != project_id:
             raise ValueError("memory_project_required")
-        return owner, resolved
+        return resolved
 
     @router.get("/libraries")
     async def memory_libraries(request: Request) -> Any:
@@ -363,7 +367,7 @@ def register_memory_routes(
             if not project.available:
                 continue
             try:
-                project_scope(project.id, request)
+                project_scope(project.id, owner)
             except (ValueError, PermissionError):
                 continue
             groups.append(library_group(service, owner, project))
@@ -408,7 +412,8 @@ def register_memory_routes(
     @router.get("/projects/{project_id}/overview")
     async def project_overview(project_id: str, request: Request) -> Any:
         try:
-            owner, project_id = project_scope(project_id, request)
+            owner = request_owner_id(request)
+            project_id = project_scope(project_id, owner)
         except (ValueError, PermissionError) as error:
             return JSONResponse(
                 {"ok": False, "error": str(error)},
@@ -419,7 +424,8 @@ def register_memory_routes(
     @router.delete("/projects/{project_id}/library", dependencies=[admission])
     async def clear_project(project_id: str, request: Request) -> Any:
         try:
-            owner, project_id = project_scope(project_id, request)
+            owner = request_owner_id(request)
+            project_id = project_scope(project_id, owner)
             return clear_library(owner, project_id)
         except (ValueError, PermissionError) as error:
             code = (
@@ -449,18 +455,35 @@ def register_memory_routes(
                 {"ok": False, "error": str(error)},
                 409 if str(error) == "memory_library_busy" else 400,
             )
-        return state(session_id, request)
+        return state(session_id, owner)
 
     @router.post("/sessions/{session_id}/generate", dependencies=[admission])
     async def generate(session_id: str, request: Request) -> Any:
         owner, _ = owned(session_id, request)
-        if state(session_id, request)["busy"] or sessions.is_readonly(session_id):
+        if state(session_id, owner)["busy"] or sessions.is_readonly(session_id):
             return JSONResponse({"ok": False, "error": "memory_session_busy"}, 409)
         try:
             result = synchronization.generate(session_id, owner)
             return JSONResponse(result or {"ok": True, "state": "unchanged"}, 202)
         except (ValueError, ValidationError) as error:
             return JSONResponse({"ok": False, "error": str(error)}, 400)
+
+    if management_router is not None:
+        management_router.include_router(
+            register_memory_management_bridge(
+                app,
+                sessions,
+                memory,
+                {
+                    "status": lambda session_id, owner, _project: state(session_id, owner),
+                    "overview": lambda _session, owner, project: library_state(
+                        owner, project_scope(project, owner)
+                    ),
+                    "changes": lambda session_id, owner, _project: changes(session_id, owner),
+                },
+                activities=activities,
+            )
+        )
 
     reflection = MemoryReflection(synchronization, jobs, memory, sessions)
     app.state.memory_reflection = reflection

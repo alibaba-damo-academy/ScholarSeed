@@ -1,6 +1,6 @@
 ---
 name: scholarseed-product-operations
-version: "2026.11.20+2"
+version: "2026.11.23+1"
 description: >-
   Use ScholarSeed product operations, conversation components, local code execution
   and project edits. Covers resources/PDFs, retrieval, history, delivery/imports,
@@ -9,7 +9,7 @@ description: >-
   operate the workbench, or for choosing displayed rows even if no card was requested.
   Skip for self-contained text answers unrelated to product usage.
 metadata:
-  version: "2026.11.20+2"
+  version: "2026.11.23+1"
 ---
 
 # ScholarSeed Product Operations
@@ -29,11 +29,12 @@ Do not load Bridge merely to run local code or use the native plan tool.
 | Read/manage project resources | [Resources](references/scholarseed-cli/guides/resources.md) |
 | Interpret PDFs or retrieve evidence | [Evidence](references/scholarseed-cli/guides/retrieval.md) |
 | Read earlier/attached conversations | [History](references/scholarseed-cli/guides/history.md) |
-| Retrieve relevant memories or explicitly remember a preference | [Memory](references/scholarseed-cli/guides/memory.md) |
+| Inspect memory state, recall evidence or explicitly remember a preference | [Memory](references/scholarseed-cli/guides/memory.md) |
 | Transfer/process/publish files or directories | [Artifacts](references/scholarseed-cli/guides/artifacts.md) |
 | Explicitly import into a library | [Imports](references/scholarseed-cli/guides/imports.md) |
 | Manage a product plan | [Plans](references/scholarseed-cli/guides/plans.md) |
-| Create a scheduled task for the current project | [Scheduled tasks](references/schedules.md) |
+| Create, inspect or manage scheduled tasks in the current project | [Scheduled tasks](references/schedules.md) |
+| Explore hot papers and related papers | [Paper discovery](references/scholarseed-cli/guides/discovery.md) |
 | Inspect/change MCP servers | [MCP](references/scholarseed-cli/guides/mcp.md) |
 | Open a webpage, including external-browser requests | [Browser](references/scholarseed-cli/guides/browser.md) |
 | Provide a clickable source/result/file entry | [Links](references/scholarseed-frontend/README.md) |

@@ -110,6 +110,10 @@ Current [Runtime composition](../../apps/serve/service/chat/runtime/composition.
 
 The [product secrets Owner](../../apps/serve/service/chat/runtime/secrets.py) declares the set of platform/Bridge variables to remove and passes values through secret refs; the public Runtime contract handles only the generic set and does not own product-variable constants. The [Codex process](../../packages/adapters/codex/scholarseed_codex/process.py) first removes named keys from the inherited environment, then applies the explicit environment. [Argument parsing](../../packages/adapters/codex/scholarseed_codex/executable.py) does not reread removed parent variables, and the [process pool](../../packages/adapters/codex/scholarseed_codex/pool.py) identity includes the removal set. An empty string is not removal, and a secret-intent revision is not proof of account authorization. This boundary does not modify system environment, user model keys, or other hosts; never write secret values to ordinary snapshots, logs, or knowledge records.
 
+The account access token is available to authorized tools in the session environment. It is excluded from the shared Codex startup environment, so renewing an access token for the same authorized account does not require replacing a compatible host. Model Bridge authorization and execution scope checks apply independently.
+
+账号访问令牌只提供给会话环境中获准的工具，并从共享 Codex 启动环境排除。同一获准账号续期访问令牌时，可以继续复用兼容宿主。模型 Bridge 授权和执行范围仍各自经过检查。
+
 For changes, selectively check the [credential contract](../../apps/serve/tests/contract_skill_credentials.py), [identity contract](../../apps/serve/tests/contract_auth.py), [session contract](../../apps/serve/tests/contract_codex_service.py), and [Adapter contract](../../tests/contract_codex_adapter.py). Real product validation must additionally cover visitor/login/logout, queuing before logout but executing after logout, revocation while waiting, issuance races, error recovery, and resume after restart, while observing non-secret presence and actual tool behavior. Do not output real variable values or copy user credentials; auth-off or a health endpoint does not prove model authorization. Old acceptance reports, versions, and screenshots are historical evidence only; this knowledge-governance work does not run those product flows.
 
 ## Logical Sessions, Execution Residency, and Capacity Reclamation
@@ -197,11 +201,11 @@ retain structured business receipts, including per-item errors on a batch.
 
 The channel uses a private file located by `SCHOLARSEED_BRIDGE_CONTEXT`, Unix
 socket on macOS and loopback HTTP on Windows. System proxies and redirects
-are disabled. The decoded response limit is 65,536 bytes. Ordinary operations
-use a 30-second network inactivity limit and browser operations use 130
-seconds. Operations or checkpoints registered as blocking retain the
-connect and write limit while waiting for confirmation without a read
-deadline. Interruption can leave a write outcome unknown.
+are disabled. Serve applies response budgets at its operation boundaries.
+Ordinary operations use a 30-second network inactivity limit and browser
+operations use 130 seconds. Operations or checkpoints registered as blocking
+retain the connect and write limit while waiting for confirmation without a
+read deadline. Interruption can leave a write outcome unknown.
 
 [The Bridge registry](../../apps/serve/service/platform/bridge.py) owns operations, request models and routing. The [Go CLI](../../apps/cli/README.md) embeds the operation catalog generated from that registry and sends the business JSON to Serve for validation. Run `scholarseed-cli help` for offline discovery, or `scholarseed-cli contract describe` for the live contract. Serve grants authorization only when a call meets its current turn and domain checks. The dedicated `update_plan` and `publish_artifacts` tools retain their callback contracts.
 

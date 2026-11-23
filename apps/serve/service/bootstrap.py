@@ -195,6 +195,7 @@ from service.literature.api.catalogue import register_global_routes
 from service.literature.api.curation import register_curation_bridge
 from service.literature.api.evidence import register_card_bridge
 from service.literature.api.gate import FulltextGate
+from service.literature.api.hotpapers import register_hotpapers_bridge, register_hotpapers_routes
 from service.literature.api.insights import register_insight_routes
 from service.literature.api.papermeta import register_papermeta_routes
 from service.literature.api.reading import register_reading_routes
@@ -627,6 +628,7 @@ def resolve_workspace_root(
 
 
 DIRECTORY_DRAIN_TIMEOUT_SECONDS = 60.0
+CONTENT_DIRECTORY_BUSY = "content_directory_busy"
 DIRECTORY_DRAIN_POLL_SECONDS = 0.05
 # Electron may still be synchronously appending the provider exit log.
 DIRECTORY_LEASE_WAIT_SECONDS = 2.0
@@ -3240,20 +3242,9 @@ def create_app(
             isinstance(command, AuthorizeRoot) and not command.supersede
         ):
             return authorize_concurrently(operation_id, command)
-        if isinstance(command, (ForgetProject, ReconcileProjectRemoval)):
-            # Removing registration changes no project files or directory topology.
-            # Keep existing qualifications alive for in-flight readers and runtimes;
-            # the next ordinary maintenance/exit owns their eventual release.
-            # No await separates the durable removal marker from reconciliation.
+        if isinstance(command, ReconcileProjectRemoval):
             with activities.enter(ActivityDomain.RESOURCE, root=True):
-                if isinstance(command, ForgetProject):
-                    app.state.content.begin_project_forget(
-                        command.project_id, operation_id=operation_id
-                    )
-                return reconcile_project_removal(
-                    operation_id,
-                    command if isinstance(command, ReconcileProjectRemoval) else None,
-                )
+                return reconcile_project_removal(operation_id, command)
         if isinstance(command, RevokeRoot):
             with activities.enter(ActivityDomain.RESOURCE, root=True):
                 plan = app.state.content.plan_root_revocation(command.root_id, command.project_id)
@@ -3272,7 +3263,13 @@ def create_app(
                 return app.state.content.commit_root_revocation(
                     command.root_id, command.project_id, operation_id=operation_id
                 )
-        generation = activities.begin()
+        if isinstance(command, ForgetProject):
+            app.state.content.plan_project_forget(command.project_id)
+            generation = activities.begin_if_idle()
+            if generation is None:
+                raise ContentError(CONTENT_DIRECTORY_BUSY)
+        else:
+            generation = activities.begin()
         released = False
         transition_started = False
         scan_project = None
@@ -3306,8 +3303,23 @@ def create_app(
                         connectors,
                         activities.snapshot().counts,
                     )
-                    raise ContentError("content_directory_busy")
+                    raise ContentError(CONTENT_DIRECTORY_BUSY)
                 await asyncio.sleep(DIRECTORY_DRAIN_POLL_SECONDS)
+            if isinstance(command, ForgetProject):
+
+                def forget():
+                    app.state.content.begin_project_forget(
+                        command.project_id, operation_id=operation_id
+                    )
+                    return reconcile_project_removal(operation_id)
+
+                # Commit with the original qualifications still held. Release
+                # and rebuild from the remaining registrations before reopening.
+                removal = activities.run_maintenance(generation, forget)
+                transition_started = True
+                owner.close()
+                released = True
+                return removal
             # From here cancellation cannot be allowed to abandon requalification.
             # This section is synchronous and closes all owner IO before returning.
             transition_started = True
@@ -3939,6 +3951,7 @@ def _compose_app(
     app.state.runtime_service.bind_memory(
         session_memory.instructions, session_memory.refresh, session_memory.revision
     )
+    memory_management_router = APIRouter()
     app.state.memory_imports = register_memory_routes(
         app,
         memory_service,
@@ -3952,6 +3965,7 @@ def _compose_app(
         login_required=memory_access.require_request,
         settings=app.state.settings_service,
         projects=content.projects,
+        management_router=memory_management_router,
         bind_sync=lambda callback: app.state.turn_service.bind_memory_sync(
             lambda session_id, _actor: callback(session_id, memory_owner(session_id))
         ),
@@ -3992,6 +4006,7 @@ def _compose_app(
     )
     cards.register(REVIEW_CARD, validate_review_card, direct=False)
     app.state.runtime_service.bind_cards(cards)
+    app.state.session_service.bind_fork_display_cards(SEARCH_CARD)
     resource_excerpts = ResourceExcerptService(
         content,
         writer,
@@ -4702,8 +4717,21 @@ def _compose_app(
         app, app.state.session_service, app.state.browser_host_client, activities=activities
     )
     schedule_store = ScheduleStore(content)
+    scheduler = Scheduler(
+        schedule_store,
+        ScheduledExecution(
+            schedule_store,
+            app.state.session_service,
+            app.state.turn_service,
+            app.state.assistant,
+            app.state.runtime_service.toolchain,
+        ),
+    )
     schedule_router = mount_schedule_bridge(
-        app, schedule_store, app.state.session_service, activities
+        app, schedule_store, scheduler, app.state.session_service, activities
+    )
+    discovery_router = register_hotpapers_bridge(
+        app, app.state.session_service, activities=activities
     )
     workbench_tools_router = workbench_tool_router(app.state.session_service, activities)
     app.include_router(workbench_tools_router)
@@ -4712,6 +4740,8 @@ def _compose_app(
         bridge_router.include_router(schedule_router)
         bridge_router.include_router(history_router)
         bridge_router.include_router(memory_router)
+        bridge_router.include_router(memory_management_router)
+        bridge_router.include_router(discovery_router)
         bridge_router.include_router(mcp_router)
         bridge_router.include_router(artifact_router)
         bridge_router.include_router(skill_router)
@@ -4780,16 +4810,7 @@ def _compose_app(
     mount_schedules(
         app,
         schedule_store,
-        Scheduler(
-            schedule_store,
-            ScheduledExecution(
-                schedule_store,
-                app.state.session_service,
-                app.state.turn_service,
-                app.state.assistant,
-                app.state.runtime_service.toolchain,
-            ),
-        ),
+        scheduler,
         ScheduledConversations(schedule_store, app.state.session_service).open,
     )
     register_resource_routes(app)
@@ -4814,6 +4835,7 @@ def _compose_app(
     )
     register_global_routes(app, catalogue_repository=literature_repository)
     register_papermeta_routes(app)
+    register_hotpapers_routes(app)
     literature_pdf = LiteraturePdf(literature_repository)
     register_insight_routes(
         app,
