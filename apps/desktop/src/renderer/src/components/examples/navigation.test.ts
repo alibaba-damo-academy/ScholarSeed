@@ -2,10 +2,32 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { conversationEntries, conversationSections } from './navigation.ts'
 
+test('Markdown has a separate directory while the original body remains in dialogue', () => {
+  assert.equal(conversationSections.find((section) => section.id === 'markdown')?.items.length, 12)
+  assert.ok(
+    conversationSections
+      .find((section) => section.id === 'dialogue')
+      ?.items.some((item) => item.id === 'conversation-body')
+  )
+})
+
+test('processing has its own group after dialogue with independent components', () => {
+  assert.deepEqual(
+    conversationSections.map((section) => section.id),
+    ['input', 'dialogue', 'markdown', 'processing', 'charts', 'workbench', 'a2ui']
+  )
+  assert.deepEqual(
+    conversationSections
+      .find((section) => section.id === 'processing')
+      ?.items.map((item) => item.id),
+    ['conversation-tools', 'conversation-plan', 'conversation-exceptions']
+  )
+})
+
 test('conversation directory merges permission and literature confirmation into one entry', () => {
   assert.deepEqual(
     conversationSections.map((section) => section.id),
-    ['input', 'dialogue', 'charts', 'workbench', 'a2ui']
+    ['input', 'dialogue', 'markdown', 'processing', 'charts', 'workbench', 'a2ui']
   )
   assert.deepEqual(
     conversationEntries.map((entry) => entry.id),
@@ -22,7 +44,21 @@ test('conversation directory merges permission and literature confirmation into 
       'conversation-body',
       'conversation-confirmation',
       'conversation-clarify',
-      'conversation-processing',
+      'markdown-text',
+      'markdown-lists',
+      'markdown-quotes',
+      'markdown-links',
+      'markdown-images',
+      'markdown-formulas',
+      'markdown-tables',
+      'markdown-charts',
+      'markdown-citations',
+      'markdown-code',
+      'markdown-mermaid',
+      'markdown-divider',
+      'conversation-tools',
+      'conversation-plan',
+      'conversation-exceptions',
       'conversation-chart',
       'conversation-results',
       'conversation-review',
@@ -50,6 +86,20 @@ test('conversation directory merges permission and literature confirmation into 
       '15',
       '16',
       '17',
+      '18',
+      '19',
+      '20',
+      '21',
+      '22',
+      '23',
+      '24',
+      '25',
+      '26',
+      '27',
+      '28',
+      '29',
+      '30',
+      '31',
     ]
   )
 })
@@ -60,14 +110,14 @@ test('A2UI follows workbench with the existing Canvas and OpenUI directory', () 
     {
       id: 'conversation-canvas',
       labelKey: 'a2uiPreview.canvas',
-      number: '16',
+      number: '30',
       status: 'available',
       preview: 'Canvas',
     },
     {
       id: 'conversation-openui',
       labelKey: 'a2uiPreview.components',
-      number: '17',
+      number: '31',
       status: 'available',
       directory: 'openui',
     },
@@ -91,7 +141,7 @@ test('charts is a separate category reusing the official Plot preview', () => {
     {
       id: 'conversation-chart',
       labelKey: 'chartPreview.general',
-      number: '13',
+      number: '27',
       status: 'available',
       preview: 'Plot',
     },
@@ -109,7 +159,6 @@ test('dialogue components keep artifacts, citations, body, confirmation and clar
       { id: 'conversation-body', number: '09' },
       { id: 'conversation-confirmation', number: '10' },
       { id: 'conversation-clarify', number: '11' },
-      { id: 'conversation-processing', number: '12' },
     ]
   )
 })

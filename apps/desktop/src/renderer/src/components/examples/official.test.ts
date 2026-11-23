@@ -76,7 +76,7 @@ test(
         await entry.click()
         await expect(entry).toHaveAttribute('aria-current', 'page')
         const example = page.locator(`#conversation-${id}`)
-        await expect(example.getByRole('tab')).toHaveCount(0)
+        await expect(example.getByRole('tab')).toHaveCount(2)
         const scenes = example.getByRole('group', { name: '使用场景', exact: true })
         await expect(scenes.getByRole('button', { name: '发送前', exact: true })).toHaveAttribute(
           'aria-pressed',
@@ -111,7 +111,7 @@ test(
       const dialogue = page.getByRole('group', { name: '对话组件', exact: true })
       await dialogue.getByRole('button', { name: '引用来源', exact: true }).click()
       const citations = page.locator('#conversation-citation-sources')
-      await expect(citations.getByRole('tab')).toHaveCount(0)
+      await expect(citations.getByRole('tab')).toHaveCount(2)
       await citations.getByRole('button', { name: '3 个来源', exact: true }).click()
       const sourcePanel = page.locator('[data-citation-source-panel]')
       await expect(sourcePanel).toBeVisible()
@@ -121,7 +121,7 @@ test(
       const markers = page.locator('#conversation-citation-markers')
       await expect(
         markers.getByRole('group', { name: '引用场景', exact: true }).getByRole('button')
-      ).toHaveCount(6)
+      ).toHaveCount(5)
       await markers.getByRole('button', { name: '文件标记', exact: true }).click()
       await expect(markers.getByTestId('citation-scene')).toContainText('研究笔记.md')
       await dialogue.getByRole('button', { name: '文件产物', exact: true }).click()
@@ -176,33 +176,19 @@ test(
         await expect(clarification.getByTestId('conversation-preview')).toBeVisible()
       }
       await expect(page.getByRole('group', { name: '确认与澄清', exact: true })).toHaveCount(0)
-      await dialogue.getByRole('button', { name: '处理过程', exact: true }).click()
-      const processing = page.locator('#conversation-processing')
-      const processingTabs = processing.getByRole('tablist', { name: '处理过程', exact: true })
-      await expect(processingTabs.getByRole('tab')).toHaveText([
-        '工具执行',
-        '执行计划',
-        '异常与中断',
+      const processing = page.getByRole('group', { name: '处理过程', exact: true })
+      await expect(processing.getByRole('button')).toHaveText([
+        '24工具执行',
+        '25执行计划',
+        '26异常与中断',
       ])
-      await expect(
-        processingTabs.getByRole('tab', { name: '工具执行', exact: true })
-      ).toHaveAttribute('aria-selected', 'true')
-      await expect(
-        processing.getByRole('tabpanel').getByTestId('conversation-material')
-      ).toBeVisible()
-      await processingTabs.getByRole('tab', { name: '执行计划', exact: true }).click()
-      await expect(
-        processing.getByRole('tabpanel').getByTestId('conversation-material')
-      ).toBeVisible()
-      await processingTabs.getByRole('tab', { name: '异常与中断', exact: true }).click()
-      const exceptions = processing.getByRole('tabpanel')
-      await expect(exceptions.locator('[data-testid^="conversation-alert-"]')).toHaveCount(3)
-      for (const title of ['上次任务已中断', '发现可恢复内容', '正在重试']) {
-        await expect(exceptions).toContainText(title)
-      }
-      await expect(
-        exceptions.getByTestId('conversation-alert-retry').getByRole('button')
-      ).toBeDisabled()
+      await processing.getByRole('button', { name: '执行计划', exact: true }).click()
+      await expect(page.locator('#conversation-plan').getByTestId('todo-panel')).toBeVisible()
+      await processing.getByRole('button', { name: '异常与中断', exact: true }).click()
+      const exceptions = page.locator('#conversation-exceptions')
+      await expect(exceptions.getByRole('tab')).toHaveCount(2)
+      await exceptions.getByRole('button', { name: '错误类', exact: true }).click()
+      await expect(exceptions.getByTestId('processing-alert')).toHaveClass(/vds-alert--error/)
       await page
         .getByRole('group', { name: '图表', exact: true })
         .getByRole('button', { name: '通用图表', exact: true })
