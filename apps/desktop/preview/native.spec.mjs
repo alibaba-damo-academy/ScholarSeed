@@ -346,7 +346,7 @@ test('native workbench right navigation, component modes and reference clipboard
   expect(errors).toEqual([])
 })
 
-test('native Markdown directory renders independent scenarios and preserves body', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+test('native Markdown directory renders scenarios without duplicate body and chart entries', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
   test.setTimeout(240_000)
   await product.getByTestId('component-open-markdown-text').click()
   const directory = product.getByRole('group', { name: 'Markdown', exact: true })
@@ -421,8 +421,11 @@ test('native Markdown directory renders independent scenarios and preserves body
   await product.keyboard.press('Enter')
   await expect(divider.getByTestId('component-copy-code')).toHaveAccessibleName('已复制')
   expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toContain('kind="divider" scene="default"')
-  await product.getByRole('group', { name: '对话组件', exact: true }).getByRole('button', { name: '正文', exact: true }).click()
-  await expect(product.locator('#conversation-body').getByRole('tablist', { name: '正文', exact: true }).getByRole('tab')).toHaveText(['公式', '简表', 'Markdown'])
+  await expect(product.getByRole('group', { name: '对话组件', exact: true }).getByRole('button', { name: '正文', exact: true })).toHaveCount(0)
+  await expect(product.getByRole('group', { name: '图表', exact: true })).toHaveCount(0)
+  await expect(product.getByTestId('component-open-conversation-body')).toHaveCount(0)
+  await expect(product.getByTestId('component-open-conversation-chart')).toHaveCount(0)
+  await product.screenshot({ path: testInfo.outputPath('markdown-directory-without-duplicates.png') })
   await controls.getByTestId('preview-settings-toggle').click()
   await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
   await controls.getByRole('option', { name: zh.dark, exact: true }).click()
@@ -439,7 +442,7 @@ test('native processing group separates tools plans and classified exceptions', 
   test.setTimeout(120_000)
   await product.getByTestId('component-open-conversation-tools').click()
   const processing = product.getByRole('group', { name: '处理过程', exact: true })
-  await expect(processing.getByRole('button')).toHaveText(['24工具执行', '25执行计划', '26异常与中断'])
+  await expect(processing.getByRole('button')).toHaveText(['23工具执行', '24执行计划', '25异常与中断'])
   await expect(product.getByRole('group', { name: '对话组件', exact: true }).getByRole('button', { name: '处理过程', exact: true })).toHaveCount(0)
   const tools = product.locator('#conversation-tools')
   await expect(tools.getByRole('tab')).toHaveCount(2)

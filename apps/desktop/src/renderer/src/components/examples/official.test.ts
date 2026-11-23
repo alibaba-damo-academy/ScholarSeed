@@ -129,19 +129,7 @@ test(
         'aria-pressed',
         'true'
       )
-      await dialogue.getByRole('button', { name: '正文', exact: true }).click()
-      const body = page.locator('#conversation-body')
-      const bodyTabs = body.getByRole('tablist', { name: '正文', exact: true })
-      await expect(bodyTabs.getByRole('tab')).toHaveText(['公式', '简表', 'Markdown'])
-      await expect(bodyTabs.getByRole('tab', { name: '公式', exact: true })).toHaveAttribute(
-        'aria-selected',
-        'true'
-      )
-      await expect(body.getByRole('tabpanel').locator('[data-sample="Formula"]')).toBeVisible()
-      await bodyTabs.getByRole('tab', { name: '简表', exact: true }).click()
-      await expect(body.getByRole('tabpanel').locator('[data-sample="Tabulation"]')).toBeVisible()
-      await bodyTabs.getByRole('tab', { name: 'Markdown', exact: true }).click()
-      await expect(body.getByRole('tabpanel').locator('[data-sample="Markdown"]')).toBeVisible()
+      await expect(dialogue.getByRole('button', { name: '正文', exact: true })).toHaveCount(0)
       const sceneNumbers = await page
         .getByTestId('conversation-directory')
         .locator('[data-scene-number]')
@@ -178,9 +166,9 @@ test(
       await expect(page.getByRole('group', { name: '确认与澄清', exact: true })).toHaveCount(0)
       const processing = page.getByRole('group', { name: '处理过程', exact: true })
       await expect(processing.getByRole('button')).toHaveText([
-        '24工具执行',
-        '25执行计划',
-        '26异常与中断',
+        '23工具执行',
+        '24执行计划',
+        '25异常与中断',
       ])
       await processing.getByRole('button', { name: '执行计划', exact: true }).click()
       await expect(page.locator('#conversation-plan').getByTestId('todo-panel')).toBeVisible()
@@ -189,11 +177,7 @@ test(
       await expect(exceptions.getByRole('tab')).toHaveCount(2)
       await exceptions.getByRole('button', { name: '错误类', exact: true }).click()
       await expect(exceptions.getByTestId('processing-alert')).toHaveClass(/vds-alert--error/)
-      await page
-        .getByRole('group', { name: '图表', exact: true })
-        .getByRole('button', { name: '通用图表', exact: true })
-        .click()
-      await expect(page.locator('[data-sample="Plot"]')).toBeVisible()
+      await expect(page.getByRole('group', { name: '图表', exact: true })).toHaveCount(0)
       await expect(page.getByTestId('preview-render-error')).toHaveCount(0)
       await expect(page.getByTestId('official-directory')).toHaveCount(0)
       const workbench = page.getByRole('group', { name: '工作台', exact: true })
