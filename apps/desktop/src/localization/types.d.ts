@@ -3680,7 +3680,7 @@ declare module 'i18next' {
         "openuiCoreDescription": "展示会话生成的结构化界面，组合表单、图表与内容组件。",
         "designDescriptions": {
             "conversation-messages": "呈现用户输入与助手回复，保持消息层级和阅读顺序清晰。",
-            "conversation-context": "在发送前展示文件、图片和引用上下文。",
+            "conversation-context": "在发送前管理注释、划词、技能与对话引用，在发送后查看引用详情。",
             "conversation-artifacts": "展示生成的文件与成果，并提供打开入口。",
             "conversation-citations": "关联回答与证据来源，便于查看和核对引用。",
             "conversation-body": "呈现回答正文、公式、表格和 Markdown 内容。",
@@ -3762,7 +3762,9 @@ declare module 'i18next' {
             "stream": "按顺序展示会话消息与执行过程。",
             "task-monitor": "跟踪后台任务的运行情况。",
             "todo-panel": "查看任务计划与各步骤状态。",
-            "workspace-files": "浏览工作区内的文件。"
+            "workspace-files": "浏览工作区内的文件。",
+            "conversation-images": "在发送前管理图片附件，在发送后查看图片与来源。",
+            "conversation-files": "在发送前管理文件附件，在发送后查看文件与文件夹。"
         },
         "confirmation": {
             "details": "权限详情",
@@ -4602,7 +4604,22 @@ declare module 'i18next' {
             "context": "右键预览",
             "add": "添加附件",
             "filter": "筛选",
-            "settings": "设置"
+            "settings": "设置",
+            "scenes": "使用场景",
+            "usage": {
+                "images": {
+                    "before": "发送前查看图片，悬停可移除，点击可预览、切换、缩放和拖动。移除与重置仅影响本地示例。",
+                    "after": "发送后查看图片及来源，点击可预览、切换、缩放和拖动。"
+                },
+                "files": {
+                    "before": "发送前检查或移除文件附件，点击可模拟打开。操作仅影响本地示例。",
+                    "after": "发送后展示文件与文件夹，支持横向滚动和键盘浏览；点击仅模拟打开。"
+                },
+                "context": {
+                    "before": "发送前检查引用与上下文，支持预览、编辑和移除注释或划词。操作仅影响本地示例。",
+                    "after": "发送后回看引用内容，展开原文与注释详情。"
+                }
+            }
         },
         "transition": {
             "connecting": "连接本地服务并同步项目状态...",

@@ -2,6 +2,8 @@ export const descriptionKeys = {
   'conversation-canvas': 'canvasCoreDescription',
   'conversation-openui': 'openuiCoreDescription',
   'conversation-messages': 'designDescriptions.conversation-messages',
+  'conversation-images': 'designDescriptions.conversation-images',
+  'conversation-files': 'designDescriptions.conversation-files',
   'conversation-context': 'designDescriptions.conversation-context',
   'conversation-artifacts': 'designDescriptions.conversation-artifacts',
   'conversation-citations': 'designDescriptions.conversation-citations',
