@@ -2298,6 +2298,12 @@ class SessionService:
             "created_at": record.created_at,
             "mtime": record.updated_at,
             "pinned": record.pinned,
+            **({"display_group_pinned": True} if record.display_group_pinned else {}),
+            **(
+                {"display_child_count": record.display_child_count}
+                if record.display_child_count
+                else {}
+            ),
             "display_parent_session_id": record.display_parent_session_id,
             "detached_parent_session_id": record.detached_parent_session_id,
             "archived": record.archived,
