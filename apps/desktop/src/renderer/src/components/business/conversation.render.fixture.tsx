@@ -53,6 +53,8 @@ export function Fixture(): React.JSX.Element {
   const { set, patchThread } = useApp()
   const [streamRevision, setStreamRevision] = useState(0)
   const [scrollControlTarget, setScrollControlTarget] = useState<HTMLDivElement | null>(null)
+  const [scrollbarTarget, setScrollbarTarget] = useState<HTMLDivElement | null>(null)
+  const externalScrollbar = new URLSearchParams(location.search).has('externalScrollbar')
   const scrollControlScenario = new URLSearchParams(location.search).has('scrollControl')
   const pdfReferences = new URLSearchParams(location.search).has('pdfReferences')
   const openGeometry = (): void => {
@@ -560,7 +562,11 @@ export function Fixture(): React.JSX.Element {
         cards={new Map(literatureFeature().displayCards?.map((card) => [card.type, card]))}
         publicComponents={publicComponents}
       >
-        <Stream key={streamRevision} scrollControlTarget={scrollControlTarget} />
+        <Stream
+          key={streamRevision}
+          scrollControlTarget={scrollControlTarget}
+          scrollbarTarget={externalScrollbar ? scrollbarTarget : null}
+        />
       </DisplayCardProvider>
     </DocumentWorkspaceContext.Provider>
   )
@@ -848,7 +854,7 @@ export function Fixture(): React.JSX.Element {
         </Button>
       </div>
       <div
-        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
         data-testid="conversation-layout"
       >
         {!compact &&
@@ -866,6 +872,9 @@ export function Fixture(): React.JSX.Element {
           <Textarea aria-label="消息" rows={4} />
           <Button>发送</Button>
         </ConversationControls>
+        {externalScrollbar && (
+          <div ref={setScrollbarTarget} className="pointer-events-none absolute inset-0" />
+        )}
       </div>
     </div>
   )

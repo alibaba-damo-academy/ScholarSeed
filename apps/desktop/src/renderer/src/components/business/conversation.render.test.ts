@@ -9,6 +9,45 @@ import { SKILLS_PATH } from '../../../../skills.ts'
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const FIXTURE = '/components/business/conversation.render.fixture.html'
 
+test('conversation scrollbar stays on the outer edge without reserving content padding', async (context) => {
+  const fixture = await renderFixture(ROOT)
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL(`${FIXTURE}?geometry&externalScrollbar`, fixture.url).href)
+  await page.getByRole('button', { name: '组合历史', exact: true }).click()
+  const stream = page.locator('.conversation-stream')
+  const bar = page.getByRole('scrollbar', { name: '会话内容', exact: true })
+  for (const width of [WORKSPACE_WINDOW_SIZE.width, WORKSPACE_WINDOW_MINIMUM.width]) {
+    await page.setViewportSize({ width, height: WORKSPACE_WINDOW_MINIMUM.height })
+    const bounds = (await page.getByTestId('conversation-layout').boundingBox())!
+    const track = (await bar.boundingBox())!
+    assert.equal(track.x + track.width, bounds.x + bounds.width)
+    assert.equal(await stream.evaluate((el) => (el as HTMLElement).offsetWidth - el.clientWidth), 0)
+    await bar.focus()
+    await bar.press('Home')
+    await expect.poll(() => stream.evaluate((el) => el.scrollTop)).toBe(0)
+    await bar.press('PageDown')
+    await expect.poll(() => stream.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    await bar.press('End')
+    await expect
+      .poll(() =>
+        stream.evaluate((el) => Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop))
+      )
+      .toBeLessThan(2)
+    await bar.press('Home')
+    await expect.poll(() => stream.evaluate((el) => el.scrollTop)).toBe(0)
+    await expect
+      .poll(async () => (await bar.locator('[data-scroll-thumb]').boundingBox())!.y)
+      .toBe(track.y)
+    const thumb = (await bar.locator('[data-scroll-thumb]').boundingBox())!
+    await page.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(thumb.x + thumb.width / 2, track.y + track.height / 2, { steps: 8 })
+    await page.mouse.up()
+    await expect.poll(() => stream.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+  }
+})
+
 test('accepted empty executions retain skeletons until content or terminal state', async (context) => {
   const fixture = await renderFixture(ROOT)
   context.after(() => fixture.close())
