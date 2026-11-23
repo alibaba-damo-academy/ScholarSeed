@@ -5177,13 +5177,13 @@ export function AccountPanel({
                 variant="ghost"
                 className={cx(
                   SETTINGS_NAV_BUTTON_CLASS_NAME,
+                  'focus-visible:!shadow-none',
                   embedded ? SETTINGS_DIALOG_NAV_BUTTON_CLASS_NAME : undefined,
                   activePage === item.id ? SETTINGS_NAV_BUTTON_ACTIVE_CLASS_NAME : undefined
                 )}
                 data-active={activePage === item.id ? 'true' : undefined}
                 data-testid={`account-settings-nav-${item.id}`}
                 aria-label={label}
-                title={label}
                 key={item.id}
                 onClick={() => onPage(item.id)}
               >
