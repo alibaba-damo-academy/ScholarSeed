@@ -3127,6 +3127,10 @@ export function ComponentsPage({
         >
           <Showcase
             key={activeExample}
+            previewOnly={
+              activeExample === 'conversation-approval' ||
+              activeExample === 'conversation-confirmation'
+            }
             title={selectedLabel ? t(selectedLabel) : activeExample}
             description={externalNavigation?.description?.(activeExample) ?? ''}
             descriptionClassName={
@@ -3219,11 +3223,11 @@ export function ComponentsPage({
                   <ConfirmationExample
                     reference={
                       externalNavigation?.renderReference
-                        ? (selected) =>
+                        ? (selected, code) =>
                             externalNavigation.renderReference!(
                               activeExample,
                               selected,
-                              activeExampleCode
+                              code ?? activeExampleCode
                             )
                         : undefined
                     }
