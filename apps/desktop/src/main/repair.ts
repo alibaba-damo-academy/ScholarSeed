@@ -18,8 +18,6 @@ import { decodeUpdateLaunch, updateLaunchContextPath, updateStorageIdentities } 
 import { decodeSquirrelHandoff, squirrelHandoffRecordPath } from './squirrel.ts'
 
 export const UPDATE_REPAIR_ARGUMENT = '--repair-update-target='
-export const UPDATE_REPAIR_WIZARD_ARGUMENT = '--repair-update'
-export const UPDATE_REPAIR_PROTOCOL = 1
 export const UPDATE_REPAIR_MODE = '--repair-update-mode='
 export function updateRepairMode(argv: readonly string[]): 'orphan' | 'retire' {
   const values = argv.filter((value) => value.startsWith(UPDATE_REPAIR_MODE))
@@ -111,101 +109,6 @@ export function repairNativePaths(
     nativeState: join(scope.cache, owner, NATIVE_STATE),
     preparation: join(scope.applicationSupport, owner, PREPARATION_DIRECTORY),
     cleanup: join(scope.applicationSupport, owner, CLEANUP_DIRECTORY),
-  }
-}
-
-export async function verifyRepairApplication(
-  application: string,
-  bundle: string,
-  team: string,
-  runtime: TerminalRestorationRuntime
-) {
-  await runtime.verifyApplication(application, bundle, team)
-  const product = JSON.parse(
-    captureRecord(
-      join(application, 'Contents', 'Resources', 'product.json'),
-      TERMINAL_RECORD_LIMITS.product,
-      [0, runtime.uid]
-    ).bytes.toString('utf8')
-  )
-  if (
-    product.update_repair_protocol !== UPDATE_REPAIR_PROTOCOL ||
-    product.bundle_id !== bundle ||
-    product.expected_team_id !== team ||
-    product.release_lane !== 'distribution'
-  )
-    throw new Error('ERR_UPDATE_REPAIR_CAPABILITY')
-}
-
-export async function planInstalledUpdate(
-  scope: UpdateRepairScope,
-  runtime: TerminalRestorationRuntime
-) {
-  const nativePaths = repairNativePaths(scope)
-  const selection = scope.selection
-  if (!selection) throw new Error('ERR_UPDATE_REPAIR_SELECTION_REQUIRED')
-  const pending = pendingOrphanRecovery(
-    {
-      application: scope.application,
-      coordinator: scope.coordinator,
-      expectedTeam: scope.expectedTeam,
-      toolDirectory: scope.repairApplication,
-      selection,
-    },
-    runtime.uid
-  )
-  if (pending) {
-    if (
-      Object.entries(nativePaths).some(
-        ([key, value]) => pending[key as keyof typeof nativePaths] !== value
-      )
-    )
-      throw new Error('ERR_UPDATE_REPAIR_SCOPE')
-    await runtime.verifyApplication(scope.application, scope.bundleId, scope.expectedTeam)
-    return
-  }
-  const handoff = decodeSquirrelHandoff(
-    captureRecord(squirrelHandoffRecordPath(selection.home), TERMINAL_RECORD_LIMITS.handoff, [
-      runtime.uid,
-    ]).bytes
-  )
-  if (!handoff.binding || !['requested', 'failed'].includes(handoff.state))
-    throw new Error('ERR_UPDATE_REPAIR_STATE')
-  const options = { ...nativePaths, application: scope.application }
-  const source = orphanSource(options, undefined, runtime.uid)
-  await runtime.verifyApplication(scope.application, scope.bundleId, scope.expectedTeam)
-  await runtime.verifyApplication(source, scope.bundleId, scope.expectedTeam)
-  const tools = runtime.load(scope.repairApplication)
-  const holder = tools.open(
-    JSON.stringify({
-      schema: 1,
-      mode: 'orphan-plan',
-      cleanup: nativePaths.cleanup,
-      preparation: nativePaths.preparation,
-      state: nativePaths.nativeState,
-      source,
-      target: scope.application,
-      binding: handoff.binding,
-      selection: {
-        schema: 2,
-        paths: [selection.home, selection.userData, selection.workspace],
-        identities: updateStorageIdentities(tools.native, [
-          selection.home,
-          selection.userData,
-          selection.workspace,
-        ]),
-      },
-    })
-  )
-  try {
-    const result = JSON.parse(holder.observe())
-    if (
-      result.proof?.kind !== 'orphan-preparation-plan' ||
-      result.proof.binding?.requestId !== handoff.binding.requestId
-    )
-      throw new Error('ERR_UPDATE_REPAIR_STATE')
-  } finally {
-    holder.close()
   }
 }
 

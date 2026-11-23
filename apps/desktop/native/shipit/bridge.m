@@ -89,14 +89,16 @@ static NSDictionary *BridgeConfig(napi_env environment, napi_value argument) {
     NSDictionary *config = BridgeArguments(environment, argument);
     if (!config) return nil;
     BOOL retry = [config[@"mode"] isEqual:@"retry"];
+    BOOL abandon = [config[@"mode"] isEqual:@"abandon"];
     BOOL planning = [config[@"mode"] isEqual:@"orphan-plan"];
     BOOL orphan = [config[@"mode"] isEqual:@"orphan"] || [config[@"mode"] isEqual:@"retire"] || planning;
     BOOL parking = [config[@"park"] isEqual:@YES] && SSObservationBoolean(config[@"park"]);
-    if ((orphan ? config.count != 9 + (config[@"expected"] ? 1u : 0u) + (parking ? 1u : 0u) : config.count != 8) ||
+    if ((orphan ? config.count != 9 + (config[@"expected"] ? 1u : 0u) + (parking ? 1u : 0u) : config.count != (abandon ? 9u : 8u)) ||
         (planning && (parking || config[@"expected"])) || (config[@"park"] && (!parking || !orphan)) ||
-        (config[@"mode"] && !orphan && !retry) || (config[@"expected"] && (![config[@"expected"] isKindOfClass:NSDictionary.class] || !orphan)) || !SSObservationInteger(config[@"schema"]) || ![config[@"schema"] isEqual:@1] ||
+        (config[@"mode"] && !orphan && !retry && !abandon) || (config[@"expected"] && (![config[@"expected"] isKindOfClass:NSDictionary.class] || !orphan)) || !SSObservationInteger(config[@"schema"]) || ![config[@"schema"] isEqual:@1] ||
         !SSBindingValid(config[@"binding"])) return nil;
     for (NSString *key in @[@"cleanup", @"preparation", @"source", @"target", @"state"]) if (!BridgePath(config[key])) return nil;
+    if (abandon) return !config[@"selection"] && SSParkingPublisherExited(config) ? config : nil;
     if (retry) return config[@"selection"] ? nil : config;
     if (![config[@"selection"] isKindOfClass:NSDictionary.class]) return nil;
     id roots = config[@"selection"][@"paths"];
@@ -150,7 +152,7 @@ static NSDictionary *BridgeObserve(SSBridgeHolder *holder, NSError **error) {
             : holder.orphan
             ? SSPreparationOrphanSnapshot(source, target, holder.config[@"binding"], [NSURL fileURLWithPath:holder.config[@"state"]], holder.baseline ?: holder.config[@"expected"],
                 ^SSPreparationActivity { return SSParkingActivity(holder.config, holder.baseline ?: holder.config[@"expected"], nil); }, error)
-            : SSPreparationFailureSnapshot(source, target, holder.config[@"binding"], [NSURL fileURLWithPath:holder.config[@"state"]],
+            : (retry ? SSPreparationRetrySnapshot : SSPreparationFailureSnapshot)(source, target, holder.config[@"binding"], [NSURL fileURLWithPath:holder.config[@"state"]],
                 ^SSPreparationActivity {
                     if (!retry) return InspectActivity(source, target);
                     return SSParkingActivity(holder.config, nil, ^BOOL(__unused SSProcessIdentity identity, NSString *image) {
@@ -303,7 +305,7 @@ static napi_value BridgeOpen(napi_env environment, napi_callback_info info) {
         if (napi_get_cb_info(environment, info, &arguments, argv, NULL, NULL) != napi_ok || arguments != 1 || getuid() != geteuid())
             return BridgeFail(environment, "ERR_TERMINAL_ARGUMENT", EINVAL);
         NSDictionary *config = BridgeConfig(environment, argv[0]);
-        if (!config) return BridgeFail(environment, "ERR_TERMINAL_ARGUMENT", EINVAL);
+        if (!config || [config[@"mode"] isEqual:@"abandon"]) return BridgeFail(environment, "ERR_TERMINAL_ARGUMENT", EINVAL);
         pthread_mutex_lock(&SSBridgeMutex);
         @try {
             if (SSBridgeActive.state == SSBridgeUncertain) return BridgeFail(environment, "ERR_TERMINAL_RELEASE", SSBridgeActive.uncertaintyCode ?: EIO);
@@ -366,6 +368,7 @@ static napi_value BridgeOpen(napi_env environment, napi_callback_info info) {
     }
 }
 
+#ifndef SS_TERMINAL_MAINTENANCE
 static napi_value BridgeObservedLaunch(napi_env environment, napi_callback_info info) {
     @autoreleasepool {
         size_t count = 1;
@@ -392,10 +395,67 @@ static napi_value BridgeObservedLaunch(napi_env environment, napi_callback_info 
     }
 }
 
+static napi_value BridgeAbandonPreparation(napi_env environment, napi_callback_info info) {
+    @autoreleasepool {
+        size_t count = 1;
+        napi_value argument, result;
+        if (napi_get_cb_info(environment, info, &count, &argument, NULL, NULL) != napi_ok ||
+            count != 1 || getuid() == 0 || getuid() != geteuid())
+            return BridgeFail(environment, "ERR_TERMINAL_ARGUMENT", EINVAL);
+        NSDictionary *config = BridgeConfig(environment, argument);
+        NSString *application = NSBundle.mainBundle.bundleURL.URLByResolvingSymlinksInPath.path;
+        if (![config[@"mode"] isEqual:@"abandon"] || ![config[@"target"] isEqual:application] ||
+            ![[config[@"source"] stringByDeletingLastPathComponent].stringByDeletingLastPathComponent
+                isEqual:[config[@"state"] stringByDeletingLastPathComponent]])
+            return BridgeFail(environment, "ERR_TERMINAL_ARGUMENT", EINVAL);
+        pthread_mutex_lock(&SSBridgeMutex);
+        @try {
+            if (SSBridgeActive) return BridgeFail(environment, "ERR_TERMINAL_OPEN", EBUSY);
+            if (!SSPreparationCloseChecked(NULL) || !SSCleanupCloseChecked(NULL))
+                return BridgeFail(environment, "ERR_TERMINAL_RELEASE", EIO);
+            // An unauthorized helper may hold both locks while waiting for
+            // application exit. Fence its exact job before opening the journals.
+            NSDictionary *request = nil;
+            NSError *failure = nil;
+            BOOL abandoned = SSParkRequestJob(config, NSBundle.mainBundle.bundleIdentifier, &request, &failure) &&
+                SSCleanupOpenMaintenanceDirectory(config[@"cleanup"], &failure) &&
+                SSPreparationOpenMaintenanceDirectory(config[@"preparation"], &failure);
+            if (abandoned) {
+                NSString *label = SSParkingLabel(request[@"bundleIdentifier"]);
+                NSURL *state = [NSURL fileURLWithPath:config[@"state"]];
+                abandoned = SSPreparationAbandon(request[@"updateBundleURL"], request[@"targetBundleURL"], config[@"binding"],
+                    ^SSPreparationActivity { return SSParkingActivity(config, nil, nil); },
+                    ^BOOL(NSError **error) {
+                        NSDictionary *job = SSParkingJob(label, error);
+                        return job && !job.count && SSParkingSystemAbsent(label, error) &&
+                            SSParkingPublisherExited(config) && SSVerifySuccession(request, state, label, SSSuccessionRollbackKey, error);
+                    }, &failure);
+            }
+            if (!SSPreparationCloseChecked(NULL) || !SSCleanupCloseChecked(NULL))
+                return BridgeFail(environment, "ERR_TERMINAL_RELEASE", EIO);
+            if (!abandoned)
+                return BridgeFail(environment, "ERR_TERMINAL_ABANDON", (int)failure.code ?: EIO);
+            if (napi_get_boolean(environment, true, &result) != napi_ok)
+                return BridgeFail(environment, "ERR_TERMINAL_NATIVE", EIO);
+            return result;
+        } @catch (__unused NSException *exception) {
+            SSPreparationCloseChecked(NULL);
+            SSCleanupCloseChecked(NULL);
+            return BridgeFail(environment, "ERR_TERMINAL_RELEASE", EIO);
+        } @finally {
+            pthread_mutex_unlock(&SSBridgeMutex);
+        }
+    }
+}
+#endif
+
 static napi_value BridgeInitialize(napi_env environment, napi_value exports) {
     napi_property_descriptor methods[] = {
         {.utf8name = "open", .method = BridgeOpen, .attributes = napi_default},
+#ifndef SS_TERMINAL_MAINTENANCE
         {.utf8name = "observedLaunch", .method = BridgeObservedLaunch, .attributes = napi_default},
+        {.utf8name = "abandonPreparation", .method = BridgeAbandonPreparation, .attributes = napi_default},
+#endif
     };
     if (napi_define_properties(environment, exports, sizeof(methods) / sizeof(methods[0]), methods) != napi_ok) return BridgeFail(environment, "ERR_TERMINAL_NATIVE", EIO);
     return exports;

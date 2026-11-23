@@ -33,9 +33,6 @@ import {
   UPDATE_REPAIR_SELECTION,
   updateRepairMode,
   UPDATE_REPAIR_MODE,
-  planInstalledUpdate,
-  verifyRepairApplication,
-  UPDATE_REPAIR_PROTOCOL,
 } from './repair.ts'
 import { updateLaunchContextPath } from './relaunch.ts'
 import { squirrelHandoffRecordPath } from './squirrel.ts'
@@ -427,102 +424,6 @@ macosTest(
     )
     assert.ok(
       current.events.indexOf('native-repair') < current.events.indexOf('consume:squirrel.json')
-    )
-  }
-)
-
-macosTest(
-  'repair planning is read-only and its observation is not installation or retirement authority',
-  async (context) => {
-    const current = orphanFixture(context)
-    const before = readFileSync(current.handoff)
-    const binding = JSON.parse(before.toString()).binding
-    let closed = false
-    await planInstalledUpdate(
-      { ...current.scope, selection: current.selection },
-      {
-        ...current.runtime,
-        load: (directory) => ({
-          native: current.runtime.load(directory).native,
-          open: (configuration) => {
-            const config = JSON.parse(configuration)
-            assert.equal(config.mode, 'orphan-plan')
-            assert.equal(config.park, undefined)
-            assert.equal(config.expected, undefined)
-            return {
-              observe: () =>
-                JSON.stringify({ proof: { kind: 'orphan-preparation-plan', binding } }),
-              close: () => {
-                closed = true
-              },
-            }
-          },
-        }),
-      }
-    )
-    assert.equal(closed, true)
-    assert.deepEqual(readFileSync(current.handoff), before)
-    assert.equal(existsSync(current.contextPath), true)
-    assert.equal(existsSync(current.nativeState), true)
-    assert.equal(
-      current.events.some(
-        (event) => event.startsWith('consume:') || event === 'native-repair' || event === 'reserve'
-      ),
-      false
-    )
-  }
-)
-
-macosTest(
-  'an official signature alone cannot make an older application a repair helper',
-  async (context) => {
-    const current = orphanFixture(context)
-    const resources = join(current.scope.repairApplication, 'Contents', 'Resources')
-    mkdirSync(resources, { recursive: true, mode: 0o700 })
-    const policy = {
-      bundle_id: current.scope.bundleId,
-      expected_team_id: current.scope.expectedTeam,
-      release_lane: 'distribution',
-    }
-    const product = join(resources, 'product.json')
-    writeFileSync(product, JSON.stringify(policy), { mode: 0o600 })
-    await assert.rejects(
-      verifyRepairApplication(
-        current.scope.repairApplication,
-        current.scope.bundleId,
-        current.scope.expectedTeam,
-        current.runtime
-      ),
-      /CAPABILITY/
-    )
-    writeFileSync(
-      product,
-      JSON.stringify({ ...policy, update_repair_protocol: UPDATE_REPAIR_PROTOCOL }),
-      { mode: 0o600 }
-    )
-    await verifyRepairApplication(
-      current.scope.repairApplication,
-      current.scope.bundleId,
-      current.scope.expectedTeam,
-      current.runtime
-    )
-    writeFileSync(
-      product,
-      JSON.stringify({
-        ...policy,
-        update_repair_protocol: UPDATE_REPAIR_PROTOCOL,
-        release_lane: 'local',
-      }),
-      { mode: 0o600 }
-    )
-    await assert.rejects(
-      verifyRepairApplication(
-        current.scope.repairApplication,
-        current.scope.bundleId,
-        current.scope.expectedTeam,
-        current.runtime
-      ),
-      /CAPABILITY/
     )
   }
 )
