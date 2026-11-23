@@ -64,6 +64,7 @@ function Fixture(): React.JSX.Element {
   const [contextValue, setContextValue] = useState('')
   const [menubarValue, setMenubarValue] = useState('')
   const [calendarDay, setCalendarDay] = useState(0)
+  const [calendarDate, setCalendarDate] = useState<Date | null>(new Date(2024, 1, 29))
   const [hoverCardValue, setHoverCardValue] = useState('pending')
 
   return (
@@ -160,8 +161,23 @@ function Fixture(): React.JSX.Element {
         <CarouselNext>Next slide</CarouselNext>
       </Carousel>
 
-      <Calendar selectedDay={calendarDay} onSelectDay={setCalendarDay} />
+      <Calendar
+        data-testid="render-calendar"
+        defaultMonth={new Date(2024, 1, 1)}
+        selectedDay={calendarDay}
+        onSelectDay={setCalendarDay}
+      />
       <output data-testid="render-calendar-value">{calendarDay}</output>
+      <Calendar
+        data-testid="render-calendar-controlled"
+        value={calendarDate}
+        onChange={setCalendarDate}
+      />
+      <Calendar
+        data-testid="render-calendar-disabled"
+        defaultValue={new Date(2024, 1, 29)}
+        disabled
+      />
 
       <Chart
         data={[

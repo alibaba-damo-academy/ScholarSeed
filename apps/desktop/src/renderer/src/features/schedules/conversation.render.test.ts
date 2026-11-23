@@ -83,18 +83,19 @@ const plugin: Plugin = {
       import React from 'react'
       import {createRoot} from 'react-dom/client'
       import {flushSync} from 'react-dom'
-      import {ScheduleOverview, ScheduleOverviewAnchor, ScheduleConversationTitle, ScheduleConversationEdit} from '/features/schedules/Conversation.tsx'
+      import {ScheduleOverview as OverviewContent, ScheduleOverviewAnchor, ScheduleConversationTitle, ScheduleConversationEdit} from '/features/schedules/Conversation.tsx'
       import {SchedulesPage} from '/features/schedules/Page.tsx'
       import {Proposal} from '/features/schedules/Proposal.tsx'
       import {Records} from '/features/schedules/Records.tsx'
       import {Batches} from '/features/schedules/Batches.tsx'
-      import {ToastProvider} from '/components/ui'
+      import {ToastProvider, Toaster} from '/components/ui'
       import {SCHEDULE_CHANGED} from '/features/schedules/model.ts'
       const task = {name: 'Task A', prompt: 'Weather', frequency: 'daily', time: '11:20',
         timezone: 'Asia/Shanghai', weekdays: [], month_day: 1, enabled: false, revision: 1,
         next_at: 1800000000, created_at: 1700000000}
       const root = createRoot(document.getElementById('root'))
-      const Shared = () => { const [open, setOpen] = React.useState(false); return <><ScheduleOverviewAnchor requestOverviewOpen={() => setOpen(true)}/>{open && <ScheduleOverview/>}</> }
+      const ScheduleOverview = () => <ToastProvider><OverviewContent/><Toaster/></ToastProvider>
+      const Shared = () => { const [open, setOpen] = React.useState(false); return <ToastProvider><ScheduleOverviewAnchor requestOverviewOpen={() => setOpen(true)}/>{open && <ScheduleOverview/>}</ToastProvider> }
       const runs = Array.from({length: 7}, (_, index) => ({id: 'run-' + index, task_id: 'a', session_id: 'session-' + index, name: 'Task A', title: 'Result title ' + index, status: index === 1 ? 'interrupted' : 'completed', started_at: Date.now() / 1000 - index * 86400, finished_at: Date.now() / 1000, error: null}))
       const render = () => root.render(location.search.includes('toolbar') ? <><ScheduleConversationTitle>Conversation title</ScheduleConversationTitle><ScheduleConversationEdit/></> : location.search.includes('records') ? <Records runs={[{...runs[0], status:'missed', error:'schedule_missed_offline', session_id:null}]} tasks={[task]} busy={false} isTaskRunning={()=>false} onOpen={()=>{window.probe.opened='unexpected'}} onRetry={()=>{}} onStop={()=>{}}/> : location.search.includes('batches') ? <Batches projectId='project' runs={runs} sessionId='session-0'/> : location.search.includes('receipt') ? <ToastProvider><Proposal cardId='new' content={{task_id: 'a'}}/></ToastProvider> : location.search.includes('draft') ? <ToastProvider><Proposal cardId='old' content={task}/></ToastProvider> : location.search.includes('shared') ? <Shared/> : location.search.includes('page') ? <ToastProvider><SchedulesPage/></ToastProvider> : <ScheduleOverview/>)
       window.probe = {session: 'a', tasks: {a: {...task, id: 'a'}, b: {...task, id: 'b', name: 'Task B'}},
@@ -245,17 +246,20 @@ test('empty execution history explains when records appear outside the list regi
     await page.getByRole('tab', { name: 'history', exact: true }).click()
     await expect(page.getByText('noRuns', { exact: true })).toBeVisible()
     await expect(page.getByText('noRunsDescription', { exact: true })).toBeVisible()
+    await expect(page.locator('[data-slot="page-body"]')).toHaveClass(/flex-1/)
     await expect(page.getByRole('region', { name: 'history', exact: true })).toHaveCount(0)
     await page.getByRole('combobox', { name: 'filterStatus', exact: true }).click()
     await page.getByRole('option', { name: 'statuses.completed', exact: true }).click()
     await expect(page.getByText('noMatchingRuns', { exact: true })).toBeVisible()
     await expect(page.getByText('changeFilters', { exact: true })).toBeVisible()
+    await expect(page.locator('[data-slot="page-body"]')).toHaveClass(/flex-1/)
     await expect(page.getByText('noRunsDescription', { exact: true })).toHaveCount(0)
     await page.getByRole('combobox', { name: 'filterStatus', exact: true }).click()
     await page.getByRole('option', { name: 'allStatuses', exact: true }).click()
     await expect(page.getByText('noRunsDescription', { exact: true })).toBeVisible()
     await page.getByRole('tab', { name: 'myTasks', exact: true }).click()
     await expect(page.getByRole('switch')).toBeVisible()
+    await expect(page.locator('[data-slot="page-body"]')).not.toHaveClass(/flex-1/)
   }, 'page')
 })
 
@@ -305,10 +309,28 @@ test('failed saves keep the confirmed switch state and allow retry', async () =>
     await expect(page.getByText('actionFailed', { exact: true })).toBeVisible()
     await expect(toggle).not.toBeChecked()
     await expect(toggle).toBeEnabled()
+    await expect(page.getByText('taskEnabled', { exact: true })).toHaveCount(0)
     await toggle.click()
     await command(page, 'saved')
     await expect(toggle).toBeChecked()
     await expect(page.getByText('actionFailed', { exact: true })).toHaveCount(0)
+  })
+})
+
+test('overview switch explains its next action and confirms only successful saves', async () => {
+  await withOverview(async (page) => {
+    const toggle = page.getByRole('switch')
+    await toggle.hover()
+    await expect(page.getByRole('tooltip')).toContainText('turnOnTask')
+    await toggle.press('Space')
+    await expect(page.getByText('taskEnabled', { exact: true })).toHaveCount(0)
+    await command(page, 'saved')
+    await expect(page.getByText('taskEnabled', { exact: true })).toBeVisible()
+    await toggle.hover()
+    await expect(page.getByRole('tooltip')).toContainText('turnOffTask')
+    await toggle.press('Space')
+    await command(page, 'saved')
+    await expect(page.getByText('taskDisabled', { exact: true })).toBeVisible()
   })
 })
 
@@ -360,15 +382,12 @@ test('creation receipts load saved tasks while old drafts never write or show co
   }, 'draft')
 })
 
-test('execution history has five columns and exposes offline failure without a conversation link', async () => {
+test('execution history uses list rows and exposes offline failure on keyboard focus without a conversation link', async () => {
   await withOverview(async (page) => {
-    await expect(page.getByRole('columnheader')).toHaveText([
-      'name',
-      'statusColumn',
-      'runTime',
-      'duration',
-      'actions',
-    ])
+    await expect(page.getByRole('columnheader')).toHaveCount(0)
+    await expect(page.getByRole('list', { name: 'history' })).toBeVisible()
+    const status = page.getByTestId('schedule-run-status')
+    await status.focus()
     await expect(page.getByText('failureReasons.offline')).toBeVisible()
     const row = page.getByTestId('schedule-run-row')
     await row.click()

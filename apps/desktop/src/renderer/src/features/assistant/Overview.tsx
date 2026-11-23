@@ -236,6 +236,7 @@ function OverviewPanel({
       <ScrollArea
         shadow="auto"
         overlay
+        overlayScrollOnly
         verticalControls={{
           previous: t('overview.scrollUp'),
           next: t('overview.scrollDown'),

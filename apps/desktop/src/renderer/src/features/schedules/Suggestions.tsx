@@ -66,10 +66,15 @@ export function Suggestions({
                   aria-hidden="true"
                   className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-icon-outline-default)] [stroke-width:var(--vds-schedule-recommendation-icon-stroke)]!"
                 />
-                <Tooltip content={t('createTooltip')} portalled side="top">
+                <Tooltip
+                  content={t('createTooltip')}
+                  portalled
+                  side="top"
+                  className="!absolute top-[var(--vds-space-3)] right-[var(--vds-space-4)]"
+                >
                   <IconButton
                     variant="outline"
-                    size="md"
+                    size="sm"
                     icon={<Plus aria-hidden="true" />}
                     label={`${t('createTooltip')} · ${card.name}`}
                     title={undefined}

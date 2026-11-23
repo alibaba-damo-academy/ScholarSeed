@@ -14,6 +14,61 @@ const servers = renderServers({ after })
 const FIXTURE_URL = '/components/ui.missing.fixture.html'
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
+test('calendar handles leap years, adjacent months, navigation and clear/today', async () => {
+  await withFixture(async (page) => {
+    const calendar = page.getByTestId('render-calendar')
+    await expect(calendar.locator('[data-date]')).toHaveCount(42)
+    const leapDay = calendar.locator('[data-date="2024-1-29"]')
+    await leapDay.click()
+    await expect(leapDay).toHaveAttribute('aria-pressed', 'true')
+    await leapDay.press('ArrowRight')
+    await expect(calendar.locator('[data-date="2024-2-1"]')).toBeFocused()
+    await calendar.locator('[data-date="2024-1-29"]').click()
+    await expect(page.getByTestId('render-calendar-value')).toHaveText('29')
+    await calendar.getByRole('button', { name: /清除|Clear/ }).click()
+    await expect(calendar.locator('[aria-pressed="true"]')).toHaveCount(0)
+    await expect(page.getByTestId('render-calendar-value')).toHaveText('0')
+    await calendar.getByRole('button', { name: /今天|Today/ }).click()
+    await expect(calendar.locator('[aria-current="date"]')).toHaveAttribute('aria-pressed', 'true')
+    await calendar.getByRole('button', { name: /上个月|Previous month/ }).click()
+    await calendar.getByRole('button', { name: /下个月|Next month/ }).click()
+    await calendar.getByRole('button', { expanded: false }).click()
+    const dateHeight = await calendar.boundingBox()
+    await expect(calendar.locator('[data-calendar-option]')).toHaveCount(12)
+    const selectedValue = await page.getByTestId('render-calendar-value').textContent()
+    await calendar.getByRole('button', { expanded: true }).click()
+    await expect(calendar.locator('[data-calendar-option]')).toHaveCount(12)
+    assert.equal((await calendar.boundingBox())?.height, dateHeight?.height)
+    const firstYear = await calendar.locator('[data-calendar-option]').first().textContent()
+    await calendar.getByRole('button', { name: /下一组年份|Next years/ }).click()
+    assert.equal(
+      Number(await calendar.locator('[data-calendar-option]').first().textContent()),
+      Number(firstYear) + 12
+    )
+    await calendar.getByRole('button', { name: /上一组年份|Previous years/ }).click()
+    await calendar.locator('[data-calendar-option="2023"]').click()
+    await expect(page.getByTestId('render-calendar-value')).toHaveText(selectedValue ?? '')
+    await calendar.locator('[data-calendar-option="0"]').focus()
+    await calendar.locator('[data-calendar-option="0"]').press('ArrowRight')
+    await expect(calendar.locator('[data-calendar-option="1"]')).toBeFocused()
+    await calendar.locator('[data-calendar-option="1"]').click()
+    assert.equal((await calendar.boundingBox())?.height, dateHeight?.height)
+    await expect(calendar.locator('[data-date="2023-1-28"]')).toBeVisible()
+    await expect(calendar.locator('[data-date="2023-1-29"]')).toHaveCount(0)
+    const controlled = page.getByTestId('render-calendar-controlled')
+    await controlled.locator('[data-date="2024-2-1"]').click()
+    await expect(controlled.locator('[data-date="2024-2-1"]')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    await controlled.getByRole('button', { name: /清除|Clear/ }).click()
+    await expect(controlled.locator('[aria-pressed="true"]')).toHaveCount(0)
+    const disabled = page.getByTestId('render-calendar-disabled')
+    for (const button of await disabled.getByRole('button').all())
+      await expect(button).toBeDisabled()
+  })
+})
+
 async function reservePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = net.createServer()
@@ -171,7 +226,7 @@ test('ported DeepRD primitives render and expose core interactions', async () =>
     await page.getByRole('button', { name: 'Previous slide' }).click()
     assert.match((await carouselContent.getAttribute('style')) ?? '', /translateX\(calc\(-0 \*/)
 
-    await page.getByRole('button', { name: '15' }).click()
+    await page.getByTestId('render-calendar').locator('[data-date="2024-1-15"]').click()
     await assert.equal(await page.getByTestId('render-calendar-value').textContent(), '15')
 
     const chart = page.getByTestId('render-chart').getByRole('img', { name: '图表', exact: true })
