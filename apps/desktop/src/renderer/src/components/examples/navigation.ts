@@ -83,10 +83,23 @@ export const conversationSections = [
         number: '11',
         status: 'available',
       },
+    ],
+  },
+  {
+    id: 'processing',
+    labelKey: 'processingPreview.title',
+    items: [
       {
-        id: 'conversation-processing',
-        labelKey: 'processingPreview.title',
+        id: 'conversation-tools',
+        labelKey: 'conversation.tools',
         number: '12',
+        status: 'available',
+      },
+      { id: 'conversation-plan', labelKey: 'conversation.plan', number: '13', status: 'available' },
+      {
+        id: 'conversation-exceptions',
+        labelKey: 'processingPreview.exceptions',
+        number: '14',
         status: 'available',
       },
     ],
@@ -98,7 +111,7 @@ export const conversationSections = [
       {
         id: 'conversation-chart',
         labelKey: 'chartPreview.general',
-        number: '13',
+        number: '15',
         status: 'available',
         preview: 'Plot',
       },
@@ -111,14 +124,14 @@ export const conversationSections = [
       {
         id: 'conversation-results',
         labelKey: 'workbenchPreview.results',
-        number: '14',
+        number: '16',
         status: 'available',
         preview: 'Results',
       },
       {
         id: 'conversation-review',
         labelKey: 'workbenchPreview.review',
-        number: '15',
+        number: '17',
         status: 'available',
         preview: 'Review',
       },
@@ -131,14 +144,14 @@ export const conversationSections = [
       {
         id: 'conversation-canvas',
         labelKey: 'a2uiPreview.canvas',
-        number: '16',
+        number: '18',
         status: 'available',
         preview: 'Canvas',
       },
       {
         id: 'conversation-openui',
         labelKey: 'a2uiPreview.components',
-        number: '17',
+        number: '19',
         status: 'available',
         directory: 'openui',
       },
