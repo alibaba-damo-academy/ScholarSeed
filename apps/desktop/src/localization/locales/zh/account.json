@@ -167,6 +167,7 @@
   },
   "loginFailure": {
     "account_base_unavailable": "账号服务地址暂不可用，请稍后重试。",
+    "lease_navigation_failed": "未能将本次登录交给测试设备的受管浏览器。请确认设备租约和浏览器状态后重新登录。",
     "open_browser_failed": "无法打开系统浏览器，请重试。",
     "bad_callback": "登录回调无效，请重新发起登录。",
     "state_mismatch": "本次登录无法与当前客户端匹配，请重新发起登录。",

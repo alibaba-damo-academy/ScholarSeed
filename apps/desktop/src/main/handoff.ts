@@ -42,6 +42,14 @@ const FAILURE_CODES = {
   stateMismatch: 'state_mismatch',
 } as const
 
+export class LeaseNavigationError extends Error {
+  readonly code = 'lease_navigation_failed'
+
+  constructor() {
+    super('lease_navigation_failed')
+  }
+}
+
 const LOGIN_PAGE_PATH = '/web/login.html'
 const EXCHANGE_PATH = '/api/desktop/token'
 const LOOPBACK_EXCHANGE_PATH = '/api/desktop/loopback/token'
@@ -253,15 +261,16 @@ export class DesktopHandoff {
         this.publish({ phase: 'waiting' })
       }
       await this.deps.openExternal(`${base}${LOGIN_PAGE_PATH}?${params}`)
-    } catch (e) {
+    } catch (error) {
+      const code = error instanceof LeaseNavigationError ? error.code : 'open_browser_failed'
       if (generation !== this.generation) return { ok: false, error: LOGIN_CANCELLED }
       this.abandon(this.pendingState, 'browser_failed')
       // 终结型：浏览器都开不出去，这条登录意图已经死了，成功页再点也救不回来。
-      this.publish({ phase: 'failed', error: 'open_browser_failed', terminal: true })
+      this.publish({ phase: 'failed', error: code, terminal: true })
       return {
         ok: false,
-        error: String(e),
-        applicationFailure: { code: 'open_browser_failed', diagnostic: String(e) },
+        error: code,
+        applicationFailure: { code },
       }
     }
     // 上一轮的 claim 明确放手，不等租约自己过期：否则本机库里会留一个无人续租却仍看似
