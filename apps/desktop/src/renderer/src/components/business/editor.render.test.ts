@@ -106,6 +106,52 @@ test('template replacement across a field boundary preserves the insertion point
   }
 })
 
+test('editing and clearing only the template field retains its background and editable slot', async (context) => {
+  const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL('/components/business/editor.render.fixture.html', fixture.url).href)
+  await page.evaluate(() =>
+    Reflect.get(window, 'editorDraft').setTemplate({
+      prefix: 'Study: ',
+      suffix: ', with citations.',
+      label: 'Topic',
+      placeholder: 'Enter a topic',
+    })
+  )
+  const field = page.getByRole('textbox', { name: 'Topic' })
+  const background = await field.evaluate((element) => getComputedStyle(element).backgroundColor)
+  await field.click()
+  await page.keyboard.press('Backspace')
+  await expect(field).toBeVisible()
+  await expect(field).toHaveCSS('background-color', background)
+  await page.keyboard.type('fe')
+  await expect(field).toHaveText('fe')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Backspace')
+  await expect(field).toHaveAttribute('data-placeholder', 'Enter a topic')
+  await page.keyboard.insertText('森林')
+  await field.evaluate((element) => {
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    const selection = document.getSelection()!
+    selection.removeAllRanges()
+    selection.addRange(range)
+  })
+  await page.keyboard.insertText('生态')
+  await expect(field).toHaveText('生态')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Backspace')
+  const ime = await page.context().newCDPSession(page)
+  await ime.send('Input.imeSetComposition', { text: 'sen', selectionStart: 3, selectionEnd: 3 })
+  await ime.send('Input.insertText', { text: '森' })
+  await ime.detach()
+  await expect(field).toHaveText('森')
+  await expect(field).toHaveCSS('background-color', background)
+  await expect(page.getByTestId('composer-template-prefix')).toHaveText('Study: ')
+  await expect(page.getByTestId('composer-template-suffix')).toHaveText(', with citations.')
+})
+
 test('empty composer hints do not resize the editor or move its toolbar', async (context) => {
   const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
   context.after(() => fixture.close())
