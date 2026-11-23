@@ -249,7 +249,7 @@ declare module 'i18next' {
             "shortcut": "对话内搜索（{{shortcut}}）",
             "placeholder": "搜索当前对话",
             "count": "{{current}} / {{total}}",
-            "empty": "无匹配",
+            "empty": "无结果",
             "previous": "上一个（Shift+Enter）",
             "next": "下一个（Enter）",
             "close": "关闭搜索（Esc）"
@@ -3341,6 +3341,7 @@ declare module 'i18next' {
             "retrying": "Agent 连接中断，正在恢复",
             "retryingCount": "Agent 连接中断，正在恢复（{{attempt}}/{{maximum}}）",
             "providerRetrying": "模型服务正在重试",
+            "providerRecovered": "模型服务已恢复响应",
             "recovered": "Agent 连接已恢复",
             "recoveryFailed": "Agent 恢复失败。请检查运行时登录、版本与网络后重试。",
             "failed": "Agent 运行时事件需要处理。请检查当前操作与运行时状态。",
