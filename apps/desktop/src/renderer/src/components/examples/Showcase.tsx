@@ -17,6 +17,7 @@ import {
 export function Showcase({
   title,
   description,
+  descriptionClassName,
   sample,
   code,
   children,
@@ -27,6 +28,7 @@ export function Showcase({
 }: {
   title: string
   description: string
+  descriptionClassName?: string
   sample: ReactNode
   code: string
   children: ReactNode
@@ -39,16 +41,20 @@ export function Showcase({
   const [mode, setMode] = useState('preview')
   const usage = useRef<HTMLDivElement>(null)
   const selectedUsage = () =>
-    [...(usage.current?.querySelectorAll('[role="tab"][aria-selected="true"]') ?? [])]
+    [
+      ...(usage.current?.querySelectorAll(
+        '[role="tab"][aria-selected="true"], button[aria-pressed="true"]'
+      ) ?? []),
+    ]
       .filter((element) => element.getClientRects().length > 0)
       .map((element) => element.textContent?.trim() ?? '')
       .filter(Boolean)
   return (
     <div className="grid min-w-0 gap-[var(--vds-space-6)]" data-testid="component-detail">
-      <Card className="group/component !gap-0 !p-0 !shadow-none overflow-hidden">
-        <Tabs value={mode} onValueChange={setMode}>
-          <div className="relative p-[var(--vds-space-6)]">
-            <div className="absolute left-[var(--vds-space-2)] top-[var(--vds-space-2)] z-[var(--vds-z-local-control)] opacity-0 group-hover/component:opacity-[var(--vds-opacity-full)] group-focus-within/component:opacity-[var(--vds-opacity-full)]">
+      <Card className="!gap-0 !p-0 !shadow-none overflow-hidden">
+        <Tabs value={mode} onValueChange={setMode} className="!gap-0">
+          <div className="group/component relative bg-[var(--vds-bg-page)] p-[var(--vds-space-6)]">
+            <div className="pointer-events-none absolute bottom-[var(--vds-space-2)] right-[var(--vds-space-2)] z-[var(--vds-z-local-control)] opacity-0 group-hover/component:pointer-events-auto group-hover/component:opacity-[var(--vds-opacity-full)] group-focus-within/component:pointer-events-auto group-focus-within/component:opacity-[var(--vds-opacity-full)]">
               {reference}
             </div>
             <TabsContent value="preview">
@@ -79,22 +85,22 @@ export function Showcase({
                 <TabsTrigger value="code">{t('shell.code')}</TabsTrigger>
               </TabsList>
             </div>
-            <CardDescription>{description}</CardDescription>
+            <CardDescription className={descriptionClassName}>{description}</CardDescription>
           </div>
         </Tabs>
       </Card>
-      <Card className="group/usage !shadow-none">
+      <Card className="!shadow-none">
         <CardHeader className="!flex flex-row flex-wrap items-center justify-between">
           <CardTitle>{usageLabel}</CardTitle>
-          <div className="opacity-0 group-hover/usage:opacity-[var(--vds-opacity-full)] group-focus-within/usage:opacity-[var(--vds-opacity-full)]">
-            {usageReference?.(selectedUsage)}
-          </div>
         </CardHeader>
         <CardContent
           ref={usage}
-          className="min-h-80 [&>div]:min-h-0 [&>div>section]:!border-0 [&>div>section]:!p-0 [&>div>section]:!shadow-none [&>div>section>h2]:hidden"
+          className="group/usage relative min-h-80 [&>div]:min-h-0 [&>div>section]:!border-0 [&>div>section]:!p-0 [&>div>section]:!shadow-none [&>div>section>h2]:hidden"
         >
           {children}
+          <div className="pointer-events-none absolute bottom-[var(--vds-space-2)] right-[var(--vds-space-2)] z-[var(--vds-z-local-control)] opacity-0 group-hover/usage:pointer-events-auto group-hover/usage:opacity-[var(--vds-opacity-full)] group-focus-within/usage:pointer-events-auto group-focus-within/usage:opacity-[var(--vds-opacity-full)]">
+            {usageReference?.(selectedUsage)}
+          </div>
         </CardContent>
       </Card>
     </div>

@@ -95,7 +95,13 @@
     "normal": "Normal permission",
     "high": "High-risk permission",
     "custom": "Custom content",
-    "description": "Explore standard requests, high-risk requests, permission details, paper selection and file access confirmation.",
+    "usage": {
+      "normal": "Use for ordinary permission requests with a brief description and a clear scope, where users can directly allow or deny the request.",
+      "high": "Use for higher-risk operations that need a prominent risk indicator and explicit user confirmation before execution continues.",
+      "details": "Use when users need to review the specific path, operation and permission scope before deciding whether to allow the request.",
+      "selection": "Use for batch paper authorization and similar requests where users select or deselect individual items to adjust the authorization scope before confirming.",
+      "custom": "Use for file access and similar confirmations that need custom titles, descriptions, action labels and details to clarify authorization for the current task and specified path."
+    },
     "paper": "Research paper {{index}}.pdf",
     "fileTitle": "Request file access",
     "fileDescription": "The file operation is paused. Allow access only to the path below for this task execution, then continue the current file operation.",
