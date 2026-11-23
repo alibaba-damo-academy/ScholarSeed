@@ -1613,11 +1613,6 @@ export function Stream({
                         awaitingConfirmation={pendingTurnIds.has(row.item.turnId)}
                         latestAgent={index === latestAgentRow}
                         finalAnswer={finalAgentRows.has(index)}
-                        sourcesContent={
-                          finalAgentRows.has(index) && row.item.turnId
-                            ? renderTurnSources(row.item.turnId)
-                            : undefined
-                        }
                         trailingContent={
                           attachedArtifacts || stoppedNotice || answerCards.length > 0 ? (
                             <>
@@ -1676,7 +1671,6 @@ export function Stream({
                   const footer = (
                     <>
                       {turnId &&
-                        !turnsWithFinalAgent.has(turnId) &&
                         !rows
                           .slice(index + 1)
                           .some((candidate) => rowTurnId(candidate) === turnId) &&
@@ -2060,7 +2054,6 @@ function Item({
   awaitingConfirmation,
   latestAgent,
   finalAnswer,
-  sourcesContent,
   trailingContent,
   running,
   turnOutcome,
@@ -2076,7 +2069,6 @@ function Item({
   awaitingConfirmation: boolean
   latestAgent: boolean
   finalAnswer: boolean
-  sourcesContent?: React.ReactNode
   trailingContent?: React.ReactNode
   running: boolean
   turnOutcome?: TurnOutcome
@@ -2137,7 +2129,6 @@ function Item({
             turnOutcome === 'completed'
           }
           item={item}
-          sourcesContent={sourcesContent}
           trailingContent={trailingContent}
           selectionEnabled={!readOnly && interactions.selectionEnabled}
           timing={awaitingConfirmation ? undefined : turnTiming}
@@ -7677,7 +7668,6 @@ function AgentMsg({
   copyEnabled,
   forkEnabled,
   item,
-  sourcesContent,
   trailingContent,
   selectionEnabled,
   timing,
@@ -7688,7 +7678,6 @@ function AgentMsg({
   copyEnabled: boolean
   forkEnabled: boolean
   item: Extract<ConvItem, { kind: 'agent' }>
-  sourcesContent?: React.ReactNode
   trailingContent?: React.ReactNode
   selectionEnabled: boolean
   timing?: TurnTiming
@@ -7763,7 +7752,6 @@ function AgentMsg({
               citationPending={!citationEnabled}
               markdownClassName="!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-conversation-answer-line-height)]"
             />
-            {sourcesContent}
             {trailingContent}
           </div>
         ) : (

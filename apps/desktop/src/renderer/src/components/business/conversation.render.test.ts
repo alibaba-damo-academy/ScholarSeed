@@ -9,6 +9,54 @@ import { SKILLS_PATH } from '../../../../skills.ts'
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const FIXTURE = '/components/business/conversation.render.fixture.html'
 
+for (const mode of ['answer', 'answerDark', 'artifactsOnly', 'running']) {
+  test(`turn source summaries follow all artifacts once per completed turn: ${mode}`, async (context) => {
+    const fixture = await renderFixture(ROOT)
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    await page.route('**/turns/*/sources', (route) =>
+      route.fulfill({
+        json: {
+          sources: [
+            {
+              number: 1,
+              kind: 'searched',
+              url: 'https://example.com',
+              title: 'Example',
+              search_kind: 'web',
+              search_id: 'example',
+              citation_urls: [],
+            },
+          ],
+          markdown: 'answer',
+          answer_id: 'answer',
+        },
+      })
+    )
+    await page.goto(
+      new URL(`${FIXTURE}?turnSources=${mode}${mode === 'answerDark' ? '&dark' : ''}`, fixture.url)
+        .href
+    )
+    await page.getByRole('button', { name: 'Turn sources', exact: true }).click()
+    await expect(page.getByTestId('conversation-content')).toContainText('second question')
+    await expect(page.getByTestId('artifact-open')).toHaveCount(mode === 'running' ? 0 : 4)
+    const summaries = page.locator('[data-answer-source-list]')
+    await expect(summaries).toHaveCount(mode === 'running' ? 0 : 2)
+    if (mode === 'running') return
+    const order = await page.getByTestId('conversation-content').evaluate((element) => {
+      const nodes = [
+        ...element.querySelectorAll(
+          '[data-artifact-list]:not([data-artifact-list] [data-artifact-list]), [data-answer-source-list]'
+        ),
+      ]
+      return nodes.map((node) =>
+        node.hasAttribute('data-answer-source-list') ? 'sources' : 'artifacts'
+      )
+    })
+    assert.deepEqual(order, ['artifacts', 'sources', 'artifacts', 'sources'])
+  })
+}
+
 test('conversation scrollbar stays on the outer edge without reserving content padding', async (context) => {
   const fixture = await renderFixture(ROOT)
   context.after(() => fixture.close())
