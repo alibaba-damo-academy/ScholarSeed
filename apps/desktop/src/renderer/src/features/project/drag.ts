@@ -16,6 +16,8 @@ interface SessionDragRow {
   project_path?: string | null
   display_parent_session_id?: string | null
   detached_parent_session_id?: string | null
+  display_child_count?: number
+  display_group_pinned?: boolean
   pinned?: boolean
 }
 
@@ -48,6 +50,7 @@ export function canOrderSession(
     return false
   if (source.display_parent_session_id) return true
   const pinned = (root: SessionDragRow): boolean =>
+    root.display_group_pinned === true ||
     rows.some(
       (row) =>
         row.pinned &&
@@ -75,6 +78,7 @@ export function canRestoreSession(
     source.detached_parent_session_id === target.session_id &&
     !source.display_parent_session_id &&
     !target.display_parent_session_id &&
+    !source.display_child_count &&
     !rows.some((row) => row.display_parent_session_id === source.session_id) &&
     canOrderSession(source, target, projectPath, [...rows, source])
   )
