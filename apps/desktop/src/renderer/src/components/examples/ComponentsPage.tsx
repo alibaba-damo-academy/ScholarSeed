@@ -3239,17 +3239,23 @@ export function ComponentsPage({
           </nav>
         </aside>
 
-        <div
-          className={
+        <ScrollArea
+          overlay
+          className="h-full min-h-0 min-w-0"
+          viewportClassName={
             !externalNavigation &&
             (selectedOfficialEntry || selectedOpenUIEntry || selectedConversationPreview)
-              ? 'h-full min-h-0 min-w-0 overflow-hidden'
-              : 'h-full min-h-0 min-w-0 overflow-y-auto pr-[var(--vds-space-1)]'
+              ? 'h-full min-h-0 !overflow-hidden'
+              : 'h-full min-h-0'
           }
           aria-label={t('shell.preview')}
         >
           <Showcase
             key={activeExample}
+            previewOnly={
+              activeExample === 'conversation-approval' ||
+              activeExample === 'conversation-confirmation'
+            }
             title={selectedLabel ? t(selectedLabel) : activeExample}
             description={externalNavigation?.description?.(activeExample) ?? ''}
             descriptionClassName={
@@ -3342,11 +3348,11 @@ export function ComponentsPage({
                   <ConfirmationExample
                     reference={
                       externalNavigation?.renderReference
-                        ? (selected) =>
+                        ? (selected, code) =>
                             externalNavigation.renderReference!(
                               activeExample,
                               selected,
-                              activeExampleCode
+                              code ?? activeExampleCode
                             )
                         : undefined
                     }
@@ -6377,7 +6383,7 @@ export function ComponentsPage({
                 <CodePreview code={activeExampleCode} />
               )}
           </Showcase>
-        </div>
+        </ScrollArea>
       </div>
     </main>
   )
