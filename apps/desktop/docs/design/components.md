@@ -152,6 +152,12 @@ Real navigation regressions must show both that dragging is disabled when archiv
 <a id="scrollarea-高度契约"></a>
 ## ScrollArea Height Contract
 
+`ScrollAreaScrollbar` reuses the overlay track, thumb, dragging and keyboard behavior
+for an existing viewport. Pass `viewport`, `orientation`, and an optional `container`
+when the track is mounted outside that viewport; the container owns track length,
+while scroll position and page movement remain bound to the viewport. The caller
+hides the native scrollbar and provides a labeled viewport with a stable ID.
+
 Horizontal edge gradients default to the theme-aware page surface (`--vds-bg-gray-default`). Hosts on a different surface override `--vds-scroll-area-horizontal-fade`, as the Composer does. Both edges retain overflow-based visibility; fixed light palette fills must not be used as the theme fallback.
 
 `verticalControls={{ previous, next }}` adds top/bottom arrow buttons only where content

@@ -409,6 +409,7 @@ export {
 } from './Sheet'
 export {
   ScrollArea,
+  ScrollAreaScrollbar,
   ScrollBar,
   type ScrollAreaOrientation,
   type ScrollAreaProps,
