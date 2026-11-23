@@ -14,6 +14,7 @@ import {
   AlertDialogAction,
   Button,
   Card,
+  Divider,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -476,7 +477,10 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                         >
                           {task.prompt}
                         </EllipsisText>
-                        <div className="mx-[var(--vds-space-4)] mt-auto flex items-center justify-between gap-[var(--vds-space-2)]">
+                        <div className="mx-[var(--vds-space-4)] mt-auto mb-[var(--vds-space-2)]">
+                          <Divider className="!my-0" />
+                        </div>
+                        <div className="mx-[var(--vds-space-4)] flex items-center justify-between gap-[var(--vds-space-2)]">
                           <Tag
                             size="small"
                             tone="neutral"
