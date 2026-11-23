@@ -3140,7 +3140,9 @@ export function ComponentsPage({
             usageLabel={externalNavigation?.usageLabel ?? t('shell.preview')}
             reference={externalNavigation?.renderReference?.(activeExample, undefined, sampleCode)}
             usageReference={
-              externalNavigation?.renderReference
+              externalNavigation?.renderReference &&
+              activeExample !== 'conversation-approval' &&
+              activeExample !== 'conversation-confirmation'
                 ? (selected) =>
                     externalNavigation.renderReference!(activeExample, selected, activeExampleCode)
                 : undefined
@@ -3214,7 +3216,18 @@ export function ComponentsPage({
                   <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
                     {t('conversation.approval')}
                   </h2>
-                  <ConfirmationExample />
+                  <ConfirmationExample
+                    reference={
+                      externalNavigation?.renderReference
+                        ? (selected) =>
+                            externalNavigation.renderReference!(
+                              activeExample,
+                              selected,
+                              activeExampleCode
+                            )
+                        : undefined
+                    }
+                  />
                 </section>
               )}
               {activeExample === 'conversation-processing' && (

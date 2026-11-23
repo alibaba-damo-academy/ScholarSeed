@@ -1,4 +1,4 @@
-import { useState, type JSX } from 'react'
+import { useState, type JSX, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConfirmationCard } from '../primitive/Confirmation'
 import { LiteratureAuthorizationCard } from '../../features/literature/Scope'
@@ -23,7 +23,11 @@ type ConfirmationVariant = (typeof CONFIRMATION_VARIANTS)[number]['value']
 const SAMPLE_PAPERS = ['paper-a', 'paper-b', 'paper-c'] as const
 const SAMPLE_PATH = '~/Documents/组会材料/研究简报.md'
 
-export function ConfirmationExample(): JSX.Element {
+export function ConfirmationExample({
+  reference,
+}: {
+  reference?: (selected: () => string[]) => ReactNode
+}): JSX.Element {
   const { t } = useTranslation('examples')
   const [variant, setVariant] = useState<ConfirmationVariant>('normal')
   const [open, setOpen] = useState(true)
@@ -62,7 +66,7 @@ export function ConfirmationExample(): JSX.Element {
       <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
         {t(CONFIRMATION_VARIANTS.find(({ value }) => value === variant)!.descriptionKey)}
       </p>
-      <div className="grid min-h-[var(--vds-component-preview-height)] min-w-0 items-center justify-items-center rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-4)]">
+      <div className="group/confirmation-stage relative grid min-h-[var(--vds-component-preview-height)] min-w-0 items-center justify-items-center rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-4)]">
         <div className="w-full min-w-0 max-w-4xl">
           {open && variant === 'selection' && (
             <LiteratureAuthorizationCard
@@ -128,6 +132,11 @@ export function ConfirmationExample(): JSX.Element {
               {t('confirmation.finished')}
             </p>
           )}
+        </div>
+        <div className="pointer-events-none absolute bottom-[var(--vds-space-2)] right-[var(--vds-space-2)] z-[var(--vds-z-local-control)] opacity-0 group-hover/confirmation-stage:pointer-events-auto group-hover/confirmation-stage:opacity-[var(--vds-opacity-full)] group-focus-within/confirmation-stage:pointer-events-auto group-focus-within/confirmation-stage:opacity-[var(--vds-opacity-full)]">
+          {reference?.(() => [
+            t(CONFIRMATION_VARIANTS.find(({ value }) => value === variant)!.labelKey),
+          ])}
         </div>
       </div>
     </div>
