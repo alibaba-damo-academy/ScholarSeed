@@ -68,6 +68,44 @@ test('template drafts support whole-editor selection and removal at the inline f
   assert.equal(await plain.evaluate((el: HTMLTextAreaElement) => el.selectionStart), 7)
 })
 
+test('template replacement across a field boundary preserves the insertion point after plain-text fallback', async (context) => {
+  const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL('/components/business/editor.render.fixture.html', fixture.url).href)
+  for (const replacement of ['森林', '森林\n生态', 'y: Forests, ']) {
+    await page.evaluate(() =>
+      Reflect.get(window, 'editorDraft').setTemplate({
+        prefix: 'Study: ',
+        suffix: ', with citations.',
+        label: 'Topic',
+        placeholder: 'Enter a topic',
+      })
+    )
+    const field = page.getByRole('textbox', { name: 'Topic' })
+    await field.click()
+    await page.keyboard.insertText('Forests')
+    await field.evaluate((element) => {
+      const range = document.createRange()
+      range.setStart(element.previousElementSibling!.firstChild!, 4)
+      range.setEnd(element.nextElementSibling!.firstChild!, 2)
+      const selection = document.getSelection()!
+      selection.removeAllRanges()
+      selection.addRange(range)
+    })
+    await page.keyboard.insertText(replacement)
+    const plain = page.getByTestId('editor')
+    await expect(plain).toBeFocused()
+    await expect(plain).toHaveValue(`Stud${replacement}with citations.`)
+    assert.equal(
+      await plain.evaluate((el: HTMLTextAreaElement) => el.selectionStart),
+      4 + replacement.length
+    )
+    await page.keyboard.insertText('生态')
+    await expect(plain).toHaveValue(`Stud${replacement}生态with citations.`)
+  }
+})
+
 test('empty composer hints do not resize the editor or move its toolbar', async (context) => {
   const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
   context.after(() => fixture.close())
