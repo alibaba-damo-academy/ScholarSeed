@@ -30,6 +30,7 @@ from scholarseed_runtime.contract.history import MessagePhase
 from scholarseed_runtime.contract.incident import RUNTIME_TURN_NOT_SUBMITTED
 from scholarseed_runtime.contract.session import (
     RUNTIME_CONFIRMATION_UNSUPPORTED,
+    RUNTIME_SUSPEND_STALE,
     RUNTIME_THREAD_REPLACEMENT_BUSY,
     RUNTIME_THREAD_REPLACEMENT_STALE,
     RUNTIME_THREAD_REPLACEMENT_UNSUPPORTED,
@@ -339,13 +340,19 @@ class RuntimeDriver:
         if consumer_error is not None:
             raise consumer_error
 
-    async def suspend(self, checkpoint: Callable[[int], Awaitable[None]]) -> SuspendReceipt:
+    async def suspend(self, checkpoint: Callable[[int], Awaitable[None]]) -> SuspendReceipt | None:
+        """Return None if the activity snapshot expired before a ticket was issued."""
         if self._terminals or self._closed or self._consumer is None:
             raise RuntimeDriverError("runtime driver is not idle")
         ticket = self._suspend_ticket
         if ticket is None:
             snapshot = await self._session.activity()
-            ticket = await self._session.prepare_suspend(snapshot.revision)
+            try:
+                ticket = await self._session.prepare_suspend(snapshot.revision)
+            except Exception as error:
+                if getattr(error, "safe_error", None) == RUNTIME_SUSPEND_STALE:
+                    return None
+                raise
             self._suspend_ticket = ticket
         try:
             async with self._projection_changed:

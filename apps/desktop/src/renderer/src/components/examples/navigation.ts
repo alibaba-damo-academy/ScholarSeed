@@ -1,3 +1,5 @@
+import { markdownTypes } from './prose.ts'
+
 /** Order and numbering follow AI 对话区.html, GROUPS and SCENES_RAW. Available means a preview, not product acceptance. */
 export const conversationOverview = {
   id: 'prototype-overview',
@@ -83,10 +85,33 @@ export const conversationSections = [
         number: '11',
         status: 'available',
       },
+    ],
+  },
+  {
+    id: 'markdown',
+    labelKey: 'markdownExamples.title',
+    items: markdownTypes.map((item, index) => ({
+      id: `markdown-${item.id}` as const,
+      labelKey: item.labelKey,
+      number: String(index + 12).padStart(2, '0'),
+      status: 'available' as const,
+    })),
+  },
+  {
+    id: 'processing',
+    labelKey: 'processingPreview.title',
+    items: [
       {
-        id: 'conversation-processing',
-        labelKey: 'processingPreview.title',
-        number: '12',
+        id: 'conversation-tools',
+        labelKey: 'conversation.tools',
+        number: '24',
+        status: 'available',
+      },
+      { id: 'conversation-plan', labelKey: 'conversation.plan', number: '25', status: 'available' },
+      {
+        id: 'conversation-exceptions',
+        labelKey: 'processingPreview.exceptions',
+        number: '26',
         status: 'available',
       },
     ],
@@ -98,7 +123,7 @@ export const conversationSections = [
       {
         id: 'conversation-chart',
         labelKey: 'chartPreview.general',
-        number: '13',
+        number: '27',
         status: 'available',
         preview: 'Plot',
       },
@@ -111,14 +136,14 @@ export const conversationSections = [
       {
         id: 'conversation-results',
         labelKey: 'workbenchPreview.results',
-        number: '14',
+        number: '28',
         status: 'available',
         preview: 'Results',
       },
       {
         id: 'conversation-review',
         labelKey: 'workbenchPreview.review',
-        number: '15',
+        number: '29',
         status: 'available',
         preview: 'Review',
       },
@@ -131,14 +156,14 @@ export const conversationSections = [
       {
         id: 'conversation-canvas',
         labelKey: 'a2uiPreview.canvas',
-        number: '16',
+        number: '30',
         status: 'available',
         preview: 'Canvas',
       },
       {
         id: 'conversation-openui',
         labelKey: 'a2uiPreview.components',
-        number: '17',
+        number: '31',
         status: 'available',
         directory: 'openui',
       },

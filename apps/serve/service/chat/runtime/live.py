@@ -69,7 +69,11 @@ from scholarseed_runtime.contract.input import TurnInput
 from scholarseed_runtime.contract.inventory import SkillInventory
 from scholarseed_runtime.contract.permission import PERMISSION_MODE_KEY
 from scholarseed_runtime.contract.resource import ResourceReceipt
-from scholarseed_runtime.contract.session import SuspendState, ThreadReplacementTarget
+from scholarseed_runtime.contract.session import (
+    RUNTIME_ACTIVITY_CHANGED,
+    SuspendState,
+    ThreadReplacementTarget,
+)
 from scholarseed_runtime.gateway.driver import (
     RuntimeCommandError,
     RuntimeDriver,
@@ -965,6 +969,10 @@ class LiveSession:
                 )
 
             receipt = await driver.suspend(checkpoint)
+            if receipt is None:
+                self.suspend_blockers = (RUNTIME_ACTIVITY_CHANGED,)
+                self.trace_resource("suspend_blocked", blockers=list(self.suspend_blockers))
+                return False
             if receipt.state is not SuspendState.RELEASED:
                 self.trace_resource(
                     "suspend_pending",
