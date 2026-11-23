@@ -5183,7 +5183,6 @@ export function AccountPanel({
                 data-active={activePage === item.id ? 'true' : undefined}
                 data-testid={`account-settings-nav-${item.id}`}
                 aria-label={label}
-                title={label}
                 key={item.id}
                 onClick={() => onPage(item.id)}
               >
