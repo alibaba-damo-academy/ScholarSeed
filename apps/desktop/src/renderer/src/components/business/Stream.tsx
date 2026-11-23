@@ -3995,7 +3995,12 @@ function BrowserApprovalCard({
     if (event.target instanceof Element && event.target.closest('button')) event.preventDefault()
   }
 
-  const approvalIcon = <IconFont type="icon-qingqiupizhun" />
+  const approvalIcon = (
+    <Icon
+      name="hand"
+      className="size-[var(--vds-icon-6)] [stroke-width:var(--vds-execution-approval-icon-stroke)] [&>path]:[vector-effect:non-scaling-stroke]"
+    />
+  )
   const confirmation = (
     <ConfirmationCard
       compact
