@@ -27,7 +27,7 @@ export const OVERVIEW_ROW_CLASS =
   'flex h-[var(--vds-task-overview-row-height)] w-full min-w-0 items-center justify-start gap-[var(--vds-task-overview-icon-gap)] rounded-[var(--vds-radius-4)] px-[var(--vds-space-2)] text-left [font-family:var(--vds-font-main)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-visible:shadow-[var(--vds-focus-brand)] [&_svg]:size-[var(--vds-icon-7)] [&_svg]:shrink-0 [&_span[aria-hidden]]:size-[var(--vds-icon-7)]'
 const OVERVIEW_PREVIEW_LIMIT = 5
 export const OVERVIEW_CARD_CLASS =
-  'min-w-0 rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-raised)] p-[var(--vds-space-2)] shadow-[var(--vds-shadow-aidialog-1)]'
+  'min-w-0 rounded-[var(--vds-radius-6)] bg-[var(--vds-surface-raised)] p-[var(--vds-space-2)] shadow-[var(--vds-shadow-aidialog-1)]'
 export const OverviewActionsContext = React.createContext<(open: boolean) => void>(() => {})
 
 export function SessionArtifacts({
