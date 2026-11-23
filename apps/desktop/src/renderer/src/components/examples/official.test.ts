@@ -183,10 +183,14 @@ test(
       const workbench = page.getByRole('group', { name: '工作台', exact: true })
       await expect(workbench.getByRole('button')).toHaveCount(2)
       await workbench.getByRole('button', { name: '科研结果', exact: true }).click()
-      await expect(page.locator('[data-sample="Results"]')).toBeVisible()
+      await expect(
+        page.locator('#conversation-results').getByTestId('research-sample')
+      ).toContainText('40')
       await expect(page.getByTestId('preview-render-error')).toHaveCount(0)
       await workbench.getByRole('button', { name: '科研综述', exact: true }).click()
-      await expect(page.locator('[data-sample="Review"]')).toBeVisible()
+      await expect(
+        page.locator('#conversation-review').getByTestId('research-sample')
+      ).toBeVisible()
       await expect(page.getByTestId('preview-render-error')).toHaveCount(0)
       const a2ui = page.getByRole('group', { name: 'A2UI', exact: true })
       await a2ui.getByRole('button', { name: '画布', exact: true }).click()

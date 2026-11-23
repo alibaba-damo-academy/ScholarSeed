@@ -346,6 +346,70 @@ test('native workbench right navigation, component modes and reference clipboard
   expect(errors).toEqual([])
 })
 
+test('native research examples retain representative conversation and sidebar scenes', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(120_000)
+  await product.getByTestId('component-open-conversation-results').click()
+  const directory = product.getByRole('group', { name: '工作台', exact: true })
+  for (const [kind, label] of [['results', '科研结果'], ['review', '科研综述']]) {
+    await directory.getByRole('button', { name: label, exact: true }).click()
+    const example = product.locator(`#conversation-${kind}`)
+    const scenes = example.getByRole('group', { name: '科研场景', exact: true })
+    await expect(scenes.getByRole('button')).toHaveText(['对话展示', '侧窗展示'])
+    await expect(example.getByRole('tab')).toHaveCount(2)
+    const sample = example.getByTestId('research-sample')
+    await expect(sample).toHaveAttribute('data-surface', 'conversation')
+    await expect(example.locator('[data-preview], [data-sample]')).toHaveCount(0)
+    if (kind === 'results') {
+      await expect(sample).toContainText('检索到 40 篇文献')
+      await expect(sample.getByRole('listitem')).toHaveCount(40)
+    } else {
+      await expect(sample).toContainText('大语言模型智能体与多智能体系统')
+      await expect(sample.getByTestId('review-document')).toHaveCount(0)
+    }
+    await example.getByTestId('research-scene').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`research-${kind}-conversation.png`) })
+    await sample.getByRole('button', { name: '查看', exact: true }).click()
+    await expect(scenes.getByRole('button', { name: '侧窗展示', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(sample).toHaveAttribute('data-surface', 'sidebar')
+    if (kind === 'results') {
+      await expect(sample.getByTestId('search-paper-sample-paper-1')).toBeVisible()
+      await expect(sample.locator('[data-testid^="search-paper-sample-paper-"]')).toHaveCount(40)
+    } else {
+      await expect(sample.getByTestId('review-document')).toContainText('ReAct')
+      await expect(sample.getByTestId('review-document')).toContainText('未检查')
+      await expect(sample.getByTestId('review-document')).toContainText('共引用 6 篇论文')
+    }
+    await example.getByTestId('research-scene').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`research-${kind}-sidebar.png`) })
+    await example.getByRole('tab', { name: '查看代码', exact: true }).click()
+    await expect(example.getByTestId('scene-code')).toContainText(`kind="${kind}" surface="sidebar"`)
+    await example.getByTestId('component-copy-code').focus()
+    await product.keyboard.press('Enter')
+    await expect(example.getByTestId('component-copy-code')).toHaveAccessibleName('已复制')
+    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toContain(`kind="${kind}" surface="sidebar"`)
+    await example.getByRole('tab', { name: '组件预览', exact: true }).focus()
+    await product.keyboard.press('Enter')
+    await example.getByRole('button', { name: '重置交互演示', exact: true }).focus()
+    await expect(product.getByRole('tooltip', { name: '重置交互演示', exact: true })).toBeVisible()
+    await product.keyboard.press('Enter')
+    await expect(sample).toHaveAttribute('data-surface', 'sidebar')
+  }
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  for (const [kind, label] of [['results', '科研结果'], ['review', '科研综述']]) {
+    await directory.getByRole('button', { name: label, exact: true }).click()
+    const example = product.locator(`#conversation-${kind}`)
+    for (const surface of ['对话展示', '侧窗展示']) {
+      await example.getByRole('button', { name: surface, exact: true }).click()
+      await example.getByTestId('research-scene').scrollIntoViewIfNeeded()
+      await product.screenshot({ path: testInfo.outputPath(`research-${kind}-${surface}-dark-minimum.png`) })
+    }
+  }
+})
+
 test('native Markdown directory renders scenarios without duplicate body and chart entries', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
   test.setTimeout(240_000)
   await product.getByTestId('component-open-markdown-text').click()

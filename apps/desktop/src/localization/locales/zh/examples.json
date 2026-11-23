@@ -1378,5 +1378,20 @@
       "third": "示例 C",
       "pending": "待补充"
     }
+  },
+  "researchPreview": {
+    "conversation": "对话展示",
+    "sidebar": "侧窗展示",
+    "scenes": "科研场景",
+    "usage": {
+      "results": {
+        "conversation": "展示 40 篇文献的检索结果卡片与滚动预览，点击“查看”进入侧窗结果。",
+        "sidebar": "展示同一组 40 篇文献的结果列表，支持勾选文献与批量加入。"
+      },
+      "review": {
+        "conversation": "展示六篇公开文献综述的入口卡片，点击“查看”进入侧窗详情。",
+        "sidebar": "展示同一份综述的大纲、文献引用和核对问题，保留原有未检查状态。"
+      }
+    }
   }
 }
