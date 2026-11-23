@@ -1367,7 +1367,7 @@ export interface Actions extends AssistantIngress {
   openWorkspaceFiles: (sessionId?: string | null) => void
   openFilePreview: (target: FilePreviewTarget) => void
   openSession: (
-    id: string,
+    target: string | SessionNode,
     focus?: Omit<NonNullable<AiPanelState['messageFocus']>, 'sessionId'>,
     intent?: SessionOpenIntent,
     sendForkDraft?: boolean
@@ -3351,13 +3351,14 @@ export function StoreProvider({
           pendingForks.current.delete(sessionId)
         }
       },
-      openSession: (id, focus, intent = 'assistant', sendForkDraft = false) => {
+      openSession: (target, focus, intent = 'assistant', sendForkDraft = false) => {
+        const id = typeof target === 'string' ? target : target.id
         const previous = stateRef.current.activeSession
         const switching = previous !== id || stateRef.current.threads[id]?.readOnly === true
         if (
           !sendForkDraft &&
           sessionDeparture.current!.defer(
-            () => actRef.current.openSession(id, focus, intent, sendForkDraft),
+            () => actRef.current.openSession(target, focus, intent, sendForkDraft),
             switching
           )
         )
@@ -3375,7 +3376,10 @@ export function StoreProvider({
             : false
         setState((current) => {
           current = { ...current, archivedSession: null }
-          const node = findSessionNode(current.sessions, id)
+          const known = findSessionNode(current.sessions, id)
+          const node = known ?? (typeof target === 'string' ? undefined : target)
+          if (!known && node)
+            current = { ...current, sessions: upsertSessionNode(current.sessions, node) }
           if (node?.container) return current
           if (intent === 'switchTask' && node && current.activeSession !== id) {
             current = {

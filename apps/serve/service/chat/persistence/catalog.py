@@ -441,6 +441,8 @@ class SessionCatalogRecord:
     fork_title_number: int | None = None
     next_turn_mode: str | None = None
     pinned: bool = False
+    display_group_pinned: bool = False
+    display_child_count: int = 0
     archived: bool = False
     display_parent_session_id: str | None = None
     detached_parent_session_id: str | None = None
@@ -3486,6 +3488,8 @@ class SessionCatalogStore:
                 int(row["fork_title_number"]) if row["fork_title_number"] is not None else None
             ),
             pinned=bool(row["pinned"]),
+            display_group_pinned="group_pinned" in row.keys() and bool(row["group_pinned"]),
+            display_child_count=int(row["child_count"]) if "child_count" in row.keys() else 0,
             archived=bool(row["archived"]),
             display_parent_session_id=cls._optional(row, "display_parent_session_id"),
             detached_parent_session_id=cls._optional(row, "detached_parent_session_id"),
@@ -4725,9 +4729,9 @@ class SessionCatalogStore:
                 message = self._queued_message(row)
                 if message is not None and message.session_id in queue:
                     queue[message.session_id].append(message)
-            requested = tuple({
-                value for identity in records for value in queued_ids.get(identity, ())
-            })
+            requested = tuple(
+                {value for identity in records for value in queued_ids.get(identity, ())}
+            )
             acknowledged = set()
             if requested:
                 acknowledged = {
@@ -6144,37 +6148,61 @@ class SessionCatalogStore:
             record.session_id,
         )
 
-    @classmethod
-    def _project_records(
-        cls, records: Sequence[SessionCatalogRecord]
+    def _project_page(
+        self,
+        clauses: Sequence[str],
+        params: Sequence[str | int | float],
+        limit: int | None,
+        anchor: str | None,
     ) -> tuple[SessionCatalogRecord, ...]:
-        by_id = {record.session_id: record for record in records}
-        groups: dict[str, list[SessionCatalogRecord]] = {}
-        roots: list[SessionCatalogRecord] = []
-        for record in records:
-            parent = by_id.get(record.display_parent_session_id or "")
-            if (
-                parent is not None
-                and parent.session_id != record.session_id
-                and not parent.display_parent_session_id
-            ):
-                groups.setdefault(parent.session_id, []).append(record)
-            else:
-                roots.append(record)
-        roots.sort(
-            key=lambda record: (
-                not (
-                    record.pinned
-                    or any(child.pinned for child in groups.get(record.session_id, ()))
-                ),
-                *cls._display_key(record),
-            )
+        # Rank narrow keys within the authorized scope. A pinned child moves its
+        # whole family; only a root in the same scope can be a display parent.
+        start = (
+            "WHERE position >= (SELECT position FROM ranked WHERE session_id = ?)" if anchor else ""
         )
-        return tuple(
-            member
-            for root in roots
-            for member in (root, *sorted(groups.get(root.session_id, ()), key=cls._display_key))
-        )
+        page_params = [
+            *params,
+            *([anchor] if anchor else []),
+            -1 if limit is None else limit + int(bool(anchor)),
+        ]
+        with reader(self._database) as connection:
+            rows = connection.execute(
+                f"""
+                WITH scoped AS (
+                    SELECT session_id, NULLIF(TRIM(display_parent_session_id), '') AS parent_id,
+                           display_order, pinned, updated_at
+                    FROM {SESSION_CATALOG_TABLE} WHERE {" AND ".join(clauses)}
+                ), members AS (
+                    SELECT s.*, COALESCE(p.session_id, s.session_id) AS root_id
+                    FROM scoped s LEFT JOIN scoped p
+                      ON p.session_id = s.parent_id AND p.parent_id IS NULL
+                ), families AS (
+                    SELECT root_id, MAX(pinned) AS pinned, COUNT(*) - 1 AS children
+                    FROM members GROUP BY root_id
+                ), ranked AS (
+                    SELECT m.session_id, f.pinned AS group_pinned,
+                        CASE WHEN m.session_id = r.session_id THEN f.children ELSE 0 END AS child_count,
+                        ROW_NUMBER() OVER (ORDER BY
+                        f.pinned DESC, r.display_order IS NULL, r.display_order,
+                        r.updated_at DESC, r.session_id, m.session_id != r.session_id,
+                        m.display_order IS NULL, m.display_order, m.updated_at DESC, m.session_id
+                    ) AS position
+                    FROM members m JOIN scoped r ON r.session_id = m.root_id
+                    JOIN families f ON f.root_id = m.root_id
+                ), page AS (
+                    SELECT session_id, position, group_pinned, child_count
+                    FROM ranked {start} ORDER BY position LIMIT ?
+                )
+                SELECT c.*, page.group_pinned, page.child_count FROM page JOIN {SESSION_CATALOG_TABLE} c USING (session_id)
+                ORDER BY page.position
+                """,
+                page_params,
+            ).fetchall()
+        if anchor:
+            if not rows or rows[0]["session_id"] != anchor:
+                raise SessionListCursorError("session list anchor unavailable")
+            rows = rows[1:]
+        return tuple(record for row in rows if (record := self._record(row)) is not None)
 
     def reorder(
         self,
@@ -6327,14 +6355,15 @@ class SessionCatalogStore:
         if scope is SessionListScope.PROJECT:
             clauses.append("project_path = ?")
             params.append(project_path or "")
-        elif scope is SessionListScope.UNASSIGNED:
+            return self._project_page(clauses, params, limit, after[1] if after else None)
+        if scope is SessionListScope.UNASSIGNED:
             clauses.append("project_path IS NULL")
-        if after is not None and scope is not SessionListScope.PROJECT:
+        if after is not None:
             activity_after = "(updated_at < ? OR (updated_at = ? AND session_id > ?))"
             clauses.append(activity_after)
             params.extend((after[0], after[0], after[1]))
         limit_clause = ""
-        if limit is not None and scope is not SessionListScope.PROJECT:
+        if limit is not None:
             limit_clause = "LIMIT ?"
             params.append(limit)
         order = "updated_at DESC, session_id"
@@ -6348,24 +6377,7 @@ class SessionCatalogStore:
                 """,
                 tuple(params),
             ).fetchall()
-        records = tuple(record for row in rows if (record := self._record(row)) is not None)
-        if scope is SessionListScope.PROJECT:
-            records = self._project_records(records)
-            if after is not None:
-                anchor = next(
-                    (
-                        index
-                        for index, record in enumerate(records)
-                        if record.session_id == after[1]
-                    ),
-                    None,
-                )
-                if anchor is None:
-                    raise SessionListCursorError("session list anchor unavailable")
-                records = records[anchor + 1 :]
-            if limit is not None:
-                records = records[:limit]
-        return records
+        return tuple(record for row in rows if (record := self._record(row)) is not None)
 
     def owned_session_ids(self, principal: SessionPrincipal) -> frozenset[str]:
         return frozenset(self.owned(principal))
