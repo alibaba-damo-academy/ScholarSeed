@@ -72,6 +72,7 @@ from service.platform.bridge import (
     BRIDGE_CALLBACK_REQUEST_CHARS,
     BRIDGE_CALLBACK_REQUEST_PATTERN,
 )
+from service.platform.content import BuiltinProjectRole
 
 SESSION_CATALOG_TABLE = "session_catalog"
 CAPABILITY_SNAPSHOT_ENTRIES = "entries"
@@ -239,6 +240,8 @@ class SessionListScope(str, Enum):
     ALL = "all"
     PROJECT = "project"
     UNASSIGNED = "unassigned"
+    LITERATURE = BuiltinProjectRole.LITERATURE.value
+    DISCOVERY = BuiltinProjectRole.DISCOVERY.value
 
 
 class SessionOrderPlacement(str, Enum):
@@ -6358,6 +6361,14 @@ class SessionCatalogStore:
             return self._project_page(clauses, params, limit, after[1] if after else None)
         if scope is SessionListScope.UNASSIGNED:
             clauses.append("project_path IS NULL")
+        elif scope is SessionListScope.LITERATURE:
+            clauses.append("(project_path = ? OR project_path IS NULL)")
+            params.append(project_path or "")
+        elif scope is SessionListScope.DISCOVERY:
+            if project_path is None:
+                return ()
+            clauses.append("project_path = ?")
+            params.append(project_path)
         if after is not None:
             activity_after = "(updated_at < ? OR (updated_at = ? AND session_id > ?))"
             clauses.append(activity_after)

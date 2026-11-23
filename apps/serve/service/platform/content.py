@@ -21,6 +21,11 @@ IMPORT_CANCELLED_ERROR = "import_cancelled"
 DISK_FULL_ERROR = "disk_full"
 
 
+class BuiltinProjectRole(str, Enum):
+    LITERATURE = "literature-overview"
+    DISCOVERY = "paper-discovery"
+
+
 class ArtifactSnapshotFailure(str, Enum):
     BUSY = "artifact_snapshot_busy"
     ACCESS_DENIED = "artifact_snapshot_access_denied"

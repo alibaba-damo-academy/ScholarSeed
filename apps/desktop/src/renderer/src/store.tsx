@@ -331,7 +331,7 @@ import {
   type DocumentSource,
   type LocatedDocumentSource,
 } from './features/workbench/api'
-import { resolveDocumentWorkspaceProject } from './features/workbench/scope'
+import { pageProjectRole, resolveDocumentWorkspaceProject } from './features/workbench/scope'
 import {
   documentWorkspaces,
   documentNavigationView,
@@ -1035,6 +1035,7 @@ const COMPOSER_RESET: Partial<AppState> = {
 function assistantScopeReset(current: AppState): Partial<AppState> {
   return {
     ...COMPOSER_RESET,
+    draftGeneration: current.draftGeneration + 1,
     activeSession: null,
     turnLaunch: null,
     aiPanel: {
@@ -1045,6 +1046,21 @@ function assistantScopeReset(current: AppState): Partial<AppState> {
       contextSources: current.aiPanel.contextSources,
     },
   }
+}
+
+function switchPageAssistant(
+  current: AppState,
+  targetView: MainView,
+  targetProjectId: string | null,
+  draft: ComposerDraftStore
+): AppState {
+  if (
+    pageProjectRole(current.mainView, current.homeSelectedProjectId) ===
+    pageProjectRole(targetView, targetProjectId)
+  )
+    return current
+  draft.set('')
+  return { ...current, ...assistantScopeReset(current) }
 }
 
 const HOME_RESET: Partial<AppState> = {
@@ -2348,7 +2364,10 @@ export function StoreProvider({
     (current: AppState) =>
       composerDraftKey(
         current.activeSession,
-        assistantProject(current).projectId ?? currentScopeKey(current)
+        assistantProject(current).projectId ??
+          currentScopeKey(current) ??
+          pageProjectRole(current.mainView, current.homeSelectedProjectId) ??
+          null
       ),
     []
   )
@@ -3830,7 +3849,13 @@ export function StoreProvider({
             if (workspace.getSnapshot().tabs[activeTab]) workspace.focusTab(activeTab)
             if (leavesProjectScope) rememberScopeConversation(current)
             const targetProjectId = leavesProjectScope ? null : current.homeSelectedProjectId
-            const changesAssistantScope = assistantProject(current).projectId !== targetProjectId
+            const targetView = fixed?.kind === 'browser' ? (fixed.navigationView ?? view) : view
+            const currentRole = pageProjectRole(current.mainView, current.homeSelectedProjectId)
+            const targetRole = pageProjectRole(targetView, targetProjectId)
+            const changesAssistantScope =
+              currentRole || targetRole
+                ? currentRole !== targetRole
+                : assistantProject(current).projectId !== targetProjectId
             if (changesAssistantScope) {
               composerDraft.current!.set('')
             }
@@ -3839,7 +3864,7 @@ export function StoreProvider({
               ...SURFACE_RESET,
               ...(changesAssistantScope ? assistantScopeReset(current) : {}),
               homeProjectMenuOpen: false,
-              mainView: fixed?.kind === 'browser' ? (fixed.navigationView ?? view) : view,
+              mainView: targetView,
               workbenchReturnProjectId: options?.returnProjectId ?? null,
               ...(view === 'browser' && !options?.preserveLayout
                 ? {
@@ -6387,6 +6412,16 @@ export function StoreProvider({
               current.tabs.find((entry) => entry.id === id) ??
               Object.values(FIXED_TAB_BY_VIEW).find((entry) => entry.id === id)
             const mainView = mainViewForWorkbenchTab(tab, current.mainView)
+            const projectId =
+              mainView === 'discovery' || tab?.kind === 'literature_search'
+                ? (tab?.projectId ?? null)
+                : current.homeSelectedProjectId
+            current = switchPageAssistant(
+              current,
+              mainView ?? current.mainView,
+              projectId,
+              composerDraft.current!
+            )
             // A fullscreen (cover) assistant hides the main column that shows this tab.
             return {
               ...current,
@@ -6395,9 +6430,9 @@ export function StoreProvider({
               workbenchReturnProjectId:
                 id === current.activeTab ? current.workbenchReturnProjectId : null,
               ...(mainView ? { mainView, aiPanel: { ...current.aiPanel, cover: false } } : {}),
-              ...(tab?.kind === 'literature_search'
+              ...(tab?.kind === 'literature_search' || mainView === 'discovery'
                 ? {
-                    homeSelectedProjectId: tab.projectId ?? null,
+                    homeSelectedProjectId: projectId,
                     homeProjectLocked: false,
                   }
                 : mainView === 'literature'
@@ -6452,6 +6487,7 @@ export function StoreProvider({
           (current) => {
             const view = task.origin === 'discovery' ? 'discovery' : 'literature'
             const projectId = view === 'discovery' ? null : current.homeSelectedProjectId
+            current = switchPageAssistant(current, view, projectId, composerDraft.current!)
             const tab = literatureSearchTab(task.id, task.query, projectId, task.origin)
             const tabs = openLiteratureSearchTabs(current.tabs, [{ ...task, projectId }])
             return {

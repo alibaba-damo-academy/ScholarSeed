@@ -70,9 +70,11 @@ At scheduler startup, an overdue deadline less than 300 seconds before the fixed
 Memory uses the existing personalization database. The latest Markdown files live in
 `<ScholarSeed Home>/memory/` for personal background and `<project>/memory/` for the
 other four dimensions, alongside the project's `sessions/` directory. New sessions
-without an explicit project use the registered Literature Overview project; its stable
-role survives display-name changes. Resuming or branching an unassigned historical
-session attaches it to that project while preserving its working and output directories.
+from Paper Discovery use its registered project (论文发现). Other new sessions
+without an explicit project use Literature Overview (文献全览). Both roles survive
+display-name changes. Each page searches its own project's session history. Literature
+Overview also lists unassigned historical sessions. Resuming or branching one attaches
+it to Literature Overview while preserving its working and output directories.
 
 The first question pins one global and one project file index. Resuming a session,
 switching tabs, five-turn synchronization and explicit remember requests keep those
