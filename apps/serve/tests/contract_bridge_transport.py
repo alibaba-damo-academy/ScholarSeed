@@ -207,6 +207,22 @@ class BridgeTransportContract(unittest.TestCase):
                 self.assertTrue(result["ok"], result)
             self.assertEqual(received_requests, [payload, payload])
 
+    def test_cli_search_requires_query_before_dispatch(self):
+        with patch("service.cli.bridge.request", return_value={"ok": True}) as send:
+            for request in ({}, {"purpose": "find evidence"}, {"query": ""}, {"query": []}):
+                with self.subTest(request=request), redirect_stdout(io.StringIO()) as output:
+                    self.assertNotEqual(
+                        cli_main(["search", "run", "--json", json.dumps(request)]), 0
+                    )
+                    result = json.loads(output.getvalue())
+                    self.assertEqual(result["error"], "bridge_invalid_parameters")
+                    self.assertEqual(result["validation_errors"][0]["path"], ["query"])
+            send.assert_not_called()
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(cli_main(["search", "run", "--json", '{"query":"memory"}']), 0)
+            send.assert_called_once()
+            self.assertEqual(send.call_args.args[1]["query"], "memory")
+
     def test_cli_request_file_uses_shell_cwd_without_changing_business_paths(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()

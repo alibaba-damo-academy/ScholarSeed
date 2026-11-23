@@ -18,7 +18,6 @@ import {
   SquareArrowDownRight,
   SquareArrowUpLeft,
   SquarePlus,
-  TextSearch,
 } from 'lucide-react'
 
 import { featureRegistry } from '../app/composition'
@@ -711,7 +710,6 @@ export function Workspace({
   )
   const workspaceControls = (openFind?: () => void) => (
     <span className="contents">
-      {conversationActions}
       {!floating && state.activeSession && (
         <TaskOverview icon={conversationOverviewIcon} openForSessionId={overviewSessionId}>
           {conversationOverview}
@@ -762,7 +760,7 @@ export function Workspace({
                   openFind()
                 }}
               >
-                <TextSearch strokeWidth={1.5} />
+                <IconFont type="line-operation-search" />
                 {t('searchConversation')}
               </DropdownMenuItem>
             )}
@@ -1073,6 +1071,7 @@ export function Workspace({
                             inlineComposer={floating}
                             headerContent={conversationHeader}
                             titlePrefix={conversationTitlePrefix}
+                            titleActions={conversationActions}
                             renderTitle={renderConversationTitle}
                             renderReadonlyNotice={renderReadonlyNotice}
                             externalConfirmation={floatingConfirmation}

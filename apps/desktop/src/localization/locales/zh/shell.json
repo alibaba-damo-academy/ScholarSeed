@@ -1,4 +1,7 @@
 {
+  "accountMenu": {
+    "systemAppearance": "系统（{{appearance}}）"
+  },
   "navigation": {
     "activity": {
       "home": "项目中心",

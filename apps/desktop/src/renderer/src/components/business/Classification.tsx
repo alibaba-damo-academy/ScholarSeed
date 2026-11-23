@@ -5,6 +5,17 @@ import { useTranslation } from 'react-i18next'
 import { Button, ToggleGroup, ToggleGroupItem } from '../ui'
 import { IconFont } from '../primitive/Iconfont'
 
+const CATEGORY_LABEL_KEYS = {
+  'evidence-discovery': 'classification.categories.evidence',
+  'research-design': 'classification.categories.design',
+  'empirical-analysis': 'classification.categories.analysis',
+  'modeling-simulation': 'classification.categories.modeling',
+  'laboratory-execution': 'classification.categories.laboratory',
+  'academic-communication': 'classification.categories.writing',
+  'research-infrastructure': 'classification.categories.infrastructure',
+  'research-orchestration': 'classification.categories.workflows',
+} as const
+
 interface ClassificationProps {
   labels: { slug: string; displayName: string }[]
   value: string
@@ -25,7 +36,15 @@ export function Classification({
   const moreRef = useRef<HTMLButtonElement>(null)
   const [expanded, setExpanded] = useState(false)
   const [limit, setLimit] = useState(labels.length + 1)
-  const items = [{ slug: '', displayName: t('classification.all') }, ...labels]
+  const items = [
+    { slug: '', displayName: t('classification.all') },
+    ...labels.map((label) => {
+      const key = Object.hasOwn(CATEGORY_LABEL_KEYS, label.slug)
+        ? CATEGORY_LABEL_KEYS[label.slug as keyof typeof CATEGORY_LABEL_KEYS]
+        : undefined
+      return { ...label, displayName: key ? t(key) : label.displayName }
+    }),
+  ]
   const overflowing = limit < items.length
 
   useLayoutEffect(() => {

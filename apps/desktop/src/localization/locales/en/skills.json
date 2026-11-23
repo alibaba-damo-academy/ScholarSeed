@@ -313,6 +313,16 @@
     "noDocument": "This version does not provide readable skill documentation."
   },
   "classification": {
+    "categories": {
+      "evidence": "Discovery & Evidence",
+      "design": "Research Design",
+      "analysis": "Data & Analysis",
+      "modeling": "Modeling & Simulation",
+      "laboratory": "Lab & Experiments",
+      "writing": "Writing & Communication",
+      "infrastructure": "Research Infrastructure",
+      "workflows": "Projects & Workflows"
+    },
     "more": "More",
     "collapse": "Collapse",
     "label": "Research categories",
