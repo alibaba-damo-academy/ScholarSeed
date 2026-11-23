@@ -345,7 +345,11 @@ python -m service.cli.plugins describe
 
 ### Build from source
 
-Requires Git, **Node.js 24.16.0**, **pnpm 12.14.0**, **uv ≥ 0.12.11**, and your platform's native build tools. On macOS:
+Requires Git, **Node.js 24.16.0**, **pnpm 12.14.0**, **uv ≥ 0.12.11**, and your platform's native build tools.
+
+Desktop development and packaging automatically provision and verify **Go 1.27.1**. The `scholarseed-cli` module declares **Go 1.22** as its minimum. For a standalone CLI build on macOS or Windows, use the repository's [CLI build command](apps/cli/README.md) to build with the same pinned SDK. See the [SDK manifest](apps/desktop/updater/toolchain.json) and [CLI module](apps/cli/go.mod).
+
+On macOS, install the Xcode Command Line Tools.
 
 ```bash
 xcode-select --install
