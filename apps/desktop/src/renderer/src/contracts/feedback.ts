@@ -124,6 +124,7 @@ const FEEDBACK_KEYS = {
     'composer.withdrawUnavailable': 'none',
     'composer.workspaceFailed': 'none',
     'models.failed': 'none',
+    'models.restoredUnavailable': 'none',
     'models.defaultFailed': 'none',
     'models.retryFailed': 'none',
     'sessionTitle.failed': 'none',
