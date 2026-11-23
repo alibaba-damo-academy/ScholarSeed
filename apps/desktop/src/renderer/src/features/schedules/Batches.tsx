@@ -319,7 +319,7 @@ export function Batches({
             </Tooltip>
             <Tooltip content={t('archiveSelected', { count: chosen.length })}>
               <IconButton
-                icon={<Archive />}
+                icon={<Archive className="text-[var(--vds-error-text-primary)]" />}
                 size="xs"
                 variant="ghostIcon"
                 label={t('archiveSelected', { count: chosen.length })}
@@ -352,17 +352,20 @@ export function Batches({
           if (!busy) setConfirming(open)
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent showCloseButton={!busy}>
           <AlertDialogHeader>
             <AlertDialogTitle>{t('archiveSelected', { count: chosen.length })}</AlertDialogTitle>
             <AlertDialogDescription>{t('archiveBatchesDescription')}</AlertDialogDescription>
           </AlertDialogHeader>
           {failed && <Alert tone="error" description={t('archivePartialFailure')} />}
           <AlertDialogFooter>
-            <AlertDialogCancel variant="ghost" disabled={busy}>
-              {t('cancel')}
-            </AlertDialogCancel>
-            <Button loading={busy} disabled={!chosen.length} onClick={() => void archive()}>
+            <AlertDialogCancel disabled={busy}>{t('cancel')}</AlertDialogCancel>
+            <Button
+              variant="danger"
+              loading={busy}
+              disabled={!chosen.length}
+              onClick={() => void archive()}
+            >
               {t('archiveBatch')}
             </Button>
           </AlertDialogFooter>
