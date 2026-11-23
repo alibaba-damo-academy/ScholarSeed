@@ -195,7 +195,7 @@ export async function inspectSquirrelIdle(
   application: string,
   handoff: SquirrelHandoff | null,
   verifyReplacement?: (application: string) => Promise<void>,
-  cancelledPreparation = false,
+  requiredOutcome?: 'cancelled-preparation' | 'failed-installation',
   orphanedLaunch?: {
     candidate: string
     observedLaunch(source: string, target: string): boolean
@@ -258,7 +258,7 @@ export async function inspectSquirrelIdle(
       native?.source.path
     )
     const before = snapshot()
-    if (cancelledPreparation && !before.bytes) return false
+    if (requiredOutcome && (!before.bytes || !native)) return false
     const options = {
       timeout: PROBE_TIMEOUT_MS,
       maxBuffer: PROBE_MAX_BYTES,
@@ -294,8 +294,10 @@ export async function inspectSquirrelIdle(
         if (
           !sameSquirrelBinding(request.binding, native.binding) ||
           source !== native.source.path ||
-          (cancelledPreparation &&
+          (requiredOutcome === 'cancelled-preparation' &&
             (request.installationAuthorized || request.launchAfterInstallation)) ||
+          (requiredOutcome === 'failed-installation' &&
+            (!request.installationAuthorized || !request.launchAfterInstallation)) ||
           (request.installationAuthorized && !request.launchAfterInstallation)
         )
           return false
@@ -306,7 +308,7 @@ export async function inspectSquirrelIdle(
             target,
             native,
             verifyReplacement ? replacement : undefined,
-            cancelledPreparation ? osConstants.errno.ECANCELED : undefined
+            requiredOutcome === 'cancelled-preparation' ? osConstants.errno.ECANCELED : undefined
           )
       } else {
         if (
@@ -334,22 +336,23 @@ export async function inspectSquirrelIdle(
   }
 }
 
-/** An exited source can be replaced only after its unauthorized request reached native cancellation. */
-export async function inspectCancelledSquirrelPreparation(
+/** Qualify the exact native outcome and return a synchronous recheck for the handoff lock. */
+export async function inspectFinishedSquirrelRequest(
   cache: string,
   bundle: string,
   application: string,
   handoff: SquirrelHandoff
-): Promise<(() => boolean) | null> {
+): Promise<((stateSha256?: string) => boolean) | null> {
   const { sourcePid } = handoff
   const owner = join(cache, `${bundle}.ShipIt`)
+  const installing = handoff.state === 'installing'
+  const abandonedPreparation = () => !!sourcePid && squirrelPublisherExited(sourcePid)
   if (
     process.platform !== 'darwin' ||
     !process.getuid ||
     !/^[A-Za-z0-9.-]+$/.test(bundle) ||
-    !['requested', 'downloaded'].includes(handoff.state) ||
-    !sourcePid ||
-    !squirrelPublisherExited(sourcePid)
+    (!installing &&
+      (!['requested', 'downloaded'].includes(handoff.state) || !abandonedPreparation()))
   )
     return null
   try {
@@ -366,12 +369,14 @@ export async function inspectCancelledSquirrelPreparation(
     const state = captureRecord(statePath, PROBE_MAX_BYTES, owners)
     const ack = captureRecord(ackPath, TERMINAL_ACK_LIMIT, owners)
     const bound = { ...handoff, nativeRequest }
-    if (!(await inspectSquirrelIdle(cache, bundle, application, bound, undefined, true)))
+    const outcome = installing ? 'failed-installation' : 'cancelled-preparation'
+    if (!(await inspectSquirrelIdle(cache, bundle, application, bound, undefined, outcome)))
       return null
-    const current = (): boolean => {
+    const current = (stateSha256?: string): boolean => {
       try {
         return (
-          squirrelPublisherExited(sourcePid) &&
+          (installing || abandonedPreparation()) &&
+          (stateSha256 === undefined || stateSha256 === state.snapshot.sha256) &&
           sameRecord(statePath, state, PROBE_MAX_BYTES, owners) &&
           sameRecord(ackPath, ack, TERMINAL_ACK_LIMIT, owners) &&
           squirrelCaptureMatches(

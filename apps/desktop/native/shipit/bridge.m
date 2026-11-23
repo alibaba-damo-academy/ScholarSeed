@@ -88,14 +88,17 @@ static NSDictionary *BridgeArguments(napi_env environment, napi_value argument) 
 static NSDictionary *BridgeConfig(napi_env environment, napi_value argument) {
     NSDictionary *config = BridgeArguments(environment, argument);
     if (!config) return nil;
+    BOOL retry = [config[@"mode"] isEqual:@"retry"];
     BOOL planning = [config[@"mode"] isEqual:@"orphan-plan"];
     BOOL orphan = [config[@"mode"] isEqual:@"orphan"] || [config[@"mode"] isEqual:@"retire"] || planning;
     BOOL parking = [config[@"park"] isEqual:@YES] && SSObservationBoolean(config[@"park"]);
     if ((orphan ? config.count != 9 + (config[@"expected"] ? 1u : 0u) + (parking ? 1u : 0u) : config.count != 8) ||
         (planning && (parking || config[@"expected"])) || (config[@"park"] && (!parking || !orphan)) ||
-        (config[@"mode"] && !orphan) || (config[@"expected"] && (![config[@"expected"] isKindOfClass:NSDictionary.class] || !orphan)) || !SSObservationInteger(config[@"schema"]) || ![config[@"schema"] isEqual:@1] ||
-        !SSBindingValid(config[@"binding"]) || ![config[@"selection"] isKindOfClass:NSDictionary.class]) return nil;
+        (config[@"mode"] && !orphan && !retry) || (config[@"expected"] && (![config[@"expected"] isKindOfClass:NSDictionary.class] || !orphan)) || !SSObservationInteger(config[@"schema"]) || ![config[@"schema"] isEqual:@1] ||
+        !SSBindingValid(config[@"binding"])) return nil;
     for (NSString *key in @[@"cleanup", @"preparation", @"source", @"target", @"state"]) if (!BridgePath(config[key])) return nil;
+    if (retry) return config[@"selection"] ? nil : config;
+    if (![config[@"selection"] isKindOfClass:NSDictionary.class]) return nil;
     id roots = config[@"selection"][@"paths"];
     if (![roots isKindOfClass:NSArray.class] || [roots count] != 3) return nil;
     for (id root in roots) if (!BridgePath(root)) return nil;
@@ -133,7 +136,8 @@ static BOOL BridgeClose(SSBridgeHolder *holder, NSError **error) {
 
 static NSDictionary *BridgeObserve(SSBridgeHolder *holder, NSError **error) {
     NSMutableArray *pins = [NSMutableArray array];
-    NSDictionary *before = InspectSelection(holder.config[@"selection"], pins, error);
+    BOOL retry = [holder.config[@"mode"] isEqual:@"retry"];
+    NSDictionary *before = retry ? @{} : InspectSelection(holder.config[@"selection"], pins, error);
     NSDictionary *proof = nil;
     if ([before isEqual:holder.selection]) {
         NSURL *source = [NSURL fileURLWithPath:holder.config[@"source"]], *target = [NSURL fileURLWithPath:holder.config[@"target"]];
@@ -147,7 +151,18 @@ static NSDictionary *BridgeObserve(SSBridgeHolder *holder, NSError **error) {
             ? SSPreparationOrphanSnapshot(source, target, holder.config[@"binding"], [NSURL fileURLWithPath:holder.config[@"state"]], holder.baseline ?: holder.config[@"expected"],
                 ^SSPreparationActivity { return SSParkingActivity(holder.config, holder.baseline ?: holder.config[@"expected"], nil); }, error)
             : SSPreparationFailureSnapshot(source, target, holder.config[@"binding"], [NSURL fileURLWithPath:holder.config[@"state"]],
-                ^SSPreparationActivity { return InspectActivity(source, target); }, error);
+                ^SSPreparationActivity {
+                    if (!retry) return InspectActivity(source, target);
+                    return SSParkingActivity(holder.config, nil, ^BOOL(__unused SSProcessIdentity identity, NSString *image) {
+                        // The restored Desktop can be running during retry. A
+                        // ShipIt image (including aliases) is never exempted.
+                        NSString *helper = SSParkingHelperPath.lastPathComponent;
+                        if ([image.lastPathComponent caseInsensitiveCompare:helper] == NSOrderedSame) return NO;
+                        char canonical[PATH_MAX];
+                        return realpath(image.fileSystemRepresentation, canonical) &&
+                            [@(canonical).lastPathComponent caseInsensitiveCompare:helper] != NSOrderedSame;
+                    });
+                }, error);
         int uncertainty = SSPreparationUncertaintyCode();
         if (uncertainty) {
             [holder.pins addObjectsFromArray:pins];
@@ -156,7 +171,7 @@ static NSDictionary *BridgeObserve(SSBridgeHolder *holder, NSError **error) {
             SSObservationFail(error, uncertainty);
             return nil;
         }
-        NSDictionary *after = observed ? InspectSelection(holder.config[@"selection"], pins, error) : nil;
+        NSDictionary *after = !observed ? nil : retry ? before : InspectSelection(holder.config[@"selection"], pins, error);
         if (observed && [after isEqual:holder.selection]) {
             if (holder.orphan && [holder.config[@"park"] isEqual:@YES]) {
                 NSString *label = SSParkingLabel(observed[@"bundleIdentifier"]);
@@ -302,7 +317,7 @@ static napi_value BridgeOpen(napi_env environment, napi_callback_info info) {
             SSBridgeActive = holder;
             NSError *failure = nil;
             const char *code = "ERR_TERMINAL_ARGUMENT";
-            holder.selection = InspectSelection(config[@"selection"], holder.pins, &failure);
+            holder.selection = [config[@"mode"] isEqual:@"retry"] ? @{} : InspectSelection(config[@"selection"], holder.pins, &failure);
             BOOL ready = holder.selection != nil;
             if (ready) {
                 code = "ERR_TERMINAL_OPEN";

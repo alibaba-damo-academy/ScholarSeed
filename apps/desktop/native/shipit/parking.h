@@ -18,6 +18,13 @@ static inline SSPreparationActivity SSParkingActivity(NSDictionary *config, NSDi
   }
   NSDictionary *journal = bytes ? [NSPropertyListSerialization propertyListWithData:bytes options:0 format:NULL error:NULL] : nil;
   if (![journal isKindOfClass:NSDictionary.class] || ![journal[@"record"] isKindOfClass:NSDictionary.class]) return SSPreparationActivityUnknown;
+  NSString *historicalSource = journal[@"record"][@"source"][@"path"];
+  if (historicalSource && ![historicalSource isEqual:source.path]) {
+    if (![historicalSource isKindOfClass:NSString.class] || ![historicalSource hasPrefix:@"/"])
+      return SSPreparationActivityUnknown;
+    current = InspectActivityPolicy([NSURL fileURLWithPath:historicalSource], target, exemption);
+    if (current != SSPreparationActivityAbsent) return current;
+  }
   NSString *candidate = journal[@"record"][@"candidate"][@"path"];
   if (!candidate) return SSPreparationActivityAbsent;
   if (![candidate isKindOfClass:NSString.class] || ![candidate hasPrefix:@"/"]) return SSPreparationActivityUnknown;
