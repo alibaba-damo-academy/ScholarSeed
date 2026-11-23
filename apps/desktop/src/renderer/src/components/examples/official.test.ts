@@ -93,24 +93,21 @@ test(
       await expect(page.locator('#conversation-messages').getByRole('tab')).toHaveCount(0)
       await page
         .getByRole('group', { name: '对话组件', exact: true })
-        .getByRole('button', { name: '产物', exact: true })
+        .getByRole('button', { name: '文件产物', exact: true })
         .click()
-      const artifacts = page.locator('#conversation-artifacts')
-      const artifactPanel = artifacts.getByRole('tabpanel')
-      await expect(artifacts.getByRole('tab')).toHaveCount(3)
-      await expect(artifactPanel.locator('[data-artifact-card]')).toHaveCount(1)
-      await expect(artifacts).toContainText('一页简报.md')
-      await expect(
-        artifactPanel.getByRole('group', { name: '预置示例', exact: true }).getByRole('button')
-      ).toHaveCount(1)
-      await artifacts.getByRole('tab', { name: '图片产物', exact: true }).click()
-      await expect(artifactPanel.getByTestId('artifact-image-group').locator('img')).toHaveCount(4)
-      await artifacts.getByRole('button', { name: '恢复默认数据', exact: true }).click()
-      await expect(artifactPanel.getByTestId('artifact-image-group').locator('img')).toHaveCount(4)
-      await artifacts.getByRole('tab', { name: '组合示例', exact: true }).click()
-      await expect(artifactPanel.locator('[data-sample="ArtifactGroup"]')).toBeVisible()
-      await artifacts.getByRole('tab', { name: '图片产物', exact: true }).click()
-      await expect(artifactPanel.getByTestId('artifact-image-group').locator('img')).toHaveCount(4)
+      const files = page.locator('#conversation-artifact-files')
+      await expect(files.locator('[data-artifact-card]')).toHaveCount(1)
+      await files.getByRole('button', { name: '文件分组', exact: true }).click()
+      await expect(files.locator('[data-artifact-card]')).toHaveCount(3)
+      await page
+        .getByRole('group', { name: '对话组件', exact: true })
+        .getByRole('button', { name: '图片产物', exact: true })
+        .click()
+      const images = page.locator('#conversation-artifact-images')
+      await expect(images.getByTestId('artifact-image-group')).toBeVisible()
+      await expect(images.getByRole('button', { name: '组合示例', exact: true })).toHaveCount(0)
+      await images.getByRole('button', { name: '多张图片', exact: true }).click()
+      await expect(images.getByTestId('artifact-image-group').locator('img')).toHaveCount(3)
       const dialogue = page.getByRole('group', { name: '对话组件', exact: true })
       await dialogue.getByRole('button', { name: '引用', exact: true }).click()
       const citations = page.locator('#conversation-citations')
@@ -163,9 +160,9 @@ test(
       await expect(
         citations.getByRole('tabpanel').locator('[data-sample="CitationLink"]')
       ).toBeVisible()
-      await dialogue.getByRole('button', { name: '产物', exact: true }).click()
-      await expect(artifacts.getByRole('tab', { name: '文件产物', exact: true })).toHaveAttribute(
-        'aria-selected',
+      await dialogue.getByRole('button', { name: '文件产物', exact: true }).click()
+      await expect(files.getByRole('button', { name: '单个文件', exact: true })).toHaveAttribute(
+        'aria-pressed',
         'true'
       )
       await dialogue.getByRole('button', { name: '正文', exact: true }).click()

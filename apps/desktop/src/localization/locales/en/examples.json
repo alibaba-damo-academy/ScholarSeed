@@ -88,7 +88,9 @@
     "todo-panel": "Inspect a task plan and the status of each step.",
     "workspace-files": "Browse files in the workspace.",
     "conversation-images": "Manage image attachments before sending and view images with their sources after sending.",
-    "conversation-files": "Manage file attachments before sending and view files and folders after sending."
+    "conversation-files": "Manage file attachments before sending and view files and folders after sending.",
+    "conversation-artifact-files": "Display generated files and folders with open and import actions.",
+    "conversation-artifact-images": "Display generated images with grouped browsing and image previews."
   },
   "confirmation": {
     "details": "Permission details",
@@ -129,7 +131,28 @@
     "title": "Artifacts",
     "file": "File artifacts",
     "images": "Image artifacts",
-    "combined": "Combined example"
+    "combined": "Combined example",
+    "singleFile": "Single file",
+    "fileGroup": "File group",
+    "singleImage": "Single image",
+    "imageGroup": "Multiple images",
+    "scrolling": "Horizontal scrolling",
+    "scenes": "Artifact scenarios",
+    "imageName": "Image artifact {{index}}",
+    "report": "Research brief.md",
+    "data": "Experiment data.csv",
+    "folder": "Research materials",
+    "reportMeta": "1.2 KB · Markdown",
+    "dataMeta": "4 rows · CSV",
+    "folderMeta": "Folder",
+    "reveal": "Show file location",
+    "usage": {
+      "file": "Show one file with its name, format, open and import actions. This example does not access real files.",
+      "files": "Group files and folders with open and file import actions. This example does not access real files.",
+      "image": "Display one image. Click to preview, zoom and pan.",
+      "images": "Display a group of images. Click to preview and switch between them.",
+      "scroll": "Scroll horizontally through larger image groups. Click to open the group preview."
+    }
   },
   "a2uiPreview": {
     "title": "A2UI",
