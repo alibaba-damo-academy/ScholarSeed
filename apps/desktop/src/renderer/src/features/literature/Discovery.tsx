@@ -530,7 +530,7 @@ export function Discovery(): React.JSX.Element {
           viewportClassName="min-h-0 flex-1"
           viewportRef={attachListViewport}
         >
-          <div className="catalog-content flex min-h-full min-w-0 flex-col gap-[var(--vds-space-8)] pt-[var(--vds-space-5)] pb-[var(--vds-space-8)] [--vds-catalog-inset:var(--vds-space-6)]">
+          <div className="catalog-content flex min-h-full min-w-0 flex-col gap-[var(--vds-space-8)] pt-[var(--vds-space-6)] pb-[var(--vds-space-8)] [--vds-catalog-inset:var(--vds-space-6)]">
             <header className="flex flex-wrap items-start gap-[var(--vds-space-3)]">
               <div className="grid min-w-0 grow gap-[var(--vds-space-2)]">
                 <h1 className="m-0 [font-family:var(--vds-font-serif)] text-[length:var(--vds-font-display-lv1)] leading-[var(--vds-control-height-md)] font-[var(--vds-fw-medium)]">
