@@ -1630,6 +1630,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-tabs-list-padding` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-task-overview-directory-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-task-overview-dock-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-task-overview-icon-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-task-overview-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-task-overview-row-height` | `src/renderer/src/design/layout.css` · `:root` | single |

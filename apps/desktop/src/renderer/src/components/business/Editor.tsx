@@ -126,8 +126,40 @@ export const ComposerEditor = React.memo(function ComposerEditor({
   const text = React.useSyncExternalStore(draft.subscribe, draft.getSnapshot, draft.getSnapshot)
   const template = React.useSyncExternalStore(draft.subscribe, draft.getTemplate, draft.getTemplate)
   const templateInput = React.useRef<HTMLSpanElement>(null)
+  const fieldEdit = React.useRef<{
+    prefix: HTMLElement
+    field: HTMLSpanElement
+    suffix: HTMLElement
+  } | null>(null)
   const plainCaret = React.useRef<number | null>(null)
   const templateActive = template !== null
+  React.useLayoutEffect(() => {
+    if (!templateActive) return
+    const field = templateInput.current
+    const host = field?.parentElement
+    if (!field || !host) return
+    const capture = (): void => {
+      fieldEdit.current = null
+      const selection = host.ownerDocument.getSelection()
+      const range = selection?.rangeCount ? selection.getRangeAt(0) : null
+      const prefix = field.previousElementSibling
+      const suffix = field.nextElementSibling
+      if (
+        range &&
+        field.contains(range.startContainer) &&
+        field.contains(range.endContainer) &&
+        prefix instanceof HTMLElement &&
+        suffix instanceof HTMLElement
+      ) {
+        fieldEdit.current = { prefix, field, suffix }
+      }
+    }
+    host.addEventListener('beforeinput', capture)
+    return () => {
+      host.removeEventListener('beforeinput', capture)
+      fieldEdit.current = null
+    }
+  }, [templateActive, template?.generation])
   React.useLayoutEffect(() => {
     const input = inputRef.current
     if (templateActive || !input || plainCaret.current === null) return
@@ -454,6 +486,8 @@ export const ComposerEditor = React.memo(function ComposerEditor({
             onInput={(event) => {
               const host = event.currentTarget
               const field = templateInput.current
+              const edit = fieldEdit.current
+              fieldEdit.current = null
               const prefix = field?.previousElementSibling
               const suffix = field?.nextElementSibling
               if (
@@ -463,8 +497,44 @@ export const ComposerEditor = React.memo(function ComposerEditor({
                 !host.contains(field)
               ) {
                 const next = templateText(host)
-                plainCaret.current = next.length
-                draft.set(next)
+                const selection = host.ownerDocument.getSelection()
+                let caret: number | null = null
+                if (selection?.focusNode && host.contains(selection.focusNode)) {
+                  const before = host.ownerDocument.createRange()
+                  before.selectNodeContents(host)
+                  before.setEnd(selection.focusNode, selection.focusOffset)
+                  caret = before.toString().replace(TEMPLATE_FIELD_CARET, '').length
+                }
+                if (
+                  edit &&
+                  edit.field === field &&
+                  next.length >= template.prefix.length + template.suffix.length &&
+                  next.startsWith(template.prefix) &&
+                  next.endsWith(template.suffix)
+                ) {
+                  // Chromium can remove an emptied inline field during a field-only edit.
+                  const value = next.slice(
+                    template.prefix.length,
+                    next.length - template.suffix.length
+                  )
+                  edit.prefix.textContent = template.prefix
+                  edit.field.textContent = value || TEMPLATE_FIELD_CARET
+                  edit.suffix.textContent = template.suffix
+                  host.replaceChildren(edit.prefix, edit.field, edit.suffix)
+                  if (caret !== null) {
+                    selection?.collapse(
+                      edit.field.firstChild,
+                      value
+                        ? Math.max(0, Math.min(value.length, caret - template.prefix.length))
+                        : 1
+                    )
+                  }
+                  draft.fillTemplate(value)
+                } else {
+                  plainCaret.current = caret
+                  if (next === text) draft.reset(next)
+                  else draft.set(next)
+                }
               } else {
                 const value = templateText(field)
                 const first = field.firstChild

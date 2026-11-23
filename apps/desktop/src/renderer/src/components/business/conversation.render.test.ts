@@ -791,7 +791,7 @@ test('tool details hide previews, retain batch timing, reveal the caret on hover
 })
 
 test(
-  'web retrieval matches keyword and result title colors',
+  'web retrieval uses shared execution insets and matches keyword and result title colors',
   { timeout: 120_000 },
   async (context) => {
     const fixture = await renderFixture(ROOT, {
@@ -802,6 +802,9 @@ test(
     for (const theme of ['', '&dark']) {
       await page.goto(new URL(`${FIXTURE}?retrieval${theme}`, fixture.url).href)
       const record = page.getByTestId('web-search-step')
+      const trigger = page.getByTestId('web-search-node')
+      await expect(trigger).toHaveCSS('padding-left', '8px')
+      await expect(trigger).toHaveCSS('padding-right', '8px')
       const resultTitle = record.getByTestId('web-search-results').getByRole('button').first()
       await expect(record.locator('li span').first()).toHaveCSS(
         'color',
