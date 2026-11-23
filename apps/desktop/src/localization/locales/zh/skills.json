@@ -313,6 +313,16 @@
     "noDocument": "该版本未提供可读的技能说明。"
   },
   "classification": {
+    "categories": {
+      "evidence": "信息发现与证据综合",
+      "design": "研究设计与方法审查",
+      "analysis": "数据处理与实证分析",
+      "modeling": "建模、仿真与计算发现",
+      "laboratory": "实验执行与实验室",
+      "writing": "学术写作与研究传播",
+      "infrastructure": "研究工程与计算基础设施",
+      "workflows": "研究项目与工作流编排"
+    },
     "more": "更多",
     "collapse": "收起",
     "label": "科研分类",

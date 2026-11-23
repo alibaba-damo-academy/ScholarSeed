@@ -48,9 +48,13 @@ When an embedded webpage is present, select a verified rendering mechanism accor
 [browser host constraints](../../../../../docs/browser.md); renderer-only overlay tests cannot prove
 native webpage occlusion or correct input ownership.
 
-`Calendar`, `Carousel`, and `Chart` are likewise basic implementations without external dependencies
-and are suitable for low-risk previews. Complex date ranges, physical scrolling, or chart interactions
-first require the design-system owner to extend the capability.
+`Calendar` supports local single-date selection through `value/onChange` (controlled) or
+`defaultValue` (uncontrolled), with `defaultMonth` for the initial view. It includes month
+navigation, in-panel month/year grids (12 years per page), a Sunday-first six-week grid, adjacent-month dates,
+Clear/Today actions, localized labels, and arrow/Home/End/PageUp/PageDown navigation.
+The legacy `selectedDay/onSelectDay` API remains available; clearing emits day zero.
+Date ranges and time selection are not supported. `Carousel` and `Chart` remain basic
+implementations; complex scrolling or chart interactions require owner extensions.
 
 `Select` retains both the native option-child path and the compound API. In the compound path,
 `SelectContent` uses a portal, focuses the selected item on open, chooses above or below based on

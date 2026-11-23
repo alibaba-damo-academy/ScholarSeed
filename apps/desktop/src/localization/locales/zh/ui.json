@@ -32,7 +32,17 @@
     "close": "关闭标签"
   },
   "calendar": {
-    "caption": "2026 年 9 月"
+    "caption": "2026 年 9 月",
+    "previousMonth": "上个月",
+    "nextMonth": "下个月",
+    "year": "年份",
+    "month": "月份",
+    "clear": "清除",
+    "today": "今天",
+    "previousYear": "上一年",
+    "nextYear": "下一年",
+    "previousYears": "上一组年份",
+    "nextYears": "下一组年份"
   },
   "otp": {
     "slot": "验证码第 {{position}} 位"

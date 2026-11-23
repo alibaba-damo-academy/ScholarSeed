@@ -10,7 +10,7 @@ export interface PageTool {
 }
 
 interface ModelContext {
-  registerTool(tool: PageTool, options: { signal: AbortSignal }): void
+  registerTool(tool: PageTool, options: { signal: AbortSignal }): Promise<void>
 }
 
 export function pageToolRegistry(page: Document) {
@@ -29,10 +29,15 @@ export function pageToolRegistry(page: Document) {
             continue
           }
           const entry = { tool, registration: new AbortController() }
-          context.registerTool(
-            { ...tool, execute: (input) => entry.tool.execute(input) },
-            { signal: entry.registration.signal }
-          )
+          const { signal } = entry.registration
+          context
+            .registerTool({ ...tool, execute: (input) => entry.tool.execute(input) }, { signal })
+            .catch((error: unknown) => {
+              // Electron rejects the registration lifetime promise when its owner unregisters it.
+              if (signal.aborted && error === signal.reason) return
+              if (registered.get(tool.name) === entry) registered.delete(tool.name)
+              reportError(error)
+            })
           registered.set(tool.name, entry)
           additions.push(tool.name)
         }
