@@ -1,4 +1,5 @@
 import { PROJECT_GUIDE_ANCHORS } from '../../contracts/onboarding'
+import { pageProjectRole } from '../workbench/scope'
 import { sessionDisplayTitle } from '../../session'
 import { useTranslation } from 'react-i18next'
 import { referenceBaseLabel, referenceLabel, sessionTimeLabel } from './text'
@@ -326,15 +327,14 @@ export function AiPanel({
   } | null>(null)
   const sessionListRequest = useRef(0)
   const sessionSearchRef = useRef<HTMLInputElement | null>(null)
-  const sessionListScope = useRef<{ projectPath: string | null; query: string }>({
-    projectPath: null,
-    query: '',
-  })
+  const sessionListScope = useRef<{ scope: string; query: string } | null>(null)
   const taskStarterRequest = useRef(0)
   const [taskStarterPending, setTaskStarterPending] = useState<string | null>(null)
   const [loginSkill, setLoginSkill] = useState<string | null>(null)
   const renameCancelled = useRef(false)
   const projectPath = assistantProject(state).projectPath
+  const pageRole = pageProjectRole(state.mainView, state.homeSelectedProjectId)
+  const historyScope = pageRole ?? projectPath ?? 'unassigned'
   const projectName = state.projects.find((project) => project.path === projectPath)?.name ?? null
   const headingScope = assistantHeadingScope(
     ai.cover || embedded,
@@ -427,16 +427,16 @@ export function AiPanel({
   useLayoutEffect(() => {
     sessionListRequest.current += 1
     if (
-      sessionListScope.current.projectPath !== projectPath ||
+      sessionListScope.current?.scope !== historyScope ||
       sessionListScope.current.query !== sessionQuery
     ) {
-      sessionListScope.current = { projectPath, query: sessionQuery }
+      sessionListScope.current = { scope: historyScope, query: sessionQuery }
       setSessionRows([])
     }
     return () => {
       sessionListRequest.current += 1
     }
-  }, [projectPath, sessionQuery, ai.open, ai.sessionMenuOpen])
+  }, [historyScope, sessionQuery, ai.open, ai.sessionMenuOpen])
 
   const fetchSessions = useCallback(
     async (query: string): Promise<void> => {
@@ -444,7 +444,7 @@ export function AiPanel({
       sessionListRequest.current = requestId
       setSessionListState('loading')
       const sessions = await listTaskHistory(
-        projectPath
+        !pageRole && projectPath
           ? {
               limit: PROJECT_SESSION_LIMIT,
               scope: 'project',
@@ -453,7 +453,7 @@ export function AiPanel({
             }
           : {
               limit: PROJECT_SESSION_LIMIT,
-              scope: 'unassigned',
+              scope: pageRole ?? 'unassigned',
               query,
             },
         () => requestId === sessionListRequest.current
@@ -466,7 +466,7 @@ export function AiPanel({
       setSessionRows(sessions)
       setSessionListState('ready')
     },
-    [projectPath]
+    [pageRole, projectPath]
   )
 
   const loadProjectSessions = useCallback(
