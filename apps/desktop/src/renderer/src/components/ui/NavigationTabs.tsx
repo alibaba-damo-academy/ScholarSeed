@@ -687,7 +687,6 @@ function NavigationTabButton({
           )}
           data-slot="navigation-tab-dirty"
           role="img"
-          title={t('navigationTabs.unsaved')}
         />
       ) : null}
       {showClose && (

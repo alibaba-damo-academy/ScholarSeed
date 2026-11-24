@@ -29,7 +29,6 @@ export const NavigationButton = forwardRef<HTMLButtonElement, NavigationButtonPr
       onBack,
       backLabel,
       className,
-      title = label,
       ...props
     },
     ref
@@ -43,7 +42,6 @@ export const NavigationButton = forwardRef<HTMLButtonElement, NavigationButtonPr
       <Button
         unstyled
         ref={ref}
-        title={title}
         className={cx(
           onBack
             ? 'flex h-full min-w-0 flex-1 items-center gap-[var(--vds-navigation-button-gap)] [padding:var(--vds-navigation-button-gap)_var(--vds-navigation-button-gap)_var(--vds-navigation-button-gap)_0] [font:inherit] text-inherit'

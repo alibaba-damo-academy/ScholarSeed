@@ -123,7 +123,6 @@ export function ProjectMenu({
                     PROJECT_MENU_LABEL_CLASS_NAME,
                     active && PROJECT_MENU_LABEL_ACTIVE_CLASS_NAME
                   )}
-                  title={project.path}
                 >
                   {project.name}
                 </span>

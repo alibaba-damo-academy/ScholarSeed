@@ -1169,7 +1169,6 @@ export function usePdfAnalysis({
             key={anchor.page}
             variant="ghost"
             size="sm"
-            title={anchor.quote}
             onClick={() => onNavigate(anchor.page)}
           >
             {t('reading.evidencePage', { page: anchor.page })}

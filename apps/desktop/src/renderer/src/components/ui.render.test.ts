@@ -549,7 +549,7 @@ test('navigation button preserves its label, keyboard activation and disabled se
     })
     assert.deepEqual(typography, { weight: '600', size: '14px', line: '20px' })
     await expect(trigger).toHaveAccessibleName('一个很长的项目名称用于验证省略与完整名称')
-    await expect(trigger).toHaveAttribute('title', '一个很长的项目名称用于验证省略与完整名称')
+    await expect(trigger).not.toHaveAttribute('title')
     await expect(trigger.locator('.icon-a-line-switch-arrow-left-s')).toBeVisible()
     await expect(trigger.locator('.lucide-chevron-down')).toHaveCSS('stroke-width', '1.1px')
     const geometry = await trigger.evaluate((element) => {
@@ -2723,10 +2723,15 @@ test('NavigationTabs can represent a split pane without duplicating the overview
 test('EllipsisText shows tooltip only when the text is truncated', async () => {
   await withFixture(async (page) => {
     const shortText = page.getByTestId('render-ellipsis-short')
+    await expect(shortText.locator('..')).toHaveCSS('width', '120px')
+    await expect(shortText.locator('..')).toHaveClass(/vds-tooltip--disabled/)
     await shortText.hover()
     await assert.equal(await page.getByRole('tooltip', { name: '短标题' }).count(), 0)
 
     const longText = page.getByTestId('render-ellipsis-long')
+    await expect(longText.locator('..')).toHaveCSS('width', '120px')
+    await expect(longText).toHaveAttribute('data-overflowing', 'true')
+    await expect(longText).toHaveCSS('text-overflow', 'ellipsis')
     await longText.hover()
     await page
       .getByRole('tooltip', { name: '这是一段一定会超过容器宽度并被省略的长标题' })
@@ -2737,6 +2742,23 @@ test('EllipsisText shows tooltip only when the text is truncated', async () => {
         .isVisible(),
       true
     )
+    await longText.locator('..').evaluate((element: HTMLElement) => {
+      element.style.width = '800px'
+    })
+    await expect(longText).not.toHaveAttribute('data-overflowing', 'true')
+    await expect(longText.locator('..')).toHaveClass(/vds-tooltip--disabled/)
+    await expect(
+      page.getByRole('tooltip', { name: '这是一段一定会超过容器宽度并被省略的长标题' })
+    ).toHaveCount(0)
+    await longText.locator('..').evaluate((element: HTMLElement) => {
+      element.style.width = '120px'
+    })
+    await expect(longText).toHaveAttribute('data-overflowing', 'true')
+    await page.mouse.move(0, 0)
+    await longText.hover()
+    await expect(
+      page.getByRole('tooltip', { name: '这是一段一定会超过容器宽度并被省略的长标题' })
+    ).toBeVisible()
   })
 })
 

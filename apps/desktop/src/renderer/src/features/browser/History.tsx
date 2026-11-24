@@ -217,7 +217,6 @@ export function History({
               <Button
                 variant="primary"
                 disabled={disabled || !history?.items.length}
-                title={selected.length === 0 ? t('settings.selectAllHistoryOnPage') : undefined}
                 onClick={() => {
                   if (selected.length > 0) void action('delete', selected)
                   else setSelected(history?.items.map((visit) => visit.id) ?? [])

@@ -161,7 +161,6 @@ export function Chrome(): React.JSX.Element {
             }}
             className={CHROME_UPDATE_ENTRY_CLASS_NAME}
             size="content"
-            title={t('update.cardTitle')}
             variant="ghost"
           >
             <span
@@ -253,7 +252,6 @@ export function Chrome(): React.JSX.Element {
         aria-controls="account-menu"
         onClick={toggleAccountMenu}
         size="content"
-        title={user ? displayName : t('chrome.brand')}
         variant="ghost"
       >
         {user ? (
@@ -279,7 +277,6 @@ export function Chrome(): React.JSX.Element {
           closeMenus()
           act.openSettings('account')
         }}
-        title={t('chrome.settings')}
         aria-label={t('chrome.openSettings')}
         size="icon"
         variant="ghostIcon"

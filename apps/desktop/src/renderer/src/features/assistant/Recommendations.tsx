@@ -65,7 +65,6 @@ export function Suggestions({
               variant="secondary"
               size="sm"
               className="!h-auto min-h-[var(--vds-control-height-sm)] max-w-full !whitespace-normal rounded-full text-left [overflow-wrap:anywhere]"
-              title={option.description}
               disabled={!available || busy}
               onClick={() => void onSend(nextStepMessage(option))}
             >
