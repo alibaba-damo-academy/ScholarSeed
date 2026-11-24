@@ -624,16 +624,25 @@ export function Skills({
     }
     if (compact) {
       return (
-        <IconButton
-          variant="tertiary"
-          size="mini"
-          icon={<IconFont type="line-operation-add" />}
-          label={t(market.installing === skill.slug ? 'upload.installing' : 'upload.install')}
-          loading={market.installing === skill.slug}
-          disabled={Boolean(market.installing || !skill.version || skill.moderation === 'blocked')}
-          onClick={() => void market.install(skill)}
-          data-testid={`marketplace-install-${skill.slug}`}
-        />
+        <Tooltip
+          portalled
+          content={t(
+            market.installing === skill.slug ? 'upload.installing' : 'installation.install'
+          )}
+        >
+          <IconButton
+            variant="tertiary"
+            size="mini"
+            icon={<IconFont type="line-operation-add" />}
+            label={t(market.installing === skill.slug ? 'upload.installing' : 'upload.install')}
+            loading={market.installing === skill.slug}
+            disabled={Boolean(
+              market.installing || !skill.version || skill.moderation === 'blocked'
+            )}
+            onClick={() => void market.install(skill)}
+            data-testid={`marketplace-install-${skill.slug}`}
+          />
+        </Tooltip>
       )
     }
     return (

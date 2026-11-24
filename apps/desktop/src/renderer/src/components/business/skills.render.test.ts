@@ -143,6 +143,32 @@ test('connector card text shows tooltips only on overflow', async () => {
   }
 })
 
+test('skill and connector add buttons explain their installation actions', async () => {
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+  try {
+    const page = await browser.newPage({ viewport: VIEWPORT })
+    await page.goto(new URL('/__skills?center=1&marketData=1', await fixtureUrl()).href)
+    const skillInstall = page.getByTestId('marketplace-install-market-paper')
+    await skillInstall.hover()
+    await expect(page.getByRole('tooltip')).toHaveText('安装到书深')
+    await skillInstall.focus()
+    await expect(page.getByRole('tooltip')).toHaveText('安装到书深')
+    await openCenterSection(page, '连接器')
+    const connectorInstall = page.getByTestId('connector-install-zotero')
+    await connectorInstall.hover()
+    await expect(page.getByRole('tooltip')).toHaveText('安装')
+    await connectorInstall.click()
+    await expect(connectorInstall).toBeDisabled()
+    await expect(connectorInstall).toHaveAttribute('data-loading', 'true')
+    await page.evaluate(() => (window as unknown as SkillTestWindow).releaseConnectorInstall())
+    await expect(
+      page.getByTestId('connector-zotero').getByRole('img', { name: '已安装' })
+    ).toBeVisible()
+  } finally {
+    await browser.close()
+  }
+})
+
 function fixtureUrl(kind: FixtureKind = 'skills'): Promise<string> {
   return (fixtureUrls[kind] ??= (async () => {
     const server = await servers.create({
