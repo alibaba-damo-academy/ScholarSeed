@@ -151,7 +151,8 @@ def mount_feedback_routes(
         owner_id = request_owner_id(request)
         actor_id = request_user_id(request)
         attachments: list[FeedbackImage] = []
-        # Enforce the aggregate budget while reading the uploads.
+        # 逐张累加大小，已知会超出总量时在读取前拒绝；读取后再按实际字节数核对。
+        # 这样遇到超限就能停止，无需先把整批图片读入内存。
         total = 0
         for upload in images:
             declared = upload.size if isinstance(upload.size, int) else None
