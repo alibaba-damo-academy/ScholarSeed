@@ -3,6 +3,7 @@ import json
 import shutil
 import subprocess
 import tempfile
+import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -113,6 +114,103 @@ class ConversationContract(unittest.IsolatedAsyncioTestCase):
 
 
 class SchedulingContract(unittest.IsolatedAsyncioTestCase):
+    async def test_periodic_scan_performs_io_off_the_http_loop(self):
+        loop_thread = threading.get_ident()
+        project = SimpleNamespace(id="project", available=True, archived_at=None)
+        store = Mock()
+        io_threads = []
+
+        def observe(result):
+            def read(*args, **kwargs):
+                io_threads.append(threading.get_ident())
+                return result
+
+            return read
+
+        store.content.projects.side_effect = observe([project])
+        store.recover.side_effect = observe([])
+        store.due.side_effect = observe(["task"])
+        store.claim.side_effect = observe({"status": RunState.RUNNING})
+        executed = asyncio.Event()
+
+        async def execute(run):
+            self.assertEqual(threading.get_ident(), loop_thread)
+            executed.set()
+
+        scheduler = Scheduler(store, execute)
+        await scheduler.start()
+        try:
+            await asyncio.wait_for(executed.wait(), 2)
+        finally:
+            await scheduler.close()
+        self.assertGreaterEqual(store.content.projects.call_count, 2)
+        store.recover.assert_called_once()
+        store.due.assert_called_once()
+        store.claim.assert_called_once()
+        self.assertNotIn(loop_thread, io_threads)
+
+    async def test_manual_run_waits_for_inflight_recovery_of_the_same_project(self):
+        loop = asyncio.get_running_loop()
+        entered = asyncio.Event()
+        release = threading.Event()
+        store = Mock()
+
+        def recover(*args, **kwargs):
+            loop.call_soon_threadsafe(entered.set)
+            if not release.wait(2):
+                raise TimeoutError("recovery was not released")
+            return []
+
+        store.recover.side_effect = recover
+        store.claim.return_value = None
+        scheduler = Scheduler(store, AsyncMock())
+        first = asyncio.create_task(scheduler.recover("project"))
+        try:
+            await asyncio.wait_for(entered.wait(), 2)
+            manual = asyncio.create_task(scheduler.run_now("project", "task", "owner", "actor"))
+            await asyncio.sleep(0)
+            store.claim.assert_not_called()
+        finally:
+            release.set()
+        await asyncio.gather(first, manual)
+        store.recover.assert_called_once()
+        store.claim.assert_called_once()
+
+    async def test_shutdown_waits_for_a_pending_claim_and_interrupts_its_run(self):
+        loop = asyncio.get_running_loop()
+        entered = asyncio.Event()
+        release = threading.Event()
+        store = Mock()
+        store.content.projects.return_value = [
+            SimpleNamespace(id="project", available=True, archived_at=None)
+        ]
+        store.recover.return_value = []
+        store.due.return_value = ["task"]
+
+        def claim(*args):
+            loop.call_soon_threadsafe(entered.set)
+            if not release.wait(2):
+                raise TimeoutError("claim was not released")
+            return {"project_id": "project", "run_id": "run", "status": RunState.RUNNING}
+
+        async def execute(run):
+            await asyncio.Event().wait()
+
+        store.claim.side_effect = claim
+        scheduler = Scheduler(store, execute)
+        await scheduler.start()
+        try:
+            await asyncio.wait_for(entered.wait(), 2)
+            closing = asyncio.create_task(scheduler.close())
+            await asyncio.sleep(0)
+            self.assertFalse(closing.done())
+        finally:
+            release.set()
+        await asyncio.wait_for(closing, 2)
+        store.finish.assert_called_once_with(
+            "project", "run", RunState.INTERRUPTED, "schedule_interrupted"
+        )
+
     def test_automatic_batches_overlap_but_each_deadline_is_claimed_once(self):
         schedule = self.schedule.model_copy(
             update={"frequency": Frequency.INTERVAL, "interval_minutes": 1}
@@ -170,8 +268,8 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
                     scheduler = Scheduler(self.store, executor)
                 # Recovery work may finish outside the grace window; admission uses startup.
                 with patch("service.scheduling.store.time.time", return_value=restart + 15):
-                    scheduler.recover("project")
-                    scheduler.recover("project")
+                    await scheduler.recover("project")
+                    await scheduler.recover("project")
                     await asyncio.gather(*scheduler.running)
                 runs = self.store.conversation("project", identity, "owner")["runs"]
                 self.assertEqual(len(runs), 1)
@@ -197,7 +295,7 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
                 # A later application instance must not replay the consumed deadline.
                 with patch("service.scheduling.service.time.time", return_value=restart):
                     restarted = Scheduler(self.store, executor)
-                    restarted.recover("project")
+                    await restarted.recover("project")
                 self.assertFalse(restarted.running)
                 self.store.delete("project", identity, "owner", latest["revision"])
 
@@ -210,14 +308,14 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         with patch("service.scheduling.service.time.time", return_value=cutoff):
             scheduler = Scheduler(self.store, AsyncMock())
         with patch("service.scheduling.store.time.time", return_value=cutoff + 10):
-            scheduler.recover("project")
+            await scheduler.recover("project")
             await asyncio.gather(*scheduler.running)
         latest = self.store.conversation("project", "startup", "owner")["task"]
         self.assertEqual(latest["next_at"], cutoff)
         self.assertEqual(
             self.store.claim("project", "startup", now=cutoff + 10)["status"], RunState.RUNNING
         )
-        scheduler.recover("project")
+        await scheduler.recover("project")
         self.assertEqual(len(self.store.conversation("project", "startup", "owner")["runs"]), 2)
 
     def test_recovery_preserves_startup_boundary_and_once_completion(self):
@@ -887,14 +985,14 @@ console.log('CROSS_LAYER_OK');
         self.assertEqual(len(runs), HISTORY_LIMIT)
         self.assertEqual(runs[0]["id"], f"run-{HISTORY_LIMIT + 4}")
 
-    def test_recovery_is_once_per_project(self):
+    async def test_recovery_is_once_per_project(self):
         scheduler = Scheduler(self.store, AsyncMock())
-        scheduler.recover("project")
+        await scheduler.recover("project")
         self.store.save("project", "one", "owner", "actor", self.schedule, None, True)
         self.store.claim("project", "one", owner="owner")
-        scheduler.recover("project")
+        await scheduler.recover("project")
         self.assertEqual(self.store.list("project", "owner")["runs"][0]["status"], RunState.RUNNING)
-        Scheduler(self.store, AsyncMock()).recover("project")
+        await Scheduler(self.store, AsyncMock()).recover("project")
         self.assertEqual(
             self.store.list("project", "owner")["runs"][0]["status"], RunState.INTERRUPTED
         )

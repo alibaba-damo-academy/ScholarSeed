@@ -1,3 +1,4 @@
+import asyncio
 import json
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -168,9 +169,9 @@ def mount_schedules(
 
     @app.post(API_ROOT + "/{identity}/run")
     async def run_schedule(project_id: str, identity: str, request: Request):
-        _check_project(store, project_id)
+        await asyncio.to_thread(_check_project, store, project_id)
         try:
-            return scheduler.run_now(
+            return await scheduler.run_now(
                 project_id, identity, request_owner_id(request), request_user_id(request)
             )
         except ScheduleConflict as error:
@@ -288,7 +289,7 @@ def mount_schedule_bridge(
                         return JSONResponse({"ok": True, "task_id": identity})
                     if operation == "run":
                         return JSONResponse(
-                            scheduler.run_now(
+                            await scheduler.run_now(
                                 project_id,
                                 identity,
                                 owner,
