@@ -87,6 +87,8 @@ class ProductEventContract(unittest.TestCase):
     def test_conversation_idle_clock_survives_restart_and_ignores_ui_edits(self) -> None:
         clock = EventService({}, self.events, logging.getLogger(__name__))
         self.assertIsNone(clock.last_conversation_activity_at(SESSION_ID))
+        cursor, changes, latest = clock.conversation_activity_changes(None, 1)
+        self.assertEqual((changes, latest), ({}, cursor))
         events = (
             (PRODUCT_EVENT_USER_MESSAGE, 10.0),
             (PRODUCT_EVENT_TURN_COMPLETED, 50.0),
@@ -108,6 +110,8 @@ class ProductEventContract(unittest.TestCase):
                 created_at=timestamp,
             )
             self.assertEqual(clock.last_conversation_activity_at(SESSION_ID), timestamp)
+            cursor, changes, latest = clock.conversation_activity_changes(cursor, 1)
+            self.assertEqual((changes, latest), ({SESSION_ID: timestamp}, cursor))
         with self.events.transaction() as connection:
             connection.execute(
                 f"UPDATE {SESSION_CATALOG_TABLE} SET title=?,updated_at=? WHERE session_id=?",

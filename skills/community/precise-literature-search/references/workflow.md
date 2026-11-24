@@ -55,7 +55,7 @@ are immediate.
 | `INTENT_DRAFTED` | A precise restatement/draft exists | Wait only for an unresolved material fork; otherwise state the scope and continue |
 | `INTENT_CONFIRMED` | Initial scope was clear, the user resolved any material fork or explicitly confirmed scope, or the host resolved it under explicit auto delegation | Yes, start search |
 | `SEARCHING` | A new immutable outer round was allocated | Yes, delegate one Search Agent when available or use the host fallback |
-| `REVIEW_PENDING` | Metadata and the search report for the round exist | No; wait for the user to refine, accept, pause, ask questions, or respond freely |
+| `REVIEW_PENDING` | Metadata and the search report for the round exist | Follow the review and full-text handoff in [Phase 3](../SKILL.md#phase-3-review-or-refine) |
 | `REFINEMENT_REQUESTED` | Interactive user or auto host supplies retrieval-changing feedback | Yes, start the next round |
 | `RESULTS_ACCEPTED` | Interactive user or auto host accepts the result set | Yes, resolve the download choice through the product authorization card |
 | `DOWNLOAD_DECISION_PENDING` | Results are accepted but selection is not confirmed | No; wait for download scope |
@@ -106,8 +106,8 @@ analysis. Neither path authorizes PDF access.
 Stop at these points:
 
 1. After asking about a material retrieval fork, until the user resolves it. A clear initial scope or a resolved answer needs no separate confirmation; continue to require every later interactive stop.
-2. After each metadata review, wait for the user to refine the search, accept the result set, pause with the current results, ask questions, or respond freely. Do not require a fixed command or force a listed choice.
-3. After result acceptance, present the candidate list with identity, access status, tier and relevance, and publish the product authorization card (`checkpoint=selection`); the card carries the download subset selection and the full-text authorization, and serve returns the granted subset as `authorization.granted_refs` — never infer it from model text. Do not ask a separate scope question and do not infer download permission from accepting the candidate set.
+2. If the user asks to review the results first, share them and wait for feedback. Do not require a fixed command or force a listed choice.
+3. When ready to request full-text authorization, present the candidate list with identity, access status, tier and relevance, and use `checkpoint=selection`. The product lets the user select the subset and returns the granted scope as `authorization.granted_refs`. Do not ask a separate scope question or infer download permission from accepting the candidate set.
 4. At `PAID_DOWNLOAD_PENDING`, after internally recording the managed acquisition results, wait until the user confirms downloads for the papers serve reported as failed when that scope was not explicitly included in the selection. Terminal `skipped` papers — ungranted, or without an arXiv/DOI identifier serve can fetch — are not part of that scope and are never download or recovery targets. State that these sources may require login or a subscription; do not expose the backend downloader or call the entire batch paid. Skip this stop when `paid_download_confirmation` is `included_in_selection`.
 5. At `PAID_ACTION_REQUIRED`, until the CDP browser is ready or the user resolves the detected login/CAPTCHA prompt.
 6. At `REPORT_REVIEW_PENDING`, until the user finishes or supplies feedback for another search.

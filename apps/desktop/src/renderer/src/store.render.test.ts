@@ -9,6 +9,130 @@ import type { AppState } from './store'
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url))
 
+for (const variant of ['process', 'standalone', 'reasoning'] as const) {
+  test(
+    `conversation find tracks visible ${variant} progress and disclosure`,
+    { timeout: 60_000 },
+    async () =>
+      fixture(
+        async (page) => {
+          await page.evaluate((variant) => {
+            const probe = Reflect.get(window, 'preferenceProbe')
+            probe.patch({
+              activeSession: 'progress',
+              sessions: [{ id: 'progress', title: 'Progress', status: 'running' }],
+              threads: {
+                progress: {
+                  id: 'progress',
+                  title: 'Progress',
+                  sessionId: 'progress',
+                  lastSeq: 0,
+                  running: true,
+                  turnOutcomes: { turn: 'running' },
+                  conversation: [
+                    { kind: 'user', text: '普通提问', turnId: 'turn', itemId: 'question' },
+                    {
+                      kind: 'thinking',
+                      text: '按项目记忆 QA56-MEM-BATCH',
+                      commentary: variant !== 'reasoning',
+                      ...(variant === 'standalone' ? {} : { turnId: 'turn' }),
+                      itemId: 'progress',
+                    },
+                    ...(variant === 'process'
+                      ? [
+                          {
+                            kind: 'tool',
+                            toolId: 'read',
+                            name: 'read',
+                            status: 'done',
+                            input: 'test.txt',
+                            output: '',
+                            turnId: 'turn',
+                          },
+                        ]
+                      : []),
+                  ],
+                },
+              },
+            })
+          }, variant)
+          const panel = page.getByTestId('conversation-find')
+          const input = panel.getByRole('textbox')
+          await input.fill('按项目记忆')
+          await expect(panel.getByRole('status')).toHaveText('1 / 1')
+          await input.fill('QA56-MEM-BATCH')
+          await expect(panel.getByRole('status')).toHaveText('1 / 1')
+          await page.evaluate(() => {
+            const probe = Reflect.get(window, 'preferenceProbe')
+            const thread = probe.state.threads.progress
+            probe.patch({
+              threads: {
+                progress: {
+                  ...thread,
+                  conversation: thread.conversation.map((item: { kind: string; text: string }) =>
+                    item.kind === 'thinking'
+                      ? { ...item, text: `${item.text}\n\nQA56-MEM-BATCH 新进度` }
+                      : item
+                  ),
+                },
+              },
+            })
+          })
+          await expect(panel.getByRole('status')).toHaveText('1 / 2')
+          await input.press('Enter')
+          await expect(panel.getByRole('status')).toHaveText('2 / 2')
+          await input.press('Shift+Enter')
+          await expect(panel.getByRole('status')).toHaveText('1 / 2')
+          assert.deepEqual(
+            await page.evaluate(() => {
+              const ranges = [...CSS.highlights.get('conversation-find-match')!]
+              return ranges.map((range) => range.toString())
+            }),
+            ['QA56-MEM-BATCH', 'QA56-MEM-BATCH']
+          )
+          if (variant !== 'standalone') {
+            await page.evaluate(() => {
+              const probe = Reflect.get(window, 'preferenceProbe')
+              const thread = probe.state.threads.progress
+              probe.patch({
+                threads: {
+                  progress: {
+                    ...thread,
+                    running: false,
+                    turnOutcomes: { turn: 'completed' },
+                    conversation: [
+                      ...thread.conversation,
+                      { kind: 'agent', text: '最终回答', turnId: 'turn', itemId: 'answer' },
+                    ],
+                  },
+                },
+              })
+            })
+            await expect(panel.getByRole('status')).toHaveText('无结果')
+            await page.getByTestId('turn-process-trigger').click()
+            if (variant === 'reasoning') {
+              await page.getByTestId('turn-activity-trigger').click()
+              await page.getByTestId('thinking-activity-step').getByRole('button').click()
+            }
+            await expect(panel.getByRole('status')).toHaveText('1 / 2')
+            await page.getByTestId('turn-process-trigger').click()
+            await expect(panel.getByRole('status')).toHaveText('无结果')
+            await input.fill('最终回答')
+            await expect(panel.getByRole('status')).toHaveText('1 / 1')
+          }
+          await input.fill('普通提问')
+          await expect(panel.getByRole('status')).toHaveText('1 / 1')
+        },
+        async (page) => {
+          await page.addInitScript(() => {
+            Reflect.set(window, 'forkConversationFixture', true)
+            Reflect.set(window, 'conversationFindFixture', true)
+          })
+        }
+      )
+  )
+}
+
 test(
   'project menu batched navigation preserves draft text, references and persisted owners',
   { timeout: 60_000 },

@@ -10,6 +10,7 @@ import {
   previewRuns,
   runDate,
   overviewRunDate,
+  overviewRunTitle,
   projectRuns,
   archivableRuns,
   RUN_STATUSES,
@@ -127,7 +128,7 @@ test('history preview keeps five records and retains an older selected batch', (
   assert.deepEqual(previewRuns(missed, null, false), missed.slice(0, 5))
 })
 
-test('overview dates show local calendar context without replacing the execution time with a title', () => {
+test('overview dates show local calendar context', () => {
   const now = new Date(2026, 10, 19, 0, 5)
   const format = (date: Date, locale = 'zh-CN') =>
     overviewRunDate(date.getTime() / 1000, locale, now)
@@ -137,6 +138,21 @@ test('overview dates show local calendar context without replacing the execution
   assert.doesNotMatch(format(new Date(2026, 10, 16, 19, 0)), /今天|昨天|前天/)
   assert.match(format(new Date(2025, 10, 18, 19, 0)), /2025/)
   assert.match(format(new Date(2026, 10, 19, 19, 0), 'en-US'), /^today /i)
+})
+
+test('overview names share the date fallback and preserve renamed executions in every status', () => {
+  for (const status of ['completed', 'running', 'failed', 'interrupted', 'missed'] as const) {
+    const run = { ...completed, status }
+    assert.equal(overviewRunTitle(run, 'zh-CN'), overviewRunDate(run.started_at, 'zh-CN'))
+    assert.equal(
+      overviewRunTitle({ ...run, title: '   ' }, 'zh-CN'),
+      overviewRunTitle(run, 'zh-CN')
+    )
+    assert.equal(
+      overviewRunTitle({ ...run, title: 'Renamed execution' }, 'zh-CN'),
+      'Renamed execution'
+    )
+  }
 })
 
 test('batch labels have minute precision without merging runs in the same minute', () => {

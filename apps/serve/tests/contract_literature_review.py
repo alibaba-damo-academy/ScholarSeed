@@ -17,7 +17,6 @@ from unittest.mock import AsyncMock, Mock, patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from service.chat.active import DEVELOPER_PROMPT_FILE
 from service.chat.persistence.catalog import HilStatus
 from service.chat.service.cards import CardRegistry
 from service.chat.service.handoffs import (
@@ -102,6 +101,30 @@ def review_issues(card):
 
 
 class LiteratureReviewContract(unittest.TestCase):
+    def test_materials_require_the_source_digest_from_the_effective_paper_grant(self):
+        live = SimpleNamespace(
+            id="session", active_assistant_snapshot_id="snapshot", active_product_turn_id="turn"
+        )
+        record = SimpleNamespace(authorization_id="a", refs=("paper:p1", "artifact:current"))
+        other = SimpleNamespace(authorization_id="b", refs=("paper:p2", "artifact:other"))
+        scope = SimpleNamespace(
+            grants={"paper:p1": "a"}, allowed=("paper:p1",), authorizations=(record, other)
+        )
+        gate = FulltextGate(
+            SimpleNamespace(effective_scope=lambda **_: scope), Mock(), activities=Activities()
+        )
+        gate.require_review_source(live, "turn", None, "paper:p1", "artifact:current", ())
+        for pid, digest, library_refs in (
+            ("paper:p2", "artifact:other", ()),
+            ("paper:p1", "artifact:other", ()),
+            ("paper:p1", "artifact:current", ("literature:ungranted",)),
+        ):
+            with (
+                self.subTest(pid=pid, digest=digest, library_refs=library_refs),
+                self.assertRaises(PermissionError),
+            ):
+                gate.require_review_source(live, "turn", None, pid, digest, library_refs)
+
     def test_review_v12_reads_pdf_citations_without_using_the_entire_bibliography(self) -> None:
         self.write(OUTPUT_SPEC, {"format": "latex_pdf", "citation_style": "numeric"})
         self.write("03_process/cite_keys.json", {"p1": "Cited", "p2": "Unused"})

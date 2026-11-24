@@ -63,7 +63,6 @@ export interface MemoryState {
   setCaptureEnabled?(enabled: boolean): void | Promise<void>
   busy?: boolean
   error?: boolean
-  refresh?(): void
   sessionChanges?(sessionId: string, signal?: AbortSignal): Promise<MemoryGroup[]>
 }
 // A missing provider keeps unconnected production surfaces hidden.

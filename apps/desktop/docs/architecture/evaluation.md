@@ -150,9 +150,9 @@ All paths below are relative to the ScholarSeed repository root. The baseline is
 
 | Asset | Location | Retention |
 | --- | --- | --- |
-| Confirmed requirements | `docs/features/literature-center/global-library/requirements.md` | Commit public requirements, stable IDs and applicability. |
-| Approved visual references | `docs/features/literature-center/global-library/references/empty.png` and, when applicable, `references/cross-project.png` beside the requirements | Commit only approved, publishable images of synthetic data. Link from the requirements with a relative path and identify the source build, platform and relevant region. |
-| Scenario and preparation instructions | `tests/acceptance/evaluation/global-library/baseline.md` | Commit frozen criteria, fixture IDs and revisions, runnable preparation and test entry points, prerequisites and allowed actions. Keep this control material outside the product session and Driver context. |
+| Confirmed requirements | `docs/features/literature-center/requirements.md` | Commit public requirements, stable IDs and applicability. |
+| Approved visual references | `docs/features/literature-center/references/empty.png` and, when applicable, `references/cross-project.png` beside the requirements | Commit only approved, publishable images of synthetic data. Link from the requirements with a relative path and identify the source build, platform and relevant region. |
+| Scenario and preparation instructions | `tests/evaluation/global-library/baseline.md` | Commit frozen criteria, fixture IDs and revisions, runnable preparation and test entry points, prerequisites and allowed actions. Keep this control material outside the product session and Driver context. |
 | Synthetic inputs | `examples/workspaces/empty.json` and `examples/projects/literature-ris/files/sample.ris` | Commit reusable inputs. If Product adopts cross-project visibility, register `examples/workspaces/global-library-pair.json` and its distinguishable project materials in the examples catalog. |
 | Run evidence | `tmp/evaluation/global-library/<run-id>/` | Keep reports, screenshots, receipts and diagnostics in each checkout's ignored run directory. Local planning notes belong in the ignored `.ai/work-records/`. |
 
@@ -192,6 +192,12 @@ Private documents and test materials follow existing public-projection and priva
 - Reuse the [Desktop operation entry point](../../../../docs/runbooks/development.md); real acceptance follows the [testing standards](../quality/testing.md).
 
 ## Baseline and Execution
+
+Use one main path per scenario. The baseline names the starting state, the user action and one to three observable outcomes. Link the requirement and fixture. Ask Product to resolve ambiguous outcomes; retain visual references only when appearance affects acceptance.
+
+For daily `functional` verification run the positive case. Use deterministic observations for navigation, persisted IDs, file bytes and versions. Use an independent Judge when meaning matters, such as answer fidelity. Use `tool-acceptance` for initial adoption or changes to criteria, evidence or classification; run only affected scenarios and their controls. Record the request, receipt and observed state before asserting a mismatch. A demonstrated contradiction is FAIL; a missing necessary observation is INSUFFICIENT.
+
+A shared report identifies the committed evaluation revision, candidate digest, scope, initial state and replay arguments. Mark dirty-checkout runs as local trials. Development and QA share a matching run.
 
 <a id="baseline-building-skill-flowchart"></a>
 ### Baseline-building Skill Flowchart

@@ -1,4 +1,5 @@
 import { perception } from './contracts/perception'
+import { registeredProjects } from './project'
 import { CITATION_VIEW_STATE_KEY, type CitationFocus } from './contracts/citations'
 import { reconcileReferenceOrder } from './reference'
 import { ANNOTATION_VIEW_STATE_KEY, type AnnotationFocus } from './contracts/workbench'
@@ -331,7 +332,7 @@ import {
   type DocumentSource,
   type LocatedDocumentSource,
 } from './features/workbench/api'
-import { resolveDocumentWorkspaceProject } from './features/workbench/scope'
+import { pageProjectRole, resolveDocumentWorkspaceProject } from './features/workbench/scope'
 import {
   documentWorkspaces,
   documentNavigationView,
@@ -599,6 +600,7 @@ export interface AppState {
   /** Stable ScholarSeed default used by every unassigned draft, independent of active project. */
   defaultWorkspacePath: string | null
   projects: Project[]
+  sessionProjects?: Project[]
   /** Primary product surface shown while no conversation is selected. */
   mainView: MainView
   navigationObservation?: NavigationObservation
@@ -1035,6 +1037,7 @@ const COMPOSER_RESET: Partial<AppState> = {
 function assistantScopeReset(current: AppState): Partial<AppState> {
   return {
     ...COMPOSER_RESET,
+    draftGeneration: current.draftGeneration + 1,
     activeSession: null,
     turnLaunch: null,
     aiPanel: {
@@ -1045,6 +1048,21 @@ function assistantScopeReset(current: AppState): Partial<AppState> {
       contextSources: current.aiPanel.contextSources,
     },
   }
+}
+
+function switchPageAssistant(
+  current: AppState,
+  targetView: MainView,
+  targetProjectId: string | null,
+  draft: ComposerDraftStore
+): AppState {
+  if (
+    pageProjectRole(current.mainView, current.homeSelectedProjectId) ===
+    pageProjectRole(targetView, targetProjectId)
+  )
+    return current
+  draft.set('')
+  return { ...current, ...assistantScopeReset(current) }
 }
 
 const HOME_RESET: Partial<AppState> = {
@@ -1066,6 +1084,7 @@ const HOME_RESET: Partial<AppState> = {
 }
 
 const SESSION_META = 'Codex'
+const RESTORED_MODEL_UNAVAILABLE = 'models.restoredUnavailable'
 const ANSWER_ANNOTATION_MUTATION_TOAST_ID = 'answer-annotation-mutation-failed'
 const ANSWER_ANNOTATION_REMOVE_TOAST_ID = 'answer-annotation-remove-failed'
 
@@ -1075,7 +1094,8 @@ export const activeThread = (state: AppState): Thread =>
 /** 已选项目的完整记录。项目目录是 content 域下发的那一份，不另存副本。 */
 export const selectedProject = (state: AppState): Project | null =>
   state.homeSelectedProjectId
-    ? (state.projects.find((project) => project.id === state.homeSelectedProjectId) ?? null)
+    ? (registeredProjects(state).find((project) => project.id === state.homeSelectedProjectId) ??
+      null)
     : null
 
 /**
@@ -1089,7 +1109,7 @@ export const assistantProject = (state: AppState) =>
     state.activeSession,
     activeThread(state).projectPath,
     state.homeSelectedProjectId,
-    state.projects
+    registeredProjects(state)
   )
 
 export const selectedProjectPath = (state: AppState): string | null =>
@@ -1252,7 +1272,7 @@ function currentScopeKey(current: AppState): string | null {
     threadProjectPath: activeThread(current).projectPath,
     homeSelectedProjectId: current.homeSelectedProjectId,
     mainView: current.mainView,
-    projects: current.projects,
+    projects: registeredProjects(current),
   })
 }
 
@@ -1299,7 +1319,7 @@ function rememberOpenedConversation(
     threadProjectPath: projectPath,
     homeSelectedProjectId: null,
     mainView: current.mainView,
-    projects: current.projects,
+    projects: registeredProjects(current),
   })
   if (!scopeKey) return
   const storage = window.localStorage
@@ -1367,7 +1387,7 @@ export interface Actions extends AssistantIngress {
   openWorkspaceFiles: (sessionId?: string | null) => void
   openFilePreview: (target: FilePreviewTarget) => void
   openSession: (
-    id: string,
+    target: string | SessionNode,
     focus?: Omit<NonNullable<AiPanelState['messageFocus']>, 'sessionId'>,
     intent?: SessionOpenIntent,
     sendForkDraft?: boolean
@@ -1782,7 +1802,25 @@ export function StoreProvider({
       const projected = preferenceWriter.current?.isFrozen()
         ? preserveFrozenPreferences(current, next)
         : projectLayoutTransition(current, next)
-      return observeNavigation(current, followCanvasSession(current, projected), cause)
+      const result = observeNavigation(current, followCanvasSession(current, projected), cause)
+      const error = result.foregroundError
+      if (
+        typeof error === 'object' &&
+        error?.ns === 'components' &&
+        error.key === RESTORED_MODEL_UNAVAILABLE
+      ) {
+        const modelId = activeThread(result).runtime?.model_id
+        const catalogIsCurrent =
+          result.modelCatalogInstanceId !== null &&
+          result.modelCatalogInstanceId === result.serviceInstanceId
+        if (
+          result.activeSession !== current.activeSession ||
+          (catalogIsCurrent &&
+            result.catalog.models.some((model) => model.key === modelId && !model.disabled))
+        )
+          return { ...result, foregroundError: null }
+      }
+      return result
     })
   }, [])
   const observedNavigation = useRef(
@@ -2115,10 +2153,11 @@ export function StoreProvider({
     if (!model || model.disabled) {
       if (intent.sessionId) {
         intent.started = true
-        setState((current) => ({
-          ...current,
-          foregroundError: feedback('components', 'runtimePreparation.failed'),
-        }))
+        setState((current) =>
+          current.activeSession === intent.sessionId
+            ? { ...current, foregroundError: feedback('components', RESTORED_MODEL_UNAVAILABLE) }
+            : current
+        )
       }
       return
     }
@@ -2328,7 +2367,10 @@ export function StoreProvider({
     (current: AppState) =>
       composerDraftKey(
         current.activeSession,
-        assistantProject(current).projectId ?? currentScopeKey(current)
+        assistantProject(current).projectId ??
+          currentScopeKey(current) ??
+          pageProjectRole(current.mainView, current.homeSelectedProjectId) ??
+          null
       ),
     []
   )
@@ -3351,13 +3393,14 @@ export function StoreProvider({
           pendingForks.current.delete(sessionId)
         }
       },
-      openSession: (id, focus, intent = 'assistant', sendForkDraft = false) => {
+      openSession: (target, focus, intent = 'assistant', sendForkDraft = false) => {
+        const id = typeof target === 'string' ? target : target.id
         const previous = stateRef.current.activeSession
         const switching = previous !== id || stateRef.current.threads[id]?.readOnly === true
         if (
           !sendForkDraft &&
           sessionDeparture.current!.defer(
-            () => actRef.current.openSession(id, focus, intent, sendForkDraft),
+            () => actRef.current.openSession(target, focus, intent, sendForkDraft),
             switching
           )
         )
@@ -3375,7 +3418,10 @@ export function StoreProvider({
             : false
         setState((current) => {
           current = { ...current, archivedSession: null }
-          const node = findSessionNode(current.sessions, id)
+          const known = findSessionNode(current.sessions, id)
+          const node = known ?? (typeof target === 'string' ? undefined : target)
+          if (!known && node)
+            current = { ...current, sessions: upsertSessionNode(current.sessions, node) }
           if (node?.container) return current
           if (intent === 'switchTask' && node && current.activeSession !== id) {
             current = {
@@ -3806,7 +3852,13 @@ export function StoreProvider({
             if (workspace.getSnapshot().tabs[activeTab]) workspace.focusTab(activeTab)
             if (leavesProjectScope) rememberScopeConversation(current)
             const targetProjectId = leavesProjectScope ? null : current.homeSelectedProjectId
-            const changesAssistantScope = assistantProject(current).projectId !== targetProjectId
+            const targetView = fixed?.kind === 'browser' ? (fixed.navigationView ?? view) : view
+            const currentRole = pageProjectRole(current.mainView, current.homeSelectedProjectId)
+            const targetRole = pageProjectRole(targetView, targetProjectId)
+            const changesAssistantScope =
+              currentRole || targetRole
+                ? currentRole !== targetRole
+                : assistantProject(current).projectId !== targetProjectId
             if (changesAssistantScope) {
               composerDraft.current!.set('')
             }
@@ -3815,7 +3867,7 @@ export function StoreProvider({
               ...SURFACE_RESET,
               ...(changesAssistantScope ? assistantScopeReset(current) : {}),
               homeProjectMenuOpen: false,
-              mainView: fixed?.kind === 'browser' ? (fixed.navigationView ?? view) : view,
+              mainView: targetView,
               workbenchReturnProjectId: options?.returnProjectId ?? null,
               ...(view === 'browser' && !options?.preserveLayout
                 ? {
@@ -6363,6 +6415,16 @@ export function StoreProvider({
               current.tabs.find((entry) => entry.id === id) ??
               Object.values(FIXED_TAB_BY_VIEW).find((entry) => entry.id === id)
             const mainView = mainViewForWorkbenchTab(tab, current.mainView)
+            const projectId =
+              mainView === 'discovery' || tab?.kind === 'literature_search'
+                ? (tab?.projectId ?? null)
+                : current.homeSelectedProjectId
+            current = switchPageAssistant(
+              current,
+              mainView ?? current.mainView,
+              projectId,
+              composerDraft.current!
+            )
             // A fullscreen (cover) assistant hides the main column that shows this tab.
             return {
               ...current,
@@ -6371,9 +6433,9 @@ export function StoreProvider({
               workbenchReturnProjectId:
                 id === current.activeTab ? current.workbenchReturnProjectId : null,
               ...(mainView ? { mainView, aiPanel: { ...current.aiPanel, cover: false } } : {}),
-              ...(tab?.kind === 'literature_search'
+              ...(tab?.kind === 'literature_search' || mainView === 'discovery'
                 ? {
-                    homeSelectedProjectId: tab.projectId ?? null,
+                    homeSelectedProjectId: projectId,
                     homeProjectLocked: false,
                   }
                 : mainView === 'literature'
@@ -6428,6 +6490,7 @@ export function StoreProvider({
           (current) => {
             const view = task.origin === 'discovery' ? 'discovery' : 'literature'
             const projectId = view === 'discovery' ? null : current.homeSelectedProjectId
+            current = switchPageAssistant(current, view, projectId, composerDraft.current!)
             const tab = literatureSearchTab(task.id, task.query, projectId, task.origin)
             const tabs = openLiteratureSearchTabs(current.tabs, [{ ...task, projectId }])
             return {
@@ -7223,7 +7286,7 @@ export function StoreProvider({
         !saved.projectId || snapshot.projects.some((project) => project.id === saved.projectId)
       const sessionProjectAvailable =
         !saved.sessionProjectId ||
-        snapshot.projects.some((project) => project.id === saved.sessionProjectId)
+        registeredProjects(snapshot).some((project) => project.id === saved.sessionProjectId)
       if (
         projectAvailable &&
         sessionProjectAvailable &&
@@ -7250,7 +7313,7 @@ export function StoreProvider({
           return
         }
       }
-      const location = resolveNavigationLocation(saved, snapshot.projects, (id) =>
+      const location = resolveNavigationLocation(saved, registeredProjects(snapshot), (id) =>
         findSessionNode(snapshot.sessions, id)
       )
       const workspace = documentWorkspaces.forProject(location.projectId)

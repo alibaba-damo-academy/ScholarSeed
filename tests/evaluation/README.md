@@ -1,0 +1,35 @@
+# Functional evaluations
+
+Start at the [feature index](../../docs/features/README.md). Select a scenario, the candidate, device and purpose. Development and QA share one report when candidate, environment, baseline, data and scope match.
+
+| Scenario | Baseline | Automated coverage |
+| --- | --- | --- |
+| global-library | [Open Literature Center and view all papers](global-library/baseline.md) | [WebMCP navigation](../../apps/desktop/e2e/webmcp.spec.ts) and [targeted evaluation](../../apps/desktop/e2e/global-library.targeted.ts) |
+| resource-copy | [Conflict-free COPY](resource-copy/baseline.md) | [Ordinary import and v1 read-back](../../apps/desktop/e2e/resource-copy.targeted.ts) |
+| project-reopen | [Create and reopen the same project](project-reopen/baseline.md) | [Restart and compare project identity](../../apps/desktop/e2e/project-reopen.targeted.ts) |
+| pdf-switch | [Switch between project PDFs](pdf-switch/baseline.md) | [Page visibility and live tool lifecycle](../../apps/desktop/e2e/pdf-switch.targeted.ts) |
+| project-question | [Answer using project material](project-question/baseline.md) | [Resource read-back, real answer and session history](../../apps/desktop/e2e/project-question.targeted.ts) |
+
+Run `python3 tests/evaluation/run.py --help` from the checkout root. Select one row with `--scenario NAME` or the explicit five-row suite with `--suite pilot-five`. Both selections use the same scenario implementation. For example, from the checkout root with the approved candidate values:
+
+```sh
+python3 tests/evaluation/run.py --suite pilot-five --scope tool-acceptance --device local \
+  --archive "$CANDIDATE_ARCHIVE" --sha256 "$CANDIDATE_SHA256" --source "$SOURCE_COMMIT"
+```
+
+The suite records one row per attempted scenario in `tmp/evaluation/pilot-five/<run>/summary.json`, including elapsed seconds and the per-scenario evidence directory. A later individual rerun has its own report. Keep its candidate and initial state with it when comparing results. Use `functional` for the positive case. Only semantic checks need an independent Judge in this scope. Use `tool-acceptance` for initial adoption or changes to the evidence or verdict rules; it includes the adopted controls and any required independent judgments. The controller prints the ignored run directory under `tmp/evaluation/<scenario>/`. Inspect the candidate identity, checks, independent judgments and original observations together. The final summary.json includes each independent Judge result. During a run, python3 tests/evaluation/report.py RUN_DIRECTORY reports incomplete while required judgments are missing. Review gaps and link affected-check reruns to the original report.
+
+When verifying a previously launched source candidate, pass `--source-checkout` to identify its existing local product sources. The controller still loads the scenario and baseline from its own checkout and verifies the launch receipt, snapshot digest, Desktop sources and startup files before operating the renderer.
+
+For a source suite that restarts the application, set `SCHOLARSEED_BINDING_COMMAND` to the controller's trusted connection provider. The runner invokes it before each scenario with `SCHOLARSEED_DEVICE` and `SCHOLARSEED_SOURCE_SHA256` in its environment. The executable writes the current lease-bound connection object to stdout. The next scenario can then bind the new renderer after restart. Keep connection objects out of logs and run directories.
+
+Source candidates require the full Git base commit in the digest-verified snapshot manifest. A mismatch fails before any page or model call. A legacy build archive binds the tested bytes by digest and records the caller's source claim separately; its verified source commit is null.
+
+## Baseline examples awaiting product decisions
+
+- [Filter and select all papers in Literature Center](library-filter-selection/baseline.md) demonstrates exact set comparison across pagination.
+- [Fidelity of a paper quick read](paper-quick-read/baseline.md) separates paper identity and numerical checks from independent semantic judgment.
+
+Both are review drafts. The registered scenario table above lists executable evaluations.
+
+Replay a current report using the argument list in `candidate.replayArgs` from the repository root at `candidate.assetCommit`. Supply the same candidate bytes (adjust the path on another machine), model access and login conditions. A dirty checkout produces a `local-trial` report. Promote a result to shared use by rerunning the affected scenario at the committed revision.

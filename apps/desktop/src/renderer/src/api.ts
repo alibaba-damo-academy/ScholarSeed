@@ -6,6 +6,7 @@ import {
 } from './app/api/content.ts'
 import { feedback, type FeedbackDescriptor } from './contracts/feedback.ts'
 import { apiBase, apiFetch, getJson, postJson, LIVE_CATALOG_REQUEST } from './app/api/client.ts'
+import { registeredProjects } from './project.ts'
 import { flushApiDiagnostics, reportApiFailure } from './app/api/diagnostics.ts'
 import { readApiJson, reportCatalogReady, reportCatalogFailure } from './app/api/timing.ts'
 import {
@@ -235,6 +236,7 @@ export interface OpenResp {
   recovery_incident_id?: string | null
   recovery_source_seq?: number | null
   recovery_pending?: boolean
+  resource_finalizing?: boolean
   interrupting?: boolean
   last_interrupt_succeeded?: boolean | null
   todos?: TodoItemUI[]
@@ -530,6 +532,8 @@ export function parseOpenSessionResponse(value: unknown): OpenResp | OpenErrorRe
         value.recovery_source_seq < 0)) ||
     (value.recovery_pending !== undefined && typeof value.recovery_pending !== 'boolean') ||
     (value.recovery_blocked === true && (value.recovery_pending !== true || value.running)) ||
+    (value.resource_finalizing !== undefined && typeof value.resource_finalizing !== 'boolean') ||
+    (value.resource_finalizing === true && value.recovery_pending !== true) ||
     (value.active_turn_id !== null &&
       (typeof value.active_turn_id !== 'string' || !value.active_turn_id)) ||
     (typeof value.active_turn_id === 'string' && !value.running) ||
@@ -690,6 +694,7 @@ export async function getSessionContinuation(
 export interface SessionOpenOptions {
   memory?: { global_enabled: boolean; project_enabled: boolean }
   projectPath?: string | null
+  projectRole?: BuiltinProjectRole
   resumeSessionId?: string
   forkSessionId?: string
   forkTurnId?: string
@@ -706,7 +711,9 @@ export interface SessionOpenOptions {
 /** Project the frozen product-owned session-open contract at one boundary. */
 export function buildSessionOpenRequest(opts: SessionOpenOptions = {}): Record<string, unknown> {
   const request: Record<string, unknown> = {}
-  if (Object.prototype.hasOwnProperty.call(opts, 'projectPath'))
+  if (opts.projectRole && !opts.projectPath && !opts.resumeSessionId && !opts.forkSessionId)
+    request.project_role = opts.projectRole
+  else if (Object.prototype.hasOwnProperty.call(opts, 'projectPath'))
     request.project_path = opts.projectPath ?? null
   if (opts.resumeSessionId) request.resume_session_id = opts.resumeSessionId
   if (opts.forkSessionId) request.fork_session_id = opts.forkSessionId
@@ -888,8 +895,11 @@ export interface ServeSession {
   recovery_incident_id?: string | null
   recovery_source_seq?: number | null
   recovery_pending?: boolean
+  resource_finalizing?: boolean
   /** A live run is blocked on a user question or permission decision. */
   waiting?: boolean
+  display_child_count?: number
+  display_group_pinned?: boolean
   pinned?: boolean
   kind?: string
   match?: {
@@ -983,7 +993,8 @@ export interface SessionCatalogFailure {
 export type SessionCatalogLoadResult =
   { ok: true; catalog: ServeSessionCatalog } | { ok: false; failure: SessionCatalogFailure }
 
-export type SessionListScope = 'all' | 'project' | 'unassigned'
+export type BuiltinProjectRole = 'literature-overview' | 'paper-discovery'
+export type SessionListScope = 'all' | 'project' | 'unassigned' | BuiltinProjectRole
 
 export interface SessionListOptions {
   archived?: boolean
@@ -1117,18 +1128,18 @@ export async function loadSessionCatalog(
   return requestSessionCatalog(options, true)
 }
 
-export async function listAllSessions(
+export async function* sessionCatalogPages(
   options: SessionListOptions = {},
   active: () => boolean = () => true,
   behavior: { synchronizeRoots?: boolean } = {}
-): Promise<ServeSession[] | null> {
+): AsyncGenerator<{ rows: ReadonlyMap<string, ServeSession>; hasMore: boolean }, void> {
   const sessions = new Map<string, ServeSession>()
   const cursors = new Set<string>()
   let cursor = options.cursor
   let restarted = false
   for (;;) {
     const result = await requestSessionCatalog({ ...options, cursor })
-    if (!active()) return null
+    if (!active()) return
     if (!result.ok) {
       if (result.failure.code === SESSION_CATALOG_CURSOR_INVALID_CODE && cursor && !restarted) {
         restarted = true
@@ -1137,23 +1148,33 @@ export async function listAllSessions(
         cursor = undefined
         continue
       }
-      return null
+      throw new Error('Session catalog request failed')
     }
     for (const session of result.catalog.sessions) {
       if (!sessions.has(session.session_id)) sessions.set(session.session_id, session)
     }
     cursor = result.catalog.next_cursor || undefined
-    if (!cursor) break
-    if (cursor && cursors.has(cursor)) return null
+    if (cursor && cursors.has(cursor)) throw new Error('Repeated session catalog cursor')
     if (cursor) cursors.add(cursor)
+    else if (behavior.synchronizeRoots !== false) syncSessionRoots([...sessions.values()])
+    yield { rows: sessions, hasMore: Boolean(cursor) }
+    if (!cursor) return
   }
-  const rows = [...sessions.values()]
+}
+
+export async function listAllSessions(
+  options: SessionListOptions = {},
+  active: () => boolean = () => true,
+  behavior: { synchronizeRoots?: boolean } = {}
+): Promise<ServeSession[] | null> {
   try {
-    if (behavior.synchronizeRoots !== false) syncSessionRoots(rows)
-    return rows
+    for await (const page of sessionCatalogPages(options, active, behavior)) {
+      if (!page.hasMore) return [...page.rows.values()]
+    }
   } catch {
     return null
   }
+  return null
 }
 
 export async function listSessionCatalog(
@@ -1263,6 +1284,7 @@ export interface HistoryResult {
   recovery_incident_id?: string | null
   recovery_source_seq?: number | null
   recovery_pending?: boolean
+  resource_finalizing?: boolean
   /** Persisted complete plan snapshot. */
   todos: TodoItemUI[]
   /** Turn that owns the persisted complete plan snapshot. */
@@ -1297,6 +1319,7 @@ export async function getHistoryWithTodos(sid: string): Promise<HistoryResult | 
       recovery_incident_id?: string | null
       recovery_source_seq?: number | null
       recovery_pending?: boolean
+      resource_finalizing?: boolean
       todos?: TodoItemUI[]
       todo_turn_id?: string | null
       artifacts?: SessionArtifact[]
@@ -1309,6 +1332,7 @@ export async function getHistoryWithTodos(sid: string): Promise<HistoryResult | 
       recovery_incident_id: data.recovery_incident_id ?? null,
       recovery_source_seq: data.recovery_source_seq ?? null,
       recovery_pending: data.recovery_pending === true,
+      resource_finalizing: data.resource_finalizing === true,
       todos: Array.isArray(data.todos) ? data.todos : [],
       todo_turn_id: data.todo_turn_id ?? null,
       artifacts: Array.isArray(data.artifacts) ? data.artifacts : [],
@@ -2722,6 +2746,7 @@ export type ProductEvent =
         recovery_blocked?: boolean
         incident_id?: string | null
         recovery_pending?: boolean
+        resource_finalizing?: boolean
       }
     >
   | ProductEventBase<
@@ -2910,7 +2935,7 @@ export type ProductEvent =
       'context_compacted',
       { phase: 'started' | 'completed' | 'failed'; message?: string }
     >
-  | ProductEventBase<'turn_completed', { stop_reason?: string }>
+  | ProductEventBase<'turn_completed', { stop_reason?: string; resource_finalizing?: boolean }>
   | ProductEventBase<
       'turn_failed',
       {
@@ -3179,6 +3204,8 @@ export function streamEvents(
 // ── ScholarSeed projects ────────────────────────────────────────────────────────
 
 export interface Project {
+  role?: BuiltinProjectRole
+  layout?: string
   description?: string
   pinned?: boolean
   /**
@@ -3204,6 +3231,7 @@ export interface Project {
 export interface ProjectsResp {
   default: string
   projects: Project[]
+  sessionProjects?: Project[]
 }
 async function deleteJson<T>(path: string, timeoutMs?: number): Promise<T | null> {
   const ctl = timeoutMs ? new AbortController() : null
@@ -3237,19 +3265,22 @@ export async function listProjects(
   confirmation?: { attemptId: string; onStatus: (status: number) => void }
 ): Promise<ProjectsResp | null> {
   const query = includeArchived ? '?includeArchived=true' : ''
+  type ProjectRow = {
+    id: string
+    name: string
+    root: string
+    layout: string
+    available: boolean
+    created_at?: number | null
+    directory_created_at?: number | null
+    archived_at?: number | null
+    description?: string
+    pinned?: boolean
+    role?: BuiltinProjectRole
+  }
   const payload = await getJson<{
-    projects: {
-      id: string
-      name: string
-      root: string
-      layout: string
-      available: boolean
-      created_at?: number | null
-      directory_created_at?: number | null
-      archived_at?: number | null
-      description?: string
-      pinned?: boolean
-    }[]
+    projects: ProjectRow[]
+    sessionProjects?: ProjectRow[]
     current: string
     workspaceRoot: string
   }>(
@@ -3261,24 +3292,27 @@ export async function listProjects(
     confirmation?.onStatus
   )
   if (!payload) return null
+  const toProject = (project: ProjectRow): Project => ({
+    id: project.id,
+    name: project.name,
+    path: project.root,
+    added_at: project.created_at ?? 0,
+    directory_created_at: project.directory_created_at ?? null,
+    layout: project.layout,
+    available: project.available,
+    archived_at: project.archived_at ?? null,
+    description: project.description ?? '',
+    pinned: project.pinned ?? false,
+    ...(project.role ? { role: project.role } : {}),
+  })
   const result: ProjectsResp = {
     default: payload.workspaceRoot,
-    projects: payload.projects.map((project) => ({
-      id: project.id,
-      name: project.name,
-      path: project.root,
-      added_at: project.created_at ?? 0,
-      directory_created_at: project.directory_created_at ?? null,
-      layout: project.layout,
-      available: project.available,
-      archived_at: project.archived_at ?? null,
-      description: project.description ?? '',
-      pinned: project.pinned ?? false,
-    })),
+    projects: payload.projects.map(toProject),
+    sessionProjects: (payload.sessionProjects ?? []).map(toProject),
   }
   void window.scholarseed.syncAuthorizedRoots(
     'workspace',
-    [result.default, ...result.projects.map((project) => project.path)].filter(Boolean)
+    [result.default, ...registeredProjects(result).map((project) => project.path)].filter(Boolean)
   )
   return result
 }

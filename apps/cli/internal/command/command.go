@@ -53,7 +53,7 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 	root.PersistentFlags().String(contextFileFlag, "",
-		"Absolute path to the private context file for a live turn (defaults to "+registry.Wire.ContextEnv+").")
+		"Absolute path to the host-issued context file for a live turn (defaults to "+registry.Wire.ContextEnv+").")
 	root.SetHelpCommand(&cobra.Command{
 		Use:   "help [capability] [operation]",
 		Short: "Show offline help for a command.",
