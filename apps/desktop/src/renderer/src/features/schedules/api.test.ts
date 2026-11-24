@@ -123,3 +123,17 @@ test('a successful save separates new reads from old in-flight data and protects
   await old
   assert.equal(api.cachedSchedules('project')?.tasks[0].revision, 2)
 })
+
+test('a failed pinned model run reports the model error before opening a conversation', async () => {
+  const { api, requests } = probe()
+  const pending = api.waitForScheduleRun('project', 'run')
+  const failed = assert.rejects(pending, /schedule_model_unavailable/)
+  await tick()
+  requests[0].reply({
+    tasks: [task],
+    runs: [
+      { ...run('run'), status: 'failed', session_id: null, error: 'schedule_model_unavailable' },
+    ],
+  })
+  await failed
+})
