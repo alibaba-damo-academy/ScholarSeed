@@ -262,7 +262,10 @@ test('startup shares an in-flight renewal and waits for the new credentials', as
       pushLog: () => {},
     }
   ) as (startup?: boolean) => Promise<void> | undefined
-  assert.match(mainSource, /registerRefreshTimer\(\)[\s\S]*?await ensureFreshAuth\(true\)/)
+  assert.match(
+    mainSource,
+    /registerRefreshTimer\(\)\s+await restoreScheduleCredentials\(browserWindow\)/
+  )
   const timerRenewal = ensureFreshAuth()
   const startupRenewal = ensureFreshAuth(true)
   assert.ok(startupRenewal)
@@ -273,6 +276,40 @@ test('startup shares an in-flight renewal and waits for the new credentials', as
   await startupRenewal
   assert.equal(refreshSaved, true)
   assert.equal(rotations, 1)
+})
+
+test('scheduled tasks start with the window session only after credential restoration settles', async () => {
+  let restored!: () => void
+  const pending = new Promise<void>((resolve) => {
+    restored = resolve
+  })
+  const requests: RequestInit[] = []
+  const win = {
+    webContents: {
+      session: {
+        fetch: async (_url: string, request: RequestInit) => {
+          requests.push(request)
+          return { ok: true }
+        },
+      },
+    },
+  }
+  const restore = block(mainSource, 'async function restoreScheduleCredentials(', '/** 登出后台腿')
+  const start = runInNewContext(stripTypeScriptTypes(`${restore}\nrestoreScheduleCredentials`), {
+    backend: { baseUrl: 'http://localhost', stopping: false },
+    backendManaged: true,
+    ensureFreshAuth: () => pending,
+    appQuitting: false,
+    aliveMainWindow: () => win,
+    HOST_PROCESS_HEADER: 'X-ScholarSeed-Host-Key',
+    backendHostProcessKey: () => 'test-host',
+  }) as (window: typeof win) => Promise<void>
+  const starting = start(win)
+  assert.equal(requests.length, 0)
+  restored()
+  await starting
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].credentials, 'include')
 })
 
 test('the account base url comes from serve, never from a bundled default', () => {
