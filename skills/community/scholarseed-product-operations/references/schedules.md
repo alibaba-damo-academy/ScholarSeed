@@ -1,5 +1,16 @@
 # Scheduled tasks
 
+For current-project tasks, start with `scholarseed-cli schedule list` to get
+task IDs and revisions. Use `schedule history` for the selected task and its
+execution history. Use `schedule update`, `schedule enable` and
+`schedule disable` only on an explicit user request with the observed revision.
+After a revision conflict, read the latest task before deciding how to proceed.
+
+`schedule delete` and `schedule run` wait for the user's Desktop confirmation.
+Use a stable `request_id` for retries of the same manual run. A run receipt
+means the scheduler accepted the run. Match its `run_id` to the run entry's
+`id` in `schedule history` before reporting that the run succeeded.
+
 Create schedules only when the user explicitly delegates future one-time or recurring work.
 Do not execute the requested future work while setting up its schedule. Use the
 current conversation's project; without a project, ask the user to select one.
@@ -12,7 +23,7 @@ months without the chosen day are skipped. Do not silently change dates. Preserv
 permissions. Default to a concise task name if none is given.
 
 Once these details are clear and the user has requested creation, call
-`schedule/create` through `scholarseed-bridge`. Do not publish a proposal or ask
+`schedule/create` through `scholarseed-cli`. Do not publish a proposal or ask
 for another confirmation. Clarify missing details with ordinary conversation,
 without a card; do not create anything until they are complete.
 

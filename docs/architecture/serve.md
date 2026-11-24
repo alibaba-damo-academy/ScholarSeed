@@ -184,9 +184,34 @@ Only after suspension succeeds, reconcile the environment, writable roots, and m
 
 ### Product Tool-Contract Discovery and Bounded Correction
 
-[The Bridge registry](../../apps/serve/service/platform/bridge.py) owns operations, request models, and routing. The [stateless CLI](../../apps/serve/service/cli/bridge.py) derives all capability/operation subcommands and request validation from that registry. Use `scholarseed-bridge <capability> <operation>` with one of `--json`, `--request-file` or `--stdin`; these contain the business request only. Operation help and `contract describe` expose the current schema on demand. Discovery grants neither authorization nor prerequisites. The generic `scholarseed_bridge` native model tool is no longer registered; the dedicated `update_plan` and `publish_artifacts` tools retain their callback contracts.
+The Go CLI accepts one registered capability
+and operation per invocation. `--json`, `--request-file`, and `--stdin` are
+mutually exclusive. Omission supplies an empty object. Relative request files
+start at the shell's working directory and must stay inside the granted
+workspace. Their contents must be UTF-8. Parent traversal, symlinks, reparse
+points and non-regular files are rejected. Business paths inside the JSON keep
+the operation's own path semantics.
 
-The [grant Owner](../../apps/serve/service/platform/grants.py) creates one immutable, host-writable context file in a separate directory for an admitted turn. Its locator alone enters that Thread's ordinary execution environment through Runtime; the shared App Server process receives no session context or token. The CLI reads the file afresh on each invocation and never caches a current session, reads a token from environment variables, or accepts credential arguments. Serve binds the grant to the live owner, user, working directory, product turn, native turn, attachment and interruption generations, and execution activity. Completion, cancellation and detach revoke the host authority and remove the file. An old locator retains no authority after revocation. Crash residue cannot recreate an in-memory grant; Windows shared reads do not prevent another sandbox task from obtaining a different, currently live grant.
+The client sends a single POST and prints one JSON receipt on stdout. A true
+`ok` exits 0, a failed receipt exits 1, and parser errors exit 2. Missing
+request fields stay absent and explicit nulls survive when allowed by the
+registered request model. A supplied `--call-id` is a UUID normalized to
+lowercase hex. Otherwise the client generates one. HTTP error responses
+retain structured business receipts, including per-item errors on a batch.
+
+The Go CLI reads its host-issued context file from `SCHOLARSEED_BRIDGE_CONTEXT`
+by default. Use `--context-file` to select an absolute context path for one
+invocation. The channel uses a Unix socket on macOS and loopback HTTP on
+Windows. System proxies and redirects are disabled. Serve applies response
+budgets at its operation boundaries.
+Ordinary operations use a 30-second network inactivity limit and browser
+operations use 130 seconds. Operations or checkpoints registered as blocking
+retain the connect and write limit while waiting for confirmation without a
+read deadline. Interruption can leave a write outcome unknown.
+
+[The Bridge registry](../../apps/serve/service/platform/bridge.py) owns operations, request models and routing. The [Go CLI](../../apps/cli/README.md) generates offline help for its registered operations from those models. Use `scholarseed-cli --help` to find capabilities, then the group's or operation's `--help` for commands and request syntax. Serve validates business JSON, the active turn, permissions and target resources at invocation time and returns the outcome in the receipt. The dedicated `update_plan` and `publish_artifacts` tools retain their callback contracts.
+
+The [grant Owner](../../apps/serve/service/platform/grants.py) creates one immutable, host-writable context file in a separate directory for an admitted turn. Its locator alone enters that Thread's ordinary execution environment through Runtime. The shared App Server process receives no session context or token. The CLI reads the file afresh on each invocation. Serve binds the grant to the live owner, user, working directory, product turn, native turn, attachment and interruption generations, and execution activity. Completion, cancellation and detach revoke the host authority and remove the file. An old locator retains no authority after revocation. On Windows, shared reads allow another sandbox task to obtain a different grant while that grant is live.
 
 On macOS, restricted execution denies the entire grant store and grants a more specific read-only exception for its own context directory. The paired `deny_read_roots` / `read_only_roots` intent remains enforced by the Adapter. Windows explicitly permits sandbox tasks to share read access to live context files: the host creates them under the OS-resolved ProgramData account/profile namespace and the existing resource preparation grants the verified local sandbox group read access to the store, scope directories and files. Ancestors inside the owned namespace receive traversal only; ProgramData and user profiles are not repaired. This Windows policy does not claim peer-session credential confidentiality. It no longer submits the conflicting parent-deny/child-read pair for the Bridge store, while unrelated filesystem restrictions remain intact. Only trusted host authorities may write the files, and server-side live-turn revocation remains required. Explicit full-access execution retains its user-authorized filesystem authority.
 
@@ -200,7 +225,7 @@ Grant refresh is serialized by the attachment's activation lock, and the attachm
 | Windows, restricted | Shared sandbox-group read-only contexts in ProgramData; no peer-grant read isolation; loopback transport retains native network policy | Requires actual sandbox CLI reads, rejected writes, revocation, resume and installed-package evidence; local deterministic checks do not prove Windows acceptance |
 | Explicit full access | Retain the user-authorized filesystem/network authority; server-side turn and domain checks still apply | No isolation claim against another fully authorized OS process |
 
-Desktop development creates a relocatable Bridge launcher beside Skill Python, and packaged console-script assembly places it in `backend/bin/` on the Agent PATH. macOS uses a quoted relative interpreter; Windows uses the existing `.cmd`/CRT bootstrap or installed-component interpreter boundary. The storage Owner retains POSIX private modes and Windows no-reparse, host-writer admission. Windows context publication, ACL preparation and removal share the store mutex so concurrent tasks cannot expose partial files or remove pinned files during permission preparation. Platform contract tests are separate from actual Windows and packaged-build acceptance.
+Desktop exposes the native Go CLI on the Agent PATH beside the Skill Python launcher. Installed packages stage the binary in `backend/bin/`. The Python wheel keeps `scholarseed-bridge` as a retirement notice that exits with status 1. The storage Owner enforces POSIX private modes and Windows ACLs and rejects reparse points. Windows context publication, ACL preparation and removal share the store mutex so concurrent tasks cannot expose partial files or remove pinned files during permission preparation.
 
 The standalone `update_plan` uses flat model parameters. The host binds the write's `turn_id` through an authenticated dynamic tool callback; the model does not generate it. Explicit Bridge requests must still carry the real turn, and writes from stale callbacks or interrupted or completed turns remain rejected. Plan API reads, successful writes, and errors return the current state with an explicit `expected_revision` (zero when there is no plan); callers pass it unchanged to the next write. The server does not fill in or correct the requested revision, nor relax optimistic locking, idempotency, or the execution constraint that work must start before it can be completed.
 

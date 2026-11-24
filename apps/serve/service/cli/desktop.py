@@ -65,6 +65,7 @@ _ENV_SERVE_URL = "SCHOLARSEED_SERVE_URL"
 _DESKTOP_DIRNAME = "desktop"
 _SCHOLARSEED_SCRIPT = "scholarseed"
 _TOOLCHAIN_RELATIVE = ("scripts", "pre", "toolchain.cjs")
+_PRODUCT_CLI_RELATIVE = ("scripts", "cd", "cli.cjs")
 _ELECTRON_PACKAGE_RELATIVE = ("node_modules", "electron")
 _ELECTRON_PATH_FILE = "path.txt"
 _ELECTRON_DIST_DIRECTORY = "dist"
@@ -192,6 +193,8 @@ def _build_env(attach_url: Optional[str]) -> dict:
 
 def _run_harness(desktop: Path, node: str, env: dict, electron_flags: List[str]) -> int:
     """无头验证: build → electron . <flags>，等待真实 renderer/serve 链路结束。"""
+    if subprocess.call([node, str(desktop.joinpath(*_PRODUCT_CLI_RELATIVE))], cwd=desktop, env=env):
+        return 1
     print("[scholarseed] electron-vite build …", file=sys.stderr)
     toolchain = desktop.parents[1].joinpath(*_TOOLCHAIN_RELATIVE)
     if subprocess.call([node, str(toolchain), "npm", "run", "build"], cwd=desktop, env=env) != 0:

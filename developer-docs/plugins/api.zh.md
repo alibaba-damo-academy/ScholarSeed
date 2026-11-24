@@ -14,23 +14,23 @@ summary: 查询实际契约，区分前端 SDK、组件发现和 Skill 的后端
 
 [Plugin 概览](../plugins.zh.md)
 
-`scholarseed-bridge` 是书深后端的 CLI，供 Agent 查询资料、管理文献和展示对话卡片。Skill 通过 CLI 调用这些能力；卡片界面使用[前端 SDK](#前端-sdk)。
+`scholarseed-cli` 是书深后端的 CLI，供 Agent 查询资料、管理文献和展示对话卡片。Skill 通过 CLI 调用这些能力；卡片界面使用[前端 SDK](#前端-sdk)。
 
 ## 使用 CLI
 
-在书深的 Agent 执行环境中运行，命令格式为 `scholarseed-bridge <能力组> <操作> --json '<请求>'`：
+在书深的 Agent 执行环境中运行，命令格式为 `scholarseed-cli <能力组> <操作> --json '<请求>'`：
 
 ```sh
-scholarseed-bridge history list --json '{"limit":5}'
-scholarseed-bridge component catalog --json '{"include_ui":true}'
-scholarseed-bridge component preflight --json '{"slots":["reading.focus"]}'
+scholarseed-cli history list --json '{"limit":5}'
+scholarseed-cli component catalog --json '{"include_ui":true}'
+scholarseed-cli component preflight --json '{"slots":["reading.focus"]}'
 ```
 
 CLI 自动使用当前会话的项目和授权。用 `--help` 查看参数：
 
 ```sh
-scholarseed-bridge --help
-scholarseed-bridge component request --help
+scholarseed-cli --help
+scholarseed-cli component request --help
 ```
 
 本页用 `{capability, operation, request}` 表示操作。调用 CLI 时，将 `capability` 和 `operation` 作为位置参数，内部 `request` 对象通过 `--json` 传入。
@@ -134,7 +134,7 @@ mount(state => React.createElement(Notes, { state }));
 
 ### 当前 CLI 工具列表
 
-表中名称接在 `scholarseed-bridge` 后。
+表中名称接在 `scholarseed-cli` 后。
 
 | 子命令与操作 | 做什么 | 运行后的影响与注意事项 |
 | --- | --- | --- |

@@ -29,7 +29,7 @@ SCRIPTS = SKILL / "scripts"
 OPEN_DOWNLOAD_ADAPTER = SKILL / "modules" / "open-download" / "adapter.py"
 PAID_ADAPTER_PATH = SKILL / "modules" / "paid-download" / "adapter.py"
 ESCALATION_TOKEN = "require_escalated"
-BRIDGE_COMMAND = "scholarseed-bridge"
+BRIDGE_COMMAND = "scholarseed-cli"
 SCANNED_SUFFIXES = {".py", ".md", ".json", ".yaml", ".yml", ".txt", ".toml"}
 FORBIDDEN_IMPORTS = {"urllib", "httpx", "requests", "socket", "ssl", "http"}
 
@@ -238,7 +238,7 @@ class AcquireResultContract(unittest.TestCase):
             load_acquire_result(self.run)
         message = str(caught.exception)
         self.assertIn(ACQUIRE_RESULT_RELATIVE, message)
-        self.assertIn("scholarseed-bridge", message)
+        self.assertIn("scholarseed-cli", message)
         self.assertIn("acquire", message)
 
     def test_unsuccessful_or_non_managed_records_are_refused(self) -> None:

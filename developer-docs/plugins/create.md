@@ -209,7 +209,7 @@ The descriptor's `preview` field connects this scenario to `focus.js`. `data` is
 
 ## Request the Card
 
-After installation and enabling, the AI requests the card with `scholarseed-bridge component request`, passing the inner `request` object below with `--json`.
+After installation and enabling, the AI requests the card with `scholarseed-cli component request`, passing the inner `request` object below with `--json`.
 
 ```json
 {

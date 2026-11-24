@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import { apiBase, DesktopSession, waitForFinishedTurn } from './fixtures/electron'
 import { createRuntime, seedLiveConfig } from './fixtures/runtime'
 
-const BROWSER_LIST_PROMPT = '请在当前会话 Shell 中只运行一次 scholarseed-bridge browser list，列出我在产品内打开的浏览器标签，然后简短回复标签的站点。'
+const BROWSER_LIST_PROMPT = '请在当前会话 Shell 中只运行一次 scholarseed-cli browser list，列出我在产品内打开的浏览器标签，然后简短回复标签的站点。'
 const PUBLIC_PAGE = 'https://www.iana.org/'
 
 test('real Agent lists a page hosted inside the Desktop browser', async ({}, testInfo) => {
