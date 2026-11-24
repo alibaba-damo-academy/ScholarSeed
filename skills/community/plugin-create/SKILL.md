@@ -3,7 +3,7 @@ name: plugin-create
 display_name_zh: 创建插件
 description: Create or revise a local ScholarSeed workflow plugin with editable source and an inspected installation ZIP. Use to build plugins, author fixed OpenUI layouts or custom OpenUI components, and revise existing workflows.
 description_zh: 创建或迭代书深本地工作流插件，交付可编辑源码和经检查的安装包。适用于新建插件、编写固定 OpenUI 布局或自定义 OpenUI 组件，以及修改已有工作流。
-version: "2026.11.23+1"
+version: "2026.11.24+2"
 ---
 
 # Create a ScholarSeed workflow plugin
@@ -28,7 +28,7 @@ Define the expected output and failure cases before implementation using the [te
 
 Choose the simplest combination of [authoring patterns](#common-patterns). Read-only, script-driven and multi-file describe the Skill inside the plugin; none requires a custom component.
 
-Run `scholarseed-skill-python -m service.cli.plugins prepare "<skill-directory>/references/contract.json"` once. If matched, use the [snapshot](references/contract.json); otherwise use the returned contract. Use `describe` only if `prepare` is unavailable. Discover unknown domain operations with the contract's `native_contract_discovery`; discovery is not permission. Use the [interaction guide](references/interaction.md) to map each step to a supported surface:
+Run `scholarseed-skill-python -m service.cli.plugins prepare "<skill-directory>/references/contract.json"` once. If matched, use the [snapshot](references/contract.json); otherwise use the returned contract. Use `describe` only if `prepare` is unavailable. For product operations, use the contract's `cli_help` commands to find and read the operation's help. Use the [interaction guide](references/interaction.md) to map each step to a supported surface:
 
 - Honor the requested placement. Otherwise, weigh content length, its relationship to the surrounding Markdown, and delivery complexity. Embed content that directly explains or supports nearby prose. Use the side workbench for a standalone deliverable the user can explore independently, especially when it needs more space. Even display-only results can benefit from the workbench when users need to switch between or cross-reference several views. When both apply, keep the relevant summary with the prose and put the full result behind the conversation card's **Open** action.
 - For a conversation result that fits the host catalog, use a fixed OpenUI Lang layout. When it needs a new visual component, define an OpenUI component and bundle its registry and renderer in an isolated plugin entry. Both routes take business JSON at a private slot.

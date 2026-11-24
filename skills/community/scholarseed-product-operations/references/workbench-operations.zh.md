@@ -26,6 +26,6 @@
 
 切换语言返回 `confirmation_required` 时，提示用户检查未保存文件并在软件内确认或取消。仅在回执确认已完成后报告成功。不要重试，也不要替用户确认保存。
 
-参见[操作契约](scholarseed-cli/contracts/workbench.jsonl)。
+用 `scholarseed-cli workbench --help` 查看操作，用目标操作的 `--help` 查看请求格式。
 
 若没有活动项目，提示用户先选择项目。若操作完成前项目已变化，告知用户并等待新请求。收到 `status: completed` 后，再确认页面跳转或偏好更新。工具不可用时，给出手动步骤。即使界面开关已变化，写入失败时也要说明保存失败。结果未确认时，向用户说明不确定性。

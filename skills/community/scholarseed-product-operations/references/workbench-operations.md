@@ -26,6 +26,6 @@ When the user asks you to do it, including a follow-up such as â€œDo it for me,â
 
 When language switching returns `confirmation_required`, ask the user to review the existing unsaved-file dialog and act there. Report the change only after a completed receipt. Do not retry or approve an unsaved-file action on the user's behalf.
 
-See the [operation contracts](scholarseed-cli/contracts/workbench.jsonl).
+Use `scholarseed-cli workbench --help` to find operations and the selected operation's `--help` for its request.
 
 If no project is active, ask the user to select one. If the project changes before the operation completes, tell the user and wait for a new request. Confirm a navigation or preference update after the tool returns `status: completed`. If the tool is unavailable, give the manual steps. If the write fails, explain the failed save even if the switch changed on screen. If the outcome is unconfirmed, report that uncertainty.

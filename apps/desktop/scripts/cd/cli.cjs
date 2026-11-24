@@ -23,7 +23,7 @@ async function prepareCLI({repo, bin, runDirectory, goArchive, environment = pro
     }
     run(go, ['build', '-buildvcs=false', '-trimpath', '-o', staged, COMMAND_PACKAGE],
       dependencyEnvironment, moduleDirectory)
-    run(staged, ['help', 'history', 'list'], env, moduleDirectory)
+    run(staged, ['history', 'list', '--help'], env, moduleDirectory)
     if (!fs.existsSync(executable) || !fs.readFileSync(executable).equals(fs.readFileSync(staged))) {
       fs.renameSync(staged, executable)
     }

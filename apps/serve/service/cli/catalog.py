@@ -96,14 +96,15 @@ def _operation(
 
 def catalog_bytes(help_source: Path = HELP_SOURCE) -> bytes:
     help_data = json.loads(help_source.read_text(encoding="utf-8"))
+    operations = {key: entry for key, entry in BRIDGE_REQUESTS.items() if entry.cli_exposed}
     authored = {
         (capability, operation): details
         for capability, group in help_data.items()
         for operation, details in group["operations"].items()
     }
-    if not authored.keys() == BRIDGE_REQUESTS.keys():
-        missing = sorted(BRIDGE_REQUESTS.keys() - authored.keys())
-        obsolete = sorted(authored.keys() - BRIDGE_REQUESTS.keys())
+    if authored.keys() != operations.keys():
+        missing = sorted(operations.keys() - authored.keys())
+        obsolete = sorted(authored.keys() - operations.keys())
         raise ValueError(f"Operation help coverage differs: missing={missing}, obsolete={obsolete}")
     groups = {
         capability: _description(group.get("summary"), f"{capability} capability")
@@ -112,7 +113,7 @@ def catalog_bytes(help_source: Path = HELP_SOURCE) -> bytes:
     document = {
         "groups": groups,
         "operations": [
-            _operation(key, entry, authored[key]) for key, entry in sorted(BRIDGE_REQUESTS.items())
+            _operation(key, entry, authored[key]) for key, entry in sorted(operations.items())
         ],
         "wire": {
             "context_env": BRIDGE_CONTEXT_ENV,

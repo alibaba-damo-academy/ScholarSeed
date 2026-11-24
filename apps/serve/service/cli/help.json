@@ -34,13 +34,6 @@
       "request": {"summary":"Present a registered component and await its supported user interaction.","result":"Returns the receipt or decision associated with the request ID.","example":{"request_id":"request-123","slot":"example.summary","title":"Source summary","data":{}}}
     }
   },
-  "contract": {
-    "summary": "Check the live operation registry and request schemas.",
-    "operations": {
-      "list": {"result":"Returns a capability page and next_offset.","example":{}},
-      "describe": {"summary":"Read one operation's current request schema, scope, effect and prerequisites.","result":"Returns the schema and version or available alternatives.","example":{"target_capability":"history","target_operation":"list"}}
-    }
-  },
   "discovery": {
     "summary": "Discover hot papers and related research from PaperHub.",
     "operations": {
