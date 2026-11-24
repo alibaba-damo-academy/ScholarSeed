@@ -71,10 +71,7 @@ export function SelectionReference({
           }}
         >
           <Icon name="quote" size={12} />
-          <span
-            title={label}
-            className="max-w-[var(--vds-conversation-reference-label-width)] truncate"
-          >
+          <span className="max-w-[var(--vds-conversation-reference-label-width)] truncate">
             {label}
           </span>
           <span className="shrink-0 text-[var(--vds-text-tertiary)]">
@@ -214,10 +211,7 @@ export function ConversationReference({
           ) : (
             <Icon name="quote" size={12} />
           )}
-          <span
-            className="max-w-[var(--vds-conversation-reference-label-width)] overflow-hidden text-ellipsis whitespace-nowrap"
-            title={label}
-          >
+          <span className="max-w-[var(--vds-conversation-reference-label-width)] overflow-hidden text-ellipsis whitespace-nowrap">
             {label}
           </span>
         </Button>

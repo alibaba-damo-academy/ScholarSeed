@@ -103,9 +103,7 @@ export function ImageStrip({
                 </Button>
               </Tooltip>
               {showNames && (
-                <div className="truncate text-[var(--vds-text-secondary)]" title={image.name}>
-                  {image.name}
-                </div>
+                <div className="truncate text-[var(--vds-text-secondary)]">{image.name}</div>
               )}
               {renderActions && (
                 <div

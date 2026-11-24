@@ -292,7 +292,6 @@ export function ProjectPanel(): React.JSX.Element {
             ) : (
               <Button
                 className="project-item-name"
-                title={project.root}
                 data-testid={`project-open-${project.id}`}
                 variant="ghost"
                 onDoubleClick={() => {
@@ -336,7 +335,6 @@ export function ProjectPanel(): React.JSX.Element {
                   checked={!skipped.includes(entry.source)}
                   data-testid={`project-migration-entry-${entry.source}`}
                   label={`${entry.source} → ${entry.target}`}
-                  title={`${entry.source} → ${entry.target}`}
                   onCheckedChange={(checked) =>
                     setSkipped((current) =>
                       checked
@@ -391,9 +389,7 @@ export function ProjectPanel(): React.JSX.Element {
               className="project-item"
               data-testid={`project-link-${root.rootId}`}
             >
-              <span className="project-item-label" title={root.sourcePath}>
-                {root.mountPath}
-              </span>
+              <span className="project-item-label">{root.mountPath}</span>
               {root.available ? null : (
                 <span className="project-item-badge is-warning">{t('invalidLink')}</span>
               )}
@@ -444,9 +440,7 @@ export function ProjectPanel(): React.JSX.Element {
           <ul className="project-list">
             {trashed.slice(0, 5).map((entry) => (
               <li key={`${entry.at}-${entry.path}`} className="project-item">
-                <span className="project-item-label" title={entry.path}>
-                  {entry.path.split('/').pop()}
-                </span>
+                <span className="project-item-label">{entry.path.split('/').pop()}</span>
                 <span className="project-item-badge">
                   {format.date(entry.at * 1000, { dateStyle: 'short', timeStyle: 'medium' })}
                 </span>

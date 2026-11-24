@@ -136,10 +136,7 @@ function SearchPreview({ papers }: { papers: ConversationSearchPaper[] }): React
           {papers.map((paper) => (
             <li key={paper.id} className={rowClass}>
               <BookOpenText aria-hidden className="size-[var(--vds-icon-6)] shrink-0" />
-              <span
-                className="min-w-0 flex-1 truncate font-[var(--vds-fw-regular)]"
-                title={paper.title}
-              >
+              <span className="min-w-0 flex-1 truncate font-[var(--vds-fw-regular)]">
                 {paper.title}
               </span>
             </li>
