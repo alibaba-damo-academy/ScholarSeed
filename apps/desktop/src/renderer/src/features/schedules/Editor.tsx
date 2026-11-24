@@ -123,6 +123,16 @@ export function Editor({
     (entry) => entry.key === value.execution.model_key && !entry.disabled
   )
   const canSave = modelAvailable && scheduleValid(value)
+  const intervalError =
+    value.interval_minutes === undefined
+      ? t('intervalRequired')
+      : value.interval_minutes < 1
+        ? t('intervalMinimum', { min: 1 })
+        : value.interval_minutes > INTERVAL_LIMIT
+          ? t('intervalMaximum', { max: INTERVAL_LIMIT })
+          : !Number.isInteger(value.interval_minutes)
+            ? t('intervalInteger')
+            : null
   const submit = async (): Promise<void> => {
     if (pending.current || !canSave) return
     pending.current = true
@@ -225,17 +235,33 @@ export function Editor({
                     <Input
                       type="number"
                       aria-label={t('interval')}
+                      aria-describedby={intervalError ? `${id}-interval-error` : undefined}
                       min={1}
                       max={INTERVAL_LIMIT}
                       step={1}
-                      value={value.interval_minutes ?? 30}
-                      onChange={(event) => update({ interval_minutes: Number(event.target.value) })}
+                      value={value.interval_minutes ?? ''}
+                      onChange={(event) =>
+                        update({
+                          interval_minutes:
+                            event.target.value === '' ? undefined : Number(event.target.value),
+                        })
+                      }
+                      invalid={Boolean(intervalError)}
                       required
                       disabled={busy}
                     />
                     <span className="shrink-0 text-[var(--vds-text-secondary)]">
                       {t('minutes')}
                     </span>
+                    {intervalError && (
+                      <span
+                        id={`${id}-interval-error`}
+                        role="alert"
+                        className="text-[var(--vds-error-text-primary)]"
+                      >
+                        {intervalError}
+                      </span>
+                    )}
                   </div>
                 )}
                 <Timing value={value} disabled={busy} onChange={update} />
