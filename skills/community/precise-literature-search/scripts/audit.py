@@ -13,6 +13,7 @@ from evidence import original_pages
 from io_utils import atomic_write_json, utc_now
 from l1 import evidence_asset
 from post_open_gate import MANAGED_STORAGE
+from process_control import cancellation_scope
 from pypdf import PdfReader
 from reading import citation_evidence
 from run_state import read_state, report_catalog
@@ -40,7 +41,15 @@ def extract_pages(run: Path, paper: dict, entry: dict, documents: dict, page_cac
         key = (paper["paper_id"], revision)
         if key not in documents:
             workspace = activation_request(run)["request"]["workspace"]
-            asset = evidence_asset(run, workspace, paper["paper_id"], revision, paper["language"])
+            with cancellation_scope() as check_cancelled:
+                asset = evidence_asset(
+                    run,
+                    workspace,
+                    paper["paper_id"],
+                    revision,
+                    paper["language"],
+                    check_cancelled=check_cancelled,
+                )
             documents[key] = asset["source_snapshot"]["fragments"]
         anchors = entry["pages"]
         if len(anchors) > MAX_PAGES:

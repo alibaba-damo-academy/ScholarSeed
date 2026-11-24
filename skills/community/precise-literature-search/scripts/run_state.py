@@ -393,6 +393,7 @@ def _no_readable_fulltext(run_dir: Path, state: dict[str, Any]) -> bool:
         ):
             raise ValueError("invalid download manifest paper identity")
         expected = {p["paper_id"]: p for p in manifest["papers"] if p.get("status") == "downloaded"}
+        structured = outcome.get("evidence_mode") == STRUCTURED
         seen: set[str] = set()
         has_readable = False
         for paper in papers:
@@ -405,7 +406,14 @@ def _no_readable_fulltext(run_dir: Path, state: dict[str, Any]) -> bool:
             ):
                 raise ValueError("reading outcomes must uniquely cover downloaded manifest entries")
             evidence = paper.get("file_path")
-            if evidence != entry.get("file_path"):
+            if entry.get("storage") == "managed" and not structured:
+                if paper["status"] == "readable" and not evidence:
+                    raise ValueError("legacy managed reading requires run-contained text evidence")
+                if evidence is not None:
+                    _resolve_run_path(run_dir, evidence)
+                if paper.get("revision") not in (None, entry.get("revision")):
+                    raise ValueError("legacy managed reading must match its recorded revision")
+            elif evidence != entry.get("file_path"):
                 raise ValueError("reading outcome must name the downloaded file it used")
             seen.add(paper_id)
             has_readable |= paper["status"] == "readable"

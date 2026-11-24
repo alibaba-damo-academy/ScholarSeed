@@ -14,7 +14,7 @@ from unittest import mock
 import finalize
 import run_state
 import stage
-from audit import inspect_sources
+from audit import extract_pages, inspect_sources
 from evidence import evidence_row
 from io_utils import atomic_write_json, read_json
 from reading import OUTCOME_FILE, SUMMARY_FILE, validate_targeted_checks
@@ -352,6 +352,27 @@ class ReportNamingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "input changed"):
             inspect_sources(self.run, report["token"], [f"1:{paper['evidence'][0]['evidence_id']}"])
 
+    def test_managed_targeted_check_passes_cancellation_to_evidence_lookup(self):
+        managed = {
+            "paper_id": "managed-paper",
+            "revision": "sha256:" + "a" * 64,
+            "storage": "managed",
+            "language": "en",
+        }
+        with (
+            mock.patch(
+                "audit.activation_request", return_value={"request": {"workspace": "research/run"}}
+            ),
+            mock.patch(
+                "audit.evidence_asset",
+                autospec=True,
+                return_value={"source_snapshot": {"fragments": {}}},
+            ) as lookup,
+        ):
+            pages = extract_pages(self.run, managed, {"pages": [1]}, {}, {})
+        self.assertEqual(pages[0]["page"], 1)
+        self.assertTrue(callable(lookup.call_args.kwargs["check_cancelled"]))
+
     def test_local_paid_handoff_and_completion(self):
         manifest = self.local_manifest()
         handoff = stage.prepare_reading(self.run, "user_explicit")
@@ -410,6 +431,46 @@ class ReportNamingTests(unittest.TestCase):
             stage.prepare_reading(self.run, "user_explicit")
         self.assertFalse((self.run / "reading-outcome.json").exists())
         self.assertEqual(run_state.read_state(self.run)["status"], "DOWNLOADING_OPEN")
+
+    def test_legacy_managed_reading_can_finish_without_migrating_evidence(self):
+        manifest = self.local_manifest()
+        managed = manifest["papers"][0]
+        managed.update(storage="managed", ref="paper:paper", file_path=None)
+        manifest_path = self.run / "downloads/manifest.json"
+        atomic_write_json(manifest_path, manifest)
+        handoff = stage.prepare_reading(self.run, "user_explicit")
+        evidence_path = "work-reading/paper.txt"
+        (self.run / evidence_path).write_text(QUOTE, encoding="utf-8")
+        outcome = {
+            "schema_version": "1.0",
+            "run_id": self.run.name,
+            "search_round": 1,
+            "manifest_sha256": stage.digest(manifest_path),
+            "papers": [
+                {
+                    "paper_id": "paper",
+                    "file_path": evidence_path,
+                    "storage": "managed",
+                    "revision": managed["revision"],
+                    "status": "readable",
+                    "reason": None,
+                }
+            ],
+        }
+        atomic_write_json(self.run / OUTCOME_FILE, outcome)
+        (self.run / READ_REPORT).write_text("Evidence coverage.", encoding="utf-8")
+        (self.run / SUMMARY_FILE).write_text(
+            "Interaction summary: A finding.\nQuery-specific evidence: [1].", encoding="utf-8"
+        )
+        stage.complete(self.run, "reading", handoff["token"])
+        report = stage.prepare_report(self.run, "user_explicit")
+        (self.run / "final_report.md").write_text(
+            "Evidence supports the finding [1].\n\n## References\n\n[1] Paper\n",
+            encoding="utf-8",
+        )
+        stage.complete(self.run, "final-report", report["token"])
+        self.assertEqual(run_state.read_state(self.run)["status"], "COMPLETED")
+        self.assertEqual(read_json(self.run / OUTCOME_FILE), outcome)
 
     def test_resume_recreates_single_batch_command(self):
         self.local_manifest()

@@ -678,17 +678,16 @@ def validate_reading(run: Path, *, generate_summary=False) -> dict:
             raise ValueError(
                 f"{paper['paper_id']} is claimed readable without a product-verified full text"
             )
-        if entry.get("storage") == "managed":
-            if paper.get("ref") != entry.get("ref") or paper.get("revision") != entry.get(
-                "revision"
-            ):
-                raise ValueError("managed reading must match its authorized ref and revision")
+        managed = entry.get("storage") == "managed"
+        if structured and managed:
             continue
         evidence = paper.get("file_path")
-        if evidence != by_id[paper["paper_id"]].get("file_path"):
+        if not managed and evidence != entry.get("file_path"):
             raise ValueError(
                 "readable outcome must name its manifest local PDF, not a text cache or another paper"
             )
+        if managed and paper.get("revision") not in (None, entry.get("revision")):
+            raise ValueError("legacy managed reading must match its recorded revision")
         if not isinstance(evidence, str) or not evidence:
             raise ValueError("readable outcome must name the run-contained evidence it used")
         path = contained(run, evidence)

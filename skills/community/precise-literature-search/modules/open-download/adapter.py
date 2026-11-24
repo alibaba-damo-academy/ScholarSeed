@@ -186,7 +186,7 @@ def build_manifest(
         )
 
     warnings = [
-        "Managed full texts have revision-verified local PDF copies in the run directory.",
+        "Full texts are held in product managed storage; the run keeps their references, not PDF copies.",
         "serve acquires by arXiv id or DOI; only papers it reported as failed may reach paper-dl.",
         "Entries come from the host-relayed bridge response; serve re-verifies them at delivery.",
     ]
