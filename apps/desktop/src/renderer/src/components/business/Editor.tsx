@@ -118,7 +118,7 @@ export const ComposerEditor = React.memo(function ComposerEditor({
   onKeyDown,
   prediction = '',
   typographyClassName = '',
-  predictionLabel,
+  predictionLabel: _predictionLabel,
   onDismissPrediction,
   onTemplateSubmit,
   ...props
@@ -600,7 +600,6 @@ export const ComposerEditor = React.memo(function ComposerEditor({
       ref={inputRef}
       value={text}
       placeholder={!text && prediction ? prediction : props.placeholder}
-      title={prediction ? predictionLabel : props.title}
       aria-keyshortcuts={prediction ? 'Tab ArrowRight' : undefined}
       data-prediction={Boolean(!text && prediction)}
       onChange={(event) => {

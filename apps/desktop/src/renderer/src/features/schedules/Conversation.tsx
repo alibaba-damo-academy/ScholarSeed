@@ -197,14 +197,17 @@ export function ScheduleConversationEdit(): React.JSX.Element | null {
   if (!task || !project) return null
   return (
     <>
-      <IconButton
-        variant="ghostIcon"
-        size="md"
-        label={t('editTaskTitle', { name: task.name })}
-        icon={<Pencil />}
-        data-testid="schedule-toolbar-edit"
-        onClick={() => setEditing(true)}
-      />
+      <Tooltip content={t('editTaskTitle', { name: task.name })} side="bottom">
+        <IconButton
+          variant="ghostIcon"
+          size="md"
+          label={t('editTaskTitle', { name: task.name })}
+          title={undefined}
+          icon={<Pencil />}
+          data-testid="schedule-toolbar-edit"
+          onClick={() => setEditing(true)}
+        />
+      </Tooltip>
       {editing && (
         <Editor
           editing

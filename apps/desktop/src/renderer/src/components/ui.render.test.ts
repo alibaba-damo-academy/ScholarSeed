@@ -549,7 +549,7 @@ test('navigation button preserves its label, keyboard activation and disabled se
     })
     assert.deepEqual(typography, { weight: '600', size: '14px', line: '20px' })
     await expect(trigger).toHaveAccessibleName('一个很长的项目名称用于验证省略与完整名称')
-    await expect(trigger).toHaveAttribute('title', '一个很长的项目名称用于验证省略与完整名称')
+    await expect(trigger).not.toHaveAttribute('title')
     await expect(trigger.locator('.icon-a-line-switch-arrow-left-s')).toBeVisible()
     await expect(trigger.locator('.lucide-chevron-down')).toHaveCSS('stroke-width', '1.1px')
     const geometry = await trigger.evaluate((element) => {

@@ -70,7 +70,6 @@ export function MissingIcon({
         fontSize: Math.round(size * 0.6),
         ...style,
       }}
-      title={missingLabel}
       {...props}
     >
       {t('icon.missingMark')}

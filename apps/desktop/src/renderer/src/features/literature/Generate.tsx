@@ -244,7 +244,7 @@ function GenerateNote({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-[var(--vds-space-2)] text-[var(--vds-text-tertiary)]">
                         <span>{label}</span>
-                        <span title={pdf(`pdfAnnotation.filter.${mark.style}`)}>
+                        <span>
                           <MarkIcon size={14} />
                         </span>
                       </div>

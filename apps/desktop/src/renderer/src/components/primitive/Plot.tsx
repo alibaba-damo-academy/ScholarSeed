@@ -119,11 +119,7 @@ export function PlotFrame({
       >
         <div data-testid="plot-header" className={CARD_HEADER}>
           {title && framed ? (
-            <span
-              ref={heading}
-              title={title}
-              className="min-w-0 truncate font-[var(--vds-fw-regular)]"
-            >
+            <span ref={heading} className="min-w-0 truncate font-[var(--vds-fw-regular)]">
               {title}
             </span>
           ) : null}

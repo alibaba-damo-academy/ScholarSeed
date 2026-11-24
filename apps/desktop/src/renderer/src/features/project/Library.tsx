@@ -111,13 +111,6 @@ export function Library({ tabId }: { tabId?: string }): React.JSX.Element {
                 <SelectTrigger
                   variant="toolbar"
                   aria-label={t('fileCategory')}
-                  title={t(
-                    category === 'materials'
-                      ? 'materials'
-                      : category === 'literature'
-                        ? 'papers'
-                        : 'outputs'
-                  )}
                   className="!h-[var(--vds-control-height-md)] !min-h-0 !min-w-0 !w-auto max-w-[var(--vds-library-toolbar-category-width)] !gap-[var(--vds-space-1)] ![padding:0_var(--vds-space-2)]"
                 >
                   <SelectValue />

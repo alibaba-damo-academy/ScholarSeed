@@ -22,11 +22,7 @@ function ProjectCard({ project }: { project: Project }): React.JSX.Element {
   const updated = projectTimeLabel(summary.activityAt, t, format)
 
   return (
-    <article
-      className="project-card"
-      data-testid={`project-card-${project.name}`}
-      title={!isProjectAvailable(project) ? t('cards.unavailable') : undefined}
-    >
+    <article className="project-card" data-testid={`project-card-${project.name}`}>
       <Button
         className="project-card-main disabled:pointer-events-none"
         disabled={!isProjectAvailable(project)}
@@ -36,7 +32,6 @@ function ProjectCard({ project }: { project: Project }): React.JSX.Element {
           act.selectProject(project.id)
           act.openWorkbenchView('resource')
         }}
-        title={isProjectAvailable(project) ? t('cards.enter', { name: project.name }) : undefined}
         variant="ghost"
       >
         <span className="project-card-head">
@@ -46,9 +41,7 @@ function ProjectCard({ project }: { project: Project }): React.JSX.Element {
           <strong>{project.name}</strong>
         </span>
         <span className="project-card-description">{t('cards.description')}</span>
-        <span className="project-card-path" title={project.path}>
-          {project.path}
-        </span>
+        <span className="project-card-path">{project.path}</span>
         <span className="project-card-footer">
           <span>{t('cards.chats', { total: summary.chats })}</span>
           <span>
