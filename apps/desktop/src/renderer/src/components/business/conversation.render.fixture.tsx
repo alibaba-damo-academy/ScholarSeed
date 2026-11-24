@@ -101,13 +101,19 @@ export function Fixture(): React.JSX.Element {
           },
         },
       })
+      conversation.splice(
+        0,
+        conversation.length,
+        ...conversation.filter((item) => item.kind !== 'tool')
+      )
     }
-    conversation.push({
-      kind: 'agent',
-      text: '正在整理公开结果。',
-      itemId: 'tail',
-      turnId: 'active',
-    })
+    if (!turnSourceViewport)
+      conversation.push({
+        kind: 'agent',
+        text: '正在整理公开结果。',
+        itemId: 'tail',
+        turnId: 'active',
+      })
     set({
       activeSession: SESSION_ID,
       threads: {
@@ -116,9 +122,13 @@ export function Fixture(): React.JSX.Element {
           sessionId: SESSION_ID,
           title: '组合几何',
           lastSeq: 1,
-          running: true,
-          status: 'running',
-          turnOutcomes: { active: 'running' },
+          running: !turnSourceViewport,
+          status: turnSourceViewport ? 'done' : 'running',
+          turnOutcomes: turnSourceViewport
+            ? Object.fromEntries(
+                Array.from({ length: 20 }, (_, index) => [`turn-${index}`, 'completed'])
+              )
+            : { active: 'running' },
           conversation,
         },
       },

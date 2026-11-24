@@ -230,7 +230,9 @@ test('turn sources follow the conversation viewport, refresh when visible, and c
     const oldTurn = content.getByText('公开问题 0', { exact: true })
     const lastTurn = content.getByText('公开问题 19', { exact: true })
     const lastAnswer = page.locator('[data-message-item-id="agent-19"]')
-    const lastSources = lastAnswer.locator('[data-answer-source-list]')
+    const lastSources = page.locator(
+      '[data-message-item-id="agent-19"] + div [data-answer-source-list]'
+    )
     await expect(lastSources).toBeVisible()
     await expect(oldTurn).not.toBeInViewport()
     assert.equal(calls('turn-0'), 0)
@@ -238,7 +240,8 @@ test('turn sources follow the conversation viewport, refresh when visible, and c
       .getByText(/^公开历史 19/)
       .evaluate((node) => node.getBoundingClientRect().bottom)
     const sourceTop = await lastSources.evaluate((node) => node.getBoundingClientRect().top)
-    const copyTop = await lastAnswer
+    const copyTop = await lastSources
+      .locator('..')
       .getByRole('button', { name: '复制消息' })
       .evaluate((node) => node.getBoundingClientRect().top)
     assert.ok(answerBottom <= sourceTop && sourceTop < copyTop)
@@ -247,7 +250,7 @@ test('turn sources follow the conversation viewport, refresh when visible, and c
     await expect(oldTurn).toBeInViewport()
     await expect.poll(() => calls('turn-0')).toBe(1)
     const oldFooter = page.locator(
-      '[data-message-item-id="card-only-turn"] + [data-answer-source-list]'
+      '[data-message-item-id="card-only-turn"] + div [data-answer-source-list]'
     )
     await expect(oldFooter).toBeInViewport()
 
@@ -309,13 +312,13 @@ test('turn sources bound concurrent reads and discard offscreen turns awaiting a
 
     release.resolve()
     const cardSources = page.locator(
-      '[data-message-item-id="card-only-turn"] + [data-answer-source-list]'
+      '[data-message-item-id="card-only-turn"] + div [data-answer-source-list]'
     )
     await expect(cardSources).toBeVisible()
     assert.equal(requested.includes('turn-10'), false)
     await visit(10)
     const middleSources = page.locator(
-      '[data-message-item-id="agent-10"] [data-answer-source-list]'
+      '[data-message-item-id="agent-10"] + div [data-answer-source-list]'
     )
     await expect(middleSources).toBeVisible()
     assert.equal(requested.filter((id) => id === 'turn-10').length, 1)
@@ -325,7 +328,7 @@ test('turn sources bound concurrent reads and discard offscreen turns awaiting a
     const tailIndex = Number(tail.slice('turn-'.length))
     await visit(tailIndex)
     await expect(
-      page.locator(`[data-message-item-id="agent-${tailIndex}"] [data-answer-source-list]`)
+      page.locator(`[data-message-item-id="agent-${tailIndex}"] + div [data-answer-source-list]`)
     ).toBeVisible()
     assert.equal(requested.filter((id) => id === tail).length, 1)
   } finally {

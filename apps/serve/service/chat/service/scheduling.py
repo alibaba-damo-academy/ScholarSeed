@@ -1,8 +1,10 @@
 import asyncio
+from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from service.chat.constants import PRODUCT_TURN_OUTCOME_COMPLETED, PRODUCT_TURN_OUTCOME_INTERRUPTED
 from service.chat.persistence.catalog import SessionPrincipal
@@ -60,7 +62,12 @@ class ScheduledCreation:
             None,
             True,
         )
-        return CreatedSchedule(task_id=saved["id"])
+        # A retried creation can arrive after the scheduler has advanced next_at.
+        first_due = schedule.next_after(saved["created_at"])
+        return CreatedSchedule(
+            task_id=saved["id"],
+            first_run_at=datetime.fromtimestamp(first_due, ZoneInfo(schedule.timezone)),
+        )
 
 
 class ScheduledConversations:
