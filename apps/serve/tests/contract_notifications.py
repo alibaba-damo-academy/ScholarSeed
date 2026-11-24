@@ -11,6 +11,7 @@ from unittest.mock import patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from service.content.persistence.catalog import ContentCatalog, ProjectRow
 from service.literature.api.catalogue import register_global_routes
 from service.literature.persistence.store import LiteratureRepository
 from service.literature.schema import LiteratureItem
@@ -28,6 +29,21 @@ class CommitNotifications(unittest.TestCase):
             self.received.extend,
             (NotificationRule("document", "INSERT", ChangeTopic.RECORDS, "'owner'", "NEW.id"),),
         )
+
+    def test_catalog_invalidates_only_the_committed_project_including_delete(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = ContentCatalog(Path(tmp) / "catalog.sqlite3")
+            changed = []
+            catalog.project_changed = changed.append
+            row = ProjectRow("p", "Paper", tmp, "managed", 1.0)
+            catalog.insert_project(row)
+            catalog.set_project_archived("p", 2.0)
+            catalog.set_project_archived("p", None)
+            with self.assertRaises(RuntimeError), catalog._tx() as connection:
+                connection.execute("UPDATE projects SET pinned=1")
+                raise RuntimeError("roll back")
+            catalog.delete_project("p")
+            self.assertEqual(changed, ["p"] * 4)
 
     def test_commit_is_the_publication_boundary(self) -> None:
         with self.connection:
