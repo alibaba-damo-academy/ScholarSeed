@@ -174,6 +174,8 @@ for (const outcome of ['ready', 'manual-ready', 'missing-receipt', 'candidate-re
     const worker = runInNewContext(preparationWorker, {
       app: { getVersion: () => '0.2.0' },
       currentUpdateSnapshot: () => ({ phase: 'preparing', candidate: release }),
+      completeUpdateLaunch: undefined,
+      macShutdownReady: false,
       macStartupDecision: undefined,
       preparationPolicy: {},
       process: { platform: 'darwin' },
@@ -203,6 +205,7 @@ for (const outcome of ['ready', 'manual-ready', 'missing-receipt', 'candidate-re
           return { ok: true }
         },
         macPreparationReady: () => ready,
+        macPreparationRecoveryPending: () => false,
       },
     })
     const pending = worker({

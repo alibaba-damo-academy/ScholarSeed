@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from datetime import datetime, timedelta
 
 from service.chat.persistence.catalog import SessionPrincipal
+from service.memory.service.synchronization import PreparedMemory
 from service.platform.activity import ActivityDomain
 from service.platform.memory import MEMORY_IDLE_SECONDS
 
+SCAN_PAGE_SIZE = 128
 REFLECTION_HOUR = 2
 REFLECTION_INTERVAL_SECONDS = 30
 REFLECTION_CHECKPOINT = "daily_reflection"
@@ -24,10 +27,23 @@ def reflection_day(now: datetime) -> str:
 
 
 class MemoryReflection:
-    def __init__(self, synchronization, jobs, memory, sessions):
+    def __init__(
+        self,
+        synchronization,
+        jobs,
+        memory,
+        sessions,
+        *,
+        scan_access=None,
+        scan_events=None,
+        settings=None,
+    ):
         self.synchronization, self.jobs = synchronization, jobs
         self.memory, self.sessions = memory, sessions
         self.versions = memory.versions
+        self.scan_access = scan_access
+        self.scan_events = scan_events
+        self.settings = settings
         self.lock = asyncio.Lock()
 
     def busy(self, row):
@@ -50,68 +66,120 @@ class MemoryReflection:
             with self.jobs.activities.enter(ActivityDomain.IMPORT, root=True):
                 await self._reflect(now)
 
-    async def _reflect(self, now=None):
-        now = now or datetime.now().astimezone()
-        day = reflection_day(now)
-        due = self.versions.checkpoint(REFLECTION_CHECKPOINT) != day
-        registered = self.versions.sessions()
+    async def work(self, operation, *args, **kwargs):
+        return await self.jobs.activities.finish_thread(
+            ActivityDomain.IMPORT, operation, *args, **kwargs
+        )
+
+    def eligible(self, registered, day, due, idle_before):
+        # New registrations and old databases have no cached idle deadline yet.
+        if self.scan_events and not due:
+            unknown = [
+                r
+                for r in registered
+                if r["due_at"] == 0 and not r["pending_release"] and not r["pending_reflection"]
+            ]
+            clocks = self.scan_events.last_conversation_activity_times(
+                [r["session_id"] for r in unknown]
+            )
+            deferred = {}
+            for row in unknown:
+                sid = row["session_id"]
+                at = clocks.get(sid)
+                if at is None or at > idle_before:
+                    deferred[sid] = (
+                        None if at is None else at + MEMORY_IDLE_SECONDS,
+                        sid,
+                        row["generation"],
+                    )
+            self.versions.finish_checks(deferred.values())
+            registered = [r for r in registered if r["session_id"] not in deferred]
+
         rows = []
+        missing, denied = [], []
+        access = self.scan_access(registered) if self.scan_access else None
         for row in registered:
-            if self.memory.owner_for_session:
+            sid = row["session_id"]
+            if access is None:
                 try:
-                    self.memory.owner_for_session(row["session_id"])
+                    if self.memory.owner_for_session:
+                        self.memory.owner_for_session(sid)
+                    allowed = self.memory.access_allowed(sid)
                 except ValueError as error:
                     if str(error) != "session_not_found":
                         raise
-                    self.memory.release(row["session_id"])
-                    self.versions.unregister(row["session_id"])
+                    missing.append(sid)
                     continue
-            if not self.memory.access_allowed(row["session_id"]):
-                if due:
-                    self.versions.defer(row["session_id"], day)
+            elif sid not in access:
+                missing.append(sid)
                 continue
-            rows.append(row)
-        for row in rows:
-            daily = due or row["pending_release"] or row["pending_reflection"]
-            try:
-                if daily:
-                    for binding in self.memory._scopes(row["session_id"]).values():
-                        self.memory.service.documents.synchronize(
-                            binding["owner"], binding["namespace"]
-                        )
-                if self.busy(row):
-                    continue
-                switches = self.memory.switches(row["session_id"])
-                if any(switches.values()):
-                    options = (
-                        {} if daily else {"idle_before": now.timestamp() - MEMORY_IDLE_SECONDS}
-                    )
-                    self.synchronization.generate(
-                        row["session_id"], row["owner"], automatic=False, **options
-                    )
-            except (ValueError, PermissionError, KeyError):
-                logger.exception(
-                    "memory_reflection_session_failed session_id=%s", row["session_id"]
-                )
-                if daily:
-                    self.versions.defer(row["session_id"])
-                continue
+            else:
+                allowed = access[sid]
+            if allowed:
+                rows.append(row)
+            elif due:
+                denied.append(sid)
+        for sid in missing:
+            self.memory.release(sid)
+            self.versions.unregister(sid)
+        self.versions.defer_many(denied, day)
+        return rows
+
+    def prepare(self, row, daily, idle_before):
+        sid, owner = row["session_id"], row["owner"]
+        if daily:
+            for binding in self.memory._scopes(sid).values():
+                self.memory.service.documents.synchronize(binding["owner"], binding["namespace"])
+        if self.busy(row):
+            return PreparedMemory(next_check=0)
+        if not any(self.memory.switches(sid).values()):
+            return PreparedMemory()
+        return self.synchronization.prepare(sid, owner, idle_before=None if daily else idle_before)
+
+    async def _reflect(self, now=None):
+        now = now or datetime.now().astimezone()
+        day = reflection_day(now)
+        due = await self.work(self.versions.checkpoint, REFLECTION_CHECKPOINT) != day
+        if self.settings:
+            await self.work(self.versions.check_settings, await self.work(self.settings))
+        if self.scan_events:
+            await self.refresh_activity()
+        idle_before = now.timestamp() - MEMORY_IDLE_SECONDS
+        rows = []
+        started = time.monotonic()
+        examined = admitted = 0
+        after = ""
+        while page := await self.work(
+            self.versions.scan_page, after, now.timestamp(), due, SCAN_PAGE_SIZE
+        ):
+            after = page[-1]["session_id"]
+            eligible = await self.work(self.eligible, page, day, due, idle_before)
+            examined += len(page)
+            admitted += len(eligible)
+            rows.extend(await self.process(eligible, day if due else None, idle_before))
+        log_scan = logger.info if examined else logger.debug
+        log_scan(
+            "memory_scan_candidates daily=%s examined=%d admitted=%d elapsed_ms=%.1f",
+            due,
+            examined,
+            admitted,
+            (time.monotonic() - started) * 1000,
+        )
         # Idle scans only submit work; durable job receipts prevent duplicate batches.
         # Startup and restored authentication use the same persisted activity clock.
-        if not due and not any(row["pending_release"] or row["pending_reflection"] for row in rows):
+        if not due and not rows:
             return
         # Await actual extraction/consolidation before making new versions visible on rebind.
         if self.jobs.tasks:
             await asyncio.shield(asyncio.gather(*tuple(self.jobs.tasks), return_exceptions=True))
         reflected = set()
+        failed = set()
         for row in rows:
-            if not due and not row["pending_release"] and not row["pending_reflection"]:
-                continue
             try:
-                if self.busy(row):
+                if await self.work(self.busy, row):
                     continue
-                switches = self.memory.switches(row["session_id"])
-                _, namespace = self.memory.scope(row["session_id"], row["owner"])
+                switches = await self.work(self.memory.switches, row["session_id"])
+                _, namespace = await self.work(self.memory.scope, row["session_id"], row["owner"])
                 scopes = tuple(
                     label
                     for label in ("global", "project")
@@ -119,7 +187,7 @@ class MemoryReflection:
                     and (row["owner"], "global" if label == "global" else namespace)
                     not in reflected
                 )
-                if scopes:
+                if scopes and self.memory.access_allowed(row["session_id"]) and not self.busy(row):
                     self.jobs.submit(
                         row["owner"],
                         namespace,
@@ -133,29 +201,92 @@ class MemoryReflection:
                         for label in scopes
                     )
             except (ValueError, PermissionError, KeyError):
+                failed.add(row["session_id"])
+                self.versions.defer(row["session_id"], day)
                 logger.exception(
                     "memory_daily_consolidation_failed session_id=%s", row["session_id"]
                 )
         if self.jobs.tasks:
             await asyncio.shield(asyncio.gather(*tuple(self.jobs.tasks), return_exceptions=True))
         for row in rows:
-            if not due and not row["pending_release"] and not row["pending_reflection"]:
+            if row["session_id"] in failed:
                 continue
             try:
-                if self.busy(row):
-                    if due or row["pending_release"]:
-                        self.versions.defer(row["session_id"], day)
-                else:
-                    if due or row["pending_release"]:
-                        self.memory.release(row["session_id"])
-                    self.versions.reflected(row["session_id"])
+                await self.work(self.finish_session, row, day, due)
             except (ValueError, PermissionError, KeyError):
                 logger.exception(
                     "memory_reflection_release_failed session_id=%s", row["session_id"]
                 )
+                await self.work(self.versions.defer, row["session_id"], day)
         if due:
-            self.versions.checkpoint(REFLECTION_CHECKPOINT, day)
-        self.versions.collect()
+            await self.work(self.versions.checkpoint, REFLECTION_CHECKPOINT, day)
+        await self.work(self.versions.collect)
+
+    def finish_session(self, row, day, due):
+        busy = not self.memory.access_allowed(row["session_id"]) or self.busy(row)
+        self.versions.finish_reflection(
+            row, day, due or row["pending_release"], busy, self.memory.bindings.replace_scopes_in
+        )
+
+    async def refresh_activity(self):
+        stored = await self.work(self.versions.checkpoint, "activity_cursor")
+        cursor = int(stored) if stored is not None else None
+        target = None
+        while True:
+            end, changes, latest = await self.work(
+                self.scan_events.conversation_activity_changes, cursor, SCAN_PAGE_SIZE
+            )
+            if target is None:
+                target = latest
+            if cursor != end:
+                deadlines = [(at + MEMORY_IDLE_SECONDS, sid) for sid, at in changes.items()]
+                await self.work(
+                    self.versions.apply_activity,
+                    end,
+                    deadlines,
+                    reset=cursor is not None and end < cursor,
+                )
+            if end >= min(target, latest):
+                return
+            cursor = end
+
+    async def process(self, rows, due_day, idle_before):
+        checks = []
+        daily_rows = []
+        for row in rows:
+            daily = bool(due_day) or row["pending_release"] or row["pending_reflection"]
+            try:
+                plan = await self.work(self.prepare, row, daily, idle_before)
+                sid, owner = row["session_id"], row["owner"]
+                if plan.batches:
+                    # The project, switches or idle clock may change during worker reads.
+                    if not daily:
+                        latest = await self.work(
+                            self.synchronization.events.last_conversation_activity_at, sid
+                        )
+                        if latest is None or latest > idle_before:
+                            continue
+                    if not self.memory.access_allowed(sid) or self.busy(row):
+                        continue
+                    _, current_namespace = self.memory.scope(sid, owner)
+                    enabled = self.memory.switches(sid)
+                    for namespace, snapshot, scopes in plan.batches:
+                        if namespace == current_namespace and all(
+                            enabled[f"{scope}_enabled"] for scope in scopes
+                        ):
+                            self.synchronization.submit(owner, namespace, sid, snapshot, scopes)
+                checks.append((plan.next_check, sid, row["generation"]))
+                if daily:
+                    daily_rows.append(row)
+            except (ValueError, PermissionError, KeyError):
+                logger.exception(
+                    "memory_reflection_session_failed session_id=%s", row["session_id"]
+                )
+                if daily:
+                    self.versions.defer(row["session_id"], due_day)
+                continue
+        await self.work(self.versions.finish_checks, checks)
+        return daily_rows
 
     async def run(self):
         while True:

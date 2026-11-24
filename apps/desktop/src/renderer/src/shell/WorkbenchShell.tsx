@@ -52,6 +52,7 @@ import {
 } from './geometry'
 
 const MODULE_PANEL_WIDTH_STORAGE_KEY = 'scholarseed.modulePanel.width'
+const ACTIVITY_RAIL_COLLAPSED_STORAGE_KEY = 'scholarseed.activityRail.collapsed'
 const MODULE_PANEL_WIDTH_PROPERTY = '--vds-workbench-module-width'
 const AI_PANEL_WIDTH_STORAGE_KEY = 'scholarseed.aiPanel.width'
 const AI_PANEL_DEFAULT_WIDTH = '26vw'
@@ -139,6 +140,14 @@ function renderMainSurface(
  * features/<domain>/ 下由各自负责人维护。
  */
 export function WorkbenchShell(): React.JSX.Element {
+  const [railCollapsed, setRailCollapsed] = useState(
+    () => window.sessionStorage.getItem(ACTIVITY_RAIL_COLLAPSED_STORAGE_KEY) === 'true'
+  )
+  const toggleRail = (): void => {
+    const collapsed = !railCollapsed
+    window.sessionStorage.setItem(ACTIVITY_RAIL_COLLAPSED_STORAGE_KEY, String(collapsed))
+    setRailCollapsed(collapsed)
+  }
   const { state, act, set, getSnapshot } = useApp()
   const { t, i18n } = useTranslation('shell')
   const presentedSettingsDocument = usePresentedModalDocument()
@@ -287,7 +296,7 @@ export function WorkbenchShell(): React.JSX.Element {
   return (
     <DocumentDragProvider>
       <div
-        className={WORKBENCH_ROOT_CLASS_NAME}
+        className={`${WORKBENCH_ROOT_CLASS_NAME}${railCollapsed ? ' [--vds-layout-rail-width:var(--vds-layout-rail-collapsed-width)]' : ''}`}
         ref={shellRef}
         style={{ [MODULE_PANEL_WIDTH_PROPERTY]: modulePanelResizeWidth } as React.CSSProperties}
         data-testid="workbench-shell"
@@ -326,7 +335,7 @@ export function WorkbenchShell(): React.JSX.Element {
                 {!page ? (
                   <header className="h-[var(--vds-workbench-header-height)] shrink-0 border-b border-[var(--vds-divider-default)] [-webkit-app-region:drag]" />
                 ) : null}
-                <ActivityRail />
+                <ActivityRail collapsed={railCollapsed} onToggle={toggleRail} headerAbove={!page} />
               </div>
               <main
                 className={`vds-home-main relative min-w-0 flex-[1_1_auto] overflow-auto bg-[var(--vds-bg-gray-default)]${!page && window.scholarseed?.platform === 'darwin' && !macFullscreen ? ' [&_header]:!pl-[var(--vds-layout-overview-title-inset)]' : ''}`}
@@ -343,7 +352,7 @@ export function WorkbenchShell(): React.JSX.Element {
             >
               <div className="flex shrink-0 flex-col [&>nav]:flex-1">
                 <div className="h-[var(--vds-workbench-header-height)] shrink-0 border-b border-[var(--vds-divider-default)] [-webkit-app-region:drag]" />
-                <ActivityRail />
+                <ActivityRail collapsed={railCollapsed} onToggle={toggleRail} headerAbove />
               </div>
               <Workspace
                 navigationWidth={modulePanelResizeWidth}
@@ -369,7 +378,11 @@ export function WorkbenchShell(): React.JSX.Element {
               <div
                 className={`flex shrink-0${assistantExpanded ? ' pt-[var(--vds-workbench-header-height)]' : ''}`}
               >
-                <ActivityRail />
+                <ActivityRail
+                  collapsed={railCollapsed}
+                  onToggle={toggleRail}
+                  headerAbove={assistantExpanded}
+                />
               </div>
               <ResizablePanel
                 animated

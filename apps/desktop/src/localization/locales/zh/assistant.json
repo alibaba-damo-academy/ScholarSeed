@@ -4,7 +4,7 @@
     "shortcut": "对话内搜索（{{shortcut}}）",
     "placeholder": "搜索当前对话",
     "count": "{{current}} / {{total}}",
-    "empty": "无匹配",
+    "empty": "无结果",
     "previous": "上一个（Shift+Enter）",
     "next": "下一个（Enter）",
     "close": "关闭搜索（Esc）"

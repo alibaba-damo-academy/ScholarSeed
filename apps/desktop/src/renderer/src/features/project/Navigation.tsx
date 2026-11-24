@@ -13,6 +13,7 @@ import {
 
 import {
   listAllSessions,
+  sessionCatalogPages,
   detachSession,
   reorderSession,
   restoreSessionParent,
@@ -51,7 +52,6 @@ import {
 import { ProjectMenu } from '../../shell/ProjectMenu'
 import { selectedProject, useApp } from '../../store'
 import { findSessionNode, projectSessionNodes, serveSessionNode } from '../../tree'
-import { HOME_TASK_LIMIT } from '../home/catalog'
 import { Tasks } from './Tasks'
 import { projectLibraryNavigation, tabMatchesProject } from '../workbench/tabs'
 import {
@@ -68,6 +68,7 @@ import { PROJECT_GUIDE_ANCHORS } from '../../contracts/onboarding'
 import type { SessionGroup, SessionGroupSource } from '../../contracts/features'
 import { groupSessions, unrepresentedGroups } from './grouping'
 
+const PROJECT_PAGE_SIZE = 60
 const PANEL_PERCENTAGE_TOTAL = 100
 const ARCHIVE_MAX_PERCENTAGE = 50
 const SESSION_CHANGE_MESSAGES = {
@@ -147,6 +148,12 @@ export function ProjectNavigation({
   const selectedArchive = useRef(state.archivedSession?.session_id)
   selectedArchive.current = state.archivedSession?.session_id
   const [rows, setRows] = useState<ServeSession[]>([])
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const moreButton = useRef<HTMLButtonElement>(null)
+  const loadMore = useRef<(() => void) | null>(null)
+  const loadedPages = useRef(1)
+  const [hasMore, setHasMore] = useState(false)
+  const [paging, setPaging] = useState(false)
   const [groups, setGroups] = useState<SessionGroup[]>([])
   const [openingGroup, setOpeningGroup] = useState<string | null>(null)
   const [groupOpenFailed, setGroupOpenFailed] = useState(false)
@@ -190,6 +197,7 @@ export function ProjectNavigation({
     setChangeFeedback(null)
     setArchiveOpen(false)
     setArchiveSizes(null)
+    loadedPages.current = 1
     setRows([])
     setGroups([])
     return () => {
@@ -201,39 +209,54 @@ export function ProjectNavigation({
     const epoch = ++catalogEpoch.current
     setFailed(false)
     if (!projectPath || !projectId) return
-    void Promise.all([
-      listAllSessions(
-        {
-          scope: 'project',
-          projectPath,
-          limit: HOME_TASK_LIMIT,
-        },
-        () => alive && epoch === catalogEpoch.current
-      ),
-      Promise.all((sessionGroups ?? []).map((source) => source.load(projectId))).then((results) =>
-        results.flat()
-      ),
-    ])
-      .then(([catalog, loadedGroups]) => {
-        if (!alive || epoch !== catalogEpoch.current) return
-        setLoading(false)
-        setFailed(!catalog)
-        if (catalog) {
-          restoreTaskFocus.current =
-            [...taskActions.current].find(([, button]) => button === document.activeElement)?.[0] ??
-            null
-          setRows(catalog)
-          setGroups(loadedGroups)
+    const active = (): boolean => alive && epoch === catalogEpoch.current
+    const pages = sessionCatalogPages(
+      { scope: 'project', projectPath, limit: PROJECT_PAGE_SIZE },
+      active
+    )
+    const groupLoad = Promise.all((sessionGroups ?? []).map((source) => source.load(projectId)))
+    let busy = false
+    let pageNumber = 0
+    const read = async (through: number): Promise<void> => {
+      if (busy || !active()) return
+      busy = true
+      setPaging(true)
+      try {
+        const [first, loadedGroups] = await Promise.all([pages.next(), groupLoad])
+        let page = first
+        if (!active() || page.done) return
+        pageNumber++
+        while (page.value.hasMore && pageNumber < through) {
+          page = await pages.next()
+          if (!active() || page.done) return
+          pageNumber++
         }
-      })
-      .catch(() => {
-        if (alive && epoch === catalogEpoch.current) {
-          setFailed(true)
+        restoreTaskFocus.current =
+          [...taskActions.current].find(([, button]) => button === document.activeElement)?.[0] ??
+          null
+        loadedPages.current = pageNumber
+        setRows([...page.value.rows.values()])
+        setGroups(loadedGroups.flat())
+        setHasMore(page.value.hasMore)
+      } catch {
+        if (active()) setFailed(true)
+      } finally {
+        busy = false
+        if (active()) {
           setLoading(false)
+          setPaging(false)
         }
-      })
+      }
+    }
+    setHasMore(false)
+    loadMore.current = () => void read(pageNumber + 1)
+    queueMicrotask(() => {
+      if (active()) void read(loadedPages.current)
+    })
     return () => {
       alive = false
+      loadMore.current = null
+      void pages.return()
     }
   }, [
     projectPath,
@@ -243,6 +266,18 @@ export function ProjectNavigation({
     revision,
     sessionGroups,
   ])
+  useEffect(() => {
+    const button = moreButton.current
+    if (!button || !hasMore || paging || failed) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadMore.current?.()
+      },
+      { root: viewportRef.current }
+    )
+    observer.observe(button)
+    return () => observer.disconnect()
+  }, [hasMore, paging, failed])
   useEffect(() => {
     const refresh = (): void => setRevision((value) => value + 1)
     window.addEventListener('scholarseed:refresh-session-list', refresh)
@@ -398,12 +433,13 @@ export function ProjectNavigation({
   const renderTasks = (items: ServeSession[]): React.JSX.Element => (
     <Tasks
       rows={items}
+      viewportRef={viewportRef}
       pending={pinning}
       opening={openingGroup !== null}
       onOpen={(row) => {
         const group = groups.find((item) => item.id === row.navigationGroup)
         if (group?.open) void openGroup(group)
-        else act.openSession(row.session_id)
+        else act.openSession(serveSessionNode(row, state.sessionActivitySeen, state.activeSession))
       }}
       projectPath={projectPath}
       detaching={changingSession?.id}
@@ -451,8 +487,12 @@ export function ProjectNavigation({
   const taskGroups = projectSessionNodes(
     visible.map((row) => serveSessionNode(row, state.sessionActivitySeen, state.activeSession))
   ).map((node) => [node, ...(node.children ?? [])].map((member) => taskRows.get(member.id)!))
-  const pinnedTasks = taskGroups.filter((group) => group.some((row) => row.pinned)).flat()
-  const unpinnedTasks = taskGroups.filter((group) => !group.some((row) => row.pinned)).flat()
+  const pinnedTasks = taskGroups
+    .filter((group) => group.some((row) => row.pinned || row.display_group_pinned))
+    .flat()
+  const unpinnedTasks = taskGroups
+    .filter((group) => !group.some((row) => row.pinned || row.display_group_pinned))
+    .flat()
   const detachDropActive = Boolean(
     draggedSession && !changingSession && dropTarget?.kind === SESSION_DROP_KINDS.detach
   )
@@ -621,6 +661,7 @@ export function ProjectNavigation({
               data-scrolling={taskScrollbarVisible}
               className="flex min-h-0 flex-1 flex-col -mr-[var(--vds-space-3)] data-[scrolling=false]:[&>[role=scrollbar]]:invisible before:!-left-[var(--vds-space-3)] before:!h-0 before:![background:none] before:border-t before:border-[var(--vds-divider-default)] after:!-left-[var(--vds-space-3)] after:![background:linear-gradient(to_top,var(--vds-bg-gray-default),transparent)]"
               viewportClassName="min-h-0 flex-1 pr-[var(--vds-space-3)]"
+              viewportRef={viewportRef}
               viewportProps={{ onScroll: taskScrollbar.scroll, 'aria-label': t('tasks') }}
             >
               <div
@@ -703,6 +744,16 @@ export function ProjectNavigation({
                     />
                   )}
                 {renderTasks(unpinnedTasks)}
+                {hasMore && !failed && (
+                  <Button
+                    ref={moreButton}
+                    variant="ghost"
+                    disabled={paging}
+                    onClick={() => loadMore.current?.()}
+                  >
+                    {t('loadMore')}
+                  </Button>
+                )}
                 {groupOpenFailed && <Alert tone="error" description={t('loadFailed')} />}
                 {unrepresentedGroups(visible, groups).map((group) => (
                   <Button

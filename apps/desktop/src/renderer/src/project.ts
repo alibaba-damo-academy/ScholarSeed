@@ -15,6 +15,15 @@ export function isProjectAvailable(project: Project): boolean {
   return project.available !== false
 }
 
+export function registeredProjects(registry: {
+  projects: Project[]
+  sessionProjects?: Project[]
+}): Project[] {
+  return registry.sessionProjects?.length
+    ? [...registry.projects, ...registry.sessionProjects]
+    : registry.projects
+}
+
 export function projectSummary(project: Project, sessions: SessionNode[]): ProjectSummary {
   const owned = sessions.filter((session) => session.projectPath === project.path)
   const sessionActivity = owned.reduce(
