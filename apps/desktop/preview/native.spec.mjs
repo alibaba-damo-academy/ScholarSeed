@@ -354,10 +354,11 @@ test('native atomic storyboards keep variants isolated and show overlays inside 
   await controls.getByTestId('preview-materials-atomic').click()
   await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
   const directory = product.getByRole('complementary')
-  await expect(directory.getByRole('button')).toHaveCount(55)
+  await expect(directory.getByRole('button')).toHaveCount(53)
+  await expect(directory.getByRole('button', { name: /Theme|TokenSwatches/ })).toHaveCount(0)
   const labels = await directory.getByRole('button').allTextContents()
   let scenes = 0
-  for (const label of labels.slice(6)) {
+  for (const label of labels.slice(4)) {
     await directory.getByRole('button', { name: label, exact: true }).click()
     const scene = product.getByTestId('example-scene')
     const stage = scene.getByTestId('atomic-scene')
@@ -549,8 +550,6 @@ test('native general examples preserve variants and loading geometry', { annotat
     ['图标按钮 IconButton', 'icon-button', ['主要操作', '次要操作', '中性操作', '轻量操作']],
     ['链接 Link', 'link', ['文字链接', '图标链接', '新窗口打开', '长地址']],
     ['图标字体 IconFont', 'icon-font', ['语义图标', '图文按钮']],
-    ['主题色 Theme', 'theme', ['浅色主题', '深色主题']],
-    ['令牌色板 TokenSwatches', 'token-swatches', ['完整色板', '品牌色', '成功色', '警示色', '错误色', '提示色']],
   ]
   for (const [label, kind, names] of definitions) {
     await directory.getByRole('button', { name: label, exact: true }).click()
@@ -583,15 +582,10 @@ test('native general examples preserve variants and loading geometry', { annotat
       expect(circle.width).toBeGreaterThan(8)
       expect(circle.width).toBe(circle.height)
     }
-    if (kind === 'theme') await expect(scene.locator('[data-theme=dark]')).toBeVisible()
     if (kind === 'link') {
       await scene.getByRole('combobox', { name: '状态', exact: true }).click()
       await product.getByRole('option', { name: '禁用', exact: true }).click()
       await expect(scene.getByTestId('general-sample').getByRole('link')).toHaveAttribute('aria-disabled', 'true')
-    }
-    if (kind === 'token-swatches') {
-      await variants.getByRole('button', { name: '完整色板', exact: true }).click()
-      await expect(scene.getByTestId('general-sample').locator(':scope > div')).toHaveCount(5)
     }
     await scene.getByTestId('example-stage').scrollIntoViewIfNeeded()
     await product.screenshot({ path: testInfo.outputPath(`general-${kind}.png`) })
