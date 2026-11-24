@@ -8,7 +8,12 @@ import {
   type ProcessFamily,
   type FamilyNative,
 } from './family.ts'
-import { desktopDirectoryMaintenance, desktopDirectoryWriter, type DirectoryWriter } from './writer'
+import {
+  desktopDirectoryMaintenance,
+  desktopFileHandoff,
+  desktopDirectoryWriter,
+  type DirectoryWriter,
+} from './writer'
 import { BackendControl } from './backend-control.ts'
 // backend.ts — spawn + supervise the Python agent backend (`service.cli.serve`).
 //
@@ -109,6 +114,12 @@ import {
 import { isFirstRun, resolveStartupBudgetMs, writeStartupMarker } from './startupmarker'
 import { clientVersion, STARTUP_BUILD_NUMBER } from './version'
 import { createAgentTransport, type AgentTransport } from './agenttransport'
+import {
+  createDownloadBrowserTransport,
+  DOWNLOAD_BROWSER_ENV,
+  DOWNLOAD_SCOPE_KEY_ENV,
+} from './paperdownload.ts'
+import type { DownloadBrowserPort, DownloadBrowserTransport } from './paperdownload.ts'
 import type { StorageLaunchProjection } from './vaultstorage'
 import { stopChildProcess } from './subprocess'
 import type { StorageSelection } from './storage'
@@ -365,6 +376,7 @@ export interface BackendHandle {
   error: BackendFailure | null
   stopping: boolean
   agentTransport: AgentTransport | null
+  downloadTransport?: DownloadBrowserTransport
   storageLaunch: StorageLaunchProjection | null
 }
 
@@ -390,6 +402,8 @@ export interface BackendStartOptions {
   browserHistoryActions?: NonNullable<Parameters<typeof createAgentTransport>[6]>
   browserSearchAction?: NonNullable<Parameters<typeof createAgentTransport>[7]>
   workbenchToolAction?: NonNullable<Parameters<typeof createAgentTransport>[8]>['workbench']
+  downloadBrowser?: () => DownloadBrowserPort | null
+  downloadReveal?: (tabId: string, sessionId: string) => void
 }
 
 function pickPort(): Promise<number> {
@@ -1130,6 +1144,13 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
           )
         : null
     handle.agentTransport = agentTransport
+    if (productConfig.features.browser && options.downloadBrowser)
+      handle.downloadTransport = await createDownloadBrowserTransport({
+        registry: options.downloadBrowser,
+        reveal: (tabId, sessionId) => options.downloadReveal?.(tabId, sessionId),
+        log,
+        handoff: desktopFileHandoff,
+      })
     enterPhase(BACKEND_STARTUP_PHASE.browser)
     const env: NodeJS.ProcessEnv = {
       ...browserEnvironment(
@@ -1231,6 +1252,12 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
       }
     }
     delete env[SCHOLARSEED_AGENT_BROWSER_PORT_ENV]
+    delete env[DOWNLOAD_BROWSER_ENV]
+    delete env[DOWNLOAD_SCOPE_KEY_ENV]
+    if (handle.downloadTransport) {
+      env[DOWNLOAD_BROWSER_ENV] = handle.downloadTransport.environment
+      env[DOWNLOAD_SCOPE_KEY_ENV] = handle.downloadTransport.scopeKey
+    }
     delete env[SCHOLARSEED_AGENT_BROWSER_KEY_ENV]
     delete env[SCHOLARSEED_AGENT_WORKBENCH_PORT_ENV]
     delete env[SCHOLARSEED_AGENT_WORKBENCH_KEY_ENV]
@@ -1353,6 +1380,9 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     proc.once('error', (error) => {
       control.close()
       void agentTransport?.close()
+      void handle.downloadTransport
+        ?.close()
+        .catch(() => persist('[download-browser] cleanup failed\n'))
       const detail = String(error)
       startupDiagnostic = (startupDiagnostic + detail).slice(-BACKEND_STARTUP_DIAGNOSTIC_CHARS)
       persist(`[shell] backend spawn error: ${detail}\n`)
@@ -1362,6 +1392,9 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
       control.close()
       if (activeBackendLaunch === launch) activeBackendLaunch = null
       void agentTransport?.close()
+      void handle.downloadTransport
+        ?.close()
+        .catch(() => persist('[download-browser] cleanup failed\n'))
       persist(`[shell] backend exited code=${code} signal=${signal}\n`)
       resolveExit({ code, signal })
     })
@@ -1517,6 +1550,7 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     .finally(async () => {
       if (handle.error) diagnostic('failed')
       if (!handle.proc || handle.stopping) await handle.agentTransport?.close()
+      if (!handle.proc || handle.stopping) await handle.downloadTransport?.close()
       if (!handle.proc) {
         try {
           releaseBackendTexCache(handle)
@@ -1577,6 +1611,7 @@ async function finishBackendStop(handle: BackendHandle): Promise<BackendStopResu
     await handle.ready
     await backendDrains.get(handle)
     await handle.agentTransport?.close()
+    await handle.downloadTransport?.close()
     if (!proc || proc.pid === undefined) {
       releaseBackendTexCache(handle)
       return NO_BACKEND_STOP

@@ -48,8 +48,10 @@ JSON **filename** per query, provider and attempt, for example
 Use PowerShell's call operator on Windows as described in the Windows guide.
 `--artifact-path` accepts a filename, not an absolute path or `results/...` path.
 Do not overwrite a previous attempt or share a default filename across queries.
-For a separate host Invocation, retain its independently published artifacts and
-save exact copies under distinct `WORK/results` paths before recording observations.
+Provider JSON files are unpublished internal evidence for this literature search,
+not standalone Web Search deliverables. Do not start a separate host Invocation
+that automatically publishes provider files. Consume a permitted capability's
+unpublished result and keep exact copies under distinct `WORK/results` paths.
 
 - Read the written JSON, check its `schema`, `provider` and exact executed `query`,
   and branch on `status`. The process exit code reports **file writing**, not
@@ -60,11 +62,8 @@ save exact copies under distinct `WORK/results` paths before recording observati
 - Only `unavailable`, `failed`, or an unexecutable/invalid native result can move
   to the next permitted leg. Do not retry 401/403. Browser `action_required`
   preserves the manual-verification requirement; never bypass CAPTCHA or host denial.
-- After each official/browser script returns, publish its exact written artifact
-  via `scholarseed-cli` (`capability=artifact`, `operation=publish`,
-  `request={"path":"<actual workspace-relative path>","role":"final"}`). Publish
-  failure and empty results too. Check `ok: true` separately; publication failure
-  does not justify rerunning search or replacing the artifact with model-written JSON.
+- Keep the exact written attempt artifacts inside this run. Do not call `artifact/publish`
+  for provider JSON, including empty or failed attempts.
 - The native tool does not run `invoke.py`. Save its actual returned evidence
   separately; the host's native marker envelope has no timing fields and is not
   the script artifact. Preserve the raw response, never fabricate provider fields.
@@ -75,6 +74,10 @@ the saved deadline and reuse their artifacts on resume. Retain raw candidates,
 provider/status/error details and measured duration for **every** attempt, including
 failed legs before a successful fallback. Do not save credentials or request headers.
 Convert `duration_ms` to seconds; use `null` for unknown native timing.
+
+原始 Web JSON 仅作本次文献检索的内部证据，成功、空结果与失败均留存并登记，不调用发布工具，
+不展示独立文件卡片，也不启动会自动发布原始文件的独立 Invocation。
+
 Candidate `description` is a snippet, not a verified abstract or full text. Preserve
 it in raw evidence, including empty browser descriptions; extract only evidenced
 scholarly metadata into `papers`.

@@ -384,8 +384,7 @@ class LiteratureResultContract(unittest.TestCase):
         claim_gate = skill.index("Claim delivery only", checkpoint)
         self.assertLess(checkpoint, claim_gate)
         self.assertIn("final_report.md", skill[checkpoint:])
-        self.assertIn("paper_summary.md", skill[checkpoint:])
-        self.assertIn("read_report.md", skill[checkpoint:])
+        self.assertIn("only `final_report.md`", skill[checkpoint:])
         self.assertNotIn('"checkpoint":"final"', prompt)
 
     @staticmethod
@@ -534,6 +533,20 @@ class LiteratureResultContract(unittest.TestCase):
         self.assertEqual(
             before, {str(path): path.read_bytes() for path in self.run.rglob("*") if path.is_file()}
         )
+
+    def test_final_checkpoint_keeps_structured_reading_evidence_private(self) -> None:
+        self.write_final_delivery()
+        self.write(self.run / "reading-outcome.json", {"evidence_mode": "structured"})
+        self.state["paths"]["report"] = "reading-outcome.json"
+        self.write(self.run / "state.json", self.state)
+        result = prepare_final_delivery(self.root, "run", authorized=AUTHORIZED)
+        self.assertEqual(
+            [(artifact.path, artifact.role) for artifact in result.artifacts],
+            [("run/final_report.md", "final")],
+        )
+        (self.run / "reading-outcome.json").unlink()
+        with self.assertRaises(OSError):
+            prepare_final_delivery(self.root, "run", authorized=AUTHORIZED)
 
     def test_final_checkpoint_rejects_incomplete_empty_or_unsafe_delivery(self) -> None:
         with self.assertRaisesRegex(ValueError, "run_incomplete"):

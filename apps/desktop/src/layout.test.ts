@@ -7,6 +7,7 @@ import {
   sanitizeProjectLayouts,
   changeProjectLayout,
   projectConversationMode,
+  projectWorkspacePresentation,
 } from './layout.ts'
 import {
   DEFAULT_RENDERER_PREFERENCES,
@@ -18,6 +19,17 @@ const initial = () => ({
   homeSelectedProjectId: null as string | null,
   workbenchLayout: { ...DEFAULT_PROJECT_LAYOUT },
   projectLayouts: {},
+})
+
+test('a required narrow workspace stays visible without changing saved split preferences', () => {
+  const layout = { ...DEFAULT_PROJECT_LAYOUT, open: true, swapped: true }
+  assert.deepEqual(projectWorkspacePresentation(layout, true), { ...layout, full: true })
+  assert.equal(projectWorkspacePresentation(layout, false), layout)
+  assert.equal(layout.full, false)
+  const hidden = { ...layout, open: false }
+  assert.equal(projectWorkspacePresentation(hidden, true), hidden)
+  const conversation = { ...layout, conversationFull: true }
+  assert.equal(projectWorkspacePresentation(conversation, true), conversation)
 })
 
 test('revealing a conversation preserves workspace visibility, size and side', () => {

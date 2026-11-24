@@ -103,7 +103,7 @@
               "run",
               null
             ],
-            "description": "Where the acquired bytes live: product managed storage or the run directory (paid route only)."
+            "description": "Where the acquired bytes live: product managed storage with no local PDF copy, or run-only storage."
           },
           "ref": {
             "type": [

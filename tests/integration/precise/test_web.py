@@ -16,6 +16,14 @@ PAPER_URL = "https://arxiv.org/html/1706.03762v1"
 
 
 class WebEvidenceTests(unittest.TestCase):
+    def test_search_contract_keeps_provider_json_internal(self):
+        skill = Path(__file__).resolve().parents[3] / "skills/community/precise-literature-search"
+        contract = (skill / "modules/search/DECISION_INPUTS.md").read_text()
+        self.assertIn("unpublished internal evidence", contract)
+        self.assertIn("Do not call `artifact/publish`", contract)
+        self.assertNotIn('"role":"final"', contract)
+        self.assertNotIn("retain its independently published artifacts", contract)
+
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)

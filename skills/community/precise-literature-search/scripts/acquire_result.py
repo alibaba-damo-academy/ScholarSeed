@@ -55,7 +55,7 @@ def load_acquire_result(run_dir: Path) -> dict[str, Any]:
     if result.get("storage") != MANAGED_STORAGE:
         raise AcquireResultError(
             f"{ACQUIRE_RESULT_RELATIVE} must report storage={MANAGED_STORAGE}; the skill never "
-            "holds full-text bytes"
+            "fetches managed full-text bytes itself"
         )
     for key in ("papers", "failures"):
         if not isinstance(result.get(key), list):

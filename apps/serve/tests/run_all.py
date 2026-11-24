@@ -347,6 +347,7 @@ SUITES = [
     "contract_fulltext_gate",
     "contract_fulltext_protection",
     "contract_literature_acquire",
+    "contract_precise_l1",
     "contract_literature_binding",
     "contract_literature_fulltext",
     "contract_literature_holdings",

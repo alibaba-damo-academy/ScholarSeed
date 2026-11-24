@@ -84,6 +84,8 @@ bool directory_list(struct directory *directory, size_t entries, size_t limit,
 void directory_records_free(struct directory_records *records);
 bool directory_create(struct directory *directory, const char *name, const unsigned char *buffer,
                       size_t length, struct directory_error *error);
+bool directory_copy(struct directory *source, struct directory *destination, const char *name,
+                    uint64_t limit, struct directory_error *error);
 bool directory_consume(struct directory *directory, const char *name, const unsigned char *expected,
                        size_t length, uint64_t device, uint64_t inode, struct directory_error *error);
 #ifdef __APPLE__

@@ -3,9 +3,10 @@ export const BROWSER_SNAPSHOT_CHANNEL = 'scholarseed:browser-snapshot'
 export const BROWSER_PAGE_CHANNEL = 'scholarseed:browser-page'
 export const BROWSER_FIND_CHANNEL = 'scholarseed:browser-find'
 export const BROWSER_REVEAL_CHANNEL = 'scholarseed:browser-reveal'
-export interface BrowserReveal {
-  sessionId: string
+export type BrowserReveal = {
   target: BrowserPageTarget
+  sessionId: string
+  source?: 'download'
 }
 export interface BrowserAgentContinuity {
   instanceId: string
@@ -208,9 +209,14 @@ export const BROWSER_CDP_STATUS = {
 export type BrowserErrorCode = (typeof BROWSER_ERROR)[keyof typeof BROWSER_ERROR]
 export type BrowserCdpStatus = (typeof BROWSER_CDP_STATUS)[keyof typeof BROWSER_CDP_STATUS]
 
+export const DOWNLOAD_PROMPT_ID = /^[a-f0-9]{32}$/
+export type DownloadLoginChoice = 'retry' | 'skip'
+export type DownloadLoginPrompt = { id: string; papers: number }
+
 export type BrowserCommand =
   | { kind: 'open'; input?: string }
   | { kind: 'navigate'; tabId: string; input: string }
+  | { kind: 'download-login'; tabId: string; promptId: string; choice: DownloadLoginChoice }
   | { kind: 'select' | 'back' | 'forward' | 'reload' | 'stop-loading' | 'close'; tabId: string }
   | {
       kind: 'bounds'
@@ -241,6 +247,8 @@ export interface BrowserTabSnapshot {
   devtoolsOpen: boolean
   zoomFactor?: number
   cdpStatus: BrowserCdpStatus
+  downloadControl?: 'running' | 'interaction'
+  downloadLogin?: DownloadLoginPrompt
 }
 
 export interface BrowserSnapshot {
@@ -508,6 +516,16 @@ export function parseBrowserCommand(value: unknown): BrowserCommand {
     case 'stop-loading':
     case 'close':
       if (hasOnlyKeys(value, commonKeys) && validTabId(value.tabId)) return value as BrowserCommand
+      break
+    case 'download-login':
+      if (
+        hasOnlyKeys(value, [...commonKeys, 'promptId', 'choice']) &&
+        validTabId(value.tabId) &&
+        typeof value.promptId === 'string' &&
+        DOWNLOAD_PROMPT_ID.test(value.promptId) &&
+        (value.choice === 'retry' || value.choice === 'skip')
+      )
+        return value as BrowserCommand
       break
     case 'bounds':
       if (

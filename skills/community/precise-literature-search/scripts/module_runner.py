@@ -9,11 +9,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from validate_json import ContractError, validate_file
 from platform_support import WINDOWS
 from process_control import ChildProcessCancelled, run_cancellable
-from progress import heartbeat_if_due, read_progress, update_progress
-
+from progress import BROWSER_RELEASE_UNCONFIRMED, heartbeat_if_due, read_progress, update_progress
+from validate_json import ContractError, validate_file
 
 EXIT_INPUT = 2
 EXIT_MODULE = 3
@@ -69,7 +68,11 @@ def build_command(
             f"module_runner{instruction}"
         )
     template = module.get("command")
-    if not isinstance(template, list) or not template or not all(isinstance(part, str) for part in template):
+    if (
+        not isinstance(template, list)
+        or not template
+        or not all(isinstance(part, str) for part in template)
+    ):
         raise ValueError(f"module {module_name!r} has no valid command array")
     values = {
         "{python}": sys.executable,
@@ -133,8 +136,13 @@ def main() -> int:
         if not run_dir.is_dir():
             raise ValueError(f"run directory does not exist: {run_dir}")
         command = build_command(
-            args.module, config["modules"][args.module], skill_dir,
-            input_path, output_path, run_dir, args.resume,
+            args.module,
+            config["modules"][args.module],
+            skill_dir,
+            input_path,
+            output_path,
+            run_dir,
+            args.resume,
         )
     except ValueError as exc:
         print(f"module runner input/config error: {exc}", file=sys.stderr)
@@ -172,7 +180,14 @@ def main() -> int:
             status=status,
             current=previous.get("current") if isinstance(previous.get("current"), int) else None,
             total=previous.get("total") if isinstance(previous.get("total"), int) else None,
-            completed=previous.get("completed") if isinstance(previous.get("completed"), int) else None,
+            completed=(
+                previous.get("completed") if isinstance(previous.get("completed"), int) else None
+            ),
+            browser_release=(
+                previous.get("browser_release", BROWSER_RELEASE_UNCONFIRMED)
+                if args.module == "paid-download"
+                else None
+            ),
             emit=lambda message: print(message, flush=True),
         )
 
@@ -190,8 +205,11 @@ def main() -> int:
         )
     except ChildProcessCancelled as exc:
         mark_progress("cancelled", f"{progress_activity} cancelled")
-        cleanup = ("command stopped; check browser_pool status for retained browser leases after forced cancellation"
-                   if WINDOWS else "child process tree stopped")
+        cleanup = (
+            "command stopped; check embedded.py status for retained browser leases after forced cancellation"
+            if WINDOWS
+            else "child process tree stopped"
+        )
         print(
             f"module {args.module!r} cancelled by signal {exc.signum}; {cleanup}",
             file=sys.stderr,
@@ -204,8 +222,15 @@ def main() -> int:
     if not stream_output and completed.stdout:
         print(completed.stdout, end="" if completed.stdout.endswith("\n") else "\n")
     if not stream_output and completed.stderr:
-        print(completed.stderr, file=sys.stderr, end="" if completed.stderr.endswith("\n") else "\n")
+        print(
+            completed.stderr, file=sys.stderr, end="" if completed.stderr.endswith("\n") else "\n"
+        )
     if completed.returncode != 0:
+        if (
+            args.module == "paid-download"
+            and (read_progress(run_dir) or {}).get("status") == "cancelled"
+        ):
+            return completed.returncode
         mark_progress("failed", f"{progress_activity} failed")
         print(
             f"module {args.module!r} failed with exit code {completed.returncode}; inspect its stderr and input {input_path}",

@@ -77,6 +77,7 @@ test('workspace actions and native title inset stay inside the first and last ta
         import {MessageCircle, Minimize2, Maximize2, PanelRight} from 'lucide-react'
         import {Button, IconButton, Tooltip} from './src/renderer/src/components/ui'
         import {DOCK_DIVIDER_SIZE} from './src/renderer/src/features/workbench/layout'
+        import {DEFAULT_PROJECT_LAYOUT, projectWorkspacePresentation} from './src/layout'
         const t = value => value
         const PROJECT_GUIDE_ANCHORS = {workspace:'workspace',closeWorkspace:'closeWorkspace'}
         const patch = () => {}
@@ -86,13 +87,15 @@ test('workspace actions and native title inset stay inside the first and last ta
         const tabOverflowTarget = null
         const NewTabButton = () => <IconButton label="New tab" icon={<MessageCircle/>}/>
         function Fixture() {
-          const [scenario,setScenario] = useState({width:800,ratio:0.5,leading:false,full:false})
+          const [scenario,setScenario] = useState({width:800,ratio:0.5,leading:false,full:false,fallback:false})
           window.setScenario = setScenario
           const state = {modulePanelOpen:!scenario.leading}
           const conversationFull = false
           const conversationHeaderLeading = !scenario.leading
           const conversationMode = scenario.full ? 'hidden' : 'split'
-          const layout = {full:scenario.full,taskTab:scenario.full,open:true}
+          const savedLayout = {...DEFAULT_PROJECT_LAYOUT,full:scenario.full,taskTab:scenario.full,open:true}
+          const layout = projectWorkspacePresentation(savedLayout, scenario.fallback === true)
+          const singlePaneFallback = layout !== savedLayout
           const sidebarToggle = <IconButton label="Sidebar" icon={<PanelRight/>}/>
           const workspaceControls = () => <IconButton label="Workspace controls" icon={<MessageCircle/>}/>
           function TabBar({leading:leadingAction,actions,trailing}) {
@@ -176,6 +179,19 @@ test('workspace actions and native title inset stay inside the first and last ta
         }
       }
     }
+    const showScenario = (width: number, fallback: boolean) =>
+      page.evaluate((scenario) => Reflect.get(window, 'setScenario')(scenario), {
+        width,
+        ratio: 0.5,
+        leading: false,
+        full: false,
+        fallback,
+      })
+    await showScenario(420, true)
+    await expect(page.getByTestId('workspace-close')).toBeVisible()
+    await expect(page.getByTestId('workspace-full')).toHaveCount(0)
+    await showScenario(800, false)
+    await expect(page.getByTestId('workspace-full')).toBeVisible()
   } finally {
     await browser.close()
   }

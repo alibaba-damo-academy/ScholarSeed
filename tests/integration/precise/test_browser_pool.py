@@ -26,9 +26,34 @@ from browser_pool import (
 )
 from browser_pool_support import cleanup_pool, pool_environment
 from io_utils import atomic_write_json
+from leases import process_identity
 from profile_template import ProfileInUse, require_offline
 
 SCRIPTS = Path(__file__).resolve().parents[3] / "skills/community/precise-literature-search/scripts"
+
+
+@unittest.skipUnless(sys.platform == "darwin", "macOS process inspection")
+class MacProcessOwnershipTests(unittest.TestCase):
+    def test_owned_group_is_registered_and_drained_without_ps(self):
+        process = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(20)"], start_new_session=True
+        )
+        try:
+            with (
+                mock.patch("leases.subprocess.run", side_effect=AssertionError("ps unavailable")),
+                mock.patch("leases.subprocess.Popen", side_effect=AssertionError("ps unavailable")),
+            ):
+                started = process_identity(process.pid)
+                self.assertTrue(started)
+                self.assertEqual(group_members(process.pid), [process.pid])
+                stop_process({"pid": process.pid, "started": started})
+                self.assertEqual(process.wait(timeout=3), -signal.SIGTERM)
+                self.assertIsNone(process_identity(process.pid))
+                self.assertEqual(group_members(process.pid), [])
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait(timeout=3)
 
 
 class BrowserDiscoveryTests(unittest.TestCase):
@@ -404,7 +429,7 @@ class BrowserPoolTests(unittest.TestCase):
     def test_cleanup_failure_keeps_slot_and_requires_explicit_abandon(self):
         lease = self.acquire(0)
         lease.ensure_browser(timeout=3)
-        with mock.patch("browser_pool.stop_process", side_effect=PoolError("unverified")):
+        with mock.patch("leases.stop_process", side_effect=PoolError("unverified")):
             with self.assertRaisesRegex(PoolError, "unverified"):
                 lease.release()
         self.assertEqual(self.pool.state(1)["phase"], "needs_cleanup")
@@ -443,9 +468,7 @@ class BrowserPoolTests(unittest.TestCase):
     def test_failed_registration_never_launches_unregistered_command(self):
         marker = self.root / "must-not-exist"
         lease = self.acquire(0)
-        with mock.patch(
-            "browser_pool.process_identity", side_effect=PoolError("registration failed")
-        ):
+        with mock.patch("leases.process_identity", side_effect=PoolError("registration failed")):
             with self.assertRaisesRegex(PoolError, "registration failed"):
                 lease.spawn(
                     "download",
@@ -503,7 +526,7 @@ class BrowserPoolTests(unittest.TestCase):
         lease = self.acquire(0)
         with (
             mock.patch("browser_pool.sys.executable", str(launcher)),
-            mock.patch("browser_pool.WORKER_READY_TIMEOUT", 0.1),
+            mock.patch("leases.WORKER_READY_TIMEOUT", 0.1),
         ):
             with self.assertRaisesRegex(PoolError, "initialization timed out"):
                 lease.spawn(
@@ -542,9 +565,9 @@ class BrowserPoolTests(unittest.TestCase):
 
     def test_reused_pid_is_never_signalled(self):
         with (
-            mock.patch("browser_pool.group_members", return_value=[123]),
-            mock.patch("browser_pool.process_identity", return_value="different worker"),
-            mock.patch("browser_pool.os.killpg") as kill,
+            mock.patch("leases.group_members", return_value=[123]),
+            mock.patch("leases.process_identity", return_value="different worker"),
+            mock.patch("leases.os.killpg") as kill,
         ):
             with self.assertRaisesRegex(PoolError, "ownership cannot be verified"):
                 stop_process({"pid": 123, "started": "original worker"})

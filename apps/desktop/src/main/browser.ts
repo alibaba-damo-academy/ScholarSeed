@@ -33,6 +33,8 @@ import type {
   BrowserSnapshot,
   BrowserCommandSnapshot,
   BrowserTabSnapshot,
+  DownloadLoginChoice,
+  DownloadLoginPrompt,
 } from '../browser.ts'
 import type { MenuTarget } from '../menu.ts'
 import {
@@ -68,6 +70,8 @@ const LOOPBACK = '127.0.0.1'
 const PROXY_BYPASS_RULES = '<-loopback>'
 const owners = new WeakSet<Electron.Session>()
 const LOCAL_PARTITION_PREFIX = 'scholarseed-browser-local:'
+const DOWNLOAD_PARTITION_PREFIX = 'persist:scholarseed-download-'
+const DOWNLOAD_PROFILE_CAPACITY = 3
 const DEVTOOLS_DETACH_REASON = 'replaced_with_devtools'
 const DEVTOOLS_RESOURCE_PREFIX = 'devtools://devtools/bundled/'
 const DEVTOOLS_WINDOW_SIZE = { width: 1000, height: 700 }
@@ -126,6 +130,9 @@ interface BrowserContext {
   origin: string | null
   agentIsolated: boolean
   searchOnly: boolean
+  downloadProfile: boolean
+  downloadInteraction?: boolean
+  downloadLogin?: { prompt: DownloadLoginPrompt; respond(choice: DownloadLoginChoice): void }
   network: Promise<BrowserNetwork>
   ready: Promise<void>
   close(): Promise<void>
@@ -255,7 +262,30 @@ async function awaitNavigationIdle(contents: WebContents): Promise<void> {
   })
 }
 
+export interface BrowserDownloadContext {
+  session: Session
+  tabIds(): string[]
+  target(tabId: string): WebContents
+  attach(tabId: string): WebContents
+  createTarget(url: string, background: boolean): Promise<string>
+  closeTarget(tabId: string): Promise<void>
+  navigate(tabId: string, url: string): Promise<void>
+  setInteractionRequired(required: boolean): void
+  setLoginPrompt(
+    prompt: DownloadLoginPrompt | null,
+    respond: (choice: DownloadLoginChoice) => void
+  ): void
+  dispose(): Promise<void>
+}
+
+export type BrowserDownloadHandler = (item: Electron.DownloadItem, tabId: string) => void
+
 export interface BrowserRegistry {
+  createDownloadContext(
+    slot: number,
+    onDownload?: BrowserDownloadHandler
+  ): Promise<BrowserDownloadContext>
+  isDownloadTarget(tabId: string): boolean
   createSearchTarget(): Promise<{ tabId: string; close(): void }>
   isSearchTarget(tabId: string): boolean
   isAgentTarget(tabId: string, sessionId?: string): boolean
@@ -563,9 +593,18 @@ export function createBrowserRegistry(
     if (!entry || entry.view.webContents.isDestroyed()) throw new Error(BROWSER_ERROR.targetClosed)
     return entry
   }
+  const pageIdentity = (tabId: string): BrowserPageTarget => {
+    const entry = entryFor(tabId)
+    if (entry.view.webContents.isCrashed()) throw new Error(BROWSER_ERROR.targetClosed)
+    return {
+      tabId,
+      instanceId: entry.agentInstanceId,
+      navigationId: entry.menuNavigationId,
+    }
+  }
   const externalEntryFor = (tabId: string): BrowserEntry => {
     const entry = entryFor(tabId)
-    if (entry.context.agentIsolated || pendingPopups.has(tabId))
+    if (entry.context.agentIsolated || entry.context.downloadProfile || pendingPopups.has(tabId))
       throw new Error(BROWSER_ERROR.permissionDenied)
     return entry
   }
@@ -599,6 +638,12 @@ export function createBrowserRegistry(
             entry.devtoolsWindow !== null || entry.devtoolsOpening || contents.isDevToolsOpened(),
           zoomFactor: entry.page.zoom(),
           cdpStatus: entry.cdpStatus,
+          ...(entry.context.downloadProfile && {
+            downloadControl: entry.context.downloadInteraction ? 'interaction' : 'running',
+            ...(entry.context.downloadLogin && {
+              downloadLogin: entry.context.downloadLogin.prompt,
+            }),
+          }),
         }
       }),
     activeTabId,
@@ -718,14 +763,21 @@ export function createBrowserRegistry(
   const createContext = (
     localOrigin: string | null,
     agentIsolated = false,
-    searchOnly = false
+    searchOnly = false,
+    downloadSlot?: number,
+    managedDownload?: BrowserDownloadHandler
   ): BrowserContext => {
     const isolatedSession =
-      localOrigin || agentIsolated
-        ? session.fromPartition(`${LOCAL_PARTITION_PREFIX}${randomUUID()}`)
-        : browserSession
+      downloadSlot !== undefined
+        ? session.fromPartition(`${DOWNLOAD_PARTITION_PREFIX}${profileId}-${downloadSlot}`)
+        : localOrigin || agentIsolated
+          ? session.fromPartition(`${LOCAL_PARTITION_PREFIX}${randomUUID()}`)
+          : browserSession
     if (agentIsolated) agentSessionTombstones.add(isolatedSession)
     let boundary: BrowserNetwork | null = null
+    let closing: Promise<void> | null = null
+    const ownedDownloads = new Map<Electron.DownloadItem, Promise<void>>()
+    const ownedPublications = new Set<Promise<void>>()
     isolatedSession.setPermissionRequestHandler((_contents, _permission, callback) =>
       callback(false)
     )
@@ -741,6 +793,7 @@ export function createBrowserRegistry(
       )
       if (
         disposed ||
+        (downloadSlot !== undefined && closing) ||
         !entry ||
         blocksSessionClear(entry.context) ||
         entry.view.webContents.isDestroyed()
@@ -772,6 +825,43 @@ export function createBrowserRegistry(
           entry.downloadNavigation.complete(false)
         entry.error = BROWSER_ERROR.permissionDenied
         publish()
+        return
+      }
+      if (managedDownload) {
+        try {
+          let recipient = entry
+          const visited = new Set<string>()
+          while (pendingPopups.has(recipient.tabId)) {
+            if (visited.has(recipient.tabId)) throw new Error(BROWSER_ERROR.targetClosed)
+            visited.add(recipient.tabId)
+            const opener = recipient.openerTabId ? entries.get(recipient.openerTabId) : undefined
+            if (
+              !opener ||
+              opener.context !== entry.context ||
+              opener.view.webContents.isDestroyed()
+            )
+              throw new Error(BROWSER_ERROR.targetClosed)
+            recipient = opener
+          }
+          managedDownload(item, recipient.tabId)
+        } catch {
+          event.preventDefault()
+          entry.error = BROWSER_ERROR.automaticDownloadUnavailable
+          publish()
+          return
+        }
+        const done = new Promise<void>((resolve) => {
+          item.once('done', () => {
+            ownedDownloads.delete(item)
+            downloadItems.delete(item)
+            resolve()
+          })
+        })
+        ownedDownloads.set(item, done)
+        downloadItems.set(item, done)
+        if (pendingPopups.has(entry.tabId)) pendingPopups.set(entry.tabId, done)
+        if (entry.downloadNavigation && urls.includes(entry.downloadNavigation.url))
+          entry.downloadNavigation.complete(true)
         return
       }
       const settings = downloads.snapshot()
@@ -825,8 +915,12 @@ export function createBrowserRegistry(
                 }
               )
               downloadPublications.add(publication)
+              if (downloadSlot !== undefined) ownedPublications.add(publication)
               void publication.then(
-                () => downloadPublications.delete(publication),
+                () => {
+                  downloadPublications.delete(publication)
+                  ownedPublications.delete(publication)
+                },
                 () => {}
               )
             } else cleanup()
@@ -852,6 +946,7 @@ export function createBrowserRegistry(
         finishDownload = resolve
       })
       downloadItems.set(item, downloadDone)
+      if (downloadSlot !== undefined) ownedDownloads.set(item, downloadDone)
       if (pendingPopups.has(entry.tabId)) pendingPopups.set(entry.tabId, downloadDone)
       const onDownloadProgress = (_event: Electron.Event, state: 'progressing' | 'interrupted') => {
         if (state !== 'progressing' || !item.getSavePath()) return
@@ -864,6 +959,7 @@ export function createBrowserRegistry(
         if (state === 'interrupted' || state === 'cancelled') notifyDownload(state)
         if (state === 'completed' && usesSaveDialog) notifyDownload('saved')
         downloadItems.delete(item)
+        ownedDownloads.delete(item)
         finishDownload()
       })
       if (!usesSaveDialog) notifyDownload('started')
@@ -964,12 +1060,12 @@ export function createBrowserRegistry(
         proxyBypassRules: PROXY_BYPASS_RULES,
       })
     })
-    let closing: Promise<void> | null = null
     const context: BrowserContext = {
       session: isolatedSession,
       origin: localOrigin,
       agentIsolated,
       searchOnly,
+      downloadProfile: downloadSlot !== undefined,
       network,
       ready: initializing,
       close() {
@@ -982,18 +1078,41 @@ export function createBrowserRegistry(
             boundary.revoke()
             await initializing.catch(() => undefined)
             try {
-              await isolatedSession.closeAllConnections()
+              if (downloadSlot !== undefined) {
+                const downloadsDone = await Promise.allSettled(
+                  [...ownedDownloads].map(async ([item, done]) => {
+                    item.cancel()
+                    await done
+                  })
+                )
+                const publicationsDone = await Promise.allSettled([...ownedPublications])
+                const failure = [...downloadsDone, ...publicationsDone].find(
+                  (result) => result.status === 'rejected'
+                )
+                if (failure?.status === 'rejected') throw failure.reason
+              }
             } finally {
               try {
-                await boundary.close()
+                await isolatedSession.closeAllConnections()
               } finally {
-                if (localOrigin || agentIsolated) await isolatedSession.clearStorageData()
+                try {
+                  await boundary.close()
+                } finally {
+                  if (localOrigin || agentIsolated) await isolatedSession.clearStorageData()
+                  if (downloadSlot !== undefined) {
+                    isolatedSession.flushStorageData()
+                    await isolatedSession.cookies.flushStore()
+                  }
+                }
               }
             }
           })
+          .then(() => {
+            contexts.delete(context)
+          })
           .finally(() => {
             if (!agentIsolated) isolatedSession.removeListener('will-download', handleDownload)
-            contexts.delete(context)
+            if (downloadSlot === undefined) contexts.delete(context)
           })
         return closing
       },
@@ -1011,9 +1130,10 @@ export function createBrowserRegistry(
     return context
   }
   const remoteContext = createContext(null)
+  const downloadContexts = new Map<number, BrowserContext>()
   const searchContexts = new Set<BrowserContext>()
   const retireContext = (context: BrowserContext) => {
-    if (context === remoteContext) return
+    if (context === remoteContext || [...downloadContexts.values()].includes(context)) return
     if ([...liveEntries].some((entry) => entry.context === context)) return
     searchContexts.delete(context)
     const closing = context.close()
@@ -1040,6 +1160,8 @@ export function createBrowserRegistry(
     if (approvedOrigin && url.origin !== approvedOrigin)
       throw new Error(BROWSER_ERROR.permissionDenied)
     const desiredOrigin = explicit && url.origin === apiOrigin ? apiOrigin : null
+    if (entry.context.downloadProfile && (approvedOrigin !== undefined || desiredOrigin !== null))
+      throw new Error(BROWSER_ERROR.permissionDenied)
     if (explicit && entry.context.origin !== desiredOrigin) {
       if (
         !browserResourceAllowed({
@@ -1263,6 +1385,7 @@ export function createBrowserRegistry(
       if (
         navigationHistoryEpoch === historyClearEpoch &&
         context.origin === null &&
+        !context.downloadProfile &&
         staged.lastResponseCode !== null &&
         staged.lastResponseCode >= HTTP_SUCCESS_MIN &&
         staged.lastResponseCode < HTTP_SUCCESS_LIMIT &&
@@ -1442,7 +1565,8 @@ export function createBrowserRegistry(
     tabId: string = randomUUID(),
     registered = true,
     zoom?: number,
-    pendingPopup = false
+    pendingPopup = false,
+    activate = true
   ): BrowserEntry => {
     const view = new WebContentsView({
       webPreferences: {
@@ -1540,7 +1664,7 @@ export function createBrowserRegistry(
       if (pendingPopup) {
         pendingPopups.set(entry.tabId, null)
         view.setVisible(false)
-      } else activeTabId = entry.tabId
+      } else if (activate) activeTabId = entry.tabId
       window.contentView.addChildView(view)
     } else stagingEntries.add(entry)
     contents.on('before-input-event', (event, input) => {
@@ -1754,6 +1878,7 @@ export function createBrowserRegistry(
         !clearing &&
         entries.get(entry.tabId) === entry &&
         entry.context.origin === null &&
+        !entry.context.downloadProfile &&
         recordHistory &&
         /^https?:\/\//.test(url) &&
         responseCode >= HTTP_SUCCESS_MIN &&
@@ -1831,6 +1956,7 @@ export function createBrowserRegistry(
         !clearing &&
         entries.get(entry.tabId) === entry &&
         entry.context.origin === null &&
+        !entry.context.downloadProfile &&
         recordHistory &&
         /^https?:\/\//.test(url)
       )
@@ -1919,11 +2045,12 @@ export function createBrowserRegistry(
     const openingHistoryEpoch = historyClearEpoch
     const url = input ? normalizeBrowserInput(input) : null
     const source = popup?.pendingSource
-    const context = source?.context.agentIsolated
-      ? source.context
-      : url?.origin === apiOrigin
-        ? createContext(apiOrigin)
-        : remoteContext
+    const context =
+      source && (source.context.agentIsolated || source.context.downloadProfile)
+        ? source.context
+        : url?.origin === apiOrigin
+          ? createContext(apiOrigin)
+          : remoteContext
     await context.ready
     if (popup && (!source || entries.get(source.tabId) !== source)) {
       retireContext(context)
@@ -2078,7 +2205,7 @@ export function createBrowserRegistry(
     async page(input) {
       const request = parsePageRequest(input)
       const tabId = request.kind === 'target' ? request.tabId : request.target.tabId
-      const identity = this.menuTarget(tabId)
+      const identity = request.kind === 'target' ? pageIdentity(tabId) : this.menuTarget(tabId)
       const target = {
         tabId: identity.tabId,
         instanceId: identity.instanceId,
@@ -2133,27 +2260,22 @@ export function createBrowserRegistry(
     snapshot,
     target: (tabId) => entryFor(tabId).view.webContents,
     menuTarget(tabId) {
-      const entry = entryFor(tabId)
-      if (
-        activeTabId !== tabId ||
-        entry.view.webContents.isDestroyed() ||
-        entry.view.webContents.isCrashed()
-      )
-        throw new Error(BROWSER_ERROR.targetClosed)
-      return {
-        kind: 'browser',
-        tabId,
-        instanceId: entry.agentInstanceId,
-        navigationId: entry.menuNavigationId,
-      }
+      if (activeTabId !== tabId) throw new Error(BROWSER_ERROR.targetClosed)
+      return { kind: 'browser', ...pageIdentity(tabId) }
     },
     externalTabIds: () =>
       [...entries.values()]
-        .filter((entry) => !entry.context.agentIsolated && !pendingPopups.has(entry.tabId))
+        .filter(
+          (entry) =>
+            !entry.context.agentIsolated &&
+            !entry.context.downloadProfile &&
+            !pendingPopups.has(entry.tabId)
+        )
         .map((entry) => entry.tabId),
     externalTarget: (tabId) => externalEntryFor(tabId).view.webContents,
     agentTarget(tabId) {
       const entry = entryFor(tabId)
+      if (entry.context.downloadProfile) throw new Error(BROWSER_ERROR.permissionDenied)
       const contents = entry.view.webContents
       const rawUrl = contents.getURL()
       let url: URL
@@ -2184,6 +2306,7 @@ export function createBrowserRegistry(
     },
     agentNavigationTarget(tabId) {
       const entry = entryFor(tabId)
+      if (entry.context.downloadProfile) throw new Error(BROWSER_ERROR.permissionDenied)
       const contents = entry.view.webContents
       if (
         contents.getURL() === BLANK_PAGE &&
@@ -2200,6 +2323,93 @@ export function createBrowserRegistry(
         }
       }
       return this.agentTarget(tabId)
+    },
+    isDownloadTarget(tabId) {
+      return entries.get(tabId)?.context.downloadProfile === true
+    },
+    async createDownloadContext(slot, onDownload) {
+      if (!Number.isInteger(slot) || slot < 1 || slot > DOWNLOAD_PROFILE_CAPACITY)
+        throw new Error(BROWSER_ERROR.permissionDenied)
+      if (disposed || clearing) throw new Error(BROWSER_ERROR.desktopBridgeUnavailable)
+      if (downloadContexts.has(slot)) throw new Error(BROWSER_ERROR.cdpBusy)
+      const context = createContext(null, false, false, slot, onDownload)
+      downloadContexts.set(slot, context)
+      const openingEpoch = clearEpoch
+      const openingProfileEpoch = profileClearEpoch
+      let closing: Promise<void> | null = null
+      const current = () => {
+        if (disposed || closing || downloadContexts.get(slot) !== context)
+          throw new Error(BROWSER_ERROR.targetClosed)
+        if (staleAfterClear(context, openingEpoch, openingProfileEpoch))
+          throw new Error(BROWSER_ERROR.cdpBusy)
+      }
+      const owned = (tabId: string) => {
+        current()
+        const entry = entryFor(tabId)
+        if (entry.context !== context) throw new Error(BROWSER_ERROR.permissionDenied)
+        return entry
+      }
+      const release = () => {
+        if (closing) return closing
+        closing = Promise.resolve().then(async () => {
+          for (const entry of [...entries.values()])
+            if (entry.context === context) closeEntry(entry)
+          await context.close()
+          if (downloadContexts.get(slot) === context) downloadContexts.delete(slot)
+        })
+        return closing
+      }
+      try {
+        await context.ready
+        current()
+      } catch (error) {
+        await release()
+        throw error
+      }
+      return {
+        session: context.session,
+        tabIds: () => {
+          current()
+          return [...entries.values()]
+            .filter((entry) => entry.context === context && !pendingPopups.has(entry.tabId))
+            .map((entry) => entry.tabId)
+        },
+        target: (tabId) => owned(tabId).view.webContents,
+        attach: (tabId) => attachEntry(owned(tabId)),
+        async createTarget(url, background) {
+          current()
+          const entry = createEntry(context, undefined, true, undefined, false, !background)
+          try {
+            if (url === BLANK_PAGE) await entry.view.webContents.loadURL(BLANK_PAGE)
+            else await navigate(entry.tabId, url)
+            owned(entry.tabId)
+            layout()
+            publish()
+            return entry.tabId
+          } catch (error) {
+            if (entries.get(entry.tabId) === entry) closeEntry(entry)
+            throw error
+          }
+        },
+        async closeTarget(tabId) {
+          closeEntry(owned(tabId))
+        },
+        async navigate(tabId, url) {
+          owned(tabId)
+          await navigate(tabId, url)
+        },
+        setInteractionRequired(required) {
+          current()
+          context.downloadInteraction = required
+          publish()
+        },
+        setLoginPrompt(prompt, respond) {
+          current()
+          context.downloadLogin = prompt ? { prompt, respond } : undefined
+          publish()
+        },
+        dispose: release,
+      }
     },
     async createSearchTarget() {
       const target = await createIsolatedTarget(true)
@@ -2309,6 +2519,14 @@ export function createBrowserRegistry(
       const entry = entryFor(command.tabId)
       const contents = entry.view.webContents
       switch (command.kind) {
+        case 'download-login': {
+          const login = entry.context.downloadLogin
+          if (login?.prompt.id === command.promptId) {
+            entry.context.downloadLogin = undefined
+            login.respond(command.choice)
+          }
+          break
+        }
         case 'navigate':
           await navigate(command.tabId, command.input, true)
           break

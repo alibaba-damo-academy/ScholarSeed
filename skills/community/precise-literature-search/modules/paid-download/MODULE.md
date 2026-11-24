@@ -30,24 +30,26 @@ attempt, including resume: do not choose another Python or set
 External downloader configuration requires the user's explicit selection.
 
 ```bash
-scholarseed-skill-python "$SKILL_DIR/scripts/module_runner.py" \
-  --module paid-download \
-  --input "$RUN_DIR/selection.json" \
-  --output "$RUN_DIR/downloads/manifest.json" \
-  --run-dir "$RUN_DIR"
+scholarseed-skill-python "$SKILL_DIR/scripts/stage.py" download --run-dir "$RUN_DIR"
 ```
 
-For a paused batch, execute the same command with `--resume`. Do not start a
-second adapter for the same run. Cancellation is authoritative: keep the batch
-attached to the workflow so cancellation reaches and reaps its child processes.
+Do not start a second adapter for the same run. Keep the command attached to
+the workflow so cancellation can reach and reap its child processes.
 
-Interactive access is the default. In both modes, the adapter owns browser allocation,
-verified loopback CDP attachment, process cleanup and retries. Wait when all
-three browser slots are occupied; do not attach to another browser or remove
-locks to force capacity. A login/CAPTCHA pause retains its lease for resume.
-Direct the user to the opened paper tabs in the dedicated Chrome or Edge; use the safe
-`action.papers` links only if tab creation failed. Generic publisher portals
-are sign-in starting points, not article evidence.
+The adapter requests a signed, run-bound scope from the host just before it
+opens the browser. This requires a recorded grant for the already active task;
+there is no separate activation step or scope argument. It sends one DOI or article URL per
+input line. Desktop takes a single exclusive lease on the persistent download
+profile; it does not use ordinary browser cookies, switch profiles or launch a
+separate Chrome. The starting conversation sees the side browser and its control
+status. Other conversations are not switched by the batch.
+
+In interactive mode the host preserves paper-dl's terminal input for login
+confirmation. Its live verification and login prompts update the side browser
+and the run progress; ordinary results do not trigger alerts. At process exit,
+the adapter closes just its tabs and CDP connection and retains the profile.
+See [lifecycle](../../references/download-runtime-maintenance.md)
+([中文](../../references/download-runtime-maintenance_zh.md)).
 
 Use `PAPER_DL_MODE=autodev` only for explicitly authorized unattended execution.
 It adds `--autodev` to the same verified CDP connection, skips
@@ -61,7 +63,8 @@ grounds for an alternate attachment or reconnection workaround.
 The adapter writes `downloads/manifest.json`, verified PDFs under
 `downloads/papers/`, and attempt inputs/reports under
 `downloads/paper-dl-logs/`. The paper-dl library cache is not a run artifact:
-the adapter points `--storage` at `~/.paper-dl/library` — short by construction
+the adapter points `--storage` at the current Desktop transport's private
+temporary library — short by construction
 so the tool's native Windows paths survive deep run directories — and it fails
 fast with `long_path_blocked` before starting any batch whose native downloader
 paths would exceed the Windows path budget. Relay its concise `[DOWNLOAD STATUS]` queue and
@@ -89,10 +92,10 @@ authorizes reuse. Preserve unbound PDFs and request reacquisition or
 explicit manual recovery. Preserve managed (`downloaded`) successes and partial
 non-arXiv results; only remaining or invalid entries are retried.
 
-Follow persisted `action_type`, safe message and resume token for manual work.
-The manifest remains authoritative even if preparing intervention tabs fails.
-Exit code 1 can represent a valid partial downloader report; absence of a valid
-report is an error, not success.
+Report each unresolved paper with its article URL and the downloader's actual
+reason. Offer either manual retry or explicit skip; do not reopen pages after
+the batch exits. Exit code 1 can represent a valid partial downloader report;
+a missing valid report is an execution error, not success.
 
 For explicit whole-batch skip:
 
@@ -103,9 +106,10 @@ scholarseed-skill-python "$SKILL_DIR/scripts/download_recovery.py" skip-and-read
 
 Manual verification releases the browser lease only when no action remains.
 Skipping one paper must not release a browser still needed by another paper.
-After `completion_notice.browser_pool_released=true`, no browser action is
-needed: never tell the user to close a browser that may now belong to another
-run. Unverified cleanup is an error; never delete ownership files or kill by
+`browser_release` is reported separately from the download result after the
+lease operation. `released` means Desktop acknowledged cleanup; `unconfirmed`
+does not mean the browser is still open. Do not ask the user to close a page
+that could now belong to another run. Never delete ownership files or kill by
 process name.
 
 `download_route` records the internal module; `access_type` separately records

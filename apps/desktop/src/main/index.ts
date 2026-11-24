@@ -2132,6 +2132,21 @@ async function startManagedBackend(
   const generation = preparedGeneration ?? startupState.begin()
   const historyOwner = {}
   const next = startBackend(pushLog, {
+    downloadBrowser: () => browserHost?.download ?? null,
+    downloadReveal: (tabId, sessionId) => {
+      const host = browserHost
+      void host?.ui
+        .page({ kind: 'target', tabId })
+        .then((reply) => {
+          if (reply.ok && host === browserHost)
+            sendToMainWindow(BROWSER_REVEAL_CHANNEL, {
+              source: 'download',
+              sessionId,
+              target: reply.target,
+            })
+        })
+        .catch(() => pushLog('[download-browser] page reveal failed\n'))
+    },
     defaultProjectName: mainLocalization().t('project:defaultName'),
     ...(preferredPort == null ? {} : { port: preferredPort }),
     testHarness: headless,
@@ -2140,17 +2155,19 @@ async function startManagedBackend(
     lifecycleLog: logWindowLifecycle,
     browserList: () => {
       if (!browserPolicy?.agentUseEnabled()) throw new Error('browser_agent_use_disabled')
-      return (browserHost?.snapshot().tabs ?? []).map((tab) => ({
-        tab_id: tab.tabId,
-        origin: (() => {
-          try {
-            return new URL(tab.url).origin
-          } catch {
-            return ''
-          }
-        })(),
-        title: tab.title.slice(0, 256),
-      }))
+      return (browserHost?.snapshot().tabs ?? [])
+        .filter((tab) => !browserHost?.agent.isDownloadTarget(tab.tabId))
+        .map((tab) => ({
+          tab_id: tab.tabId,
+          origin: (() => {
+            try {
+              return new URL(tab.url).origin
+            } catch {
+              return ''
+            }
+          })(),
+          title: tab.title.slice(0, 256),
+        }))
     },
     browserListAuthority: () => browserPolicy?.agentUseRevision() ?? null,
     workbenchToolAction: async (turn, operation, requestId) => {

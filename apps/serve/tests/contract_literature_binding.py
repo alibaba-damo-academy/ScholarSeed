@@ -172,6 +172,7 @@ class LiteratureBindingContract(unittest.TestCase):
         root = Path(_HOME) / self.token
         run = root / self.context.workspace
         (run / "downloads").mkdir(parents=True)
+        (run / "downloads/paper.pdf").write_bytes(PDF_BYTES)
         paths = {"final_report": "final.md", "paper_summary": "summary.md", "report": "read.md"}
         (run / "state.json").write_text(json.dumps({"status": "COMPLETED", "paths": paths}))
         for name in paths.values():
@@ -184,6 +185,7 @@ class LiteratureBindingContract(unittest.TestCase):
                     "storage": "managed",
                     "ref": "paper:" + self.token,
                     "revision": initial.papers[0].revision,
+                    "file_path": "downloads/paper.pdf",
                 }
             ]
         }
@@ -195,7 +197,7 @@ class LiteratureBindingContract(unittest.TestCase):
                 receipt.refs, {paper.paper_id: paper.revision for paper in receipt.papers}
             ),
         )
-        self.assertEqual(len(prepared.artifacts), 3)
+        self.assertEqual(len(prepared.artifacts), 1)
 
     def test_repeated_source_reuses_binding_without_network(self) -> None:
         initial = self.acquire()

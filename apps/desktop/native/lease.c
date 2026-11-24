@@ -707,6 +707,38 @@ static napi_value create_at(napi_env env, napi_callback_info info) {
   return result;
 }
 
+static napi_value copy_at(napi_env env, napi_callback_info info) {
+  size_t argc = 5;
+  napi_value argv[5], result;
+  void *data = NULL;
+  double limit = 0;
+  if (napi_get_cb_info(env, info, &argc, argv, NULL, &data) != napi_ok || argc != 4 ||
+      napi_get_value_double(env, argv[3], &limit) != napi_ok ||
+      !(limit >= 1 && limit <= UINT32_MAX) || (double)(uint64_t)limit != limit)
+    return fail(env, "ERR_LEASE_ARGUMENT", 0);
+  struct lease *source = lookup(env, data, argv[0]);
+  if (!source) return NULL;
+  struct lease *destination = lookup(env, data, argv[1]);
+  if (!destination) return NULL;
+  if (source->state != LEASE_HELD || destination->state != LEASE_HELD)
+    return fail(env, "ERR_LEASE_CLOSED", 0);
+  if (!source->directory || !destination->directory) return fail(env, "ERR_LEASE_ARGUMENT", 0);
+  char *name = text_argument(env, argv[2], DIRECTORY_NAME_BYTES);
+  if (!name) return NULL;
+  struct directory_error error = {0};
+  bool copied = directory_copy(source->directory, destination->directory, name, (uint64_t)limit, &error);
+  free(name);
+  if (!copied) {
+    if (!strcmp(error.code, "ERR_LEASE_RELEASE")) {
+      source->state = LEASE_UNCERTAIN;
+      destination->state = LEASE_UNCERTAIN;
+    }
+    return fail_directory(env, &error);
+  }
+  if (napi_get_undefined(env, &result) != napi_ok) return fail(env, "ERR_LEASE_NATIVE", 0);
+  return result;
+}
+
 static napi_value replace_at(napi_env env, napi_callback_info info) {
   size_t argc = 4, length = 0;
   napi_value argv[4], result;
@@ -987,6 +1019,7 @@ static napi_value initialize(napi_env env, napi_value exports) {
       {"reclaimAt", NULL, reclaim_at, NULL, NULL, NULL, napi_default, owner},
       {"createChild", NULL, create_child, NULL, NULL, NULL, napi_default, owner},
       {"createAt", NULL, create_at, NULL, NULL, NULL, napi_default, owner},
+      {"copyAt", NULL, copy_at, NULL, NULL, NULL, napi_default, owner},
       {"replaceAt", NULL, replace_at, NULL, NULL, NULL, napi_default, owner},
       {"consumeAt", NULL, consume_at, NULL, NULL, NULL, napi_default, owner},
 #ifdef __APPLE__

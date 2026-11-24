@@ -626,6 +626,82 @@ test(
   }
 )
 
+test('narrow download toolbar announces publisher interaction only while it is required', async () => {
+  const server = await servers.create({
+    cacheKey: 'browser',
+    configFile: false,
+    root: ROOT,
+    plugins: [react()],
+    server: { host: '127.0.0.1', port: 0 },
+  })
+  await server.listen()
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+  try {
+    const page = await browser.newPage({ viewport: { width: 420, height: 660 } })
+    await page.goto(
+      new URL('/features/browser/browser.render.fixture.html', server.resolvedUrls!.local[0]).href
+    )
+    const workspace = page.getByTestId('browser-workspace')
+    const status = workspace.getByRole('status')
+    const viewport = workspace.getByTestId('browser-viewport')
+    await expect(viewport).toBeVisible()
+    const updateDownloadControl = (state: 'running' | 'interaction' | undefined) =>
+      page.evaluate((downloadControl) => {
+        const fixture = window as unknown as { updateActiveBrowserTab(changes: object): void }
+        fixture.updateActiveBrowserTab({ downloadControl, cdpStatus: 'disabled' })
+      }, state)
+    await updateDownloadControl('running')
+    await expect(status).toHaveText(browserZh.connected)
+    await updateDownloadControl('interaction')
+    await expect(status).toHaveText(
+      `${browserZh.connected} ${browserZh.download.interaction_required}`
+    )
+    const statusBounds = await status.boundingBox()
+    const viewportBounds = await viewport.boundingBox()
+    assert.ok(statusBounds && viewportBounds && statusBounds.y < viewportBounds.y)
+    await page.getByRole('button', { name: 'English', exact: true }).click()
+    await expect(status).toHaveText(
+      `${browserEn.connected} ${browserEn.download.interaction_required}`
+    )
+    const updateLogin = (id: string, papers: number) =>
+      page.evaluate(
+        (prompt) => {
+          const fixture = window as unknown as { updateActiveBrowserTab(changes: object): void }
+          fixture.updateActiveBrowserTab({ downloadControl: 'interaction', downloadLogin: prompt })
+        },
+        { id, papers }
+      )
+    const first = '1'.repeat(32)
+    const second = '2'.repeat(32)
+    await updateLogin(first, 2)
+    await expect(status).toContainText(browserEn.download.login_group.replace('{{papers}}', '2'))
+    await status.getByRole('button', { name: browserEn.download.login_retry }).click()
+    await updateLogin(second, 1)
+    await expect(status).toContainText(browserEn.download.login_group.replace('{{papers}}', '1'))
+    await status.getByRole('button', { name: browserEn.download.login_skip }).click()
+    const decisions = await page.evaluate(() =>
+      (window as unknown as { commands: BrowserCommand[] }).commands
+        .filter((command) => command.kind === 'download-login')
+        .map(({ promptId, choice }) => ({ promptId, choice }))
+    )
+    assert.deepEqual(decisions, [
+      { promptId: first, choice: 'retry' },
+      { promptId: second, choice: 'skip' },
+    ])
+    await page.evaluate(() => {
+      const fixture = window as unknown as { updateActiveBrowserTab(changes: object): void }
+      fixture.updateActiveBrowserTab({ downloadLogin: undefined })
+    })
+    await updateDownloadControl('running')
+    await expect(status).toHaveText(browserEn.connected)
+    await updateDownloadControl(undefined)
+    await expect(status).toHaveCount(0)
+  } finally {
+    await browser.close()
+    await server.close()
+  }
+})
+
 test(
   'compact toolbar shows errors and control status directly without a help button',
   { timeout: 60_000 },

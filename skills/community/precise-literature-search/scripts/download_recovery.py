@@ -10,12 +10,12 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlparse
 
-from io_utils import atomic_write_json, read_json, title_pdf_relative_path, utc_now
+from embedded import abandon
 from filesystem import filesystem_path
-from validate_json import ContractError, validate_data
-from browser_pool import abandon, cancellation_signals, run_lock
+from io_utils import atomic_write_json, read_json, title_pdf_relative_path, utc_now
+from leases import cancellation_signals, run_lock
 from process_control import ChildProcessCancelled
-
+from validate_json import ContractError, validate_data
 
 #: States a recovery may still act on. `skipped` is deliberately absent: it is the
 #: terminal record of a paper the product did not grant (or cannot identify), so offering
@@ -111,12 +111,14 @@ def build_plan(
             occupied,
         ).as_posix()
         occupied.add(target)
-        manual.append({
-            "paper_id": paper_id,
-            "title": str(item.get("title") or paper.get("title") or "Untitled"),
-            "url": url,
-            "target_file": target,
-        })
+        manual.append(
+            {
+                "paper_id": paper_id,
+                "title": str(item.get("title") or paper.get("title") or "Untitled"),
+                "url": url,
+                "target_file": target,
+            }
+        )
     return {
         "schema_version": "1.0",
         "run_id": selection["run_id"],
@@ -148,7 +150,8 @@ def build_plan(
         },
         "warnings": (
             [f"No safe article URL was available for: {', '.join(missing_urls)}"]
-            if missing_urls else []
+            if missing_urls
+            else []
         ),
     }
 
@@ -185,13 +188,15 @@ def verify_manual(
         if not is_pdf(path):
             invalid_or_missing.append(paper_id)
             continue
-        item.update({
-            "status": "downloaded",
-            "file_path": target,
-            "content_type": "application/pdf",
-            "verified_exists": True,
-            "message": "Manually downloaded PDF verified and added to the run manifest.",
-        })
+        item.update(
+            {
+                "status": "downloaded",
+                "file_path": target,
+                "content_type": "application/pdf",
+                "verified_exists": True,
+                "message": "Manually downloaded PDF verified and added to the run manifest.",
+            }
+        )
         item.pop("action_reason", None)
         verified.append(paper_id)
     manifest["generated_at"] = utc_now()
@@ -255,7 +260,10 @@ def main() -> int:
             if metadata.get("run_id") != selection.get("run_id"):
                 raise ValueError("selection and metadata run IDs must match")
             recovery = build_plan(
-                run_dir, selection, metadata, manifest,
+                run_dir,
+                selection,
+                metadata,
+                manifest,
                 manifest_path.relative_to(run_dir).as_posix(),
             )
             atomic_write_json(output_path, recovery)
@@ -289,7 +297,8 @@ def skip_remaining(run_dir, manifest_arg):
     for key in ("action", "action_type", "resume_token"):
         manifest.pop(key, None)
     manifest["completion_notice"] = {
-        "type": "paid_download_finished", "browser_pool_released": True,
+        "type": "paid_download_finished",
+        "browser_pool_released": True,
         "safe_to_close_cdp_browser": False,
         "message": "Remaining downloads skipped; browser cleanup completed.",
     }
