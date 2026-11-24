@@ -311,7 +311,11 @@ export function MemorySettings(): React.JSX.Element | null {
         ) : (
           <EmptyState
             variant="compact"
-            title={t('noGlobalMemory')}
+            title={
+              <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]">
+                {t('noGlobalMemory')}
+              </span>
+            }
             data-testid="memory-global-empty"
           />
         )}
@@ -326,7 +330,11 @@ export function MemorySettings(): React.JSX.Element | null {
         ) : (
           <EmptyState
             variant="compact"
-            title={t('noProjects')}
+            title={
+              <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]">
+                {t('noProjects')}
+              </span>
+            }
             data-testid="memory-project-empty"
           />
         )}
