@@ -6,6 +6,7 @@ import { apiBase, DesktopSession, liveStatus, waitForFinishedTurn } from './fixt
 import { openAccountMenu } from './fixtures/menu'
 import { selectMarkdownMode } from './fixtures/markdown'
 import { createReadyProject, openProjectFile, openProjectMenu, projectOption } from './fixtures/projects'
+import { handleFeatureGuide } from './fixtures/onboarding'
 import { bindRemoteRenderer } from './fixtures/remote'
 import { createRuntime, seedLiveConfig } from './fixtures/runtime'
 import { importPdf, LONG_PDF_NAME, seedLongPdf } from './fixtures/workbench'
@@ -38,6 +39,7 @@ test('WebMCP opens the literature view', async ({}, testInfo) => {
   const desktop = new DesktopSession(runtime, testInfo, { webmcp: true, workbenchTimeoutMs: 180_000 })
   try {
     const page = remote?.page ?? await desktop.launch()
+    await handleFeatureGuide(page)
     const skip = page.getByTestId('landing-skip')
     if (await skip.isVisible()) await skip.click()
     await expect(page.getByTestId('activity-literature')).toBeVisible()

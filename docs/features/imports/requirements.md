@@ -2,7 +2,7 @@
 
 ## Status and Scope
 
-**Status: Awaiting confirmation by the feature Owner; this is not an approved PRD or release acceptance baseline.**
+**Confirmed pilot scope:** A single conflict-free ordinary COPY must produce the visible project resource, matching content, and a readable initial v1. The [evaluation baseline](../../../tests/evaluation/resource-copy/baseline.md) covers this scope on Windows and macOS. Other observations remain proposals.
 
 This draft was recovered using the `spec-miner` method from current specifications, source code, and existing tests, and records bounded product observations already completed. Authorization to include the generated requirements in Git review does not mean each requirement is approved or that the product goal has changed.
 Technical and lifecycle boundaries remain owned by [Resource Import and Task Center](../imports.md). This page contains only a draft for requirements review and repeatable verification; it does not create another executor, machine schema, or technical source of truth.
@@ -11,7 +11,7 @@ Technical and lifecycle boundaries remain owned by [Resource Import and Task Cen
 - Sources: the import specification in that revision, the ordinary Desktop entry point, the synchronous import API, Resources/Content implementation, version writer, and existing contract tests. Functionality was not inferred from code names.
 - Scope: COPY local files into a project resource library, duplicate-name confirmation, renaming, versioned replacement, and version read-back.
 - Excludes: LINK, web and literature-attachment imports, as well as cancellation, batch-interruption recovery, and all cross-platform behavior.
-- `OBS-01` through `OBS-12` below are stable candidate observation IDs in this draft, all awaiting confirmation by the requirements owner. They are not formal Requirement/Check IDs approved by a technical document. Formal evaluations must be linked to an existing ID for the relevant requirement. If the association cannot be verified, treat the work as exploratory and do not count it toward release coverage.
+- `OBS-01` through `OBS-12` below are stable candidate observation IDs in this draft, with confirmation limited to the pilot scope above. They are not formal Requirement/Check IDs approved by a technical document. Formal evaluations must be linked to an existing ID for the relevant requirement. If the association cannot be verified, treat the work as exploratory and do not count it toward release coverage.
 
 ## Keep the Two Entry Points Separate
 
