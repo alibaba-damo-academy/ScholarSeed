@@ -1,4 +1,120 @@
 {
+  "generalPreview": {
+    "variants": "典型变体",
+    "labels": {
+      "primary": "主要操作",
+      "secondary": "次要操作",
+      "neutral": "中性操作",
+      "ghost": "轻量操作",
+      "text": "文字链接",
+      "icon": "图标链接",
+      "external": "新窗口打开",
+      "long": "长地址",
+      "semantic": "语义图标",
+      "buttons": "图文按钮",
+      "light": "浅色主题",
+      "dark": "深色主题",
+      "all": "完整色板",
+      "brand": "品牌色",
+      "success": "成功色",
+      "warning": "警示色",
+      "error": "错误色",
+      "help": "提示色"
+    },
+    "descriptions": {
+      "primary": "用醒目的底色突出常用图标操作，可调整尺寸与状态。",
+      "secondary": "用于辅助图标操作，保持适度的视觉强调。",
+      "neutral": "以中性底色提供紧凑的图标入口。",
+      "ghost": "用于工具栏等轻量操作，支持正常、禁用、加载和选中状态。",
+      "text": "用于内容中的普通跳转，可切换禁用状态。",
+      "icon": "在文字旁增加图标，辅助表达链接用途。",
+      "external": "新标签页打开外部链接，点击会离开当前展示上下文。",
+      "long": "保留完整地址与查询参数，检查长文本的换行表现。",
+      "semantic": "保留设置、提示、成功和警示四种图标及其语义颜色。",
+      "buttons": "展示附件、筛选和设置图标与按钮文字的组合。",
+      "light": "在浅色主题中查看卡片、进度、提示、按钮、语义颜色和表面层级。",
+      "dark": "对照相同内容在深色主题中的颜色与层级；只改变示例区域。",
+      "all": "并排查看原有品牌、成功、警示、错误和提示五种色板。",
+      "brand": "查看品牌色板，表达主要操作与品牌强调。",
+      "success": "查看成功色板，表达完成与正向结果。",
+      "warning": "查看警示色板，表达需要谨慎处理的状态。",
+      "error": "查看错误色板，表达失败与异常。",
+      "help": "查看提示色板，表达说明与辅助信息。"
+    },
+    "states": {
+      "normal": "正常",
+      "disabled": "禁用",
+      "loading": "加载中",
+      "selected": "选中"
+    },
+    "sizes": {
+      "mini": "极小",
+      "xs": "紧凑",
+      "sm": "小号",
+      "md": "常规",
+      "lg": "大号"
+    },
+    "colors": {
+      "brand": "品牌",
+      "success": "成功",
+      "warning": "警示",
+      "error": "错误",
+      "help": "提示"
+    }
+  },
+  "buttonPreview": {
+    "variants": "按钮典型变体",
+    "sizes": "尺寸对照",
+    "controls": { "size": "尺寸", "state": "状态", "icon": "带图标" },
+    "sizeLabels": {
+      "xs": "紧凑 · 24",
+      "sm": "小号 · 28",
+      "md": "常规 · 32",
+      "standard": "标准 · 36",
+      "lg": "大号 · 40"
+    },
+    "stateLabels": { "normal": "正常", "disabled": "禁用", "loading": "加载中" },
+    "labels": {
+      "primary": "主要操作",
+      "secondary": "次要操作",
+      "neutral": "中性操作",
+      "outline": "描边操作",
+      "ghost": "轻量操作",
+      "destructive": "危险操作",
+      "warning": "警示操作",
+      "icon": "仅图标",
+      "multiline": "多行内容",
+      "dropzone": "文件选择区域",
+      "navigation": "长名称导航"
+    },
+    "descriptions": {
+      "primary": "用于页面最重要的操作，通过尺寸、状态和图标选项查看不同呈现。",
+      "secondary": "用于与主要操作配合的辅助操作，保留清晰的可点击感。",
+      "neutral": "以中性底色承载普通操作，减少对主要操作的视觉竞争。",
+      "outline": "使用清晰边框强调可点击区域，适合取消、返回等辅助操作。",
+      "ghost": "减少底色和边框干扰，适合工具栏与内容中的轻量操作。",
+      "destructive": "使用危险色强调删除、移除等高风险操作。",
+      "warning": "使用警示色提示需要谨慎执行的操作。",
+      "icon": "用于含义明确、空间有限的快捷操作，比较带底色与无底色形式。",
+      "multiline": "按钮高度随内容变化，适合需要标题与补充文字的多行操作。",
+      "dropzone": "用虚线区域强调文件选择入口；此处仅展示按钮外观，不执行文件选择或上传。",
+      "navigation": "用于较长的操作或项目名称，比较普通按钮与导航入口的呈现。"
+    },
+    "actions": {
+      "save": "保存修改",
+      "report": "查看研究报告",
+      "reportHelp": "包含图表与分析结论",
+      "saving": "正在保存",
+      "preview": "预览效果",
+      "cancel": "取消",
+      "more": "更多操作",
+      "details": "查看详情",
+      "delete": "删除文件",
+      "pause": "暂停任务",
+      "choose": "选择研究资料",
+      "chooseHelp": "PDF、图片或文档 · 外观示例"
+    }
+  },
   "coreAttachmentTitle": "研究资料.pdf",
   "canvasCoreDescription": "展示可交互的画布内容，承载会话中的结构化结果。",
   "openuiCoreDescription": "展示会话生成的结构化界面，组合表单、图表与内容组件。",
