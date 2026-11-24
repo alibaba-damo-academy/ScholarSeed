@@ -1,18 +1,24 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
-import { DesktopSession } from './fixtures/electron'
+import { expect, test, type TestInfo } from '@playwright/test'
+import { apiBase, DesktopSession } from './fixtures/electron'
 import { createReadyProject } from './fixtures/projects'
 import { createRuntime } from './fixtures/runtime'
 import { importBibliography } from './fixtures/workbench'
+import { startWorkbenchModel } from './fixtures/workbench-model'
 
-test('a long literature picker scrolls inside the schedule editor', async ({}, testInfo) => {
+function scheduleRuntime(testInfo: TestInfo) {
   const runtime = createRuntime(testInfo)
   const preferences = join(runtime.userData, 'renderer-preferences.json')
   writeFileSync(
     preferences,
     JSON.stringify({ ...JSON.parse(readFileSync(preferences, 'utf8')), language: 'en' })
   )
+  return runtime
+}
+
+test('a long literature picker scrolls inside the schedule editor', async ({}, testInfo) => {
+  const runtime = scheduleRuntime(testInfo)
   const desktop = new DesktopSession(runtime, testInfo, {
     nativeWindowLifecycle: true,
     preserveNavigation: true,
@@ -67,5 +73,108 @@ test('a long literature picker scrolls inside the schedule editor', async ({}, t
     await expect(page.getByTestId('schedule-editor')).toContainText(title)
   } finally {
     await desktop.attachArtifacts()
+  }
+})
+
+test('schedule edits retain confirmed tasks and remove only the chosen skill', async ({}, testInfo) => {
+  const runtime = scheduleRuntime(testInfo)
+  const model = await startWorkbenchModel(runtime, [])
+  const desktop = new DesktopSession(runtime, testInfo, { preserveNavigation: true })
+  try {
+    const page = await desktop.launch()
+    page.setDefaultTimeout(15_000)
+    const project = await createReadyProject(page, 'Schedule inputs')
+    const base = await apiBase(page)
+    const taskNames = ['First referenced task', 'Second referenced task']
+    for (const title of taskNames) {
+      const opened = await page.request.post(`${base}/api/serve/sessions/open`, {
+        data: { project_path: project.root },
+      })
+      await expect(opened).toBeOK()
+      const { session_id } = await opened.json()
+      await expect(
+        await page.request.post(`${base}/api/serve/sessions/${session_id}/turns`, {
+          data: { input: [{ type: 'text', text: title }], wait: true },
+          timeout: 60_000,
+        })
+      ).toBeOK()
+      await expect(
+        await page.request.patch(`${base}/api/serve/sessions/${session_id}`, {
+          data: { title },
+        })
+      ).toBeOK()
+    }
+    const skills = ['schedule-input-first', 'schedule-input-second']
+    for (const name of skills) {
+      await expect(
+        await page.request.post(`${base}/api/capabilities/skills/create`, {
+          data: { name, description: name, instructions: 'Summarize the project.' },
+        })
+      ).toBeOK()
+    }
+    await page.reload()
+    await page.getByTestId('activity-home').click()
+    await page.getByTestId(`home-project-${project.name}`).click()
+    await page.getByTestId('project-schedules').click()
+    await page.getByRole('button', { name: 'Create scheduled task', exact: true }).click()
+    await page.getByRole('menuitem', { name: /Create manually/ }).click()
+    const editor = page.getByTestId('schedule-editor')
+    const prompt = editor.getByTestId('schedule-composer-input')
+    const instructions = 'Summarize the selected tasks.'
+    const name = 'Schedule input regression'
+    await editor.getByRole('textbox', { name: 'Task name' }).fill(name)
+    await prompt.fill(instructions)
+    const addSkill = async (skill: string) => {
+      await editor.getByTestId('schedule-plus').click()
+      await page.getByTestId('composer-skills-menu').click()
+      await page.getByRole('searchbox').fill(skill)
+      await page.getByTestId(`composer-skill-${skill}`).click()
+    }
+    for (const skill of skills) await addSkill(skill)
+    await prompt.focus()
+    await prompt.evaluate((input: HTMLTextAreaElement) => input.setSelectionRange(0, 0))
+    await prompt.press('Backspace')
+    await expect(editor.getByText(skills[1], { exact: true })).toHaveCount(0)
+    await expect(prompt).toHaveValue(instructions)
+    await addSkill(skills[1])
+
+    const openTasks = async () => {
+      await editor.getByTestId('schedule-plus').click()
+      await page.getByRole('menuitem', { name: /Reference Task/i }).click()
+    }
+    await openTasks()
+    const picker = page.getByTestId('reference-picker')
+    await picker.getByRole('checkbox', { name: 'Select ' + taskNames[0] }).click()
+    await picker.getByRole('button', { name: 'Cancel' }).click()
+    await expect(editor.getByText(taskNames[0], { exact: true })).toHaveCount(0)
+    await openTasks()
+    for (const title of taskNames)
+      await picker.getByRole('checkbox', { name: 'Select ' + title }).click()
+    const confirm = picker.getByTestId('reference-picker-confirm')
+    await expect(confirm).toBeEnabled()
+    await page.screenshot({ path: join(runtime.artifacts, 'schedule-task-confirm.png') })
+    await confirm.click()
+
+    await editor.getByText(skills[0], { exact: true }).hover()
+    await editor.getByRole('button', { name: 'Remove skill ' + skills[0] }).click()
+    await expect(editor.getByText(skills[0], { exact: true })).toHaveCount(0)
+    await editor.getByRole('button', { name: 'Create task', exact: true }).click()
+    const card = page.getByTestId('schedule-card').filter({ hasText: name })
+    await card.hover()
+    await card.getByRole('button', { name: 'Actions' }).click()
+    await page.getByRole('menuitem', { name: 'Edit task' }).click()
+    await expect(prompt).toHaveValue(instructions)
+    for (const title of taskNames)
+      await expect(editor.getByText(title, { exact: true })).toBeVisible()
+    await expect(editor.getByText(skills[0], { exact: true })).toHaveCount(0)
+    await editor.getByText(skills[1], { exact: true }).hover()
+    await expect(editor.getByRole('button', { name: 'Remove skill ' + skills[1] })).toBeVisible()
+    await page.screenshot({ path: join(runtime.artifacts, 'schedule-skill-edit.png') })
+  } finally {
+    try {
+      await desktop.attachArtifacts()
+    } finally {
+      await model.close()
+    }
   }
 })
