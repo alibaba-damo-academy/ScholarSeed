@@ -145,7 +145,7 @@ const directoryPlugin: Plugin = {
   },
 }
 
-test('overview opens only the server directory for the current task and ignores old completions', async () => {
+test('overview scopes files and directory actions to the current task across session changes', async () => {
   const server = await servers.create({
     configFile: false,
     root: ROOT,
@@ -172,13 +172,26 @@ test('overview opens only the server directory for the current task and ignores 
     await page.evaluate(() =>
       (window as unknown as DirectoryProbe).listings['task-a']({
         root: '/project',
+        project_path: '.',
         path: '',
-        items: [],
+        items: ['reference.md', 'other.md', 'draft.md'].map((name) => ({
+          name,
+          dir: false,
+          size: 10,
+        })),
+        artifacts: [
+          { artifact_id: 'draft', path: 'draft.md', name: 'draft.md', role: 'intermediate' },
+        ],
         crumbs: [],
         directory_path: '/project/output/a',
       })
     )
     await expect(button).toBeEnabled()
+    const process = page.getByTestId('task-overview-process')
+    await expect(process.getByTestId('session-artifact-draft')).toBeVisible()
+    await expect(process.getByTestId('task-overview-process-trigger')).toContainText('+1')
+    await expect(process.getByText('reference.md')).toHaveCount(0)
+    await expect(process.getByText('other.md')).toHaveCount(0)
     await button.hover()
     await expect(page.getByRole('tooltip', { name: '在访达打开', exact: true })).toBeVisible()
     await button.click()
@@ -187,21 +200,28 @@ test('overview opens only the server directory for the current task and ignores 
     ])
     await page.evaluate(() => {
       const probe = window as unknown as DirectoryProbe
-      probe.selectThread({ ...probe.thread, sessionId: 'task-b' })
+      probe.selectThread({
+        ...probe.thread,
+        sessionId: 'task-b',
+        workdir: '/project/sessions/task-b',
+      })
     })
     await expect(button).toBeDisabled()
     await page.evaluate(() => (window as unknown as DirectoryProbe).finishOpen({ ok: false }))
     await expect(page.getByRole('alert')).toHaveCount(0)
     await page.evaluate(() =>
       (window as unknown as DirectoryProbe).listings['task-b']({
-        root: '/project',
+        root: '/project/sessions/task-b',
+        project_path: 'sessions/task-b',
         path: '',
-        items: [],
+        items: [{ name: 'legacy.md', dir: false, size: 10 }],
         crumbs: [],
         directory_path: null,
       })
     )
     await expect(button).toBeDisabled()
+    await expect(process.getByRole('button', { name: 'legacy.md' })).toBeVisible()
+    await expect(process.getByTestId('session-artifact-draft')).toHaveCount(0)
     assert.deepEqual(await page.evaluate(() => (window as unknown as DirectoryProbe).opened), [
       '/project/output/a',
     ])

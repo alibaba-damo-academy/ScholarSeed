@@ -22,6 +22,7 @@ import {
   loadSessionCatalog,
   listSessions,
   listAllSessions,
+  sessionCatalogPages,
   listProjects,
   setSessionArchived,
   deleteSession,
@@ -700,7 +701,16 @@ test('complete catalogs cross 500 rows and synchronize authorization only after 
           : { sessions: first, next_cursor: 'next-page' }
       )
     }
-    const rows = await listAllSessions({ scope: 'all', limit: 500, includeAgentReplyAt: true })
+    const options = { scope: 'all', limit: 500, includeAgentReplyAt: true } as const
+    const pages = sessionCatalogPages(options)
+    const head = await pages.next()
+    assert.ok(!head.done && head.value.hasMore && head.value.rows.size === first.length)
+    await pages.return()
+    assert.deepEqual(cursors, [null], 'leaving after the first page does not fetch the tail')
+    assert.deepEqual(synchronized, [], 'a partial page cannot replace the roots snapshot')
+    cursors.length = 0
+
+    const rows = await listAllSessions(options)
     assert.deepEqual(cursors, [null, 'next-page'])
     assert.equal(rows?.length, 501)
     assert.equal(rows?.[0].runtime_workdir, '/task-0')
@@ -813,8 +823,17 @@ test('project catalogs preserve directory creation independently from registrati
       directory_created_at: 10,
     }
     globalThis.fetch = async () =>
-      Response.json({ projects: [project], workspaceRoot: '/workspace' })
+      Response.json({
+        projects: [project],
+        sessionProjects: [{ ...project, id: 'discovery', role: 'paper-discovery' }],
+        workspaceRoot: '/workspace',
+      })
     const listing = await listProjects()
+    assert.deepEqual(
+      listing?.projects.map((entry) => entry.id),
+      ['imported']
+    )
+    assert.equal(listing?.sessionProjects?.[0].role, 'paper-discovery')
     assert.equal(listing?.projects[0].added_at, 200)
     assert.equal(listing?.projects[0].directory_created_at, 10)
     globalThis.fetch = async () => Response.json(project)

@@ -1,3 +1,4 @@
+import { registeredProjects } from '../../project'
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -115,7 +116,7 @@ function useConversation() {
   const { state, act } = useApp()
   const sessionId = activeThread(state).sessionId
   const projectPath = activeThread(state).projectPath
-  const project = state.projects.find((item) => item.path === projectPath)
+  const project = registeredProjects(state).find((item) => item.path === projectPath)
   const projectId = project?.id
   const key = JSON.stringify([projectId, sessionId, state.serviceInstanceId])
   const observation = useMemo(() => {

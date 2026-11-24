@@ -7,6 +7,7 @@ import { AuthenticationOwner } from './authentication.ts'
 import {
   type DesktopAuthSnapshot,
   DesktopHandoff,
+  LeaseNavigationError,
   LOCAL_POLL_INTERVAL_MS,
   STATE_TTL_MS,
   CONFIRMATION_TIMEOUT_MS,
@@ -419,6 +420,41 @@ function harness(
     },
   }
 }
+
+test('navigation failure keeps the attempted login URL out of diagnostics', async (context) => {
+  const host = harness(async () => assert.fail('unexpected token exchange'), {
+    open: async (url) => {
+      throw new Error(url)
+    },
+  })
+  context.after(host.restore)
+  const result = await host.handoff.start()
+  assert.deepEqual(result, {
+    ok: false,
+    error: 'open_browser_failed',
+    applicationFailure: { code: 'open_browser_failed' },
+  })
+  assert.equal(host.openedUrls.length, 1)
+  assert.ok(!JSON.stringify([host.phases, host.logs]).includes(host.openedUrls[0]))
+})
+
+test('retry after a managed navigation failure creates a fresh login attempt', async (context) => {
+  let available = false
+  const host = harness(async () => assert.fail('unexpected token exchange'), {
+    open: async () => {
+      if (!available) throw new LeaseNavigationError()
+    },
+  })
+  context.after(host.restore)
+  const first = await host.handoff.start('en')
+  assert.equal(first.applicationFailure?.code, 'lease_navigation_failed')
+  assert.equal(host.handoff.current().terminal, true)
+  available = true
+  assert.deepEqual(await host.handoff.start('en'), { ok: true })
+  const [previous, current] = host.openedUrls.map(stateOf)
+  assert.ok(previous && current && previous !== current)
+  assert.equal(host.handoff.current().phase, 'waiting')
+})
 
 function stateOf(url: string): string {
   return new URL(url).searchParams.get('state') || ''

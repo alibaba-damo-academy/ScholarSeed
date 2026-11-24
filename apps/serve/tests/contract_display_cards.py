@@ -32,6 +32,7 @@ from service.chat.service.cards import (
     card_identity,
     normalize_card,
 )
+from service.chat.service.contracts import describe_contract
 from service.chat.service.events import HISTORY_ACTIVITY_EVENT_KINDS, EventService
 from service.literature.service.cited import validate_citations
 from service.literature.service.result import SEARCH_CARD, search_card_slot, validate_search_card
@@ -46,10 +47,12 @@ from service.platform.bridge import (
     DisplayCardContent,
     PluginInstallation,
 )
+from service.platform.cards import DIRECT_CARD_VALIDATORS
 from service.platform.vocabulary import (
     BRIDGE_SESSION_HEADER,
     BRIDGE_TOKEN_HEADER,
 )
+from service.scheduling.model import CARD_TYPE as SCHEDULE_CARD
 
 from .bridge_baseline import parser
 
@@ -635,6 +638,57 @@ class DisplayCardContract(unittest.TestCase):
         self.assertEqual(
             [item["data"]["component"]["fingerprint"] for item in snapshot], ["first", "second"]
         )
+
+    def test_schedule_type_discovery_and_retry_publish_one_persisted_card(self) -> None:
+        schema = describe_contract("display-card", "publish")["request_schema"]
+        choices = schema["properties"]["type"]["enum"]
+        self.assertIn(SCHEDULE_CARD, choices)
+        self.assertIn(NEXT_STEPS_CARD, choices)
+        self.assertNotIn(SEARCH_CARD, choices)
+        self.registry = CardRegistry()
+        for card_type, validator in DIRECT_CARD_VALIDATORS.items():
+            self.registry.register(card_type, validator)
+        self.registry.register(SEARCH_CARD, validate_search_card, direct=False)
+        live, events = self._live()
+        activities = Activities()
+        lease = activities.enter(ActivityDomain.TURN)
+        self.addCleanup(lease.close)
+        caller = SimpleNamespace(
+            bridge_token=BRIDGE_TOKEN,
+            publication_turn_id=TURN_ID,
+            bridge_activity=lease,
+            display_card=live.display_card,
+        )
+        app = FastAPI()
+        register_card_routes(app, lambda _: caller, self.registry, activities=activities)
+        with TestClient(app) as client:
+
+            def publish(kind, content):
+                return client.post(
+                    "/api/internal/bridge/display-card",
+                    headers={BRIDGE_SESSION_HEADER: SESSION_ID, BRIDGE_TOKEN_HEADER: BRIDGE_TOKEN},
+                    json={"type": kind, "content": content},
+                )
+
+            content = {"data": {"task_id": "saved-task"}}
+            for typo in ("schedule", "scheduled_task"):
+                response = publish(typo, content)
+                self.assertEqual(response.status_code, 400)
+                error = response.json()
+                self.assertEqual(error["error"], "display_card_type_unknown")
+                self.assertEqual(error["valid_types"], choices)
+                self.assertEqual(error["suggested_type"], SCHEDULE_CARD)
+            domain = publish(SEARCH_CARD, content).json()
+            self.assertEqual(domain["error"], "display_card_requires_domain_publication")
+            self.assertNotIn("suggested_type", domain)
+            self.assertNotIn("suggested_type", publish("unknown", {"data": {}}).json())
+            self.assertEqual(list(events.replay(SESSION_ID)), [])
+            saved = publish(error["suggested_type"], content)
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertEqual(publish(SCHEDULE_CARD, content).json(), saved.json())
+        records = ProductEventStore(events.database).replay(SESSION_ID)
+        self.assertEqual([record.payload for record in records], [saved.json()["card"]])
+        self.assertEqual(records[0].payload["content"], content["data"])
 
     def test_next_steps_publish_without_creating_a_pending_question(self) -> None:
         self.registry.register(NEXT_STEPS_CARD, validate_next_steps_card)

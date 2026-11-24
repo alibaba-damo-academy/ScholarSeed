@@ -9,6 +9,134 @@ import { SKILLS_PATH } from '../../../../skills.ts'
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const FIXTURE = '/components/business/conversation.render.fixture.html'
 
+test('Escape after finding history preserves the reading position until following is resumed', async (context) => {
+  const fixture = await renderFixture(ROOT)
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL(FIXTURE, fixture.url).href)
+  await page.getByRole('button', { name: '短文献确认', exact: true }).click()
+  const stream = page.locator('.conversation-stream')
+  await page.getByRole('button', { name: 'Find conversation', exact: true }).click()
+  const input = page.getByTestId('conversation-find').getByRole('textbox')
+  await input.fill('历史消息 1')
+  await expect(page.getByTestId('scroll-to-bottom')).toBeVisible()
+  const top = await stream.evaluate((element) => element.scrollTop)
+  await input.press('Escape')
+  await expect(page.getByTestId('conversation-find')).toHaveCount(0)
+  await page.waitForTimeout(200)
+  expect(await stream.evaluate((element) => element.scrollTop)).toBe(top)
+  await page.getByTestId('scroll-to-bottom').click()
+  await expect(page.getByTestId('scroll-to-bottom')).toHaveCount(0)
+})
+
+for (const mode of ['answer', 'answerDark', 'answerOnly', 'artifactsOnly', 'running']) {
+  test(`turn source summaries follow all artifacts once per completed turn: ${mode}`, async (context) => {
+    const fixture = await renderFixture(ROOT)
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    await page.route('**/turns/*/sources', (route) =>
+      route.fulfill({
+        json: {
+          sources: [
+            {
+              number: 1,
+              kind: 'searched',
+              url: 'https://example.com',
+              title: 'Example',
+              search_kind: 'web',
+              search_id: 'example',
+              citation_urls: [],
+            },
+          ],
+          markdown: 'answer',
+          answer_id: 'answer',
+        },
+      })
+    )
+    await page.goto(
+      new URL(`${FIXTURE}?turnSources=${mode}${mode === 'answerDark' ? '&dark' : ''}`, fixture.url)
+        .href
+    )
+    await page.getByRole('button', { name: 'Turn sources', exact: true }).click()
+    await expect(page.getByTestId('conversation-content')).toContainText('second question')
+    await expect(page.getByTestId('artifact-open')).toHaveCount(
+      mode === 'running' || mode === 'answerOnly' ? 0 : 4
+    )
+    const summaries = page.locator('[data-answer-source-list]')
+    await expect(summaries).toHaveCount(mode === 'running' ? 0 : 2)
+    if (mode === 'running') return
+    const order = await page.getByTestId('conversation-content').evaluate((element) => {
+      const nodes = [
+        ...element.querySelectorAll(
+          '[data-artifact-list]:not([data-artifact-list] [data-artifact-list]), [data-answer-source-list], [data-testid=turn-actions], [data-testid=turn-duration]:not([data-testid=turn-actions] [data-testid=turn-duration])'
+        ),
+      ]
+      return nodes.map((node) =>
+        node.hasAttribute('data-answer-source-list')
+          ? 'sources'
+          : node.getAttribute('data-testid') === 'turn-actions'
+            ? 'actions'
+            : node.getAttribute('data-testid') === 'turn-duration'
+              ? 'duration'
+              : 'artifacts'
+      )
+    })
+    const footer = mode === 'artifactsOnly' ? 'duration' : 'actions'
+    const turn = mode === 'answerOnly' ? ['sources', footer] : ['artifacts', 'sources', footer]
+    assert.deepEqual(order, [...turn, ...turn])
+    await expect(page.getByTestId('turn-duration')).toHaveCount(2)
+    if (mode !== 'answerOnly') {
+      const gaps = await page.getByTestId('conversation-content').evaluate((element) => {
+        const artifacts = [...element.querySelectorAll('[data-testid=turn-artifacts]')]
+        return [...element.querySelectorAll('[data-answer-source-list]')].map(
+          (source, index) =>
+            source.getBoundingClientRect().top - artifacts[index].getBoundingClientRect().bottom
+        )
+      })
+      assert.deepEqual(gaps, [12, 12])
+    }
+  })
+}
+
+test('conversation scrollbar stays on the outer edge without reserving content padding', async (context) => {
+  const fixture = await renderFixture(ROOT)
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL(`${FIXTURE}?geometry&externalScrollbar`, fixture.url).href)
+  await page.getByRole('button', { name: '组合历史', exact: true }).click()
+  const stream = page.locator('.conversation-stream')
+  const bar = page.getByRole('scrollbar', { name: '会话内容', exact: true })
+  for (const width of [WORKSPACE_WINDOW_SIZE.width, WORKSPACE_WINDOW_MINIMUM.width]) {
+    await page.setViewportSize({ width, height: WORKSPACE_WINDOW_MINIMUM.height })
+    const bounds = (await page.getByTestId('conversation-layout').boundingBox())!
+    const track = (await bar.boundingBox())!
+    assert.equal(track.x + track.width, bounds.x + bounds.width)
+    assert.equal(await stream.evaluate((el) => (el as HTMLElement).offsetWidth - el.clientWidth), 0)
+    await bar.focus()
+    await bar.press('Home')
+    await expect.poll(() => stream.evaluate((el) => el.scrollTop)).toBe(0)
+    await bar.press('PageDown')
+    await expect.poll(() => stream.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    await bar.press('End')
+    await expect
+      .poll(() =>
+        stream.evaluate((el) => Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop))
+      )
+      .toBeLessThan(2)
+    await bar.press('Home')
+    await expect.poll(() => stream.evaluate((el) => el.scrollTop)).toBe(0)
+    await expect
+      .poll(async () => (await bar.locator('[data-scroll-thumb]').boundingBox())!.y)
+      .toBe(track.y)
+    const thumb = (await bar.locator('[data-scroll-thumb]').boundingBox())!
+    await page.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(thumb.x + thumb.width / 2, track.y + track.height / 2, { steps: 8 })
+    await page.mouse.up()
+    await expect.poll(() => stream.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+  }
+})
+
 test('accepted empty executions retain skeletons until content or terminal state', async (context) => {
   const fixture = await renderFixture(ROOT)
   context.after(() => fixture.close())
@@ -22,6 +150,22 @@ test('accepted empty executions retain skeletons until content or terminal state
   }
   await page.getByRole('button', { name: '切换新任务', exact: true }).click()
   await expect(page.getByTestId('conversation-loading')).toHaveCount(0)
+})
+
+test('conversation initialization replaces the empty page only after loading ends', async (context) => {
+  const fixture = await renderFixture(ROOT)
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL(`${FIXTURE}?emptyExecution&initialization`, fixture.url).href)
+  for (const mode of ['resuming', 'running', 'waiting', 'queued', 'completed', 'failed']) {
+    await page.getByRole('button', { name: `Empty execution ${mode}`, exact: true }).click()
+    const loading = !['completed', 'failed'].includes(mode)
+    await expect(page.getByTestId('conversation-loading')).toHaveCount(loading ? 1 : 0)
+    await expect(page.getByTestId('task-initialization')).toHaveCount(loading ? 0 : 1)
+    await expect(page.getByText('开始一项科研任务', { exact: true })).toHaveCount(0)
+  }
+  await page.getByRole('button', { name: '已完成回答', exact: true }).click()
+  await expect(page.getByTestId('task-initialization')).toHaveCount(0)
 })
 
 test('runtime notice is hidden only after its own failure card enters the rendered stream', async (context) => {
@@ -791,7 +935,7 @@ test('tool details hide previews, retain batch timing, reveal the caret on hover
 })
 
 test(
-  'web retrieval matches keyword and result title colors',
+  'web retrieval uses shared execution insets and matches keyword and result title colors',
   { timeout: 120_000 },
   async (context) => {
     const fixture = await renderFixture(ROOT, {
@@ -802,6 +946,9 @@ test(
     for (const theme of ['', '&dark']) {
       await page.goto(new URL(`${FIXTURE}?retrieval${theme}`, fixture.url).href)
       const record = page.getByTestId('web-search-step')
+      const trigger = page.getByTestId('web-search-node')
+      await expect(trigger).toHaveCSS('padding-left', '8px')
+      await expect(trigger).toHaveCSS('padding-right', '8px')
       const resultTitle = record.getByTestId('web-search-results').getByRole('button').first()
       await expect(record.locator('li span').first()).toHaveCSS(
         'color',

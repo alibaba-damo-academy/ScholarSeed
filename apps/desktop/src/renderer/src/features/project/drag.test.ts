@@ -76,3 +76,21 @@ test('ordering accepts only same-project siblings in the same effective pinned s
   )
   assert.equal(canOrderSession(parent, parent, '/project', rows), false)
 })
+
+test('drag rules include family members on unloaded pages', () => {
+  const project = '/project'
+  const parent = { session_id: 'parent', project_path: project }
+  const source = {
+    session_id: 'source',
+    project_path: project,
+    detached_parent_session_id: 'parent',
+  }
+  assert.equal(
+    canOrderSession({ ...source, display_group_pinned: true }, parent, project, [parent, source]),
+    false
+  )
+  assert.equal(
+    canRestoreSession({ ...source, display_child_count: 1 }, parent, project, [parent, source]),
+    false
+  )
+})

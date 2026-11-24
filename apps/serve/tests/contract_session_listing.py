@@ -776,6 +776,18 @@ def pagination(app: Any, client: TestClient, root: Path, principal: SessionPrinc
             created_at=100.0,
         )
     params = {"scope": "project", "project_path": project, "limit": 1000}
+    with patch.object(catalog, "_record", wraps=catalog._record) as hydrate:
+        page = catalog.listed(
+            principal,
+            runtime_id=RUNTIME_ID,
+            scope=SessionListScope.PROJECT,
+            project_path=project,
+            limit=3,
+        )
+        check(
+            "project page hydrates only the requested catalog records",
+            len(page) == hydrate.call_count == 3,
+        )
     first = client.get("/api/serve/sessions", params=params).json()
     tail = client.get(
         "/api/serve/sessions", params={**params, "cursor": first.get("next_cursor", "missing")}
@@ -1037,6 +1049,23 @@ def project_scopes(app: Any, client: TestClient, root: Path, principal: SessionP
     )
     child_id = "project-a-2"
     catalog.set_display_parent(child_id, principal, "project-a-0")
+    catalog.set_pinned(child_id, principal, True)
+    params = {"scope": "project", "project_path": str(project_a), "limit": 1}
+    parent_page = client.get("/api/serve/sessions", params=params).json()
+    child_page = client.get(
+        "/api/serve/sessions", params={**params, "cursor": parent_page["next_cursor"]}
+    ).json()
+    parent_row, child_row = parent_page["sessions"][0], child_page["sessions"][0]
+    check(
+        "a pinned child on the next page keeps its unpinned parent in the pinned section",
+        parent_row["session_id"] == "project-a-0"
+        and not parent_row["pinned"]
+        and parent_row["display_child_count"] == 1
+        and parent_row["display_group_pinned"]
+        and child_row["session_id"] == child_id
+        and child_row["pinned"],
+    )
+    catalog.set_pinned(child_id, principal, False)
     events = app.state.product_events
     events.append(
         session_id=child_id,

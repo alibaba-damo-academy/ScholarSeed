@@ -66,6 +66,8 @@ from scholarseed_codex.input import skill_inputs, start_parameters
 from scholarseed_codex.launch import model_connection
 from scholarseed_codex.pool import CodexHostPool
 from scholarseed_codex.process import (
+    CODEX_RPC_TIMEOUT_ERROR,
+    INITIALIZE_METHOD,
     THREAD_CONFIGURATION_MISMATCH,
     CodexProcessHost,
     _confirmed_thread_model,
@@ -86,7 +88,11 @@ from scholarseed_codex.protocol.session import (
     CodexSessionEventKind,
     CodexSessionOpenRequest,
 )
-from scholarseed_codex.protocol.state import AppServerError, CodexProcessState
+from scholarseed_codex.protocol.state import (
+    CODEX_SKILLS_EXTRA_ROOTS_SET_METHOD,
+    AppServerError,
+    CodexProcessState,
+)
 from scholarseed_codex.provider import (
     _resolve_launch_secrets,
     provider,
@@ -1811,7 +1817,79 @@ def test_host_catalog_preflight_receipts() -> None:
             patch.object(catalog_module.httpx, "AsyncClient", return_value=client),
         ):
             try:
-                first = await runtime.prewarm(first_request)
+                closing = asyncio.Event()
+                release = asyncio.Event()
+                close_host = ControlledHost.aclose
+
+                async def close_after_release(host):
+                    closing.set()
+                    await release.wait()
+                    await close_host(host)
+
+                timeout = AppServerError(
+                    "initialize timed out",
+                    safe_error=CODEX_RPC_TIMEOUT_ERROR,
+                    method=INITIALIZE_METHOD,
+                    retryability=RuntimeRetryability.UNKNOWN_OUTCOME,
+                )
+                other_timeout = AppServerError(
+                    "native configuration timed out",
+                    safe_error=CODEX_RPC_TIMEOUT_ERROR,
+                    method=CODEX_SKILLS_EXTRA_ROOTS_SET_METHOD,
+                    retryability=RuntimeRetryability.UNKNOWN_OUTCOME,
+                )
+                with patch.object(
+                    ControlledHost, "start", AsyncMock(side_effect=other_timeout)
+                ) as start:
+                    try:
+                        await runtime.prewarm(first_request)
+                    except AppServerError as error:
+                        check(
+                            "another RPC timeout keeps its unknown outcome without retry",
+                            error.retryability is RuntimeRetryability.UNKNOWN_OUTCOME
+                            and start.await_count == 1,
+                        )
+                    else:
+                        check("another RPC timeout remains an error", False)
+
+                with patch.object(ControlledHost, "start", AsyncMock(side_effect=timeout)) as start:
+                    rejected = await runtime.prewarm(first_request)
+                    check(
+                        "a sustained startup timeout is rejected after one retry",
+                        rejected.state is CommandState.REJECTED
+                        and rejected.safe_error == CODEX_RPC_TIMEOUT_ERROR
+                        and start.await_count == 2
+                        and not pool._hosts,
+                    )
+
+                start_host = ControlledHost.start
+                attempts = 0
+
+                async def start_with_one_timeout(host):
+                    nonlocal attempts
+                    attempts += 1
+                    if attempts == 1:
+                        raise timeout
+                    await start_host(host)
+
+                with (
+                    patch.object(ControlledHost, "start", start_with_one_timeout),
+                    patch.object(ControlledHost, "aclose", close_after_release),
+                ):
+                    attempt = asyncio.create_task(runtime.prewarm(first_request))
+                    try:
+                        await asyncio.wait_for(closing.wait(), timeout=TEST_WAIT_SECONDS)
+                        check(
+                            "warmup waits for native Host release",
+                            not attempt.done() and attempts == 1,
+                        )
+                    finally:
+                        release.set()
+                        first = await attempt
+                check(
+                    "the original preparation succeeds after a released initialize timeout",
+                    first.state is CommandState.APPLIED and attempts == 2,
+                )
                 old = next(iter(pool._hosts.values())).host
                 pinned = pool._execution_catalog
                 for method in (runtime.prewarm, runtime.reconfigure):

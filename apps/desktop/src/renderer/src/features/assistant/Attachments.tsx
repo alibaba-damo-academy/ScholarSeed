@@ -1,3 +1,4 @@
+import { registeredProjects } from '../../project'
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -42,8 +43,8 @@ export function SentAttachments({
       ? errorMessages[errorCode]
       : t('attachments.errors.saveFailed')
   const [targetProjectId, setTargetProjectId] = useState('')
-  const project = state.projects.find((item) => item.path === thread.projectPath)
-  const targetProject = state.projects.find((item) => item.id === targetProjectId)
+  const project = registeredProjects(state).find((item) => item.path === thread.projectPath)
+  const targetProject = registeredProjects(state).find((item) => item.id === targetProjectId)
   const title = source?.title || source?.id || ''
   const dot = title.lastIndexOf('.')
   const suffix = source?.type === 'file' && dot > 0 ? title.slice(dot) : ''
@@ -122,7 +123,7 @@ export function SentAttachments({
           sessionId={thread.sessionId ?? undefined}
           onOpen={act.openFilePreview}
           onImport={open}
-          canImport={state.projects.length > 0}
+          canImport={Boolean(project) || state.projects.length > 0}
         />
       )}
       <ResourceSaveDialog
