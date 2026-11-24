@@ -291,7 +291,7 @@ function UnavailableViewer({
         : t('viewer.open')
   if (kind === 'unsupported') {
     return (
-      <div className="grid h-full min-h-0 place-items-center" title={detail}>
+      <div className="grid h-full min-h-0 place-items-center">
         <EmptyState
           className="gap-[var(--vds-space-6)]"
           image={{ src: emptyImage, alt: '' }}

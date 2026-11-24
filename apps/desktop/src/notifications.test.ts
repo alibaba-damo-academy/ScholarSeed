@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { DirtyRefresh, notificationFrame, NotificationStream } from './notifications.ts'
+import {
+  DirtyRefresh,
+  notificationFrame,
+  NotificationStream,
+  NOTIFICATION_REQUEST_MS,
+} from './notifications.ts'
 
 const flush = async (): Promise<void> => {
   for (let turn = 0; turn < 10; turn++) await Promise.resolve()
@@ -92,6 +97,37 @@ test('backend reset discards the previous snapshot even if abort is ignored', as
   await flush()
   assert.deepEqual(applied, [2])
   refresh.stop()
+})
+
+test('superseding a read starts one replacement without reporting failure; a timeout still fails', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  let reads = 0
+  const failures: unknown[] = []
+  const refresh = new DirtyRefresh(
+    (signal) => {
+      reads++
+      return new Promise<void>((_, reject) =>
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+      )
+    },
+    () => assert.fail('aborted reads cannot update the snapshot'),
+    (error) => failures.push(error)
+  )
+  try {
+    refresh.invalidate()
+    context.mock.timers.tick(0)
+    refresh.invalidate(true)
+    refresh.invalidate(true)
+    await flush()
+    assert.deepEqual(failures, [])
+    context.mock.timers.tick(0)
+    assert.equal(reads, 2)
+    context.mock.timers.tick(NOTIFICATION_REQUEST_MS)
+    await flush()
+    assert.equal(failures.length, 1)
+  } finally {
+    refresh.stop()
+  }
 })
 
 test('authentication failure retires the stream without reconnecting', async (context) => {

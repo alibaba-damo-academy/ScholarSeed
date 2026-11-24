@@ -43,7 +43,7 @@ actual parse/read outcome, not the PDF header or download status, to choose
 
 `file_path` names the run-contained evidence the entry's verdict came from:
 `work-reading/<paper_id>.txt` for a managed full text read through the
-`scholarseed-bridge` `pdf read` tool operation, or the manifest `file_path` for
+`scholarseed-cli` `pdf read` tool operation, or the manifest `file_path` for
 a run-contained PDF. A `readable` entry must point at a real, non-empty
 run-contained evidence file, and when the stage completes its paper must still
 be a product-acquired managed entry (or a run-verified PDF).

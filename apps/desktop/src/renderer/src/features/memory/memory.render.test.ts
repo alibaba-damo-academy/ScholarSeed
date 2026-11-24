@@ -26,7 +26,18 @@ test('memory settings use saved switches, real documents and scoped confirmation
         import { MemorySettings } from './src/renderer/src/features/memory/Settings'
         import { MemoryUpdates } from './src/renderer/src/features/memory/Updates'
         import { loadDocument } from './src/renderer/src/features/workbench/api'
-        window.scholarseed = { getApiBase: () => '${origin}' }
+        window.pathActions = []
+        window.scholarseed = {
+          getApiBase: () => '${origin}',
+          addAuthorizedRoot: async (scope, path) => {
+            window.pathActions.push(['authorize', scope, path])
+            return true
+          },
+          openPath: async (path) => {
+            window.pathActions.push(['open', path])
+            return { ok: true, path }
+          },
+        }
         const i18n = createLocalization('en', resources)
         function Probe() {
           const [session, select] = useState('one')
@@ -67,6 +78,7 @@ test('memory settings use saved switches, real documents and scoped confirmation
   }
   let authenticated = true
   let memoryReads = 0
+  let allowPerceptionRead = false
   let unreadable = false
   const files = [
     {
@@ -86,6 +98,7 @@ test('memory settings use saved switches, real documents and scoped confirmation
     },
   ]
   let perceptionCleared = false
+  let emptyLibraries = false
   let cleared = false
   let rejectClear = true
   const writes: string[] = []
@@ -93,12 +106,28 @@ test('memory settings use saved switches, real documents and scoped confirmation
     const request = route.request()
     const path = new URL(request.url()).pathname
     if (path === '/api/auth/me') return route.fulfill({ json: { auth: authenticated } })
+    if (
+      emptyLibraries &&
+      ['/api/serve/memory/libraries', '/api/serve/perception/groups'].includes(path)
+    )
+      return route.fulfill({
+        json: {
+          ok: true,
+          enabled,
+          captureEnabled: false,
+          groups: [
+            { id: 'global', scope: 'global', name: '', path: '/memory/', entries: [], files: [] },
+          ],
+        },
+      })
     if (path.startsWith('/api/serve/memory/') || path.startsWith('/api/serve/perception/'))
       memoryReads++
     if (path === '/')
       return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' })
     if (request.method() !== 'GET') writes.push(request.method() + ' ' + path)
     if (path.startsWith('/api/serve/perception/')) {
+      if (path.endsWith('/groups') && !allowPerceptionRead)
+        return route.fulfill({ status: 503, json: { error: 'unavailable' } })
       if (path.endsWith('/settings'))
         return route.fulfill({ json: { enabled: false, delivery_scope: 'fixture' } })
       if (path.endsWith('/clear')) perceptionCleared = true
@@ -203,6 +232,12 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await page.addScriptTag({ path: bundle })
   // Initial signed-in access has identity revision zero, which is still valid.
   await expect(page.getByTestId('session-memory')).toBeVisible()
+  const settings = page.getByTestId('memory-settings')
+  await expect(settings.getByTestId('memory-global-switch')).toBeDisabled()
+  await expect(settings.getByRole('alert')).toHaveCount(0)
+  await expect(settings.getByRole('button', { name: 'Refresh', exact: true })).toHaveCount(0)
+  await expect(settings.getByText('Memory syncs after every five', { exact: false })).toHaveCount(0)
+  allowPerceptionRead = true
   authenticated = false
   await page.evaluate(() => window.dispatchEvent(new Event('scholarseed:auth-required')))
   await expect(page.getByTestId('memory-login-required')).toBeVisible()
@@ -214,6 +249,11 @@ test('memory settings use saved switches, real documents and scoped confirmation
   const global = page.getByTestId('memory-global-switch')
   await expect(global).toBeChecked()
   await expect(global).toBeEnabled()
+  await page.getByTestId('memory-local-directory-global').click()
+  assert.deepEqual(await page.evaluate('window.pathActions'), [
+    ['authorize', 'external', '/memory/'],
+    ['open', '/memory/'],
+  ])
   await global.click()
   await expect(global).not.toBeChecked()
   await expect(page.getByTestId('memory-project-switch')).toBeChecked()
@@ -234,6 +274,11 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await expect(page.getByTestId('session-memory')).toBeVisible()
   await page.getByTestId('memory-directory-global').click()
   await expect(page.getByTestId('memory-file-background.md')).toHaveCount(1)
+  await page.getByTestId('memory-local-file-background.md').click()
+  assert.deepEqual(await page.evaluate('window.pathActions.slice(-2)'), [
+    ['authorize', 'external', '/memory/background.md'],
+    ['open', '/memory/background.md'],
+  ])
   await page.getByTestId('memory-file-background.md').click()
   await expect(page.getByTestId('memory-document-content')).toContainText('Manual text')
   await expect(page.getByTestId('memory-document-content')).toContainText(
@@ -270,6 +315,12 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await page.getByTestId('memory-file-background.md').click()
   await expect(page.getByTestId('memory-document-content')).toContainText('Manual text')
   await expect(page.getByTestId('memory-document-content')).not.toContainText('Observed reading')
+  await page.keyboard.press('Escape')
+  await page.getByTestId('memory-files-back').click()
+  emptyLibraries = true
+  await expect(page.getByTestId('memory-global-empty')).toHaveText('No global memories yet')
+  await expect(page.getByTestId('memory-project-empty')).toHaveText('No project memories yet')
+  await expect(page.locator('[data-testid^="memory-group-row-"]')).toHaveCount(0)
   authenticated = false
   await page.evaluate(() => window.dispatchEvent(new Event('scholarseed:auth-required')))
   await expect(page.getByTestId('memory-login-required')).toBeVisible()

@@ -551,7 +551,9 @@ test('citation hover preserves previews while clicks navigate directly and missi
     await page.waitForTimeout(350)
     const geometry = await groupedPreview.evaluate((element) => {
       const style = getComputedStyle(element)
-      const title = element.querySelector('button[title="Source 1.pdf"]')!
+      const title = Array.from(element.querySelectorAll('button')).find(
+        (button) => button.textContent === 'Source 1.pdf'
+      )!
       const excerpt = element.querySelector('[data-citation-excerpt]')!
       const navigation = element.firstElementChild!
       const count = navigation.lastElementChild!
@@ -1097,7 +1099,7 @@ test('Markdown renders GFM safely and preserves AI answer annotations', async (c
     const sourceType = namedSource.locator('.vds-badge')
     await expect(sourceType).toHaveText('网页')
     await expect(sourceType).toHaveCSS('height', '20px')
-    await expect(sourceType).toHaveAttribute('title', '网页搜索来源')
+    await expect(sourceType).not.toHaveAttribute('title')
     const originalBridge = await page.evaluateHandle(() => window.scholarseed)
     await page.evaluate(() => {
       Object.assign(window, {

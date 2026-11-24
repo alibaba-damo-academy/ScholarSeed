@@ -140,7 +140,7 @@ export function Records({
                 className={`col-start-1 row-start-1 min-w-0 text-right text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] tabular-nums ${actions.length ? 'group-hover/run:invisible group-focus-within/run:invisible' : ''}`}
               >
                 {runDate(run.finished_at ?? run.started_at, i18n.language)}{' '}
-                {t('completedRunDuration', { duration })}
+                {run.status === 'missed' ? '-' : t('completedRunDuration', { duration })}
               </span>
               <div className="pointer-events-none col-start-1 row-start-1 flex items-center gap-[var(--vds-space-2)] opacity-0 group-hover/run:pointer-events-auto group-hover/run:opacity-[var(--vds-opacity-full)] group-focus-within/run:pointer-events-auto group-focus-within/run:opacity-[var(--vds-opacity-full)]">
                 {actions.map((action) => (

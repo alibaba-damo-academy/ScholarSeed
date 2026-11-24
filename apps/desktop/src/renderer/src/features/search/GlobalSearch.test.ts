@@ -71,6 +71,59 @@ function evaluateExpression(
   return new Function(...Object.keys(bindings), js + '\nreturn value;')(...Object.values(bindings))
 }
 
+test('an open search refocuses its existing input and releases its shortcut listener', () => {
+  let listener: ((event: { preventDefault(): void }) => void) | undefined
+  let blocked = false
+  let shortcut: string | null = 'project'
+  let focused = 0
+  let prevented = 0
+  const scrim = {}
+  const effect = evaluateExpression(
+    (node) =>
+      ts.isCallExpression(node) &&
+      node.expression.getText(parsedSearch) === 'useEffect' &&
+      node.arguments[0]?.getText(parsedSearch).includes('inputRef.current?.focus()')
+        ? node.arguments[0]
+        : undefined,
+    {
+      scrimRef: { current: scrim },
+      inputRef: { current: { focus: () => focused++ } },
+      searchShortcut: () => shortcut,
+      searchIsBlocked: (ownScrim: unknown) => {
+        assert.equal(ownScrim, scrim)
+        return blocked
+      },
+      window: {
+        addEventListener: (type: string, callback: typeof listener) => {
+          assert.equal(type, 'keydown')
+          listener = callback
+        },
+        removeEventListener: (type: string, callback: typeof listener) => {
+          assert.equal(type, 'keydown')
+          assert.equal(callback, listener)
+          listener = undefined
+        },
+      },
+    }
+  ) as () => () => void
+  const cleanup = effect()
+  const event = { preventDefault: () => prevented++ }
+  listener!(event)
+  assert.equal(focused, 1)
+  assert.equal(prevented, 1)
+  blocked = true
+  listener!(event)
+  blocked = false
+  shortcut = 'conversation'
+  listener!(event)
+  shortcut = null
+  listener!(event)
+  assert.equal(focused, 1)
+  assert.equal(prevented, 1)
+  cleanup()
+  assert.equal(listener, undefined)
+})
+
 test('pending searches render feedback before recent files or empty results', () => {
   const render = (loading: boolean, hits: unknown[] | null) =>
     evaluateExpression(

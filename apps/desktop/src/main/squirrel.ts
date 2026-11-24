@@ -329,6 +329,7 @@ export class SquirrelInstallation {
   private handedOff = false
   private downloaded = false
   private nativeFailed = false
+  private installRequested = false
   private binding: SquirrelBinding | undefined
   private running: Promise<void> | null = null
   private readonly nativeError = (error: unknown): void => {
@@ -385,6 +386,25 @@ export class SquirrelInstallation {
   }
   get ready(): boolean {
     return this.downloaded && !this.nativeFailed
+  }
+
+  get failedPreparation(): boolean {
+    return this.handedOff && this.nativeFailed && !this.running && !this.installRequested
+  }
+
+  get installationRequested(): boolean {
+    return this.installRequested
+  }
+
+  releaseFailedPreparation(handoff: SquirrelHandoff): boolean {
+    if (
+      !this.failedPreparation ||
+      handoff.state !== 'failed' ||
+      !sameSquirrelBinding(handoff.binding, this.binding)
+    )
+      return false
+    this.updater.removeListener('error', this.nativeError)
+    return true
   }
 
   preparedCandidate(): SquirrelNativeCapture | undefined {
@@ -608,6 +628,7 @@ export class SquirrelInstallation {
         write({ ...handoff, state: 'installing', at: Date.now() })
       })
       this.diagnostic('quit-and-install')
+      this.installRequested = true
       this.updater.quitAndInstall()
     } catch (error) {
       this.recordFailure()

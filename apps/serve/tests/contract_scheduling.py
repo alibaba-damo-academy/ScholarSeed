@@ -11,8 +11,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 
+from scholarseed_runtime.contract import RuntimePermissionMode
 from service.chat.service.scheduling import (
     ScheduledConversations,
     ScheduledCreation,
@@ -20,7 +23,11 @@ from service.chat.service.scheduling import (
 )
 from service.chat.service.sessions import SessionService
 from service.persistence.project import transaction
+from service.platform.activity import Activities, ActivityDomain
+from service.platform.bridge import BLOCKING_OPERATIONS, SCHEDULE_ROUTE_PREFIX
 from service.platform.toolchain import ToolchainReadiness
+from service.platform.vocabulary import BRIDGE_SESSION_HEADER, BRIDGE_TOKEN_HEADER
+from service.scheduling.api import mount_schedule_bridge, mount_schedules
 from service.scheduling.model import (
     CreateSchedule,
     Frequency,
@@ -293,6 +300,146 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
                 True,
             )
 
+    def bridge(self):
+        app = FastAPI()
+        activities = Activities()
+        turn = activities.enter(ActivityDomain.TURN)
+        self.addCleanup(turn.close)
+        live = SimpleNamespace(
+            id="conversation",
+            project_id="project",
+            user_id="owner",
+            ledger=SimpleNamespace(active_turn_id="turn"),
+            turn_activity=turn,
+            bridge_token="bridge-test-token",
+            activation_lock=asyncio.Lock(),
+            applied_permission_mode=RuntimePermissionMode.ASK.value,
+            interactions=SimpleNamespace(request_product_input=AsyncMock()),
+        )
+        self.store.content.projects = lambda: [
+            SimpleNamespace(id="project", available=True, archived_at=None),
+            SimpleNamespace(id="other-project", available=True, archived_at=None),
+        ]
+        sessions = SimpleNamespace(bridge_caller=lambda key: live if key == live.id else None)
+        launched = AsyncMock()
+        completed = asyncio.Event()
+
+        async def execute(run):
+            await launched(run)
+            self.store.finish(run["project_id"], run["run_id"], RunState.COMPLETED)
+            completed.set()
+
+        scheduler = Scheduler(self.store, execute)
+        self.addAsyncCleanup(scheduler.close)
+        router = mount_schedule_bridge(app, self.store, scheduler, sessions, activities)
+        local = FastAPI()
+        local.include_router(router)
+        client = AsyncClient(
+            transport=ASGITransport(app=local),
+            base_url="http://test",
+            headers={BRIDGE_SESSION_HEADER: live.id, BRIDGE_TOKEN_HEADER: live.bridge_token},
+        )
+        self.addAsyncCleanup(client.aclose)
+        return live, launched, client, completed
+
+    async def test_conversation_history_returns_the_completed_runs_summary(self):
+        self.store.content.projects = lambda: [
+            SimpleNamespace(id="project", available=True, archived_at=None)
+        ]
+        self.store.save("project", "task", "local", "local", self.schedule, None, True)
+        run = self.store.claim("project", "task", owner="local")["run_id"]
+        self.store.attach("project", run, "session")
+        self.store.finish("project", run, RunState.COMPLETED)
+        summaries = Mock(return_value={run: "Three papers found."})
+        app = FastAPI()
+        mount_schedules(app, self.store, Mock(), AsyncMock(), summaries)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            response = await client.get("/api/serve/projects/project/schedules/task/conversation")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["runs"][0]["summary"], "Three papers found.")
+        self.assertEqual(summaries.call_args.args[1], {run: "session"})
+
+    async def test_bridge_lists_current_scope_and_updates_only_observed_revision(self):
+        live, _, client, _ = self.bridge()
+        self.store.save("project", "task", "owner", "actor", self.schedule, None, True)
+        self.store.save("project", "foreign-owner", "different", "actor", self.schedule, None, True)
+        self.store.save(
+            "other-project", "foreign-project", "owner", "actor", self.schedule, None, True
+        )
+        path = SCHEDULE_ROUTE_PREFIX
+        response = await client.post(path + "list", json={})
+        self.assertEqual([task["id"] for task in response.json()["tasks"]], ["task"])
+        self.assertEqual(
+            (await client.post(path + "list", json={"project_id": "other-project"})).status_code,
+            400,
+        )
+        denied = await client.post(path + "history", json={"task_id": "foreign-owner"})
+        self.assertEqual(denied.json()["error"], "schedule_not_found")
+
+        change = {"task_id": "task", "revision": 1}
+        live.applied_permission_mode = RuntimePermissionMode.READ_ONLY.value
+        self.assertEqual((await client.post(path + "disable", json=change)).status_code, 403)
+        live.applied_permission_mode = RuntimePermissionMode.ASK.value
+        disabled = (await client.post(path + "disable", json=change)).json()["task"]
+        self.assertFalse(disabled["enabled"])
+        self.assertEqual(disabled["revision"], 2)
+        self.assertEqual((await client.post(path + "enable", json=change)).status_code, 409)
+        body = {**self.schedule.model_dump(mode="json", exclude={"execution"}), "name": "Revised"}
+        revised = await client.post(
+            path + "update", json={**change, "revision": 2, "schedule": body}
+        )
+        self.assertEqual(revised.json()["task"]["name"], "Revised")
+        self.assertEqual(revised.json()["task"]["execution"]["model_key"], "configured")
+        self.assertFalse(revised.json()["task"]["enabled"])
+        enabled = await client.post(path + "enable", json={**change, "revision": 3})
+        self.assertTrue(enabled.json()["task"]["enabled"])
+
+    async def test_bridge_waits_for_confirmation_and_replays_manual_run(self):
+        live, launched, client, completed = self.bridge()
+        self.store.save("project", "task", "owner", "actor", self.schedule, None, True)
+        confirm = live.interactions.request_product_input
+        self.assertIn(("schedule", "run"), BLOCKING_OPERATIONS)
+        self.assertIn(("schedule", "delete"), BLOCKING_OPERATIONS)
+        path = SCHEDULE_ROUTE_PREFIX
+        change = {"task_id": "task", "revision": 1}
+        confirm.return_value = {"cancelled": True}
+        denied = await client.post(path + "delete", json=change)
+        self.assertEqual(denied.json()["error"], "schedule_user_denied")
+        self.assertEqual(self.store.get("project", "task", "owner")["id"], "task")
+        launched.assert_not_awaited()
+
+        async def approve(question, *, turn_id, timeout_seconds):
+            self.assertIn(turn_id, ("turn", "replacement-turn"))
+            self.assertEqual(timeout_seconds, 120)
+            return {"answers": {question["id"]: question["options"][0]["label"]}}
+
+        confirm.side_effect = approve
+        payload = {**change, "request_id": "run-1"}
+        submitted = (await client.post(path + "run", json=payload)).json()
+        await asyncio.wait_for(completed.wait(), timeout=3)
+        replay = (await client.post(path + "run", json=payload)).json()
+        self.assertEqual(replay, {**submitted, "replayed": True})
+        launched.assert_awaited_once()
+        self.assertEqual(launched.call_args.args[0]["actor"], live.user_id)
+        self.assertEqual(confirm.await_count, 2)
+        history = await client.post(path + "history", json={"task_id": "task"})
+        self.assertEqual(history.json()["runs"][0]["id"], submitted["run_id"])
+        self.assertEqual(history.json()["runs"][0]["status"], RunState.COMPLETED)
+
+        async def approve_after_interrupt(question, **kwargs):
+            live.ledger.active_turn_id = "replacement-turn"
+            return await approve(question, **kwargs)
+
+        confirm.side_effect = approve_after_interrupt
+        self.assertEqual((await client.post(path + "delete", json=change)).status_code, 403)
+        self.assertEqual(self.store.get("project", "task", "owner")["id"], "task")
+        confirm.side_effect = approve
+        deleted = await client.post(path + "delete", json=change)
+        self.assertEqual(deleted.json(), {"ok": True, "task_id": "task"})
+        history = await client.post(path + "history", json={"task_id": "task"})
+        self.assertIsNone(history.json()["task"])
+        self.assertEqual(history.json()["runs"][0]["id"], submitted["run_id"])
+
     def test_conversation_creation_is_saved_once_with_server_owned_execution(self):
         live = SimpleNamespace(
             project_id="project",
@@ -316,6 +463,12 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(saved["tasks"][0]["execution"]["model_key"], "model")
         self.assertEqual(saved["tasks"][0]["execution"]["reasoning_effort"], "high")
         self.assertEqual(first.task_id, saved["tasks"][0]["id"])
+        first_due = saved["tasks"][0]["next_at"]
+        self.assertEqual(first.first_run_at.timestamp(), first_due)
+        self.assertTrue(first.model_dump(mode="json")["first_run_at"].endswith("T09:00:00+08:00"))
+        self.store.claim("project", first.task_id, now=first_due)
+        self.assertGreater(self.store.get("project", first.task_id, "actor")["next_at"], first_due)
+        self.assertEqual(create.create("session", "project", request), first)
         self.assertEqual(self.store.list("project", "other")["tasks"], [])
         machine = ScheduledCreation(self.store, sessions, "machine")
         local = machine.create(
@@ -330,6 +483,41 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         live.project_id = "other"
         with self.assertRaises(ValueError):
             create.create("session", "project", request)
+
+    def test_creation_receipt_matches_first_deadline_in_the_task_timezone(self):
+        live = SimpleNamespace(
+            project_id="project",
+            user_id="actor",
+            model_id="model",
+            reasoning_effort="high",
+            catalog=SimpleNamespace(get=lambda _: object()),
+        )
+        self.store.content.project = lambda _: SimpleNamespace(available=True, archived_at=None)
+        creation = ScheduledCreation(
+            self.store, SimpleNamespace(bridge_caller=lambda _: live), "principal"
+        )
+        cases = [
+            (Frequency.DAILY, "Asia/Shanghai", "2026-11-24T00:59:00Z", "2026-11-24T09:00:00+08:00"),
+            (Frequency.DAILY, "Asia/Shanghai", "2026-11-24T01:01:00Z", "2026-11-25T09:00:00+08:00"),
+            (
+                Frequency.WEEKLY,
+                "America/New_York",
+                "2026-11-24T01:01:00Z",
+                "2026-11-30T09:00:00-05:00",
+            ),
+        ]
+        for frequency, zone, created_at, expected in cases:
+            with self.subTest(created_at=created_at, timezone=zone):
+                schedule = self.schedule.model_copy(
+                    update={"frequency": frequency, "timezone": zone, "execution": None}
+                )
+                request = CreateSchedule(request_id=f"{zone}-{created_at}", schedule=schedule)
+                now = datetime.fromisoformat(created_at).timestamp()
+                with patch("service.scheduling.store.time.time", return_value=now):
+                    receipt = creation.create("session", "project", request)
+                task = self.store.get("project", receipt.task_id, "actor")
+                self.assertEqual(receipt.model_dump(mode="json")["first_run_at"], expected)
+                self.assertEqual(task["next_at"], receipt.first_run_at.timestamp())
 
     def test_conversation_creation_rejects_execution_override_and_invalid_schedule(self):
         for schedule in (

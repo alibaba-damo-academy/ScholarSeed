@@ -154,7 +154,6 @@ declare module 'i18next' {
             }
         },
         "update": {
-            "repair": "修复更新",
             "helper": "正在准备原生安装助手",
             "saving": "正在保存状态，准备退出",
             "savingDetail": "原生助手已就绪。书深正在保存状态并停止自身后台任务，随后交接安装。",
@@ -175,6 +174,7 @@ declare module 'i18next' {
         },
         "loginFailure": {
             "account_base_unavailable": "账号服务地址暂不可用，请稍后重试。",
+            "lease_navigation_failed": "未能将本次登录交给测试设备的受管浏览器。请确认设备租约和浏览器状态后重新登录。",
             "open_browser_failed": "无法打开系统浏览器，请重试。",
             "bad_callback": "登录回调无效，请重新发起登录。",
             "state_mismatch": "本次登录无法与当前客户端匹配，请重新发起登录。",
@@ -4255,9 +4255,9 @@ declare module 'i18next' {
         },
         "ellipsis": {
             "title": "EllipsisText",
-            "normal": "普通文本",
+            "normal": "完整显示，不弹出提示",
             "short": "短标题",
-            "overflow": "超长文本",
+            "overflow": "超出宽度，省略并提示全文",
             "documentTitle": "Multimodal Fusion and Vision-Language Models for Robot Learning.md",
             "portalled": "下方左对齐 Portal Tooltip",
             "analysisTitle": "Experimental records and comparative analysis with long-form document naming.md"
@@ -6851,12 +6851,11 @@ declare module 'i18next' {
         "projectTag": "项目",
         "globalDescription": "在所有项目中读取和更新个人背景。关闭后停止使用和更新，保留已有记忆。",
         "projectDescription": "按项目读取和更新协作方式、内容与表达要求、研究关注、研究安排与进展。关闭后停止使用和更新所有项目记忆，保留已有记忆。",
-        "automatic": "每完成 5 轮对话自动同步记忆；明确要求“记住”时，在本轮结束后同步。",
         "requestFailed": "记忆操作未完成，请刷新查看当前状态。",
-        "refresh": "刷新",
         "fileSummary": "{{count}} 个记忆文件 · 更新于 {{date}}",
         "empty": "暂无记忆",
-        "noProjects": "创建项目后，可在这里查看对应的项目记忆。",
+        "noProjects": "暂无项目记忆",
+        "noGlobalMemory": "暂无全局记忆",
         "openDirectory": "打开{{name}}目录",
         "clear": "清空{{name}}",
         "clearTitle": "清空{{name}}？",
@@ -6898,28 +6897,6 @@ declare module 'i18next' {
         "loginHint": "请通过账号菜单登录。已有记忆和开关设置会保留，登录后可继续使用。"
     },
     "native": {
-        "repair": {
-            "helper": "选择支持修复的新版官方书深应用",
-            "target": "选择需要修复的已安装书深应用",
-            "home": "选择原有的书深数据目录",
-            "userData": "选择原有的书深桌面配置目录",
-            "workspace": "选择原有的研究工作区",
-            "confirm": "修复当前安装的更新能力？",
-            "confirmDetail": "已检查独立修复应用的签名与现有更新事务。书深将保存并退出，再由独立应用重新校验和修复中断事务。此操作本身不会安装更新。",
-            "continue": "继续",
-            "cancel": "取消",
-            "retry": "重新检查",
-            "quitTarget": "请先正常退出已安装的书深，再继续",
-            "selectionDetail": "以上依次为原有数据、桌面配置和工作区目录。修复保留现有数据。请勿删除更新记录或强制终止进程。",
-            "complete": "更新恢复已完成",
-            "completeDetail": "中断事务已安全退役。已安装应用将使用原有数据与工作区重新打开。你可以在打开后检查更新。",
-            "failed": "暂时无法安全继续修复",
-            "failedDetail": "没有绕过任何安全检查。请使用支持更新修复的官方签名应用，并选择原有目录。保留应用及更新记录；若仍失败，请携带更新诊断联系支持。",
-            "busy": "安装仍在使用中",
-            "busyDetail": "请正常退出已安装的书深，等待其后台任务结束后重新检查。请勿强制终止安装助手或删除文件。",
-            "startup": "上次更新需要独立修复",
-            "startupDetail": "当前应用尚未打开你的数据。继续后请选择要修复的已安装应用及其原有数据、配置和工作区目录。修复需要支持此功能的官方签名应用。"
-        },
         "plugin": {
             "preview": "隔离预览",
             "installed": "已安装插件"
@@ -8925,6 +8902,8 @@ declare module 'i18next' {
             "systemAppearance": "系统（{{appearance}}）"
         },
         "navigation": {
+            "collapse": "缩小导航",
+            "expand": "展开导航",
             "activity": {
                 "home": "项目中心",
                 "discovery": "论文发现",
@@ -10566,6 +10545,7 @@ declare module 'i18next' {
             "diagnostic": "{{message}} {{detail}}"
         },
         "tabs": {
+            "newTabTooltip": "新建页签",
             "newTab": "新标签页",
             "projectFiles": "项目文件",
             "projectExplorer": "项目资源管理器",

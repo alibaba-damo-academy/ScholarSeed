@@ -256,7 +256,7 @@ class PreferencesContract(unittest.TestCase):
             )
             instructions = memory.instructions("unscoped")
             for operation in ("remember", "read", "search", "source"):
-                self.assertIn(f"scholarseed-bridge memory {operation}", instructions)
+                self.assertIn(f"scholarseed-cli memory {operation}", instructions)
             self.assertNotIn("scholarseed_bridge", instructions)
             self.assertNotIn("remember_memory", instructions)
             memory.query("unscoped", "turn", "remember", {})

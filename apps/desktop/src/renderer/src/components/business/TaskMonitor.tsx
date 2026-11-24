@@ -26,7 +26,6 @@ export function TaskMonitor({ onToggle }: { onToggle: () => void }): React.JSX.E
           className="no-drag relative grid size-[30px] flex-none place-items-center rounded-[6px] border-0 bg-[var(--active-bg)] p-[0] text-[var(--active-text)] hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)] focus-visible:outline-none disabled:cursor-default disabled:opacity-50"
           data-testid="task-monitor-toggle"
           onClick={onToggle}
-          title={t('todo.hide')}
           aria-label={t('todo.hide')}
           aria-pressed
         >

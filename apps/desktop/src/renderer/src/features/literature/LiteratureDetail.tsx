@@ -1410,11 +1410,7 @@ export function LiteratureDetail({
         <header className={DETAIL_HEADER_CLASS}>
           <div className={DETAIL_HEADER_CONTENT_CLASS}>
             <Tooltip content={attachment.name} side="bottom">
-              <strong
-                id={titleId}
-                className={`${DETAIL_HEADER_TITLE_CLASS} truncate`}
-                title={attachment.name}
-              >
+              <strong id={titleId} className={`${DETAIL_HEADER_TITLE_CLASS} truncate`}>
                 {attachment.name}
               </strong>
             </Tooltip>

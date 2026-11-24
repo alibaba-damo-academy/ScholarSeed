@@ -55,7 +55,6 @@ export function ArtifactOpenButton({
       size={size}
       variant="outline"
       className={options ? '!rounded-e-none' : undefined}
-      title={label}
       disabled={busy}
       data-testid="artifact-open-default"
       onClick={onOpen}

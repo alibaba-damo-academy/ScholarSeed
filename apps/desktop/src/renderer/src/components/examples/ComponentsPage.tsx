@@ -2690,7 +2690,9 @@ export function ConversationMaterialExample({
             className={
               material === 'clarification'
                 ? '!min-h-0 [&_[data-testid=hil-dock]]:flex-none [&_[data-testid=hil-card]]:!flex-none [&_[data-testid=hil-question-scroll-area]]:!h-auto [&_[data-testid=hil-question-scroll-area]]:max-h-[var(--vds-reference-picker-max-height)]'
-                : 'h-[560px]'
+                : material === 'plan'
+                  ? '!min-h-0 !overflow-visible !border-0 !bg-transparent'
+                  : 'h-[560px]'
             }
           >
             {interactive ? (
@@ -2710,7 +2712,7 @@ export function ConversationMaterialExample({
                 </ConversationControls>
               </div>
             ) : material === 'plan' ? (
-              <TodoPanel continueDisabled />
+              <TodoPanel compact currentTurnOnly continueDisabled />
             ) : (
               <div className="flex h-full min-h-0 flex-col">
                 <Stream />
@@ -3247,7 +3249,7 @@ export function ComponentsPage({
       'image-preview': <ImagePreviewExample />,
       attachments: <AttachmentsExample filesOnly />,
       'conversation-messages': <Message text={t('conversation.sampleText')} />,
-      'conversation-plan': <ProcessingSample kind="plan" />,
+      'conversation-plan': <ConversationMaterialExample material="plan" compact />,
       'conversation-exceptions': <ProcessingSample kind="exceptions" scene="info" />,
       'conversation-citation-sources': <CitationSample kind="sources" />,
       'conversation-citation-markers': <CitationSample kind="markers" />,
@@ -4280,18 +4282,18 @@ export function ComponentsPage({
                 <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
                   {t('ellipsis.title')}
                 </h2>
-                <div className="grid w-[260px] max-w-full gap-[var(--vds-space-3)]">
+                <div className="grid w-[var(--vds-example-ellipsis-width)] max-w-full gap-[var(--vds-space-3)]">
                   <div className="grid min-w-0 gap-[var(--vds-space-1)]">
                     <span className="text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)]">
                       {t('ellipsis.normal')}
                     </span>
-                    <EllipsisText>{t('ellipsis.short')}</EllipsisText>
+                    <EllipsisText wrapperClassName="w-full">{t('ellipsis.short')}</EllipsisText>
                   </div>
                   <div className="grid min-w-0 gap-[var(--vds-space-1)]">
                     <span className="text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)]">
                       {t('ellipsis.overflow')}
                     </span>
-                    <EllipsisText tooltipSide="bottom" wrapperClassName="w-[190px]">
+                    <EllipsisText tooltipPortalled tooltipSide="bottom" wrapperClassName="w-full">
                       {t('ellipsis.documentTitle')}
                     </EllipsisText>
                   </div>
@@ -4304,7 +4306,7 @@ export function ComponentsPage({
                       tooltipOffset={10}
                       tooltipPortalled
                       tooltipSide="bottom"
-                      wrapperClassName="w-[190px]"
+                      wrapperClassName="w-full"
                     >
                       {t('ellipsis.analysisTitle')}
                     </EllipsisText>
