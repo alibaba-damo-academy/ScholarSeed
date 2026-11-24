@@ -23,6 +23,11 @@ class FollowUpMode(str, Enum):
     STEER = "steer"
 
 
+class TurnSource(str, Enum):
+    CHAT = "chat"
+    SCHEDULED_EXECUTION = "scheduled_execution"
+
+
 FOLLOW_UP_MODE_KEY = "follow_up_mode"
 FOLLOW_UP_REVISION_KEY = "follow_up_revision"
 FOLLOW_UP_CONFLICT = "follow_up_revision_conflict"
