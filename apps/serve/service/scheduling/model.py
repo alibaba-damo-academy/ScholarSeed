@@ -3,7 +3,7 @@ from enum import StrEnum
 from typing import Any, Literal, Mapping
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from service.platform.context import (
     ContextLabelFallback,
@@ -218,6 +218,7 @@ class ScheduleCard(BaseModel):
 
 class CreatedSchedule(ScheduleCard):
     ok: Literal[True] = True
+    first_run_at: AwareDatetime
 
 
 class ScheduleList(BaseModel):

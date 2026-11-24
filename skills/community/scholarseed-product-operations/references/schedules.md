@@ -68,6 +68,9 @@ Use only the agreed schedule. Do not convert a local date to UTC or guess a Cron
 After creation succeeds, publish the success card with `display-card/publish`:
 `{"type":"scheduled-task","content":{"data":{"task_id":"<returned task_id>"}}}`.
 Use the returned identity exactly. Do not publish schedule fields or a draft card.
+In the accompanying chat reply, state when the task is first scheduled to run.
+Use the date, local time and UTC offset from the creation receipt's `first_run_at`.
+For example, for `2026-11-30T09:00:00+08:00`, say “首次计划运行时间为 2026 年 11 月 30 日 09:00（UTC+08:00）” in a Chinese conversation.
 If creation fails, explain the error and do not claim success or show a success
 card. If only card publication fails, the task is already saved: retry publication,
 not creation with a new ID. Do not supply `execution`; the host captures the
