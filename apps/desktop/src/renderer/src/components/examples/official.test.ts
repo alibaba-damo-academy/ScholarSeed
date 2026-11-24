@@ -164,11 +164,12 @@ test(
         await expect(clarification.getByTestId('conversation-preview')).toBeVisible()
       }
       await expect(page.getByRole('group', { name: '确认与澄清', exact: true })).toHaveCount(0)
-      const processing = page.getByRole('group', { name: '处理过程', exact: true })
+      const processing = page.getByRole('group', { name: '过程与产物', exact: true })
       await expect(processing.getByRole('button')).toHaveText([
-        '23工具执行',
-        '24执行计划',
-        '25异常与中断',
+        '24任务概览 SessionArtifacts',
+        '25工具执行',
+        '26执行计划',
+        '27异常与中断',
       ])
       await processing.getByRole('button', { name: '执行计划', exact: true }).click()
       await expect(page.locator('#conversation-plan').getByTestId('todo-panel')).toBeVisible()

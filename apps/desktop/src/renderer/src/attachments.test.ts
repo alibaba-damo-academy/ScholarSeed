@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { FEEDBACK_LIMITS } from '../../feedback.ts'
 import { clipboardImageFiles, feedbackImageRoom, mergeFeedbackImages, toScreenshotFile } from './attachments.ts'
 
 function png(name: string, byte: number): File {
@@ -51,11 +52,11 @@ test('clipboardImageFiles preserves multiple image formats and clipboard order',
 })
 
 test('feedbackImageRoom 为自动截图保留一个名额', () => {
-  assert.equal(feedbackImageRoom(0, false, 5), 5)
-  assert.equal(feedbackImageRoom(0, true, 5), 4)
-  assert.equal(feedbackImageRoom(4, true, 5), 0)
-  assert.equal(feedbackImageRoom(4, false, 5), 1)
-  assert.equal(feedbackImageRoom(5, false, 5), 0)
+  assert.equal(feedbackImageRoom(0, false, FEEDBACK_LIMITS.images), 10)
+  assert.equal(feedbackImageRoom(0, true, FEEDBACK_LIMITS.images), 9)
+  assert.equal(feedbackImageRoom(9, true, FEEDBACK_LIMITS.images), 0)
+  assert.equal(feedbackImageRoom(9, false, FEEDBACK_LIMITS.images), 1)
+  assert.equal(feedbackImageRoom(10, false, FEEDBACK_LIMITS.images), 0)
 })
 
 test('mergeFeedbackImages 有自动截图时排在首位', () => {

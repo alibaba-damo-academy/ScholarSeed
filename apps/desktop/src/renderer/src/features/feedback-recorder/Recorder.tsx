@@ -59,13 +59,13 @@ import {
 import { Review } from './Review'
 import {
   FEEDBACK_CAPTURE_ERROR,
+  FEEDBACK_LIMITS,
   FEEDBACK_RECORDER_START_EVENT,
   FEEDBACK_SHORTCUT,
   type FeedbackCaptureError,
 } from '../../../../feedback'
 import { compositeFeedbackScreenshot } from './utils'
 
-const SCREENSHOT_LIMIT = 5
 const EMPTY_ANNOTATIONS: readonly Annotation[] = []
 
 type AnnotationContext =
@@ -315,8 +315,8 @@ export function Recorder(): React.JSX.Element {
   }
 
   const capture = React.useCallback(async (): Promise<void> => {
-    if (!session || session.screenshots.length >= SCREENSHOT_LIMIT) {
-      setError(t('feedbackRecorder.errors.screenshotLimit'))
+    if (!session || session.screenshots.length >= FEEDBACK_LIMITS.images) {
+      setError(t('feedback.limit', { count: FEEDBACK_LIMITS.images }))
       return
     }
     const stepId = latestStepRef.current?.stepId

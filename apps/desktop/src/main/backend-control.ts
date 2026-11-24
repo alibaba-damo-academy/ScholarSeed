@@ -8,6 +8,7 @@ const DEADLINE_MS = 40_000
 const TOOLCHAIN_OPERATION = 'toolchain'
 const MAX_COMMAND_BYTES = 4096
 const SKILL_PYTHON_OPERATION = 'skill-python'
+const SYSTEM_RESUMED_OPERATION = 'system_resumed'
 const IDLE_OPERATION = 'quiesce_if_idle'
 const UPDATE_OPERATION = 'prepare_update'
 type ControlCloseReason = 'closed' | 'connection_timeout' | 'response_timeout' | 'startup_timeout'
@@ -18,6 +19,7 @@ type ControlCommand =
     }
   | { operation: typeof TOOLCHAIN_OPERATION; ready: boolean; resources: CompilerResources | null }
   | { operation: typeof SKILL_PYTHON_OPERATION; ready: boolean }
+  | { operation: typeof SYSTEM_RESUMED_OPERATION }
 
 export interface BackendConnectionDiagnostic {
   readonly schema: 1
@@ -267,7 +269,11 @@ export class BackendControl {
     // Startup owns the toolchain connection wait through its health budget and
     // closes this channel on failure/exit. A cold child may still be importing
     // or qualifying storage; it has not begun a control operation yet.
-    if (command.operation !== TOOLCHAIN_OPERATION && command.operation !== SKILL_PYTHON_OPERATION)
+    if (
+      command.operation !== TOOLCHAIN_OPERATION &&
+      command.operation !== SKILL_PYTHON_OPERATION &&
+      command.operation !== SYSTEM_RESUMED_OPERATION
+    )
       this.launched()
     await this.connected
     if (this.stopped || !this.socket || this.pending)
@@ -337,6 +343,12 @@ export class BackendControl {
   async toolchain(ready: boolean, resources: CompilerResources | null = null): Promise<void> {
     if (ready !== (resources !== null)) throw new Error('invalid toolchain preparation receipt')
     await this.preparation(TOOLCHAIN_OPERATION, ready, resources)
+  }
+
+  async systemResumed(): Promise<void> {
+    const response = await this.request({ operation: SYSTEM_RESUMED_OPERATION })
+    if (response.length !== 1 || response[0] !== 1)
+      throw new Error('backend did not acknowledge system resume')
   }
 
   async whenAuthenticated(): Promise<void> {

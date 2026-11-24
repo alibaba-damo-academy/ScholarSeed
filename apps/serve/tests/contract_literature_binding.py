@@ -172,11 +172,15 @@ class LiteratureBindingContract(unittest.TestCase):
         root = Path(_HOME) / self.token
         run = root / self.context.workspace
         (run / "downloads").mkdir(parents=True)
-        (run / "downloads/paper.pdf").write_bytes(PDF_BYTES)
-        paths = {"final_report": "final.md", "paper_summary": "summary.md", "report": "read.md"}
+        paths = {
+            "final_report": "final.md",
+            "paper_summary": "summary.md",
+            "report": "reading-outcome.json",
+        }
         (run / "state.json").write_text(json.dumps({"status": "COMPLETED", "paths": paths}))
-        for name in paths.values():
+        for name in (paths["final_report"], paths["paper_summary"]):
             (run / name).write_text("# Evidence\n")
+        (run / paths["report"]).write_text(json.dumps({"evidence_mode": "structured"}))
         manifest = {
             "papers": [
                 {
@@ -185,7 +189,7 @@ class LiteratureBindingContract(unittest.TestCase):
                     "storage": "managed",
                     "ref": "paper:" + self.token,
                     "revision": initial.papers[0].revision,
-                    "file_path": "downloads/paper.pdf",
+                    "file_path": None,
                 }
             ]
         }
@@ -197,7 +201,10 @@ class LiteratureBindingContract(unittest.TestCase):
                 receipt.refs, {paper.paper_id: paper.revision for paper in receipt.papers}
             ),
         )
-        self.assertEqual(len(prepared.artifacts), 1)
+        self.assertEqual(
+            [(artifact.path, artifact.role) for artifact in prepared.artifacts],
+            [(f"{self.context.workspace}/final.md", "final")],
+        )
 
     def test_repeated_source_reuses_binding_without_network(self) -> None:
         initial = self.acquire()

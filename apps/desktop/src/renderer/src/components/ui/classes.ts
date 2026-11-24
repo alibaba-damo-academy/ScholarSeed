@@ -563,6 +563,7 @@ export function buttonStyleClassName({
     BUTTON_STYLE_SIZE_CLASS_NAMES[size],
     BUTTON_DISABLED_CLASS_NAME,
     BUTTON_STYLE_VARIANT_CLASS_NAMES[variant],
+    (variant === 'icon' || variant === 'ghostIcon') && '!p-0 [&_.vds-spinner]:ms-0',
     iconSize
   )
 }

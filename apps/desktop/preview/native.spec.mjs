@@ -13,6 +13,7 @@ import { PREVIEW_ARCHIVE } from './archive.ts'
 import { conversationEntries } from '../src/renderer/src/components/examples/navigation.ts'
 import { markdownTypes } from '../src/renderer/src/components/examples/prose.ts'
 import examplesZh from '../src/localization/locales/zh/examples.json' with { type: 'json' }
+import examplesEn from '../src/localization/locales/en/examples.json' with { type: 'json' }
 import { exampleMenuItems, primitiveMenuItems } from '../src/renderer/src/components/examples/catalog.ts'
 import { API_DIAGNOSTIC_PREFIX, SESSION_CATALOG_PATH } from '../src/requests.ts'
 import { NOTIFICATION_PATH } from '../src/notifications.ts'
@@ -170,7 +171,7 @@ test.beforeEach(async ({}, testInfo) => {
   await expect(product).toHaveURL(url => url.searchParams.get('page') === initial.pageId && url.searchParams.get('scene') === initial.sceneId)
   await expect(controls).toHaveURL(url => url.searchParams.get('page') === initial.pageId && url.searchParams.get('scene') === initial.sceneId)
   if (!requested) await expect(product.getByTestId('home-project-设计协作项目')).toBeVisible({ timeout: DIALOG_ACTION_TIMEOUT_MS })
-  await expect(controls.getByRole('heading', { name: 'PDFE 工作台', exact: true })).toBeVisible()
+  await expect(controls.getByRole('heading', { name: 'PDFE 工作台', exact: true })).toBeVisible({ timeout: DIALOG_ACTION_TIMEOUT_MS })
 })
 
 async function nativeEvidenceSurfaces() {
@@ -344,6 +345,367 @@ test('native workbench right navigation, component modes and reference clipboard
   await expect(product.getByRole('tab', { name: en.materialsOverviewMode, exact: true })).toBeVisible()
   await capture(controls, 'navigation-dark-english.png')
   expect(errors).toEqual([])
+})
+
+test('native business storyboards expose selected scenes and preserve distinct components', { annotation: { type: INITIAL_TARGET_ANNOTATION, description: JSON.stringify({ pageId: 'development-components', sceneId: 'components-business' }) } }, async ({}, testInfo) => {
+  test.setTimeout(180_000)
+  const errors = []
+  product.on('pageerror', error => errors.push(error.message))
+  await controls.getByTestId('preview-materials-business').click()
+  await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
+  const directory = product.getByRole('complementary', { name: examplesZh.shell.menu, exact: true })
+  await expect(directory.getByRole('button')).toHaveCount(15)
+  await expect(directory.getByRole('button', { name: examplesZh.menu['session-artifacts'], exact: true })).toHaveCount(0)
+  await expect(directory.getByRole('button', { name: examplesZh.menu.stream, exact: true })).toHaveCount(0)
+  await expect(directory.getByRole('button', { name: /TodoPanel/ })).toHaveCount(0)
+  for (const label of await directory.getByRole('button').allTextContents()) {
+    await directory.getByRole('button', { name: label, exact: true }).click()
+    const scene = product.getByTestId('example-scene')
+    await expect(scene.getByTestId('business-scene')).toBeVisible()
+    const core = product.getByTestId('component-core')
+    if (label === examplesZh.menu['account-panel']) {
+      await expect(core.getByRole('button', { name: label, exact: true })).toHaveCount(0)
+      await expect(core.getByRole('navigation')).toBeVisible()
+      await core.scrollIntoViewIfNeeded()
+      await product.screenshot({ path: testInfo.outputPath('account-panel-core-direct.png') })
+    }
+    if (label === examplesZh.menu.feedback) {
+      await expect(core.getByRole('button', { name: label, exact: true })).toHaveCount(0)
+      await expect(core.frameLocator('iframe').getByRole('dialog')).toBeVisible()
+      await expect(product.getByRole('dialog')).toHaveCount(0)
+      await core.scrollIntoViewIfNeeded()
+      await product.screenshot({ path: testInfo.outputPath('feedback-core-direct.png') })
+    }
+    const variants = scene.getByRole('group', { name: examplesZh.generalPreview.variants, exact: true })
+    for (const variant of await variants.getByRole('button').all()) {
+      await variant.click()
+      await expect(variant).toHaveAttribute('aria-pressed', 'true')
+      await product.getByTestId('scene-header-controls').getByRole('tab', { name: examplesZh.shell.code, exact: true }).click()
+      await expect(scene.getByTestId('scene-code')).toContainText('Example')
+      await product.getByTestId('scene-header-controls').getByRole('tab', { name: examplesZh.shell.preview, exact: true }).click()
+      if (label === examplesZh.menu.composer) {
+        await expect(scene.getByTestId('composer-no-model-configure')).toHaveCount(0)
+        await expect(scene.getByTestId('business-scene')).toContainText('gpt-5.6-sol')
+      }
+    }
+    await scene.getByTestId('example-stage').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`business-${label.match(/[A-Za-z]+/)[0]}.png`) })
+  }
+  const scene = product.getByTestId('example-scene')
+  const stage = scene.getByTestId('business-scene')
+  await directory.getByRole('button', { name: examplesZh.menu['file-context-menu'], exact: true }).click()
+  await stage.getByText('protein-folding-summary.md', { exact: true }).click({ button: 'right' })
+  await expect(product.getByRole('menu').last()).toBeVisible()
+  await product.keyboard.press('Escape')
+  await directory.getByRole('button', { name: examplesZh.menu['skill-refs'], exact: true }).click()
+  await scene.getByRole('button', { name: examplesZh.businessPreview['skill-refs'].card.label, exact: true }).click()
+  await stage.getByText('literature-review', { exact: true }).hover()
+  await stage.getByRole('button', { name: '移除技能 literature-review', exact: true }).focus()
+  await product.keyboard.press('Enter')
+  await expect(stage.getByText('literature-review', { exact: true })).toHaveCount(0)
+  await stage.getByRole('button', { name: examplesZh.businessPreview['skill-refs'].restore, exact: true }).click()
+  await expect(stage.getByText('literature-review', { exact: true })).toBeVisible()
+  await directory.getByRole('button', { name: examplesZh.menu['task-monitor'], exact: true }).click()
+  await stage.getByTestId('task-monitor-toggle').click()
+  await expect(stage.getByTestId('task-monitor')).toHaveCount(0)
+  await stage.getByRole('button', { name: examplesZh.businessPreview['task-monitor'].restore, exact: true }).click()
+  await expect(stage.getByTestId('task-monitor')).toBeVisible()
+  await directory.getByRole('button', { name: examplesZh.menu['research-context'], exact: true }).click()
+  await stage.getByTestId('research-context').getByRole('button').click()
+  await expect(stage.getByTestId('research-context')).toContainText('结构预测模型的误差来源')
+  await directory.getByRole('button', { name: examplesZh.menu['project-form'], exact: true }).click()
+  await expect(stage.frameLocator('iframe').getByRole('dialog')).toBeVisible()
+  await expect(product.getByRole('dialog')).toHaveCount(0)
+  await stage.frameLocator('iframe').getByRole('textbox').first().fill('Preview project')
+  for (const [label, option] of [[zh.theme, zh.dark], [zh.language, zh.english]]) {
+    await controls.getByTestId('preview-settings-toggle').click()
+    await controls.getByRole('combobox', { name: label, exact: true }).click()
+    await Promise.all([
+      product.waitForEvent('framenavigated', frame => frame === product.mainFrame()),
+      controls.waitForEvent('framenavigated', frame => frame === controls.mainFrame()),
+      controls.getByRole('option', { name: option, exact: true }).click(),
+    ])
+  }
+  const englishDirectory = product.getByRole('complementary', { name: examplesEn.shell.menu, exact: true })
+  await englishDirectory.getByRole('button', { name: examplesEn.menu['project-form'], exact: true }).click()
+  await expect(stage.frameLocator('iframe').locator('html')).toHaveAttribute('data-theme', 'dark')
+  await stage.scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('business-project-dark-en.png') })
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  await englishDirectory.getByRole('button', { name: examplesEn.menu['skill-refs'], exact: true }).click()
+  const card = scene.getByRole('button', { name: examplesEn.businessPreview['skill-refs'].card.label, exact: true })
+  await card.focus()
+  await product.keyboard.press('Enter')
+  await expect(card).toHaveAttribute('aria-pressed', 'true')
+  await stage.scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('business-skills-dark-en-minimum.png') })
+  expect(await stage.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  expect(errors).toEqual([])
+})
+
+test('native atomic storyboards keep variants isolated and show overlays inside their stages', { annotation: { type: INITIAL_TARGET_ANNOTATION, description: JSON.stringify({ pageId: 'development-components', sceneId: 'components-atomic' }) } }, async ({}, testInfo) => {
+  test.setTimeout(240_000)
+  const errors = []
+  product.on('pageerror', error => errors.push(error.message))
+  await controls.getByTestId('preview-materials-atomic').click()
+  await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
+  const directory = product.getByRole('complementary')
+  await expect(directory.getByRole('button')).toHaveCount(53)
+  await expect(directory.getByRole('button', { name: /Theme|TokenSwatches/ })).toHaveCount(0)
+  const labels = await directory.getByRole('button').allTextContents()
+  let scenes = 0
+  for (const label of labels.slice(4)) {
+    await directory.getByRole('button', { name: label, exact: true }).click()
+    const scene = product.getByTestId('example-scene')
+    const stage = scene.getByTestId('atomic-scene')
+    await expect(stage).toBeVisible()
+    const choices = scene.getByRole('group', { name: '典型变体', exact: true }).getByRole('button')
+    const count = await choices.count()
+    expect(count).toBeGreaterThan(0)
+    for (let index = 0; index < count; index += 1) {
+      await choices.nth(index).click()
+      await expect(choices.nth(index)).toHaveAttribute('aria-pressed', 'true')
+      await expect(stage).toBeVisible()
+    }
+    scenes += count
+    await product.getByRole('tab', { name: '查看代码', exact: true }).click()
+    await expect(product.getByTestId('scene-code')).not.toBeEmpty()
+    await product.getByRole('tab', { name: '组件预览', exact: true }).click()
+  }
+  await directory.getByRole('button', { name: '分割线 Divider', exact: true }).click()
+  const scene = product.getByTestId('example-scene')
+  const stage = scene.getByTestId('atomic-scene')
+  await scene.getByRole('button', { name: '上下分割', exact: true }).click()
+  await expect(stage.getByText('上方内容', { exact: true })).toBeVisible()
+  await expect(stage.getByText('左侧', { exact: true })).toHaveCount(0)
+  await scene.getByRole('button', { name: '左右分割', exact: true }).click()
+  await expect(stage.getByText('左侧', { exact: true })).toBeVisible()
+  await expect(stage.getByText('上方内容', { exact: true })).toHaveCount(0)
+  await product.screenshot({ path: testInfo.outputPath('atomic-divider.png') })
+  await directory.getByRole('button', { name: '进度与头像 Progress/Avatar', exact: true }).click()
+  await scene.getByRole('button', { name: '头像', exact: true }).click()
+  const size = scene.getByRole('combobox', { name: examplesZh.buttonPreview.controls.size, exact: true })
+  await size.click()
+  await product.getByRole('option', { name: examplesZh.atomicPreview.dimensions.small, exact: true }).click()
+  const small = await stage.locator('.vds-ui-avatar').boundingBox()
+  await size.click()
+  await product.getByRole('option', { name: examplesZh.atomicPreview.dimensions.large, exact: true }).click()
+  const large = await stage.locator('.vds-ui-avatar').boundingBox()
+  expect(large.width).toBeGreaterThan(small.width)
+  await product.screenshot({ path: testInfo.outputPath('atomic-avatar-size.png') })
+  await directory.getByRole('button', { name: '复选框 Checkbox', exact: true }).click()
+  await expect(scene.getByRole('group', { name: '典型变体', exact: true }).getByRole('button')).toHaveCount(4)
+  await scene.getByRole('button', { name: '部分选中', exact: true }).click()
+  await expect(stage.getByRole('checkbox')).toHaveAttribute('aria-checked', 'mixed')
+  await scene.getByRole('combobox', { name: examplesZh.buttonPreview.controls.size, exact: true }).click()
+  await product.getByRole('option', { name: examplesZh.atomicPreview.dimensions.small, exact: true }).click()
+  await expect(stage.getByRole('checkbox')).toHaveAttribute('aria-checked', 'mixed')
+  await product.screenshot({ path: testInfo.outputPath('atomic-checkbox-size.png') })
+  await directory.getByRole('button', { name: '对话框 Dialog', exact: true }).click()
+  for (const label of ['提示类弹窗', '危险类弹窗', '警告类弹窗']) {
+    await scene.getByRole('group').getByRole('button', { name: label, exact: true }).click()
+    const dialog = stage.getByRole('dialog', { name: label, exact: true })
+    await expect(dialog).toBeVisible()
+    const outer = await stage.boundingBox()
+    const inner = await dialog.boundingBox()
+    expect(inner.x).toBeGreaterThanOrEqual(outer.x)
+    expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + 1)
+    await expect(product.locator('.vds-dialog__overlay')).toHaveCount(0)
+  }
+  await product.screenshot({ path: testInfo.outputPath('atomic-dialog.png') })
+  await directory.getByRole('button', { name: '提示弹窗 AlertDialog', exact: true }).click()
+  for (const label of ['警示类（蓝色）', '提示类（橙色）', '错误类（红色）']) {
+    await scene.getByRole('button', { name: label, exact: true }).click()
+    await expect(stage.frameLocator('iframe').getByRole('alertdialog')).toBeVisible()
+  }
+  await product.screenshot({ path: testInfo.outputPath('atomic-alert-dialog.png') })
+  await directory.getByRole('button', { name: '提示 Alert', exact: true }).click()
+  await scene.getByRole('button', { name: '带操作提示', exact: true }).click()
+  await expect(stage.getByRole('button', { name: '恢复', exact: true })).toBeVisible()
+  await expect(stage.getByRole('button', { name: '忽略', exact: true })).toBeVisible()
+  await product.screenshot({ path: testInfo.outputPath('atomic-alert-action.png') })
+  await directory.getByRole('button', { name: '省略文本 EllipsisText', exact: true }).click()
+  await scene.getByRole('button', { name: '尾部省略', exact: true }).click()
+  await expect(stage.locator('[data-slot="ellipsis-text"]')).toHaveAttribute('data-overflowing', 'true')
+  await scene.getByRole('button', { name: '多行省略', exact: true }).click()
+  const truncation = await stage.locator('[data-slot="ellipsis-text"]').evaluate(element => {
+    const style = getComputedStyle(element)
+    return { height: element.clientHeight, fullHeight: element.scrollHeight, width: element.clientWidth, parentWidth: element.parentElement.clientWidth, lineHeight: parseFloat(style.lineHeight), lines: style.webkitLineClamp }
+  })
+  expect(truncation.lines).toBe('2')
+  expect(truncation.fullHeight).toBeGreaterThan(truncation.height)
+  expect(truncation.height).toBeLessThanOrEqual(truncation.lineHeight * 2 + 1)
+  expect(truncation.width).toBeLessThanOrEqual(truncation.parentWidth)
+  await product.screenshot({ path: testInfo.outputPath('atomic-ellipsis.png') })
+  for (const name of ['标签 Tag', '徽标 Badge']) {
+    await directory.getByRole('button', { name, exact: true }).click()
+    await expect(scene.getByRole('group', { name: '典型变体', exact: true }).getByRole('button')).toHaveCount(5)
+    const appearance = scene.getByRole('combobox', { name: '外观', exact: true })
+    const bounds = await appearance.boundingBox()
+    const stageBounds = await stage.boundingBox()
+    expect(bounds.width).toBeLessThan(stageBounds.width / 2)
+    await appearance.click()
+    await product.getByRole('option', { name: examplesZh.elements.badgeOutline, exact: true }).click()
+  }
+  await product.screenshot({ path: testInfo.outputPath('atomic-marks.png') })
+  await directory.getByRole('button', { name: '通知 Toast', exact: true }).click()
+  await expect(stage.getByRole('status')).toBeVisible()
+  await scene.getByRole('button', { name: '错误类（红色）', exact: true }).click()
+  await expect(stage.getByRole('alert')).toBeVisible()
+  await scene.getByRole('button', { name: '带操作提示', exact: true }).click()
+  await stage.getByRole('button', { name: '撤销', exact: true }).click()
+  await expect(stage.getByRole('status')).toContainText('撤销')
+  await product.screenshot({ path: testInfo.outputPath('atomic-toast-action.png') })
+  expect(scenes).toBeGreaterThan(100)
+  for (const [label, option] of [[zh.theme, zh.dark], [zh.language, zh.english]]) {
+    await controls.getByTestId('preview-settings-toggle').click()
+    await controls.getByRole('combobox', { name: label, exact: true }).click()
+    await Promise.all([
+      product.waitForEvent('framenavigated', frame => frame === product.mainFrame()),
+      controls.waitForEvent('framenavigated', frame => frame === controls.mainFrame()),
+      controls.getByRole('option', { name: option, exact: true }).click(),
+    ])
+  }
+  await expect(product.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await directory.getByRole('button', { name: examplesEn.menu['alert-dialog'], exact: true }).click()
+  await expect(stage.frameLocator('iframe').locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(stage.frameLocator('iframe').getByRole('alertdialog')).toBeVisible()
+  await stage.scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('atomic-alert-dialog-dark-en.png') })
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  await directory.getByRole('button', { name: examplesEn.menu.badge, exact: true }).click()
+  const appearance = scene.getByRole('combobox', { name: examplesEn.atomicPreview.marks.appearance, exact: true })
+  await appearance.focus()
+  await product.keyboard.press('Space')
+  await product.keyboard.press('ArrowDown')
+  await product.keyboard.press('Enter')
+  await expect(appearance).toContainText(examplesEn.elements.badgeSecondary)
+  await stage.scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('atomic-marks-dark-en-narrow.png') })
+  expect(errors).toEqual([])
+})
+
+test('native button variants explain design intent and retain stable previews', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  await controls.getByTestId('preview-materials-atomic').click()
+  await product.getByTestId('component-open-button').click()
+  const scene = product.getByTestId('example-scene')
+  const variants = scene.getByRole('group', { name: '按钮典型变体', exact: true })
+  const labels = ['主要操作', '次要操作', '中性操作', '描边操作', '轻量操作', '危险操作', '警示操作', '仅图标', '多行内容', '文件选择区域', '长名称导航']
+  const ids = ['primary', 'secondary', 'neutral', 'outline', 'ghost', 'destructive', 'warning', 'icon', 'multiline', 'dropzone', 'navigation']
+  const header = product.getByTestId('scene-header-controls')
+  await expect(header.getByRole('tablist')).toHaveCount(1)
+  await expect(header.getByRole('tab', { name: '组件预览', exact: true })).toBeVisible()
+  const headerBox = await header.boundingBox()
+  const variantsBox = await variants.boundingBox()
+  expect(headerBox.y + headerBox.height).toBeLessThanOrEqual(variantsBox.y)
+  await expect(variants.getByRole('button')).toHaveText(labels)
+  await expect(variants.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true')
+  const stage = scene.getByTestId('example-stage')
+  const heights = []
+  for (let index = 0; index < labels.length; index++) {
+    await variants.getByRole('button', { name: labels[index], exact: true }).click()
+    await expect(scene.getByTestId('button-sample')).toHaveAttribute('data-variant', ids[index])
+    heights.push(await stage.evaluate(element => element.getBoundingClientRect().height))
+    await header.getByRole('tab', { name: '查看代码', exact: true }).click()
+    await expect(scene.getByTestId('scene-code')).toContainText(`scene="${ids[index]}"`)
+    await header.getByRole('tab', { name: '组件预览', exact: true }).click()
+  }
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1)
+  await variants.getByRole('button', { name: '主要操作', exact: true }).click()
+  await scene.getByRole('combobox', { name: '尺寸', exact: true }).click()
+  await product.getByRole('option', { name: '小号 · 28', exact: true }).click()
+  await scene.getByRole('switch', { name: '带图标', exact: true }).click()
+  await expect(scene.getByTestId('button-sample')).toHaveAttribute('data-size', 'sm')
+  await expect(scene.getByTestId('button-sample')).toHaveAttribute('data-with-icon', 'true')
+  await scene.getByRole('combobox', { name: '状态', exact: true }).click()
+  await product.getByRole('option', { name: '禁用', exact: true }).click()
+  await expect(scene.getByTestId('button-sample').getByRole('button')).toBeDisabled()
+  await scene.getByRole('combobox', { name: '状态', exact: true }).click()
+  await product.getByRole('option', { name: '加载中', exact: true }).click()
+  await expect(scene.getByTestId('button-sample').locator('button[data-loading=true]')).toBeDisabled()
+  await stage.scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('button-primary.png') })
+  await header.getByRole('tab', { name: '查看代码', exact: true }).click()
+  await expect(scene.getByTestId('scene-code')).toContainText('size="sm" state="loading" withIcon={true}')
+  await header.getByRole('tab', { name: '组件预览', exact: true }).click()
+  await scene.getByRole('button', { name: '重置交互演示', exact: true }).focus()
+  await product.keyboard.press('Enter')
+  await expect(scene.getByTestId('button-sample')).toHaveAttribute('data-size', 'standard')
+  await expect(scene.getByTestId('button-sample')).toHaveAttribute('data-state', 'normal')
+  await expect(scene.getByTestId('button-sample')).toHaveAttribute('data-with-icon', 'false')
+  await variants.getByRole('button', { name: '危险操作', exact: true }).click()
+  await product.screenshot({ path: testInfo.outputPath('button-risk.png') })
+})
+
+test('native general examples preserve variants and loading geometry', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  await controls.getByTestId('preview-materials-atomic').click()
+  await product.getByTestId('component-open-icon-button').click()
+  const directory = product.getByRole('navigation')
+  const definitions = [
+    ['图标按钮 IconButton', 'icon-button', ['主要操作', '次要操作', '中性操作', '轻量操作']],
+    ['链接 Link', 'link', ['文字链接', '图标链接', '新窗口打开', '长地址']],
+    ['图标字体 IconFont', 'icon-font', ['语义图标', '图文按钮']],
+  ]
+  for (const [label, kind, names] of definitions) {
+    await directory.getByRole('button', { name: label, exact: true }).click()
+    const scene = product.getByTestId('example-scene')
+    const variants = scene.getByRole('group', { name: '典型变体', exact: true })
+    await expect(variants.getByRole('button')).toHaveText(names)
+    await expect(product.getByTestId('component-detail').locator(':scope > .vds-card').first().getByRole('tab')).toHaveCount(0)
+    const header = product.getByTestId('scene-header-controls')
+    await expect(header.getByRole('tablist')).toHaveCount(1)
+    await expect(product.getByTestId('example-scene')).toHaveCount(1)
+    for (const name of names) {
+      await variants.getByRole('button', { name, exact: true }).click()
+      await expect(scene.getByTestId('general-sample')).toBeVisible()
+      if (kind === 'icon-font' && name === '语义图标') await expect(scene.getByTestId('general-sample').locator(':scope > span')).toHaveCount(4)
+      if (kind === 'icon-font' && name === '图文按钮') await expect(scene.getByTestId('general-sample').getByRole('button')).toHaveCount(3)
+      if (kind === 'link' && name === '新窗口打开') await expect(scene.getByTestId('general-sample').getByRole('link')).toHaveAttribute('target', '_blank')
+      if (kind === 'link' && name === '长地址') await expect(scene.getByTestId('general-sample')).toContainText('query=long-address-without-spaces-and-with-original-query-parameters&source=component-preview#result')
+      await header.getByRole('tab', { name: '查看代码', exact: true }).click()
+      await expect(scene.getByTestId('scene-code')).toContainText(`kind="${kind}"`)
+      await header.getByRole('tab', { name: '组件预览', exact: true }).click()
+    }
+    if (kind === 'icon-button') {
+      await scene.getByRole('combobox', { name: '状态', exact: true }).click()
+      await product.getByRole('option', { name: '选中', exact: true }).click()
+      await expect(scene.getByTestId('general-sample').getByRole('button')).toHaveAttribute('aria-pressed', 'true')
+      await scene.getByRole('combobox', { name: '状态', exact: true }).click()
+      await product.getByRole('option', { name: '加载中', exact: true }).click()
+      await expect(scene.getByTestId('general-sample').getByRole('button')).toBeDisabled()
+      const circle = await scene.locator('.vds-spinner').evaluate(element => ({ width: element.clientWidth, height: element.clientHeight }))
+      expect(circle.width).toBeGreaterThan(8)
+      expect(circle.width).toBe(circle.height)
+    }
+    if (kind === 'link') {
+      await scene.getByRole('combobox', { name: '状态', exact: true }).click()
+      await product.getByRole('option', { name: '禁用', exact: true }).click()
+      await expect(scene.getByTestId('general-sample').getByRole('link')).toHaveAttribute('aria-disabled', 'true')
+    }
+    await scene.getByTestId('example-stage').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`general-${kind}.png`) })
+    await scene.getByRole('button', { name: '重置交互演示', exact: true }).focus()
+    await product.keyboard.press('Enter')
+    if (kind === 'icon-button') await expect(scene.getByTestId('general-sample').getByRole('button')).toBeEnabled()
+    if (kind === 'link') await expect(scene.getByTestId('general-sample').getByRole('link')).not.toHaveAttribute('aria-disabled', 'true')
+  }
+  await directory.getByRole('button', { name: '按钮 Button', exact: true }).click()
+  const scene = product.getByTestId('example-scene')
+  await scene.getByRole('button', { name: '仅图标', exact: true }).click()
+  await scene.getByRole('combobox', { name: '状态', exact: true }).click()
+  await product.getByRole('option', { name: '加载中', exact: true }).click()
+  for (const size of ['紧凑 · 24', '小号 · 28', '常规 · 32', '标准 · 36', '大号 · 40']) {
+    await scene.getByRole('combobox', { name: '尺寸', exact: true }).click()
+    await product.getByRole('option', { name: size, exact: true }).click()
+    for (const spinner of await scene.locator('.vds-spinner').all()) {
+      const circle = await spinner.evaluate(element => ({ width: element.clientWidth, height: element.clientHeight }))
+      expect(circle.width).toBeGreaterThan(8)
+      expect(circle.width).toBe(circle.height)
+    }
+  }
+  await product.screenshot({ path: testInfo.outputPath('button-icon-loading.png') })
 })
 
 test('native message and clarification examples share scene controls', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
@@ -561,17 +923,27 @@ test('native Markdown directory renders scenarios without duplicate body and cha
 test('native processing group separates tools plans and classified exceptions', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
   test.setTimeout(120_000)
   await product.getByTestId('component-open-conversation-tools').click()
-  const processing = product.getByRole('group', { name: '处理过程', exact: true })
-  await expect(processing.getByRole('button')).toHaveText(['23工具执行', '24执行计划', '25异常与中断'])
+  const processing = product.getByRole('group', { name: examplesZh.processingPreview.title, exact: true })
+  await expect(processing.getByRole('button')).toHaveText([`24${examplesZh.menu['session-artifacts']}`, '25工具执行', '26执行计划', '27异常与中断'])
+  await processing.getByRole('button', { name: examplesZh.menu['session-artifacts'], exact: true }).click()
+  await expect(product.getByTestId('business-scene')).toBeVisible()
+  await product.screenshot({ path: testInfo.outputPath('conversation-task-overview.png') })
+  const dialogue = product.getByRole('group', { name: examplesZh.prototype.groups.dialogue, exact: true })
+  await dialogue.getByRole('button', { name: examplesZh.menu.stream, exact: true }).click()
+  await expect(product.getByTestId('business-scene')).toBeVisible()
+  await expect(product.getByTestId('business-scene')).toContainText('帮我整理蛋白质折叠领域最近三年的研究进展')
+  await product.screenshot({ path: testInfo.outputPath('conversation-stream.png') })
+  await expect(product.getByTestId('business-scene').getByText(assistantZh.citations.listFailed, { exact: true })).toHaveCount(0)
+  await processing.getByRole('button', { name: '工具执行', exact: true }).click()
   await expect(product.getByRole('group', { name: '对话组件', exact: true }).getByRole('button', { name: '处理过程', exact: true })).toHaveCount(0)
   const tools = product.locator('#conversation-tools')
   await expect(tools.getByRole('tab')).toHaveCount(2)
   await expect(tools.getByTestId('conversation-material')).toBeVisible()
-  await expect(tools.getByRole('group', { name: '处理过程场景', exact: true }).getByRole('button')).toHaveText(['进行中', '回答输出中', '已完成', '含失败', '已暂停', '网页检索'])
+  await expect(tools.getByRole('group', { name: examplesZh.processingPreview.scenes, exact: true }).getByRole('button')).toHaveText(['进行中', '回答输出中', '已完成', '含失败', '已暂停', '网页检索'])
   await tools.getByTestId('processing-scene').scrollIntoViewIfNeeded()
   await product.screenshot({ path: testInfo.outputPath('processing-tools-light.png') })
   for (const [label, state] of [['进行中', 'running'], ['回答输出中', 'streaming'], ['已完成', 'completed'], ['含失败', 'failed'], ['已暂停', 'paused'], ['网页检索', 'search']]) {
-    const button = tools.getByRole('group', { name: '处理过程场景', exact: true }).getByRole('button', { name: label, exact: true })
+    const button = tools.getByRole('group', { name: examplesZh.processingPreview.scenes, exact: true }).getByRole('button', { name: label, exact: true })
     await button.click()
     await expect(button).toHaveAttribute('aria-pressed', 'true')
     await expect(tools.getByTestId('conversation-preview')).toBeVisible()
@@ -2599,7 +2971,7 @@ async function workspaceShortcut(keyCode, modifiers = []) {
   const window = await app.browserWindow(product)
   await window.evaluate((window, input) => {
     window.focus()
-    const contents = window.contentView.children[0].webContents
+    const contents = window.contentView.children.find(view => new URL(view.webContents.getURL()).searchParams.get('pdfe') === 'product').webContents
     contents.focus()
     contents.sendInputEvent({ type: 'keyDown', ...input })
     contents.sendInputEvent({ type: 'keyUp', ...input })
@@ -5717,6 +6089,18 @@ for (const feedback of [
     }, feedback.status === 200 ? [] : [{ path: FEEDBACK_SUBMISSION_PATH, method: 'POST', status: feedback.status }])
   })
 }
+
+test('native feedback shortcut starts recording and then opens screenshot annotation', async ({}, testInfo) => {
+  await expect(product.getByTestId('feedback-recorder-entry')).toBeVisible()
+  await expect(product.getByRole('button', { name: '模拟协作账号（非真实用户） 的头像' })).toBeVisible()
+  const modifiers = process.platform === 'darwin' ? ['meta', 'alt'] : ['control', 'alt']
+  await workspaceShortcut('F', modifiers)
+  await expect(product.getByTestId('feedback-recorder-controls')).toBeVisible()
+  await expect(product.getByTestId('feedback-dialog')).toBeHidden()
+  await product.screenshot({ path: testInfo.outputPath('feedback-shortcut.png') })
+  await workspaceShortcut('F', modifiers)
+  await expect(product.getByTestId('feedback-annotator-surface')).toBeVisible()
+})
 
 test('native feedback captures and records from the real-submission entry', { annotation: { type: REAL_FEEDBACK_ANNOTATION } }, async ({}, testInfo) => {
   await normalUi(testInfo, async () => {

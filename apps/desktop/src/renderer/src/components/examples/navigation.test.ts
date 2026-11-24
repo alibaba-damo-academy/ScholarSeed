@@ -32,7 +32,7 @@ test('processing has its own group after dialogue with independent components', 
     conversationSections
       .find((section) => section.id === 'processing')
       ?.items.map((item) => item.id),
-    ['conversation-tools', 'conversation-plan', 'conversation-exceptions']
+    ['session-artifacts', 'conversation-tools', 'conversation-plan', 'conversation-exceptions']
   )
 })
 
@@ -49,6 +49,7 @@ test('conversation directory merges permission and literature confirmation into 
       'conversation-images',
       'conversation-files',
       'conversation-context',
+      'stream',
       'conversation-artifact-files',
       'conversation-artifact-images',
       'conversation-citation-sources',
@@ -67,6 +68,7 @@ test('conversation directory merges permission and literature confirmation into 
       'markdown-code',
       'markdown-mermaid',
       'markdown-divider',
+      'session-artifacts',
       'conversation-tools',
       'conversation-plan',
       'conversation-exceptions',
@@ -108,6 +110,8 @@ test('conversation directory merges permission and literature confirmation into 
       '27',
       '28',
       '29',
+      '30',
+      '31',
     ]
   )
 })
@@ -118,14 +122,14 @@ test('A2UI follows workbench with the existing Canvas and OpenUI directory', () 
     {
       id: 'conversation-canvas',
       labelKey: 'a2uiPreview.canvas',
-      number: '28',
+      number: '30',
       status: 'available',
       preview: 'Canvas',
     },
     {
       id: 'conversation-openui',
       labelKey: 'a2uiPreview.components',
-      number: '29',
+      number: '31',
       status: 'available',
       directory: 'openui',
     },
@@ -147,12 +151,13 @@ test('dialogue components keep artifacts, citations, confirmation and clarificat
   assert.deepEqual(
     conversationSections[1].items.map(({ id, number }) => ({ id, number })),
     [
-      { id: 'conversation-artifact-files', number: '05' },
-      { id: 'conversation-artifact-images', number: '06' },
-      { id: 'conversation-citation-sources', number: '07' },
-      { id: 'conversation-citation-markers', number: '08' },
-      { id: 'conversation-confirmation', number: '09' },
-      { id: 'conversation-clarify', number: '10' },
+      { id: 'stream', number: '05' },
+      { id: 'conversation-artifact-files', number: '06' },
+      { id: 'conversation-artifact-images', number: '07' },
+      { id: 'conversation-citation-sources', number: '08' },
+      { id: 'conversation-citation-markers', number: '09' },
+      { id: 'conversation-confirmation', number: '10' },
+      { id: 'conversation-clarify', number: '11' },
     ]
   )
 })
