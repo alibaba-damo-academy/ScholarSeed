@@ -345,7 +345,6 @@ async function verifyContent(application, frozen, signed = false, execute = true
   await shipit.verify(application, frozen, signed)
   const current = layout(application, frozen)
   await verifyCLI(current.cli, frozen, signed)
-  if (execute && frozen.platform === 'darwin') probeCLI(current.cli)
   const directoryLayout = frozen.applicationLayout === APPLICATION_LAYOUT.directory
   if (directoryLayout) {
     if (frozen.platform !== 'darwin') throw new Error('update bridge application layout requires macOS')
@@ -427,6 +426,7 @@ async function verifyContent(application, frozen, signed = false, execute = true
   const browser = frozen.platform === 'darwin'
     ? await verifyBrowser(current.resources, frozen.arch, frozen.browser, signed)
     : null
+  if (frozen.platform === 'darwin') probeCLI(current.cli)
   const reportedEngines = await probeTexlive(
     path.dirname(engines[0]),
     frozen.texlive.executables,
