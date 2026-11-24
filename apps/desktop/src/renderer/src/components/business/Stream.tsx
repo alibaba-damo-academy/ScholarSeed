@@ -1,3 +1,4 @@
+import { registeredProjects } from '../../project'
 import { captureWorkbenchTurn } from '../../workbench-turn'
 import { PluginInteraction } from './Frame'
 import {
@@ -286,6 +287,7 @@ import {
   IconButton,
   Pagination,
   ScrollArea,
+  ScrollAreaScrollbar,
   Skeleton,
   Spinner,
   Textarea,
@@ -575,6 +577,7 @@ interface MessageEditing {
 
 export function Stream({
   home = false,
+  emptyContent,
   onOpenDelivery,
   findBoundaryRef,
   findHeaderTarget,
@@ -582,9 +585,12 @@ export function Stream({
   findRequest = 0,
   onFindClose,
   scrollControlTarget = null,
+  scrollbarTarget = null,
 }: {
   home?: boolean
+  emptyContent?: React.ReactNode
   scrollControlTarget?: HTMLDivElement | null
+  scrollbarTarget?: HTMLDivElement | null
   onOpenDelivery?: (member: DeliveryCardMember) => void
   findBoundaryRef?: React.RefObject<HTMLElement | null>
   findHeaderTarget?: HTMLDivElement | null
@@ -599,7 +605,9 @@ export function Stream({
   const [recoveryChecking, setRecoveryChecking] = useState(false)
   const [failedRecovery, setFailedRecovery] = useState<RecoveryCheckIdentity | null>(null)
   const recoveryError = failedRecovery !== null && recoveryCheckIsCurrent(thread, failedRecovery)
-  const resourceProject = state.projects.find((project) => project.path === thread.projectPath)
+  const resourceProject = registeredProjects(state).find(
+    (project) => project.path === thread.projectPath
+  )
   const conv =
     state.activeSession === null && state.turnLaunch
       ? [state.turnLaunch.optimisticUserMessage]
@@ -615,6 +623,7 @@ export function Stream({
   const pendingHil = pendingHilItems(conv)
   const pendingTurnIds = new Set(pendingHil.map((item) => item.turnId))
   const streamRef = useRef<HTMLDivElement>(null)
+  const streamId = React.useId()
   const navigationRef = useRef<HTMLElement>(null)
   const navigationFocusRef = useRef<string | null>(null)
   const [currentNavigationKey, setCurrentNavigationKey] = useState<string>()
@@ -900,6 +909,12 @@ export function Stream({
     resumeFollowOnScroll.current = false
     focusBoundsRef.current = null
   }, [followScroll, thread.sessionId])
+
+  useLayoutEffect(() => {
+    if (!findOpen) return
+    followScroll.pause()
+    resumeFollowOnScroll.current = false
+  }, [findOpen, followScroll, thread.sessionId])
 
   const continueTurn = async (failure: Extract<ConvItem, { kind: 'error' }>): Promise<void> => {
     const sessionId = thread.sessionId
@@ -1401,6 +1416,8 @@ export function Stream({
       )}
       <div
         ref={streamRef}
+        id={streamId}
+        aria-label={t('stream.history')}
         onWheel={(event) => {
           focusedSessionRef.current = null
           followScroll.pause()
@@ -1421,6 +1438,7 @@ export function Stream({
           '[&::highlight(conversation-find-match)]:text-[var(--vds-text-highlight)] [&::highlight(conversation-find-active)]:text-[var(--vds-text-highlight)] [&::highlight(conversation-find-active)]:underline',
           'conversation-stream [--vds-card-radius:var(--vds-radius-6)] [container-name:conversation-stream] [container-type:inline-size] [scrollbar-gutter:stable_both-edges] [overflow-anchor:none] [&::-webkit-scrollbar]:w-[var(--vds-conversation-scrollbar-width)] [&_.vds-card:not([data-artifact-receipt])]:!shadow-none',
           home ? 'pt-0' : 'pt-[var(--vds-space-4)]',
+          scrollbarTarget && '![scrollbar-width:none] [&::-webkit-scrollbar]:!hidden',
           scrollOverlap &&
             '[mask-image:linear-gradient(to_bottom,black_calc(100%_-_2*var(--vds-space-8)),transparent)]',
           scrollbarVisible
@@ -1484,6 +1502,10 @@ export function Stream({
               {conv.length === 0 &&
                 (thread.resumeState === 'pending' || busy || admitting ? (
                   <Loading />
+                ) : emptyContent ? (
+                  <div className="pt-[var(--vds-project-welcome-top)] pb-[var(--vds-space-8)]">
+                    {emptyContent}
+                  </div>
                 ) : (
                   <Empty home={home} />
                 ))}
@@ -1600,11 +1622,6 @@ export function Stream({
                         awaitingConfirmation={pendingTurnIds.has(row.item.turnId)}
                         latestAgent={index === latestAgentRow}
                         finalAnswer={finalAgentRows.has(index)}
-                        sourcesContent={
-                          finalAgentRows.has(index) && row.item.turnId
-                            ? renderTurnSources(row.item.turnId)
-                            : undefined
-                        }
                         trailingContent={
                           attachedArtifacts || stoppedNotice || answerCards.length > 0 ? (
                             <>
@@ -1660,16 +1677,43 @@ export function Stream({
                       ? thread.turnTimings?.[turnId]
                       : undefined
                   const content = renderRow(row, index)
+                  const finalAgentRow =
+                    turnId &&
+                    !rows.slice(index + 1).some((candidate) => rowTurnId(candidate) === turnId)
+                      ? rows.find(
+                          (candidate, candidateIndex) =>
+                            finalAgentRows.has(candidateIndex) && rowTurnId(candidate) === turnId
+                        )
+                      : undefined
+                  const awaitingConfirmation = Boolean(turnId && pendingTurnIds.has(turnId))
                   const footer = (
-                    <>
+                    <div
+                      className={cx(
+                        'group/message empty:hidden',
+                        finalAgentRow && 'mb-[var(--vds-space-7)]',
+                        row.kind === 'artifacts' && '[&_[data-answer-source-list]]:mt-0'
+                      )}
+                    >
                       {turnId &&
-                        !turnsWithFinalAgent.has(turnId) &&
                         !rows
                           .slice(index + 1)
                           .some((candidate) => rowTurnId(candidate) === turnId) &&
                         renderTurnSources(turnId)}
+                      {finalAgentRow?.kind === 'item' && finalAgentRow.item.kind === 'agent' && (
+                        <AgentMessageActions
+                          item={finalAgentRow.item}
+                          latest={finalAgentRow === rows[latestAgentRow]}
+                          finalAnswer
+                          awaitingConfirmation={awaitingConfirmation}
+                          timing={
+                            awaitingConfirmation || !turnId
+                              ? undefined
+                              : thread.turnTimings?.[turnId]
+                          }
+                        />
+                      )}
                       {timing?.completedAt !== undefined && <TurnDuration timing={timing} />}
-                    </>
+                    </div>
                   )
                   return (
                     <React.Fragment key={row.key}>
@@ -1779,6 +1823,21 @@ export function Stream({
         {scrollControlPlacement && scrollControlTarget
           ? createPortal(scrollControl, scrollControlTarget)
           : scrollControl}
+        {scrollbarTarget &&
+          streamRef.current &&
+          createPortal(
+            <ScrollAreaScrollbar
+              viewport={streamRef.current}
+              orientation="vertical"
+              container={scrollbarTarget}
+              className={cx(
+                'pointer-events-auto',
+                !scrollbarVisible &&
+                  'opacity-0 focus:opacity-[var(--vds-opacity-full)] hover:opacity-[var(--vds-opacity-full)]'
+              )}
+            />,
+            scrollbarTarget
+          )}
       </div>
     </div>
   )
@@ -2032,7 +2091,6 @@ function Item({
   awaitingConfirmation,
   latestAgent,
   finalAnswer,
-  sourcesContent,
   trailingContent,
   running,
   turnOutcome,
@@ -2048,7 +2106,6 @@ function Item({
   awaitingConfirmation: boolean
   latestAgent: boolean
   finalAnswer: boolean
-  sourcesContent?: React.ReactNode
   trailingContent?: React.ReactNode
   running: boolean
   turnOutcome?: TurnOutcome
@@ -2093,26 +2150,22 @@ function Item({
     case 'agent':
       return (
         <AgentMsg
-          latest={latestAgent}
           compact={turnOutcome === 'completed' && !finalAnswer}
           citationEnabled={interactions.citationEnabled}
-          copyEnabled={
-            !awaitingConfirmation &&
-            turnOutcome !== 'running' &&
-            (turnOutcome !== 'completed' || finalAnswer)
-          }
-          forkEnabled={
-            finalAnswer &&
-            !awaitingConfirmation &&
-            interactions.forkEnabled &&
-            !readOnly &&
-            turnOutcome === 'completed'
+          actionsContent={
+            !finalAnswer ? (
+              <AgentMessageActions
+                item={item}
+                latest={latestAgent}
+                finalAnswer={false}
+                awaitingConfirmation={awaitingConfirmation}
+                timing={awaitingConfirmation ? undefined : turnTiming}
+              />
+            ) : undefined
           }
           item={item}
-          sourcesContent={sourcesContent}
           trailingContent={trailingContent}
           selectionEnabled={!readOnly && interactions.selectionEnabled}
-          timing={awaitingConfirmation ? undefined : turnTiming}
         />
       )
     case 'delivery':
@@ -2556,12 +2609,13 @@ function TurnProcess({
             timing={timing}
           />
         ) : row.kind === 'item' && row.item.kind === 'thinking' ? (
-          <Markdown
-            key={row.key}
-            text={row.item.text}
-            math
-            className="!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-text-primary)]"
-          />
+          <div key={row.key} data-conversation-search-text>
+            <Markdown
+              text={row.item.text}
+              math
+              className="!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-text-primary)]"
+            />
+          </div>
         ) : null
       )}
     </ExecutionProcess>
@@ -2785,6 +2839,7 @@ function ThinkingActivityStep({
           '!border-[var(--vds-divider-default)] !px-[var(--vds-space-3)] !py-[var(--vds-space-2)] !whitespace-normal !bg-[var(--vds-surface-muted)]'
         )}
         data-testid="thinking-activity-content"
+        data-conversation-search-text
       >
         {item.itemId && selectionEnabled ? (
           <AnnotatedAnswer
@@ -3951,12 +4006,16 @@ function BrowserApprovalCard({
     if (event.target instanceof Element && event.target.closest('button')) event.preventDefault()
   }
 
-  const approvalIcon = <IconFont type="icon-qingqiupizhun" />
+  const approvalIcon = (
+    <IconFont
+      type="icon-qingqiupizhun"
+      className="inline-flex size-[var(--vds-icon-6)] items-center justify-center !text-[length:var(--vds-icon-6)] leading-none text-[var(--vds-icon-outline-default)]"
+    />
+  )
   const confirmation = (
     <ConfirmationCard
       compact
       title={t('approval.title')}
-      icon={approvalIcon}
       description={t(
         approval?.action === 'navigate' ? 'approval.description' : 'approval.operationDescription'
       )}
@@ -6480,7 +6539,7 @@ function Thinking({
   const markdownClassName =
     '!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-conversation-answer-line-height)] text-[var(--text-2)] [&>*:last-child]:mb-0'
   return (
-    <div className="min-w-0" data-testid="turn-commentary">
+    <div className="min-w-0" data-testid="turn-commentary" data-conversation-search-text>
       {messageId ? (
         <AnnotatedAnswer
           citationEnabled={false}
@@ -6714,7 +6773,7 @@ function UserBubble({
       ((reference.type !== 'file' && reference.type !== 'directory') || !reference.path)
   )
   const selectionGroups = selectionReferenceGroups(contextRefs)
-  const project = state.projects.find(
+  const project = registeredProjects(state).find(
     (candidate) => candidate.path === activeThread(state).projectPath
   )
   const openContextSource = (reference: MessageReference): void => {
@@ -7642,27 +7701,17 @@ function EmptyTurn({ turnId }: { turnId: string }): React.JSX.Element {
   return <EmptyAnswer onRetry={allowed ? retry : undefined} />
 }
 
-function AgentMsg({
-  citationEnabled,
-  latest,
-  compact,
-  copyEnabled,
-  forkEnabled,
+function AgentMessageActions({
   item,
-  sourcesContent,
-  trailingContent,
-  selectionEnabled,
+  latest,
+  finalAnswer,
+  awaitingConfirmation,
   timing,
 }: {
-  citationEnabled: boolean
-  latest: boolean
-  compact: boolean
-  copyEnabled: boolean
-  forkEnabled: boolean
   item: Extract<ConvItem, { kind: 'agent' }>
-  sourcesContent?: React.ReactNode
-  trailingContent?: React.ReactNode
-  selectionEnabled: boolean
+  latest: boolean
+  finalAnswer: boolean
+  awaitingConfirmation: boolean
   timing?: TurnTiming
 }): React.JSX.Element {
   const { t } = useTranslation('components')
@@ -7700,16 +7749,90 @@ function AgentMsg({
       setForking(false)
     }
   }
-  const duration =
-    timing?.completedAt === undefined
-      ? null
-      : turnDurationLabel(timing.startedAt, timing.completedAt)
+  const outcome = item.turnId ? owner.turnOutcomes?.[item.turnId] : undefined
+  const interactions = answerInteractionCapabilities(outcome)
+  const copyEnabled =
+    !awaitingConfirmation && outcome !== 'running' && (outcome !== 'completed' || finalAnswer)
+  const forkEnabled =
+    finalAnswer &&
+    !awaitingConfirmation &&
+    interactions.forkEnabled &&
+    !owner.readOnly &&
+    outcome === 'completed'
+  return (
+    <div data-testid="turn-actions">
+      {item.text && copyEnabled && (
+        <MessageActions latest={latest}>
+          {mergeCards ? (
+            <ReplyCopy items={copyItems} turnId={item.turnId!} sessionId={sessionId} />
+          ) : (
+            <CopyButton
+              type="button"
+              size="xs"
+              variant="ghostIcon"
+              getValue={() => copyAnswer(item, sessionId)}
+              writeText={writeDesktopClipboard}
+              idleLabel={t('stream.copyReply')}
+              copiedLabel={t('stream.copied')}
+              copiedIcon={<Check size={14} />}
+              showLoading={false}
+              statusStyle={false}
+              tooltip
+            >
+              <Copy size={14} />
+            </CopyButton>
+          )}
+          {forkEnabled && item.turnId ? (
+            <Tooltip content={t('stream.forkTask')} portalled>
+              <IconButton
+                type="button"
+                size="xs"
+                variant="ghostIcon"
+                label={t('stream.forkTask')}
+                icon={<GitBranch size={14} />}
+                disabled={forking}
+                loading={forking}
+                data-testid="message-fork-task"
+                onClick={() => void fork()}
+              />
+            </Tooltip>
+          ) : null}
+          <TurnDuration timing={timing} />
+        </MessageActions>
+      )}
+      {forkError ? (
+        <p role="alert" className="text-[var(--vds-error-text-primary)]">
+          {forkError}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+function AgentMsg({
+  citationEnabled,
+  compact,
+  item,
+  trailingContent,
+  actionsContent,
+  selectionEnabled,
+}: {
+  citationEnabled: boolean
+  compact: boolean
+  item: Extract<ConvItem, { kind: 'agent' }>
+  trailingContent?: React.ReactNode
+  actionsContent?: React.ReactNode
+  selectionEnabled: boolean
+}): React.JSX.Element {
+  const { t } = useTranslation('components')
+  const { state } = useApp()
+  const owner = activeThread(state)
   const empty = !visibleMarkdownText(item.text).trim()
   return (
     <div
       className={cx(
         'group/message',
-        compact ? 'mb-[var(--vds-space-2)]' : 'mb-[var(--vds-space-7)]'
+        Boolean(actionsContent) && (compact ? 'mb-[var(--vds-space-2)]' : 'mb-[var(--vds-space-7)]')
       )}
       style={{ display: 'flex', gap: 11 }}
     >
@@ -7735,7 +7858,6 @@ function AgentMsg({
               citationPending={!citationEnabled}
               markdownClassName="!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-conversation-answer-line-height)]"
             />
-            {sourcesContent}
             {trailingContent}
           </div>
         ) : (
@@ -7744,50 +7866,7 @@ function AgentMsg({
             {trailingContent}
           </>
         )}
-        {item.text && copyEnabled && (
-          <MessageActions latest={latest}>
-            {mergeCards ? (
-              <ReplyCopy items={copyItems} turnId={item.turnId!} sessionId={sessionId} />
-            ) : (
-              <CopyButton
-                type="button"
-                size="xs"
-                variant="ghostIcon"
-                getValue={() => copyAnswer(item, sessionId)}
-                writeText={writeDesktopClipboard}
-                idleLabel={t('stream.copyReply')}
-                copiedLabel={t('stream.copied')}
-                copiedIcon={<Check size={14} />}
-                showLoading={false}
-                statusStyle={false}
-                tooltip
-              >
-                <Copy size={14} />
-              </CopyButton>
-            )}
-            {forkEnabled && item.turnId ? (
-              <Tooltip content={t('stream.forkTask')} portalled>
-                <IconButton
-                  type="button"
-                  size="xs"
-                  variant="ghostIcon"
-                  label={t('stream.forkTask')}
-                  icon={<GitBranch size={14} />}
-                  disabled={forking}
-                  loading={forking}
-                  data-testid="message-fork-task"
-                  onClick={() => void fork()}
-                />
-              </Tooltip>
-            ) : null}
-            <TurnDuration timing={timing} />
-          </MessageActions>
-        )}
-        {forkError ? (
-          <p role="alert" className="text-[var(--vds-error-text-primary)]">
-            {forkError}
-          </p>
-        ) : null}
+        {actionsContent}
         {item.evidence?.length ? (
           <div style={{ marginTop: 8, color: 'var(--text-3)', fontSize: 10.5 }}>
             {t('stream.evidence', { count: item.evidence.length })}

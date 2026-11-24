@@ -323,7 +323,7 @@ export function Shortcuts(): React.JSX.Element {
               title={group.label}
             >
               <Card padding="none" className="!rounded-[var(--vds-settings-shortcut-card-radius)]">
-                <ul className="m-0 list-none divide-y divide-[var(--vds-divider-default)] p-0">
+                <ul className="m-0 list-none divide-y divide-[var(--vds-divider-menu)] p-0">
                   {group.shortcuts.map((shortcut) => {
                     const text = shortcutText(shortcut, t)
                     const bindings = effectiveShortcutBindings(shortcut.id, state.shortcutOverrides)

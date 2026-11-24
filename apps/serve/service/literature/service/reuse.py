@@ -10,6 +10,7 @@ from pathlib import Path, PurePath
 
 from service.content.domain.model import ContentError
 from service.literature.domain.cards import LIBRARY_REF_PREFIX
+from service.literature.domain.material import DOCUMENT_MAX_BYTES
 from service.literature.persistence.analysis import AnalysisStore
 from service.literature.persistence.files import (
     READING_FILE_MODE,
@@ -32,7 +33,6 @@ BUNDLE_SCHEMA = "slr-reading/v1"
 EXTRACTOR_VERSIONS = set(COMPATIBLE_EXTRACTOR_VERSIONS)
 SELECTED_MAX_BYTES = 16 * 1024 * 1024
 BUNDLE_MAX_BYTES = 128 * 1024 * 1024
-DOCUMENT_MAX_BYTES = 100 * 1024 * 1024
 DOCUMENTS_MAX_BYTES = 512 * 1024 * 1024
 DOCUMENT_DIRECTORY = "02_retrieval/_library"
 ARXIV_PREFIX = re.compile(r"^(?:https?://arxiv\.org/(?:abs|pdf)/|arxiv:)", re.I)

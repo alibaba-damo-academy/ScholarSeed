@@ -23,7 +23,7 @@ const skillPanelClass = [
   'flex max-h-[var(--vds-composer-selection-max-height)] w-[var(--vds-composer-selection-width)] min-w-0 flex-col overflow-hidden bg-[var(--vds-surface-raised)] p-0',
 ].join(' ')
 const skillPanelHeadClass = [
-  'grid flex-none gap-[var(--vds-space-2)] border-b border-[var(--border-soft)]',
+  'grid flex-none gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-menu)]',
   'bg-[var(--bg-2)] px-[var(--vds-space-2)] pb-[var(--vds-space-3)] pt-[var(--vds-space-2)]',
 ].join(' ')
 const skillMenuRowClass =
@@ -235,7 +235,7 @@ export function SkillSelection({
           })()
         )}
       </div>
-      <div className="shrink-0 border-t border-[var(--border-soft)] bg-[var(--bg-2)] p-[calc(var(--vds-space-1)+var(--vds-border-width-1))] [&_button]:!font-[var(--vds-fw-regular)]">
+      <div className="shrink-0 border-t border-[var(--vds-divider-menu)] bg-[var(--bg-2)] p-[calc(var(--vds-space-1)+var(--vds-border-width-1))] [&_button]:!font-[var(--vds-fw-regular)]">
         <Button
           data-testid="composer-skill-upload"
           variant="ghost"

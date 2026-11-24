@@ -28,7 +28,7 @@ func (failure Failure) Error() string { return failure.Code }
 
 var ContextUnavailable = Failure{
 	"bridge_context_unavailable",
-	"Use a current ScholarSeed turn. If you pass --context-file, give the absolute path to that turn's private context file. Start a new turn if the previous turn ended.",
+	"Use a current ScholarSeed turn. If you pass --context-file, give the absolute path to that turn's host-issued context file. Start a new turn if the previous turn ended.",
 }
 
 type Grant struct {

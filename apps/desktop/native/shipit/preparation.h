@@ -21,6 +21,8 @@ BOOL SSPreparationRetirementRepair(NSURL *source, NSURL *target, NSDictionary *b
 BOOL SSPreparationArchiveSnapshot(NSDictionary *proof, NSError **error);
 NSDictionary *SSPreparationFailureSnapshot(NSURL *source, NSURL *target, NSDictionary *binding,
     NSURL *state, SSPreparationActivity (^activity)(void), NSError **error);
+NSDictionary *SSPreparationRetrySnapshot(NSURL *source, NSURL *target, NSDictionary *binding,
+    NSURL *state, SSPreparationActivity (^activity)(void), NSError **error);
 // Prepare before waiting for termination. Reuse does not replace signature validation.
 NSURL *SSPreparationCopy(NSURL *source, NSURL *target, NSDictionary *binding, NSError **error);
 BOOL SSPreparationValidate(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate, NSError **error);
@@ -49,6 +51,10 @@ BOOL SSPreparationRepair(NSURL *source, NSURL *target, NSDictionary *binding, NS
 // A successful launch is durable; callbacks never grant installation authority.
 BOOL SSPreparationFinishFailure(NSURL *source, NSURL *target, NSDictionary *binding, BOOL authorized,
     BOOL (^running)(void), BOOL (^launch)(void), NSError **error);
+BOOL SSPreparationAbandon(NSURL *source, NSURL *target, NSDictionary *binding,
+    SSPreparationActivity (^activity)(void), BOOL (^verify)(NSError **), NSError **error);
+NSDictionary *SSPreparationAbandonSnapshot(NSString *directory, NSURL *source, NSURL *target,
+    NSDictionary *binding, NSError **error);
 BOOL SSPreparationRetire(NSURL *source, NSURL *target, NSError **error);
 void SSPreparationClose(void);
 BOOL SSPreparationCloseChecked(NSError **error);

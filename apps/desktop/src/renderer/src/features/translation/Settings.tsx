@@ -184,7 +184,7 @@ function OfflineLanguages(): React.JSX.Element {
           </CollapsibleTrigger>
         </div>
         <CollapsibleContent>
-          <div className="grid gap-[var(--vds-space-3)] border-t border-[var(--vds-divider-default)] p-[var(--vds-space-4)]">
+          <div className="grid gap-[var(--vds-space-3)] border-t border-[var(--vds-divider-menu)] p-[var(--vds-space-4)]">
             <div className="flex flex-wrap gap-[var(--vds-space-2)]">
               <Input
                 className="min-w-0 flex-1"
@@ -216,7 +216,7 @@ function OfflineLanguages(): React.JSX.Element {
               {languages.map((language) => (
                 <div
                   key={language}
-                  className="flex items-center justify-between gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] py-[var(--vds-space-3)]"
+                  className="flex items-center justify-between gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-menu)] py-[var(--vds-space-3)]"
                 >
                   <span>{text(`languages.${language}`)}</span>
                   {packages[language] === 'installed' ? (

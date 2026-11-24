@@ -54,6 +54,43 @@ static void Write(NSString *path, NSDictionary *record) {
     assert(chmod(path.fileSystemRepresentation, 0600) == 0);
 }
 
+static void Abandon(NSString *root, NSDictionary *binding) {
+    NSString *cleanup = Directory([root stringByAppendingPathComponent:@"abandon-cleanup"]);
+    NSString *preparation = Directory([root stringByAppendingPathComponent:@"abandon-preparation"]);
+    NSURL *source = Bundle([root stringByAppendingPathComponent:@"abandon-update/source.app"]);
+    NSURL *target = Bundle([root stringByAppendingPathComponent:@"abandon-target.app"]);
+    assert(SSCleanupOpenDirectory(cleanup, NULL));
+    SSCleanupClose();
+    assert(SSPreparationOpenDirectory(preparation, NULL));
+    assert(SSPreparationCopy(source, target, binding, NULL));
+    SSPreparationClose();
+    assert(SSReadinessPublishBound(source, target, binding, YES, 0, NULL));
+    assert(SSCleanupOpenMaintenanceDirectory(cleanup, NULL));
+    assert(SSPreparationOpenMaintenanceDirectory(preparation, NULL));
+    SSPreparationActivity (^idle)(void) = ^SSPreparationActivity { return SSPreparationActivityAbsent; };
+    BOOL (^verified)(NSError **) = ^BOOL(NSError **error) { (void)error; return YES; };
+    NSError *error = nil;
+    Check(!SSPreparationAbandon(source, target, binding,
+        ^SSPreparationActivity { return SSPreparationActivityActive; }, verified, &error) && error.code == EBUSY,
+        @"still-active helper cannot publish abandonment");
+    Check(!SSPreparationAbandon(source, target, binding, idle,
+        ^BOOL(NSError **failure) { (void)failure; return NO; }, NULL),
+        @"unverified grant or rollback state cannot publish abandonment");
+    Check(SSReadinessReadBound(source, target, binding, NULL) == SSReadinessReady,
+        @"refused abandonment preserves readiness");
+    Check(SSPreparationAbandon(source, target, binding, idle, verified, NULL),
+        @"idle prepared transaction becomes cancelled without an existing failure");
+    Check(SSPreparationAbandon(source, target, binding, idle, verified, NULL),
+        @"interrupted abandonment can be retried with the same scope");
+    SSPreparationClose(); SSCleanupClose();
+    error = nil;
+    Check(SSReadinessReadBound(source, target, binding, &error) == SSReadinessFailed && error.code == ECANCELED,
+        @"abandonment replaces readiness with a bound cancellation");
+    NSDictionary *journal = Read([preparation stringByAppendingPathComponent:@"journal.plist"]);
+    Check(journal[@"record"][@"failure"][@"publication"] != nil && journal[@"record"][@"failure"][@"launched"] == nil,
+        @"abandonment commits terminal evidence without relaunching");
+}
+
 static void Maintenance(NSString *root, NSURL *source, NSURL *target) {
     NSString *directory = Directory([root stringByAppendingPathComponent:@"maintenance"]);
     NSString *lock = [directory stringByAppendingPathComponent:@"lock"];
@@ -124,6 +161,7 @@ int main(int argc, const char **argv) {
         NSURL *target = Bundle([root stringByAppendingPathComponent:@"target.app"]);
         Maintenance(root, source, target);
         NSDictionary *binding = @{@"schema":@1, @"requestId":[@"a" stringByPaddingToLength:64 withString:@"a" startingAtIndex:0], @"candidate":@"candidate", @"sha512":[@"b" stringByPaddingToLength:128 withString:@"b" startingAtIndex:0], @"size":@100};
+        Abandon(root, binding);
         Check(!SSCleanupOpenExistingDirectory(cleanup, NULL), @"missing cleanup lock refuses");
         Check(![Manager fileExistsAtPath:[cleanup stringByAppendingPathComponent:@"lock"]], @"inspection never creates cleanup lock");
         Check(!SSPreparationOpenExistingDirectory(preparation, NULL), @"missing preparation lock refuses");
@@ -181,6 +219,15 @@ int main(int argc, const char **argv) {
         Check(!SSCleanupClearRollback(@"com.fixture.readonly", @"rollback") && errno == EROFS && PreferenceWrites == preferencesBefore, @"readonly mode cannot write preferences");
         Check([[NSData dataWithContentsOfFile:journal] isEqual:journalBefore] && [[NSData dataWithContentsOfFile:ack] isEqual:ackBefore] && [[NSData dataWithContentsOfFile:state] isEqual:stateBefore], @"observation and refused mutation leave records byte-identical");
         Check([[Manager contentsOfDirectoryAtPath:cleanup error:NULL] isEqual:cleanupBefore] && [[Manager contentsOfDirectoryAtPath:preparation error:NULL] isEqual:preparationBefore], @"observation creates no journal or temporary leaf");
+        assert([Manager removeItemAtPath:ack error:NULL]);
+        NSDictionary *retry = SSPreparationRetrySnapshot(source, target, binding, [NSURL fileURLWithPath:state], ^SSPreparationActivity { return SSPreparationActivityAbsent; }, NULL);
+        Check(retry[@"ack"] == NSNull.null && [retry[@"state"] isEqual:snapshot[@"state"]], @"retry can observe a published terminal failure without an acknowledgement");
+        Check(!SSPreparationRetrySnapshot(source, target, binding, [NSURL fileURLWithPath:state], ^SSPreparationActivity { return SSPreparationActivityActive; }, NULL), @"missing acknowledgement does not exempt a running helper");
+        Check(!SSPreparationFailureSnapshot(source, target, binding, [NSURL fileURLWithPath:state], ^SSPreparationActivity { return SSPreparationActivityAbsent; }, NULL), @"standalone inspection still requires the acknowledgement");
+        assert([[NSData dataWithBytes:"bad" length:3] writeToFile:ack atomically:NO]);
+        Check(!SSPreparationRetrySnapshot(source, target, binding, [NSURL fileURLWithPath:state], ^SSPreparationActivity { return SSPreparationActivityAbsent; }, NULL), @"corrupt acknowledgement is not absence");
+        assert([ackBefore writeToFile:ack atomically:NO]);
+        assert(chmod(ack.fileSystemRepresentation, 0644) == 0);
         SSPreparationClose(); SSCleanupClose();
         assert(chmod([preparation stringByAppendingPathComponent:@"lock"].fileSystemRepresentation, 0644) == 0);
         assert(SSCleanupOpenExistingDirectory(cleanup, NULL));

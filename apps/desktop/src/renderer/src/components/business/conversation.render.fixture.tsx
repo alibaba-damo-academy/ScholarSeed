@@ -52,7 +52,10 @@ if (new URLSearchParams(location.search).has('dark'))
 export function Fixture(): React.JSX.Element {
   const { set, patchThread } = useApp()
   const [streamRevision, setStreamRevision] = useState(0)
+  const [findOpen, setFindOpen] = useState(false)
   const [scrollControlTarget, setScrollControlTarget] = useState<HTMLDivElement | null>(null)
+  const [scrollbarTarget, setScrollbarTarget] = useState<HTMLDivElement | null>(null)
+  const externalScrollbar = new URLSearchParams(location.search).has('externalScrollbar')
   const scrollControlScenario = new URLSearchParams(location.search).has('scrollControl')
   const pdfReferences = new URLSearchParams(location.search).has('pdfReferences')
   const openGeometry = (): void => {
@@ -560,7 +563,19 @@ export function Fixture(): React.JSX.Element {
         cards={new Map(literatureFeature().displayCards?.map((card) => [card.type, card]))}
         publicComponents={publicComponents}
       >
-        <Stream key={streamRevision} scrollControlTarget={scrollControlTarget} />
+        <Stream
+          key={streamRevision}
+          findOpen={findOpen}
+          findRequest={1}
+          onFindClose={() => setFindOpen(false)}
+          scrollControlTarget={scrollControlTarget}
+          scrollbarTarget={externalScrollbar ? scrollbarTarget : null}
+          emptyContent={
+            new URLSearchParams(location.search).has('initialization') ? (
+              <Button data-testid="task-initialization">Start a research task</Button>
+            ) : undefined
+          }
+        />
       </DisplayCardProvider>
     </DocumentWorkspaceContext.Provider>
   )
@@ -570,6 +585,57 @@ export function Fixture(): React.JSX.Element {
       style={compact ? { height: COMPACT_HEIGHT } : undefined}
     >
       <div className={compact ? 'hidden' : 'flex-none'}>
+        <Button onClick={() => setFindOpen(true)}>Find conversation</Button>
+        {new URLSearchParams(location.search).has('turnSources') && (
+          <Button
+            onClick={() => {
+              const mode = new URLSearchParams(location.search).get('turnSources')
+              const turns = ['first', 'second']
+              set({
+                activeSession: SESSION_ID,
+                threads: {
+                  [SESSION_ID]: {
+                    id: SESSION_ID,
+                    sessionId: SESSION_ID,
+                    title: 'Turn sources',
+                    lastSeq: 0,
+                    running: mode === 'running',
+                    turnOutcomes: Object.fromEntries(
+                      turns.map((turn) => [turn, mode === 'running' ? 'running' : 'completed'])
+                    ),
+                    turnTimings: Object.fromEntries(
+                      turns.map((turn) => [
+                        turn,
+                        { startedAt: 1000, ...(mode === 'running' ? {} : { completedAt: 2000 }) },
+                      ])
+                    ),
+                    conversation: turns.flatMap((turn): ConvItem[] => [
+                      { kind: 'user', text: `${turn} question`, turnId: turn },
+                      ...(mode === 'artifactsOnly'
+                        ? []
+                        : [{ kind: 'agent' as const, text: `${turn} answer`, turnId: turn }]),
+                      ...(mode === 'answerOnly' ? [] : ['report', 'notes']).map(
+                        (name): ConvItem => ({
+                          kind: 'artifact',
+                          turnId: turn,
+                          artifact: {
+                            artifact_id: `${turn}-${name}`,
+                            publication_id: `${turn}-${name}`,
+                            path: `output/${turn}-${name}.md`,
+                            name: `${turn}-${name}.md`,
+                            role: 'final',
+                          },
+                        })
+                      ),
+                    ]),
+                  },
+                },
+              })
+            }}
+          >
+            Turn sources
+          </Button>
+        )}
         {new URLSearchParams(location.search).has('forkAnchor') && (
           <Button
             onClick={() =>
@@ -848,7 +914,7 @@ export function Fixture(): React.JSX.Element {
         </Button>
       </div>
       <div
-        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
         data-testid="conversation-layout"
       >
         {!compact &&
@@ -866,6 +932,9 @@ export function Fixture(): React.JSX.Element {
           <Textarea aria-label="消息" rows={4} />
           <Button>发送</Button>
         </ConversationControls>
+        {externalScrollbar && (
+          <div ref={setScrollbarTarget} className="pointer-events-none absolute inset-0" />
+        )}
       </div>
     </div>
   )

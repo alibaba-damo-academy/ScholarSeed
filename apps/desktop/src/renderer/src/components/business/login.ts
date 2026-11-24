@@ -7,6 +7,7 @@ export interface LoginFailure {
 
 const LOGIN_FAILURE_KEYS = {
   account_base_unavailable: 'loginFailure.account_base_unavailable',
+  lease_navigation_failed: 'loginFailure.lease_navigation_failed',
   open_browser_failed: 'loginFailure.open_browser_failed',
   bad_callback: 'loginFailure.bad_callback',
   state_mismatch: 'loginFailure.state_mismatch',

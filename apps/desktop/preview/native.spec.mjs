@@ -11,6 +11,8 @@ import { PDFE_ITERATION_FILENAME, PDFE_ITERATION_WORKTREE_ENV } from '../src/ite
 import { PREVIEW_HOME } from './home.ts'
 import { PREVIEW_ARCHIVE } from './archive.ts'
 import { conversationEntries } from '../src/renderer/src/components/examples/navigation.ts'
+import { markdownTypes } from '../src/renderer/src/components/examples/prose.ts'
+import examplesZh from '../src/localization/locales/zh/examples.json' with { type: 'json' }
 import { exampleMenuItems, primitiveMenuItems } from '../src/renderer/src/components/examples/catalog.ts'
 import { API_DIAGNOSTIC_PREFIX, SESSION_CATALOG_PATH } from '../src/requests.ts'
 import { NOTIFICATION_PATH } from '../src/notifications.ts'
@@ -341,6 +343,582 @@ test('native workbench right navigation, component modes and reference clipboard
   await controls.getByRole('option', { name: zh.english, exact: true }).click()
   await expect(product.getByRole('tab', { name: en.materialsOverviewMode, exact: true })).toBeVisible()
   await capture(controls, 'navigation-dark-english.png')
+  expect(errors).toEqual([])
+})
+
+test('native message and clarification examples share scene controls', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  await product.getByTestId('component-open-conversation-messages').click()
+  const menu = product.getByRole('navigation')
+  for (const [label, material, count] of [['文字消息', 'messages', 3], ['澄清', 'clarification', 7]]) {
+    await menu.getByRole('button', { name: label, exact: true }).click()
+    const scene = product.getByTestId('example-scene')
+    await expect(scene).toBeVisible()
+    const controls = scene.getByRole('group', { name: '示例状态', exact: true })
+    await expect(controls.getByRole('button')).toHaveCount(count)
+    await expect(product.getByTestId('component-detail').locator(':scope > .vds-card').first().getByRole('tab')).toHaveCount(0)
+    for (let index = 0; index < count; index++) {
+      const state = material === 'messages'
+        ? ['short', 'long', 'history'][index]
+        : ['pending', 'answered', 'skipped', 'submitting', 'failed', 'unknown', 'stale'][index]
+      await controls.getByRole('button').nth(index).click()
+      await scene.getByRole('tab', { name: '查看代码', exact: true }).click()
+      await expect(scene.getByTestId('scene-code')).toContainText(`material="${material}" compact={true} initialState="${state}"`)
+      await scene.getByRole('tab', { name: '组件预览', exact: true }).click()
+    }
+    await scene.getByRole('button', { name: '重置交互演示', exact: true }).focus()
+    await expect(product.getByRole('tooltip', { name: '重置交互演示', exact: true })).toBeVisible()
+    await product.keyboard.press('Enter')
+    await product.screenshot({ path: testInfo.outputPath(`${material}-scene.png`) })
+  }
+})
+
+test('native component overview has no space after its description', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  await product.getByTestId('component-open-conversation-exceptions').click()
+  // Exercise spare host height that would otherwise stretch the overview card.
+  await product.getByTestId('component-detail').evaluate(element => {
+    element.style.minHeight = '1600px'
+  })
+  const card = product.getByTestId('component-detail').locator(':scope > .vds-card').first()
+  const native = await app.browserWindow(product)
+  for (const size of [{ width: 1020, height: 752 }, { width: 1020, height: 1200 }, { width: 1600, height: 1000 }]) {
+    await native.evaluate((window, size) => window.setSize(size.width, size.height), size)
+    for (const scene of ['提示类', '警示类', '错误类']) {
+      await product.locator('#conversation-exceptions').getByRole('button', { name: scene, exact: true }).click()
+      const measured = await card.evaluate(element => ({
+        gap: element.getBoundingClientRect().bottom - element.querySelector('.vds-card__description').parentElement.getBoundingClientRect().bottom,
+        height: element.getBoundingClientRect().height,
+      }))
+      expect(measured.gap).toBeLessThanOrEqual(1)
+    }
+  }
+  const geometry = await card.evaluate(element => {
+    const description = element.querySelector('.vds-card__description').parentElement
+    const rect = element.getBoundingClientRect()
+    return {
+      gap: rect.bottom - description.getBoundingClientRect().bottom,
+    }
+  })
+  await product.screenshot({ path: testInfo.outputPath('component-description-spacing.png') })
+  expect(geometry.gap).toBeLessThanOrEqual(1)
+})
+
+test('native research examples retain representative conversation and sidebar scenes', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(120_000)
+  await product.getByTestId('component-open-conversation-results').click()
+  const directory = product.getByRole('group', { name: '工作台', exact: true })
+  for (const [kind, label] of [['results', '科研结果'], ['review', '科研综述']]) {
+    await directory.getByRole('button', { name: label, exact: true }).click()
+    const example = product.locator(`#conversation-${kind}`)
+    const scenes = example.getByRole('group', { name: '科研场景', exact: true })
+    await expect(scenes.getByRole('button')).toHaveText(['对话展示', '侧窗展示'])
+    await expect(example.getByRole('tab')).toHaveCount(2)
+    const sample = example.getByTestId('research-sample')
+    await expect(sample).toHaveAttribute('data-surface', 'conversation')
+    await expect(example.locator('[data-preview], [data-sample]')).toHaveCount(0)
+    if (kind === 'results') {
+      await expect(sample).toContainText('检索到 40 篇文献')
+      await expect(sample.getByRole('listitem')).toHaveCount(40)
+    } else {
+      await expect(sample).toContainText('大语言模型智能体与多智能体系统')
+      await expect(sample.getByTestId('review-document')).toHaveCount(0)
+    }
+    await example.getByTestId('research-scene').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`research-${kind}-conversation.png`) })
+    await sample.getByRole('button', { name: '查看', exact: true }).click()
+    await expect(scenes.getByRole('button', { name: '侧窗展示', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(sample).toHaveAttribute('data-surface', 'sidebar')
+    if (kind === 'results') {
+      await expect(sample.getByTestId('search-paper-sample-paper-1')).toBeVisible()
+      await expect(sample.locator('[data-testid^="search-paper-sample-paper-"]')).toHaveCount(40)
+    } else {
+      await expect(sample.getByTestId('review-document')).toContainText('ReAct')
+      await expect(sample.getByTestId('review-document')).toContainText('未检查')
+      await expect(sample.getByTestId('review-document')).toContainText('共引用 6 篇论文')
+    }
+    await example.getByTestId('research-scene').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`research-${kind}-sidebar.png`) })
+    await example.getByRole('tab', { name: '查看代码', exact: true }).click()
+    await expect(example.getByTestId('scene-code')).toContainText(`kind="${kind}" surface="sidebar"`)
+    await example.getByTestId('component-copy-code').focus()
+    await product.keyboard.press('Enter')
+    await expect(example.getByTestId('component-copy-code')).toHaveAccessibleName('已复制')
+    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toContain(`kind="${kind}" surface="sidebar"`)
+    await example.getByRole('tab', { name: '组件预览', exact: true }).focus()
+    await product.keyboard.press('Enter')
+    await example.getByRole('button', { name: '重置交互演示', exact: true }).focus()
+    await expect(product.getByRole('tooltip', { name: '重置交互演示', exact: true })).toBeVisible()
+    await product.keyboard.press('Enter')
+    await expect(sample).toHaveAttribute('data-surface', 'sidebar')
+  }
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  for (const [kind, label] of [['results', '科研结果'], ['review', '科研综述']]) {
+    await directory.getByRole('button', { name: label, exact: true }).click()
+    const example = product.locator(`#conversation-${kind}`)
+    for (const surface of ['对话展示', '侧窗展示']) {
+      await example.getByRole('button', { name: surface, exact: true }).click()
+      await example.getByTestId('research-scene').scrollIntoViewIfNeeded()
+      await product.screenshot({ path: testInfo.outputPath(`research-${kind}-${surface}-dark-minimum.png`) })
+    }
+  }
+})
+
+test('native Markdown directory renders scenarios without duplicate body and chart entries', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(240_000)
+  await product.getByTestId('component-open-markdown-text').click()
+  const directory = product.getByRole('group', { name: 'Markdown', exact: true })
+  await expect(directory.getByRole('button')).toHaveCount(12)
+  const label = key => key.split('.').reduce((value, part) => value[part], examplesZh)
+  for (const definition of markdownTypes) {
+    await directory.getByRole('button', { name: label(definition.labelKey), exact: true }).click()
+    const example = product.locator(`#markdown-${definition.id}`)
+    await expect(example.getByRole('tablist', { name: '组件预览', exact: true }).getByRole('tab')).toHaveCount(2)
+    for (const scene of definition.scenes) {
+      if (definition.scenes.length > 1) {
+        await example.getByRole('group', { name: 'Markdown 场景', exact: true }).getByRole('button', { name: label(scene.labelKey), exact: true }).click()
+      }
+      const sample = example.getByTestId('markdown-scene')
+      await expect(sample).toBeVisible()
+      if (definition.id === 'text' && scene.id === 'headings') await expect(sample.locator('h1,h2,h3,h4,h5,h6')).toHaveCount(6)
+      if (definition.id === 'text' && scene.id === 'emphasis') await expect(sample.locator('del')).toHaveCount(1)
+      if (definition.id === 'lists') await expect(sample.locator('li').first()).toBeVisible()
+      if (definition.id === 'quotes') await expect(sample.locator('blockquote').first()).toBeVisible()
+      if (definition.id === 'links') await expect(sample.locator(scene.id === 'file' ? 'button' : 'a').first()).toBeVisible()
+      if (definition.id === 'images') {
+        await expect(sample.locator('img')).toHaveCount(scene.id === 'single' ? 1 : 2)
+        expect(await sample.locator('img').evaluateAll(images => images.every(image => image.complete && image.naturalWidth > 0))).toBe(true)
+      }
+      if (definition.id === 'formulas' && scene.id !== 'fallback') await expect(sample.locator('.katex').first()).toBeVisible()
+      if (definition.id === 'formulas' && scene.id === 'fallback') {
+        await expect(sample.getByRole('status')).toHaveText('公式有误，已显示原文')
+        await expect(sample.locator('pre')).toContainText('\\right \\times')
+        await sample.scrollIntoViewIfNeeded()
+        await product.screenshot({ path: testInfo.outputPath('markdown-formulas-fallback.png') })
+      }
+      if (definition.id === 'tables') await expect(sample.locator('table')).toBeVisible()
+      if (definition.id === 'tables') {
+        await expect(sample.locator('[data-answer-source-list]')).toHaveCount(scene.id === 'citations' ? 1 : 0)
+        if (scene.id === 'citations') {
+          await expect(sample.locator('[data-testid="conversation-table"] [role="note"]')).toContainText('不表示 0')
+          await sample.getByRole('button', { name: '1 个来源', exact: true }).click()
+          await expect(product.locator('[data-citation-source-panel] [data-citation-source-entry]')).toHaveCount(1)
+          await product.keyboard.press('Escape')
+          await sample.scrollIntoViewIfNeeded()
+          await product.screenshot({ path: testInfo.outputPath('markdown-table-citations.png') })
+        }
+      }
+      if (definition.id === 'charts') await expect(sample.getByTestId('markdown-chart').locator('[role="img"],svg.recharts-surface').first()).toBeVisible()
+      if (definition.id === 'citations') await expect(sample.locator('button').first()).toBeVisible()
+      if (definition.id === 'citations' && scene.id === 'long') {
+        const geometry = await sample.getByTestId('markdown-citation').evaluate(element => ({
+          wrapper: element.getBoundingClientRect().width,
+          marker: element.querySelector('button').getBoundingClientRect().width,
+        }))
+        expect(Math.abs(geometry.wrapper - geometry.marker)).toBeLessThan(2)
+        await sample.scrollIntoViewIfNeeded()
+        await product.screenshot({ path: testInfo.outputPath('markdown-citations-long.png') })
+      }
+      if (definition.id === 'code') await expect(sample.locator('code').first()).toBeVisible()
+      if (definition.id === 'mermaid' && scene.id !== 'fallback') await expect(sample.locator('img').first()).toBeVisible()
+      if (definition.id === 'mermaid' && scene.id === 'fallback') await expect(sample.locator('pre:visible').first()).toBeVisible()
+      if (definition.id === 'divider') await expect(sample.locator('hr')).toHaveCount(1)
+      if (scene === definition.scenes[0] || scene.id === 'area') {
+        await sample.scrollIntoViewIfNeeded()
+        await product.screenshot({ path: testInfo.outputPath(`markdown-${definition.id}-${scene.id}.png`) })
+      }
+      await example.getByRole('tab', { name: '查看代码', exact: true }).click()
+      await expect(example.getByTestId('scene-code')).toContainText(`kind="${definition.id}" scene="${scene.id}"`)
+      await example.getByRole('tab', { name: '组件预览', exact: true }).focus()
+      await product.keyboard.press('Enter')
+    }
+  }
+  const divider = product.locator('#markdown-divider')
+  await divider.getByRole('tab', { name: '查看代码', exact: true }).click()
+  await divider.getByTestId('component-copy-code').focus()
+  await product.keyboard.press('Enter')
+  await expect(divider.getByTestId('component-copy-code')).toHaveAccessibleName('已复制')
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toContain('kind="divider" scene="default"')
+  await expect(product.getByRole('group', { name: '对话组件', exact: true }).getByRole('button', { name: '正文', exact: true })).toHaveCount(0)
+  await expect(product.getByRole('group', { name: '图表', exact: true })).toHaveCount(0)
+  await expect(product.getByTestId('component-open-conversation-body')).toHaveCount(0)
+  await expect(product.getByTestId('component-open-conversation-chart')).toHaveCount(0)
+  await product.screenshot({ path: testInfo.outputPath('markdown-directory-without-duplicates.png') })
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  for (const kind of ['text', 'tables', 'code']) {
+    await directory.getByRole('button', { name: examplesZh.markdownExamples.types[kind], exact: true }).click()
+    await product.locator(`#markdown-${kind}`).getByTestId('markdown-scene').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`markdown-${kind}-dark-minimum.png`) })
+  }
+})
+
+test('native processing group separates tools plans and classified exceptions', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(120_000)
+  await product.getByTestId('component-open-conversation-tools').click()
+  const processing = product.getByRole('group', { name: '处理过程', exact: true })
+  await expect(processing.getByRole('button')).toHaveText(['23工具执行', '24执行计划', '25异常与中断'])
+  await expect(product.getByRole('group', { name: '对话组件', exact: true }).getByRole('button', { name: '处理过程', exact: true })).toHaveCount(0)
+  const tools = product.locator('#conversation-tools')
+  await expect(tools.getByRole('tab')).toHaveCount(2)
+  await expect(tools.getByTestId('conversation-material')).toBeVisible()
+  await expect(tools.getByRole('group', { name: '处理过程场景', exact: true }).getByRole('button')).toHaveText(['进行中', '回答输出中', '已完成', '含失败', '已暂停', '网页检索'])
+  await tools.getByTestId('processing-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('processing-tools-light.png') })
+  for (const [label, state] of [['进行中', 'running'], ['回答输出中', 'streaming'], ['已完成', 'completed'], ['含失败', 'failed'], ['已暂停', 'paused'], ['网页检索', 'search']]) {
+    const button = tools.getByRole('group', { name: '处理过程场景', exact: true }).getByRole('button', { name: label, exact: true })
+    await button.click()
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    await expect(tools.getByTestId('conversation-preview')).toBeVisible()
+    if (state === 'streaming') await expect(tools.getByTestId('conversation-content')).toContainText('工具已完成，回答仍在输出')
+    if (state === 'search') {
+      await tools.getByTestId('turn-process-trigger').click()
+      await tools.getByTestId('turn-activity-trigger').last().click()
+      await expect(tools.getByTestId('web-search-step')).toBeVisible()
+    }
+    await tools.getByTestId('conversation-preview').screenshot({ path: testInfo.outputPath(`processing-tools-${state}.png`) })
+    await tools.getByRole('tab', { name: '查看代码', exact: true }).click()
+    await expect(tools.locator('pre')).toContainText(`initialState="${state}"`)
+    await tools.getByRole('tab', { name: '组件预览', exact: true }).focus()
+    await product.keyboard.press('Enter')
+  }
+  await processing.getByRole('button', { name: '执行计划', exact: true }).click()
+  const plan = product.locator('#conversation-plan')
+  await expect(plan.getByTestId('todo-panel')).toBeVisible()
+  await expect(plan.getByTestId('todo-toggle')).toHaveAttribute('aria-expanded', 'true')
+  await expect(plan.getByTestId('todo-step')).toHaveCount(3)
+  await plan.getByTestId('processing-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('processing-plan-light.png') })
+  await plan.getByRole('button', { name: '失败', exact: true }).click()
+  await expect(plan.getByTestId('todo-step').getByTestId('todo-mark-failed')).toHaveCount(1)
+  await processing.getByRole('button', { name: '异常与中断', exact: true }).click()
+  const exceptions = product.locator('#conversation-exceptions')
+  for (const [label, tone] of [['提示类', 'info'], ['警示类', 'warning'], ['错误类', 'error']]) {
+    await exceptions.getByRole('button', { name: label, exact: true }).click()
+    const alerts = exceptions.getByTestId('processing-scene').locator('.vds-alert')
+    await expect(alerts).toHaveCount(tone === 'warning' ? 2 : 1)
+    await expect(alerts.first()).toHaveClass(new RegExp(`vds-alert--${tone}`))
+    if (tone === 'warning') {
+      await expect(exceptions.getByTestId('conversation-alert-interrupted')).toBeVisible()
+      await expect(exceptions.getByTestId('conversation-alert-retry')).toBeVisible()
+    }
+    await exceptions.getByTestId('processing-scene').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`processing-alert-${tone}-light.png`) })
+  }
+  await exceptions.getByRole('button', { name: '重试', exact: true }).click()
+  await expect(exceptions.getByTestId('processing-alert').getByRole('button')).toBeDisabled()
+  await exceptions.getByRole('button', { name: '重置交互演示', exact: true }).focus()
+  await product.keyboard.press('Enter')
+  await expect(exceptions.getByRole('button', { name: '重试', exact: true })).toBeEnabled()
+  await exceptions.getByRole('tab', { name: '查看代码', exact: true }).click()
+  await expect(exceptions.locator('pre')).toContainText('kind="exceptions" scene="error"')
+  await exceptions.getByTestId('component-copy-code').focus()
+  await product.keyboard.press('Enter')
+  await expect(exceptions.getByTestId('component-copy-code')).toHaveAttribute('data-copy-status', 'success')
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toContain('scene="error"')
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  for (const [label, id] of [['工具执行', 'tools'], ['执行计划', 'plan'], ['异常与中断', 'exceptions']]) {
+    await processing.getByRole('button', { name: label, exact: true }).click()
+    await product.locator(`#conversation-${id}`).getByTestId('processing-scene').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`processing-${id}-dark-minimum.png`) })
+  }
+})
+
+test('native scene controls show selected instance code and bottom reset tooltips', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(120_000)
+  await product.getByTestId('component-open-conversation-images').click()
+  const entries = [
+    ['conversation-images', '图片', '发送后', 'scene="after"'],
+    ['conversation-files', '文件', '发送后', 'scene="after"'],
+    ['conversation-context', '引用与上下文', '发送后', 'scene="after"'],
+    ['conversation-artifact-files', '文件产物', '文件分组', 'scene="group"'],
+    ['conversation-artifact-images', '图片产物', '横向滚动', 'scene="scroll"'],
+    ['conversation-citation-sources', '引用来源', '同源多处引用', 'sourceScene="repeated"'],
+    ['conversation-citation-markers', '引用标记', '长文件名', 'scene="long"'],
+  ]
+  for (const [id, label, scenario, code] of entries) {
+    await product.getByRole('group', { name: /用户输入|对话组件/ }).getByRole('button', { name: label, exact: true }).click()
+    const detail = product.getByTestId('component-detail')
+    await expect(detail.locator(':scope > .vds-card').first().getByRole('tab')).toHaveCount(0)
+    const example = product.locator(`#${id}`)
+    await example.getByRole('button', { name: scenario, exact: true }).click()
+    await example.getByRole('tab', { name: '查看代码', exact: true }).click()
+    await expect(example.locator('pre')).toContainText(code)
+    await expect(example.locator('pre')).not.toContainText('?raw')
+    await expect(example.getByTestId('component-copy-code').locator('..')).toHaveCSS('position', 'absolute')
+    await expect(example.getByTestId('component-copy-code').locator('..')).toHaveCSS('top', '16px')
+    await example.getByRole('tablist').hover()
+    await expect(example.getByTestId('component-copy-code').locator('..')).toHaveCSS('opacity', '0')
+    await example.getByTestId('scene-code').hover()
+    await expect(example.getByTestId('component-copy-code').locator('..')).toHaveCSS('opacity', '1')
+    await expect(example.getByTestId('component-copy-code')).toHaveAccessibleName('复制代码')
+    const copyTop = await example.getByTestId('component-copy-code').evaluate(element => element.getBoundingClientRect().top - element.closest('[data-testid="example-stage"]').getBoundingClientRect().top)
+    expect(copyTop).toBe(17)
+    await example.getByTestId('component-copy-code').click()
+    await expect(example.getByTestId('component-copy-code')).toHaveAttribute('data-copy-status', 'success')
+    await expect(example.getByTestId('component-copy-code')).toHaveAccessibleName('已复制')
+    await expect(example.getByTestId('component-copy-code').locator('.lucide-check')).toBeVisible()
+    await expect(example.getByTestId('component-copy-code').locator('.lucide-copy')).toHaveCount(0)
+    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(await example.locator('pre').innerText())
+    await example.getByRole('group').getByRole('button').first().click()
+    await expect(example.locator('pre')).not.toContainText(code)
+    await example.getByRole('button', { name: scenario, exact: true }).click()
+    await expect(example.locator('pre')).toContainText(code)
+    await example.getByTestId('scene-code').hover()
+    await example.getByTestId('component-copy-code').click()
+    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(await example.locator('pre').innerText())
+    if (id === 'conversation-citation-markers') await product.screenshot({ path: testInfo.outputPath('scene-code-light.png') })
+    await example.getByRole('tab', { name: '组件预览', exact: true }).focus()
+    await product.keyboard.press('Enter')
+    await expect(example.getByRole('tab', { name: '组件预览', exact: true })).toHaveAttribute('aria-selected', 'true')
+    const reset = example.getByRole('button', { name: '重置交互演示', exact: true })
+    await reset.scrollIntoViewIfNeeded()
+    if (id === 'conversation-citation-markers') {
+      await example.getByTestId('example-stage').hover({ position: { x: 8, y: 8 } })
+      await reset.hover()
+      await expect(product.getByRole('tooltip')).toHaveText('重置交互演示')
+    }
+    const resetBox = await reset.boundingBox()
+    const controlsBox = await example.getByRole('tablist').boundingBox()
+    expect(resetBox.y).toBeGreaterThan(controlsBox.y + controlsBox.height)
+    await reset.focus()
+    await product.keyboard.press('Enter')
+    await expect(example.getByRole('button', { name: scenario, exact: true })).toHaveAttribute('aria-pressed', 'true')
+    if (id === 'conversation-citation-markers') await product.screenshot({ path: testInfo.outputPath('scene-controls-light.png') })
+  }
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  const markers = product.locator('#conversation-citation-markers')
+  await markers.getByRole('tab', { name: '查看代码', exact: true }).click()
+  await markers.getByTestId('example-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('scene-code-dark-minimum.png') })
+  await markers.getByRole('tab', { name: '组件预览', exact: true }).click()
+  await markers.getByRole('button', { name: '重置交互演示', exact: true }).focus()
+  await expect(product.getByRole('tooltip')).toHaveText('重置交互演示')
+  await product.screenshot({ path: testInfo.outputPath('scene-controls-dark-minimum.png') })
+  await product.getByRole('group', { name: '对话组件', exact: true }).getByRole('button', { name: '确认卡片', exact: true }).click()
+  await product.getByRole('button', { name: '高风险权限', exact: true }).click()
+  await product.getByRole('tab', { name: '查看代码', exact: true }).click()
+  await product.getByTestId('scene-code').hover()
+  await product.getByTestId('component-copy-code').click()
+  await expect(product.getByTestId('component-copy-code')).toHaveAttribute('data-copy-status', 'success')
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toContain('ConfirmationCard')
+  await product.getByRole('tab', { name: '组件预览', exact: true }).click()
+  const confirmationReset = product.getByRole('button', { name: '重置交互演示', exact: true })
+  await confirmationReset.scrollIntoViewIfNeeded()
+  await confirmationReset.focus()
+  await expect(product.getByRole('tooltip')).toHaveText('重置交互演示')
+  await product.screenshot({ path: testInfo.outputPath('confirmation-tooltip-dark-minimum.png') })
+})
+
+test('native citation examples separate source summaries and marker scenes', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(120_000)
+  await product.getByTestId('component-open-conversation-citation-sources').click()
+  const dialogue = product.getByRole('group', { name: '对话组件', exact: true })
+  await expect(dialogue.getByRole('button', { name: '引用', exact: true })).toHaveCount(0)
+  const sources = product.locator('#conversation-citation-sources')
+  await expect(sources.getByRole('tab')).toHaveCount(2)
+  await expect(sources.getByRole('group', { name: '引用场景', exact: true }).getByRole('button')).toHaveText(['多类型来源', '同源多处引用'])
+  await sources.getByTestId('citation-scene').scrollIntoViewIfNeeded()
+  await sources.getByRole('button', { name: '3 个来源', exact: true }).click()
+  const panel = product.locator('[data-citation-source-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('[data-citation-source-entry]')).toHaveCount(3)
+  await expect(panel).toContainText('研究笔记.md')
+  await product.screenshot({ path: testInfo.outputPath('citation-sources-light.png') })
+  await product.keyboard.press('Escape')
+  await sources.getByRole('button', { name: '同源多处引用', exact: true }).click()
+  await sources.getByRole('button', { name: '1 个来源', exact: true }).click()
+  await expect(panel.locator('[data-citation-source-entry]')).toHaveCount(1)
+  await expect(panel.locator('[data-citation-excerpt]')).toHaveCount(2)
+  await product.screenshot({ path: testInfo.outputPath('citation-source-excerpts-light.png') })
+  await product.keyboard.press('Escape')
+  await dialogue.getByRole('button', { name: '引用标记', exact: true }).click()
+  const markers = product.locator('#conversation-citation-markers')
+  const scenes = markers.getByRole('group', { name: '引用场景', exact: true })
+  await expect(scenes.getByRole('button')).toHaveText(['网页标记', '文献标记', '文件标记', '分组标记', '长文件名'])
+  const bottomGap = await product.getByTestId('component-detail').locator(':scope > .vds-card').first().evaluate(card => {
+    const description = card.querySelector('.vds-card__description').parentElement
+    return {
+      gap: card.getBoundingClientRect().bottom - description.getBoundingClientRect().bottom,
+      padding: getComputedStyle(card).paddingBottom,
+      display: getComputedStyle(card.firstElementChild).display,
+      tabsGap: getComputedStyle(card.firstElementChild).gap,
+    }
+  })
+  expect(bottomGap, 'Description should end at the preview card border').toMatchObject({ gap: 1 })
+  const stage = markers.getByTestId('citation-scene')
+  const expectIntrinsicWidth = async (marker) => {
+    const sizes = await marker.evaluate(element => {
+      const style = getComputedStyle(element)
+      return {
+        width: element.getBoundingClientRect().width,
+        content: element.querySelector('[data-citation-label]').getBoundingClientRect().width +
+          parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) +
+          parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth),
+      }
+    })
+    expect(Math.abs(sizes.width - sizes.content)).toBeLessThanOrEqual(1)
+  }
+  await expect(stage).toContainText('example')
+  await expectIntrinsicWidth(stage.getByRole('button'))
+  await expectIntrinsicWidth(product.getByTestId('component-core').getByRole('button'))
+  await scenes.getByRole('button', { name: '文献标记', exact: true }).click()
+  await expect(stage).toContainText('2026')
+  await expectIntrinsicWidth(stage.getByRole('button'))
+  await scenes.getByRole('button', { name: '文件标记', exact: true }).click()
+  await expect(stage).toContainText('研究笔记.md')
+  await expectIntrinsicWidth(stage.getByRole('button'))
+  await expect(markers).toContainText('资料库、会话附件、选区及受管全文复用此样式')
+  await stage.scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('citation-marker-light.png') })
+  await scenes.getByRole('button', { name: '分组标记', exact: true }).focus()
+  await product.keyboard.press('Enter')
+  await expect(stage).toContainText('+1')
+  await expectIntrinsicWidth(stage.getByRole('button'))
+  await stage.getByRole('button', { name: /研究笔记/ }).hover()
+  const preview = product.getByLabel('引用预览', { exact: true })
+  await expect(preview).toBeVisible()
+  await preview.getByRole('button', { name: '下一个来源', exact: true }).click()
+  await expect(preview).toContainText('实验记录.md')
+  await preview.hover()
+  await expect(preview).toHaveCSS('opacity', '1')
+  await product.screenshot({ path: testInfo.outputPath('citation-group-preview.png') })
+  await product.keyboard.press('Escape')
+  await scenes.getByRole('button', { name: '长文件名', exact: true }).click()
+  const longMarker = stage.getByRole('button', { name: /长文件名/ })
+  await expectIntrinsicWidth(longMarker)
+  await expect.poll(() => longMarker.locator('.truncate').evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true)
+  await expect(longMarker.getByText('.md', { exact: true })).toBeVisible()
+  await longMarker.hover()
+  await expect(preview).toContainText('用于验证长文件名截断与扩展名保留的研究阅读笔记及实验对比汇总.md')
+  await expect(preview).toHaveCSS('opacity', '1')
+  await product.screenshot({ path: testInfo.outputPath('citation-long-name-light.png') })
+  await product.keyboard.press('Escape')
+  await expect(markers.getByText('编辑 JSON', { exact: true })).toHaveCount(0)
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  await markers.getByRole('button', { name: '文件标记', exact: true }).click()
+  await markers.getByTestId('citation-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('citation-marker-dark-minimum.png') })
+  await dialogue.getByRole('button', { name: '引用来源', exact: true }).click()
+  await sources.getByTestId('citation-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('citation-sources-dark-minimum.png') })
+})
+
+test('native artifact examples separate file and image scenes without preview editors', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(120_000)
+  await product.getByTestId('component-open-conversation-artifact-files').click()
+  const dialogue = product.getByRole('group', { name: '对话组件', exact: true })
+  await expect(dialogue.getByRole('button', { name: '文件产物', exact: true })).toBeVisible()
+  await expect(dialogue.getByRole('button', { name: '图片产物', exact: true })).toBeVisible()
+  await expect(dialogue.getByRole('button', { name: '产物', exact: true })).toHaveCount(0)
+  const files = product.locator('#conversation-artifact-files')
+  await expect(files.locator('[data-artifact-card]')).toHaveCount(1)
+  await expect(files.getByRole('tab')).toHaveCount(2)
+  await files.getByRole('button', { name: '文件分组', exact: true }).click()
+  await expect(files.locator('[data-artifact-card]')).toHaveCount(3)
+  await expect(files.locator('[data-artifact-kind=directory]')).toHaveCount(1)
+  await files.getByTestId('artifact-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('artifact-files-light.png') })
+  await dialogue.getByRole('button', { name: '图片产物', exact: true }).click()
+  const images = product.locator('#conversation-artifact-images')
+  const group = images.getByTestId('artifact-image-group')
+  await expect(group.locator('img')).toHaveCount(1)
+  await expect(group.locator('img')).toHaveAttribute('src', /banner2/)
+  await group.getByRole('button', { name: '图片产物 1', exact: true }).click()
+  await expect(product.getByRole('dialog', { name: '图片产物 1', exact: true })).toBeVisible()
+  await product.keyboard.press('Escape')
+  await images.getByRole('button', { name: '多张图片', exact: true }).click()
+  await expect(group.locator('img')).toHaveCount(3)
+  await images.getByTestId('artifact-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('artifact-images-light.png') })
+  await images.getByRole('button', { name: '横向滚动', exact: true }).focus()
+  await product.keyboard.press('Enter')
+  await expect(group.locator('img')).toHaveCount(10)
+  await expect.poll(() => group.locator('[data-slot=conversation-images-viewport]').evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true)
+  await expect(images.getByRole('button', { name: '组合示例', exact: true })).toHaveCount(0)
+  await expect(images.getByText('编辑 JSON', { exact: true })).toHaveCount(0)
+  await expect(images.getByTestId('artifact-scene').getByRole('heading')).toHaveCount(0)
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  await images.getByTestId('artifact-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('artifact-images-dark-minimum.png') })
+  await dialogue.getByRole('button', { name: '文件产物', exact: true }).click()
+  await files.getByRole('button', { name: '文件分组', exact: true }).click()
+  await files.getByTestId('artifact-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('artifact-files-dark-minimum.png') })
+})
+
+test('native attachment categories expose independent before and after scenes', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(120_000)
+  const errors = []
+  product.on('pageerror', error => errors.push(error.message))
+  await product.getByTestId('component-open-conversation-images').click()
+  const input = product.getByRole('group', { name: '用户输入', exact: true })
+  await expect(input.getByRole('button')).toHaveText(['01文字消息', '02图片', '03文件', '04引用与上下文'])
+  for (const [label, id] of [['图片', 'images'], ['文件', 'files'], ['引用与上下文', 'context']]) {
+    await input.getByRole('button', { name: label, exact: true }).click()
+    const example = product.locator(`#conversation-${id}`)
+    const scenes = example.getByRole('group', { name: '使用场景', exact: true })
+    await expect(example.getByRole('tab')).toHaveCount(2)
+    await expect(example.locator('[data-attachment-scene] h3')).toHaveCount(0)
+    await expect(example.locator('[data-attachment-scene]')).not.toContainText('模拟打开')
+    await expect(example.locator('[data-attachment-scene]')).not.toContainText('重置')
+    await expect(scenes.getByRole('button', { name: '发送前', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(example.locator('[data-attachment-scene=before]')).toBeVisible()
+    await expect(example.getByRole('heading', { name: '发送后', exact: true })).toHaveCount(0)
+    await product.screenshot({ path: testInfo.outputPath(`${id}-before-light.png`) })
+    await scenes.getByRole('button', { name: '发送后', exact: true }).click()
+    await expect(scenes.getByRole('button', { name: '发送后', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(example.getByRole('heading', { name: '发送前', exact: true })).toHaveCount(0)
+    await expect(example.locator('[data-attachment-scene=after]')).toBeVisible()
+    await expect(example).toContainText('发送后')
+    await product.screenshot({ path: testInfo.outputPath(`${id}-after-light.png`) })
+    await scenes.getByRole('button', { name: '发送前', exact: true }).focus()
+    await product.keyboard.press('Enter')
+    await expect(scenes.getByRole('button', { name: '发送前', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    if (id === 'context') {
+      const selection = example.getByTestId('reference-attachment-example-selection')
+      await selection.getByRole('button', { name: /移除/ }).focus()
+      await product.keyboard.press('Enter')
+      await expect(selection).toHaveCount(0)
+      await example.getByTestId('example-scene').hover()
+      await example.getByRole('button', { name: '重置交互演示', exact: true }).click()
+      await expect(selection).toBeVisible()
+    }
+  }
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  await expect(product.locator('html')).toHaveAttribute('data-theme', 'dark')
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  for (const [label, id] of [['图片', 'images'], ['文件', 'files'], ['引用与上下文', 'context']]) {
+    await input.getByRole('button', { name: label, exact: true }).click()
+    const example = product.locator(`#conversation-${id}`)
+    await expect(example.getByRole('group', { name: '使用场景', exact: true })).toBeVisible()
+    await example.locator('[data-attachment-scene]').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`${id}-dark-minimum.png`) })
+  }
   expect(errors).toEqual([])
 })
 
@@ -9229,6 +9807,41 @@ test('native context materials show only before and after references', async ({}
   expect(await sample.locator('[data-testid^="sent-reference-attachment-example-"]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-testid')))).toEqual(['annotation', 'selection', 'skill', 'session'].map(kind => 'sent-reference-attachment-example-' + kind))
   await sample.scrollIntoViewIfNeeded()
   await product.screenshot({ path: testInfo.outputPath('context-reference-only.png') })
+})
+
+test('native confirmation uses compact stable stages and overlay scrollbars', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
+  await product.getByRole('button', { name: '确认卡片', exact: true }).click()
+  const types = product.getByRole('group', { name: '确认卡片类型', exact: true })
+  const sample = types.locator('..')
+  const stage = sample.locator(':scope > div').last()
+  const viewport = sample.getByTestId('confirmation-example-scroll')
+  const before = await stage.boundingBox()
+  expect(before.height).toBe(384)
+  const description = await sample.locator(':scope > p').boundingBox()
+  expect(before.y - description.y - description.height).toBe(16)
+  await types.getByRole('button', { name: '带勾选功能', exact: true }).click()
+  await sample.getByTestId('hil-question-toggle').click()
+  await expect(sample.getByRole('checkbox').first()).toBeVisible()
+  await sample.getByRole('button', { name: '重置交互演示', exact: true }).focus()
+  await stage.scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('confirmation-compact-preview.png'), animations: 'disabled' })
+  await sample.getByRole('tab', { name: '查看代码', exact: true }).click()
+  const after = await stage.boundingBox()
+  expect(after.width).toBe(before.width)
+  expect(after.height).toBe(before.height)
+  const viewportBounds = await viewport.boundingBox()
+  expect(viewportBounds.y).toBeGreaterThanOrEqual(after.y)
+  expect(viewportBounds.y + viewportBounds.height).toBeLessThanOrEqual(after.y + after.height)
+  expect(await stage.evaluate(element => getComputedStyle(element).overflow)).toBe('hidden')
+  expect(await viewport.evaluate(element => ({ gutter: element.offsetWidth - element.clientWidth, canScroll: element.scrollHeight > element.clientHeight }))).toEqual({ gutter: 0, canScroll: true })
+  const outer = product.locator('[data-orientation="vertical"][aria-label="组件预览"]').first()
+  expect(await outer.locator(':scope > div[tabindex]').first().evaluate(element => element.offsetWidth - element.clientWidth)).toBe(0)
+  await stage.scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('confirmation-overlay-code.png'), animations: 'disabled' })
+  await viewport.focus()
+  await product.keyboard.press('End')
+  await expect.poll(() => viewport.evaluate(element => element.scrollTop)).toBeGreaterThan(0)
 })
 
 test('native confirmation materials show four shared variants with collapsed selection', async ({}, testInfo) => {

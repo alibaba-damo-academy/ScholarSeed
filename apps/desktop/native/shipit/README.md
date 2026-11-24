@@ -428,6 +428,15 @@ captures remain bound; extant identities must match and known collection must be
 proved through the owning no-follow namespace checks, not inferred from a failed
 read. Permission failures or changed namespaces remain Unknown.
 
+The installed Desktop uses the read-only `retry` qualification when replacing a
+failed handoff. It holds the existing Cleanup and Preparation locks during the
+handoff write. If the cache acknowledgement is absent, this observer can use a
+committed terminal publication together with freshly revalidated native state
+and the restored target. A present invalid acknowledgement still refuses.
+Standalone terminal inspection requires the acknowledgement. The restored
+Desktop may be running, while the observer still checks for ShipIt in the
+installed, original source and privately prepared application trees.
+
 While the failed record remains current, its same-source request cannot resume an
 old installation. An independently authorized new source may advance preparation;
 this is not a permanent replay ledger across all subsequent journal replacements.
@@ -440,6 +449,15 @@ recovery; neither clearing an arbitrary journal nor rebuilding an acknowledgemen
 is permitted. Signed-source update acceptance remains independent of native contracts.
 
 ## Automatic legacy orphan supersession
+
+The independently confirmed repair flow also handles a published historical
+failure followed by a different unauthorized request for the same installed
+application. It validates the historical publication and ownership state, checks
+the old and new application trees for activity, and verifies the selected
+installed app and pending source. It archives the exact journal and request
+bytes and records both source retirements before removing the pending request.
+The existing Desktop intent resumes with the same archives and retirement
+entries. The automatic legacy supersession path still uses its legacy predicate.
 
 **current (source)**: before installation authorization, ShipIt may supersede an
 exactly qualified legacy failed preparation while handling a fresh request. This
@@ -507,23 +525,41 @@ ready request, not a new preparation or replayed grant. Signature, binding and
 transaction failures do not enter transport retry. HTTP/network/read contention
 retries are bounded to three attempts; cancellation interrupts backoff.
 
-The repair action uses the native App picker to select an independent official
-signed App. Its sealed product policy must advertise `update_repair_protocol: 1`,
-the expected Team/bundle and distribution lane. Before interrupting the running
-client it checks signature/capability and an `orphan-plan` observation under the
-existing native locks. This plan permits a live source family, has a different
-proof kind, exposes no mutation method, and is never execution authority. The
-independent worker reacquires full unexempted qualification after normal shutdown.
+The ordinary update path can continue after a bound preparation failure. For a
+preparation failure other than ordinary cancellation, as for a terminal installation
+failure, the native terminal observer qualifies the previous request before Desktop
+replaces its handoff. The observer checks terminal publication, the restored target,
+and helper absence. The new handoff retains the previous native request until the
+new request is published.
 
-An independently opened newer App cannot acknowledge an unbound transaction or
-one belonging to another installation. Before storage admission the refusal surface
-offers the native repair wizard; `--repair-update` explicitly selects the same
-wizard. It requires the installed target and all three original existing roots,
-then calls the same interrupted-transaction recovery core. No renderer, default
-profile or backend is opened by this route. Busy qualification permits at most
-three explicit checks; partial mutation, uncertain release, signature and binding
-failures stop. Success means update capability was recovered, not that an update
-was installed; the original App is reopened to use its normal update path.
+Desktop's `installing` record precedes the native grant. After interruption the
+native request may still be unauthorized. Retry accepts either consistent native
+grant state only after the same terminal proof. If a successor was published
+before Desktop recorded its receipt, retry observes the successor before using
+the previous-failure binding as a fallback.
+
+Startup and a fresh preparation can also abandon a matching old prepared
+request whose publisher has exited without granting installation. Desktop
+rechecks the handoff under its record lock. The native owner verifies the
+unauthorized request, the signed applications, absence of rollback state, and
+the ready preparation journal before stopping the job. A running helper must
+also have published bound readiness.
+It stops only the matching user launchd job, if present, before acquiring the
+Cleanup and Preparation locks. It then rechecks process absence, signed scope
+and the same preparation journal, and records a terminal cancellation through
+the normal journal protocol. The next request retains the cancelled binding
+until its own native request is published, so interruption can resume normally.
+An existing native grant, system job, missing prepared evidence
+or another live publisher does not qualify for this path.
+
+After a pre-grant timeout or error, ordinary update checks and preparation
+retries may observe terminal state again in the current Desktop process. Once
+the native observer confirms the exact failed request under the existing
+locks, Desktop detaches its failed updater and can prepare a fresh request. The
+durable record remains in place until normal guarded replacement.
+
+The signed maintenance entry is invoked with an explicit target. An unresolved
+startup admission records diagnostics and exits before opening product storage.
 
 The source UI reports non-modal preparation, saving/exit and handoff, never a
 premature restart. Cancellation disappears once handoff begins. A context-bound
