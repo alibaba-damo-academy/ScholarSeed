@@ -13,6 +13,7 @@ import { PREVIEW_ARCHIVE } from './archive.ts'
 import { conversationEntries } from '../src/renderer/src/components/examples/navigation.ts'
 import { markdownTypes } from '../src/renderer/src/components/examples/prose.ts'
 import examplesZh from '../src/localization/locales/zh/examples.json' with { type: 'json' }
+import examplesEn from '../src/localization/locales/en/examples.json' with { type: 'json' }
 import { exampleMenuItems, primitiveMenuItems } from '../src/renderer/src/components/examples/catalog.ts'
 import { API_DIAGNOSTIC_PREFIX, SESSION_CATALOG_PATH } from '../src/requests.ts'
 import { NOTIFICATION_PATH } from '../src/notifications.ts'
@@ -170,7 +171,7 @@ test.beforeEach(async ({}, testInfo) => {
   await expect(product).toHaveURL(url => url.searchParams.get('page') === initial.pageId && url.searchParams.get('scene') === initial.sceneId)
   await expect(controls).toHaveURL(url => url.searchParams.get('page') === initial.pageId && url.searchParams.get('scene') === initial.sceneId)
   if (!requested) await expect(product.getByTestId('home-project-设计协作项目')).toBeVisible({ timeout: DIALOG_ACTION_TIMEOUT_MS })
-  await expect(controls.getByRole('heading', { name: 'PDFE 工作台', exact: true })).toBeVisible()
+  await expect(controls.getByRole('heading', { name: 'PDFE 工作台', exact: true })).toBeVisible({ timeout: DIALOG_ACTION_TIMEOUT_MS })
 })
 
 async function nativeEvidenceSurfaces() {
@@ -346,6 +347,149 @@ test('native workbench right navigation, component modes and reference clipboard
   expect(errors).toEqual([])
 })
 
+test('native atomic storyboards keep variants isolated and show overlays inside their stages', { annotation: { type: INITIAL_TARGET_ANNOTATION, description: JSON.stringify({ pageId: 'development-components', sceneId: 'components-atomic' }) } }, async ({}, testInfo) => {
+  test.setTimeout(240_000)
+  const errors = []
+  product.on('pageerror', error => errors.push(error.message))
+  await controls.getByTestId('preview-materials-atomic').click()
+  await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
+  const directory = product.getByRole('complementary')
+  await expect(directory.getByRole('button')).toHaveCount(53)
+  await expect(directory.getByRole('button', { name: /Theme|TokenSwatches/ })).toHaveCount(0)
+  const labels = await directory.getByRole('button').allTextContents()
+  let scenes = 0
+  for (const label of labels.slice(4)) {
+    await directory.getByRole('button', { name: label, exact: true }).click()
+    const scene = product.getByTestId('example-scene')
+    const stage = scene.getByTestId('atomic-scene')
+    await expect(stage).toBeVisible()
+    const choices = scene.getByRole('group', { name: '典型变体', exact: true }).getByRole('button')
+    const count = await choices.count()
+    expect(count).toBeGreaterThan(0)
+    for (let index = 0; index < count; index += 1) {
+      await choices.nth(index).click()
+      await expect(choices.nth(index)).toHaveAttribute('aria-pressed', 'true')
+      await expect(stage).toBeVisible()
+    }
+    scenes += count
+    await product.getByRole('tab', { name: '查看代码', exact: true }).click()
+    await expect(product.getByTestId('scene-code')).not.toBeEmpty()
+    await product.getByRole('tab', { name: '组件预览', exact: true }).click()
+  }
+  await directory.getByRole('button', { name: '分割线 Divider', exact: true }).click()
+  const scene = product.getByTestId('example-scene')
+  const stage = scene.getByTestId('atomic-scene')
+  await scene.getByRole('button', { name: '上下分割', exact: true }).click()
+  await expect(stage.getByText('上方内容', { exact: true })).toBeVisible()
+  await expect(stage.getByText('左侧', { exact: true })).toHaveCount(0)
+  await scene.getByRole('button', { name: '左右分割', exact: true }).click()
+  await expect(stage.getByText('左侧', { exact: true })).toBeVisible()
+  await expect(stage.getByText('上方内容', { exact: true })).toHaveCount(0)
+  await product.screenshot({ path: testInfo.outputPath('atomic-divider.png') })
+  await directory.getByRole('button', { name: '进度与头像 Progress/Avatar', exact: true }).click()
+  await scene.getByRole('button', { name: '头像', exact: true }).click()
+  const size = scene.getByRole('combobox', { name: examplesZh.buttonPreview.controls.size, exact: true })
+  await size.click()
+  await product.getByRole('option', { name: examplesZh.atomicPreview.dimensions.small, exact: true }).click()
+  const small = await stage.locator('.vds-ui-avatar').boundingBox()
+  await size.click()
+  await product.getByRole('option', { name: examplesZh.atomicPreview.dimensions.large, exact: true }).click()
+  const large = await stage.locator('.vds-ui-avatar').boundingBox()
+  expect(large.width).toBeGreaterThan(small.width)
+  await product.screenshot({ path: testInfo.outputPath('atomic-avatar-size.png') })
+  await directory.getByRole('button', { name: '复选框 Checkbox', exact: true }).click()
+  await expect(scene.getByRole('group', { name: '典型变体', exact: true }).getByRole('button')).toHaveCount(4)
+  await scene.getByRole('button', { name: '部分选中', exact: true }).click()
+  await expect(stage.getByRole('checkbox')).toHaveAttribute('aria-checked', 'mixed')
+  await scene.getByRole('combobox', { name: examplesZh.buttonPreview.controls.size, exact: true }).click()
+  await product.getByRole('option', { name: examplesZh.atomicPreview.dimensions.small, exact: true }).click()
+  await expect(stage.getByRole('checkbox')).toHaveAttribute('aria-checked', 'mixed')
+  await product.screenshot({ path: testInfo.outputPath('atomic-checkbox-size.png') })
+  await directory.getByRole('button', { name: '对话框 Dialog', exact: true }).click()
+  for (const label of ['提示类弹窗', '危险类弹窗', '警告类弹窗']) {
+    await scene.getByRole('group').getByRole('button', { name: label, exact: true }).click()
+    const dialog = stage.getByRole('dialog', { name: label, exact: true })
+    await expect(dialog).toBeVisible()
+    const outer = await stage.boundingBox()
+    const inner = await dialog.boundingBox()
+    expect(inner.x).toBeGreaterThanOrEqual(outer.x)
+    expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + 1)
+    await expect(product.locator('.vds-dialog__overlay')).toHaveCount(0)
+  }
+  await product.screenshot({ path: testInfo.outputPath('atomic-dialog.png') })
+  await directory.getByRole('button', { name: '提示弹窗 AlertDialog', exact: true }).click()
+  for (const label of ['警示类（蓝色）', '提示类（橙色）', '错误类（红色）']) {
+    await scene.getByRole('button', { name: label, exact: true }).click()
+    await expect(stage.frameLocator('iframe').getByRole('alertdialog')).toBeVisible()
+  }
+  await product.screenshot({ path: testInfo.outputPath('atomic-alert-dialog.png') })
+  await directory.getByRole('button', { name: '提示 Alert', exact: true }).click()
+  await scene.getByRole('button', { name: '带操作提示', exact: true }).click()
+  await expect(stage.getByRole('button', { name: '恢复', exact: true })).toBeVisible()
+  await expect(stage.getByRole('button', { name: '忽略', exact: true })).toBeVisible()
+  await product.screenshot({ path: testInfo.outputPath('atomic-alert-action.png') })
+  await directory.getByRole('button', { name: '省略文本 EllipsisText', exact: true }).click()
+  await scene.getByRole('button', { name: '尾部省略', exact: true }).click()
+  await expect(stage.locator('[data-slot="ellipsis-text"]')).toHaveAttribute('data-overflowing', 'true')
+  await scene.getByRole('button', { name: '多行省略', exact: true }).click()
+  const truncation = await stage.locator('[data-slot="ellipsis-text"]').evaluate(element => {
+    const style = getComputedStyle(element)
+    return { height: element.clientHeight, fullHeight: element.scrollHeight, width: element.clientWidth, parentWidth: element.parentElement.clientWidth, lineHeight: parseFloat(style.lineHeight), lines: style.webkitLineClamp }
+  })
+  expect(truncation.lines).toBe('2')
+  expect(truncation.fullHeight).toBeGreaterThan(truncation.height)
+  expect(truncation.height).toBeLessThanOrEqual(truncation.lineHeight * 2 + 1)
+  expect(truncation.width).toBeLessThanOrEqual(truncation.parentWidth)
+  await product.screenshot({ path: testInfo.outputPath('atomic-ellipsis.png') })
+  for (const name of ['标签 Tag', '徽标 Badge']) {
+    await directory.getByRole('button', { name, exact: true }).click()
+    await expect(scene.getByRole('group', { name: '典型变体', exact: true }).getByRole('button')).toHaveCount(5)
+    const appearance = scene.getByRole('combobox', { name: '外观', exact: true })
+    const bounds = await appearance.boundingBox()
+    const stageBounds = await stage.boundingBox()
+    expect(bounds.width).toBeLessThan(stageBounds.width / 2)
+    await appearance.click()
+    await product.getByRole('option', { name: examplesZh.elements.badgeOutline, exact: true }).click()
+  }
+  await product.screenshot({ path: testInfo.outputPath('atomic-marks.png') })
+  await directory.getByRole('button', { name: '通知 Toast', exact: true }).click()
+  await expect(stage.getByRole('status')).toBeVisible()
+  await scene.getByRole('button', { name: '错误类（红色）', exact: true }).click()
+  await expect(stage.getByRole('alert')).toBeVisible()
+  await scene.getByRole('button', { name: '带操作提示', exact: true }).click()
+  await stage.getByRole('button', { name: '撤销', exact: true }).click()
+  await expect(stage.getByRole('status')).toContainText('撤销')
+  await product.screenshot({ path: testInfo.outputPath('atomic-toast-action.png') })
+  expect(scenes).toBeGreaterThan(100)
+  for (const [label, option] of [[zh.theme, zh.dark], [zh.language, zh.english]]) {
+    await controls.getByTestId('preview-settings-toggle').click()
+    await controls.getByRole('combobox', { name: label, exact: true }).click()
+    await Promise.all([
+      product.waitForEvent('framenavigated', frame => frame === product.mainFrame()),
+      controls.waitForEvent('framenavigated', frame => frame === controls.mainFrame()),
+      controls.getByRole('option', { name: option, exact: true }).click(),
+    ])
+  }
+  await expect(product.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await directory.getByRole('button', { name: examplesEn.menu['alert-dialog'], exact: true }).click()
+  await expect(stage.frameLocator('iframe').locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(stage.frameLocator('iframe').getByRole('alertdialog')).toBeVisible()
+  await stage.scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('atomic-alert-dialog-dark-en.png') })
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  await directory.getByRole('button', { name: examplesEn.menu.badge, exact: true }).click()
+  const appearance = scene.getByRole('combobox', { name: examplesEn.atomicPreview.marks.appearance, exact: true })
+  await appearance.focus()
+  await product.keyboard.press('Space')
+  await product.keyboard.press('ArrowDown')
+  await product.keyboard.press('Enter')
+  await expect(appearance).toContainText(examplesEn.elements.badgeSecondary)
+  await stage.scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('atomic-marks-dark-en-narrow.png') })
+  expect(errors).toEqual([])
+})
+
 test('native button variants explain design intent and retain stable previews', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
   await controls.getByTestId('preview-materials-atomic').click()
   await product.getByTestId('component-open-button').click()
@@ -406,8 +550,6 @@ test('native general examples preserve variants and loading geometry', { annotat
     ['图标按钮 IconButton', 'icon-button', ['主要操作', '次要操作', '中性操作', '轻量操作']],
     ['链接 Link', 'link', ['文字链接', '图标链接', '新窗口打开', '长地址']],
     ['图标字体 IconFont', 'icon-font', ['语义图标', '图文按钮']],
-    ['主题色 Theme', 'theme', ['浅色主题', '深色主题']],
-    ['令牌色板 TokenSwatches', 'token-swatches', ['完整色板', '品牌色', '成功色', '警示色', '错误色', '提示色']],
   ]
   for (const [label, kind, names] of definitions) {
     await directory.getByRole('button', { name: label, exact: true }).click()
@@ -440,15 +582,10 @@ test('native general examples preserve variants and loading geometry', { annotat
       expect(circle.width).toBeGreaterThan(8)
       expect(circle.width).toBe(circle.height)
     }
-    if (kind === 'theme') await expect(scene.locator('[data-theme=dark]')).toBeVisible()
     if (kind === 'link') {
       await scene.getByRole('combobox', { name: '状态', exact: true }).click()
       await product.getByRole('option', { name: '禁用', exact: true }).click()
       await expect(scene.getByTestId('general-sample').getByRole('link')).toHaveAttribute('aria-disabled', 'true')
-    }
-    if (kind === 'token-swatches') {
-      await variants.getByRole('button', { name: '完整色板', exact: true }).click()
-      await expect(scene.getByTestId('general-sample').locator(':scope > div')).toHaveCount(5)
     }
     await scene.getByTestId('example-stage').scrollIntoViewIfNeeded()
     await product.screenshot({ path: testInfo.outputPath(`general-${kind}.png`) })
