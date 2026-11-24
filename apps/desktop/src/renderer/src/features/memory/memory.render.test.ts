@@ -98,6 +98,7 @@ test('memory settings use saved switches, real documents and scoped confirmation
     },
   ]
   let perceptionCleared = false
+  let emptyLibraries = false
   let cleared = false
   let rejectClear = true
   const writes: string[] = []
@@ -105,6 +106,20 @@ test('memory settings use saved switches, real documents and scoped confirmation
     const request = route.request()
     const path = new URL(request.url()).pathname
     if (path === '/api/auth/me') return route.fulfill({ json: { auth: authenticated } })
+    if (
+      emptyLibraries &&
+      ['/api/serve/memory/libraries', '/api/serve/perception/groups'].includes(path)
+    )
+      return route.fulfill({
+        json: {
+          ok: true,
+          enabled,
+          captureEnabled: false,
+          groups: [
+            { id: 'global', scope: 'global', name: '', path: '/memory/', entries: [], files: [] },
+          ],
+        },
+      })
     if (path.startsWith('/api/serve/memory/') || path.startsWith('/api/serve/perception/'))
       memoryReads++
     if (path === '/')
@@ -300,6 +315,12 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await page.getByTestId('memory-file-background.md').click()
   await expect(page.getByTestId('memory-document-content')).toContainText('Manual text')
   await expect(page.getByTestId('memory-document-content')).not.toContainText('Observed reading')
+  await page.keyboard.press('Escape')
+  await page.getByTestId('memory-files-back').click()
+  emptyLibraries = true
+  await expect(page.getByTestId('memory-global-empty')).toHaveText('No global memories yet')
+  await expect(page.getByTestId('memory-project-empty')).toHaveText('No project memories yet')
+  await expect(page.locator('[data-testid^="memory-group-row-"]')).toHaveCount(0)
   authenticated = false
   await page.evaluate(() => window.dispatchEvent(new Event('scholarseed:auth-required')))
   await expect(page.getByTestId('memory-login-required')).toBeVisible()

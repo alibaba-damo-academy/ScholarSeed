@@ -32,6 +32,143 @@ const servers = renderServers({ after })
 type FixtureKind = 'skills' | 'catalog'
 const fixtureUrls: Partial<Record<FixtureKind, Promise<string>>> = {}
 
+test('skill descriptions show tooltips only when clamped to two lines', async () => {
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+  try {
+    const page = await browser.newPage({ viewport: VIEWPORT })
+    await page.goto(new URL('/__skills?marketData=1', await fixtureUrl()).href)
+    const market = page.getByTestId('marketplace-card-market-paper')
+    await market.getByText('Find research papers', { exact: true }).hover()
+    await page.waitForTimeout(700)
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    await expect(market.locator('p [data-slot="ellipsis-text"]')).toHaveCount(1)
+    await page.goto(new URL('/__skills?marketData=1&twoLineDescription=1', await fixtureUrl()).href)
+    const twoLines = market.locator('p [data-slot="ellipsis-text"]')
+    await expect(twoLines).toBeVisible()
+    assert.equal(
+      await twoLines.evaluate(
+        (element) => element.clientHeight / Number.parseFloat(getComputedStyle(element).lineHeight)
+      ),
+      2
+    )
+    await twoLines.hover()
+    await page.waitForTimeout(700)
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    await openInstalledSkills(page)
+    const card = page.getByTestId('skill-card-skill-0')
+    const description = card.locator('p [data-slot="ellipsis-text"]')
+    await expect(description).toHaveAttribute('data-overflowing', 'true')
+    await description.hover()
+    await expect(page.getByRole('tooltip')).toHaveText(await description.innerText())
+    await page.setViewportSize(WORKSPACE_WINDOW_MINIMUM)
+    await expect(description).toHaveAttribute('data-overflowing', 'true')
+    await description.hover()
+    await expect(page.getByRole('tooltip')).toHaveText(await description.innerText())
+    await description.click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+  } finally {
+    await browser.close()
+  }
+})
+
+test('skill titles retain typography and show tooltips only when truncated', async () => {
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+  try {
+    const page = await browser.newPage({ viewport: VIEWPORT })
+    const baseUrl = await fixtureUrl()
+    for (const long of [false, true]) {
+      await page.goto(new URL(`/__skills?marketData=1${long ? '&longTitles=1' : ''}`, baseUrl).href)
+      for (const installed of [false, true]) {
+        if (installed) await openInstalledSkills(page)
+        const card = installed
+          ? page.locator('[data-skill-group="scholarseed"]').first()
+          : page.getByTestId('marketplace-card-market-paper')
+        const title = card.locator('h3 [data-slot="ellipsis-text"]')
+        await expect(title).toBeVisible()
+        await expect(title).toHaveCSS('font-size', '14px')
+        await expect(title).toHaveCSS('font-weight', '500')
+        await title.hover()
+        if (long) {
+          await expect(title).toHaveAttribute('data-overflowing', 'true')
+          await expect(page.getByRole('tooltip')).toHaveText(await title.innerText())
+        } else {
+          await page.waitForTimeout(700)
+          await expect(page.getByRole('tooltip')).toHaveCount(0)
+        }
+      }
+    }
+  } finally {
+    await browser.close()
+  }
+})
+
+test('connector card text shows tooltips only on overflow', async () => {
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+  try {
+    const page = await browser.newPage({ viewport: VIEWPORT })
+    const baseUrl = await fixtureUrl()
+    for (const size of [1, 6, 30]) {
+      await page.goto(new URL(`/__skills?center=1&connectorText=${size}`, baseUrl).href)
+      await openCenterSection(page, '连接器')
+      await openConnectorScope(page, 'mine')
+      const card = page.getByTestId('connector-github')
+      for (const selector of ['h3', 'p']) {
+        const text = card.locator(`${selector} [data-slot="ellipsis-text"]`)
+        await expect(text).toBeVisible()
+        await expect(text).toHaveCSS('font-weight', selector === 'h3' ? '500' : '400')
+        await expect(text).toHaveCSS('font-size', selector === 'h3' ? '14px' : '12px')
+        await text.hover()
+        if (size === 30) {
+          await expect(text).toHaveAttribute('data-overflowing', 'true')
+          await expect(page.getByRole('tooltip')).toHaveText(await text.innerText())
+        } else {
+          await page.waitForTimeout(700)
+          await expect(page.getByRole('tooltip')).toHaveCount(0)
+        }
+        if (selector === 'p' && size === 6) {
+          assert.equal(
+            await text.evaluate(
+              (element) =>
+                element.clientHeight / Number.parseFloat(getComputedStyle(element).lineHeight)
+            ),
+            2
+          )
+        }
+      }
+      await card.locator('p [data-slot="ellipsis-text"]').click()
+      await expect(page.getByTestId('connector-detail')).toBeVisible()
+    }
+  } finally {
+    await browser.close()
+  }
+})
+
+test('skill and connector add buttons explain their installation actions', async () => {
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+  try {
+    const page = await browser.newPage({ viewport: VIEWPORT })
+    await page.goto(new URL('/__skills?center=1&marketData=1', await fixtureUrl()).href)
+    const skillInstall = page.getByTestId('marketplace-install-market-paper')
+    await skillInstall.hover()
+    await expect(page.getByRole('tooltip')).toHaveText('安装到书深')
+    await skillInstall.focus()
+    await expect(page.getByRole('tooltip')).toHaveText('安装到书深')
+    await openCenterSection(page, '连接器')
+    const connectorInstall = page.getByTestId('connector-install-zotero')
+    await connectorInstall.hover()
+    await expect(page.getByRole('tooltip')).toHaveText('安装')
+    await connectorInstall.click()
+    await expect(connectorInstall).toBeDisabled()
+    await expect(connectorInstall).toHaveAttribute('data-loading', 'true')
+    await page.evaluate(() => (window as unknown as SkillTestWindow).releaseConnectorInstall())
+    await expect(
+      page.getByTestId('connector-zotero').getByRole('img', { name: '已安装' })
+    ).toBeVisible()
+  } finally {
+    await browser.close()
+  }
+})
+
 function fixtureUrl(kind: FixtureKind = 'skills'): Promise<string> {
   return (fixtureUrls[kind] ??= (async () => {
     const server = await servers.create({
@@ -368,6 +505,8 @@ window.skillActions = []
 window.failSkillLoad = location.search.includes('failLoad')
 window.failNextPage = location.search.includes('failMore')
 const marketItem = { slug: 'market-paper', name: 'Paper tools', description: 'Find research papers', version: '1.0', moderation: 'unknown', downloads: location.search.includes('noDownloads') ? null : 1245, labels: location.search.includes('classificationData') ? [{ slug: 'research', type: 'RECOMMENDED', displayName: '文献研究' }] : [], labelsStatus: 'ready' }
+if (location.search.includes('twoLineDescription')) marketItem.description = '科研技能描述'.repeat(6)
+if (location.search.includes('longTitles')) rows[0].name = marketItem.name = 'TransformerLens 机制可解释性分析 '.repeat(8)
 const attribution = { authors: ['Declared author'], repository_name: 'deepseek-ai/deepseek-harness', repository_url: 'https://github.com/deepseek-ai/deepseek-harness', kind: 'imported', path: 'skills/papers', revision: 'abc123' }
 marketItem.provider = 'Platform Admin'
 if (location.search.includes('attributionData')) Object.assign(marketItem, { attribution, attributionStatus: 'ready', provider: 'Platform Admin' })
@@ -385,6 +524,8 @@ if (location.search.includes('emptyConnectors')) for (const item of connectors) 
 if (location.search.includes('twoConnectors')) connectors[0].installed = true
 window.connectorRequests = []
 if (location.search.includes('longConnector')) connectors[1].name = 'QA_连续长名称_'.repeat(16)
+const connectorText = new URLSearchParams(location.search).get('connectorText')
+if (connectorText) Object.assign(connectors[1], { custom: true, name: Number(connectorText) === 30 ? '连接器标题'.repeat(30) : 'GitHub', description: '科研技能描述'.repeat(Number(connectorText)) })
 window.scholarseed = { openExternal: async url => { window.skillActions.push(url) }, mcpSettings: async request => {
   if (request.operation === 'connectors') {
     if (location.search.includes('delayConnectors')) await new Promise(() => {})

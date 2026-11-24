@@ -446,16 +446,21 @@ export function Connectors({
             </span>
           </Tooltip>
         ) : (
-          <IconButton
-            size="xs"
-            variant="tertiary"
-            label={t(installing === item.id ? 'upload.installing' : 'connectors.install')}
-            icon={<IconFont type="line-operation-add" />}
-            loading={installing === item.id}
-            disabled={busy}
-            onClick={() => void install(item)}
-            data-testid={`connector-install-${item.id}`}
-          />
+          <Tooltip
+            portalled
+            content={t(installing === item.id ? 'upload.installing' : 'connectors.install')}
+          >
+            <IconButton
+              size="xs"
+              variant="tertiary"
+              label={t(installing === item.id ? 'upload.installing' : 'connectors.install')}
+              icon={<IconFont type="line-operation-add" />}
+              loading={installing === item.id}
+              disabled={busy}
+              onClick={() => void install(item)}
+              data-testid={`connector-install-${item.id}`}
+            />
+          </Tooltip>
         )
       ) : !item.installed && part !== 'activation' ? (
         <Button size="md" variant="primary" disabled={busy} onClick={() => void install(item)}>
@@ -955,22 +960,27 @@ export function Connectors({
                       data-testid={`connector-${item.id}`}
                       className={CARD_CLASS}
                     >
-                      <Tooltip content={describe(item)} className="!absolute inset-0 !w-full">
-                        <Button
-                          unstyled
-                          ref={(element) => {
-                            if (element) cardTriggers.current.set(item.id, element)
-                            else cardTriggers.current.delete(item.id)
-                          }}
-                          className="absolute inset-0 cursor-pointer rounded-[var(--vds-radius-6)] border-0 bg-transparent p-0 focus-visible:shadow-[var(--vds-focus-brand)]"
-                          aria-label={t('connectors.open', { name: item.name })}
-                          onClick={() => setDetail(item.id)}
-                        />
-                      </Tooltip>
+                      <Button
+                        unstyled
+                        ref={(element) => {
+                          if (element) cardTriggers.current.set(item.id, element)
+                          else cardTriggers.current.delete(item.id)
+                        }}
+                        className="absolute inset-0 cursor-pointer rounded-[var(--vds-radius-6)] border-0 bg-transparent p-0 focus-visible:shadow-[var(--vds-focus-brand)]"
+                        aria-label={t('connectors.open', { name: item.name })}
+                        onClick={() => setDetail(item.id)}
+                      />
                       <CardHeader className="pointer-events-none min-h-0 flex-1 content-start !mb-0 !gap-[var(--vds-space-2)] px-[var(--vds-space-4)]">
                         <div className="flex min-h-[var(--vds-control-height-sm)] min-w-0 items-center gap-[var(--vds-space-2)]">
-                          <CardTitle className="flex-1 truncate !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
-                            {item.name}
+                          <CardTitle className="min-w-0 flex-1 !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
+                            <EllipsisText
+                              tooltipPortalled
+                              wrapperClassName="block"
+                              className="pointer-events-auto relative z-[var(--vds-z-local-control)] cursor-pointer"
+                              onClick={() => setDetail(item.id)}
+                            >
+                              {item.name}
+                            </EllipsisText>
                           </CardTitle>
                           {scope === 'mine' && (
                             <div className="pointer-events-auto relative z-[var(--vds-z-local-control)] flex shrink-0 items-center">
@@ -1050,8 +1060,16 @@ export function Connectors({
                             controls(item, true, 'action')
                           )}
                         </div>
-                        <CardDescription className="line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
-                          {describe(item)}
+                        <CardDescription className="min-h-[calc(2*var(--vds-lh-body-lv1))] font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
+                          <EllipsisText
+                            multiline
+                            tooltipPortalled
+                            wrapperClassName="block"
+                            className="pointer-events-auto relative z-[var(--vds-z-local-control)] line-clamp-2 cursor-pointer"
+                            onClick={() => setDetail(item.id)}
+                          >
+                            {describe(item)}
+                          </EllipsisText>
                         </CardDescription>
                       </CardHeader>
                       <CardFooter className="pointer-events-none !mt-0 mx-[var(--vds-space-4)] !flex-nowrap !justify-start gap-[var(--vds-space-1)]">
