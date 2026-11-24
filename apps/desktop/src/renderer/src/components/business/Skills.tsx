@@ -88,6 +88,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   EmptyState,
+  EllipsisText,
   IconButton,
   Input,
   SearchBox,
@@ -833,22 +834,26 @@ export function Skills({
                         skill.attributionDeferred ? skill.slug : undefined
                       }
                     >
-                      <Tooltip
-                        content={skill.description || t('description')}
-                        className="!absolute inset-0 !w-full"
-                      >
-                        <Button
-                          unstyled
-                          className="absolute inset-0 cursor-pointer rounded-[var(--vds-radius-6)] border-0 bg-transparent p-0 focus-visible:shadow-[var(--vds-focus-brand)]"
-                          disabled={Boolean(market.installing)}
-                          onClick={() => market.select(skill)}
-                          aria-label={t('open', { name: skill.name })}
-                        />
-                      </Tooltip>
+                      <Button
+                        unstyled
+                        className="absolute inset-0 cursor-pointer rounded-[var(--vds-radius-6)] border-0 bg-transparent p-0 focus-visible:shadow-[var(--vds-focus-brand)]"
+                        disabled={Boolean(market.installing)}
+                        onClick={() => market.select(skill)}
+                        aria-label={t('open', { name: skill.name })}
+                      />
                       <CardHeader className="pointer-events-none !mb-0 px-[var(--vds-space-4)]">
                         <div className="flex min-h-[var(--vds-control-height-sm)] min-w-0 items-center gap-[var(--vds-space-2)]">
-                          <CardTitle className="flex-1 truncate !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
-                            {skill.name}
+                          <CardTitle className="min-w-0 flex-1 !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
+                            <EllipsisText
+                              tooltipPortalled
+                              wrapperClassName="block"
+                              className="pointer-events-auto relative z-[var(--vds-z-local-raised)] cursor-pointer"
+                              onClick={() => {
+                                if (!market.installing) market.select(skill)
+                              }}
+                            >
+                              {skill.name}
+                            </EllipsisText>
                           </CardTitle>
                           <div className="pointer-events-auto relative z-[var(--vds-z-local-raised)] shrink-0">
                             {marketInstall(skill, true)}
@@ -856,8 +861,18 @@ export function Skills({
                         </div>
                       </CardHeader>
                       <CardContent className="pointer-events-none min-h-0 flex-1 px-[var(--vds-space-4)]">
-                        <CardDescription className="line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
-                          {skill.description || t('description')}
+                        <CardDescription className="min-h-[calc(2*var(--vds-lh-body-lv1))] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
+                          <EllipsisText
+                            multiline
+                            tooltipPortalled
+                            wrapperClassName="block"
+                            className="pointer-events-auto relative z-[var(--vds-z-local-raised)] line-clamp-2 cursor-pointer"
+                            onClick={() => {
+                              if (!market.installing) market.select(skill)
+                            }}
+                          >
+                            {skill.description || t('description')}
+                          </EllipsisText>
                         </CardDescription>
                       </CardContent>
                       {skill.attribution?.repository_url && (
@@ -968,21 +983,28 @@ export function Skills({
                             data-skill-enabled={skill.enabled}
                             data-toggleable={skill.toggleable}
                           >
-                            <Tooltip content={description} className="!absolute inset-0 !w-full">
-                              <Button
-                                unstyled
-                                className="absolute inset-0 cursor-pointer rounded-[var(--vds-radius-6)] border-0 bg-transparent p-0 focus-visible:shadow-[var(--vds-focus-brand)]"
-                                disabled={busy}
-                                onClick={() => void view(skill)}
-                                aria-label={t('open', { name: skillName(skill, language) })}
-                                data-testid={`skill-view-${skill.name}`}
-                              />
-                            </Tooltip>
+                            <Button
+                              unstyled
+                              className="absolute inset-0 cursor-pointer rounded-[var(--vds-radius-6)] border-0 bg-transparent p-0 focus-visible:shadow-[var(--vds-focus-brand)]"
+                              disabled={busy}
+                              onClick={() => void view(skill)}
+                              aria-label={t('open', { name: skillName(skill, language) })}
+                              data-testid={`skill-view-${skill.name}`}
+                            />
                             <CardHeader className="pointer-events-none !mb-0 px-[var(--vds-space-4)]">
                               <div className="flex min-h-[var(--vds-control-height-sm)] min-w-0 items-center gap-[var(--vds-space-2)]">
                                 <div className="flex min-w-0 flex-1 items-center gap-[var(--vds-space-2)]">
-                                  <CardTitle className="min-w-0 truncate !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
-                                    {skillName(skill, language)}
+                                  <CardTitle className="min-w-0 !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
+                                    <EllipsisText
+                                      tooltipPortalled
+                                      wrapperClassName="block"
+                                      className="pointer-events-auto relative z-[var(--vds-z-local-raised)] cursor-pointer"
+                                      onClick={() => {
+                                        if (!busy) void view(skill)
+                                      }}
+                                    >
+                                      {skillName(skill, language)}
+                                    </EllipsisText>
                                   </CardTitle>
                                   {skill.updateStatus === 'available' &&
                                     skill.group === TAB_USER && (
@@ -1089,8 +1111,18 @@ export function Skills({
                               </div>
                             </CardHeader>
                             <CardContent className="pointer-events-none min-h-0 flex-1 px-[var(--vds-space-4)]">
-                              <CardDescription className="line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
-                                {description}
+                              <CardDescription className="min-h-[calc(2*var(--vds-lh-body-lv1))] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
+                                <EllipsisText
+                                  multiline
+                                  tooltipPortalled
+                                  wrapperClassName="block"
+                                  className="pointer-events-auto relative z-[var(--vds-z-local-raised)] line-clamp-2 cursor-pointer"
+                                  onClick={() => {
+                                    if (!busy) void view(skill)
+                                  }}
+                                >
+                                  {description}
+                                </EllipsisText>
                               </CardDescription>
                             </CardContent>
                           </Card>
