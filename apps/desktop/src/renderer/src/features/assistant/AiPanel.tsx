@@ -1,4 +1,6 @@
+import { registeredProjects } from '../../project'
 import { PROJECT_GUIDE_ANCHORS } from '../../contracts/onboarding'
+import { pageProjectRole } from '../workbench/scope'
 import { sessionDisplayTitle } from '../../session'
 import { useTranslation } from 'react-i18next'
 import { referenceBaseLabel, referenceLabel, sessionTimeLabel } from './text'
@@ -318,6 +320,7 @@ export function AiPanel({
   }, [compact, inlineComposer])
   // 输入框所在的会话内容列（由 Composer 透传）：历史浮层据此对齐，做到与输入框同宽同左。
   const [scrollControlTarget, setScrollControlTarget] = useState<HTMLDivElement | null>(null)
+  const [scrollbarTarget, setScrollbarTarget] = useState<HTMLDivElement | null>(null)
   const composerInputBoxRef = useRef<HTMLDivElement | null>(null)
   const [sessionFlyoutBounds, setSessionFlyoutBounds] = useState<{
     left: number
@@ -325,16 +328,16 @@ export function AiPanel({
   } | null>(null)
   const sessionListRequest = useRef(0)
   const sessionSearchRef = useRef<HTMLInputElement | null>(null)
-  const sessionListScope = useRef<{ projectPath: string | null; query: string }>({
-    projectPath: null,
-    query: '',
-  })
+  const sessionListScope = useRef<{ scope: string; query: string } | null>(null)
   const taskStarterRequest = useRef(0)
   const [taskStarterPending, setTaskStarterPending] = useState<string | null>(null)
   const [loginSkill, setLoginSkill] = useState<string | null>(null)
   const renameCancelled = useRef(false)
   const projectPath = assistantProject(state).projectPath
-  const projectName = state.projects.find((project) => project.path === projectPath)?.name ?? null
+  const pageRole = pageProjectRole(state.mainView, state.homeSelectedProjectId)
+  const historyScope = pageRole ?? projectPath ?? 'unassigned'
+  const projectName =
+    registeredProjects(state).find((project) => project.path === projectPath)?.name ?? null
   const headingScope = assistantHeadingScope(
     ai.cover || embedded,
     sidebarVisible && (!embedded || state.modulePanelOpen),
@@ -426,16 +429,16 @@ export function AiPanel({
   useLayoutEffect(() => {
     sessionListRequest.current += 1
     if (
-      sessionListScope.current.projectPath !== projectPath ||
+      sessionListScope.current?.scope !== historyScope ||
       sessionListScope.current.query !== sessionQuery
     ) {
-      sessionListScope.current = { projectPath, query: sessionQuery }
+      sessionListScope.current = { scope: historyScope, query: sessionQuery }
       setSessionRows([])
     }
     return () => {
       sessionListRequest.current += 1
     }
-  }, [projectPath, sessionQuery, ai.open, ai.sessionMenuOpen])
+  }, [historyScope, sessionQuery, ai.open, ai.sessionMenuOpen])
 
   const fetchSessions = useCallback(
     async (query: string): Promise<void> => {
@@ -443,7 +446,7 @@ export function AiPanel({
       sessionListRequest.current = requestId
       setSessionListState('loading')
       const sessions = await listTaskHistory(
-        projectPath
+        !pageRole && projectPath
           ? {
               limit: PROJECT_SESSION_LIMIT,
               scope: 'project',
@@ -452,7 +455,7 @@ export function AiPanel({
             }
           : {
               limit: PROJECT_SESSION_LIMIT,
-              scope: 'unassigned',
+              scope: pageRole ?? 'unassigned',
               query,
             },
         () => requestId === sessionListRequest.current
@@ -465,7 +468,7 @@ export function AiPanel({
       setSessionRows(sessions)
       setSessionListState('ready')
     },
-    [projectPath]
+    [pageRole, projectPath]
   )
 
   const loadProjectSessions = useCallback(
@@ -953,6 +956,41 @@ export function AiPanel({
     </div>
   )
 
+  const taskInitialization = (
+    <div
+      data-ob={
+        embedded && state.homeSelectedProjectId ? PROJECT_GUIDE_ANCHORS.capabilities : undefined
+      }
+    >
+      <h3 className="m-0 mb-[var(--vds-space-2)] font-[family-name:var(--vds-font-serif)] text-[length:var(--vds-assistant-stream-empty-heading-size)] font-[var(--vds-fw-medium)] leading-[var(--vds-space-8)] text-[var(--vds-text-primary)]">
+        {t('panel.startTitle')}
+      </h3>
+      <p className="m-0 text-[length:var(--vds-assistant-stream-empty-description-size)] font-[var(--vds-fw-regular)] leading-[var(--vds-assistant-stream-empty-line-height)] text-[var(--vds-text-tertiary)]">
+        {t('panel.startDescription')}
+      </p>
+      <div className="vds-ai-task-starters mt-[var(--vds-space-4)] grid w-full grid-cols-[minmax(0,1fr)] gap-[var(--vds-ai-task-starters-gap)]">
+        {AI_TASK_STARTERS.map((starter) => (
+          <Button
+            key={starter.titleKey}
+            variant="ghost"
+            size="content"
+            className="vds-ai-task-starter !flex !min-h-[var(--vds-ai-task-starter-min-height)] !min-w-0 !flex-col !items-start !justify-center !gap-[var(--vds-ai-task-starter-content-gap)] !rounded-[var(--vds-ai-task-starter-radius)] !border !border-[var(--vds-border-default)] !bg-[var(--vds-bg-white-default)] !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !text-left !text-[var(--vds-text-primary)] !whitespace-normal hover:!bg-[var(--vds-bg-white-hover)] active:!bg-[var(--vds-bg-white-active)] [&>span]:text-[length:var(--vds-font-body-lv1)] [&>span]:leading-[var(--vds-lh-body-lv1)] [&>span]:text-[var(--vds-text-tertiary)]"
+            data-testid={`ai-task-starter-${starter.taskType}`}
+            disabled={thread.readOnly}
+            loading={taskStarterPending === starter.skillName}
+            aria-busy={taskStarterPending === starter.skillName}
+            onClick={() => void startTask(starter)}
+          >
+            <strong className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)]">
+              {t(starter.titleKey)}
+            </strong>
+            <span>{t(starter.descriptionKey)}</span>
+          </Button>
+        ))}
+      </div>
+    </div>
+  )
+
   return (
     <aside
       className={
@@ -1417,7 +1455,7 @@ export function AiPanel({
           </div>
         </div>
 
-        <TaskOverviewBody>
+        <TaskOverviewBody scrollbarRef={setScrollbarTarget}>
           <div className={compact || inlineComposer || thread.readOnly ? 'hidden' : 'contents'}>
             <Translation />
           </div>
@@ -1438,42 +1476,12 @@ export function AiPanel({
               <div
                 className={`vds-ai-stream-empty mx-auto w-[calc(100%-2*(var(--vds-conversation-inline-gutter)+var(--vds-conversation-scrollbar-width)))] flex flex-col !px-0 py-[calc(var(--vds-space-3)+var(--vds-space-half))] px-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-assistant-stream-empty-line-height)] text-[var(--vds-text-tertiary)] ${floatingContent ? '!w-[calc(100%-var(--vds-space-8))] min-h-0 overflow-y-auto !justify-start !pt-[var(--vds-space-10)] pb-[var(--vds-space-4)]' : embedded ? '!w-[calc(100%-2*(var(--vds-conversation-inline-gutter)+var(--vds-conversation-scrollbar-width)))] min-h-full max-w-[var(--vds-conversation-content-width)] !justify-start !pt-[var(--vds-project-welcome-top)] pb-[var(--vds-space-8)]' : 'min-h-full max-w-[var(--vds-conversation-content-width)] justify-center pt-[26px] pb-[34px]'}`}
               >
-                <div
-                  data-ob={
-                    embedded && state.homeSelectedProjectId
-                      ? PROJECT_GUIDE_ANCHORS.capabilities
-                      : undefined
-                  }
-                >
-                  <h3 className="m-0 mb-[var(--vds-space-2)] font-[family-name:var(--vds-font-serif)] text-[length:var(--vds-assistant-stream-empty-heading-size)] font-[var(--vds-fw-medium)] leading-[var(--vds-space-8)] text-[var(--vds-text-primary)]">
-                    {t('panel.startTitle')}
-                  </h3>
-                  <p className="m-0 text-[length:var(--vds-assistant-stream-empty-description-size)] font-[var(--vds-fw-regular)] leading-[var(--vds-assistant-stream-empty-line-height)] text-[var(--vds-text-tertiary)]">
-                    {t('panel.startDescription')}
-                  </p>
-                  <div className="vds-ai-task-starters mt-[var(--vds-space-4)] grid w-full grid-cols-[minmax(0,1fr)] gap-[var(--vds-ai-task-starters-gap)]">
-                    {AI_TASK_STARTERS.map((starter) => (
-                      <Button
-                        key={starter.titleKey}
-                        variant="ghost"
-                        size="content"
-                        className="vds-ai-task-starter !flex !min-h-[var(--vds-ai-task-starter-min-height)] !min-w-0 !flex-col !items-start !justify-center !gap-[var(--vds-ai-task-starter-content-gap)] !rounded-[var(--vds-ai-task-starter-radius)] !border !border-[var(--vds-border-default)] !bg-[var(--vds-bg-white-default)] !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !text-left !text-[var(--vds-text-primary)] !whitespace-normal hover:!bg-[var(--vds-bg-white-hover)] active:!bg-[var(--vds-bg-white-active)] [&>span]:text-[length:var(--vds-font-body-lv1)] [&>span]:leading-[var(--vds-lh-body-lv1)] [&>span]:text-[var(--vds-text-tertiary)]"
-                        data-testid={`ai-task-starter-${starter.taskType}`}
-                        loading={taskStarterPending === starter.skillName}
-                        aria-busy={taskStarterPending === starter.skillName}
-                        onClick={() => void startTask(starter)}
-                      >
-                        <strong className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-medium">
-                          {t(starter.titleKey)}
-                        </strong>
-                        <span>{t(starter.descriptionKey)}</span>
-                      </Button>
-                    ))}
-                  </div>
-                </div>
+                {taskInitialization}
               </div>
             ) : (
               <Stream
+                scrollbarTarget={scrollbarTarget}
+                emptyContent={taskInitialization}
                 findBoundaryRef={panelRef}
                 findHeaderTarget={findHeaderTarget}
                 findOpen={findOpen}
@@ -1491,7 +1499,7 @@ export function AiPanel({
             {inlineComposer && !compact && (
               <div
                 aria-hidden="true"
-                className="mx-[var(--vds-space-3)] h-[var(--vds-border-width-1)] shrink-0 bg-[var(--vds-divider-default)]"
+                className="mx-[var(--vds-space-3)] h-[var(--vds-border-width-1)] shrink-0 bg-[var(--vds-divider-menu)]"
               />
             )}
             <ConversationControls

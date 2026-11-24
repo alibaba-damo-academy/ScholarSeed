@@ -446,7 +446,7 @@ export function Plan({
             </div>
             {steps ? (
               <>
-                <div className="mx-[var(--vds-space-3)] mt-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)]" />
+                <div className="mx-[var(--vds-space-3)] mt-[var(--vds-space-2)] border-t border-[var(--vds-divider-menu)]" />
                 <ScrollArea
                   overlay
                   viewportClassName="max-h-[var(--vds-plan-list-max-height)]"

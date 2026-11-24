@@ -52,10 +52,17 @@ const plugin: Plugin = {
       import {createLocalization} from '/@fs/${path.resolve(ROOT, '../../localization/engine.ts')}'
       import {resources} from '/@fs/${path.resolve(ROOT, '../../localization/resources.ts')}'
       import {ConfirmationExample} from '/components/examples/Confirmation.tsx'
+      import {Showcase} from '/components/examples/Showcase.tsx'
       import {LiteratureAuthorizationCard} from '/features/literature/Scope.tsx'
       import {TooltipProvider} from '/components/ui'
       import '/styles.css'
       const localization = createLocalization('zh', resources, {report: () => undefined})
+      function Showroom() {
+        return React.createElement(Showcase, {
+          previewOnly: true, title: 'Confirmation', description: 'Usage', code: '', usageLabel: 'Examples',
+          sample: React.createElement('p', {'data-testid': 'basic-sample'}, 'Basic sample'),
+        }, React.createElement(ConfirmationExample))
+      }
       function LongSelection() {
         const papers = Array.from({length: 30}, (_, index) => ({id: String(index), label: 'Paper ' + index}))
         const [selected, setSelected] = useState(papers.map(paper => paper.id))
@@ -68,7 +75,7 @@ const plugin: Plugin = {
       createRoot(document.getElementById('root')).render(
         React.createElement(I18nextProvider, {i18n: localization},
           React.createElement(TooltipProvider, null, React.createElement(
-            location.search.includes('long-selection') ? LongSelection : ConfirmationExample))))
+            location.search.includes('showroom') ? Showroom : location.search.includes('long-selection') ? LongSelection : ConfirmationExample))))
     `
   },
   configureServer(server) {
@@ -228,6 +235,69 @@ test(
     await expect(page.getByRole('button', { name: '确认授权', exact: true })).toBeDisabled()
     await selectAll.click()
     await expect(page.getByTestId('hil-subset-paper-0-29')).toBeChecked()
+  }
+)
+
+test(
+  'confirmation showroom keeps its basic sample and stage height across modes',
+  { timeout: 60_000 },
+  async (context) => {
+    const fixture = await renderFixture(ROOT, {
+      create: (config) => createServer({ ...config, plugins: [...(config.plugins ?? []), plugin] }),
+      launch: () => chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL }),
+    })
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    await page.goto(new URL('/confirmation-example.html?showroom', fixture.url).href)
+    await expect(page.getByTestId('basic-sample')).toBeVisible()
+    const variants = page.getByRole('group', { name: '确认卡片类型', exact: true })
+    const root = variants.locator('..')
+    const stage = root.locator(':scope > div').last()
+    const initialHeight = (await stage.boundingBox())!.height
+    assert.ok(initialHeight > 192)
+    const description = await root.locator(':scope > p').boundingBox()
+    assert.equal((await stage.boundingBox())!.y - description!.y - description!.height, 16)
+    for (const label of ['普通权限', '高风险权限', '权限详情', '带勾选功能', '自定义内容']) {
+      await variants.getByRole('button', { name: label, exact: true }).click()
+      assert.equal((await stage.boundingBox())!.height, initialHeight)
+      await root.getByRole('tab', { name: '查看代码', exact: true }).click()
+      await expect(root.locator('pre code')).toContainText('export function Example')
+      const gutter = await root
+        .getByTestId('confirmation-example-scroll')
+        .evaluate((element) => (element as HTMLElement).offsetWidth - element.clientWidth)
+      assert.equal(gutter, 0)
+      const bounds = await stage.evaluate((element) => {
+        const viewport = element.querySelector('[data-testid="confirmation-example-scroll"]')!
+        const outer = element.getBoundingClientRect()
+        const inner = viewport.getBoundingClientRect()
+        return {
+          contained: inner.top >= outer.top && inner.bottom <= outer.bottom,
+          clipped: getComputedStyle(element).overflow === 'hidden',
+        }
+      })
+      assert.deepEqual(bounds, { contained: true, clipped: true })
+      assert.ok(
+        await root
+          .getByTestId('confirmation-example-scroll')
+          .evaluate((element) => element.scrollHeight > element.clientHeight)
+      )
+      await expect(page.getByTestId('basic-sample')).toBeVisible()
+      assert.equal((await stage.boundingBox())!.height, initialHeight)
+      await root.getByRole('tab', { name: '组件预览', exact: true }).click()
+    }
+    await variants.getByRole('button', { name: '带勾选功能', exact: true }).click()
+    await root.getByTestId('hil-question-toggle').click()
+    await expect(root.getByRole('checkbox').first()).toBeVisible()
+    const card = await root.locator('[data-confirmation-header]').locator('..').boundingBox()
+    assert.ok(card!.width > (await stage.boundingBox())!.width / 2)
+    assert.ok(card!.height < initialHeight)
+    assert.equal((await stage.boundingBox())!.height, initialHeight)
+    await root.getByRole('button', { name: '拒绝', exact: true }).click()
+    assert.equal((await stage.boundingBox())!.height, initialHeight)
+    await root.getByRole('button', { name: '重置交互演示', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await expect(root.getByRole('button', { name: '确认授权', exact: true })).toBeVisible()
+    assert.equal((await stage.boundingBox())!.height, initialHeight)
   }
 )
 

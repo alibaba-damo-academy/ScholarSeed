@@ -11,6 +11,7 @@ import type {
   readAttentionNavigation,
 } from '../api'
 import { openSessionTarget } from '../navigation.ts'
+import { registeredProjects } from '../project.ts'
 import type { Actions, AppState } from '../store'
 import { findSessionNode } from '../tree.ts'
 import { sessionTitleFallback } from '../session.ts'
@@ -47,7 +48,7 @@ export async function navigateAttention(
     Actions,
     'selectProject' | 'openWorkbenchView' | 'openPanelSession' | 'openSettings'
   >,
-  context: () => Pick<AppState, 'projects' | 'sessions'>,
+  context: () => Pick<AppState, 'projects' | 'sessionProjects' | 'sessions'>,
   publish: (projects: AppState['projects']) => void,
   current: () => boolean
 ): Promise<boolean> {
@@ -68,13 +69,13 @@ export async function navigateAttention(
     tone: known?.tone ?? ('experience' as const),
     openable: true,
   }
-  let projects = latest.projects
+  let projects = registeredProjects(latest)
   if (session.projectPath && !projects.some((project) => project.path === session.projectPath)) {
     const listing = await readers.projects()
     if (!current()) return false
     if (listing) {
-      projects = listing.projects
-      publish(projects)
+      projects = registeredProjects(listing)
+      publish(listing.projects)
     }
   }
   const openedTarget = openSessionTarget(actions, session, projects, {

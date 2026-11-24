@@ -97,6 +97,10 @@ export function runDate(timestamp: number, locale: string, timeZone?: string): s
   }).format(timestamp * MILLISECONDS_PER_SECOND)
 }
 
+export function overviewRunTitle(run: ScheduledRun, locale: string): string {
+  return run.title?.trim() ? run.title : overviewRunDate(run.started_at, locale)
+}
+
 export function overviewRunDate(timestamp: number, locale: string, now = new Date()): string {
   const date = new Date(timestamp * MILLISECONDS_PER_SECOND)
   // Compare calendar days rather than elapsed hours across midnight or DST changes.

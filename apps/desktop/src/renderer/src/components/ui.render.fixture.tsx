@@ -870,6 +870,14 @@ function Fixture(): React.JSX.Element {
         复制
       </CopyButton>
       <CopyButton
+        data-testid="render-copy-leading"
+        icon={<Copy />}
+        copiedIcon={<Check />}
+        idleLabel="复制代码"
+        value="code-value"
+        writeText={async () => undefined}
+      />
+      <CopyButton
         data-testid="render-copy-icon"
         iconOnly
         tooltip

@@ -12,7 +12,12 @@ import {
   setDefaultModel,
   setSessionModel,
 } from '../../api'
-import { effectiveSessionModelKey, hasSelectableModel, personalModelId } from '../../catalog'
+import {
+  effectiveSessionModelKey,
+  hasSelectableModel,
+  personalModelId,
+  selectedSessionModelKey,
+} from '../../catalog'
 import { Icon } from '../../icons'
 import {
   confirmedReasoningSelection,
@@ -417,14 +422,8 @@ export function ModelMenu({
         const current = getSnapshot()
         const target = current.catalog.models.find((item) => item.key === model.key)
         if (!target || target.disabled) return
-        const currentModelKey = effectiveSessionModelKey(
-          current.catalog.models,
-          current.model,
-          current.activeSession,
-          current.threads,
-          current.draftModelId
-        )
-        if (model.key !== currentModelKey) {
+        const savedModelKey = selectedSessionModelKey(current.model, sessionId, current.threads)
+        if (model.key !== savedModelKey) {
           const effort = reasoningPreference(target, current.reasoningPreferences)
           const result = await setSessionModel(
             sessionId,

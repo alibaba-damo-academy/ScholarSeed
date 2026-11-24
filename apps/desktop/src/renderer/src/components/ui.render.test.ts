@@ -12,6 +12,20 @@ const FIXTURE_URL = '/components/ui.render.fixture.html'
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 const MOTION_OBSERVATION_MS = 350
+test('copy buttons replace the leading icon and retain the success label', async () => {
+  await withFixture(async (page) => {
+    const button = page.getByTestId('render-copy-leading')
+    await expect(button).toHaveAccessibleName('复制代码')
+    await expect(button.locator('.lucide-copy')).toBeVisible()
+    await button.click()
+    await expect(button).toHaveAccessibleName('已复制')
+    await expect(button.locator('span.grid > span').last()).toHaveText('已复制')
+    await expect(button.locator('span.grid > span').last()).toBeVisible()
+    await expect(button.locator('.lucide-check')).toBeVisible()
+    await expect(button.locator('.lucide-copy')).toHaveCount(0)
+  })
+})
+
 test('input start content allows removable tags without changing the editable value or label', async () => {
   await withFixture(async (page) => {
     const input = page.getByRole('textbox', { name: 'Keyword tags' })

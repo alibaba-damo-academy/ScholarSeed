@@ -44,6 +44,11 @@ export async function desktopConfiguration({
     main: {
       define: {
         ...WEBSOCKET_NON_NATIVE_DEFINE,
+        __LEASE_LOGIN_PREVIEW_KEY__: JSON.stringify(
+          command === 'build' && process.platform === 'win32' && process.env.SCHOLARSEED_LEASE_LOGIN_PREVIEW === '19445'
+            ? 'MCowBQYDK2VwAyEA2m5/uJeWzXnX/5dcAQqBk/zqHKi3Vvu7zp4OKb8B+NA='
+            : ''
+        ),
         // Native assets are built for this host; erase other platforms' imports.
         'process.platform': JSON.stringify(process.platform),
         [PROTECTED_DEFINE.generation]: JSON.stringify(protectedBundle.generation),

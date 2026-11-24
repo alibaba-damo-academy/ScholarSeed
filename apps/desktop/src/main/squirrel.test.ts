@@ -643,6 +643,7 @@ test('request binding rejection and timeout persist pregrant failure without gra
     assert.equal(owner.committed, true)
     assert.equal(owner.ready, false)
     assert.equal(readSquirrelHandoff(record)?.state, 'failed')
+    assert.equal(owner.failedPreparation, true)
     assert.equal(readSquirrelHandoff(record)?.nativeRequest, undefined)
     assert.equal(
       await inspectSquirrelStartup(readSquirrelHandoff(record)!, '/missing', 'fixture', '/missing'),
@@ -875,6 +876,7 @@ test('native quit failure after a possible grant stays unresolved and cannot reg
   assert.equal(owner.ready, false)
   assert.equal(owner.committed, true)
   assert.equal(readSquirrelHandoff(record)?.state, 'installing')
+  assert.equal(owner.failedPreparation, false)
   assert.throws(() => owner.quitAndInstall(), /not ready/)
 })
 
