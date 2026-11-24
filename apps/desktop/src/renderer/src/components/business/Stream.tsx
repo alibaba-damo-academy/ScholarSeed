@@ -1302,7 +1302,6 @@ export function Stream({
       data-testid="scroll-to-bottom"
       data-scroll-control-inline={scrollControlPlacement ? true : undefined}
       aria-label={t('stream.bottom')}
-      title={t('stream.bottom')}
       onClick={() => {
         followScroll.resume()
         scrollToBottom(window.matchMedia(REDUCED_MOTION_QUERY).matches ? 'auto' : 'smooth')
@@ -5314,7 +5313,6 @@ function HilCard({
                     type="button"
                     data-testid={`hil-permission-${option.id}`}
                     data-hil-decision={option.id}
-                    title={info.caption}
                     disabled={submitting}
                     onClick={() =>
                       answerPermission(option.id, info.short, {
@@ -6429,7 +6427,6 @@ function HilCard({
                             'border-[var(--border)] bg-transparent font-normal text-[var(--text)]'
                           )
                     )}
-                    title={oi.caption !== oi.short ? oi.caption : undefined}
                     onClick={() =>
                       answerPermission(o.id, t('stream.hil.allowedScope', { scope: oi.short }), {
                         kind: 'allowedScope',
@@ -7137,7 +7134,6 @@ function UserBubble({
                 )}
                 onClick={() => setConfirming(true)}
                 data-testid="rewind-prompt"
-                title={t('stream.rewindHere')}
                 aria-label={t('stream.rewindHere')}
               >
                 <Icon name="rewind" size={13} />

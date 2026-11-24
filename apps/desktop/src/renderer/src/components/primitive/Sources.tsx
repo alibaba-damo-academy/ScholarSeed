@@ -170,9 +170,7 @@ export function AnswerCitation({
       trigger={
         <>
           <SourceIcon kind={sources[0].kind} />
-          <span className="min-w-0 truncate" title={sources[0].title}>
-            {sources[0].title}
-          </span>
+          <span className="min-w-0 truncate">{sources[0].title}</span>
           {sources.length > 1 && (
             <span className="shrink-0 text-[var(--vds-text-secondary)]">+{sources.length - 1}</span>
           )}

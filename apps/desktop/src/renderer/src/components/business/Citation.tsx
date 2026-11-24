@@ -124,7 +124,6 @@ function SourceDirectoryContent({
   icon,
   origin,
   title,
-  details,
   excerpt,
   attribution,
   typeLabel,
@@ -164,7 +163,6 @@ function SourceDirectoryContent({
           size="sm"
           tone="neutral"
           className={`![font-weight:var(--vds-fw-regular)] ${CITATION_TYPE_CLASS}`}
-          title={details}
         >
           {typeLabel}
         </Badge>
@@ -423,27 +421,17 @@ function SourcePreview({
         <Button
           unstyled
           className={`${CITATION_PREVIEW_TITLE_CLASS} flex-1 cursor-pointer whitespace-normal break-words rounded-[var(--vds-radius-2)] hover:text-[var(--vds-brand-text-primary)] focus-visible:ring-2 focus-visible:ring-[var(--vds-brand-text-primary)] ${grouped ? 'leading-[var(--vds-space-5)]' : 'leading-[var(--vds-lh-body-lv2)]'}`}
-          title={source.title}
           onClick={() => onOpenOriginal()}
         >
           {source.title}
         </Button>
         {!grouped && (
-          <Badge
-            size="sm"
-            tone="neutral"
-            className={CITATION_TYPE_CLASS}
-            title={source.source_kind}
-          >
+          <Badge size="sm" tone="neutral" className={CITATION_TYPE_CLASS}>
             {citationText(citationSourceType(source.source_kind).labelKey)}
           </Badge>
         )}
       </div>
-      {byline && (
-        <p className={`m-0 ${CITATION_ATTRIBUTION_CLASS}`} title={source.bibliography?.authors}>
-          {byline}
-        </p>
-      )}
+      {byline && <p className={`m-0 ${CITATION_ATTRIBUTION_CLASS}`}>{byline}</p>}
       {(excerpts?.length ? excerpts : [{ source }]).map((target) => {
         const excerptSource = target.source.handle === source.handle ? source : target.source
         return (
@@ -800,15 +788,6 @@ export function CitationLink({
   )
 }
 
-function webSourceLabel(source: Extract<AnswerSource, { kind: 'searched' }>) {
-  if (source.search_kind === 'paper') return 'citations.paperSearchSource' as const
-  if (source.evidence?.some((evidence) => evidence.origin === 'page'))
-    return 'citations.pageEvidenceSource' as const
-  if (source.origin === 'tool_declared' || !source.search_id)
-    return 'citations.declaredSource' as const
-  return 'citations.webSearchSource' as const
-}
-
 function webCitationDomain(source: Extract<AnswerSource, { kind: 'searched' }>): string {
   try {
     return new URL(source.url).hostname
@@ -929,7 +908,6 @@ export function WebCitationLink({
             </span>
             <span
               data-citation-source-domain
-              title={citationText(webSourceLabel(source))}
               className="truncate text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
             >
               {domain}

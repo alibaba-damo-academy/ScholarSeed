@@ -142,9 +142,7 @@ export function Images({
                   )}
                 </div>
                 {captions && !compact && (
-                  <div className="truncate text-[var(--vds-text-secondary)]" title={item.title}>
-                    {item.title}
-                  </div>
+                  <div className="truncate text-[var(--vds-text-secondary)]">{item.title}</div>
                 )}
               </div>
             ))}

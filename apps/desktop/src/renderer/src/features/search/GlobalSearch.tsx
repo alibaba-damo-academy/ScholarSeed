@@ -284,10 +284,7 @@ export function GlobalSearch(): React.JSX.Element {
                     onClick={() => openRecentFile(entry)}
                   >
                     <span className="flex min-w-0 items-center justify-between gap-[var(--vds-space-3)]">
-                      <span
-                        className={`${SEARCH_ROW_TITLE_CLASS} min-w-0 flex-1`}
-                        title={resourceFileName(entry.path)}
-                      >
+                      <span className={`${SEARCH_ROW_TITLE_CLASS} min-w-0 flex-1`}>
                         {resourceFileName(entry.path)}
                       </span>
                       <span className="shrink-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-6)]">
@@ -301,10 +298,7 @@ export function GlobalSearch(): React.JSX.Element {
                         })}
                       </span>
                     </span>
-                    <span
-                      className={`${SEARCH_ROW_SUBTITLE_CLASS} line-clamp-1`}
-                      title={`${project.name}/${entry.path}`}
-                    >
+                    <span className={`${SEARCH_ROW_SUBTITLE_CLASS} line-clamp-1`}>
                       {t('search.recent.path', {
                         project: project.name,
                         path: resourceDisplayPath(entry.path),
@@ -365,11 +359,11 @@ export function GlobalSearch(): React.JSX.Element {
                       data-testid={`search-hit-${hit.domain}-${hit.id}`}
                       onClick={() => openHit(hit)}
                     >
-                      <span className={SEARCH_ROW_TITLE_CLASS} title={hit.title}>
+                      <span className={SEARCH_ROW_TITLE_CLASS}>
                         <Highlight text={hit.title} keyword={query} />
                       </span>
                       {hit.subtitle && (
-                        <span className={SEARCH_ROW_SUBTITLE_CLASS} title={hit.subtitle}>
+                        <span className={SEARCH_ROW_SUBTITLE_CLASS}>
                           <Highlight text={hit.subtitle} keyword={query} />
                         </span>
                       )}

@@ -345,7 +345,6 @@ export function Plan({
         className="inline-flex shrink-0 items-center gap-[var(--vds-space-1)] whitespace-nowrap text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]"
         data-testid={testId}
         aria-label={t('todo.totalElapsed', { duration: elapsed })}
-        title={t('todo.totalElapsed', { duration: elapsed })}
       >
         <Clock3
           className={
@@ -422,7 +421,6 @@ export function Plan({
                 <span
                   className="shrink-0 whitespace-nowrap text-[var(--vds-text-tertiary)]"
                   data-testid="todo-summary-estimate"
-                  title={estimateTooltip}
                 >
                   {estimateLabel}
                 </span>
@@ -509,10 +507,7 @@ export function Plan({
                   {stepLabel}
                 </EllipsisText>
               ) : null}
-              <span
-                className="ml-auto flex shrink-0 items-center gap-[var(--vds-space-2)]"
-                title={summary.label}
-              >
+              <span className="ml-auto flex shrink-0 items-center gap-[var(--vds-space-2)]">
                 <StatusMark status={summary.status} tone={resultTone} paused={summary.paused} />
                 {incomplete ? (
                   <span
