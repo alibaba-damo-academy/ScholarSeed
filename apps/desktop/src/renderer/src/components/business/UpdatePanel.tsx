@@ -239,7 +239,6 @@ export function UpdatePanel({
   // 「重试下载」、点了却去做检查更新的按钮。文案与行为共用 action 这一个真源，才不会分叉。
   let primaryLabel: string = t('update.check')
   if (downloading) primaryLabel = t('update.updating')
-  else if (action === 'repair') primaryLabel = accountUpdateText('update.repair')
   else if (action === 'install')
     primaryLabel = t(updateRestartLabelKey(window.scholarseed?.platform, 'update.restartClient'))
   else if (action === 'download')

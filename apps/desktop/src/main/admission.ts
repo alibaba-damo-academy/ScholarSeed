@@ -139,8 +139,7 @@ export async function recoverStartupAdmission(
   error: unknown,
   headless: boolean,
   log: (message: string) => void,
-  updatePending = false,
-  offerRepair?: () => Promise<boolean>
+  updatePending = false
 ): Promise<void> {
   log(`[startup] admission refused; preserving storage and update records: ${String(error)}\n`)
   if (
@@ -156,13 +155,6 @@ export async function recoverStartupAdmission(
       await logMacRefusal(refusal, log)
     } catch {
       log('[startup] system admission diagnostic unavailable\n')
-    }
-    if (!headless && offerRepair && (status === 'failed' || status === 'unconfirmed')) {
-      try {
-        if (await offerRepair()) return
-      } catch (failure) {
-        log(`[startup] repair entry refused: ${String(failure)}\n`)
-      }
     }
     try {
       if (!headless) await notifyMacRefusal(status)
