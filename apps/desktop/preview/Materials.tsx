@@ -23,7 +23,7 @@ const CATEGORIES = [
 type Category = (typeof CATEGORIES)[number]['id']
 const STORAGE_PREFIX = 'pdfe-design-system:'
 const ATOMIC_SECTIONS = [
-  { title: 'materialsGeneral', ids: ['button', 'icon-button', 'link', 'icon-font', 'theme', 'token-swatches'] },
+  { title: 'materialsGeneral', ids: ['button', 'icon-button', 'link', 'icon-font'] },
   { title: 'materialsNavigation', ids: ['aspect-breadcrumb', 'navigation-menu', 'navigation-tabs', 'tabs', 'menubar', 'dropdown-menu', 'context-menu'] },
   { title: 'materialsInput', ids: ['label-form', 'input', 'textarea', 'select', 'checkbox', 'radio', 'switch', 'slider', 'input-otp', 'toggle-group', 'calendar', 'command'] },
   { title: 'materialsDisplay', ids: ['badge', 'tag', 'card', 'page', 'divider', 'ellipsis-text', 'table-pagination', 'chart', 'carousel', 'image-preview', 'attachments', 'markdown', 'accordion', 'collapsible', 'scroll-area', 'resizable'] },
