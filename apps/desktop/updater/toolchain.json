@@ -3,6 +3,14 @@
   "source": "https://go.dev/dl/?mode=json",
   "archives": [
     {
+      "filename": "go1.27.1.linux-amd64.tar.gz",
+      "os": "linux",
+      "arch": "amd64",
+      "sha256": "63d339f0da5ab53635a56f2490a7984dfe12dfcff22ad749f63edaf590168445",
+      "size": 70553950,
+      "url": "https://go.dev/dl/go1.27.1.linux-amd64.tar.gz"
+    },
+    {
       "filename": "go1.27.1.darwin-amd64.tar.gz",
       "os": "darwin",
       "arch": "amd64",

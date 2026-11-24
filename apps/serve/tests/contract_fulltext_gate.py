@@ -1443,7 +1443,7 @@ class FulltextGateContract(unittest.TestCase):
         self.assertEqual(post["body"]["task_type"], "precise_search")
         self.assertIn(CONTINUATION_PLAN, post["body"]["input"][0]["text"])
         self.assertNotIn("plan_id", post["body"]["input"][0]["text"])
-        self.assertNotIn("scholarseed-bridge", post["body"]["input"][0]["text"])
+        self.assertNotIn("scholarseed-cli", post["body"]["input"][0]["text"])
         self.assertIn(CONTINUATION_PLAN, CONTINUATION_REJECTED)
         continuation = post["body"]["client_user_message_id"]
         self.assertTrue(

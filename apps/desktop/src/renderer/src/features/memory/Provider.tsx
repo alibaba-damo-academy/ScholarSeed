@@ -143,7 +143,6 @@ export function MemoryProvider({
         setCaptureEnabled: (enabled) => perform(() => configure(enabled)),
         busy: busy || !ready || !loaded,
         error,
-        refresh,
         accountRevision: identity,
         sessionChanges: getSessionMemoryChanges,
         setEnabled: (scope, enabled) =>

@@ -165,6 +165,10 @@ Never bypass this gate through tool descriptions or dynamic injection.
   the affected bundled product operations Skill references. Follow the
   [Skill adaptation guide](skills/ADAPTATION.md#4-验证真实边界), review the generated diff, and run
   `pnpm ops cd build local --target skills` before delivery.
+- For every Serve change, check whether it changes operations exposed to Agents or Skills.
+  Land registry, CLI behavior, offline help and validated examples, bundled Skill guidance, and
+  affected tests in the same review. Regenerate and check the [Go CLI catalog](apps/cli/README.md)
+  from Serve before building.
 - **File names prefer a single descriptive word** (`catalog.py`, not
   `build_catalog_helper.py`); use underscores only when one word cannot capture
   the responsibility. Single-word naming is statically guarded.

@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
 from starlette.status import HTTP_400_BAD_REQUEST, HTTP_403_FORBIDDEN
 
-from service.chat.api.bridge import bridge_caller, session_bridge_admission
+from service.chat.api.bridge import bridge_caller, invalid_bridge_request, session_bridge_admission
 from service.chat.service.sessions import SessionService
 from service.platform.activity import Activities, ActivityDomain
 from service.platform.bridge import BRIDGE_REQUESTS
@@ -21,7 +21,6 @@ from service.platform.vocabulary import (
 )
 
 COMMAND_DENIED = "bridge_access_denied"
-COMMAND_INVALID = "bridge_invalid_parameters"
 COMMAND_RESPONSE_TOO_LARGE = "bridge_response_too_large"
 
 
@@ -59,8 +58,8 @@ def register_session_commands(
             raw = await request.body()
             try:
                 query = BRIDGE_REQUESTS[key].request_type.model_validate(json.loads(raw))
-            except (ValueError, ValidationError):
-                return JSONResponse({"ok": False, "error": COMMAND_INVALID}, HTTP_400_BAD_REQUEST)
+            except (ValueError, ValidationError) as error:
+                return invalid_bridge_request(request, error)
 
             async def execute() -> BaseModel:
                 return await activities.to_thread(

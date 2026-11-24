@@ -7,6 +7,12 @@
     "FONTCONFIG.md"
   ],
   "supplements": [
+    {"name": "cobra","version": "1.10.2","license": "Apache-2.0","url": "https://proxy.golang.org/github.com/spf13/cobra/@v/v1.10.2.zip","licenseFile": "go-cli/cobra.txt","noticeSha256": "5e3400b93bbb099e83e52bab885e7441750673c21f97988ca3f1240639b63283"},
+    {"name": "pflag","version": "1.0.9","license": "BSD-3-Clause","url": "https://proxy.golang.org/github.com/spf13/pflag/@v/v1.0.9.zip","licenseFile": "go-cli/pflag.txt","noticeSha256": "b8514c577c1c4b46cee454d5a882b15fa411e72c5bd7f801f241591789fce61a"},
+    {"name": "purego","version": "0.8.2","license": "Apache-2.0","url": "https://proxy.golang.org/github.com/ebitengine/purego/@v/v0.8.2.zip","licenseFile": "go-cli/purego.txt","noticeSha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"},
+    {"name": "mousetrap","version": "1.1.0","license": "Apache-2.0","url": "https://proxy.golang.org/github.com/inconshreveable/mousetrap/@v/v1.1.0.zip","licenseFile": "go-cli/mousetrap.txt","noticeSha256": "4819582701f150b28a563a6cd8ed0bf5a754e3c67b90ad38d78ba4131bf77795"},
+    {"name": "go-sys","version": "0.30.0","license": "BSD-3-Clause","url": "https://proxy.golang.org/golang.org/x/sys/@v/v0.30.0.zip","licenseFile": "go-cli/go-sys.txt","noticeSha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"},
+    {"name": "go","version": "1.27.1","license": "BSD-3-Clause","url": "https://go.dev/dl/go1.27.1.src.tar.gz","licenseFile": "go-cli/go.txt","noticeSha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"},
     {
       "name": "liblzma",
       "version": "5.8.3",

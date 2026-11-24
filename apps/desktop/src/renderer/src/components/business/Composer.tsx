@@ -89,6 +89,7 @@ import {
 } from '../../hil'
 import { predictionTurn } from '../../prediction'
 import { useComposerPrediction } from '../../features/assistant/prediction'
+import { AI_TASK_STARTERS } from '../../features/assistant/starters'
 import { ModelMenu } from './ModelMenu'
 import { Reconfigure } from './Reconfigure'
 import { HOST_CONFIGURATION_CONFLICT } from '../../../../reconfiguration'
@@ -1283,16 +1284,29 @@ export function Composer({
         const onRemove = editing
           ? undefined
           : () =>
-              setPendingRefs((items) =>
-                items.filter((item) => item.type !== reference.type || item.id !== reference.id)
-              )
+              set((current) => {
+                const removesTaskType =
+                  reference.type === 'skill' &&
+                  AI_TASK_STARTERS.some(
+                    (starter) =>
+                      starter.skillName === reference.id &&
+                      starter.taskType === current.composerTaskType
+                  )
+                return {
+                  composerRefs: current.composerRefs.filter(
+                    (item) => item.type !== reference.type || item.id !== reference.id
+                  ),
+                  composerTaskType: removesTaskType ? '' : current.composerTaskType,
+                }
+              })
         return {
           key: `${reference.type}:${reference.id}`,
           inline: reference.type === 'skill',
+          removeOnBackspace: reference.type === 'skill',
           attachment: reference,
           content:
             reference.type === 'skill' ? (
-              <ComposerSkillRefs refs={[reference]} onRemove={onRemove} />
+              <ComposerSkillRefs refs={[reference]} />
             ) : (
               <DraftAttachments
                 refs={[reference]}
