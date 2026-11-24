@@ -139,6 +139,7 @@ export interface PdfeNativeBridge {
   copyComponent?: (text: string) => Promise<void>
   captureScreenshot?: () => Promise<void>
   captureFeedbackScreenshot?: () => Promise<FeedbackScreenshotResult>
+  onFeedbackShortcut?: (callback: () => void) => () => void
   submitFeedback?: (request: FeedbackSubmissionRequest) => Promise<FeedbackSubmissionResult>
   onScreenshotCaptured?: (callback: (capture: PdfeScreenshot) => void) => () => void
   restart?: () => Promise<void>
