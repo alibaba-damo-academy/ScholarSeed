@@ -243,6 +243,73 @@ test('template reference removal preserves the draft and restores the topic care
   )
 })
 
+test('template caret moves between skills and returns to the start of the draft', async (context) => {
+  const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(
+    new URL('/components/business/editor.render.fixture.html?references', fixture.url).href
+  )
+  await expect(page.getByTestId('editor')).toBeVisible()
+  await page.evaluate(() =>
+    Reflect.get(window, 'editorDraft').setTemplate({
+      prefix: 'Study: ',
+      suffix: ', with citations.',
+      label: 'Topic',
+      placeholder: 'Enter a topic',
+    })
+  )
+  const field = page.getByRole('textbox', { name: 'Topic' })
+  await field.click()
+  await page.keyboard.insertText('Forests')
+  await expect(field).toHaveText('Forests')
+  const prefix = page.getByTestId('composer-template-prefix')
+  await prefix.evaluate((element) => {
+    element.parentElement?.focus()
+    window.getSelection()?.collapse(element.firstChild, 1)
+  })
+  await page.keyboard.press('ArrowLeft')
+  expect(
+    await prefix.evaluate((element) => element.contains(window.getSelection()?.anchorNode ?? null))
+  ).toBe(true)
+  const gaps = page.getByTestId('composer-reference-boundary')
+  await page.keyboard.press('ArrowLeft')
+  await expect(gaps.nth(2)).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(gaps.nth(1)).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(gaps.nth(2)).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect
+    .poll(() =>
+      prefix.evaluate((element) => {
+        const selection = window.getSelection()
+        return element.contains(selection?.anchorNode ?? null) && selection?.anchorOffset === 0
+      })
+    )
+    .toBe(true)
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Backspace')
+  await expect(page.getByText('精确检索文献', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('书深产品操作', { exact: true })).toBeVisible()
+  await expect(field).toHaveText('Forests')
+  await expect(gaps.nth(1)).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.insertText('Please ')
+  await expect(prefix).toHaveText('Please Study:')
+  await gaps.nth(1).click()
+  await page.keyboard.insertText('Now ')
+  await expect(prefix).toHaveText('Now Please Study:')
+  await expect
+    .poll(() =>
+      prefix.evaluate((element) => element.contains(window.getSelection()?.anchorNode ?? null))
+    )
+    .toBe(true)
+  await page.keyboard.insertText('we can ')
+  await expect(prefix).toHaveText('Now we can Please Study:')
+  await expect(field).toHaveText('Forests')
+})
+
 test('reference gaps accept a caret and delete only the adjacent reference', async (context) => {
   const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
   context.after(() => fixture.close())
