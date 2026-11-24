@@ -90,9 +90,9 @@ class PreciseL1RouteTests(unittest.TestCase):
             runtime_workdir=Path("."),
         )
         sessions = Mock(bridge_caller=Mock(return_value=live))
-        authorizer = Mock()
+        self.authorizer = Mock()
         if denied:
-            authorizer.require.side_effect = ValueError("not_authorized")
+            self.authorizer.require.side_effect = ValueError("not_authorized")
         context = SimpleNamespace(workspace="research/run", project_id="project")
 
         async def invoke(*args):
@@ -124,7 +124,7 @@ class PreciseL1RouteTests(unittest.TestCase):
             )
         )
         write = self.enterContext(patch("service.literature.api.precise.write_reading_bundle"))
-        register_precise_l1_routes(app, sessions, authorizer, materials, activities=activities)
+        register_precise_l1_routes(app, sessions, self.authorizer, materials, activities=activities)
         return TestClient(app), source, materials.precise_asset, write
 
     revision = "sha256:" + "a" * 64
@@ -138,6 +138,7 @@ class PreciseL1RouteTests(unittest.TestCase):
     def test_denial_precedes_pdf_access_and_extraction(self):
         client, source, extraction, write = self.route(denied=True)
         self.assertEqual(self.request(client).status_code, 403)
+        self.authorizer.require.assert_called_once()
         source.assert_not_called()
         extraction.assert_not_called()
         write.assert_not_called()

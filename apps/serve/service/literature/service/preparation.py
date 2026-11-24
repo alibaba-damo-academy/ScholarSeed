@@ -67,13 +67,17 @@ class ReviewMaterials:
             )
             revision = source.snapshot["source_revision"]
             action_id = uuid4().hex
+            model_key = None
 
             async def invoke(compiled, number):
+                nonlocal model_key
                 require_current()
-                settings = json.loads(MODEL_CONFIG.read_text(encoding="utf-8"))
-                model_key = settings.get("stages", {}).get("processing", {}).get("model")
-                if not isinstance(model_key, str) or not model_key:
-                    raise ValueError("review_processing_model_missing")
+                if model_key is None:
+                    settings = json.loads(MODEL_CONFIG.read_text(encoding="utf-8"))
+                    configured = settings.get("stages", {}).get("processing", {}).get("model")
+                    if not isinstance(configured, str) or not configured:
+                        raise ValueError("review_processing_model_missing")
+                    model_key = configured
                 attempt = f"{action_id}-{number}"
                 record = await self.actions.invoke_compiled(
                     owner_id=live.user_id,

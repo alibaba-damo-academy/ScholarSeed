@@ -424,7 +424,7 @@ class ProcessLease:
             raise
         return process
 
-    def run_download(self, command, cwd=None, text=True, timeout=None):
+    def run_download(self, command, cwd=None, timeout=None):
         self.verify_browser()
         process = self.spawn("download", command, cwd)
         self.save(phase="running")

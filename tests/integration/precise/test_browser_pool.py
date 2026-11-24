@@ -20,13 +20,10 @@ from browser_pool import (
     PoolError,
     browser_kind,
     chrome_executable,
-    group_members,
-    record_browser_ready,
-    stop_process,
 )
 from browser_pool_support import cleanup_pool, pool_environment
 from io_utils import atomic_write_json
-from leases import process_identity
+from leases import group_members, process_identity, record_browser_ready, stop_process
 from profile_template import ProfileInUse, require_offline
 
 SCRIPTS = Path(__file__).resolve().parents[3] / "skills/community/precise-literature-search/scripts"
