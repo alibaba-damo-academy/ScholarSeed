@@ -832,7 +832,7 @@ def validate_reading_outcome(data: Any) -> None:
         storage = p.get("storage")
         if storage is not None and storage not in {"managed", "run"}:
             raise ContractError("reading outcome storage must be managed, run, or null")
-        if storage == "managed":
+        if structured and storage == "managed":
             if p.get("ref") != "paper:" + p["paper_id"] or p["file_path"] is not None:
                 raise ContractError("managed reading must use its exact ref, not a local PDF")
         elif p["status"] == "readable" and p["file_path"] is None:
