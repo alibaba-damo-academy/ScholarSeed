@@ -22,6 +22,7 @@ from service.capabilities.domain import (
     SkillAdmission,
 )
 from service.platform.activity import ActivityLease
+from service.platform.cards import DIRECT_CARD_VALIDATORS
 from service.platform.mcp import McpApplyRequest, McpPlanRequest, McpStatusRequest
 from service.platform.memory import (
     MEMORY_CAPABILITY,
@@ -558,7 +559,11 @@ class DisplayCardContent(BaseModel):
 class DisplayCard(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    type: str = Field(min_length=1, max_length=DISPLAY_CARD_TYPE_CHARS)
+    type: str = Field(
+        min_length=1,
+        max_length=DISPLAY_CARD_TYPE_CHARS,
+        json_schema_extra={"enum": sorted(DIRECT_CARD_VALIDATORS)},
+    )
     content: DisplayCardContent
 
 
@@ -1063,7 +1068,19 @@ BRIDGE_REQUESTS[("schedule", "create")] = BridgeOperation(
     requires_turn_context=True,
     guidance="Use only when the user explicitly asks to schedule future work and the instructions, timing and timezone are complete. Clarify missing information in conversation. Do not ask for a confirmation card. Reuse request_id on retries. The host saves the current model; do not supply execution. After success publish a scheduled-task display card with only the returned task_id. Never claim success on failure.",
 )
-BRIDGE_REQUESTS[("display-card", "publish")] = BridgeOperation(DisplayCard, DISPLAY_CARD_ROUTE)
+BRIDGE_REQUESTS[("display-card", "publish")] = BridgeOperation(
+    DisplayCard,
+    DISPLAY_CARD_ROUTE,
+    summary="Publish a typed display card in the current conversation turn.",
+    guidance=(
+        "Use the exact type listed in the request schema. After schedule/create succeeds, "
+        'publish {"type":"scheduled-task","content":{"data":{"task_id":"<returned task_id>"}}}. '
+        "On display_card_type_unknown, choose the matching exact value from valid_types; "
+        "suggested_type identifies the unique match for inline data, when available. "
+        "Retry only publication. Keep the saved task ID. Domain-owned cards use their own "
+        "publication operations."
+    ),
+)
 BRIDGE_REQUESTS[(PLUGIN_INSTALL_CAPABILITY, PLUGIN_INSTALL_OPERATION)] = BridgeOperation(
     PluginInstallation,
     PLUGIN_INSTALL_ROUTE,
