@@ -70,11 +70,11 @@ DEFAULT_BASE_URL = "https://scholarseed.damo.alibaba.com"
 SUBMIT_PATH = "/api/v1/feedback/submit"
 HTTP_TIMEOUT_S = 60.0
 
-# ── 上报约束 (与服务端 config.py 对齐, 客户端先挡一层) ──
+# ── Serve 转发前的本地上报约束 ──
 
 MAX_IMAGES = 10
 MAX_IMAGE_SIZE = 20 * 1024 * 1024
-# 即使每张图片都符合单图上限，多张合计仍可能占用过多内存。
+# 10 张图片若都达到单图上限，合计可达 200 MiB。
 # 因此另设每条反馈的图片总量上限，再将图片和诊断日志包一并提交给上游。
 MAX_IMAGES_TOTAL_SIZE = 40 * 1024 * 1024
 # 服务端硬上限 60MB。客户端按 40MB 收口: 压缩后的体积事前算不准, 留出余量比
