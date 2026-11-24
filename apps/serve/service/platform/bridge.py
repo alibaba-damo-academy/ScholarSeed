@@ -100,6 +100,7 @@ class BridgeOperation:
     response_type: type[BaseModel] | None = None
     requires_turn_context: bool = False
     guidance: str = ""
+    cli_exposed: bool = True
 
 
 WORKBENCH_TOOL_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "workbench/"
@@ -2332,6 +2333,7 @@ BLOCKING_OPERATIONS = BLOCKING_OPERATIONS | frozenset(
 BRIDGE_REQUESTS[(CONTRACT_CAPABILITY, CONTRACT_DESCRIBE_OPERATION)] = BridgeOperation(
     ContractDescribe,
     CONTRACT_DESCRIBE_ROUTE,
+    cli_exposed=False,
 )
 
 
@@ -2342,6 +2344,7 @@ BRIDGE_REQUESTS[(CONTRACT_CAPABILITY, CONTRACT_LIST_OPERATION)] = BridgeOperatio
     effect=READ_EFFECT,
     approval=NO_APPROVAL,
     response_type=ContractListResult,
+    cli_exposed=False,
 )
 BRIDGE_REQUESTS.update(
     {

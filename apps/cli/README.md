@@ -1,9 +1,11 @@
 # ScholarSeed CLI
 
-`scholarseed-cli help` lists capability groups offline. Use
-`scholarseed-cli help history list` for the request, prerequisites, receipt and
-a validated example. A running product turn can use `scholarseed-cli contract list`
-to check live availability.
+Use `scholarseed-cli --help` to list capabilities and
+`scholarseed-cli <capability> --help` to list operations. The operation's
+`--help` explains the request fields, defaults, constraints, prerequisites,
+confirmation and receipt, and includes an example validated by Serve's
+request model. Help works offline. Serve checks the current conversation,
+permissions and requested resources when you execute the operation.
 
 Use one of `--json`, `--stdin`, or `--request-file` for a business request.
 With no input flag, the client sends an empty object. Request-file paths start
@@ -17,7 +19,7 @@ Use the global `--context-file` flag to select a live turn's private context
 file for one invocation.
 
 ```sh
-scholarseed-cli --context-file "/absolute/path/to/context.json" contract list
+scholarseed-cli --context-file "/absolute/path/to/context.json" history list
 ```
 
 Omit the flag to use `SCHOLARSEED_BRIDGE_CONTEXT`. Both inputs require an

@@ -10,7 +10,7 @@
 
 交付优先使用类型明确的 `publish_artifacts` 工具。用户指定 CLI 或专用工具不可用时，
 通过授权 Shell 使用 `scholarseed-cli artifact publish-many`。运行
-`scholarseed-cli help artifact publish-many` 查看请求格式和回执。单文件也可使用
+`scholarseed-cli artifact publish-many --help` 查看请求格式和回执。单文件也可使用
 `scholarseed-cli artifact publish`。授权及错误恢复遵循 [CLI 协议](../README.zh.md)。
 完成请求及必要验证后发布交付物，检查每个成功回执并结束；失败不授权重做成功阶段或扩大任务。
 

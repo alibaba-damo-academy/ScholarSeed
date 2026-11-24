@@ -22,7 +22,7 @@ func invoke(args ...string) (int, string, string) {
 func TestOfflineHelpForEveryOperation(t *testing.T) {
 	registry := catalog.Load()
 	t.Setenv(registry.Wire.ContextEnv, "")
-	exit, root, _ := invoke("help")
+	exit, root, _ := invoke("--help")
 	if exit != 0 {
 		t.Fatal("root help failed")
 	}
@@ -32,6 +32,10 @@ func TestOfflineHelpForEveryOperation(t *testing.T) {
 	for name, summary := range registry.Groups {
 		if !strings.Contains(root, summary) {
 			t.Errorf("root help omitted %s", name)
+		}
+		exit, group, stderr := invoke(name, "--help")
+		if exit != 0 || stderr != "" || !strings.Contains(group, "Available Commands:") {
+			t.Errorf("group help failed for %s: %s", name, stderr)
 		}
 	}
 	for _, operation := range registry.Operations {
@@ -55,16 +59,51 @@ func TestUsageRecovery(t *testing.T) {
 		args []string
 		help string
 	}{
-		{[]string{"missing"}, "scholarseed-cli help"},
-		{[]string{"history", "missing"}, "scholarseed-cli help history"},
-		{[]string{"help", "history", "missing"}, "scholarseed-cli help history"},
-		{[]string{"history", "list", "--bad"}, "scholarseed-cli help history list"},
-		{[]string{"history", "list", "--call-id", "invalid"}, "scholarseed-cli help history list"},
-		{[]string{"history", "list", "--stdin", "--json", "{}"}, "scholarseed-cli help history list"},
+		{[]string{"missing"}, "scholarseed-cli --help"},
+		{[]string{"history", "missing"}, "scholarseed-cli history --help"},
+		{[]string{"help", "history", "missing"}, "scholarseed-cli history --help"},
+		{[]string{"history", "list", "--bad"}, "scholarseed-cli history list --help"},
+		{[]string{"history", "list", "--call-id", "invalid"}, "scholarseed-cli history list --help"},
+		{[]string{"history", "list", "--stdin", "--json", "{}"}, "scholarseed-cli history list --help"},
 	} {
 		exit, stdout, stderr := invoke(tt.args...)
 		if exit != 2 || stdout != "" || !strings.Contains(stderr, "Run "+tt.help+".") {
 			t.Errorf("%v returned %d, %q, %q", tt.args, exit, stdout, stderr)
+		}
+	}
+}
+
+func TestContractCommandsRemoved(t *testing.T) {
+	_, root, _ := invoke("--help")
+	if strings.Contains(root, "\n  contract ") {
+		t.Fatal("root help lists the retired contract group")
+	}
+	for _, args := range [][]string{{"contract"}, {"contract", "list"}, {"contract", "describe"}, {"help", "contract"}} {
+		exit, stdout, stderr := invoke(args...)
+		if exit != 2 || stdout != "" || !strings.Contains(stderr, "Run scholarseed-cli --help.") {
+			t.Errorf("%v returned %d, %q, %q", args, exit, stdout, stderr)
+		}
+	}
+}
+
+func TestOperationHelpExplainsRequestAndPrerequisites(t *testing.T) {
+	for _, tt := range []struct {
+		group, operation string
+		expected         []string
+	}{
+		{"history", "list", []string{"limit (optional) integer [minimum=1, maximum=20, default=5]"}},
+		{"resource", "read-text", []string{"paths (required) array of string [minItems=1, maxItems=20]"}},
+		{"schedule", "run", []string{"Open a conversation in the target project.", "User confirmation applies.", "revision (required) integer [minimum=1]"}},
+		{"literature", "delete", []string{"First use scholarseed-cli literature detail.", "User confirmation applies."}},
+	} {
+		exit, stdout, stderr := invoke(tt.group, tt.operation, "--help")
+		if exit != 0 || stderr != "" {
+			t.Errorf("%s %s help returned %d: %s", tt.group, tt.operation, exit, stderr)
+		}
+		for _, expected := range tt.expected {
+			if !strings.Contains(stdout, expected) {
+				t.Errorf("%s %s help omitted %q", tt.group, tt.operation, expected)
+			}
 		}
 	}
 }

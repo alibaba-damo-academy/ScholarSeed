@@ -1,6 +1,6 @@
 ---
 name: scholarseed-product-operations
-version: "2026.11.23+1"
+version: "2026.11.24+1"
 description: >-
   Use ScholarSeed product operations, conversation components, local code execution
   and project edits. Covers resources/PDFs, retrieval, history, delivery/imports,
@@ -9,7 +9,7 @@ description: >-
   operate the workbench, or for choosing displayed rows even if no card was requested.
   Skip for self-contained text answers unrelated to product usage.
 metadata:
-  version: "2026.11.23+1"
+  version: "2026.11.24+1"
 ---
 
 # ScholarSeed Product Operations
@@ -45,8 +45,8 @@ Do not load Bridge merely to run local code or use the native plan tool.
 | Create/edit a task Canvas | [Canvas](references/scholarseed-chat-ui/guides/canvas.md) |
 | Author an executable custom card/plugin | [Authoring](references/scholarseed-chat-ui/guides/authoring.md) |
 
-Before a Bridge call, read its short [protocol](references/scholarseed-cli/README.md)
-once and only the selected operation contract. For an unclear UI choice use the
+Before a Bridge call, read the short [protocol](references/scholarseed-cli/README.md)
+once and run the selected operation's `--help`. For an unclear UI choice use the
 [UI chooser](references/scholarseed-chat-ui/README.md), not every UI guide.
 
 For file-only transfer or processing, use the artifacts guide; File bytes are not
@@ -60,6 +60,6 @@ remain native product flows. This skill grants no access or write permission.
 For remembered file attention or annotations, use `perception.search` in the current
 project, then `perception.detail` or `perception.evidence` when the injected file
 memories are insufficient. These file memories complement the existing conversation
-`memory.*` tools. Read the generated reference for each operation. A paper comment
+`memory.*` tools. Use the selected operation's `--help`. A paper comment
 is evidence of local attention, not a universal user belief; archived fragments
 are historical and must not be presented as current file contents.

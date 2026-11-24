@@ -29,7 +29,7 @@
 | 创建或编辑任务 Canvas | [Canvas](references/scholarseed-chat-ui/guides/canvas.zh.md) |
 | 编写可执行自定义卡片或插件 | [创作](references/scholarseed-chat-ui/guides/authoring.md) |
 
-Bridge 调用前读取一次短[协议](references/scholarseed-cli/README.zh.md)，只读取目标操作契约。
+Bridge 调用前读取一次[协议](references/scholarseed-cli/README.zh.md)，再运行目标操作的 `--help`。
 UI 类型不明确时用 [UI 选择指南](references/scholarseed-chat-ui/README.md)，不读取全部 UI 文档。
 纯文件传输或处理使用产物指南；文件字节不是研究证据，不因 PDF 就加载检索或文献库流程。
 证据任务使用 pdf-evidence、web-search 或 project-literature；研究推理归 academic-research-guidance。

@@ -15,6 +15,7 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from service.chat.service.contracts import bundled_contracts
 from service.cli.catalog import CATALOG_PATH, HELP_SOURCE, catalog_bytes, check_catalog
 from service.platform.grants import BridgeGrant
 
@@ -27,6 +28,14 @@ MATCHING_CALL_ID = "53be1a16-efc2-41fe-8741-b72198d57228"
 class CatalogContract(unittest.TestCase):
     def test_generated_catalog_matches_serves_registry(self) -> None:
         check_catalog(REPOSITORY / CATALOG_PATH)
+
+    def test_discovery_is_not_exposed_as_a_cli_command(self) -> None:
+        catalog = json.loads(catalog_bytes())
+        self.assertNotIn("contract", catalog["groups"])
+        self.assertNotIn(
+            "contract", {operation["capability"] for operation in catalog["operations"]}
+        )
+        self.assertNotIn("contract.jsonl", bundled_contracts())
 
     def test_gate_rejects_missing_operations_placeholder_help_and_bad_examples(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -62,7 +71,7 @@ class CatalogContract(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout, b"")
         self.assertIn(b"retired", result.stderr)
-        self.assertIn(b"scholarseed-cli help", result.stderr)
+        self.assertIn(b"scholarseed-cli --help", result.stderr)
 
 
 @contextmanager

@@ -13,7 +13,7 @@ current-turn search, network and write restrictions; a direct link never bypasse
 
 Prefer the typed `publish_artifacts` tool for delivery. If the user requests the CLI or
 the typed tool is unavailable, use `scholarseed-cli artifact publish-many` through the
-authorized shell. Use `scholarseed-cli help artifact publish-many` for the request format
+authorized shell. Use `scholarseed-cli artifact publish-many --help` for the request format
 and receipt. For a single file, `scholarseed-cli artifact publish` is also available.
 Follow the [CLI protocol](../README.md) for authorization and error recovery.
 After the requested operation and necessary verification, publish the deliverables,
