@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
 import type { Project } from '../../api'
 import { useApp, type AppState } from '../../store'
-import { effectiveSessionModelKey } from '../../catalog'
+import { effectiveSessionModelKey, selectableActionModelKey } from '../../catalog'
 import { modelDefaultEffort } from '../../reasoning'
 import { scheduleLabels } from './labels'
 import { Timing } from './Timing'
@@ -52,13 +52,14 @@ import {
 
 /** Default form execution configuration: current conversation model, no references. */
 export function defaultExecution(state: AppState): ScheduleExecution {
-  const modelKey = effectiveSessionModelKey(
+  const preferred = effectiveSessionModelKey(
     state.catalog.models,
     state.model,
     state.activeSession,
     state.threads,
     state.draftModelId
   )
+  const modelKey = selectableActionModelKey(preferred, state.catalog.models, state.model)
   const model = state.catalog.models.find((entry) => entry.key === modelKey)
   return {
     model_key: modelKey,
@@ -89,7 +90,12 @@ export function Editor({
       ...newSchedule(),
       ...initial,
       timezone: editorTimezone(initial.timezone),
-      execution: structuredClone(initial.execution ?? defaultExecution(state)),
+      execution: structuredClone(
+        initial.execution ??
+          (editing
+            ? { model_key: '', reasoning_effort: '', references: [], contexts: [] }
+            : defaultExecution(state))
+      ),
     }
   })
   const [busy, setBusy] = useState(false)
@@ -113,8 +119,12 @@ export function Editor({
     }))
     setError(null)
   }
+  const modelAvailable = state.catalog.models.some(
+    (entry) => entry.key === value.execution.model_key && !entry.disabled
+  )
+  const canSave = modelAvailable && scheduleValid(value)
   const submit = async (): Promise<void> => {
-    if (pending.current || !scheduleValid(value)) return
+    if (pending.current || !canSave) return
     pending.current = true
     setBusy(true)
     setError(null)
@@ -307,7 +317,15 @@ export function Editor({
                 onChange={(execution) => update({ execution })}
               />
             </div>
-            {error !== null && (
+            {(!modelAvailable || error === 'schedule_model_unavailable') && (
+              <Alert
+                tone="error"
+                description={t(
+                  value.execution.model_key ? 'failureReasons.model' : 'modelRequired'
+                )}
+              />
+            )}
+            {error !== null && error !== 'schedule_model_unavailable' && (
               <Alert
                 tone="error"
                 description={t(
@@ -319,7 +337,7 @@ export function Editor({
               <DialogClose variant="outline" disabled={busy}>
                 {t('cancel')}
               </DialogClose>
-              <Button type="submit" disabled={busy || !scheduleValid(value)}>
+              <Button type="submit" disabled={busy || !canSave}>
                 {t(busy ? 'saving' : editing ? 'save' : 'createTask')}
               </Button>
             </DialogFooter>

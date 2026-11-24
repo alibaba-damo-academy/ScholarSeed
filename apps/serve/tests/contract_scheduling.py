@@ -245,15 +245,60 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
-        self.store = ScheduleStore(Content(Path(self.temporary.name)))
+        self.models = {"configured", "model", "saved-model"}
+        self.store = ScheduleStore(
+            Content(Path(self.temporary.name)), lambda key, actor: key in self.models
+        )
         self.schedule = Schedule(
             name="Research",
+            execution=ScheduleExecution(model_key="configured"),
             prompt="Summarize papers",
             frequency="weekly",
             time="09:00",
             timezone="Asia/Shanghai",
             weekdays=[0],
         )
+
+    async def test_run_requires_exact_saved_connection_even_with_another_model_available(self):
+        personal = "personal-one:qwen3.8-max"
+        schedule = self.schedule.model_copy(
+            update={"execution": ScheduleExecution(model_key=personal)}
+        )
+        self.models.add(personal)
+        task = self.store.save("project", "pinned", "owner", "local", schedule, None, True)
+        self.models.remove(personal)
+        self.models.add("personal-two:qwen3.8-max")
+        self.store.content.project = lambda _: SimpleNamespace(id="project", root="/project")
+        sessions = Mock(open=AsyncMock())
+        turns = Mock(post=AsyncMock())
+        scheduler = Scheduler(
+            self.store,
+            ScheduledExecution(self.store, sessions, turns, Mock(), ToolchainReadiness()),
+        )
+        for claim in ({"owner": "owner"}, {"now": task["next_at"]}):
+            run = self.store.claim("project", "pinned", **claim)
+            with self.assertLogs("service.scheduling.service", level="ERROR"):
+                await scheduler.perform(run)
+            record = self.store.list("project", "owner")["runs"][0]
+            self.assertEqual(
+                (record["status"], record["error"]), (RunState.FAILED, "schedule_model_unavailable")
+            )
+            self.assertIsNone(record["session_id"])
+        sessions.open.assert_not_awaited()
+        turns.post.assert_not_awaited()
+        with self.assertRaisesRegex(ValueError, "schedule_model_unavailable"):
+            self.store.save("project", "new", "owner", "local", schedule, None, True)
+        self.store.save("project", "pinned", "owner", "local", schedule, task["revision"], False)
+        with self.assertRaisesRegex(ValueError, "schedule_model_unavailable"):
+            self.store.save(
+                "project",
+                "empty",
+                "owner",
+                "local",
+                self.schedule.model_copy(update={"execution": None}),
+                None,
+                True,
+            )
 
     def bridge(self):
         app = FastAPI()
@@ -339,11 +384,12 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(disabled["enabled"])
         self.assertEqual(disabled["revision"], 2)
         self.assertEqual((await client.post(path + "enable", json=change)).status_code, 409)
-        body = self.schedule.model_copy(update={"name": "Revised"}).model_dump(mode="json")
+        body = {**self.schedule.model_dump(mode="json", exclude={"execution"}), "name": "Revised"}
         revised = await client.post(
             path + "update", json={**change, "revision": 2, "schedule": body}
         )
         self.assertEqual(revised.json()["task"]["name"], "Revised")
+        self.assertEqual(revised.json()["task"]["execution"]["model_key"], "configured")
         self.assertFalse(revised.json()["task"]["enabled"])
         enabled = await client.post(path + "enable", json={**change, "revision": 3})
         self.assertTrue(enabled.json()["task"]["enabled"])
@@ -405,7 +451,9 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         sessions = SimpleNamespace(bridge_caller=lambda _: live)
         self.store.content.project = lambda _: SimpleNamespace(available=True, archived_at=None)
         create = ScheduledCreation(self.store, sessions, "principal")
-        request = CreateSchedule(request_id="weather", schedule=self.schedule)
+        request = CreateSchedule(
+            request_id="weather", schedule=self.schedule.model_copy(update={"execution": None})
+        )
         first = create.create("session", "project", request)
         second = create.create("session", "project", request)
         self.assertEqual(first, second)
@@ -461,7 +509,7 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         for frequency, zone, created_at, expected in cases:
             with self.subTest(created_at=created_at, timezone=zone):
                 schedule = self.schedule.model_copy(
-                    update={"frequency": frequency, "timezone": zone}
+                    update={"frequency": frequency, "timezone": zone, "execution": None}
                 )
                 request = CreateSchedule(request_id=f"{zone}-{created_at}", schedule=schedule)
                 now = datetime.fromisoformat(created_at).timestamp()
@@ -754,8 +802,10 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
             }
         )
         self.assertNotIn("execution", card)
-        saved = self.store.save("project", "one", "owner", "actor", self.schedule, None, True)
-        self.assertNotIn("execution", saved)
+        self.store.save("project", "one", "owner", "actor", self.schedule, None, True)
+        legacy = self.schedule.model_dump_json(exclude={"execution"})
+        with transaction(self.store.database("project")) as connection:
+            connection.execute("UPDATE scheduled_tasks SET body=? WHERE id=?", (legacy, "one"))
         self.assertNotIn("execution", self.store.list("project", "owner")["tasks"][0])
         with_execution = validate_card(
             {
@@ -864,7 +914,11 @@ class ExecutionContract(unittest.IsolatedAsyncioTestCase):
                     "owner": "owner",
                     "actor": "actor",
                     "schedule": Schedule(
-                        name="Startup", prompt="Reply once", time="09:00", timezone="Asia/Shanghai"
+                        name="Startup",
+                        prompt="Reply once",
+                        time="09:00",
+                        timezone="Asia/Shanghai",
+                        execution=ScheduleExecution(model_key="configured"),
                     ),
                 }
                 pending = asyncio.create_task(execution(run))
@@ -941,7 +995,11 @@ class ExecutionContract(unittest.IsolatedAsyncioTestCase):
             )
         )
         schedule = Schedule(
-            name="Check", prompt="Reply once", time="09:00", timezone="Asia/Shanghai"
+            name="Check",
+            prompt="Reply once",
+            time="09:00",
+            timezone="Asia/Shanghai",
+            execution=ScheduleExecution(model_key="configured"),
         )
         run = {
             "project_id": "project",
@@ -1139,6 +1197,7 @@ class ExecutionContract(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(RuntimeError):
             await ScheduledExecution(store, sessions, turns, Mock(), ToolchainReadiness())(run)
         turns.post.assert_not_awaited()
+        store.attach.assert_not_called()
         store.finish.assert_not_called()
 
     async def test_execution_failure_is_recorded_not_reported_as_success(self):
