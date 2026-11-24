@@ -10,15 +10,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import {
-  Copy,
-  EllipsisVertical,
-  File,
-  Hammer,
-  Link2,
-  MessageCircle,
-  TextSelect,
-} from 'lucide-react'
+import { Copy, EllipsisVertical, File, Hammer, MessageCircle, TextSelect } from 'lucide-react'
 import { Icon } from '../../icons'
 
 import componentsPageSource from './ComponentsPage.tsx?raw'
@@ -37,6 +29,8 @@ import markdownExampleSource from './Markdown.tsx?raw'
 import { ResearchSample, ResearchScenes } from './Research'
 import researchExampleSource from './Research.tsx?raw'
 import { ConfirmationExample } from './Confirmation'
+import { ButtonScenes } from './Buttons'
+import { GeneralSample, GeneralScenes, GENERAL_SCENES, type GeneralKind } from './General'
 import { AnnotationDetails, type AnnotationDisplay } from '../../features/assistant/Notes'
 import { ConversationDirectory } from './Directory'
 import { conversationEntries } from './navigation'
@@ -133,7 +127,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
   Button,
-  NavigationButton,
   Calendar,
   Page,
   PageHeader,
@@ -222,7 +215,6 @@ import {
   InputOTPSeparator,
   InputOTPSlot,
   Label,
-  Link,
   LoadingFallback,
   LoadingOverlay,
   Menubar,
@@ -3172,6 +3164,12 @@ export function ComponentsPage({
     Boolean(researchKind) ||
     activeExample.startsWith('markdown-') ||
     [
+      'button',
+      'icon-button',
+      'link',
+      'icon-font',
+      'theme',
+      'token-swatches',
       'conversation-messages',
       'conversation-clarify',
       'conversation-clarification',
@@ -3204,6 +3202,16 @@ export function ComponentsPage({
   useThemeEffect(externalNavigation ? state.theme : themePreview)
 
   const sample = (id: string): ReactNode => {
+    if (Object.hasOwn(GENERAL_SCENES, id)) {
+      const kind = id as GeneralKind
+      return <GeneralSample kind={kind} scene={GENERAL_SCENES[kind][0]} />
+    }
+    if (id === 'button')
+      return (
+        <div className="flex">
+          <Button>{t('buttonPreview.actions.save')}</Button>
+        </div>
+      )
     if (id === 'conversation-results' || id === 'conversation-review')
       return <ResearchSample kind={id === 'conversation-results' ? 'results' : 'review'} />
     const markdown = markdownTypes.find((item) => `markdown-${item.id}` === id)
@@ -3744,52 +3752,9 @@ export function ComponentsPage({
                 <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
                   IconFont
                 </h2>
-                <div className="grid gap-[var(--vds-space-5)]">
-                  <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-3)]">
-                    <span className="grid size-[48px] place-items-center rounded-[var(--vds-radius-4)] bg-[var(--vds-surface-muted)] text-[var(--vds-text-primary)]">
-                      <IconFont
-                        className="leading-none"
-                        style={{ fontSize: 24 }}
-                        type="line-tool-setting"
-                      />
-                    </span>
-                    <span className="grid size-[48px] place-items-center rounded-[var(--vds-radius-4)] bg-[var(--vds-help-light-bg-default)] text-[var(--vds-help-text-primary)]">
-                      <IconFont
-                        className="leading-none"
-                        style={{ fontSize: 24 }}
-                        type="a-line-status-help"
-                      />
-                    </span>
-                    <span className="grid size-[48px] place-items-center rounded-[var(--vds-radius-4)] bg-[var(--vds-success-light-bg-default)] text-[var(--vds-success-text-primary)]">
-                      <IconFont
-                        className="leading-none"
-                        style={{ fontSize: 24 }}
-                        type="line-operation-select"
-                      />
-                    </span>
-                    <span className="grid size-[48px] place-items-center rounded-[var(--vds-radius-4)] bg-[var(--vds-warning-light-bg-default)] text-[var(--vds-warning-text-primary)]">
-                      <IconFont
-                        className="leading-none"
-                        style={{ fontSize: 24 }}
-                        type="line-tool-flash"
-                      />
-                    </span>
-                  </div>
-                  <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                    <Button icon={<IconFont type="line-tool-appendix" />}>
-                      {t('attachments.add')}
-                    </Button>
-                    <Button
-                      icon={<IconFont type="line-operation-filter-shape" />}
-                      variant="outline"
-                    >
-                      {t('attachments.filter')}
-                    </Button>
-                    <Button icon={<IconFont type="line-tool-setting" />} variant="secondary">
-                      {t('attachments.settings')}
-                    </Button>
-                  </div>
-                </div>
+                {activeExample === 'icon-font' && (
+                  <GeneralScenes kind="icon-font" reference={sceneReference} />
+                )}
               </section>
 
               <section
@@ -4213,32 +4178,9 @@ export function ComponentsPage({
                 <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
                   {t('link.title')}
                 </h2>
-                <p className="text-[var(--vds-text-secondary)]">{t('link.description')}</p>
-                <div className="grid min-w-0 gap-[var(--vds-space-4)]" data-testid="link-examples">
-                  <div>
-                    <Link href="#link">{t('link.default')}</Link>
-                  </div>
-                  <div>
-                    <Link href="#link" icon={<Link2 />}>
-                      {t('link.icon')}
-                    </Link>
-                  </div>
-                  <div>
-                    <Link href="https://example.com/" target="_blank">
-                      {t('link.newTab')}
-                    </Link>
-                  </div>
-                  <div>
-                    <Link href="#link" disabled>
-                      {t('link.disabled')}
-                    </Link>
-                  </div>
-                  <div className="min-w-0 max-w-[var(--vds-layout-reading-width)]">
-                    <Link href="https://example.com/research?query=long-address-without-spaces-and-with-original-query-parameters&source=component-preview#result">
-                      https://example.com/research?query=long-address-without-spaces-and-with-original-query-parameters&amp;source=component-preview#result
-                    </Link>
-                  </div>
-                </div>
+                {activeExample === 'link' && (
+                  <GeneralScenes kind="link" reference={sceneReference} />
+                )}
               </section>
 
               <section className={exampleSectionClass('empty-copy', activeExample)} id="empty-copy">
@@ -5807,71 +5749,7 @@ export function ComponentsPage({
                 <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
                   Button
                 </h2>
-                <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                  <Button size="content" variant="outline">
-                    <span>
-                      {t('elements.content')}
-                      <br />
-                      {t('elements.multiline')}
-                    </span>
-                  </Button>
-                  <Button className="min-h-24 min-w-48 flex-col" size="content" variant="dropzone">
-                    <span>{t('elements.dropzone')}</span>
-                    <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
-                      {t('elements.dropHelp')}
-                    </span>
-                  </Button>
-                  <Button size="standard">{t('elements.standard')}</Button>
-                  <Button>{t('elements.default')}</Button>
-                  <Button disabled>{t('elements.defaultDisabled')}</Button>
-                  <Button variant="secondary">{t('elements.secondary')}</Button>
-                  <Button disabled variant="secondary">
-                    {t('elements.secondaryDisabled')}
-                  </Button>
-                  <Button variant="tertiary">{t('elements.tertiary')}</Button>
-                  <Button disabled variant="tertiary">
-                    {t('elements.tertiaryDisabled')}
-                  </Button>
-                  <Button variant="destructive">{t('elements.destructive')}</Button>
-                  <Button disabled variant="destructive">
-                    {t('elements.destructiveDisabled')}
-                  </Button>
-                  <Button variant="outline">{t('elements.outline')}</Button>
-                  <Button disabled variant="outline">
-                    {t('elements.outlineDisabled')}
-                  </Button>
-                  <Button variant="ghost">{t('elements.ghost')}</Button>
-                  <Button disabled variant="ghost">
-                    {t('elements.ghostDisabled')}
-                  </Button>
-                  <Button variant="warning">{t('elements.warning')}</Button>
-                  <Button disabled variant="warning">
-                    {t('elements.warningDisabled')}
-                  </Button>
-                </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                  <Button size="md">{t('elements.medium')}</Button>
-                  <Button size="sm">{t('elements.small')}</Button>
-                  <Button size="xs">{t('elements.extraSmall')}</Button>
-                  <Button size="lg">{t('elements.large')}</Button>
-                  <Button aria-label={t('elements.refresh')} icon={refreshIcon} variant="icon" />
-                  <Button aria-label={t('elements.add')} icon={refreshIcon} variant="ghostIcon" />
-                  <Button
-                    aria-label={t('elements.smallGhost')}
-                    icon={refreshIcon}
-                    size="sm"
-                    variant="ghostIcon"
-                  />
-                </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                  <Button loading>{t('elements.loading')}</Button>
-                  <Button className="max-w-[220px]">{t('elements.long')}</Button>
-                  <NavigationButton
-                    className="w-[var(--vds-project-selector-width)]"
-                    label={t('elements.long')}
-                  />
-                  <NavigationButton disabled label={t('elements.ghostDisabled')} />
-                </div>
+                {activeExample === 'button' && <ButtonScenes reference={sceneReference} />}
               </section>
 
               <section
@@ -5881,54 +5759,9 @@ export function ComponentsPage({
                 <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
                   IconButton
                 </h2>
-                <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                  <IconButton
-                    icon={<IconFont type="line-operation-add" />}
-                    label={t('elements.iconAction')}
-                    size="mini"
-                    variant="tertiary"
-                  />
-                  <IconButton
-                    icon={refreshIcon}
-                    label={t('elements.refresh')}
-                    size="xs"
-                    variant="ghost"
-                  />
-                  <IconButton
-                    icon={refreshIcon}
-                    label={t('elements.refresh')}
-                    size="sm"
-                    variant="ghost"
-                  />
-                  <IconButton icon={refreshIcon} label={t('elements.refresh')} />
-                  <IconButton
-                    icon={refreshIcon}
-                    label={t('elements.refresh')}
-                    size="lg"
-                    variant="secondary"
-                  />
-                  <IconButton disabled icon={refreshIcon} label={t('elements.refresh')} />
-                  <IconButton
-                    icon={<IconFont type="line-operation-add" />}
-                    label={t('elements.iconAction')}
-                    size="lg"
-                    variant="ghost"
-                  />
-                  <IconButton
-                    aria-pressed
-                    icon={<IconFont type="line-operation-add" />}
-                    label={t('elements.iconSelected')}
-                    size="lg"
-                    variant="ghost"
-                  />
-                  <IconButton
-                    loading
-                    icon={refreshIcon}
-                    label={t('elements.iconLoading')}
-                    size="lg"
-                    variant="ghost"
-                  />
-                </div>
+                {activeExample === 'icon-button' && (
+                  <GeneralScenes kind="icon-button" reference={sceneReference} />
+                )}
               </section>
 
               <section className={exampleSectionClass('input', activeExample)} id="input">
@@ -6405,73 +6238,9 @@ export function ComponentsPage({
                 <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
                   Theme
                 </h2>
-                <div className="grid gap-[var(--vds-space-4)]">
-                  <div
-                    className="grid gap-[var(--vds-space-5)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-5)] text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-1-center)]"
-                    data-theme={themePreview}
-                  >
-                    <div className="grid gap-[var(--vds-space-2)]">
-                      <Badge variant="brand">
-                        {t(themePreview === 'dark' ? 'theme.dark' : 'theme.light')}
-                      </Badge>
-                      <h3 className="m-0 text-[length:var(--vds-font-title)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-title)] text-[var(--vds-text-primary)]">
-                        {t('theme.title')}
-                      </h3>
-                      <p className="m-0 max-w-2xl text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
-                        {t('theme.description')}
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-[var(--vds-space-3)] max-[960px]:grid-cols-1">
-                      <Card>
-                        <CardHeader>
-                          <CardTitle>{t('theme.workspace')}</CardTitle>
-                          <CardDescription>{t('theme.colors')}</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                          <div className="grid gap-[var(--vds-space-2)]">
-                            <ProgressBar label={t('theme.sync')} value={68} />
-                            <Alert
-                              description={t('theme.applied')}
-                              title={t('theme.healthy')}
-                              tone="success"
-                            />
-                          </div>
-                        </CardContent>
-                        <CardFooter>
-                          <Button size="sm">{t('theme.primary')}</Button>
-                          <Button size="sm" variant="secondary">
-                            {t('theme.secondary')}
-                          </Button>
-                        </CardFooter>
-                      </Card>
-
-                      <div className="grid content-start gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]">
-                        <h4 className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
-                          {t('theme.semantic')}
-                        </h4>
-                        <div className="flex min-w-0 flex-wrap gap-[var(--vds-space-2)]">
-                          <Badge variant="brand">Brand</Badge>
-                          <Badge variant="success">Success</Badge>
-                          <Badge variant="warning">Warning</Badge>
-                          <Badge variant="danger">Danger</Badge>
-                        </div>
-                      </div>
-
-                      <div className="grid content-start gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]">
-                        <h4 className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
-                          {t('theme.palette')}
-                        </h4>
-                        <div className="grid grid-cols-4 gap-[var(--vds-space-2)]">
-                          <span className="min-h-10 rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)]" />
-                          <span className="min-h-10 rounded-[var(--vds-radius-3)] bg-[var(--vds-bg-gray-default)]" />
-                          <span className="min-h-10 rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-bg-default)]" />
-                          <span className="min-h-10 rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-light-bg-default)]" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                {activeExample === 'theme' && (
+                  <GeneralScenes kind="theme" reference={sceneReference} />
+                )}
               </section>
 
               <section
@@ -6481,38 +6250,9 @@ export function ComponentsPage({
                 <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
                   Token Swatches
                 </h2>
-                <div className="grid grid-cols-5 gap-[var(--vds-space-2)] max-[860px]:grid-cols-2">
-                  <span
-                    className="grid min-h-14 place-items-end rounded-[var(--vds-radius-3)] p-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-static-white)]"
-                    style={{ background: 'var(--vds-brand-6)' }}
-                  >
-                    brand
-                  </span>
-                  <span
-                    className="grid min-h-14 place-items-end rounded-[var(--vds-radius-3)] p-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-static-white)]"
-                    style={{ background: 'var(--vds-success-6)' }}
-                  >
-                    success
-                  </span>
-                  <span
-                    className="grid min-h-14 place-items-end rounded-[var(--vds-radius-3)] p-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-static-white)]"
-                    style={{ background: 'var(--vds-warning-6)' }}
-                  >
-                    warning
-                  </span>
-                  <span
-                    className="grid min-h-14 place-items-end rounded-[var(--vds-radius-3)] p-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-static-white)]"
-                    style={{ background: 'var(--vds-error-6)' }}
-                  >
-                    error
-                  </span>
-                  <span
-                    className="grid min-h-14 place-items-end rounded-[var(--vds-radius-3)] p-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-static-white)]"
-                    style={{ background: 'var(--vds-help-6)' }}
-                  >
-                    help
-                  </span>
-                </div>
+                {activeExample === 'token-swatches' && (
+                  <GeneralScenes kind="token-swatches" reference={sceneReference} />
+                )}
               </section>
             </div>
             {!externalNavigation &&

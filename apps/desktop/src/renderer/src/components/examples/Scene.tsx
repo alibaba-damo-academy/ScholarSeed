@@ -1,4 +1,5 @@
 import { useContext, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Check, Copy, RotateCcw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -12,7 +13,7 @@ import {
   TooltipTrigger,
 } from '../ui'
 import { ExampleCode } from './Showcase'
-import { ExampleNavigationContext } from './context'
+import { ExampleNavigationContext, SceneHeaderContext } from './context'
 
 export type SceneReference = (selected: () => string[], code: string) => ReactNode
 
@@ -76,6 +77,9 @@ export function Scene({
   reference,
   onReset,
   testId,
+  stageClassName = '',
+  tabsInHeader = false,
+  options,
   children,
 }: {
   controls: ReactNode
@@ -85,27 +89,35 @@ export function Scene({
   reference?: SceneReference
   onReset: () => void
   testId?: string
+  stageClassName?: string
+  tabsInHeader?: boolean
+  options?: ReactNode
   children: ReactNode
 }): ReactNode {
   const { t } = useTranslation('examples')
   const [mode, setMode] = useState('preview')
+  const header = useContext(SceneHeaderContext)
+  const tabs = (
+    <Tabs className="ml-auto w-fit shrink-0" value={mode} onValueChange={setMode}>
+      <TabsList aria-label={t('shell.preview')}>
+        <TabsTrigger value="preview">{t('shell.preview')}</TabsTrigger>
+        <TabsTrigger value="code">{t('shell.code')}</TabsTrigger>
+      </TabsList>
+    </Tabs>
+  )
   return (
     <div className="grid min-w-0 gap-[var(--vds-space-4)]" data-testid="example-scene">
       <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
         {controls}
-        <Tabs className="ml-auto w-fit shrink-0" value={mode} onValueChange={setMode}>
-          <TabsList aria-label={t('shell.preview')}>
-            <TabsTrigger value="preview">{t('shell.preview')}</TabsTrigger>
-            <TabsTrigger value="code">{t('shell.code')}</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        {tabsInHeader && header ? createPortal(tabs, header) : tabs}
       </div>
       <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
         {description}
       </p>
+      {options}
       <div
         data-testid="example-stage"
-        className="group/code-stage group/scene relative grid min-h-[var(--vds-component-preview-height)] min-w-0 content-center rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-4)] pb-[calc(var(--vds-control-height-sm)+var(--vds-space-4))]"
+        className={`group/code-stage group/scene relative grid min-h-[var(--vds-component-preview-height)] min-w-0 content-center rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-4)] pb-[calc(var(--vds-control-height-sm)+var(--vds-space-4))] ${stageClassName}`}
       >
         <div data-testid={testId} className="min-w-0">
           {mode === 'code' ? <SceneCode key={code} code={code} /> : children}
