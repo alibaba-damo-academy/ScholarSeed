@@ -1102,7 +1102,7 @@ BRIDGE_REQUESTS[("schedule", "create")] = BridgeOperation(
     approval=NO_APPROVAL,
     response_type=CreatedSchedule,
     requires_turn_context=True,
-    guidance="Use only when the user explicitly asks to schedule future work and the instructions, timing and timezone are complete. Clarify missing information in conversation. Do not ask for a confirmation card. Reuse request_id on retries. The host saves the current model; do not supply execution. After success publish a scheduled-task display card with only the returned task_id. Never claim success on failure.",
+    guidance="Use only when the user explicitly asks to schedule future work and the instructions, timing and timezone are complete. Clarify missing information in conversation. Do not ask for a confirmation card. Reuse request_id on retries. The host saves the current model; do not supply execution. After success publish a scheduled-task display card with only the returned task_id. In the accompanying chat reply, state the first planned run date, time and UTC offset from first_run_at. Never claim success on failure.",
 )
 SCHEDULE_MANAGEMENT = {
     "list": (
