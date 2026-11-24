@@ -362,6 +362,20 @@ test('native business storyboards expose selected scenes and preserve distinct c
     await directory.getByRole('button', { name: label, exact: true }).click()
     const scene = product.getByTestId('example-scene')
     await expect(scene.getByTestId('business-scene')).toBeVisible()
+    const core = product.getByTestId('component-core')
+    if (label === examplesZh.menu['account-panel']) {
+      await expect(core.getByRole('button', { name: label, exact: true })).toHaveCount(0)
+      await expect(core.getByRole('navigation')).toBeVisible()
+      await core.scrollIntoViewIfNeeded()
+      await product.screenshot({ path: testInfo.outputPath('account-panel-core-direct.png') })
+    }
+    if (label === examplesZh.menu.feedback) {
+      await expect(core.getByRole('button', { name: label, exact: true })).toHaveCount(0)
+      await expect(core.frameLocator('iframe').getByRole('dialog')).toBeVisible()
+      await expect(product.getByRole('dialog')).toHaveCount(0)
+      await core.scrollIntoViewIfNeeded()
+      await product.screenshot({ path: testInfo.outputPath('feedback-core-direct.png') })
+    }
     const variants = scene.getByRole('group', { name: examplesZh.generalPreview.variants, exact: true })
     for (const variant of await variants.getByRole('button').all()) {
       await variant.click()
