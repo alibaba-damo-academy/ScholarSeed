@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sqlite3
+from functools import partial
 from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
@@ -48,7 +49,7 @@ class ReviewMaterials:
     def __init__(self, database: Path, actions: AssistantActionService, activities: Activities):
         self.database = database
         self.actions = actions
-        self.activities = activities
+        self._finish_thread = partial(activities.finish_thread, ActivityDomain.BRIDGE)
         self.extractions: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
         # Bound simultaneous PDF decoding and model calls across review workspaces.
         self.slots = asyncio.Semaphore(4)
@@ -89,9 +90,30 @@ class ReviewMaterials:
                 return str(exc) if isinstance(exc, ValueError) else type(exc).__name__
             return None
 
-        results = await asyncio.gather(
-            *(prepare_one(pid, revision) for pid, revision in requests.items())
-        )
+        tasks = [
+            asyncio.create_task(prepare_one(pid, revision)) for pid, revision in requests.items()
+        ]
+        batch = asyncio.gather(*tasks)
+        try:
+            # Keep cancellation of the children under the batch owner's control.
+            await asyncio.wait((batch,))
+            results = batch.result()
+        except BaseException:
+            for task in tasks:
+                if not task.done() and not task.cancelling():
+                    task.cancel()
+            # Keep ownership of the remaining actions until their cleanup finishes,
+            # even if the request is cancelled again during shutdown.
+            joined = asyncio.gather(batch, *tasks, return_exceptions=True)
+            cancellation = None
+            while not joined.done():
+                try:
+                    await asyncio.shield(joined)
+                except asyncio.CancelledError as error:
+                    cancellation = error
+            if cancellation is not None:
+                raise cancellation
+            raise
         require_current()
         failures = {pid: error for pid, error in zip(requests, results, strict=True) if error}
         completed = [pid for pid in requests if pid not in failures]
@@ -103,8 +125,7 @@ class ReviewMaterials:
         }
 
     async def _read(self, live, workspace, name, limit):
-        return await self.activities.to_thread(
-            ActivityDomain.BRIDGE,
+        return await self._finish_thread(
             read_scoped_file,
             live.runtime_workdir,
             scoped_workspace_path(workspace, name),
@@ -112,8 +133,7 @@ class ReviewMaterials:
         )
 
     async def _write_result(self, live, workspace, pid, result):
-        await self.activities.to_thread(
-            ActivityDomain.BRIDGE,
+        await self._finish_thread(
             write_reading_bundle,
             live.runtime_workdir,
             scoped_workspace_path(workspace, material_result(pid)),
@@ -154,8 +174,7 @@ class ReviewMaterials:
             if sha256(payload).hexdigest() != revision:
                 raise ValueError("review_material_source_changed")
         if context is not None and context.project_id:
-            managed = await self.activities.to_thread(
-                ActivityDomain.BRIDGE,
+            managed = await self._finish_thread(
                 ManagedFulltexts().managed_fulltext_document,
                 context.project_id,
                 pid,
@@ -173,8 +192,7 @@ class ReviewMaterials:
         verified = managed is not None or bool(revision and local_revision == revision)
         check()
         source = (
-            await self.activities.to_thread(
-                ActivityDomain.BRIDGE,
+            await self._finish_thread(
                 prepare_pdf,
                 payload,
                 title if verified else "",
@@ -246,6 +264,7 @@ class ReviewMaterials:
                             (paper.get("paper_type") or "") if verified or payload is None else ""
                         ),
                         require_current=check,
+                        run_in_thread=self._finish_thread,
                     )
                 except ComprehensionError as error:
                     if payload is not None or error.code != EXTRACTION_INCOMPLETE:
