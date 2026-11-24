@@ -1,4 +1,120 @@
 {
+  "generalPreview": {
+    "variants": "Typical variants",
+    "labels": {
+      "primary": "Primary action",
+      "secondary": "Secondary action",
+      "neutral": "Neutral action",
+      "ghost": "Low emphasis",
+      "text": "Text link",
+      "icon": "Link with icon",
+      "external": "Open in new tab",
+      "long": "Long address",
+      "semantic": "Semantic icons",
+      "buttons": "Icons with text",
+      "light": "Light theme",
+      "dark": "Dark theme",
+      "all": "Full palette",
+      "brand": "Brand",
+      "success": "Success",
+      "warning": "Warning",
+      "error": "Error",
+      "help": "Information"
+    },
+    "descriptions": {
+      "primary": "Emphasize a frequent icon action with a strong fill; explore size and state.",
+      "secondary": "Use moderate emphasis for supporting icon actions.",
+      "neutral": "Use a neutral fill for a compact icon entry.",
+      "ghost": "Use for lightweight toolbar actions; compare normal, disabled, loading, and selected states.",
+      "text": "Use for ordinary navigation within content; explore the disabled state.",
+      "icon": "Add an icon alongside the text to clarify the link purpose.",
+      "external": "Open an external link in a new tab; clicking leaves the current preview context.",
+      "long": "Preserve the full address and query parameters to inspect long-text wrapping.",
+      "semantic": "Retain settings, information, success, and warning icons and their semantic colors.",
+      "buttons": "Combine attachment, filtering, and settings icons with button text.",
+      "light": "Inspect cards, progress, alerts, buttons, semantic colors, and surfaces in the light theme.",
+      "dark": "Compare the same content in the dark theme; only the sample region changes.",
+      "all": "Compare all five existing brand, success, warning, error, and information swatches.",
+      "brand": "Inspect the brand swatch for primary actions and brand emphasis.",
+      "success": "Inspect the success swatch for completion and positive outcomes.",
+      "warning": "Inspect the warning swatch for states requiring caution.",
+      "error": "Inspect the error swatch for failures and exceptions.",
+      "help": "Inspect the information swatch for explanations and supporting information."
+    },
+    "states": {
+      "normal": "Normal",
+      "disabled": "Disabled",
+      "loading": "Loading",
+      "selected": "Selected"
+    },
+    "sizes": {
+      "mini": "Mini",
+      "xs": "Compact",
+      "sm": "Small",
+      "md": "Regular",
+      "lg": "Large"
+    },
+    "colors": {
+      "brand": "Brand",
+      "success": "Success",
+      "warning": "Warning",
+      "error": "Error",
+      "help": "Information"
+    }
+  },
+  "buttonPreview": {
+    "variants": "Typical button variants",
+    "sizes": "Size comparison",
+    "controls": { "size": "Size", "state": "State", "icon": "With icon" },
+    "sizeLabels": {
+      "xs": "Compact · 24",
+      "sm": "Small · 28",
+      "md": "Regular · 32",
+      "standard": "Standard · 36",
+      "lg": "Large · 40"
+    },
+    "stateLabels": { "normal": "Normal", "disabled": "Disabled", "loading": "Loading" },
+    "labels": {
+      "primary": "Primary action",
+      "secondary": "Secondary action",
+      "neutral": "Neutral action",
+      "outline": "Outlined action",
+      "ghost": "Low emphasis",
+      "destructive": "Destructive action",
+      "warning": "Caution action",
+      "icon": "Icon only",
+      "multiline": "Multiline content",
+      "dropzone": "File selection area",
+      "navigation": "Long-name navigation"
+    },
+    "descriptions": {
+      "primary": "Use for the most important action; explore size, state, and icon options.",
+      "secondary": "Use for supporting actions alongside a primary action while remaining clearly clickable.",
+      "neutral": "Use a neutral fill for ordinary actions without competing with the primary action.",
+      "outline": "Use a clear outline for supporting actions such as cancellation or back navigation.",
+      "ghost": "Reduce fill and border emphasis for toolbar and inline actions.",
+      "destructive": "Use the danger color for destructive actions such as deletion.",
+      "warning": "Use the caution color for actions requiring care.",
+      "icon": "Use for recognizable shortcuts in limited space; compare filled and unfilled treatments.",
+      "multiline": "Allow height to follow the content when an action needs a title and supporting text.",
+      "dropzone": "A dashed area emphasizes file selection; this example shows appearance only and does not select or upload files.",
+      "navigation": "Compare ordinary buttons and navigation entries with long action or project names."
+    },
+    "actions": {
+      "save": "Save changes",
+      "report": "View research report",
+      "reportHelp": "Charts and analysis findings",
+      "saving": "Saving changes",
+      "preview": "Preview",
+      "cancel": "Cancel",
+      "more": "More actions",
+      "details": "View details",
+      "delete": "Delete file",
+      "pause": "Pause task",
+      "choose": "Choose research material",
+      "chooseHelp": "PDF, image, or document · visual example"
+    }
+  },
   "coreAttachmentTitle": "research.pdf",
   "canvasCoreDescription": "Display interactive canvas content for structured conversation results.",
   "openuiCoreDescription": "Display generated interfaces combining forms, charts, and content components.",
