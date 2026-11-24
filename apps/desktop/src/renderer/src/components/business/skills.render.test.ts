@@ -102,6 +102,47 @@ test('skill titles retain typography and show tooltips only when truncated', asy
   }
 })
 
+test('connector card text shows tooltips only on overflow', async () => {
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+  try {
+    const page = await browser.newPage({ viewport: VIEWPORT })
+    const baseUrl = await fixtureUrl()
+    for (const size of [1, 6, 30]) {
+      await page.goto(new URL(`/__skills?center=1&connectorText=${size}`, baseUrl).href)
+      await openCenterSection(page, '连接器')
+      await openConnectorScope(page, 'mine')
+      const card = page.getByTestId('connector-github')
+      for (const selector of ['h3', 'p']) {
+        const text = card.locator(`${selector} [data-slot="ellipsis-text"]`)
+        await expect(text).toBeVisible()
+        await expect(text).toHaveCSS('font-weight', selector === 'h3' ? '500' : '400')
+        await expect(text).toHaveCSS('font-size', selector === 'h3' ? '14px' : '12px')
+        await text.hover()
+        if (size === 30) {
+          await expect(text).toHaveAttribute('data-overflowing', 'true')
+          await expect(page.getByRole('tooltip')).toHaveText(await text.innerText())
+        } else {
+          await page.waitForTimeout(700)
+          await expect(page.getByRole('tooltip')).toHaveCount(0)
+        }
+        if (selector === 'p' && size === 6) {
+          assert.equal(
+            await text.evaluate(
+              (element) =>
+                element.clientHeight / Number.parseFloat(getComputedStyle(element).lineHeight)
+            ),
+            2
+          )
+        }
+      }
+      await card.locator('p [data-slot="ellipsis-text"]').click()
+      await expect(page.getByTestId('connector-detail')).toBeVisible()
+    }
+  } finally {
+    await browser.close()
+  }
+})
+
 function fixtureUrl(kind: FixtureKind = 'skills'): Promise<string> {
   return (fixtureUrls[kind] ??= (async () => {
     const server = await servers.create({
@@ -457,6 +498,8 @@ if (location.search.includes('emptyConnectors')) for (const item of connectors) 
 if (location.search.includes('twoConnectors')) connectors[0].installed = true
 window.connectorRequests = []
 if (location.search.includes('longConnector')) connectors[1].name = 'QA_连续长名称_'.repeat(16)
+const connectorText = new URLSearchParams(location.search).get('connectorText')
+if (connectorText) Object.assign(connectors[1], { custom: true, name: Number(connectorText) === 30 ? '连接器标题'.repeat(30) : 'GitHub', description: '科研技能描述'.repeat(Number(connectorText)) })
 window.scholarseed = { openExternal: async url => { window.skillActions.push(url) }, mcpSettings: async request => {
   if (request.operation === 'connectors') {
     if (location.search.includes('delayConnectors')) await new Promise(() => {})
