@@ -182,7 +182,7 @@ export async function createDownloadBrowserTransport(options: {
       } finally {
         await lease.context?.dispose()
       }
-      await Promise.all([...lease.publications])
+      await Promise.allSettled([...lease.publications])
       for (const writer of lease.writers) writer.close()
       if (lease.staging) await rm(lease.staging, { recursive: true, force: true })
       if (lease.scratch) await rm(lease.scratch, { recursive: true, force: true })
@@ -268,6 +268,7 @@ export async function createDownloadBrowserTransport(options: {
             void publication.then(
               () => owned.publications.delete(publication),
               () => {
+                owned.publications.delete(publication)
                 progress('canceled')
                 options.log('[download-browser] file handoff failed')
               }
