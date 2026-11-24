@@ -1264,6 +1264,7 @@ class ExecutionContract(unittest.IsolatedAsyncioTestCase):
         )
         self.assertNotIn("assistant_context_revision", turns.post.call_args.args[1])
         self.assertTrue(turns.post.call_args.kwargs["prepared_activity"])
+        self.assertEqual(turns.post.call_args.kwargs.get("source"), "scheduled_execution")
         self.assertTrue(turns.post.call_args.args[1]["wait"])
         sessions.status.assert_not_called()
         store.finish.assert_called_once_with("project", "run", RunState.COMPLETED, None)

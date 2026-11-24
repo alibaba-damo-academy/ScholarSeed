@@ -73,6 +73,7 @@ from service.chat.constants import (
     USER_MESSAGE_ORIGIN_STEER,
     USER_MESSAGE_ORIGIN_TURN,
     FollowUpMode,
+    TurnSource,
 )
 from service.chat.persistence.catalog import (
     QUEUE_PURPOSE_AUTHORIZATION,
@@ -185,6 +186,11 @@ SESSION_MODEL_SWITCH_FAILED = "session_model_switch_failed"
 ASSISTANT_CONTEXT_UNAVAILABLE = "assistant_context_unavailable"
 ASSISTANT_CONTEXT_REVISION_INVALID = "assistant_context_revision_invalid"
 QUEUED_ASSISTANT_SNAPSHOT_ID = "assistant_snapshot_id"
+QUEUED_TURN_SOURCE = "queued_turn_source"
+SCHEDULED_EXECUTION_CONTEXT = (
+    "For this turn only, you are executing an existing scheduled task. Carry out its instructions now. "
+    "Do not offer to set up the same task again. Create or change a schedule only if the task explicitly asks."
+)
 ASSISTANT_CONTEXT_CLIENT_ID_REQUIRED = "assistant_context_client_id_required"
 ASSISTANT_CONTEXT_FINALIZE_FAILED = "assistant_context_finalize_failed"
 QUEUED_RECONCILE_APPLIED = "applied"
@@ -473,7 +479,12 @@ class TurnService:
         expected_model_id: str = "",
         prepared_activity: bool = False,
         display_text: str | None = None,
+        source: TurnSource = TurnSource.CHAT,
     ) -> tuple[dict[str, Any], int]:
+        if QUEUED_TURN_SOURCE in body:
+            return {"ok": False, "error": TURN_INPUT_INVALID}, HTTP_BAD_REQUEST
+        if source is not TurnSource.CHAT:
+            body = {**body, QUEUED_TURN_SOURCE: source.value}
         if purpose not in {QUEUE_PURPOSE_TURN, QUEUE_PURPOSE_AUTHORIZATION}:
             raise ValueError("unsupported turn purpose")
         try:
@@ -2404,6 +2415,8 @@ class TurnService:
                     )
                 references.append(reference)
             items.append(InputItem(kind=kind, text=text, path=path, name=name))
+        if items and body.get(QUEUED_TURN_SOURCE) == TurnSource.SCHEDULED_EXECUTION:
+            items.insert(0, InputItem(InputKind.TEXT, text=SCHEDULED_EXECUTION_CONTEXT))
         supplied_client_id = str(body.get("client_user_message_id") or "").strip()
         if body.get("assistant_context_revision") is not None and not supplied_client_id:
             raise ValueError(ASSISTANT_CONTEXT_CLIENT_ID_REQUIRED)

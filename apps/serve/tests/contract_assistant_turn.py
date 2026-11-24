@@ -57,6 +57,7 @@ from service.chat.constants import (  # noqa: E402
     PRODUCT_EVENT_USER_MESSAGE,
     PRODUCT_SESSION_STATE_CLOSED,
     PRODUCT_TURN_OUTCOME_UNKNOWN,
+    TurnSource,
 )
 from service.chat.persistence.artifacts import SessionArtifactStore  # noqa: E402
 from service.chat.persistence.catalog import (  # noqa: E402
@@ -80,7 +81,7 @@ from scholarseed_runtime.contract.incident import RUNTIME_TURN_NOT_SUBMITTED  # 
 from service.chat.runtime.live import LiveSession  # noqa: E402
 from service.chat.runtime.projection import queued_message_payload  # noqa: E402
 from service.chat.runtime.ledger import SessionLedger  # noqa: E402
-from service.chat.service.turns import TurnResult, TurnService  # noqa: E402
+from service.chat.service.turns import QUEUED_TURN_SOURCE, TurnResult, TurnService  # noqa: E402
 from service.chat.service.sessions import (  # noqa: E402
     SessionService,
     TURN_UNKNOWN_CONFIRM_DECISION,
@@ -2460,6 +2461,64 @@ class AssistantTurnContract(unittest.TestCase):
         )
         self.assertEqual(decorated[0]["text"], USER_TEXT)
         self.assertNotIn(ASSISTANT_CONTEXT_HEADER, decorated[0]["text"])
+
+    def test_scheduled_source_is_model_visible_for_only_the_submitted_turn(self) -> None:
+        async def submit_pair() -> None:
+            scheduled = self.body(0, client_turn_id="scheduled-run")
+            payload, status = await self.turns.post(
+                SESSION_ID, scheduled, side=False, source=TurnSource.SCHEDULED_EXECUTION
+            )
+            self.assertEqual(status, 202, payload)
+            ordinary = self.body(0, client_turn_id="user-follow-up")
+            _, rejected = await self.turns.post(
+                SESSION_ID, {**ordinary, QUEUED_TURN_SOURCE: "scheduled_execution"}, side=False
+            )
+            self.assertEqual(rejected, 400)
+            payload, status = await self.turns.post(SESSION_ID, ordinary, side=False)
+            self.assertEqual(status, 202, payload)
+
+        asyncio.run(submit_pair())
+        scheduled_items, ordinary_items = [
+            [item["text"] for item in request.items] for request in self.adapter.inputs
+        ]
+        self.assertEqual(scheduled_items[1:], [USER_TEXT])
+        self.assertIn("existing scheduled task", scheduled_items[0])
+        self.assertEqual(ordinary_items, [USER_TEXT])
+        displayed = [
+            event.payload["text"]
+            for event in self.events.replay(SESSION_ID)
+            if event.kind == PRODUCT_EVENT_USER_MESSAGE
+        ]
+        self.assertTrue(displayed)
+        self.assertEqual(set(displayed), {USER_TEXT})
+
+    def test_queued_scheduled_run_keeps_its_source_on_retry(self) -> None:
+        async def retry() -> None:
+            turns = TurnService(
+                {SESSION_ID: self.live},
+                self.live._logger,
+                prepare=AsyncMock(
+                    side_effect=[SessionActivationError(RESOURCE_WAIT_TIMEOUT), None]
+                ),
+                activities=self.activities,
+            )
+            body = self.body(0)
+            body.pop("assistant_context_revision")
+            failed, _ = await turns.post(
+                SESSION_ID, body, side=False, source=TurnSource.SCHEDULED_EXECUTION
+            )
+            self.assertFalse(failed["ok"])
+            self.assertFalse(self.adapter.inputs)
+            queued = self.catalog.queued_message(SESSION_ID, CLIENT_TURN)
+            self.assertEqual(queued_message_payload(queued)["input"], body["input"])
+            receipt, status = await turns.send_queued(SESSION_ID, CLIENT_TURN)
+            self.assertEqual(status, 202, receipt)
+            await self.live.resource_task
+            items = self.adapter.inputs[0].items
+            self.assertIn("existing scheduled task", items[0]["text"])
+            self.assertEqual([item["text"] for item in items[1:]], [USER_TEXT])
+
+        asyncio.run(retry())
 
     def test_default_web_scope_sends_only_user_text_without_revision(self) -> None:
         body = self.body(0, client_turn_id="default-web-turn")

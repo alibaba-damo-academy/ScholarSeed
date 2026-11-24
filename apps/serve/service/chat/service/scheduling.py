@@ -6,7 +6,11 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from service.chat.constants import PRODUCT_TURN_OUTCOME_COMPLETED, PRODUCT_TURN_OUTCOME_INTERRUPTED
+from service.chat.constants import (
+    PRODUCT_TURN_OUTCOME_COMPLETED,
+    PRODUCT_TURN_OUTCOME_INTERRUPTED,
+    TurnSource,
+)
 from service.chat.persistence.catalog import SessionPrincipal
 from service.chat.service.sessions import SessionService
 from service.chat.service.turns import HTTP_ACCEPTED, HTTP_OK, TurnService
@@ -150,6 +154,7 @@ class ScheduledExecution:
                 session_id,
                 body,
                 side=False,
+                source=TurnSource.SCHEDULED_EXECUTION,
                 expected_model_id=model_id,
                 prepared_activity=True,
             )
