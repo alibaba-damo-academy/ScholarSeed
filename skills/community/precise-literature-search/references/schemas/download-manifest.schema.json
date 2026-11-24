@@ -28,7 +28,9 @@
     "status": {
       "enum": [
         "action_required",
-        "completed"
+        "completed",
+        "failed",
+        "cancelled"
       ]
     },
     "papers": {
