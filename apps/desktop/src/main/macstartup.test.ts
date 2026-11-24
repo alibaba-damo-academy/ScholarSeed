@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir, userInfo } from 'node:os'
+import { constants as osConstants, tmpdir, userInfo } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
@@ -533,6 +533,9 @@ for (const next of [
       const original = readFileSync(fixture.path)
       const request = readFileSync(restored.state)
       const ack = readFileSync(restored.acknowledgement)
+      const cancelledAck = Buffer.from(
+        JSON.stringify({ ...JSON.parse(ack.toString()), code: osConstants.errno.ECANCELED })
+      )
       const archivePath = join(fixture.home, 'application.zip')
       const bytes = readFileSync(archivePath)
       const archive = {
@@ -590,6 +593,7 @@ for (const next of [
             assert.deepEqual(request.binding, restored.handoff.binding)
             abandoned++
             published = true
+            writeFileSync(restored.acknowledgement, cancelledAck, { mode: 0o600 })
             return true
           },
           open: (configuration: string) => {
@@ -636,7 +640,11 @@ for (const next of [
             operation()
           },
           replace: (name: string, value: Buffer) => {
-            if (decodeSquirrelHandoff(value).state === 'requested') assert.equal(qualified, true)
+            if (
+              decodeSquirrelHandoff(value).state === 'requested' &&
+              !(next === 'abandoned-downloaded' && checks === 0)
+            )
+              assert.equal(qualified, true)
             writeFileSync(join(fixture.home, name), value)
           },
           close: () => undefined,
@@ -698,6 +706,17 @@ for (const next of [
         assert.deepEqual(readFileSync(fixture.path), original)
         assert.equal(checks, 0)
         decision = await startup.admit()
+      }
+      if (abandonment) {
+        rmSync(restored.acknowledgement)
+        published = false
+        allowAbandonment = true
+        decision = await startup.admit()
+        assert.equal(decision.admission, 'failed', String(decision.cause ?? ''))
+        assert.equal(abandoned, 1)
+        assert.equal(decision.preparationFinished, next === 'abandoned-downloaded')
+      }
+      if (next === 'newer' || next === 'abandoned-downloaded') {
         interrupt = true
         assert.equal((await prepare()).ok, false)
         assert.ok(interrupted)
@@ -743,16 +762,6 @@ for (const next of [
         assert.equal(scope.squirrel, null)
         decision = recovered
       }
-      if (abandonment) {
-        rmSync(restored.acknowledgement)
-        published = false
-        allowAbandonment = true
-        decision = await startup.admit()
-        assert.equal(decision.admission, 'failed', String(decision.cause ?? ''))
-        assert.equal(abandoned, 1)
-        assert.equal(decision.preparationFinished, next === 'abandoned-downloaded')
-        writeFileSync(restored.acknowledgement, ack, { mode: 0o600 })
-      }
       if (next === 'without-cached-acknowledgement') {
         rmSync(restored.acknowledgement)
         writeFileSync(
@@ -764,7 +773,7 @@ for (const next of [
       }
       const result = await prepare()
       assert.equal(result.ok, true, diagnostics.join(''))
-      assert.equal(checks, next === 'newer' ? 2 : 1)
+      assert.equal(checks, next === 'newer' || next === 'abandoned-downloaded' ? 2 : 1)
       const prepared = readSquirrelHandoff(fixture.path)
       assert.equal(prepared?.state, 'downloaded')
       assert.equal(prepared?.candidate, meta.id)
@@ -780,7 +789,7 @@ for (const next of [
       if (next === 'without-cached-acknowledgement') {
         assert.equal(existsSync(restored.acknowledgement), false)
       } else {
-        assert.deepEqual(readFileSync(restored.acknowledgement), ack)
+        assert.deepEqual(readFileSync(restored.acknowledgement), abandonment ? cancelledAck : ack)
       }
     }
   )

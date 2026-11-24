@@ -53,6 +53,8 @@ BOOL SSPreparationFinishFailure(NSURL *source, NSURL *target, NSDictionary *bind
     BOOL (^running)(void), BOOL (^launch)(void), NSError **error);
 BOOL SSPreparationAbandon(NSURL *source, NSURL *target, NSDictionary *binding,
     SSPreparationActivity (^activity)(void), BOOL (^verify)(NSError **), NSError **error);
+NSDictionary *SSPreparationAbandonSnapshot(NSString *directory, NSURL *source, NSURL *target,
+    NSDictionary *binding, NSError **error);
 BOOL SSPreparationRetire(NSURL *source, NSURL *target, NSError **error);
 void SSPreparationClose(void);
 BOOL SSPreparationCloseChecked(NSError **error);
