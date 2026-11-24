@@ -3620,7 +3620,7 @@ export function ComponentsPage({
       'account-panel': <AccountPanelExample />,
       chrome: <ChromeExample />,
       composer: <Composer surface="assistant" />,
-      feedback: <Feedback phone="" sessionId="business-preview" onClose={() => undefined} />,
+      feedback: <FeedbackExample />,
       'file-context-menu': <FileContextMenuExample />,
       'model-menu': <ModelMenu />,
       'project-form': (

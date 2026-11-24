@@ -41,26 +41,6 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
           ]}
         />
       )
-    case 'account-panel':
-      return (
-        <>
-          <UI.Button variant="secondary" onClick={() => setValue(!value)}>
-            {t('menu.account-panel')}
-          </UI.Button>
-          {value && fallback}
-        </>
-      )
-    case 'feedback':
-      return (
-        <>
-          <UI.Button variant="secondary" onClick={() => setValue(!value)}>
-            {t('menu.feedback')}
-          </UI.Button>
-          {value &&
-            isValidElement<{ onClose: () => void }>(fallback) &&
-            cloneElement(fallback, { onClose: () => setValue(false) })}
-        </>
-      )
     case 'project-form':
       return (
         <>
