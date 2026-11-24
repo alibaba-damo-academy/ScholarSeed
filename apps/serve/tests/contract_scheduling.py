@@ -27,7 +27,7 @@ from service.platform.activity import Activities, ActivityDomain
 from service.platform.bridge import BLOCKING_OPERATIONS, SCHEDULE_ROUTE_PREFIX
 from service.platform.toolchain import ToolchainReadiness
 from service.platform.vocabulary import BRIDGE_SESSION_HEADER, BRIDGE_TOKEN_HEADER
-from service.scheduling.api import mount_schedule_bridge
+from service.scheduling.api import mount_schedule_bridge, mount_schedules
 from service.scheduling.model import (
     CreateSchedule,
     Frequency,
@@ -297,6 +297,23 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(client.aclose)
         return live, launched, client, completed
 
+    async def test_conversation_history_returns_the_completed_runs_summary(self):
+        self.store.content.projects = lambda: [
+            SimpleNamespace(id="project", available=True, archived_at=None)
+        ]
+        self.store.save("project", "task", "local", "local", self.schedule, None, True)
+        run = self.store.claim("project", "task", owner="local")["run_id"]
+        self.store.attach("project", run, "session")
+        self.store.finish("project", run, RunState.COMPLETED)
+        summaries = Mock(return_value={run: "Three papers found."})
+        app = FastAPI()
+        mount_schedules(app, self.store, Mock(), AsyncMock(), summaries)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            response = await client.get("/api/serve/projects/project/schedules/task/conversation")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["runs"][0]["summary"], "Three papers found.")
+        self.assertEqual(summaries.call_args.args[1], {run: "session"})
+
     async def test_bridge_lists_current_scope_and_updates_only_observed_revision(self):
         live, _, client, _ = self.bridge()
         self.store.save("project", "task", "owner", "actor", self.schedule, None, True)
@@ -398,6 +415,12 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(saved["tasks"][0]["execution"]["model_key"], "model")
         self.assertEqual(saved["tasks"][0]["execution"]["reasoning_effort"], "high")
         self.assertEqual(first.task_id, saved["tasks"][0]["id"])
+        first_due = saved["tasks"][0]["next_at"]
+        self.assertEqual(first.first_run_at.timestamp(), first_due)
+        self.assertTrue(first.model_dump(mode="json")["first_run_at"].endswith("T09:00:00+08:00"))
+        self.store.claim("project", first.task_id, now=first_due)
+        self.assertGreater(self.store.get("project", first.task_id, "actor")["next_at"], first_due)
+        self.assertEqual(create.create("session", "project", request), first)
         self.assertEqual(self.store.list("project", "other")["tasks"], [])
         machine = ScheduledCreation(self.store, sessions, "machine")
         local = machine.create(
@@ -412,6 +435,41 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         live.project_id = "other"
         with self.assertRaises(ValueError):
             create.create("session", "project", request)
+
+    def test_creation_receipt_matches_first_deadline_in_the_task_timezone(self):
+        live = SimpleNamespace(
+            project_id="project",
+            user_id="actor",
+            model_id="model",
+            reasoning_effort="high",
+            catalog=SimpleNamespace(get=lambda _: object()),
+        )
+        self.store.content.project = lambda _: SimpleNamespace(available=True, archived_at=None)
+        creation = ScheduledCreation(
+            self.store, SimpleNamespace(bridge_caller=lambda _: live), "principal"
+        )
+        cases = [
+            (Frequency.DAILY, "Asia/Shanghai", "2026-11-24T00:59:00Z", "2026-11-24T09:00:00+08:00"),
+            (Frequency.DAILY, "Asia/Shanghai", "2026-11-24T01:01:00Z", "2026-11-25T09:00:00+08:00"),
+            (
+                Frequency.WEEKLY,
+                "America/New_York",
+                "2026-11-24T01:01:00Z",
+                "2026-11-30T09:00:00-05:00",
+            ),
+        ]
+        for frequency, zone, created_at, expected in cases:
+            with self.subTest(created_at=created_at, timezone=zone):
+                schedule = self.schedule.model_copy(
+                    update={"frequency": frequency, "timezone": zone}
+                )
+                request = CreateSchedule(request_id=f"{zone}-{created_at}", schedule=schedule)
+                now = datetime.fromisoformat(created_at).timestamp()
+                with patch("service.scheduling.store.time.time", return_value=now):
+                    receipt = creation.create("session", "project", request)
+                task = self.store.get("project", receipt.task_id, "actor")
+                self.assertEqual(receipt.model_dump(mode="json")["first_run_at"], expected)
+                self.assertEqual(task["next_at"], receipt.first_run_at.timestamp())
 
     def test_conversation_creation_rejects_execution_override_and_invalid_schedule(self):
         for schedule in (
