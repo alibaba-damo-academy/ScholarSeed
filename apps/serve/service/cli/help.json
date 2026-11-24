@@ -211,7 +211,7 @@
       "enable": {"summary":"Request enabling a locally installed Skill.","result":"Returns the decision and resulting local state.","example":{"name":"research-notes","client_op_id":"operation-123"}},
       "install": {"summary":"Request installation of a specified marketplace Skill version.","result":"Returns the decision and resulting local identity.","example":{"slug":"research-notes","client_op_id":"operation-123","version":"1.0.0"}},
       "list": {"summary":"List locally discovered Skills and their availability.","result":"Returns active, enabled and installed state.","example":{}},
-      "search": {"summary":"Search the Skill marketplace.","result":"Returns matching entries and their identities.","example":{}},
+      "search": {"summary":"Search the Skill marketplace.","result":"Returns matching entries and their identities.","example":{"query":"research notes"}},
       "update": {"summary":"Request updating a Skill from its expected installed version.","result":"Returns the decision and resulting version.","example":{"name":"research-notes","client_op_id":"operation-123","version":"1.0.0","expected_version":"0.9.0"}}
     }
   },
