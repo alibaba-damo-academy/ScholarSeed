@@ -3205,7 +3205,7 @@ class BrowserBridgeContracts(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertEqual(result["error"], "bridge_operation_unknown")
         self.assertEqual(set(result["valid_operations"]), set(OPERATIONS))
-        self.assertIn("contract/describe", result["next_action"])
+        self.assertIn("scholarseed-cli <capability> --help", result["next_action"])
         self.assertNotIn("request_schemas", result)
         self.assertNotIn("evaluate", result["valid_operations"])
 
