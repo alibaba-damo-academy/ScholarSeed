@@ -43,6 +43,7 @@ import {
 import { ExampleNavigationContext } from './context'
 import { CoreExample, coreCode } from './Core'
 import { AtomicScenes } from './Atomic'
+import { BusinessScenes } from './Business'
 import { Specimen } from './Specimen'
 import { MarkScenes } from './Marks'
 import { Showcase } from './Showcase'
@@ -61,6 +62,7 @@ import {
   useApp,
   type AccountSettingsPage,
   type ComposerReference,
+  type ModelCatalog,
 } from '../../store'
 import { useThemeEffect } from '../../theme'
 import { AccountPanel } from '../business/AccountPanel'
@@ -489,10 +491,6 @@ function exampleSectionClass(id: string, activeId: string): string {
   const baseClassName =
     'min-h-0 content-start gap-[var(--vds-space-4)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)] shadow-[var(--vds-shadow-1-center)]'
   return id === activeId ? `grid ${baseClassName}` : `hidden ${baseClassName}`
-}
-
-function renderActiveExample(id: string, activeId: string, example: ReactNode): ReactNode {
-  return id === activeId ? example : null
 }
 
 function exampleMenuItemClass(id: string, activeId: string): string {
@@ -1209,9 +1207,13 @@ function AttachmentScenes({
   )
 }
 
-function AccountPanelExample(): React.JSX.Element {
+function AccountPanelExample({
+  initialPage = 'account',
+}: {
+  initialPage?: AccountSettingsPage
+}): React.JSX.Element {
   const { t, i18n } = useTranslation('examples')
-  const [page, setPage] = useState<AccountSettingsPage>('account')
+  const [page, setPage] = useState<AccountSettingsPage>(initialPage)
 
   useEffect(() => {
     const previousBaseUrl = accountBase()
@@ -1303,8 +1305,8 @@ function AccountPanelExample(): React.JSX.Element {
 
 function ChromeExample(): React.JSX.Element {
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]">
-      <div className="mt-[var(--vds-space-6)] flex min-h-[480px] w-[260px] min-w-0 flex-col justify-end rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-default)]">
+    <div className="min-w-0">
+      <div className="flex w-[260px] max-w-full min-w-0 flex-col justify-end">
         <Chrome />
       </div>
     </div>
@@ -1342,7 +1344,38 @@ const conversationPreviewItems: ConvItem[] = [
   },
 ]
 
-function ComposerPreviewSeed(): React.JSX.Element {
+function localizedBusinessPreviewCatalog(
+  t: ReturnType<typeof useTranslation<'examples'>>['t']
+): ModelCatalog {
+  return {
+    models: [
+      {
+        key: 'gpt-5.6-sol',
+        label: t('businessPreview.model-menu.subscriptionModel'),
+        billing: 'subscription',
+        image_input: true,
+        reasoning_effort: 'medium',
+        reasoning_efforts: ['minimal', 'low', 'medium', 'high'],
+      },
+      {
+        key: 'gpt-5.6-luna',
+        label: t('businessPreview.model-menu.apiModel'),
+        billing: 'api',
+        image_input: false,
+      },
+    ],
+    hiddenModels: [],
+    subscriptionGroups: [
+      {
+        provider: 'codex',
+        label: t('businessPreview.model-menu.provider'),
+      },
+    ],
+    personalProfiles: null,
+  }
+}
+
+function ComposerPreviewSeed({ empty = false }: { empty?: boolean }): React.JSX.Element {
   const { t, i18n } = useTranslation('examples')
   const { set } = useApp()
 
@@ -1352,6 +1385,7 @@ function ComposerPreviewSeed(): React.JSX.Element {
       backendReady: true,
       mainView: 'home',
       model: 'gpt-5.6-sol',
+      catalog: localizedBusinessPreviewCatalog(t),
       runtimeReadiness: {
         action: 'retry',
         code: 'ready',
@@ -1386,10 +1420,10 @@ function ComposerPreviewSeed(): React.JSX.Element {
       },
       workspacePath: '/tmp/scholarseed-preview',
       defaultWorkspacePath: '/tmp/scholarseed-preview',
-      composerText: '请基于这些附件总结研究问题、方法和主要结论',
-      composerRefs: attachmentExampleRefs.slice(0, 2),
+      composerText: empty ? '' : t('businessPreview.composer.draftText'),
+      composerRefs: empty ? [] : attachmentExampleRefs.slice(0, 2),
     })
-  }, [set])
+  }, [empty, set, t])
 
   useEffect(() => {
     set({
@@ -1425,12 +1459,12 @@ function ComposerPreviewSeed(): React.JSX.Element {
   return <Composer surface="assistant" />
 }
 
-function ComposerExample(): React.JSX.Element {
+function ComposerExample({ empty = false }: { empty?: boolean }): React.JSX.Element {
   return (
     <div className="grid min-w-0 gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]">
-      <div className="flex min-h-[520px] min-w-0 flex-col justify-end rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-default)]">
+      <div className="flex min-w-0 flex-col justify-end rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-default)]">
         <StoreProvider assistantSources={[]}>
-          <ComposerPreviewSeed />
+          <ComposerPreviewSeed empty={empty} />
         </StoreProvider>
       </div>
     </div>
@@ -1698,6 +1732,21 @@ function useBusinessPreviewFetch(
       const method = (
         init?.method ?? (input instanceof Request ? input.method : 'GET')
       ).toUpperCase()
+      if (
+        method === 'GET' &&
+        conversationPreviewItems.some(
+          (item) =>
+            item.turnId &&
+            pathname ===
+              `/api/assistant/sessions/business-preview/turns/${encodeURIComponent(item.turnId)}/sources`
+        )
+      ) {
+        return json({
+          sources: [],
+          markdown: conversationPreviewItems.find((item) => item.kind === 'agent')?.text ?? '',
+          answer_id: 'preview-agent-1',
+        })
+      }
       if (isolatedConversation) {
         const response = materialSessionRead(
           parsedUrl,
@@ -1886,32 +1935,7 @@ function BusinessPreviewSeed({
       mainView: 'home',
       sidebarOpen: true,
       model: 'gpt-5.6-sol',
-      catalog: {
-        models: [
-          {
-            key: 'gpt-5.6-sol',
-            label: 'gpt-5.6-sol',
-            billing: 'subscription',
-            image_input: true,
-            reasoning_effort: 'medium',
-            reasoning_efforts: ['minimal', 'low', 'medium', 'high'],
-          },
-          {
-            key: 'gpt-5.6-luna',
-            label: 'gpt-5.6-luna',
-            billing: 'api',
-            image_input: false,
-          },
-        ],
-        hiddenModels: [],
-        subscriptionGroups: [
-          {
-            provider: 'codex',
-            label: 'Codex',
-          },
-        ],
-        personalProfiles: null,
-      },
+      catalog: localizedBusinessPreviewCatalog(t),
       projects: [businessPreviewProject],
       homeSelectedProjectId: businessPreviewProject.id,
       collapsedProjects: { [businessPreviewProject.path]: false },
@@ -1938,7 +1962,7 @@ function BusinessPreviewSeed({
       composerText: initialComposerText,
       composerRefs: attachmentExampleRefs.slice(0, 2),
     })
-  }, [initialComposerText, set])
+  }, [initialComposerText, set, t])
 
   useEffect(() => {
     const project = localizedBusinessPreviewProject(t)
@@ -2054,28 +2078,36 @@ function BusinessPreviewFrame({
 }
 
 function FeedbackExample(): React.JSX.Element {
+  const { t } = useTranslation('examples')
   return (
-    <BusinessPreviewFrame className="min-h-[620px]">
-      <Feedback phone="13800008001" sessionId="business-preview" onClose={() => undefined} />
+    <BusinessPreviewFrame className="!min-h-0">
+      <Specimen title={t('businessPreview.feedback.form.label')}>
+        <Feedback phone="13800008001" sessionId="business-preview" onClose={() => undefined} />
+      </Specimen>
     </BusinessPreviewFrame>
   )
 }
 
-function FileContextMenuExample(): React.JSX.Element {
+function FileContextMenuExample({ directory = false }: { directory?: boolean }): React.JSX.Element {
   const { t } = useTranslation('examples')
+  const target = {
+    relative: directory ? 'outputs' : 'protein-folding-summary.md',
+    absolute: directory
+      ? '/tmp/scholarseed-preview/outputs'
+      : '/tmp/scholarseed-preview/protein-folding-summary.md',
+    name: t(
+      directory
+        ? 'businessPreview.file-context-menu.directoryName'
+        : 'businessPreview.file-context-menu.fileName'
+    ),
+    isDir: directory,
+  }
   return (
-    <BusinessPreviewFrame>
-      <div className="absolute inset-0 p-[var(--vds-space-5)] text-[var(--text-2)]">
-        <FileContextMenu
-          target={{
-            relative: 'protein-folding-summary.md',
-            absolute: '/tmp/scholarseed-preview/protein-folding-summary.md',
-            name: 'protein-folding-summary.md',
-            isDir: false,
-          }}
-        >
+    <BusinessPreviewFrame className="!min-h-0 !overflow-visible !border-0 !bg-transparent">
+      <div className="relative min-w-0 text-[var(--vds-text-primary)]">
+        <FileContextMenu target={target}>
           <div className="inline-flex cursor-context-menu items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-1-center)]">
-            <span>protein-folding-summary.md</span>
+            <span>{target.name}</span>
             <span className="text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-secondary)]">
               {t('attachments.context')}
             </span>
@@ -2088,31 +2120,60 @@ function FileContextMenuExample(): React.JSX.Element {
 
 function ModelMenuExample(): React.JSX.Element {
   return (
-    <BusinessPreviewFrame>
-      <div className="absolute left-[var(--vds-space-5)] top-[var(--vds-space-5)]">
+    <BusinessPreviewFrame className="!min-h-0 !overflow-visible !border-0 !bg-transparent">
+      <div className="relative w-fit">
         <ModelMenu />
       </div>
     </BusinessPreviewFrame>
   )
 }
 
-function ProjectFormExample(): React.JSX.Element {
+function ProjectFormExample({ mode = 'edit' }: { mode?: 'create' | 'edit' }): React.JSX.Element {
   const { t } = useTranslation('examples')
   return (
-    <BusinessPreviewFrame className="min-h-[520px]">
-      <ProjectForm
-        target={{ mode: 'edit', project: localizedBusinessPreviewProject(t) }}
-        onClose={() => undefined}
-        onDone={async () => undefined}
-      />
+    <BusinessPreviewFrame className="!min-h-0">
+      <Specimen
+        title={t(
+          mode === 'edit'
+            ? 'businessPreview.project-form.edit.label'
+            : 'businessPreview.project-form.create.label'
+        )}
+      >
+        <ProjectForm
+          target={{
+            mode,
+            project: mode === 'edit' ? localizedBusinessPreviewProject(t) : undefined,
+          }}
+          onClose={() => undefined}
+          onDone={async () => undefined}
+        />
+      </Specimen>
     </BusinessPreviewFrame>
   )
 }
 
 function ResearchContextExample(): React.JSX.Element {
+  const { t } = useTranslation('examples')
+  const preview = useMemo<Partial<Thread>>(
+    () => ({
+      contextChannels: {
+        research: {
+          ...businessPreviewThread.contextChannels!.research,
+          entries: businessPreviewThread.contextChannels!.research.entries.map((entry) => ({
+            ...entry,
+            text: t('businessPreview.research-context.directionsText'),
+          })),
+        },
+      },
+    }),
+    [t]
+  )
   return (
-    <BusinessPreviewFrame>
-      <div className="w-[360px] p-[var(--vds-space-4)]">
+    <BusinessPreviewFrame
+      preview={preview}
+      className="!min-h-0 !overflow-visible !border-0 !bg-transparent"
+    >
+      <div className="max-w-full">
         <ResearchContext />
       </div>
     </BusinessPreviewFrame>
@@ -2121,23 +2182,27 @@ function ResearchContextExample(): React.JSX.Element {
 
 function SessionArtifactsExample(): React.JSX.Element {
   return (
-    <BusinessPreviewFrame>
-      <div className="w-[360px] p-[var(--vds-space-4)]">
+    <BusinessPreviewFrame className="!min-h-0 !overflow-visible !border-0 !bg-transparent">
+      <div className="w-[var(--vds-layout-reading-width)] max-w-full">
         <SessionArtifacts />
       </div>
     </BusinessPreviewFrame>
   )
 }
 
-function SessionContextMenuExample(): React.JSX.Element {
+function SessionContextMenuExample({
+  inProject = false,
+}: {
+  inProject?: boolean
+}): React.JSX.Element {
   const { t } = useTranslation('examples')
   const title = t('business.seed.recentTitle')
   return (
-    <BusinessPreviewFrame>
-      <div className="absolute inset-0 p-[var(--vds-space-5)] text-[var(--text-2)]">
+    <BusinessPreviewFrame className="!min-h-0 !overflow-visible !border-0 !bg-transparent">
+      <div className="relative min-w-0 text-[var(--vds-text-primary)]">
         <SessionContextMenu
           target={{
-            inProject: false,
+            inProject,
             sessionId: 'recent-preview',
             title,
           }}
@@ -2154,15 +2219,17 @@ function SessionContextMenuExample(): React.JSX.Element {
   )
 }
 
-function SessionTitleExample(): React.JSX.Element {
+function SessionTitleExample({ long = false }: { long?: boolean }): React.JSX.Element {
   const { t } = useTranslation('examples')
   return (
-    <BusinessPreviewFrame>
-      <div className="w-[360px] p-[var(--vds-space-4)]">
+    <BusinessPreviewFrame className="!min-h-0 !overflow-visible !border-0 !bg-transparent">
+      <div className="w-[var(--vds-layout-reading-width)] max-w-full">
         <SessionTitleEditor
           node={{
             ...businessPreviewSessionNode,
-            title: t('business.seed.sessionTitle'),
+            title: t(
+              long ? 'businessPreview.session-title.longText' : 'business.seed.sessionTitle'
+            ),
             timeLabel: t('business.seed.now'),
           }}
         />
@@ -2179,32 +2246,66 @@ function SidebarExample(): React.JSX.Element {
   )
 }
 
-function SkillRefsExample(): React.JSX.Element {
+function SkillRefsExample({
+  variant = 'text',
+}: {
+  variant?: 'text' | 'default'
+}): React.JSX.Element {
+  const { t } = useTranslation('examples')
+  const [removed, setRemoved] = useState(false)
   return (
-    <BusinessPreviewFrame>
-      <div className="p-[var(--vds-space-4)]">
-        <ComposerSkillRefs
-          refs={[
-            {
-              type: 'skill',
-              id: 'literature-review',
-              title: 'literature-review',
-              path: '/tmp/scholarseed-preview/skills/literature-review',
-              status: 'ready',
-              version: '1.2.0',
-            },
-          ]}
-          onRemove={() => undefined}
-        />
+    <BusinessPreviewFrame className="!min-h-0 !overflow-visible !border-0 !bg-transparent">
+      <div className="min-w-0">
+        {removed ? (
+          <Button variant="outline" onClick={() => setRemoved(false)}>
+            {t('businessPreview.skill-refs.restore')}
+          </Button>
+        ) : (
+          <ComposerSkillRefs
+            variant={variant}
+            refs={[
+              {
+                type: 'skill',
+                id: 'literature-review',
+                title: 'literature-review',
+                path: '/tmp/scholarseed-preview/skills/literature-review',
+                status: 'ready',
+                version: '1.2.0',
+              },
+            ]}
+            onRemove={() => setRemoved(true)}
+          />
+        )}
       </div>
     </BusinessPreviewFrame>
   )
 }
 
-function StatusStripExample(): React.JSX.Element {
+function StatusStripExample({ completed = false }: { completed?: boolean }): React.JSX.Element {
+  const { t } = useTranslation('examples')
+  const preview = useMemo<Partial<Thread>>(
+    () => ({
+      running: !completed,
+      backgroundTasks: {
+        'preview-task': {
+          id: 'preview-task',
+          kind: 'subagent',
+          label: t('business.seed.task.searchPapers'),
+          status: completed ? 'succeeded' : 'running',
+          event: completed ? 'done' : 'started',
+          terminal: completed,
+          ts: Date.now(),
+        },
+      },
+    }),
+    [completed, t]
+  )
   return (
-    <BusinessPreviewFrame>
-      <div className="flex min-h-[360px] flex-col justify-end p-[var(--vds-space-4)]">
+    <BusinessPreviewFrame
+      preview={preview}
+      className="!min-h-0 !overflow-visible !border-0 !bg-transparent"
+    >
+      <div className="flex min-w-0 flex-col justify-end">
         <StatusStrip />
       </div>
     </BusinessPreviewFrame>
@@ -2706,20 +2807,18 @@ export function ConversationMaterialExample({
 }
 
 function TaskMonitorExample(): React.JSX.Element {
+  const { t } = useTranslation('examples')
+  const [open, setOpen] = useState(true)
   return (
-    <BusinessPreviewFrame>
-      <div className="w-[380px] p-[var(--vds-space-4)]">
-        <TaskMonitor onToggle={() => undefined} />
-      </div>
-    </BusinessPreviewFrame>
-  )
-}
-
-function TodoPanelExample(): React.JSX.Element {
-  return (
-    <BusinessPreviewFrame>
-      <div className="w-[380px] p-[var(--vds-space-4)]">
-        <TodoPanel />
+    <BusinessPreviewFrame className="!min-h-0 !overflow-visible !border-0 !bg-transparent">
+      <div className="max-w-full">
+        {open ? (
+          <TaskMonitor onToggle={() => setOpen(false)} />
+        ) : (
+          <Button variant="outline" onClick={() => setOpen(true)}>
+            {t('businessPreview.task-monitor.restore')}
+          </Button>
+        )}
       </div>
     </BusinessPreviewFrame>
   )
@@ -2731,6 +2830,236 @@ function WorkspaceFilesExample(): React.JSX.Element {
       <WorkspaceFiles />
     </BusinessPreviewFrame>
   )
+}
+
+function businessExampleCode(name: string, attributes: string): string {
+  const start = componentsPageSource.indexOf(`\nfunction ${name}(`)
+  if (start < 0) throw new Error(`Business example source missing: ${name}`)
+  const remaining = componentsPageSource.slice(start + 1)
+  const next = remaining.search(/\n(?:function|const|export function) /)
+  const definition = next < 0 ? remaining : remaining.slice(0, next)
+  return `<${name}${attributes ? ' ' + attributes : ''} />\n\n${definition.trim()}`
+}
+
+function BusinessMaterialScenes({
+  kind,
+  reference,
+}: {
+  kind: (typeof businessMenuItems)[number]['id']
+  reference?: SceneReference
+}): React.JSX.Element {
+  const variants = {
+    'account-panel': [
+      {
+        id: 'account-panel:account',
+        labelKey: 'businessPreview.account-panel.account.label',
+        descriptionKey: 'businessPreview.account-panel.account.description',
+        sample: <AccountPanelExample />,
+        code: businessExampleCode('AccountPanelExample', ''),
+      },
+      {
+        id: 'account-panel:developer',
+        labelKey: 'businessPreview.account-panel.developer.label',
+        descriptionKey: 'businessPreview.account-panel.developer.description',
+        sample: <AccountPanelExample initialPage="developer" />,
+        code: businessExampleCode('AccountPanelExample', 'initialPage="developer"'),
+      },
+    ],
+    chrome: [
+      {
+        id: 'chrome:navigation',
+        labelKey: 'businessPreview.chrome.navigation.label',
+        descriptionKey: 'businessPreview.chrome.navigation.description',
+        sample: <ChromeExample />,
+        code: businessExampleCode('ChromeExample', ''),
+      },
+    ],
+    composer: [
+      {
+        id: 'composer:draft',
+        labelKey: 'businessPreview.composer.draft.label',
+        descriptionKey: 'businessPreview.composer.draft.description',
+        sample: <ComposerExample />,
+        code: businessExampleCode('ComposerExample', ''),
+      },
+      {
+        id: 'composer:empty',
+        labelKey: 'businessPreview.composer.empty.label',
+        descriptionKey: 'businessPreview.composer.empty.description',
+        sample: <ComposerExample empty />,
+        code: businessExampleCode('ComposerExample', 'empty'),
+      },
+    ],
+    feedback: [
+      {
+        id: 'feedback:form',
+        labelKey: 'businessPreview.feedback.form.label',
+        descriptionKey: 'businessPreview.feedback.form.description',
+        sample: <FeedbackExample />,
+        code: businessExampleCode('FeedbackExample', ''),
+      },
+    ],
+    'file-context-menu': [
+      {
+        id: 'file-context-menu:file',
+        labelKey: 'businessPreview.file-context-menu.file.label',
+        descriptionKey: 'businessPreview.file-context-menu.file.description',
+        sample: <FileContextMenuExample />,
+        code: businessExampleCode('FileContextMenuExample', ''),
+      },
+      {
+        id: 'file-context-menu:directory',
+        labelKey: 'businessPreview.file-context-menu.directory.label',
+        descriptionKey: 'businessPreview.file-context-menu.directory.description',
+        sample: <FileContextMenuExample directory />,
+        code: businessExampleCode('FileContextMenuExample', 'directory'),
+      },
+    ],
+    'model-menu': [
+      {
+        id: 'model-menu:selection',
+        labelKey: 'businessPreview.model-menu.selection.label',
+        descriptionKey: 'businessPreview.model-menu.selection.description',
+        sample: <ModelMenuExample />,
+        code: businessExampleCode('ModelMenuExample', ''),
+      },
+    ],
+    'project-form': [
+      {
+        id: 'project-form:edit',
+        labelKey: 'businessPreview.project-form.edit.label',
+        descriptionKey: 'businessPreview.project-form.edit.description',
+        sample: <ProjectFormExample />,
+        code: businessExampleCode('ProjectFormExample', ''),
+      },
+      {
+        id: 'project-form:create',
+        labelKey: 'businessPreview.project-form.create.label',
+        descriptionKey: 'businessPreview.project-form.create.description',
+        sample: <ProjectFormExample mode="create" />,
+        code: businessExampleCode('ProjectFormExample', 'mode="create"'),
+      },
+    ],
+    'research-context': [
+      {
+        id: 'research-context:directions',
+        labelKey: 'businessPreview.research-context.directions.label',
+        descriptionKey: 'businessPreview.research-context.directions.description',
+        sample: <ResearchContextExample />,
+        code: businessExampleCode('ResearchContextExample', ''),
+      },
+    ],
+    'session-artifacts': [
+      {
+        id: 'session-artifacts:files',
+        labelKey: 'businessPreview.session-artifacts.files.label',
+        descriptionKey: 'businessPreview.session-artifacts.files.description',
+        sample: <SessionArtifactsExample />,
+        code: businessExampleCode('SessionArtifactsExample', ''),
+      },
+    ],
+    'session-context-menu': [
+      {
+        id: 'session-context-menu:recent',
+        labelKey: 'businessPreview.session-context-menu.recent.label',
+        descriptionKey: 'businessPreview.session-context-menu.recent.description',
+        sample: <SessionContextMenuExample />,
+        code: businessExampleCode('SessionContextMenuExample', ''),
+      },
+      {
+        id: 'session-context-menu:project',
+        labelKey: 'businessPreview.session-context-menu.project.label',
+        descriptionKey: 'businessPreview.session-context-menu.project.description',
+        sample: <SessionContextMenuExample inProject />,
+        code: businessExampleCode('SessionContextMenuExample', 'inProject'),
+      },
+    ],
+    'session-title': [
+      {
+        id: 'session-title:standard',
+        labelKey: 'businessPreview.session-title.standard.label',
+        descriptionKey: 'businessPreview.session-title.standard.description',
+        sample: <SessionTitleExample />,
+        code: businessExampleCode('SessionTitleExample', ''),
+      },
+      {
+        id: 'session-title:long',
+        labelKey: 'businessPreview.session-title.long.label',
+        descriptionKey: 'businessPreview.session-title.long.description',
+        sample: <SessionTitleExample long />,
+        code: businessExampleCode('SessionTitleExample', 'long'),
+      },
+    ],
+    sidebar: [
+      {
+        id: 'sidebar:navigation',
+        labelKey: 'businessPreview.sidebar.navigation.label',
+        descriptionKey: 'businessPreview.sidebar.navigation.description',
+        sample: <SidebarExample />,
+        code: businessExampleCode('SidebarExample', ''),
+      },
+    ],
+    'skill-refs': [
+      {
+        id: 'skill-refs:text',
+        labelKey: 'businessPreview.skill-refs.text.label',
+        descriptionKey: 'businessPreview.skill-refs.text.description',
+        sample: <SkillRefsExample />,
+        code: businessExampleCode('SkillRefsExample', ''),
+      },
+      {
+        id: 'skill-refs:card',
+        labelKey: 'businessPreview.skill-refs.card.label',
+        descriptionKey: 'businessPreview.skill-refs.card.description',
+        sample: <SkillRefsExample variant="default" />,
+        code: businessExampleCode('SkillRefsExample', 'variant="default"'),
+      },
+    ],
+    'status-strip': [
+      {
+        id: 'status-strip:running',
+        labelKey: 'businessPreview.status-strip.running.label',
+        descriptionKey: 'businessPreview.status-strip.running.description',
+        sample: <StatusStripExample />,
+        code: businessExampleCode('StatusStripExample', ''),
+      },
+      {
+        id: 'status-strip:completed',
+        labelKey: 'businessPreview.status-strip.completed.label',
+        descriptionKey: 'businessPreview.status-strip.completed.description',
+        sample: <StatusStripExample completed />,
+        code: businessExampleCode('StatusStripExample', 'completed'),
+      },
+    ],
+    stream: [
+      {
+        id: 'stream:history',
+        labelKey: 'businessPreview.stream.history.label',
+        descriptionKey: 'businessPreview.stream.history.description',
+        sample: <StreamExample />,
+        code: businessExampleCode('StreamExample', ''),
+      },
+    ],
+    'task-monitor': [
+      {
+        id: 'task-monitor:panel',
+        labelKey: 'businessPreview.task-monitor.panel.label',
+        descriptionKey: 'businessPreview.task-monitor.panel.description',
+        sample: <TaskMonitorExample />,
+        code: businessExampleCode('TaskMonitorExample', ''),
+      },
+    ],
+    'workspace-files': [
+      {
+        id: 'workspace-files:files',
+        labelKey: 'businessPreview.workspace-files.files.label',
+        descriptionKey: 'businessPreview.workspace-files.files.description',
+        sample: <WorkspaceFilesExample />,
+        code: businessExampleCode('WorkspaceFilesExample', ''),
+      },
+    ],
+  } as const
+  return <BusinessScenes variants={[...variants[kind]]} reference={reference} />
 }
 
 function chartY(value: number, max: number): number {
@@ -3217,6 +3546,7 @@ export function ComponentsPage({
     ['input', 'slider', 'input-otp', 'switch', 'checkbox', 'radio', 'textarea', 'select'].includes(
       activeExample
     ) ||
+    businessMenuItems.some((item) => item.id === activeExample) ||
     Boolean(researchKind) ||
     activeExample.startsWith('markdown-') ||
     [
@@ -3316,7 +3646,6 @@ export function ComponentsPage({
       'status-strip': <StatusStrip />,
       stream: <Message text={t('conversation.messageAnswer')} />,
       'task-monitor': <TaskMonitor onToggle={() => undefined} />,
-      'todo-panel': <TodoPanel continueDisabled />,
       'workspace-files': <WorkspaceFiles />,
       'image-preview': <ImagePreviewExample />,
       attachments: <AttachmentsExample filesOnly />,
@@ -3638,85 +3967,77 @@ export function ComponentsPage({
                 className={exampleSectionClass('account-panel', activeExample)}
                 id="account-panel"
               >
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  AccountPanel
-                </h2>
-                <AccountPanelExample />
+                <h2>{t('menu.account-panel')}</h2>
+                {activeExample === 'account-panel' && (
+                  <BusinessMaterialScenes kind="account-panel" reference={sceneReference} />
+                )}
               </section>
 
               <section className={exampleSectionClass('chrome', activeExample)} id="chrome">
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  Chrome
-                </h2>
-                <ChromeExample />
+                <h2>{t('menu.chrome')}</h2>
+                {activeExample === 'chrome' && (
+                  <BusinessMaterialScenes kind="chrome" reference={sceneReference} />
+                )}
               </section>
 
               <section className={exampleSectionClass('composer', activeExample)} id="composer">
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  Composer
-                </h2>
-                <ComposerExample />
+                <h2>{t('menu.composer')}</h2>
+                {activeExample === 'composer' && (
+                  <BusinessMaterialScenes kind="composer" reference={sceneReference} />
+                )}
               </section>
 
               <section className={exampleSectionClass('feedback', activeExample)} id="feedback">
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  Feedback
-                </h2>
-                {renderActiveExample('feedback', activeExample, <FeedbackExample />)}
+                <h2>{t('menu.feedback')}</h2>
+                {activeExample === 'feedback' && (
+                  <BusinessMaterialScenes kind="feedback" reference={sceneReference} />
+                )}
               </section>
 
               <section
                 className={exampleSectionClass('file-context-menu', activeExample)}
                 id="file-context-menu"
               >
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  FileContextMenu
-                </h2>
-                {renderActiveExample(
-                  'file-context-menu',
-                  activeExample,
-                  <FileContextMenuExample />
+                <h2>{t('menu.file-context-menu')}</h2>
+                {activeExample === 'file-context-menu' && (
+                  <BusinessMaterialScenes kind="file-context-menu" reference={sceneReference} />
                 )}
               </section>
 
               <section className={exampleSectionClass('model-menu', activeExample)} id="model-menu">
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  ModelMenu
-                </h2>
-                {renderActiveExample('model-menu', activeExample, <ModelMenuExample />)}
+                <h2>{t('menu.model-menu')}</h2>
+                {activeExample === 'model-menu' && (
+                  <BusinessMaterialScenes kind="model-menu" reference={sceneReference} />
+                )}
               </section>
 
               <section
                 className={exampleSectionClass('project-form', activeExample)}
                 id="project-form"
               >
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  ProjectForm
-                </h2>
-                {renderActiveExample('project-form', activeExample, <ProjectFormExample />)}
+                <h2>{t('menu.project-form')}</h2>
+                {activeExample === 'project-form' && (
+                  <BusinessMaterialScenes kind="project-form" reference={sceneReference} />
+                )}
               </section>
 
               <section
                 className={exampleSectionClass('research-context', activeExample)}
                 id="research-context"
               >
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  ResearchContext
-                </h2>
-                {renderActiveExample('research-context', activeExample, <ResearchContextExample />)}
+                <h2>{t('menu.research-context')}</h2>
+                {activeExample === 'research-context' && (
+                  <BusinessMaterialScenes kind="research-context" reference={sceneReference} />
+                )}
               </section>
 
               <section
                 className={exampleSectionClass('session-artifacts', activeExample)}
                 id="session-artifacts"
               >
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  SessionArtifacts
-                </h2>
-                {renderActiveExample(
-                  'session-artifacts',
-                  activeExample,
-                  <SessionArtifactsExample />
+                <h2>{t('menu.session-artifacts')}</h2>
+                {activeExample === 'session-artifacts' && (
+                  <BusinessMaterialScenes kind="session-artifacts" reference={sceneReference} />
                 )}
               </section>
 
@@ -3724,13 +4045,9 @@ export function ComponentsPage({
                 className={exampleSectionClass('session-context-menu', activeExample)}
                 id="session-context-menu"
               >
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  SessionContextMenu
-                </h2>
-                {renderActiveExample(
-                  'session-context-menu',
-                  activeExample,
-                  <SessionContextMenuExample />
+                <h2>{t('menu.session-context-menu')}</h2>
+                {activeExample === 'session-context-menu' && (
+                  <BusinessMaterialScenes kind="session-context-menu" reference={sceneReference} />
                 )}
               </section>
 
@@ -3738,68 +4055,61 @@ export function ComponentsPage({
                 className={exampleSectionClass('session-title', activeExample)}
                 id="session-title"
               >
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  SessionTitle
-                </h2>
-                {renderActiveExample('session-title', activeExample, <SessionTitleExample />)}
+                <h2>{t('menu.session-title')}</h2>
+                {activeExample === 'session-title' && (
+                  <BusinessMaterialScenes kind="session-title" reference={sceneReference} />
+                )}
               </section>
 
               <section className={exampleSectionClass('sidebar', activeExample)} id="sidebar">
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  Sidebar
-                </h2>
-                {renderActiveExample('sidebar', activeExample, <SidebarExample />)}
+                <h2>{t('menu.sidebar')}</h2>
+                {activeExample === 'sidebar' && (
+                  <BusinessMaterialScenes kind="sidebar" reference={sceneReference} />
+                )}
               </section>
 
               <section className={exampleSectionClass('skill-refs', activeExample)} id="skill-refs">
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  SkillRefs
-                </h2>
-                {renderActiveExample('skill-refs', activeExample, <SkillRefsExample />)}
+                <h2>{t('menu.skill-refs')}</h2>
+                {activeExample === 'skill-refs' && (
+                  <BusinessMaterialScenes kind="skill-refs" reference={sceneReference} />
+                )}
               </section>
 
               <section
                 className={exampleSectionClass('status-strip', activeExample)}
                 id="status-strip"
               >
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  StatusStrip
-                </h2>
-                {renderActiveExample('status-strip', activeExample, <StatusStripExample />)}
+                <h2>{t('menu.status-strip')}</h2>
+                {activeExample === 'status-strip' && (
+                  <BusinessMaterialScenes kind="status-strip" reference={sceneReference} />
+                )}
               </section>
 
               <section className={exampleSectionClass('stream', activeExample)} id="stream">
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  Stream
-                </h2>
-                {renderActiveExample('stream', activeExample, <StreamExample />)}
+                <h2>{t('menu.stream')}</h2>
+                {activeExample === 'stream' && (
+                  <BusinessMaterialScenes kind="stream" reference={sceneReference} />
+                )}
               </section>
 
               <section
                 className={exampleSectionClass('task-monitor', activeExample)}
                 id="task-monitor"
               >
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  TaskMonitor
-                </h2>
-                {renderActiveExample('task-monitor', activeExample, <TaskMonitorExample />)}
-              </section>
-
-              <section className={exampleSectionClass('todo-panel', activeExample)} id="todo-panel">
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  TodoPanel
-                </h2>
-                {renderActiveExample('todo-panel', activeExample, <TodoPanelExample />)}
+                <h2>{t('menu.task-monitor')}</h2>
+                {activeExample === 'task-monitor' && (
+                  <BusinessMaterialScenes kind="task-monitor" reference={sceneReference} />
+                )}
               </section>
 
               <section
                 className={exampleSectionClass('workspace-files', activeExample)}
                 id="workspace-files"
               >
-                <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-                  WorkspaceFiles
-                </h2>
-                {renderActiveExample('workspace-files', activeExample, <WorkspaceFilesExample />)}
+                <h2>{t('menu.workspace-files')}</h2>
+                {activeExample === 'workspace-files' && (
+                  <BusinessMaterialScenes kind="workspace-files" reference={sceneReference} />
+                )}
               </section>
 
               <section

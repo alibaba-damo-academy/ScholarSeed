@@ -74,7 +74,6 @@ export const businessMenuItems = [
   { id: 'status-strip', labelKey: 'menu.status-strip' },
   { id: 'stream', labelKey: 'menu.stream' },
   { id: 'task-monitor', labelKey: 'menu.task-monitor' },
-  { id: 'todo-panel', labelKey: 'menu.todo-panel' },
   { id: 'workspace-files', labelKey: 'menu.workspace-files' },
 ] as const
 
