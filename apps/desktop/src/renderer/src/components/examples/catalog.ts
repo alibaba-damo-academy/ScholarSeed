@@ -47,8 +47,6 @@ export const exampleMenuItems = [
   { id: 'textarea', labelKey: 'menu.textarea' },
   { id: 'select', labelKey: 'menu.select' },
   { id: 'loading', labelKey: 'menu.loading' },
-  { id: 'theme', labelKey: 'menu.theme' },
-  { id: 'token-swatches', labelKey: 'menu.token-swatches' },
 ] as const
 
 export const primitiveMenuItems = [
