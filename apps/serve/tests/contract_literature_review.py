@@ -26,7 +26,6 @@ from service.chat.service.handoffs import (
     publish_receipt,
 )
 from service.chat.service.tasks import ProductTaskLease
-from service.cli.bridge import parser
 from service.literature.api.gate import FulltextGate
 from service.literature.api.review import register_literature_review_routes
 from service.literature.persistence.store import LiteratureRepository
@@ -81,6 +80,8 @@ from service.platform.vocabulary import (
     BRIDGE_SESSION_HEADER,
     BRIDGE_TOKEN_HEADER,
 )
+
+from .bridge_baseline import parser
 
 LITERATURE_PUBLICATION_SCRIPT = (
     Path(__file__).resolve().parents[3]
@@ -2108,7 +2109,7 @@ finally:
             self.assertTrue(missing_lease.json()["recoverable"])
             recovery = missing_lease.json()["next_action"]
             self.assertEqual(recovery, missing_lease.json()["action"])
-            self.assertIn("scholarseed-bridge task activate --json", recovery)
+            self.assertIn("scholarseed-cli task activate --json", recovery)
             self.assertIn("only after activation succeeds", recovery)
             self.assertIn("does not itself renew", recovery)
             self.assertNotIn("every stage command returns", recovery)

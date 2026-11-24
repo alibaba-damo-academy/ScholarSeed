@@ -515,6 +515,22 @@ test('PDF permanent read failures remain visible and do not retry until focus', 
     await flush()
     assert.equal(requests, 2)
     assert.equal(failures, 2)
+    let lateFailures = 0
+    const leave = subscribePdfRecords(
+      SOURCE,
+      () => assert.fail('still forbidden'),
+      () => {
+        lateFailures++
+      }
+    )
+    try {
+      assert.equal(lateFailures, 0, 'a new view must not replay a previous failure')
+      await flush()
+      assert.equal(requests, 3)
+      assert.equal(lateFailures, 1)
+    } finally {
+      leave()
+    }
   } finally {
     unsubscribe()
     fixture.assertReleased()
@@ -611,25 +627,48 @@ test('PDF notifications share one refresher, coalesce changes and perform no idl
       records: { schema_version: 1, marks: [], comments: [], notes: [] },
     })
   }
-  const changed = (): void =>
+  const changed = (subject = 'figure'): void =>
     frame?.({
       instanceId: 'serve',
       reset: false,
-      changes: [{ topic: 'records', subject: 'figure' }],
+      changes: [{ topic: 'records', subject }],
     })
   try {
     await loadPdfRecords(SOURCE)
     requests = 0
-    for (const results of received)
-      disposers.push(
-        subscribePdfRecords(SOURCE, (snapshot) => results.push(snapshot.record_revision))
-      )
+    disposers.push(
+      subscribePdfRecords(SOURCE, (snapshot) => received[0].push(snapshot.record_revision))
+    )
     revision = 'second'
     changed()
     changed()
+    context.mock.timers.tick(0)
+    assert.equal(requests, 1)
+    disposers.push(
+      subscribePdfRecords(SOURCE, (snapshot) => received[1].push(snapshot.record_revision))
+    )
     await flush()
     assert.equal(requests, 1)
     assert.deepEqual(received, [['second'], ['second']])
+    const late: string[] = []
+    disposers.push(subscribePdfRecords(SOURCE, (snapshot) => late.push(snapshot.record_revision)))
+    await flush()
+    assert.deepEqual(late, ['second'])
+    assert.equal(requests, 1, 'a new view can use the active snapshot')
+    changed('another-attachment')
+    await flush()
+    assert.equal(requests, 1, 'another attachment does not invalidate this PDF')
+    frame?.({
+      instanceId: 'serve',
+      reset: false,
+      changes: [
+        { topic: 'records', subject: 'another-attachment' },
+        { topic: 'resources', subject: 'unrelated-project' },
+      ],
+    })
+    await flush()
+    assert.equal(requests, 1, 'unrelated project changes in a mixed batch do not fetch records')
+    disposers.pop()?.()
     context.mock.timers.tick(60_000)
     await flush()
     assert.equal(requests, 1)

@@ -182,7 +182,7 @@ test('shared execution retains numeric, unknown and real child signal statuses',
   }
 })
 
-test('E2E builds once before each registered project and blocks tests when build fails', () => {
+test('E2E stages the CLI and builds once before each registered project', () => {
   for (const [suiteName, project] of [
     ['mr', 'smoke'],
     ['live', 'live'],
@@ -198,15 +198,16 @@ test('E2E builds once before each registered project and blocks tests when build
       }),
       0
     )
-    assert.equal(calls.length, 2)
-    assert.deepEqual(calls[0].args, [pretest.TOOLCHAIN, 'run', 'build'])
-    assert.deepEqual(calls[1].args.slice(1), [
+    assert.equal(calls.length, 3)
+    assert.ok(calls[0].args[0].endsWith(path.join('scripts', 'cd', 'cli.cjs')))
+    assert.deepEqual(calls[1].args, [pretest.TOOLCHAIN, 'run', 'build'])
+    assert.deepEqual(calls[2].args.slice(1), [
       'test',
       `--project=${project}`,
       '--grep',
       'with spaces',
     ])
-    assert.ok(calls[1].args[0].endsWith(path.join('@playwright', 'test', 'cli.js')))
+    assert.ok(calls[2].args[0].endsWith(path.join('@playwright', 'test', 'cli.js')))
     let starts = 0
     assert.equal(
       e2e.main([suiteName], {

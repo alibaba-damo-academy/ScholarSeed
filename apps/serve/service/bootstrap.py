@@ -43,7 +43,6 @@ from service.assistant.service.citations import CitationService
 from service.assistant.service.context import AssistantService, protect_answer
 from service.assistant.service.links import LibraryLinkProjection
 from service.assistant.service.literature import AssistantLiteratureService
-from service.assistant.service.nextsteps import NEXT_STEPS_CARD, validate_next_steps_card
 from service.assistant.service.resources import AssistantResourceService
 from service.capabilities.api.admission import register_skill_admission
 from service.capabilities.api.management import register_skill_management
@@ -195,7 +194,7 @@ from service.literature.api.catalogue import register_global_routes
 from service.literature.api.curation import register_curation_bridge
 from service.literature.api.evidence import register_card_bridge
 from service.literature.api.gate import FulltextGate
-from service.literature.api.hotpapers import register_hotpapers_routes
+from service.literature.api.hotpapers import register_hotpapers_bridge, register_hotpapers_routes
 from service.literature.api.insights import register_insight_routes
 from service.literature.api.papermeta import register_papermeta_routes
 from service.literature.api.reading import register_reading_routes
@@ -302,6 +301,7 @@ from service.platform.bridge import (
     DisplayCardPublisher,
     SkillCaller,
 )
+from service.platform.cards import DIRECT_CARD_VALIDATORS
 from service.platform.citations import PDF_INDEX_STATE
 from service.platform.content import ArtifactScopeKind, AssetKind, ProjectRef, RootKind
 from service.platform.context import (
@@ -419,8 +419,6 @@ from service.resources.service.retention import ResourceRetentionService
 from service.resources.service.search import OfficialSearchClient, ResourceSearchService
 from service.resources.service.writer import ResourceWriter
 from service.scheduling.api import mount_schedule_bridge, mount_schedules
-from service.scheduling.model import CARD_TYPE as SCHEDULE_CARD
-from service.scheduling.model import validate_card as validate_schedule_card
 from service.scheduling.service import Scheduler
 from service.scheduling.store import ScheduleStore
 from service.settings.config import (
@@ -3972,6 +3970,7 @@ def _compose_app(
     app.state.runtime_service.bind_memory(
         session_memory.instructions, session_memory.refresh, session_memory.revision
     )
+    memory_management_router = APIRouter()
     app.state.memory_imports = register_memory_routes(
         app,
         memory_service,
@@ -3985,6 +3984,7 @@ def _compose_app(
         login_required=memory_access.require_request,
         settings=app.state.settings_service,
         projects=content.projects,
+        management_router=memory_management_router,
         scan_access=memory_scan_access,
         scan_events=app.state.event_service,
         bind_sync=lambda callback: app.state.turn_service.bind_memory_sync(
@@ -4017,8 +4017,8 @@ def _compose_app(
     )
     literature_references = LiteratureReferenceService(content)
     cards = CardRegistry()
-    cards.register(NEXT_STEPS_CARD, validate_next_steps_card)
-    cards.register(SCHEDULE_CARD, validate_schedule_card)
+    for card_type, validator in DIRECT_CARD_VALIDATORS.items():
+        cards.register(card_type, validator)
     cards.register(
         SEARCH_CARD,
         validate_search_card,
@@ -4744,8 +4744,21 @@ def _compose_app(
         app, app.state.session_service, app.state.browser_host_client, activities=activities
     )
     schedule_store = ScheduleStore(content)
+    scheduler = Scheduler(
+        schedule_store,
+        ScheduledExecution(
+            schedule_store,
+            app.state.session_service,
+            app.state.turn_service,
+            app.state.assistant,
+            app.state.runtime_service.toolchain,
+        ),
+    )
     schedule_router = mount_schedule_bridge(
-        app, schedule_store, app.state.session_service, activities
+        app, schedule_store, scheduler, app.state.session_service, activities
+    )
+    discovery_router = register_hotpapers_bridge(
+        app, app.state.session_service, activities=activities
     )
     workbench_tools_router = workbench_tool_router(app.state.session_service, activities)
     app.include_router(workbench_tools_router)
@@ -4754,6 +4767,8 @@ def _compose_app(
         bridge_router.include_router(schedule_router)
         bridge_router.include_router(history_router)
         bridge_router.include_router(memory_router)
+        bridge_router.include_router(memory_management_router)
+        bridge_router.include_router(discovery_router)
         bridge_router.include_router(mcp_router)
         bridge_router.include_router(artifact_router)
         bridge_router.include_router(skill_router)
@@ -4817,16 +4832,7 @@ def _compose_app(
     mount_schedules(
         app,
         schedule_store,
-        Scheduler(
-            schedule_store,
-            ScheduledExecution(
-                schedule_store,
-                app.state.session_service,
-                app.state.turn_service,
-                app.state.assistant,
-                app.state.runtime_service.toolchain,
-            ),
-        ),
+        scheduler,
         ScheduledConversations(schedule_store, app.state.session_service).open,
     )
     register_resource_routes(app)

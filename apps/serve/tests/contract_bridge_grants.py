@@ -19,7 +19,6 @@ from service import paths
 from service.chat.api.bridge import callback_headers, scoped_bridge_caller
 from service.chat.runtime.live import LiveSession
 from service.chat.runtime.tools import session_service_tools
-from service.cli.bridge import parser
 from service.platform import grants
 from service.platform.bridge import (
     BRIDGE_CALLBACK_REQUEST_HEADER,
@@ -33,6 +32,8 @@ from service.platform.vocabulary import (
     BRIDGE_SESSION_HEADER,
     BRIDGE_TOKEN_HEADER,
 )
+
+from .bridge_baseline import parser
 
 
 class BridgeGrantContracts(unittest.TestCase):

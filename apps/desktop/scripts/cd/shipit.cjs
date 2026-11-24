@@ -15,6 +15,7 @@ const DOWNLOAD_TIMEOUT_MS = 30_000
 const DOWNLOAD_CONCURRENCY = 6
 const MINIMUM_MACOS_VERSION = '13.0'
 const ARCHITECTURES = { arm64: 'arm64', x64: 'x86_64' }
+const NATIVE_CONTRACT_COMPILER = ['clang', '-arch', ARCHITECTURES[process.arch]]
 const COMPILE_UNITS = [
   'NSBundle+SQRLVersionExtensions', 'NSError+SQRLVerbosityExtensions',
   'NSProcessInfo+SQRLVersionExtensions', 'RACSignal+SQRLTransactionExtensions',
@@ -97,7 +98,7 @@ function verifyNativeTiming(directory, frameworks, headers) {
   fs.copyFileSync(path.join(OWNER, 'timing.test.m'), fixture)
   const executable = path.join(directory, 'timing-test')
   command('/usr/bin/xcrun', [
-    'clang', '-fobjc-arc', '-fobjc-weak', '-Wno-deprecated-declarations',
+    ...NATIVE_CONTRACT_COMPILER, '-fobjc-arc', '-fobjc-weak', '-Wno-deprecated-declarations',
     `-I${headers}`, `-F${frameworks}`, '-framework', 'Foundation',
     '-framework', 'ReactiveObjC', '-framework', 'AppKit',
     `-Wl,-rpath,${frameworks}`, '-o', executable, fixture,
@@ -125,7 +126,7 @@ function verifyNativeTiming(directory, frameworks, headers) {
 function verifyAdmission(directory, frameworks, headers) {
   const executable = path.join(directory, 'admission-test')
   command('/usr/bin/xcrun', [
-    'clang', '-fobjc-arc', '-fobjc-weak', '-Werror', '-Wno-deprecated-declarations',
+    ...NATIVE_CONTRACT_COMPILER, '-fobjc-arc', '-fobjc-weak', '-Werror', '-Wno-deprecated-declarations',
     `-I${headers}`, `-I${OWNER}`, `-F${frameworks}`, '-framework', 'Foundation',
     '-framework', 'ReactiveObjC', `-Wl,-rpath,${frameworks}`,
     '-o', executable, path.join(OWNER, 'admission.test.m'),
@@ -142,7 +143,7 @@ function verifyCleanup(directory) {
     const fixture = path.join(directory, `${name}.test.m`)
     fs.copyFileSync(path.join(OWNER, `${name}.test.m`), fixture)
     const executable = path.join(directory, `${name}-test`)
-    command('/usr/bin/xcrun', ['clang', '-fobjc-arc', '-fblocks', '-framework', 'Foundation',
+    command('/usr/bin/xcrun', [...NATIVE_CONTRACT_COMPILER, '-fobjc-arc', '-fblocks', '-framework', 'Foundation',
       path.join(directory, 'cleanup.m'), path.join(directory, 'preparation.m'), path.join(directory, 'readiness.m'), fixture, '-o', executable], directory)
     const result = spawnSync(executable, [path.join(directory, `${name}-fixture`)], {
       encoding: 'utf8', env: { ...process.env, TMPDIR: directory },
@@ -154,7 +155,7 @@ function verifyCleanup(directory) {
 
 function verifyBinding(directory, frameworks, headers, source) {
   const executable = path.join(directory, 'binding-test')
-  command('/usr/bin/xcrun', ['clang', '-fobjc-arc', '-fblocks', '-Wno-deprecated-declarations',
+  command('/usr/bin/xcrun', [...NATIVE_CONTRACT_COMPILER, '-fobjc-arc', '-fblocks', '-Wno-deprecated-declarations',
     `-I${headers}`, `-I${OWNER}`, `-I${path.join(source, 'Squirrel')}`, `-F${frameworks}`,
     '-framework', 'Foundation', '-framework', 'Mantle', '-framework', 'ReactiveObjC',
     `-Wl,-rpath,${frameworks}`, path.join(source, 'Squirrel', 'SQRLShipItRequest.m'),
@@ -172,7 +173,7 @@ function verifyPreparation(directory) {
     const fixture = path.join(external ? OWNER : directory, `${name}.test.m`)
     if (!external) fs.copyFileSync(path.join(OWNER, `${name}.test.m`), fixture)
     const executable = path.join(directory, `${name}-test`)
-    command('/usr/bin/xcrun', ['clang', '-fobjc-arc', '-fblocks', '-Wall', '-Wextra', '-Werror',
+    command('/usr/bin/xcrun', [...NATIVE_CONTRACT_COMPILER, '-fobjc-arc', '-fblocks', '-Wall', '-Wextra', '-Werror',
       ...(configuration.flags || []), ...(configuration.sources || []).map(source => path.join(OWNER, source)),
       '-framework', 'Foundation', ...configuration.units.map(unit => path.join(directory, unit)), fixture, '-o', executable], directory)
     const result = spawnSync(executable, [path.join(directory, `${name}-fixture`)], {

@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable, Mapping
 
-from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
-from service.chat.api.bridge import bridge_caller, session_bridge_admission
+from service.chat.api.bridge import bridge_caller, invalid_bridge_request, session_bridge_admission
+from service.chat.persistence.catalog import SessionPrincipal
 from service.chat.service.sessions import SessionService
 from service.memory.service.binding import SessionMemory
 from service.platform.activity import Activities
-from service.platform.memory import MEMORY_REQUESTS, MEMORY_ROUTE_PREFIX
+from service.platform.bridge import BRIDGE_REQUESTS
+from service.platform.memory import MEMORY_CAPABILITY, MEMORY_REQUESTS, MEMORY_ROUTE_PREFIX
 
 MEMORY_TOOL_REQUEST_BYTES = 16_384
 
@@ -62,5 +65,59 @@ def register_memory_bridge(
         )
         return JSONResponse(result)
 
+    app.include_router(router)
+    return router
+
+
+def register_memory_management_bridge(
+    app: FastAPI,
+    sessions: SessionService,
+    memory: SessionMemory,
+    views: Mapping[str, Callable[[str, str, str], dict]],
+    *,
+    activities: Activities,
+) -> APIRouter:
+    router = APIRouter(dependencies=[Depends(session_bridge_admission(sessions, activities))])
+
+    def endpoint(operation: str, view: Callable[[str, str, str], dict]):
+        contract = BRIDGE_REQUESTS[(MEMORY_CAPABILITY, operation)]
+
+        async def query(request: Request) -> JSONResponse:
+            live = bridge_caller(request, sessions)
+            if live is None or not live.ledger.active_turn_id:
+                return JSONResponse({"ok": False, "error": "bridge_access_denied"}, 403)
+            turn_id, project_id = live.ledger.active_turn_id, live.project_id
+            try:
+                contract.request_type.model_validate_json(await request.body())
+            except ValidationError as error:
+                return invalid_bridge_request(request, error)
+            if (
+                bridge_caller(request, sessions) is not live
+                or live.ledger.active_turn_id != turn_id
+                or live.project_id != project_id
+            ):
+                return JSONResponse({"ok": False, "error": "bridge_access_denied"}, 403)
+            try:
+                if memory.owner_for_session is None or not memory.access_allowed(live.id):
+                    return JSONResponse({"ok": False, "error": "memory_login_required"}, 403)
+                owner = memory.owner_for_session(live.id)
+                sessions.require_access(live.id, SessionPrincipal(owner))
+                return JSONResponse(view(live.id, owner, project_id))
+            except HTTPException as error:
+                return JSONResponse({"ok": False, "error": error.detail}, error.status_code)
+            except (ValueError, PermissionError) as error:
+                return JSONResponse(
+                    {"ok": False, "error": str(error)},
+                    403 if isinstance(error, PermissionError) else 400,
+                )
+
+        return query
+
+    for operation, view in views.items():
+        router.add_api_route(
+            BRIDGE_REQUESTS[(MEMORY_CAPABILITY, operation)].route,
+            endpoint(operation, view),
+            methods=["POST"],
+        )
     app.include_router(router)
     return router

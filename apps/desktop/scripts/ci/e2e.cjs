@@ -4,6 +4,7 @@ const { childExitCode } = require('../../../../scripts/shared/execution.cjs')
 
 const DESKTOP = path.resolve(__dirname, '../..')
 const TOOLCHAIN = path.resolve(DESKTOP, '../../scripts/pre/toolchain.cjs')
+const PRODUCT_CLI = path.join(DESKTOP, 'scripts/cd/cli.cjs')
 const PLAYWRIGHT = path.join(DESKTOP, 'node_modules/@playwright/test/cli.js')
 const PROJECTS = Object.freeze({ mr: 'smoke', live: 'live', update: 'update' })
 
@@ -11,6 +12,7 @@ function main(argv = process.argv.slice(2), { launch = spawnSync } = {}) {
   const [suite, ...forwarded] = argv
   if (!Object.hasOwn(PROJECTS, suite)) throw new Error(`Unknown E2E suite: ${suite}`)
   const commands = [
+    [PRODUCT_CLI],
     [TOOLCHAIN, 'run', 'build'],
     [PLAYWRIGHT, 'test', `--project=${PROJECTS[suite]}`, ...forwarded],
   ]

@@ -78,6 +78,7 @@ test('memory settings use saved switches, real documents and scoped confirmation
   }
   let authenticated = true
   let memoryReads = 0
+  let allowPerceptionRead = false
   let unreadable = false
   const files = [
     {
@@ -110,6 +111,8 @@ test('memory settings use saved switches, real documents and scoped confirmation
       return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' })
     if (request.method() !== 'GET') writes.push(request.method() + ' ' + path)
     if (path.startsWith('/api/serve/perception/')) {
+      if (path.endsWith('/groups') && !allowPerceptionRead)
+        return route.fulfill({ status: 503, json: { error: 'unavailable' } })
       if (path.endsWith('/settings'))
         return route.fulfill({ json: { enabled: false, delivery_scope: 'fixture' } })
       if (path.endsWith('/clear')) perceptionCleared = true
@@ -214,6 +217,12 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await page.addScriptTag({ path: bundle })
   // Initial signed-in access has identity revision zero, which is still valid.
   await expect(page.getByTestId('session-memory')).toBeVisible()
+  const settings = page.getByTestId('memory-settings')
+  await expect(settings.getByTestId('memory-global-switch')).toBeDisabled()
+  await expect(settings.getByRole('alert')).toHaveCount(0)
+  await expect(settings.getByRole('button', { name: 'Refresh', exact: true })).toHaveCount(0)
+  await expect(settings.getByText('Memory syncs after every five', { exact: false })).toHaveCount(0)
+  allowPerceptionRead = true
   authenticated = false
   await page.evaluate(() => window.dispatchEvent(new Event('scholarseed:auth-required')))
   await expect(page.getByTestId('memory-login-required')).toBeVisible()

@@ -50,8 +50,8 @@ service errors must keep their actual status, not become fabricated results.
 
 ## Selection input
 
-After the separate user download decision, save a JSON object like this with
-actual values (the ID below is only a shape example):
+Before requesting the product download decision, save a JSON object like this
+with the current round's candidate IDs:
 
 ```json
 {
@@ -61,7 +61,7 @@ actual values (the ID below is only a shape example):
   "selected_paper_ids": ["<actual-paper-id>"],
   "download_open": true,
   "download_paid": true,
-  "paid_download_confirmation": "included_in_selection",
+  "paid_download_confirmation": "separate",
   "read_after_download": true,
   "confirmed_by_user": true,
   "decision_source": "user_explicit"
@@ -81,21 +81,22 @@ product-granted subset are skipped even when they appear in this list.
 `stage.py authorize-download` validates that IDs belong to the current metadata,
 records the explicit/delegated decision and binds the round and file hashes.
 `download-authorization.json` is written by the script, never by model text.
-Changed selection or metadata needs renewed authorization. Auto decisions use
-`auto_delegated` and require recorded initial delegation; they do not grant access
-bypass. `confirmed_by_user` means the selection is explicitly authorized, either
-directly or within that recorded delegation.
+Changed selection or metadata needs renewed authorization. Auto preparation uses
+`auto_delegated` and requires recorded initial delegation. In the product flow,
+`confirmed_by_user` and `decision_source` prepare the request. Only the user's
+persisted product decision grants full-text access.
 
 ## Managed full-text acquisition
 
 In a ScholarSeed conversation the full-text bytes are acquired by serve, not by
-the skill sandbox. The bridge exists only as the `scholarseed-bridge` CLI
+the skill sandbox. The bridge exists only as the `scholarseed-cli` CLI
 inside the serve process; the skill scripts never invoke a bridge command line
 and never fetch anything from the network. The host model performs the tool
 calls and relays their results into the run:
 
-- `literature result` with `checkpoint=selection` publishes the product
-  authorization card. Its `authorization` carries `disposition` and
+- `literature result` with `checkpoint=selection` requests product authorization
+  and waits for a decision. Its `card_id` identifies the search-result card.
+  Its `authorization` carries `disposition` and
   `granted_refs`: the `paper:<id>` subset serve derived from the user's
   persisted decision. The model must not guess or invent this subset.
 - `literature acquire`

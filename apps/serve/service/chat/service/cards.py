@@ -67,6 +67,32 @@ class CardRegistry:
     def allows_direct(self, card_type: str) -> bool:
         return card_type in self._direct
 
+    def publication_error(self, card_type: str, content: DisplayCardContent) -> dict[str, Any]:
+        if card_type in self._validators:
+            return {
+                "ok": False,
+                "error": "display_card_requires_domain_publication",
+                "next_action": "Use the publication operation owned by this card's domain.",
+            }
+        choices = sorted(self._direct)
+        error = {
+            "ok": False,
+            "error": "display_card_type_unknown",
+            "valid_types": choices,
+            "next_action": "Retry publication using an exact type from valid_types.",
+        }
+        if content.data is not None:
+            matches = []
+            for candidate in choices:
+                try:
+                    self.validate(candidate, content.data)
+                except DisplayCardError:
+                    continue
+                matches.append(candidate)
+            if len(matches) == 1:
+                error["suggested_type"] = matches[0]
+        return error
+
     def slot(self, card_type: str, value: Mapping[str, Any]) -> str | None:
         selector = self._slots.get(card_type)
         return selector(value) if selector is not None else None

@@ -22,8 +22,12 @@ from collections.abc import Mapping
 from typing import Any
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
 
+from service.chat.api.bridge import bridge_caller, invalid_bridge_request, session_bridge_admission
+from service.chat.service.sessions import SessionService
 from service.literature.service.hotpapers import (
     HOTPAPERS_TIMEOUT_ENV,
     NETWORK_FAILED,
@@ -34,6 +38,8 @@ from service.literature.service.hotpapers import (
     fetch_hotpapers,
 )
 from service.literature.service.transport import PLAIN_TOTAL_TIMEOUT_SECONDS
+from service.platform.activity import Activities
+from service.platform.bridge import BRIDGE_REQUESTS, DiscoveryDetail, DiscoveryList
 
 LOGGER = logging.getLogger(__name__)
 
@@ -88,9 +94,65 @@ def register_hotpapers_routes(
             ) from error
 
 
+def register_hotpapers_bridge(
+    app: FastAPI,
+    sessions: SessionService,
+    *,
+    activities: Activities,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> APIRouter:
+    router = APIRouter(dependencies=[Depends(session_bridge_admission(sessions, activities))])
+
+    def endpoint(operation: str):
+        contract = BRIDGE_REQUESTS[("discovery", operation)]
+
+        async def query(request: Request) -> JSONResponse:
+            live = bridge_caller(request, sessions)
+            if live is None or not live.ledger.active_turn_id:
+                return JSONResponse({"ok": False, "error": "bridge_access_denied"}, 403)
+            turn_id = live.ledger.active_turn_id
+            try:
+                payload = contract.request_type.model_validate_json(await request.body())
+            except ValidationError as error:
+                return invalid_bridge_request(request, error)
+            if (
+                bridge_caller(request, sessions) is not live
+                or live.ledger.active_turn_id != turn_id
+            ):
+                return JSONResponse({"ok": False, "error": "bridge_access_denied"}, 403)
+            try:
+                result = await fetch_hotpapers(
+                    category=payload.cat if isinstance(payload, DiscoveryList) else "",
+                    paper_id=payload.id if isinstance(payload, DiscoveryDetail) else "",
+                    timeout=resolve_timeout_seconds(),
+                    transport=transport,
+                )
+            except HotpapersError as error:
+                return JSONResponse(
+                    {"ok": False, "error": error.code, "detail": ERROR_MESSAGES[error.code]},
+                    error.status,
+                )
+            if (
+                bridge_caller(request, sessions) is not live
+                or live.ledger.active_turn_id != turn_id
+            ):
+                return JSONResponse({"ok": False, "error": "bridge_access_denied"}, 403)
+            return JSONResponse({**result, "ok": True})
+
+        return query
+
+    for operation in ("list", "detail"):
+        router.add_api_route(
+            BRIDGE_REQUESTS[("discovery", operation)].route, endpoint(operation), methods=["POST"]
+        )
+    app.include_router(router)
+    return router
+
+
 __all__ = [
     "ERROR_MESSAGES",
     "PREFIX",
     "register_hotpapers_routes",
+    "register_hotpapers_bridge",
     "resolve_timeout_seconds",
 ]

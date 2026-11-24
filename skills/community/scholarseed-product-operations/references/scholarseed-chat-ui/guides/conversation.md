@@ -9,7 +9,7 @@ Canvas or executable plugins. For those use [selection](selection.md),
 [Canvas](canvas.md) or [authoring](authoring.md) only when needed.
 
 Read the bundled [Conversation signatures](../conversation.md), then the complete
-`component/display` contract through the [Bridge protocol](../../scholarseed-bridge/README.md).
+`component/display` contract through the [Bridge protocol](../../scholarseed-cli/README.md).
 Use same-release signatures without a preliminary catalog call. Only for missing
 or mismatched signatures/components read [catalog discovery](catalog.md).
 A component name is not a callable slot: call `conversation.ui` and put its
