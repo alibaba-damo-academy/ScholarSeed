@@ -4265,9 +4265,9 @@ declare module 'i18next' {
         },
         "ellipsis": {
             "title": "EllipsisText",
-            "normal": "普通文本",
+            "normal": "完整显示，不弹出提示",
             "short": "短标题",
-            "overflow": "超长文本",
+            "overflow": "超出宽度，省略并提示全文",
             "documentTitle": "Multimodal Fusion and Vision-Language Models for Robot Learning.md",
             "portalled": "下方左对齐 Portal Tooltip",
             "analysisTitle": "Experimental records and comparative analysis with long-form document naming.md"
@@ -10553,6 +10553,7 @@ declare module 'i18next' {
             "diagnostic": "{{message}} {{detail}}"
         },
         "tabs": {
+            "newTabTooltip": "新建页签",
             "newTab": "新标签页",
             "projectFiles": "项目文件",
             "projectExplorer": "项目资源管理器",

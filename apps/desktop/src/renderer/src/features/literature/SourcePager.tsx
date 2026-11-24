@@ -42,7 +42,6 @@ export function SourcePager({ items }: { items: SourcePagerItem[] }): React.JSX.
         data-testid="note-source-current"
         tone={current.selected ? 'brand' : 'neutral'}
         aria-label={current.title}
-        title={current.title}
       >
         {current.label}
         {!current.available ? ` · ${t('noteSources.unavailable')}` : ''}

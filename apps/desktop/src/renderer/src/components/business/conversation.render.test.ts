@@ -1263,7 +1263,7 @@ test('batch timing retains its own wall clock, disclosure metadata and empty his
     if (duration) {
       await expect(batch).toContainText(`用时${duration}`)
       await expect(batch).toHaveAttribute('aria-label', `执行工具 2 次，用时${duration}`)
-      await expect(batch).toHaveAttribute('title', new RegExp(`用时${duration}$`))
+      await expect(batch).not.toHaveAttribute('title')
       await batch.click()
       await page.getByTestId('tool-run-step').first().locator(':scope > button').click()
       await batch.click()

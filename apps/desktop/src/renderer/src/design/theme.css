@@ -384,6 +384,7 @@
   --vds-tooltip-color: var(--vds-static-white);
   --vds-tooltip-shadow: var(--vds-shadow-2-center);
   --vds-example-scroll-width: 220px;
+  --vds-example-ellipsis-width: 190px;
   --vds-example-scroll-height: 96px;
   --vds-example-scroll-content-width: 420px;
   --vds-sr-size: 1px;

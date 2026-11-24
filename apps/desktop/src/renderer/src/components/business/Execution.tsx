@@ -107,7 +107,6 @@ export function ExecutionBatch({
   icon,
   warning: warningLabel,
   state,
-  title,
   accessibleLabel,
   turnId,
   expanded,
@@ -147,7 +146,6 @@ export function ExecutionBatch({
           )}
           data-testid="turn-activity-trigger"
           aria-label={accessibleLabel ?? label}
-          title={title ?? label}
         >
           <ExecutionActivityIcon>
             {icon ?? (
@@ -430,15 +428,11 @@ export function ToolExecution({
         onClick={() => hasBody && setOpen((value) => !value)}
       >
         <ExecutionStatus status={data.status} />
-        <span className={TOOL_RUN_STEP_NAME_CLASS} title={data.name}>
-          {data.label}
-        </span>
+        <span className={TOOL_RUN_STEP_NAME_CLASS}>{data.label}</span>
         <span className={cx(TOOL_RUN_STEP_STATUS_CLASS)}>
           <span className="shrink-0">{data.statusLabel}</span>
           {data.failure?.summary ? (
-            <span className="min-w-0 truncate" title={data.failure.summary}>
-              · {data.failure.summary}
-            </span>
+            <span className="min-w-0 truncate">· {data.failure.summary}</span>
           ) : null}
         </span>
         {hasBody ? (

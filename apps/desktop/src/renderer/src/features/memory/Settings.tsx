@@ -210,10 +210,7 @@ export function MemorySettings(): React.JSX.Element | null {
                     >
                       {file.name}
                     </Button>
-                    <span
-                      className="max-w-full truncate text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
-                      title={file.path}
-                    >
+                    <span className="max-w-full truncate text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
                       {file.path}
                     </span>
                   </div>

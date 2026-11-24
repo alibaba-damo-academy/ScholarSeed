@@ -517,7 +517,6 @@ function MarkdownHeader({
                   value="preview"
                   data-testid="markdown-open-preview"
                   disabled={Boolean(session?.lightweightText)}
-                  title={session?.lightweightText ? t('markdown.largeHint') : undefined}
                 >
                   {t('markdown.preview')}
                 </SelectItem>
@@ -525,11 +524,6 @@ function MarkdownHeader({
                   value="edit"
                   data-testid="markdown-open-editor"
                   disabled={visualDisabled}
-                  title={
-                    visualDisabled
-                      ? t(session?.lightweightText ? 'markdown.largeHint' : 'markdown.readonly')
-                      : undefined
-                  }
                 >
                   {t('markdown.edit')}
                 </SelectItem>
