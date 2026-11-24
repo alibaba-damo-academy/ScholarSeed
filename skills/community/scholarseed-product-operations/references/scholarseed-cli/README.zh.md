@@ -16,18 +16,14 @@ Bridge 调用前读取；本地执行和原生计划工具不需要本协议。
 结果未知的写操作不得自动重试，保留领域回执并报告不确定性。
 外层 operation 选端点，内层 request.operation（若有）选变更。
 
-从 [contracts/](contracts/) 中只取顶层 capability、operation 与目标调用都匹配的完整 JSON 记录。
-每个 <capability>.jsonl 的一行代表一个操作，不整份读取能力文件，不误匹配内层变更操作。
-有 JSON 选择工具时精确选择；否则定位目标记录后完整读取该行，必要时分块读取。
-不得截断 Schema、guidance 或 prerequisites；不为选择契约额外安装工具。选择只是本地读取，不是 Bridge 调用。
-
-使用记录中的请求/响应 Schema、指导和前提。同发行版本的随包契约足够，不先调用帮助。
-仅当操作缺失、版本可能不一致或宿主报告契约过期时，对目标操作调用 contract/describe：
+用 `scholarseed-cli --help` 查看能力组，用 `scholarseed-cli <capability> --help` 查看组内操作。
+目标操作的 `--help` 提供请求字段、类型、默认值、取值限制、前置条件、确认要求和经过验证的示例。
+各级帮助均可离线查看。
 
 ```sh
-scholarseed-cli contract describe --json '{"target_capability":"artifact","target_operation":"publish"}'
+scholarseed-cli artifact publish --help
 ```
 
-使用真实标识并检查结果。Schema 或发现结果不授予权限、不跳过确认，也不是回执。
-不得读取凭据、私有状态、设置文件或数据库来替代产品操作。工具不可用、操作失败或契约未读完时
-报告实际缺口，不猜测、不绕过，也不宣称成功。
+使用真实标识构造请求，执行后检查回执。Serve 在执行时校验会话、权限和目标资源。
+失败时根据 `error`、`validation_errors` 和 `next_action` 报告或纠正具体问题。
+出现确认卡时等待用户的决定。

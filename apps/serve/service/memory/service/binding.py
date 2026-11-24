@@ -56,8 +56,7 @@ MEMORY_READ_POLICY = (
     "sufficient. Use `scholarseed-cli memory read` to expand a reference such as `[g1]` or `[p1]`, "
     "`scholarseed-cli memory search` to find a relevant entry, and `scholarseed-cli memory source` "
     "to check the original wording. Run these commands in the current session shell. Pass business "
-    "arguments with `--json`; use the bundled memory contract or `scholarseed-cli contract describe` "
-    "for the schema. If you do not use memory, "
+    "arguments with `--json`; see the operation's `--help` for its schema. If you do not use memory, "
     "answer directly without mentioning it."
 )
 

@@ -9,6 +9,11 @@ import (
 //go:embed operations.json
 var data []byte
 
+type Prerequisite struct {
+	Capability string `json:"capability"`
+	Operation  string `json:"operation"`
+}
+
 type Operation struct {
 	Capability    string          `json:"capability"`
 	Name          string          `json:"operation"`
@@ -17,7 +22,7 @@ type Operation struct {
 	Scope         string          `json:"scope"`
 	Effect        string          `json:"effect"`
 	Approval      string          `json:"approval"`
-	Prerequisites json.RawMessage `json:"prerequisites"`
+	Prerequisites []Prerequisite  `json:"prerequisites"`
 	Schema        json.RawMessage `json:"request_schema"`
 	Response      json.RawMessage `json:"response_schema"`
 	Result        string          `json:"result"`

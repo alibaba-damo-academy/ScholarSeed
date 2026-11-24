@@ -198,7 +198,7 @@ Configuration persistence, complete snapshots of task-execution code, automatic 
 <a id="原生能力发现与调用"></a>
 ### Native Capability Discovery and Calls
 
-In an actual Agent turn, the Skill uses the controlled `scholarseed-cli` CLI. Use `contract list` to discover registered capabilities and operations; for a missing or stale operation contract, call `contract describe --json '{"target_capability":"literature","target_operation":"read"}'`. The returned request schema, result schema, and confirmation requirements are authoritative; there is no fixed capability set in which “all plugins are authorized.” The CLI requires a live host-issued execution grant. The backend derives the original execution and turn from that grant, including operations that need invocation context. Neither discovery nor the CLI grants permission. Do not copy session credentials into a plugin or directly call internal HTTP routes.
+Use `scholarseed-cli --help` and `scholarseed-cli <capability> --help` to find operations. For the request schema, prerequisites, confirmation and example, use the operation's help, such as `scholarseed-cli literature read --help`. Execute it in the current Agent turn and inspect its receipt. Serve derives the execution and turn from the live host-issued grant and checks the requested operation and resources. Keep session credentials out of plugin packages and use the CLI for product calls.
 
 | Capability group | Common operations and use | Boundary |
 | --- | --- | --- |

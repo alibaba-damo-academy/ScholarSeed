@@ -49,10 +49,6 @@ from service.platform.vocabulary import (
 PLAN_MODEL_OPERATIONS = ("get", "create", "update", "revise", "release", *PLAN_ACTION_STATUSES)
 BRIDGE_INVALID_PARAMETERS = "bridge_invalid_parameters"
 MISSING_PARAMETER_ERROR = "missing"
-BRIDGE_VALIDATION_ACTION = (
-    "Correct validation_errors using the current operation contract. "
-    "Use describe if it is absent or stale. Do not retry unchanged arguments or guess fields."
-)
 
 
 def plan_tool_schema() -> dict[str, Any]:
@@ -353,7 +349,9 @@ async def invoke_bridge_operation(
             ],
             "describe": contract_query(capability, operation),
             "contract_version": describe_contract(capability, operation).get("contract_version"),
-            "next_action": BRIDGE_VALIDATION_ACTION,
+            "next_action": (
+                f"Use scholarseed-cli {capability} {operation} --help to correct validation_errors."
+            ),
         }
         if capability_override is not None:
             result.pop("describe")

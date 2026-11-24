@@ -44,7 +44,7 @@ The URL is source navigation, not a PDF evidence receipt or proof of reading.
 `scholarseed-cli` with `capability=resource`, `operation=list`, `request={}` is
 optional, not the default access path or a substitute for filesystem reads or writes
 when a real locator exists. Use it for a complete product-managed logical inventory
-or authorized linked-root availability; read the bundled contract for the selected operation and
+or authorized linked-root availability; use `scholarseed-cli resource list --help` and
 follow `next_cursor` as needed. When an entry has no real filesystem locator, use
 `capability=resource`, `operation=read` with its returned project-relative path.
 The read operation resolves the authorized root and returns bounded content without

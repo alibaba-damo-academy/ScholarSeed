@@ -1,6 +1,6 @@
 ---
 name: find-skill
-version: "2026.11.20+2"
+version: "2026.11.24+1"
 description: >-
   Search and inspect skills in the configured SkillHub/ClawHub marketplace, install
   a selected version, and list, read, enable, disable, update or delete local skills
@@ -35,23 +35,17 @@ The upstream deployment address is a source link, not a second registry to query
 
 ## Use the product bridge
 
-Use the `scholarseed-cli` CLI with `capability`, `operation` and `request`.
+Use `scholarseed-cli skill <operation> --json '<request JSON>'` in the current turn.
 Do not inspect credentials, install
 `clawhub`/`skillhub` CLI, download/extract packages yourself, or modify Skill roots.
 The CLI examples in the upstream guide are replaced by the operations below.
 
-Before an operation whose contract is not visible in the current context, describe
-it through the tool:
+Use `scholarseed-cli skill --help` to list operations and the selected operation's
+`--help` for its request and confirmation requirements. For example, run
+`scholarseed-cli skill search --help` before constructing a search. Use identities
+from actual receipts and handle the specific error or confirmation returned by Serve.
 
-```json
-{"capability":"contract","operation":"describe","request":{"target_capability":"skill","target_operation":"search"}}
-```
-
-Change only `target_operation` for another operation. Use its returned request
-schema and guidance; after compaction describe it again. Discovery does not authorize
-a mutation. Never guess request fields, local identities, paths, or success receipts.
-
-| Need | Operation | Request intent (use the described schema) |
+| Need | Operation | Request intent (see the operation's help) |
 | --- | --- | --- |
 | Search the market | `skill/search` | `query`, `locale`; continue using returned `nextCursor` as `cursor` |
 | Read market details | `skill/detail` | Returned `slug` and `version`, plus `locale` |
