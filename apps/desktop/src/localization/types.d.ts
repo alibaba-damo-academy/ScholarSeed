@@ -463,7 +463,7 @@ declare module 'i18next' {
             "directorySnapshot": "发布时的只读目录快照；源目录后续修改或删除不会改变此版本。点击文件在工作台查看。",
             "directoryLabel": "只读目录快照",
             "directoryReadOnly": "只读快照",
-            "directoryOpenSourceMac": "在访达中打开源文件夹",
+            "directoryOpenSourceMac": "访达中打开",
             "directoryOpenSource": "打开源文件夹",
             "directoryLoading": "正在读取目录快照…",
             "directoryEmpty": "此目录快照为空。",
