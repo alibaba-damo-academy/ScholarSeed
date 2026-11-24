@@ -28,6 +28,20 @@ COMPILER_DESCRIPTION = {
 
 
 class ParentControlContracts(unittest.IsolatedAsyncioTestCase):
+    async def test_system_resume_wakes_the_scheduler_without_releasing_maintenance(self):
+        activities = Activities()
+        resumed = Mock()
+        control = ParentControl(activities, system_resumed=resumed)
+        try:
+            receipt = await control._command({"operation": "system_resumed"})
+            self.assertEqual(receipt, bytes([1]))
+            resumed.assert_called_once_with()
+            with self.assertRaises(ParentControlError):
+                await control._command({"operation": "system_resumed", "generation": None})
+            self.assertIsNone(activities.snapshot().generation)
+        finally:
+            await control.aclose()
+
     async def test_confirmed_update_prepares_without_claiming_attachment_release(self):
         activities = Activities()
         resource = activities.enter(ActivityDomain.RESOURCE, root=True)
