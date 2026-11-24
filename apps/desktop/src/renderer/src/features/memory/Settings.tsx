@@ -257,17 +257,6 @@ export function MemorySettings(): React.JSX.Element | null {
       data-testid="memory-settings"
     >
       {errorNotice}
-      {memory.error && (
-        <p role="alert">
-          {t('requestFailed')}{' '}
-          <Button variant="ghost" size="sm" onClick={memory.refresh}>
-            {t('refresh')}
-          </Button>
-        </p>
-      )}
-      <p className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
-        {t('automatic')}
-      </p>
       <PageSection title={t('behavior')}>
         <SettingsGroup>
           {memory.setCaptureEnabled && (
