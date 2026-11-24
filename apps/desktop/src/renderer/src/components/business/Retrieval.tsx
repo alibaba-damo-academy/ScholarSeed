@@ -138,9 +138,7 @@ export function WebSearchRecord({
                       size={12}
                       className="shrink-0 !text-[var(--vds-icon-outline-muted)]"
                     />
-                    <span className="min-w-0 truncate" title={query}>
-                      {query}
-                    </span>
+                    <span className="min-w-0 truncate">{query}</span>
                   </li>
                 ))}
               </ul>
@@ -178,7 +176,6 @@ export function WebSearchRecord({
                         type="button"
                         tabIndex={groupOpen ? 0 : -1}
                         disabled={!result.url || !onOpenResult || opening !== null}
-                        title={result.title || result.url}
                         aria-label={result.title || result.url}
                         onClick={() => void openResult(result)}
                         className="block min-w-0 flex-1 truncate text-left !font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] hover:underline"
@@ -186,10 +183,7 @@ export function WebSearchRecord({
                         {result.title || result.url}
                       </Button>
                       {result.site ? (
-                        <span
-                          className="max-w-[var(--vds-retrieval-site-width)] shrink-0 truncate text-[var(--vds-text-placeholder)]"
-                          title={result.site}
-                        >
+                        <span className="max-w-[var(--vds-retrieval-site-width)] shrink-0 truncate text-[var(--vds-text-placeholder)]">
                           {result.site}
                         </span>
                       ) : null}

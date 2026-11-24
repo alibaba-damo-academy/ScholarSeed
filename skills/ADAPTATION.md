@@ -153,6 +153,7 @@ official Chat UI signatures before building the pack:
 
 ```bash
 .venv/bin/python -m service.cli.prebundle --write-bridge-reference --source skills/community
+.venv/bin/python -m service.cli.catalog --write
 node packages/ui/build.cjs --write-skill-reference
 ```
 

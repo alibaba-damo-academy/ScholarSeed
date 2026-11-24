@@ -58,8 +58,12 @@ export function useScheduleExecution(): (projectId: string, task: ScheduledTask)
       act.openWorkbenchView('resource', { preserveProject: true })
       act.openSession(sessionId, undefined, 'task')
       window.dispatchEvent(new Event('scholarseed:refresh-session-list'))
-    } catch {
-      toast({ title: t('runNavigationFailed'), tone: 'error' })
+    } catch (error) {
+      const reason =
+        error instanceof Error && error.message === 'schedule_model_unavailable'
+          ? 'failureReasons.model'
+          : 'runNavigationFailed'
+      toast({ title: t(reason), tone: 'error' })
     }
   }
 }

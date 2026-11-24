@@ -1,12 +1,7 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 
-import {
-  Alert,
-  Button,
-  CopyButton,
-  IconButton
-} from '../../components/ui'
+import { Alert, Button, CopyButton, IconButton } from '../../components/ui'
 import { TranslationTargetPicker } from '../../components/business/Language'
 import { writeClipboard } from '../../components/primitive/clipboard'
 import { Icon } from '../../icons'
@@ -30,7 +25,9 @@ export function Translation(): React.JSX.Element | null {
   }
   const errorText = Object.prototype.hasOwnProperty.call(errorMessages, errorCode)
     ? errorMessages[errorCode]
-    : errorCode ? t('translation.errors.unknown', { detail: errorCode }) : ''
+    : errorCode
+      ? t('translation.errors.unknown', { detail: errorCode })
+      : ''
 
   return (
     <section className="vds-ai-translation" data-testid="ai-translation">
@@ -64,9 +61,7 @@ export function Translation(): React.JSX.Element | null {
           {translation.invocation ? t('translation.retranslate') : t('translation.retry')}
         </Button>
       </div>
-      <div className="vds-ai-translation__source" title={translation.input.label}>
-        {translation.input.text}
-      </div>
+      <div className="vds-ai-translation__source">{translation.input.text}</div>
       {translation.loading ? (
         <div className="vds-ai-translation__loading" data-testid="ai-translation-loading">
           <span aria-hidden="true">•••</span>

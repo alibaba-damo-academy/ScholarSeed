@@ -19,7 +19,7 @@ shared [reading outcomes](../../references/reading-outcome.md) contract.
 
 Read only entries with `status: downloaded` in `downloads/manifest.json`.
 For managed entries, use the authorized ref returned by `acquire` with the
-`scholarseed-bridge` PDF tools; `pdf/list` lists session refs and `pdf/search`
+`scholarseed-cli` PDF tools; `pdf/list` lists session refs and `pdf/search`
 locates or rechecks passages. When walking the text sequentially, start with
 `{"capability":"pdf","operation":"read","request":{"ref_id":"paper:<paper_id>","query":"","offset":0,"span":1}}`
 and advance `offset` to the response's `next_offset` until it is `null`.

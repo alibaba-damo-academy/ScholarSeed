@@ -101,7 +101,9 @@ export function Configuration({
     assistantSourceAvailable(source, project.id)
   )
   const source = sources.find((entry) => entry.id === sourceId)
-  const model = state.catalog.models.find((entry) => entry.key === value.model_key)
+  const model = state.catalog.models.find(
+    (entry) => entry.key === value.model_key && !entry.disabled
+  )
   const efforts = declaredEffortValues(model)
   const unifiedPicker = supportsImportPickerTarget(
     window.scholarseed?.platform,
@@ -374,8 +376,9 @@ export function Configuration({
                     })
               return {
                 key: `skill:${entry.id}`,
-                content: <ComposerSkillRefs refs={[entry]} onRemove={remove} />,
+                content: <ComposerSkillRefs refs={[entry]} variant="default" onRemove={remove} />,
                 onRemove: remove,
+                removeOnBackspace: true,
               }
             }),
           ...value.contexts
@@ -551,7 +554,7 @@ export function Configuration({
           <DialogPortal>
             <DialogContent
               aria-describedby={undefined}
-              className="!max-w-[var(--vds-layout-reading-width)] !z-[var(--vds-z-dialog-nested)]"
+              className="!flex max-h-[var(--vds-feedback-dialog-height)] !max-w-[var(--vds-layout-reading-width)] flex-col !z-[var(--vds-z-dialog-nested)]"
               overlayClassName="!z-[var(--vds-z-dialog-nested-overlay)]"
             >
               <DialogHeader>

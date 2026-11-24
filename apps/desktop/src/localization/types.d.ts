@@ -5136,9 +5136,9 @@ declare module 'i18next' {
         },
         "ellipsis": {
             "title": "EllipsisText",
-            "normal": "普通文本",
+            "normal": "完整显示，不弹出提示",
             "short": "短标题",
-            "overflow": "超长文本",
+            "overflow": "超出宽度，省略并提示全文",
             "documentTitle": "Multimodal Fusion and Vision-Language Models for Robot Learning.md",
             "portalled": "下方左对齐 Portal Tooltip",
             "analysisTitle": "Experimental records and comparative analysis with long-form document naming.md"
@@ -7732,12 +7732,11 @@ declare module 'i18next' {
         "projectTag": "项目",
         "globalDescription": "在所有项目中读取和更新个人背景。关闭后停止使用和更新，保留已有记忆。",
         "projectDescription": "按项目读取和更新协作方式、内容与表达要求、研究关注、研究安排与进展。关闭后停止使用和更新所有项目记忆，保留已有记忆。",
-        "automatic": "每完成 5 轮对话自动同步记忆；明确要求“记住”时，在本轮结束后同步。",
         "requestFailed": "记忆操作未完成，请刷新查看当前状态。",
-        "refresh": "刷新",
         "fileSummary": "{{count}} 个记忆文件 · 更新于 {{date}}",
         "empty": "暂无记忆",
-        "noProjects": "创建项目后，可在这里查看对应的项目记忆。",
+        "noProjects": "暂无项目记忆",
+        "noGlobalMemory": "暂无全局记忆",
         "openDirectory": "打开{{name}}目录",
         "clear": "清空{{name}}",
         "clearTitle": "清空{{name}}？",
@@ -9670,6 +9669,7 @@ declare module 'i18next' {
         "cronPlaceholder": "0 9 * * 1-5",
         "cronHelp": "五段：分 时 日 月 星期。支持数字、*、逗号、范围和步长；星期 0 或 7 为周日。",
         "invalidCron": "请填写有效的五段 Cron 表达式，例如 0 9 * * 1-5。",
+        "modelRequired": "请选择可用模型。登录账号或配置自己的模型连接后即可选择。",
         "invalidPlan": "计划时间已过期、不存在或无可执行日期，请调整后重试。",
         "shortMonth": "没有该日期的月份将跳过，不会提前执行。",
         "timezoneLabel": "时区",
@@ -11426,6 +11426,7 @@ declare module 'i18next' {
             "diagnostic": "{{message}} {{detail}}"
         },
         "tabs": {
+            "newTabTooltip": "新建页签",
             "newTab": "新标签页",
             "projectFiles": "项目文件",
             "projectExplorer": "项目资源管理器",

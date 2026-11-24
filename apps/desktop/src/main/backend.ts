@@ -45,6 +45,7 @@ import {
   bundledToolResources,
 } from './toolchain.ts'
 import { browserEnvironment } from '../../runtime/browser.cjs'
+import { cliExecutablePath, developmentBin } from '../../runtime/cli.cjs'
 import {
   inspectPythonAsync,
   verifyDevelopmentPythonAsync,
@@ -106,7 +107,7 @@ import {
   texliveExecutionResources,
 } from '../../runtime/texlive.cjs'
 import { isFirstRun, resolveStartupBudgetMs, writeStartupMarker } from './startupmarker'
-import { clientVersion } from './version'
+import { clientVersion, STARTUP_BUILD_NUMBER } from './version'
 import { createAgentTransport, type AgentTransport } from './agenttransport'
 import type { StorageLaunchProjection } from './vaultstorage'
 import { stopChildProcess } from './subprocess'
@@ -464,7 +465,6 @@ const BACKEND_DIR = 'backend'
 const BUNDLED_SKILL_LOCK_FILE = 'skills.lock.json'
 const BUNDLED_SKILL_LOCK_ENV = 'SCHOLARSEED_BUNDLED_SKILL_LOCK'
 const HOOK_BIN_DIR = 'bin'
-const DEV_SKILL_BIN_DIRECTORY = ['tmp', 'desktop-backend', 'bin'] as const
 const NODE_SHIM = process.platform === 'win32' ? 'node.cmd' : 'node'
 const SCHOLARSEED_CODEX_EXECUTABLE_ENV = 'SCHOLARSEED_CODEX_EXECUTABLE'
 const SCHOLARSEED_PYTHON_ENV = 'SCHOLARSEED_PYTHON'
@@ -475,7 +475,7 @@ const PYTHONPATH_ENV = 'PYTHONPATH'
 const ELECTRON_EXECUTABLE_ENV = 'SCHOLARSEED_ELECTRON_EXECUTABLE'
 // Absolute path to the packaged product-shell directory (backend/bin/). serve
 // composition_ prefers this over PATH scanning when spawning subprocess
-// scopes that need to call `scholarseed-bridge`.
+// scopes that need to call `scholarseed-cli`.
 const SCHOLARSEED_BRIDGE_DIR_ENV = 'SCHOLARSEED_BRIDGE_DIR'
 /**
  * 主进程独有的密钥（proposal 47 §6.6）。
@@ -583,7 +583,7 @@ export async function resolveBackendPaths(): Promise<BackendPaths> {
     python: process.env[SCHOLARSEED_PYTHON_ENV] || join(repoRoot, ...venvPython),
     cwd: repoRoot,
     hookBin: null,
-    skillBin: join(repoRoot, ...DEV_SKILL_BIN_DIRECTORY),
+    skillBin: developmentBin(repoRoot),
   }
 }
 
@@ -824,6 +824,7 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
         platform: process.platform,
         arch: process.arch,
         version: app.getVersion(),
+        buildNumber: readProductConfig(log).config.buildNumber || STARTUP_BUILD_NUMBER,
         phase,
         event,
         elapsedMs: Math.round(now - startedAt),
@@ -969,6 +970,8 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     }
     enterPhase(BACKEND_STARTUP_PHASE.skillLauncher)
     try {
+      const cli = cliExecutablePath(skillBin)
+      if (!existsSync(cli)) throw new Error(`ScholarSeed CLI missing: ${cli}`)
       if (app.isPackaged) {
         for (const launcher of [skillPythonLauncherPath(skillBin), bridgeLauncherPath(skillBin)]) {
           if (!existsSync(launcher))

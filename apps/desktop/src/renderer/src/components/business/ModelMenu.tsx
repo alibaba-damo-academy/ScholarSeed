@@ -195,7 +195,6 @@ function ModelRow({
       size="content"
       unstyled
       onClick={() => !model.disabled && onSelect(model)}
-      title={model.disabled ? modelDisabledReason(model, account) : undefined}
     >
       <EllipsisText
         wrapperClassName="flex-1"
@@ -540,7 +539,7 @@ export function ModelMenu({
             unstyled={variant !== 'outline'}
             disabled={Boolean(pendingHere)}
             aria-busy={Boolean(pendingHere) || effort.pending}
-            title={
+            aria-label={
               pendingHere
                 ? t('models.switchingTo', {
                     model: modelDisplayLabels(pendingHere.model, account).label,
@@ -558,10 +557,7 @@ export function ModelMenu({
               />
             ) : (
               <>
-                <span
-                  className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left text-[var(--text)]"
-                  title={unavailableModelId ? t('models.reenable') : undefined}
-                >
+                <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left text-[var(--text)]">
                   {pendingHere ? t('models.switching') : selectedLabel}
                 </span>
                 {showEffort ? (

@@ -72,8 +72,8 @@ INVOCATION_PURPOSE = "isolated_one_shot"
 INVOCATION_RUNTIME_INSTRUCTIONS = (
     "Execute exactly one isolated task. The current working directory is this invocation's "
     "persistent workspace. You may create deliverable files there. Publish every user-facing "
-    "deliverable after its final write through the scholarseed-bridge CLI: "
-    "scholarseed-bridge artifact publish --json "
+    "deliverable after its final write through the scholarseed-cli CLI: "
+    "scholarseed-cli artifact publish --json "
     '\'{"path":"<relative path>","role":"final"}\'. '
     "Use the actual workspace-relative file path."
 )

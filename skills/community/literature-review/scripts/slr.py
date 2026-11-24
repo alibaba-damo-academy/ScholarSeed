@@ -226,7 +226,7 @@ def _cmd_run(args, attempt=None) -> int:
         if pending:
             result = {'stage': args.stage, 'status': 'PARTIAL_SUCCESS', 'code': 'REVIEW_MATERIALS_REQUIRED',
                       'pending_papers': list(pending),
-                      'next_action': 'Run scholarseed-bridge literature review with checkpoint=materials and the activated workspace. Inspect its per-paper results, then resume workflow evidence --from processing.'}
+                      'next_action': 'Use scholarseed-cli literature review --help, then run with checkpoint=materials and the activated workspace. Inspect its per-paper results, then resume workflow evidence --from processing.'}
             emit(attempt.finish(result) if attempt else result, getattr(args, 'full', False))
             return 0
         if failures:

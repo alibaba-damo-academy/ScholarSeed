@@ -435,6 +435,7 @@ class BridgeToolContracts(unittest.TestCase):
                 self.assertNotIn("input", result["validation_errors"][0])
                 self.assertNotIn("ctx", result["validation_errors"][0])
                 self.assertNotIn("request_schema", result)
+                self.assertIn("scholarseed-cli task activate --help", result["next_action"])
                 self.assertEqual(
                     result["describe"],
                     {

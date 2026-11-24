@@ -34,7 +34,7 @@ import {
   tooltipTriggerClassName,
   type TooltipSide,
 } from './classes'
-import { cx } from './utils'
+import { cx, cxWithOverrides } from './utils'
 import { visibleContent } from './focus'
 import type { LocalizationMetadata } from './metadata'
 
@@ -331,7 +331,7 @@ export const Tooltip = forwardRef<HTMLSpanElement, TooltipProps>(
     return (
       <TooltipContext.Provider value={context}>
         <span
-          className={cx(
+          className={cxWithOverrides(
             tooltipStyleClassName(),
             tooltipClassName({ className, disabled, open: currentOpen, side })
           )}

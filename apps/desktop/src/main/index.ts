@@ -5744,6 +5744,9 @@ async function startDesktop(): Promise<void> {
   coordinationReclamation.run('startup')
   publishStorage(storageSelection)
   configureCredentialProvider(credentialProfile, storageSelection.sessionData)
+  logWindowLifecycle(
+    `[startup] application version=${clientVersion(app.getVersion(), resolveProductConfig(pushLog).buildNumber)}\n`
+  )
 
   function handleProtocolUrl(url: string): void {
     if (windowsNotifications?.activate(url)) return
@@ -6124,6 +6127,14 @@ app.on('ready', (_event, launchInfo) => {
     browserVaultIpc?.lock()
     browserVault?.lock()
   }
+  powerMonitor.on('resume', async () => {
+    if (!backend?.proc || backend.stopping || appQuitting) return
+    try {
+      await backendUpdateControl(backend).systemResumed()
+    } catch (error) {
+      pushLog(`[shell] backend system resume unavailable: ${String(error)}\n`)
+    }
+  })
   powerMonitor.on('lock-screen', revoke)
   powerMonitor.on('suspend', revoke)
   powerMonitor.on('user-did-resign-active', revoke)

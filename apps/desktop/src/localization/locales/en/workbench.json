@@ -468,6 +468,7 @@
     "diagnostic": "{{message}} {{detail}}"
   },
   "tabs": {
+    "newTabTooltip": "New tab",
     "newTab": "New tab",
     "projectFiles": "Project files",
     "projectExplorer": "Project explorer",

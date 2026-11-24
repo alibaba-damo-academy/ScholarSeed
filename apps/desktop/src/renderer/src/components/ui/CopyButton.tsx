@@ -58,7 +58,6 @@ export const CopyButton = forwardRef<HTMLButtonElement, CopyButtonProps>(functio
     size,
     stableLabelWidth = true,
     statusStyle = true,
-    title,
     tooltip = false,
     value,
     variant = 'secondary',
@@ -127,7 +126,6 @@ export const CopyButton = forwardRef<HTMLButtonElement, CopyButtonProps>(functio
     loading: showLoading && copying,
     onClick: handleClick,
     ref,
-    title: tooltip ? undefined : (title ?? label),
     variant,
     ...props,
   }
