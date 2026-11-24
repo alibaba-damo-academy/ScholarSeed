@@ -398,6 +398,12 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(saved["tasks"][0]["execution"]["model_key"], "model")
         self.assertEqual(saved["tasks"][0]["execution"]["reasoning_effort"], "high")
         self.assertEqual(first.task_id, saved["tasks"][0]["id"])
+        first_due = saved["tasks"][0]["next_at"]
+        self.assertEqual(first.first_run_at.timestamp(), first_due)
+        self.assertTrue(first.model_dump(mode="json")["first_run_at"].endswith("T09:00:00+08:00"))
+        self.store.claim("project", first.task_id, now=first_due)
+        self.assertGreater(self.store.get("project", first.task_id, "actor")["next_at"], first_due)
+        self.assertEqual(create.create("session", "project", request), first)
         self.assertEqual(self.store.list("project", "other")["tasks"], [])
         machine = ScheduledCreation(self.store, sessions, "machine")
         local = machine.create(
