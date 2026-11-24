@@ -5,6 +5,45 @@ import { defaultRendererPreferences, sanitizeRendererPreferences } from '../src/
 import { unavailablePermissionRecords } from '../src/permissions.ts'
 import { PreviewAccount } from './accounts.ts'
 import { PREVIEW_STORAGE_READ, previewDirectoryPicker } from './directory.ts'
+import type { PdfeNativeBridge } from '../src/pdfe.ts'
+
+test('preview bridge forwards the native feedback shortcut and its unsubscribe lifecycle', () => {
+  let listener: (() => void) | undefined
+  const native = {
+    kind: 'product',
+    onFeedbackShortcut: (callback: () => void) => {
+      listener = callback
+      return () => { listener = undefined }
+    },
+  } as PdfeNativeBridge
+  const bridge = createPreviewBridge({
+    native,
+    instance: 'feedback-shortcut',
+    scene: 'page-home',
+    preferences: defaultRendererPreferences('zh'),
+    request: async () => Response.json({}),
+  })
+  let activations = 0
+  assert.equal(bridge.feedbackRecorderEnabled, true)
+  const unsubscribe = bridge.onFeedbackShortcut(() => { activations++ })
+  listener?.()
+  assert.equal(activations, 1)
+  unsubscribe()
+  assert.equal(listener, undefined)
+})
+
+test('preview recorder stays disabled without a native product surface', () => {
+  for (const native of [undefined, { kind: 'controls' } as PdfeNativeBridge]) {
+    const bridge = createPreviewBridge({
+      native,
+      instance: 'feedback-surface',
+      scene: 'page-home',
+      preferences: defaultRendererPreferences('zh'),
+      request: async () => Response.json({}),
+    })
+    assert.equal(bridge.feedbackRecorderEnabled, false)
+  }
+})
 
 test('virtual root synchronization rejects native paths, checks transport receipts and never claims OS authority', async () => {
   const requests: { url: string; body: unknown }[] = []
