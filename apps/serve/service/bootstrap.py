@@ -267,6 +267,7 @@ from service.paths import (
     SESSION_CATALOG_DB,
     SESSION_RUNTIME_DIR,
     USER_MEMORY_DIR,
+    bridge_context_directory,
     coordination_root,
     texlive_cache_directory,
 )
@@ -3773,7 +3774,9 @@ def _compose_app(
         runtime_discovery = replace(
             runtime_discovery,
             sandbox_resources=runtime_discovery.sandbox_resources.with_workspace(
-                workspace, metadata_directories=(SCHOLARSEED_HOME, SERVICE_DIR, SESSION_RUNTIME_DIR)
+                workspace,
+                metadata_directories=(SCHOLARSEED_HOME, SERVICE_DIR, SESSION_RUNTIME_DIR),
+                bridge_directory=bridge_context_directory(),
             ),
         )
     selected_product = (product or PRODUCT_ALL).strip().lower()
