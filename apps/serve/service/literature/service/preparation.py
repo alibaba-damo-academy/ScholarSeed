@@ -57,8 +57,7 @@ class ReviewMaterials:
     async def precise_asset(self, live, paper_id, language, title, payload, require_current):
         async with self.slots:
             require_current()
-            source = await self.activities.to_thread(
-                ActivityDomain.BRIDGE,
+            source = await self._finish_thread(
                 prepare_pdf,
                 payload,
                 title,
@@ -102,6 +101,7 @@ class ReviewMaterials:
                     ReadingClient(source, invoke),
                     database=self.database,
                     require_current=require_current,
+                    run_in_thread=self._finish_thread,
                 )
 
     async def prepare(self, live, workspace, require_current, authorize, context):
