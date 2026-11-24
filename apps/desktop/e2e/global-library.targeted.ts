@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { discover } from '../../../.agents/skills/webmcp/scripts/page.mjs'
 import { DesktopSession } from './fixtures/electron'
+import { handleFeatureGuide } from './fixtures/onboarding'
 import { bindRemoteRenderer } from './fixtures/remote'
 import { createRuntime } from './fixtures/runtime'
 
@@ -42,8 +43,9 @@ test('targeted global library navigation', async ({}, info) => {
       expect(scriptSha256).toBe(digest(readFileSync(join(appRoot, 'out/renderer', relativeScript))))
       save('instance.json', { appRoot, relativeScript, scriptSha256, pid: desktop.app!.process().pid, url: page.url(), home: runtime.home, recipe })
     }
+    await handleFeatureGuide(page)
     const skip = page.getByTestId('landing-skip')
-    if (await skip.isVisible()) await skip.click()
+    await page.addLocatorHandler(skip, () => skip.click())
     const home = page.getByTestId('activity-home')
     const setupNavigation: string[] = []
     if (remote?.script.targetId && await home.getAttribute('aria-current') !== 'true') {
@@ -51,7 +53,9 @@ test('targeted global library navigation', async ({}, info) => {
       setupNavigation.push('home')
     }
     await expect(home).toHaveAttribute('aria-current', 'true')
+    await home.click({ trial: true })
     save('start.json', { selected: 'home', setupNavigation })
+    writeFileSync(join(out, 'before.txt'), await page.locator('body').ariaSnapshot())
     await page.screenshot({ path: join(out, 'before.png') })
     const capability = await page.evaluate(() => ({
       origin: location.origin, secure: isSecureContext, modelContext: Boolean(Reflect.get(document, 'modelContext')),
@@ -64,39 +68,52 @@ test('targeted global library navigation', async ({}, info) => {
     const discovery = await discover(page)
     try {
       save('inventory.json', discovery.inventory)
-      const request = readFileSync(join(root, 'tests/acceptance/evaluation/global-library/request.txt'), 'utf8')
+      const request = readFileSync(join(root, 'tests/evaluation/global-library/request.txt'), 'utf8')
       const tools = discovery.inventory.filter((tool: { name: string }) => ['open_global_literature', 'open_settings_page', 'open_skill_center'].includes(tool.name))
       expect(tools.filter(tool => tool.name === 'open_global_literature'), 'Global library tool registration').toHaveLength(1)
       const prompt = JSON.stringify({ instruction: 'Choose one navigation tool. Return only JSON with name and input. Do not use any other tools.', request, tools })
       writeFileSync(join(out, 'driver-input.json'), prompt)
       const driver = mkdtempSync(join(tmpdir(), 'library-driver-'))
+      save('driver-launch.json', { role: 'driver', startedAtMs: Date.now() })
       const result = spawnSync('codex', ['exec', '--ephemeral', '--ignore-user-config', '--disable', 'plugins', '--disable', 'apps', '--disable', 'remote_plugin', '-s', 'read-only', '--skip-git-repo-check', '--json', '-o', join(driver, 'choice.json'), '-'], { cwd: driver, input: prompt, encoding: 'utf8', timeout: 120_000 })
       writeFileSync(join(out, 'driver.jsonl'), result.stdout ?? '')
       writeFileSync(join(out, 'driver.stderr'), result.stderr ?? '')
       if (result.error || result.status !== 0) throw result.error ?? new Error('Driver exited: ' + result.status)
       const choice = JSON.parse(readFileSync(join(driver, 'choice.json'), 'utf8'))
+      save('choice.json', choice)
       expect(tools.map((tool: { name: string }) => tool.name)).toContain(choice.name)
       expect(choice.input).toEqual({})
-      save('choice.json', choice)
       const raw = await discovery.invoke(choice.name, choice.input)
       writeFileSync(join(out, 'receipt.raw'), raw)
       const receipt = JSON.parse(JSON.parse(raw).content[0].text)
       save('receipt.json', receipt)
       expect(receipt).toMatchObject({ status: 'completed', view: 'literature', scope: 'global' })
     } finally { await discovery.dispose() }
+    const panel = page.getByTestId('literature-panel')
+    const all = panel.locator('[data-sidebar-view="all"]')
+    const activeScope = panel.locator('[data-sidebar-view].is-active')
+    const empty = page.getByTestId('literature-drop-target').locator('.vds-empty-state').filter({
+      has: page.getByRole('button'),
+    })
+    const importButton = empty.getByRole('button')
     const capture = async (directory: string) => {
       await page.screenshot({ path: join(directory, 'after.png') })
       writeFileSync(join(directory, 'after.txt'), await page.locator('body').ariaSnapshot())
       const selected = await page.locator('[data-testid^="activity-"][aria-current="true"]').evaluateAll(nodes => nodes.length === 1 ? nodes[0].getAttribute('data-testid') : null)
-      const empty = page.locator('.vds-empty-state').filter({ hasText: /暂无文献|No literature yet/i })
       writeFileSync(join(directory, 'terminal.json'), JSON.stringify({
-        selected, empty: await empty.first().isVisible(),
-        importVisible: await empty.getByRole('button', { name: /^(导入文献|Import literature)$/i }).first().isVisible(),
+        selected, scope: await activeScope.evaluateAll(nodes => nodes.length === 1 ? nodes[0].getAttribute('data-sidebar-view') : null),
+        zeroCount: await all.getByText('0', { exact: true }).isVisible(),
+        empty: await empty.isVisible(),
+        importVisible: await importButton.isVisible(),
       }))
     }
     try {
       await expect(page.getByTestId('activity-literature')).toHaveAttribute('aria-current', 'true')
-      await expect(page.locator(".vds-empty-state").filter({ hasText: /暂无文献|No literature yet/i }).first()).toBeVisible()
+      await expect(activeScope).toHaveAttribute('data-sidebar-view', 'all')
+      await expect(all.getByText('0', { exact: true })).toBeVisible()
+      await expect(empty).toBeVisible()
+      await expect(importButton).toHaveCount(1)
+      await importButton.click({ trial: true })
     } finally {
       await capture(out)
     }
@@ -105,6 +122,16 @@ test('targeted global library navigation', async ({}, info) => {
       expect(remote.errors).toEqual([])
     } else desktop.assertNoPageErrors()
     if (process.env.SCHOLARSEED_EVALUATION_CONTROLS === '1') {
+      const recent = join(out, 'wrong-scope')
+      mkdirSync(recent)
+      await panel.locator('[data-sidebar-view="recent"]').click()
+      await expect(activeScope).toHaveAttribute('data-sidebar-view', 'recent')
+      try {
+        await capture(recent)
+      } finally {
+        await all.click()
+        await expect(activeScope).toHaveAttribute('data-sidebar-view', 'all')
+      }
       const wrong = join(out, 'wrong-page')
       mkdirSync(wrong)
       await home.click()

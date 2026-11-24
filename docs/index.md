@@ -3,6 +3,8 @@
 This page maps task intent to the current Owner, governing rules, and verification entry points. It is not the source text itself or a claim that the whole repository has been accepted.
 Start with the loaded root [AGENTS](../AGENTS.md) and applicable local rules. When a direct Skill or Owner link is available, read it directly instead of traversing this page for every task. Add affected parties only when a cross-Owner contract changes. If rules and implementation conflict, verify why; do not automatically relax security requirements.
 
+See the [product feature index](features/README.md) for requirements, designs and adopted evaluation scenarios.
+
 ## Find by Intent and Owner
 
 This directory maintains repository engineering knowledge and architecture contracts. User-facing extension development guides and offline pages are in [developer-docs](../developer-docs/README_zh.md).
