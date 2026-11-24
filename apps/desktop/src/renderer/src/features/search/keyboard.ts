@@ -23,8 +23,8 @@ export function searchShortcut(
   return null
 }
 
-export function searchIsBlocked(): boolean {
+export function searchIsBlocked(ownScrim?: Element | null): boolean {
   return [...document.querySelectorAll('[aria-modal="true"], .vds-modal-scrim')].some(
-    (element) => element.getClientRects().length > 0
+    (element) => element !== ownScrim && element.getClientRects().length > 0
   )
 }
