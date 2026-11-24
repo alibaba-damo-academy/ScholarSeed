@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
 import { createHmac, randomBytes } from 'node:crypto'
-import { stat } from 'node:fs/promises'
-import { isAbsolute } from 'node:path'
+import { EventEmitter, once } from 'node:events'
+import { mkdir, rm, stat } from 'node:fs/promises'
+import { dirname, isAbsolute, join } from 'node:path'
 import test from 'node:test'
+import type { DownloadItem } from 'electron'
+import { WebSocket } from 'ws'
 import type { DownloadLoginChoice } from '../browser.ts'
+import type { BrowserDownloadHandler } from './browser.ts'
 import { createDownloadBrowserTransport, downloadSessionScope } from './paperdownload.ts'
 
 test('download reveals require a live signature from the local Serve', () => {
@@ -22,6 +26,116 @@ test('download reveals require a live signature from the local Serve', () => {
   assert.equal(downloadSessionScope(`${other}.${signature(valid)}`, key), null)
   const expired = encode({ ...scope, expires: 0 })
   assert.equal(downloadSessionScope(`${expired}.${signature(expired)}`, key), null)
+})
+
+test('a failed file handoff does not prevent releasing the browser slot', async (context) => {
+  let onDownload: BrowserDownloadHandler | undefined
+  let staging: string | undefined
+  let scratch: string | undefined
+  let writerClosed = false
+  const transport = await createDownloadBrowserTransport({
+    registry: () => ({
+      async createDownloadContext(_slot, handler) {
+        onDownload = handler
+        return {
+          get session(): never {
+            throw new Error('unexpected cookie access')
+          },
+          tabIds: () => [],
+          target(): never {
+            throw new Error('unexpected target access')
+          },
+          attach(): never {
+            throw new Error('unexpected debugger access')
+          },
+          createTarget: async () => 'download-tab',
+          async closeTarget() {},
+          async navigate() {},
+          setInteractionRequired() {},
+          setLoginPrompt() {},
+          async dispose() {},
+        }
+      },
+      onDebuggerDetach: () => () => {},
+      snapshot: () => ({ tabs: [], activeTabId: null, automation: { enabled: false, port: null } }),
+    }),
+    log() {},
+    reveal() {},
+    handoff() {
+      return {
+        copy() {
+          throw new Error('copy failed')
+        },
+        close() {
+          writerClosed = true
+        },
+      }
+    },
+  })
+  const connection = JSON.parse(transport.environment)
+  let client: WebSocket | undefined
+  context.after(async () => {
+    client?.terminate()
+    await transport.close().catch(() => undefined)
+    for (const folder of [staging, scratch, connection.workRoot])
+      if (folder) await rm(folder, { recursive: true, force: true })
+  })
+  const encoded = Buffer.from(
+    JSON.stringify({
+      sessionId: 'origin',
+      runId: 'download',
+      workspace: 'runs/download',
+      expires: Math.floor(Date.now() / 1000) + 120,
+    })
+  ).toString('base64url')
+  const signature = createHmac('sha256', Buffer.from(transport.scopeKey, 'hex'))
+    .update(encoded)
+    .digest('hex')
+  const scope = `${encoded}.${signature}`
+  const request = async (payload: object) => {
+    const response = await fetch(`http://127.0.0.1:${connection.port}/download-browser`, {
+      method: 'POST',
+      headers: { 'x-scholarseed-download-key': connection.key },
+      body: JSON.stringify(payload),
+    })
+    return response.json()
+  }
+  const id = 'ab'.repeat(16)
+  const nextId = 'cd'.repeat(16)
+  const leased = await request({ action: 'acquire', id, scope, slot: 1 })
+  assert.equal(leased.ok, true)
+  scratch = leased.scratch
+  assert.ok(scratch)
+  const downloadPath = join(scratch, 'destination')
+  await mkdir(downloadPath)
+  client = new WebSocket(leased.endpoint)
+  await once(client, 'open')
+  const reply = once(client, 'message')
+  client.send(
+    JSON.stringify({
+      id: 1,
+      method: 'Browser.setDownloadBehavior',
+      params: { behavior: 'allowAndName', eventsEnabled: true, downloadPath },
+    })
+  )
+  const [message] = await reply
+  assert.deepEqual(JSON.parse(message.toString()), { id: 1, result: {} })
+  const item = Object.assign(new EventEmitter(), {
+    setSavePath(path: string) {
+      staging = dirname(path)
+    },
+    getURL: () => 'https://example.invalid/paper.pdf',
+    getFilename: () => 'paper.pdf',
+    getTotalBytes: () => 1,
+    getReceivedBytes: () => 1,
+  })
+  assert.ok(onDownload)
+  onDownload(item as unknown as DownloadItem, 'download-tab')
+  item.emit('done', null, 'completed')
+  assert.equal((await request({ action: 'release', id })).ok, true)
+  assert.equal(writerClosed, true)
+  assert.equal((await request({ action: 'acquire', id: nextId, scope, slot: 1 })).ok, true)
+  assert.equal((await request({ action: 'release', id: nextId })).ok, true)
 })
 
 test('a scoped browser opens before downloading, updates intervention and releases its page', async () => {
