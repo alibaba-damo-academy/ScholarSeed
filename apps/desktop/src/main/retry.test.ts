@@ -79,6 +79,7 @@ async function harness(platform: 'win32' | 'darwin' = 'win32') {
     updateRestartRequested: false,
     updateInstallationInProgress: false,
     macMaintenanceUncertain: false,
+    macShutdownReady: false,
     desktopWorkbenchReady: () => true,
     app: { getVersion: () => '0.2.0', isPackaged: false },
     backgroundUpdateTimer: null,
@@ -102,6 +103,7 @@ async function harness(platform: 'win32' | 'darwin' = 'win32') {
       isCurrentPreviewResult: () => true,
       previewPolicyRevision: () => 0,
       macHandoffCommitted: () => false,
+      macPreparationRecoveryPending: () => false,
       macPreparationReady: () => true,
       updateLaneUnsupported: () => false,
       archType: () => 'windows-amd64',
@@ -129,6 +131,20 @@ async function harness(platform: 'win32' | 'darwin' = 'win32') {
     timers,
   }
 }
+
+test('periodic checks stay armed for failed preparation but stop after installation handoff', async () => {
+  const h = await harness('darwin')
+  h.context.updater.macHandoffCommitted = () => true
+  h.schedule()
+  assert.equal(h.timers.length, 0)
+  h.context.updater.macPreparationRecoveryPending = () => true
+  h.schedule()
+  assert.equal(h.timers.length, 1)
+  assert.ok(h.timers[0] > 0)
+  h.context.macShutdownReady = true
+  h.schedule()
+  assert.equal(h.timers.length, 1)
+})
 
 test('a persisted archive limit projects the failure on the first cold update check', async () => {
   const h = await harness('darwin')
