@@ -20,7 +20,7 @@ test('transcript refresh skips initial recovery but reloads after a running turn
     if (
       ts.isCallExpression(node) &&
       node.expression.getText(source) === 'useEffect' &&
-      node.arguments[0]?.getText(source).includes('getHistoryWithTodos(sessionId)')
+      node.arguments[0]?.getText(source).includes("getHistoryWithTodos(sessionId, 'transcript')")
     ) {
       callback = node.arguments[0].getText(source)
     }
@@ -35,7 +35,8 @@ test('transcript refresh skips initial recovery but reloads after a running turn
     busy: false,
     historyActivity: { current: null },
     sessionRef: { current: 'a' },
-    getHistoryWithTodos: async () => {
+    getHistoryWithTodos: async (_sessionId: string, scope: string) => {
+      assert.equal(scope, 'transcript')
       reads++
       return {}
     },
@@ -108,7 +109,7 @@ test('answer content retains per-message sources and image loading', () => {
   expressions(streamSource)('loadAnswerImage', { attribute: 'loadRemoteImage' })
 })
 
-test('turn sources use one footer for answers and card-only turns', () => {
+test('turn sources use the final answer anchor with a card-only fallback', () => {
   const contains = expressions(streamSource)
   contains(
     'turnId && !rows.slice(index + 1).some((candidate) => rowTurnId(candidate) === turnId) && renderTurnSources(turnId)'
