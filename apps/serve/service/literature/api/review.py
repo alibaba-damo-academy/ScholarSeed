@@ -124,7 +124,7 @@ def register_literature_review_routes(
             if checkpoint == MATERIALS_CHECKPOINT:
                 if materials is None or fulltext_gate is None:
                     raise ValueError("review_material_service_unavailable")
-                run = await activities.to_thread(
+                run = await activities.finish_thread(
                     ActivityDomain.BRIDGE, review_workspace_run, live.runtime_workdir, workspace
                 )
 
