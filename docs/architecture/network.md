@@ -116,8 +116,9 @@ Approval-field propagation, UI mode, and actual tool authorization are different
 ### Fixed-Domain Allowlisting and Command Escalation Do Not Substitute for Each Other
 
 [Product default-authorization resolution](../../apps/serve/service/chat/active.py) reads
-`default_permission.allowed_network_domains` from the manifest and accepts only exact lowercase hostnames. The current root and
-Desktop resource manifests declare the same fixed host; new authorization is not derived from an overridable service URL.
+`default_permission.allowed_network_domains` from the manifest and accepts only exact lowercase hostnames. The root and
+Desktop resource manifests declare the same fixed hosts for PaperHub and supported npm registries. The npm registry and any
+separate tarball host are authorized explicitly. New authorization is not derived from an overridable service URL.
 [Session composition](../../apps/serve/service/chat/runtime/composition.py) passes the domains to the neutral
 PermissionIntent; internal read_only does not project this set. Product origins belong to the product Owner. The Adapter
 only maps to the host and must not hard-code business origins or silently ignore restrictions in vendor implementations.

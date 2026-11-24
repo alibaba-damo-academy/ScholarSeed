@@ -29,7 +29,7 @@ the file's grant still belongs to a live authorized turn.
 
 ## Verify a plugin render
 
-In the Desktop shell, run `scholarseed-cli plugin verify-render --request-file work/render.json --output-dir work/render-result`.
+In a live Desktop turn, run `scholarseed-cli plugin verify-render --request-file work/render.json --output-dir work/render-result`. The running Desktop performs the check in a hidden, isolated renderer.
 The local command validates the candidate and renders it in hidden Electron.
 Each run uses a fresh output directory for `component.png` and `result.json`.
 Use `scholarseed-cli plugin verify-render --help` for the request fields and exit codes.

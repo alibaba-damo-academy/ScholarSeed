@@ -1301,14 +1301,15 @@ function post(
   port: number,
   key: string,
   body: string,
-  host = `127.0.0.1:${port}`
+  host = `127.0.0.1:${port}`,
+  path = '/agent/browser'
 ): Promise<{ status: number; body: string }> {
   return new Promise((resolve, reject) => {
     const call = request(
       {
         hostname: '127.0.0.1',
         port,
-        path: '/agent/browser',
+        path,
         method: 'POST',
         headers: {
           Host: host,
@@ -1329,6 +1330,51 @@ function post(
     call.end(body)
   })
 }
+
+test('component checks require the host key and return screenshots beyond the browser reply limit', async () => {
+  const screenshot = Buffer.alloc(65_536, 1)
+  const receipt = {
+    ok: true,
+    visible: false,
+    focused: false,
+    assertions: [],
+    renderErrors: [],
+    viewport: { width: 336, height: 720 },
+  }
+  let renders = 0
+  const transport = await createTransport(
+    () => [],
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {
+      componentCheck: async (job) => {
+        assert.deepEqual(job, { component: 'sample' })
+        renders++
+        return { receipt, screenshot }
+      },
+    }
+  )
+  try {
+    const send = (key: string) =>
+      post(transport.port, key, '{"component":"sample"}', undefined, '/agent/component-check')
+    assert.equal((await send('wrong')).status, 401)
+    assert.equal(renders, 0)
+    const result = await send(transport.key)
+    assert.equal(result.status, 200)
+    assert.deepEqual(JSON.parse(result.body), {
+      receipt,
+      screenshot: screenshot.toString('base64'),
+    })
+    assert.equal(renders, 1)
+  } finally {
+    await transport.close()
+  }
+})
 
 test('managed transport authenticates one bounded list request and reuses its result', async () => {
   let calls = 0

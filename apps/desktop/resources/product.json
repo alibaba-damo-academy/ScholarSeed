@@ -45,7 +45,13 @@
         "approval_policy": "on-request",
         "full_access_sandbox": "danger-full-access",
         "no_approval_policy": "never",
-        "allowed_network_domains": ["scholarseed.damo.alibaba.com"]
+        "allowed_network_domains": [
+          "scholarseed.damo.alibaba.com",
+          "registry.npmjs.org",
+          "registry.npmmirror.com",
+          "cdn.npmmirror.com",
+          "mirrors.cloud.tencent.com"
+        ]
       },
       "distribution": "official-vendored",
       "configuration": {

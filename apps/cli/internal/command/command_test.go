@@ -88,6 +88,15 @@ func TestRenderHelpAndHostRequirement(t *testing.T) {
 	}
 }
 
+func TestHostedRenderRequiresItsGrantEvenWhenLegacyLauncherIsConfigured(t *testing.T) {
+	t.Setenv(renderLaunchEnv, `["/launcher"]`)
+	t.Setenv(catalog.Load().Wire.ContextEnv, filepath.Join(t.TempDir(), "missing.json"))
+	exit, stdout, stderr := invoke("plugin", "verify-render", "--request-file", "render.json", "--output-dir", "result")
+	if exit != 2 || stdout != "" || !strings.Contains(stderr, "bridge_context_unavailable") {
+		t.Fatalf("render with missing turn grant returned %d, %q, %q", exit, stdout, stderr)
+	}
+}
+
 func TestContractCommandsRemoved(t *testing.T) {
 	_, root, _ := invoke("--help")
 	if strings.Contains(root, "\n  contract ") {

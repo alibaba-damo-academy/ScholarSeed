@@ -167,7 +167,6 @@ from service.platform.resources import AgentResourceChangeSink
 from service.platform.startup import startup_phase
 from service.platform.storage import filesystem_path
 from service.platform.toolchain import (
-    COMPONENT_CHECK_LAUNCH_ENV,
     CompilerResources,
     ToolchainReadiness,
     ToolchainState,
@@ -1889,9 +1888,6 @@ class LiveSessionService:
         execution_environment = (
             compiler.prepare_environment(live.runtime_workdir) if compiler else {}
         )
-        component_check_launch = os.environ.get(COMPONENT_CHECK_LAUNCH_ENV)
-        if component_check_launch:
-            execution_environment[COMPONENT_CHECK_LAUNCH_ENV] = component_check_launch
         if live.cli_context is not None:
             execution_environment.update(live.cli_context.environment)
         launch_secrets, secret_port = _launch_secret_contract(
