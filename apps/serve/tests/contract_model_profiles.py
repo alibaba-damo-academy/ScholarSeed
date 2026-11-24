@@ -1511,10 +1511,19 @@ def test_machine_axis_splits_gateway_gate_and_personal_connection_identities() -
     ):
         signed_out = asyncio.run(service.catalog(user_id=LOCAL_USER_ID))
         signed_in = asyncio.run(service.catalog(user_id="u-real"))
-        check("已登录计划可用其绑定的网关模型", service.is_model_selectable(GATEWAY_MODEL_KEY, "u-real"))
+        check(
+            "已登录计划可用其绑定的网关模型",
+            service.is_model_selectable(GATEWAY_MODEL_KEY, "u-real"),
+        )
         credentials.clear()
-        check("定时触发不能沿用已登出账号的网关凭据", not service.is_model_selectable(GATEWAY_MODEL_KEY, "u-real"))
-        check("配置的订阅连接仍可用于计划", service.is_model_selectable(subscription_key, LOCAL_USER_ID))
+        check(
+            "定时触发不能沿用已登出账号的网关凭据",
+            not service.is_model_selectable(GATEWAY_MODEL_KEY, "u-real"),
+        )
+        check(
+            "配置的订阅连接仍可用于计划",
+            service.is_model_selectable(subscription_key, LOCAL_USER_ID),
+        )
 
     def rows(payload: dict[str, Any]) -> dict[str, dict[str, Any]]:
         return {row["key"]: row for row in payload["available_models"]}
