@@ -115,20 +115,22 @@ class ScheduledExecution:
         principal = SessionPrincipal(run["owner"])
         schedule = run["schedule"]
         execution = schedule.execution
-        open_body: dict = {"project_path": project.root}
-        if execution is not None:
-            open_body["model_id"] = execution.model_key
-            if execution.reasoning_effort:
-                open_body["reasoning_effort"] = execution.reasoning_effort
+        if execution is None or not self.store.model_available(schedule, run["actor"]):
+            raise ScheduleExecutionError(RunFailure.MODEL)
+        open_body = {"project_path": project.root, "model_id": execution.model_key}
+        if execution.reasoning_effort:
+            open_body["reasoning_effort"] = execution.reasoning_effort
         opened, status = await self.sessions.open(open_body, principal, actor_id=run["actor"])
         if status != HTTP_OK:
+            if not self.store.model_available(schedule, run["actor"]):
+                raise ScheduleExecutionError(RunFailure.MODEL)
             raise ScheduleExecutionError(RunFailure.SESSION)
         session_id = opened["session_id"]
+        model_id = self.sessions.model(session_id)["model_id"]
+        if model_id != execution.model_key:
+            raise ScheduleExecutionError(RunFailure.MODEL)
         self.store.attach(project.id, run["run_id"], session_id)
         await self.sessions.rename(session_id, schedule.name, principal)
-        model_id = self.sessions.model(session_id)["model_id"]
-        if execution is not None and model_id != execution.model_key:
-            raise ScheduleExecutionError(RunFailure.MODEL)
         async with self.sessions.turn_admission(
             session_id,
             principal,
