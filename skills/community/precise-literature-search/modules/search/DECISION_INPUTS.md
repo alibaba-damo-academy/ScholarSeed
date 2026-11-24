@@ -61,7 +61,7 @@ save exact copies under distinct `WORK/results` paths before recording observati
   to the next permitted leg. Do not retry 401/403. Browser `action_required`
   preserves the manual-verification requirement; never bypass CAPTCHA or host denial.
 - After each official/browser script returns, publish its exact written artifact
-  via `scholarseed_bridge` (`capability=artifact`, `operation=publish`,
+  via `scholarseed-cli` (`capability=artifact`, `operation=publish`,
   `request={"path":"<actual workspace-relative path>","role":"final"}`). Publish
   failure and empty results too. Check `ok: true` separately; publication failure
   does not justify rerunning search or replacing the artifact with model-written JSON.

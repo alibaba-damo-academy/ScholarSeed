@@ -29,6 +29,68 @@ const holder = path.join(__dirname, 'holder.cjs')
 const PROCESS_TIMEOUT = 20000
 assert.equal(process.versions.node, policy.node, 'run native contracts with the reviewed Node')
 
+test('Darwin identity inspection retains file type, access and binding rejection', {
+  skip: process.platform !== 'darwin',
+}, (t) => {
+  const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ss-identity-policy-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const target = path.join(root, 'target')
+  fs.writeFileSync(target, 'preserve', { mode: 0o600 })
+  const pin = api.pin(root, false)
+  try {
+    const original = api.fileIdentityAt(pin, 'target', null)
+    for (const mode of [0o000, 0o400, 0o666]) {
+      fs.chmodSync(target, mode)
+      assert.throws(() => api.fileIdentityAt(pin, 'target', null))
+    }
+    fs.chmodSync(target, 0o600)
+    fs.symlinkSync(target, path.join(root, 'link'))
+    assert.throws(() => api.fileIdentityAt(pin, 'link', null))
+    fs.linkSync(target, path.join(root, 'hard'))
+    assert.throws(() => api.fileIdentityAt(pin, 'target', null))
+    fs.unlinkSync(path.join(root, 'hard'))
+    assert.throws(() => api.fileIdentityAt(pin, 'target', 'posix:wrong'))
+    assert.equal(api.fileIdentityAt(pin, 'target', null), original)
+    assert.equal(fs.readFileSync(target, 'utf8'), 'preserve')
+  } finally {
+    fs.chmodSync(target, 0o600)
+    api.release(pin)
+  }
+})
+
+test('Darwin file identity inspection preserves a live SQLite writer lock', {
+  skip: process.platform !== 'darwin',
+}, (t) => {
+  const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ss-identity-lock-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const file = path.join(root, 'registry.sqlite')
+  const database = new DatabaseSync(file)
+  const pin = api.pin(root, false)
+  try {
+    database.exec('CREATE TABLE item(value); BEGIN IMMEDIATE')
+    for (const persistent of [false, true]) {
+      if (persistent) api.fileIdentityAt(pin, 'registry.sqlite', null)
+      else api.fileIdentityAt(pin, 'registry.sqlite')
+      const output = execFileSync(process.execPath, ['-e', `
+        const { DatabaseSync } = require('node:sqlite')
+        const database = new DatabaseSync(process.argv[1], { timeout: 0 })
+        try {
+          database.exec('BEGIN IMMEDIATE')
+          console.log('acquired')
+        } catch (error) {
+          if (error.errcode !== 5) throw error
+          console.log('busy')
+        } finally { database.close() }
+      `, file], { encoding: 'utf8', timeout: PROCESS_TIMEOUT })
+      assert.equal(output.trim(), 'busy')
+      assert.equal(database.isTransaction, true)
+    }
+  } finally {
+    database.close()
+    api.release(pin)
+  }
+})
+
 test('startup removes only the legacy coordination path', (t) => {
   const account = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ss-registry-'))
   t.after(() => fs.rmSync(account, { recursive: true, force: true }))
@@ -99,6 +161,69 @@ test('macOS registry holds independent slot locks in this process and across pro
     api.release(pin)
   }
   assert.equal(probe('second'), 'acquired')
+})
+
+test('macOS registry identity checks preserve the SQLite write lock', {
+  skip: process.platform !== 'darwin',
+}, t => {
+  const account = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ss-registry-'))
+  const leaf = 'registry.sqlite'
+  const coordinator = path.join(account, 'coordinator')
+  fs.mkdirSync(coordinator, { mode: 0o700 })
+  const filename = path.join(coordinator, leaf)
+  const pin = api.pin(coordinator, false)
+  const db = new DatabaseSync(filename)
+  t.after(() => {
+    db.close()
+    api.release(pin)
+    fs.rmSync(account, { recursive: true, force: true })
+  })
+  const competingWriter = () => execFileSync(process.execPath, ['-e', `
+    const { DatabaseSync } = require('node:sqlite')
+    const db = new DatabaseSync(process.argv[1], { timeout: 0 })
+    try {
+      db.exec('BEGIN IMMEDIATE')
+      db.exec('ROLLBACK')
+      console.log('acquired')
+    } catch (error) {
+      if (error.errcode !== 5) throw error
+      console.log('busy')
+    } finally {
+      db.close()
+    }
+  `, filename], { encoding: 'utf8', timeout: PROCESS_TIMEOUT }).trim()
+
+  db.exec('CREATE TABLE fixture (id INTEGER)')
+  const { dev, ino } = fs.statSync(filename, { bigint: true })
+  const legacy = 'posix:' + [dev, ino].map(value => value.toString(16).padStart(16, '0')).join(':')
+  db.exec('BEGIN IMMEDIATE')
+  assert.equal(competingWriter(), 'busy')
+  const identity = api.fileIdentityAt(pin, leaf, legacy)
+  assert.match(identity, /^darwin:/)
+  assert.equal(competingWriter(), 'busy')
+  assert.equal(api.fileIdentityAt(pin, leaf, null), identity)
+  assert.equal(competingWriter(), 'busy')
+  execFileSync('chmod', ['+a', 'everyone allow write', filename])
+  assert.throws(() => api.fileIdentityAt(pin, leaf, null), { code: 'ERR_LEASE_PERMISSION' })
+  execFileSync('chmod', ['-N', filename])
+  execFileSync('chmod', ['+a', `user:${os.userInfo().username} allow write`, filename])
+  // The directory itself fits in PATH_MAX, but its SQLite leaf does not.
+  let parent = account
+  while (Buffer.byteLength(parent) < 790) {
+    parent = path.join(parent, 'a'.repeat(180))
+  }
+  fs.mkdirSync(parent, { recursive: true, mode: 0o700 })
+  const moved = path.join(parent, 'b'.repeat(1015 - Buffer.byteLength(parent) - 1))
+  fs.renameSync(coordinator, moved)
+  try {
+    assert.equal(api.fileIdentityAt(pin, leaf, legacy), identity)
+    assert.equal(api.fileIdentityAt(pin, leaf, null), identity)
+  } finally {
+    fs.renameSync(moved, coordinator)
+  }
+  assert.equal(competingWriter(), 'busy')
+  db.exec('ROLLBACK')
+  assert.equal(competingWriter(), 'acquired')
 })
 
 test('macOS registry reopens after mount drift and rejects a replacement ranges file', {
@@ -1029,7 +1154,7 @@ test('actual Electron loads both exact unpacked ASAR libraries and holds its own
   const manifestSha = crypto.createHash('sha256').update(manifest).digest('hex')
   fs.writeFileSync(
     path.join(source, 'out/main/index.js'),
-    `require("./fonts.node"); module.exports = require("./lease.node"); const binding = "scholarseed-protected-v1:${generation}:${manifestSha}";`
+    `module.exports = require("./lease.node"); const binding = "scholarseed-protected-v1:${generation}:${manifestSha}";`
   )
   fs.writeFileSync(path.join(source, 'out/preload/index.js'), 'require("electron")')
   fs.writeFileSync(path.join(source, 'out/main/data-inspection.js'), 'module.exports = {}')

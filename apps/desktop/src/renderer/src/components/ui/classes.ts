@@ -33,7 +33,7 @@ export type BadgeTone =
   | 'secondary'
   | 'success'
   | 'warning'
-export type TagSize = 'default' | 'small'
+export type TagSize = 'default' | 'small' | 'tab'
 export type TagTone = BadgeTone
 export const SEMANTIC_TAG_COLORS = ['brand', 'error', 'warning', 'notice'] as const
 export type SemanticTagColor = (typeof SEMANTIC_TAG_COLORS)[number]
@@ -144,17 +144,17 @@ const BUTTON_STYLE_VARIANT_CLASS_NAMES: Record<ButtonVariant, string> = {
   secondary:
     '![border-color:var(--vds-brand-light-border)] disabled:![border-color:transparent] [background:var(--vds-brand-light-bg-default)] text-[var(--vds-brand-text-primary)] hover:[background:var(--vds-brand-light-bg-hover)] active:[background:var(--vds-brand-light-bg-active)]',
   outline:
-    '![border-color:var(--vds-fill-6)] [background:var(--vds-bg-white-default)] text-[var(--vds-text-primary)] hover:[background:var(--vds-bg-white-hover)] active:[background:var(--vds-bg-gray-active)] disabled:![border-color:var(--vds-divider-default)] disabled:[background:var(--vds-bg-white-default)] data-[loading=true]:![border-color:var(--vds-divider-default)] data-[loading=true]:[background:var(--vds-bg-white-default)]',
+    '![border-color:var(--vds-control-border)] [[data-theme=dark]_&]:enabled:![border-color:var(--vds-border-default)] [background:var(--vds-button-outline-bg-default)] text-[var(--vds-text-primary)] enabled:[&_svg]:!text-[var(--vds-icon-outline-default)] enabled:[&_.iconfont]:text-[var(--vds-icon-outline-default)] hover:[background:var(--vds-button-outline-bg-hover)] active:[background:var(--vds-button-outline-bg-active)] disabled:![border-color:var(--vds-divider-default)] disabled:[background:var(--vds-bg-white-default)] data-[loading=true]:![border-color:var(--vds-divider-default)] data-[loading=true]:[background:var(--vds-bg-white-default)]',
   tertiary:
-    '[background:var(--vds-other-overlay-1)] text-[var(--vds-text-primary)] hover:[background:var(--vds-other-overlay-2)] active:[background:var(--vds-other-overlay-3)]',
+    '[background:var(--vds-other-overlay-1)] text-[var(--vds-text-primary)] enabled:[&_svg]:!text-[var(--vds-icon-outline-default)] enabled:[&_.iconfont]:text-[var(--vds-icon-outline-default)] hover:[background:var(--vds-other-overlay-2)] active:[background:var(--vds-other-overlay-3)]',
   ghost:
     '[background:transparent] text-[var(--vds-text-primary)] hover:[background:var(--vds-other-overlay-1)] active:[background:var(--vds-other-overlay-2)] aria-pressed:[background:var(--vds-other-overlay-2)] aria-pressed:text-[var(--vds-text-primary)] disabled:[background:transparent] data-[loading=true]:[background:transparent]',
   warning:
     '![border-color:var(--vds-warning-light-border)] [background:var(--vds-warning-light-bg-default)] text-[var(--vds-warning-text-primary)] hover:[background:var(--vds-warning-light-bg-hover)] active:[background:var(--vds-warning-light-bg-active)] disabled:![border-color:var(--vds-warning-light-bg-hover)] disabled:[background:var(--vds-warning-light-bg-default)] disabled:text-[var(--vds-warning-text-placeholder)] data-[loading=true]:![border-color:var(--vds-warning-light-bg-hover)] data-[loading=true]:[background:var(--vds-warning-light-bg-default)] data-[loading=true]:text-[var(--vds-warning-text-placeholder)]',
   link: 'h-auto [background:transparent] p-0 text-[var(--vds-brand-text-primary)] underline underline-offset-4 hover:[background:transparent] disabled:[background:transparent] data-[loading=true]:[background:transparent]',
-  icon: '![border-color:var(--vds-fill-6)] [background:var(--vds-bg-white-default)] text-[var(--vds-text-7)] hover:[background:var(--vds-bg-white-hover)] hover:text-[var(--vds-text-8)] active:[background:var(--vds-bg-gray-active)] active:text-[var(--vds-text-primary)]',
+  icon: '![border-color:var(--vds-control-border)] [background:var(--vds-bg-white-default)] text-[var(--vds-icon-outline-default)] hover:[background:var(--vds-bg-white-hover)] hover:text-[var(--vds-text-secondary)] active:[background:var(--vds-bg-gray-active)] active:text-[var(--vds-text-primary)]',
   ghostIcon:
-    '[background:transparent] text-[var(--vds-text-7)] hover:[background:var(--vds-other-overlay-1)] hover:text-[var(--vds-text-8)] active:[background:var(--vds-other-overlay-2)] active:text-[var(--vds-text-primary)] aria-pressed:[background:var(--vds-other-overlay-2)] aria-pressed:text-[var(--vds-text-primary)] disabled:[background:transparent] data-[loading=true]:[background:transparent]',
+    '[background:transparent] text-[var(--vds-icon-outline-default)] hover:[background:var(--vds-other-overlay-1)] hover:text-[var(--vds-text-secondary)] active:[background:var(--vds-other-overlay-2)] active:text-[var(--vds-text-primary)] aria-pressed:[background:var(--vds-other-overlay-2)] aria-pressed:text-[var(--vds-text-primary)] disabled:[background:transparent] data-[loading=true]:[background:transparent]',
 }
 const BADGE_BASE_CLASS_NAME =
   'inline-flex max-w-full items-center whitespace-nowrap border border-solid border-transparent rounded-[var(--vds-radius-10)] [font-family:var(--vds-font-main)] font-[var(--vds-fw-regular)]'
@@ -167,7 +167,7 @@ const BADGE_TONE_CLASS_NAMES: Record<
   string
 > = {
   neutral:
-    'border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-default)] text-[var(--vds-text-secondary)]',
+    'border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] text-[var(--vds-text-secondary)]',
   brand:
     'border-[var(--vds-brand-light-border)] bg-[var(--vds-brand-light-bg-default)] text-[var(--vds-brand-text-primary)]',
   success:
@@ -184,7 +184,10 @@ const TAG_BASE_CLASS_NAME = [
   'text-[var(--vds-tag-color)]',
   'whitespace-nowrap',
 ].join(' ')
+const TAB_ITEM_SIZE_CLASS_NAME =
+  'min-h-[calc(var(--vds-control-height-md)-var(--vds-space-1)-var(--vds-space-half))] rounded-[var(--vds-radius-3)] px-[var(--vds-space-3)] py-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)]'
 const TAG_SIZE_CLASS_NAMES: Record<TagSize, string> = {
+  tab: cx(TAB_ITEM_SIZE_CLASS_NAME, '!border-0'),
   default:
     '[border-radius:6px] h-[24px] [padding:3px_8px] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]',
   small:
@@ -193,7 +196,7 @@ const TAG_SIZE_CLASS_NAMES: Record<TagSize, string> = {
 const TAG_TONE_CLASS_NAMES: Record<'brand' | 'danger' | 'neutral' | 'success' | 'warning', string> =
   {
     neutral:
-      '[--vds-tag-background:var(--vds-bg-gray-default)] [--vds-tag-border:var(--vds-border-default)] [--vds-tag-color:var(--vds-text-secondary)] [--vds-tag-accent:var(--vds-text-secondary)] [--vds-tag-close-color:var(--vds-text-secondary)] [--vds-tag-close-hover-color:var(--vds-text-primary)]',
+      '[--vds-tag-background:var(--vds-bg-gray-default)] [--vds-tag-border:var(--vds-divider-default)] [--vds-tag-color:var(--vds-text-secondary)] [--vds-tag-accent:var(--vds-text-secondary)] [--vds-tag-close-color:var(--vds-text-secondary)] [--vds-tag-close-hover-color:var(--vds-text-primary)]',
     brand:
       '[--vds-tag-background:var(--vds-brand-light-bg-default)] [--vds-tag-border:var(--vds-brand-light-border)] [--vds-tag-color:var(--vds-brand-text-primary)] [--vds-tag-accent:var(--vds-brand-text-placeholder)] [--vds-tag-close-color:var(--vds-brand-bg-default)] [--vds-tag-close-hover-color:var(--vds-brand-bg-hover)]',
     success:
@@ -231,7 +234,7 @@ const CARD_BASE_CLASS_NAME =
   'min-w-0 rounded-[var(--vds-card-radius)] text-[var(--vds-text-primary)]'
 const CARD_VARIANT_CLASS_NAMES: Record<CardVariant, string> = {
   bordered:
-    'border border-solid border-[var(--vds-border-default)] bg-[var(--vds-surface-raised)] shadow-[var(--vds-shadow-1-center)]',
+    'border border-solid border-[var(--vds-card-border)] bg-[var(--vds-surface-raised)] shadow-[var(--vds-shadow-1-center)]',
   elevated:
     'border border-solid border-transparent bg-[var(--vds-surface-raised)] shadow-[var(--vds-shadow-2-center)]',
   flat: 'border border-solid border-transparent bg-[var(--vds-surface-muted)]',
@@ -330,7 +333,7 @@ const RADIO_GROUP_ORIENTATION_CLASS_NAMES: Record<RadioGroupOrientation, string>
   vertical: 'flex-col items-start',
 }
 const SWITCH_BASE_CLASS_NAME =
-  'group relative inline-flex flex-none items-center [width:32px] [height:18px] [padding:2px] [border:0] [border-radius:var(--vds-radius-10)] [background:var(--vds-bg-gray-active)] cursor-pointer transition-[background-color,box-shadow] duration-[var(--vds-duration-fast)] ease-[var(--vds-ease-standard)] focus-visible:outline-none focus-visible:[box-shadow:var(--vds-focus-brand)] disabled:cursor-not-allowed disabled:opacity-50'
+  'group relative inline-flex flex-none items-center [width:32px] [height:18px] [padding:2px] [border:0] [border-radius:var(--vds-radius-10)] [background:var(--vds-bg-gray-active)] [&[aria-checked=false]:not(:focus-visible)]:[box-shadow:inset_0_0_0_var(--vds-border-width-1)_var(--vds-pophover-default)] cursor-pointer transition-[background-color,box-shadow] duration-[var(--vds-duration-fast)] ease-[var(--vds-ease-standard)] focus-visible:outline-none focus-visible:[box-shadow:var(--vds-focus-brand)] disabled:cursor-not-allowed disabled:opacity-50'
 const SWITCH_TEXT_VARIANT = 'text'
 const SWITCH_VARIANT_CLASS_NAMES: Record<'default' | 'icon' | 'text', string> = {
   default: 'aria-checked:![background:var(--vds-brand-bg-default)]',
@@ -392,7 +395,7 @@ const COPY_BUTTON_STATUS_CLASS_NAMES: Record<'error' | 'idle' | 'success', strin
 // 文本时，轨道会被撑到比弹窗还宽，内容直接溢出圆角外。子项显式 min-w-0 让轨道回到
 // 弹窗宽度，长文本才有机会按各自的换行规则折行。
 const DIALOG_CLASS_NAME =
-  'fixed [top:50%] [left:50%] z-[var(--vds-z-dialog)] grid w-[min(520px,calc(100vw-48px))] [gap:var(--vds-space-4)] [padding:var(--vds-space-5)] [border:var(--vds-border-width-1)_solid_var(--vds-border-default)] [border-radius:var(--vds-radius-8)] [background:var(--vds-bg-white-default)] [box-shadow:var(--vds-shadow-2-center)] text-[var(--vds-text-primary)] [transform:translate(-50%,-50%)] [&>*]:min-w-0'
+  'fixed [top:50%] [left:50%] z-[var(--vds-z-dialog)] grid w-[min(520px,calc(100vw-48px))] [gap:var(--vds-space-4)] [padding:var(--vds-space-5)] [border:var(--vds-border-width-1)_solid_var(--vds-border-default)] [border-radius:var(--vds-radius-8)] [background:var(--vds-bg-white-default)] [[data-theme=dark]_&]:[background:var(--vds-bg-component)] [box-shadow:var(--vds-shadow-2-center)] text-[var(--vds-text-primary)] [transform:translate(-50%,-50%)] [&>*]:min-w-0'
 const SHEET_BASE_CLASS_NAME =
   'fixed z-[var(--vds-sheet-z-index)] flex max-h-full max-w-full flex-col gap-[var(--vds-sheet-gap)] overflow-auto border border-solid border-[var(--vds-control-border)] bg-[var(--vds-surface-raised)] p-[var(--vds-sheet-padding)] text-[var(--vds-text-primary)] shadow-[var(--vds-sheet-shadow)] focus:shadow-[var(--vds-focus-ring)]'
 const SHEET_SIDE_CLASS_NAMES: Record<SheetSide, string> = {
@@ -410,7 +413,7 @@ const DRAWER_SIDE_CLASS_NAMES: Record<SheetSide, string> = {
   bottom: 'rounded-t-[var(--vds-drawer-radius)] rounded-b-none',
 }
 const POPOVER_CLASS_NAME =
-  'z-[var(--vds-z-popover)] grid w-max max-w-[min(320px,calc(100vw-48px))] gap-[var(--vds-space-2)] rounded-[12px] bg-[var(--vds-bg-white-default)] p-1 text-[var(--vds-text-primary)] shadow-[2px_4px_12px_0_rgba(0,0,0,0.1)]'
+  'z-[var(--vds-z-popover)] grid w-max max-w-[min(320px,calc(100vw-48px))] gap-[var(--vds-space-2)] rounded-[12px] border border-solid border-[var(--vds-pophover-default)] bg-[var(--vds-bg-white-default)] p-1 text-[var(--vds-text-primary)] shadow-[2px_4px_12px_0_rgba(0,0,0,0.1)]'
 const HOVER_CARD_CLASS_NAME =
   'absolute z-[var(--vds-z-inline-flyout)] pointer-events-auto data-[state=open]:animate-[vds-hover-card-in_120ms_ease-out_80ms_both] data-[state=closed]:pointer-events-none data-[state=closed]:animate-[vds-hover-card-out_120ms_ease-in_both]'
 const LOADING_OVERLAY_BASE_CLASS_NAME =
@@ -433,7 +436,7 @@ const COLLAPSIBLE_BASE_CLASS_NAME =
 const COLLAPSIBLE_TRIGGER_CLASS_NAME =
   'inline-flex items-center justify-between gap-[var(--vds-space-2)] [font:inherit] cursor-pointer focus-visible:outline-none focus-visible:shadow-[var(--vds-focus-ring)] disabled:cursor-not-allowed disabled:opacity-[var(--vds-opacity-disabled)] [&:not(.vds-button)]:min-h-[var(--vds-control-height-md)] [&:not(.vds-button)]:rounded-[var(--vds-control-radius)] [&:not(.vds-button)]:border [&:not(.vds-button)]:border-solid [&:not(.vds-button)]:border-[var(--vds-control-border)] [&:not(.vds-button)]:bg-[var(--vds-surface-raised)] [&:not(.vds-button)]:[padding:var(--vds-control-padding-md)] [&:not(.vds-button)]:text-[var(--vds-text-primary)] [&:not(.vds-button):hover:not(:disabled)]:border-[var(--vds-control-border-hover)] [&:not(.vds-button):hover:not(:disabled)]:bg-[var(--vds-surface-hover)]'
 const COLLAPSIBLE_CONTENT_CLASS_NAME =
-  'min-w-0 rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] [padding:var(--vds-collapsible-content-padding)] text-[var(--vds-text-secondary)] animate-[vds-collapsible-down_160ms_ease-out] data-[state=closed]:hidden'
+  'min-w-0 rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)] [padding:var(--vds-collapsible-content-padding)] text-[var(--vds-text-secondary)] animate-[vds-collapsible-down_160ms_ease-out] data-[state=closed]:hidden'
 const TABS_BASE_CLASS_NAMES: Record<TabsOrientation, string> = {
   horizontal: 'grid min-w-0 gap-[var(--vds-tabs-gap)]',
   vertical:
@@ -441,19 +444,21 @@ const TABS_BASE_CLASS_NAMES: Record<TabsOrientation, string> = {
 }
 const TABS_LIST_CLASS_NAME =
   'group/tabs-list relative !inline-flex h-8 min-w-0 items-center justify-center gap-0 rounded-[var(--vds-radius-3)] border-0 bg-[var(--vds-other-overlay-1)] p-[3px] text-[var(--vds-text-tertiary)] aria-[orientation=vertical]:h-auto aria-[orientation=vertical]:flex-col aria-[orientation=vertical]:items-stretch aria-[orientation=vertical]:gap-[var(--vds-space-1)]'
-const TABS_TRIGGER_CLASS_NAME =
-  'relative z-[var(--vds-z-local-raised)] inline-flex min-h-[26px] items-center justify-center rounded-[var(--vds-radius-3)] border-0 bg-transparent px-[var(--vds-space-3)] py-1 [font-family:inherit] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-tertiary)] cursor-pointer transition-[color,box-shadow] duration-150 ease-[ease] hover:not-disabled:text-[var(--vds-text-primary)] focus-visible:outline-none focus-visible:shadow-[var(--vds-focus-ring)] disabled:cursor-not-allowed disabled:opacity-[var(--vds-opacity-disabled)] data-[state=inactive]:font-[var(--vds-fw-regular)] data-[state=active]:text-[var(--vds-text-primary)] group-aria-[orientation=vertical]/tabs-list:data-[state=active]:bg-[var(--vds-bg-white-default)] group-aria-[orientation=vertical]/tabs-list:data-[state=active]:shadow-[var(--vds-shadow-1-center)]'
+const TABS_TRIGGER_CLASS_NAME = [
+  TAB_ITEM_SIZE_CLASS_NAME,
+  'relative z-[var(--vds-z-local-raised)] inline-flex items-center justify-center border-0 bg-transparent [font-family:inherit] text-[var(--vds-text-tertiary)] cursor-pointer transition-[color,box-shadow] duration-150 ease-[ease] hover:not-disabled:text-[var(--vds-text-primary)] focus-visible:outline-none focus-visible:shadow-[var(--vds-focus-ring)] disabled:cursor-not-allowed disabled:opacity-[var(--vds-opacity-disabled)] data-[state=inactive]:font-[var(--vds-fw-regular)] data-[state=active]:text-[var(--vds-text-primary)] group-aria-[orientation=vertical]/tabs-list:data-[state=active]:bg-[var(--vds-tabs-active-bg)] group-aria-[orientation=vertical]/tabs-list:data-[state=active]:shadow-[var(--vds-tabs-active-shadow)]',
+].join(' ')
 const TABS_CONTENT_CLASS_NAME =
   'min-w-0 rounded-none border-0 bg-transparent p-0 text-[var(--vds-text-secondary)]'
 const TABS_INDICATOR_CLASS_NAME =
-  'pointer-events-none !absolute !left-0 !top-[3px] z-[var(--vds-z-base)] block h-[calc(100%-6px)] rounded-[var(--vds-radius-3)] bg-[var(--vds-bg-white-default)] opacity-0 shadow-[var(--vds-shadow-1-center)] transition-[transform,width,opacity] duration-300 ease-[ease]'
+  'pointer-events-none !absolute !left-0 !top-[3px] z-[var(--vds-z-base)] block h-[calc(100%-6px)] rounded-[var(--vds-radius-3)] bg-[var(--vds-tabs-active-bg)] opacity-0 shadow-[var(--vds-tabs-active-shadow)] transition-[transform,width,opacity] duration-300 ease-[ease]'
 const ACCORDION_BASE_CLASS_NAME = 'grid min-w-0 gap-[var(--vds-accordion-gap)]'
 const ACCORDION_ITEM_CLASS_NAME =
   'overflow-hidden rounded-[var(--vds-accordion-radius)] [border:var(--vds-border-width-1)_solid_var(--vds-border-default)] bg-[var(--vds-surface-raised)]'
 const ACCORDION_TRIGGER_CLASS_NAME =
   'group/accordion-trigger flex min-h-[var(--vds-control-height-md)] w-full items-center justify-between border-0 bg-transparent [padding:var(--vds-accordion-trigger-padding)] text-left font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)] cursor-pointer hover:not-disabled:bg-[var(--vds-other-overlay-1)] focus-visible:outline-none focus-visible:shadow-[inset_var(--vds-focus-ring)] disabled:cursor-not-allowed disabled:opacity-[var(--vds-opacity-disabled)]'
 const ACCORDION_CONTENT_CLASS_NAME =
-  'group/accordion-content grid [grid-template-rows:1fr] overflow-hidden [border-top:var(--vds-border-width-1)_solid_var(--vds-border-default)] [padding:var(--vds-accordion-content-padding)] text-[var(--vds-text-tertiary)] opacity-100 transition-[grid-template-rows,opacity,padding-block] duration-[320ms,260ms,320ms] ease-[cubic-bezier(0.22,1,0.36,1),ease,cubic-bezier(0.22,1,0.36,1)] data-[state=closed]:[grid-template-rows:0fr] data-[state=closed]:border-t-0 data-[state=closed]:[padding-block:0] data-[state=closed]:opacity-0 data-[state=closed]:pointer-events-none'
+  'group/accordion-content grid [grid-template-rows:1fr] overflow-hidden [border-top:var(--vds-border-width-1)_solid_var(--vds-divider-default)] [padding:var(--vds-accordion-content-padding)] text-[var(--vds-text-tertiary)] opacity-100 transition-[grid-template-rows,opacity,padding-block] duration-[320ms,260ms,320ms] ease-[cubic-bezier(0.22,1,0.36,1),ease,cubic-bezier(0.22,1,0.36,1)] data-[state=closed]:[grid-template-rows:0fr] data-[state=closed]:border-t-0 data-[state=closed]:[padding-block:0] data-[state=closed]:opacity-0 data-[state=closed]:pointer-events-none'
 const ACCORDION_CONTENT_INNER_CLASS_NAME =
   'min-h-0 overflow-hidden translate-y-0 transition-transform duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[state=closed]/accordion-content:-translate-y-1.5'
 const TOGGLE_BASE_CLASS_NAME =
@@ -477,7 +482,7 @@ const TOGGLE_PRESSED_CLASS_NAME =
 const TOGGLE_PRIMARY_PRESSED_CLASS_NAME =
   '![border-color:transparent] ![background:var(--vds-brand-bg-active)] ![color:var(--vds-text-on-brand-active)] hover:not-disabled:![background:var(--vds-brand-bg-hover)] hover:not-disabled:![color:var(--vds-text-on-brand-hover)]'
 const TOGGLE_GROUP_BASE_CLASS_NAME =
-  'inline-flex items-center [gap:var(--vds-toggle-group-gap)] [border:var(--vds-border-width-1)_solid_var(--vds-border-default)] [border-radius:var(--vds-control-radius)] [background:var(--vds-surface-muted)] [padding:var(--vds-toggle-group-padding)] [&_.vds-toggle]:![border-color:transparent]'
+  'inline-flex items-center [gap:var(--vds-toggle-group-gap)] [border:var(--vds-border-width-1)_solid_var(--vds-divider-default)] [border-radius:var(--vds-control-radius)] [background:var(--vds-surface-muted)] [padding:var(--vds-toggle-group-padding)] [&_.vds-toggle]:![border-color:transparent]'
 const TOGGLE_GROUP_ORIENTATION_CLASS_NAMES: Record<ToggleGroupOrientation, string> = {
   horizontal: '',
   vertical: 'flex-col items-stretch',
@@ -487,7 +492,7 @@ const MENU_TRIGGER_CLASS_NAME =
 const MENUBAR_TRIGGER_CLASS_NAME =
   'min-h-8 border-transparent bg-transparent px-[var(--vds-space-3)] py-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-medium shadow-none hover:bg-[var(--vds-bg-white-hover)] focus-visible:bg-[var(--vds-bg-white-hover)] aria-expanded:bg-[var(--vds-bg-white-hover)]'
 const MENU_CONTENT_CLASS_NAME =
-  'absolute z-[var(--vds-z-inline-flyout)] grid max-h-[calc(100dvh-var(--vds-space-4))] w-max min-w-48 overflow-y-auto overscroll-contain rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-1)] text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-2-center)]'
+  'absolute z-[var(--vds-z-inline-flyout)] grid max-h-[calc(100dvh-var(--vds-space-4))] w-max min-w-48 overflow-y-auto overscroll-contain rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-pophover-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-1)] text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-2-center)]'
 const MENU_ITEM_CLASS_NAME =
   'flex h-[var(--vds-control-height-standard)] w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border-0 bg-transparent px-[var(--vds-space-2)] py-[calc(var(--vds-space-3)/2)] text-left text-[var(--vds-text-primary)] [font:inherit] cursor-pointer hover:bg-[var(--vds-bg-white-hover-transparent)] focus-visible:bg-[var(--vds-bg-white-hover-transparent)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-[var(--vds-opacity-disabled)] [&>svg:first-child]:size-[var(--vds-icon-8)] [&>svg:first-child]:text-[var(--vds-text-tertiary)] [&>.vds-icon:first-child]:size-[var(--vds-icon-8)] [&>.vds-icon:first-child]:text-[var(--vds-text-tertiary)] [&>.iconfont:first-child]:inline-flex [&>.iconfont:first-child]:size-[var(--vds-icon-8)] [&>.iconfont:first-child]:items-center [&>.iconfont:first-child]:justify-center [&>.iconfont:first-child]:text-[length:var(--vds-icon-8)] [&>.iconfont:first-child]:text-[var(--vds-text-tertiary)]'
 // 破坏性动作用错误色文字警示，悬停或键盘聚焦时显示错误色背景。
@@ -696,13 +701,19 @@ export function selectStyleClassName({
 }: {
   invalid?: boolean
   size?: ControlSize
-  variant?: 'outline' | 'ghost'
+  variant?: 'outline' | 'ghost' | 'toolbar'
 }): string {
   return cx(
     SELECT_BASE_CLASS_NAME,
-    variant === 'ghost'
-      ? '![border:0] ![background:transparent] enabled:hover:![background:var(--vds-other-overlay-1)] data-[state=open]:![background:var(--vds-other-overlay-1)]'
-      : '![border:var(--vds-border-width-1)_solid_var(--vds-control-border)] ![background:var(--vds-bg-white-default)] enabled:hover:![border-color:var(--vds-control-border-hover)] focus-visible:![border-color:var(--vds-border-brand)]',
+    variant === 'toolbar'
+      ? cx(
+          '[border:var(--vds-border-width-1)_solid_transparent]',
+          BUTTON_DISABLED_CLASS_NAME,
+          BUTTON_STYLE_VARIANT_CLASS_NAMES.outline
+        )
+      : variant === 'ghost'
+        ? '![border:0] ![background:transparent] enabled:hover:![background:var(--vds-other-overlay-1)] data-[state=open]:![background:var(--vds-other-overlay-1)]'
+        : '![border:var(--vds-border-width-1)_solid_var(--vds-control-border)] ![background:var(--vds-bg-white-default)] enabled:hover:![border-color:var(--vds-control-border-hover)] focus-visible:![border-color:var(--vds-border-brand)]',
     SELECT_SIZE_CLASS_NAMES[size],
     '![border-radius:var(--vds-radius-4)]',
     invalid &&
@@ -1360,23 +1371,23 @@ export const selectChevronClassName =
   'vds-select__chevron pointer-events-none absolute [top:50%] [right:var(--vds-select-chevron-right)] [width:var(--vds-select-chevron-size)] [height:var(--vds-select-chevron-size)] [border-right:var(--vds-border-width-1)_solid_var(--vds-text-tertiary)] [border-bottom:var(--vds-border-width-1)_solid_var(--vds-text-tertiary)] [transform:translateY(var(--vds-select-chevron-offset-y))_rotate(45deg)] peer-disabled:[border-color:var(--vds-text-disabled)]'
 export const selectCompatClassName = 'vds-select__compat relative grid min-w-0'
 export const selectContentClassName =
-  'vds-select__content absolute [top:calc(100%+4px)] [left:0] z-[var(--vds-z-select-content)] grid [gap:var(--vds-space-1)] [width:100%] [min-width:128px] [max-height:14rem] [padding:var(--vds-space-1)] overflow-x-hidden overflow-y-auto [border:var(--vds-border-width-1)_solid_var(--vds-divider-default)] [border-radius:var(--vds-radius-4)] [background:var(--vds-bg-white-default)] [box-shadow:var(--vds-shadow-2-center)] [&[hidden]]:![display:none]'
+  'vds-select__content absolute [top:calc(100%+4px)] [left:0] z-[var(--vds-z-select-content)] grid [gap:var(--vds-space-1)] [width:100%] [min-width:128px] [max-height:14rem] [padding:var(--vds-space-1)] overflow-x-hidden overflow-y-auto [border:var(--vds-border-width-1)_solid_var(--vds-pophover-default)] [border-radius:var(--vds-radius-4)] [background:var(--vds-bg-white-default)] [box-shadow:var(--vds-shadow-2-center)] [&[hidden]]:![display:none]'
 export const selectGroupClassName = 'vds-select__group grid [gap:var(--vds-space-1)]'
 export const selectLabelClassName =
   'vds-select__label [padding:0_var(--vds-space-2)] [color:var(--vds-text-secondary)] [font-size:var(--vds-font-body-lv1)]'
 export const selectItemBaseClassName =
   'vds-select__item relative flex items-center justify-between [gap:var(--vds-space-2)] [min-height:32px] [padding:5px_32px_5px_12px] [border-radius:var(--vds-radius-4)] [color:var(--vds-text-primary)] [font-size:var(--vds-font-body-lv2)] [font-weight:400] [line-height:var(--vds-lh-body-lv2)] cursor-pointer hover:[background:var(--vds-bg-gray-default-transparent)] focus-visible:outline-none focus-visible:[background:var(--vds-bg-gray-default-transparent)]'
 export const selectItemSelectedClassName =
-  'vds-select__item--selected [background:var(--vds-brand-light-bg-default)] hover:[background:var(--vds-brand-light-bg-default)] focus-visible:[background:var(--vds-brand-light-bg-default)] [color:var(--vds-brand-text-primary)]'
+  'vds-select__item--selected [color:var(--vds-brand-text-primary)]'
 export const selectItemLabelClassName = 'vds-select__item-label min-w-0'
 export const selectItemIndicatorClassName =
-  'vds-select__item-indicator absolute [top:50%] [right:var(--vds-space-2)] [color:var(--vds-brand-bg-default)] [font-size:16px] [line-height:1] [transform:translateY(-50%)]'
+  'vds-select__item-indicator absolute size-[var(--vds-icon-7)] [top:50%] [right:var(--vds-space-2)] [color:var(--vds-brand-bg-default)] !text-[length:var(--vds-icon-7)] [line-height:1] [transform:translateY(-50%)]'
 export const selectTriggerValueClassName =
   'vds-select__trigger-value min-w-0 overflow-hidden text-ellipsis whitespace-nowrap'
 export const selectTriggerIconClassName =
   'vds-select__trigger-icon inline-flex items-center justify-center flex-none [color:var(--vds-icon-outline-muted)] [font-size:14px] [line-height:1] transition-transform duration-[var(--vds-duration-fast)] ease-[var(--vds-ease-standard)] group-data-[state=open]:![transform:rotate(180deg)]'
 export const selectSeparatorClassName =
-  'vds-select__separator [height:var(--vds-border-width-1)] [margin:var(--vds-space-1)_0] [background:var(--vds-border-default)]'
+  'vds-select__separator [height:var(--vds-border-width-1)] [margin:var(--vds-space-1)_0] [background:var(--vds-divider-menu)]'
 export const selectScrollButtonClassName =
   'vds-select__scroll-button flex items-center justify-center [min-height:var(--vds-control-height-sm)] [color:var(--vds-text-tertiary)]'
 export const sliderLabelClassName =
@@ -1438,7 +1449,7 @@ export const menuSubTriggerClassName = cx(
 export const menuChevronClassName = cx('vds-menu__chevron', MENU_CHEVRON_CLASS_NAME)
 export const menuGroupClassName = 'vds-menu__group'
 export const menuSeparatorClassName =
-  'vds-menu__separator h-[var(--vds-border-width-1)] border-0 bg-[var(--vds-border-default)] [margin:var(--vds-space-2)_var(--vds-space-2)]'
+  'vds-menu__separator h-[var(--vds-border-width-1)] border-0 bg-[var(--vds-divider-menu)] [margin:var(--vds-space-2)_var(--vds-space-2)]'
 export const menuLabelClassName =
   'vds-menu__label px-[var(--vds-space-2)] py-[6px] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-medium text-[var(--vds-text-primary)]'
 export const menuLabelInsetClassName = 'vds-menu__label--inset pl-[var(--vds-space-8)]'
@@ -1466,7 +1477,7 @@ export const navigationMenuLinkClassName = cx(
 export const navigationMenuChevronClassName =
   'vds-navigation-menu__chevron text-[length:var(--vds-font-body-lv2)] leading-none text-[var(--vds-text-tertiary)] transition-transform duration-150 ease-[ease] group-aria-expanded:rotate-180'
 export const navigationMenuContentClassName =
-  'vds-navigation-menu__content absolute top-[calc(100%+var(--vds-space-2))] left-0 z-[var(--vds-z-navigation-menu-content)] min-w-[420px] overflow-hidden rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] shadow-[var(--vds-shadow-2-center)] animate-[vds-navigation-menu-in_140ms_ease-out_both]'
+  'vds-navigation-menu__content absolute top-[calc(100%+var(--vds-space-2))] left-0 z-[var(--vds-z-navigation-menu-content)] min-w-[420px] overflow-hidden rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-pophover-default)] bg-[var(--vds-bg-white-default)] shadow-[var(--vds-shadow-2-center)] animate-[vds-navigation-menu-in_140ms_ease-out_both]'
 export const navigationMenuContentHiddenClassName = 'vds-navigation-menu__content--hidden hidden'
 export const navigationMenuIndicatorClassName = 'vds-navigation-menu__indicator'
 export const navigationMenuViewportClassName = 'vds-navigation-menu__viewport'
@@ -1652,7 +1663,7 @@ export const hoverCardContentClassName = cx('vds-hover-card', HOVER_CARD_CLASS_N
 export const tooltipTriggerClassName =
   'vds-tooltip__trigger border-0 bg-transparent p-0 [font:inherit] text-inherit'
 export const tooltipContentClassName =
-  'vds-tooltip__content absolute z-[var(--vds-tooltip-z-index)] grid [width:max-content] [max-width:min(var(--vds-tooltip-max-width),calc(100vw_-_var(--vds-space-6)))] [max-height:var(--vds-tooltip-max-height)] overflow-y-auto overscroll-contain whitespace-normal [gap:var(--vds-space-1)] [padding:6px_10px] [border-radius:var(--vds-tooltip-radius)] [background:var(--vds-tooltip-bg)] ![color:var(--vds-tooltip-color)] [box-shadow:var(--vds-tooltip-shadow)] [font-size:var(--vds-font-body-lv1)] [line-height:var(--vds-lh-body-lv1)] [overflow-wrap:anywhere] animate-[vds-tooltip-in_120ms_ease-out_both] [&_p]:m-0 [&_p]:![color:inherit]'
+  'vds-tooltip__content absolute z-[var(--vds-tooltip-z-index)] grid [width:max-content] [max-width:min(var(--vds-tooltip-max-width),calc(100vw_-_var(--vds-space-6)))] [max-height:var(--vds-tooltip-max-height)] overflow-y-auto overscroll-contain whitespace-normal [gap:var(--vds-space-1)] [padding:6px_10px] [border:var(--vds-border-width-1)_solid_var(--vds-pophover-default)] [border-radius:var(--vds-tooltip-radius)] [background:var(--vds-tooltip-bg)] ![color:var(--vds-tooltip-color)] [box-shadow:var(--vds-tooltip-shadow)] [font-size:var(--vds-font-body-lv1)] [line-height:var(--vds-lh-body-lv1)] [overflow-wrap:anywhere] animate-[vds-tooltip-in_120ms_ease-out_both] [&_p]:m-0 [&_p]:![color:inherit]'
 export const tooltipContentSideClassNames: Record<TooltipSide, string> = {
   top: 'vds-tooltip__content--top [inset-block-end:calc(100%+var(--vds-tooltip-offset))] [inset-inline-start:50%] -translate-x-1/2',
   right:

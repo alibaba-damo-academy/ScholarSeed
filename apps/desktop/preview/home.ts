@@ -2,8 +2,8 @@ import { HOME_PROJECT_PAGE_SIZE, HOME_TASK_PAGE_SIZE, HOME_TASK_LIMIT } from '..
 import { PROJECT_NAME_MAX } from '../src/renderer/src/contracts/content.ts'
 import type { PreviewProject } from './project.ts'
 
-export interface PreviewHomePolicy { projects: number; tasks: number; content?: 'standard' | 'long'; read?: 'delayed' | 'fail-once'; projectRead?: 'delayed' | 'failed' }
-export const PREVIEW_HOME = { projects: 50, tasks: 200, maximumProjects: 200, maximumTasks: 1000, projectPage: HOME_PROJECT_PAGE_SIZE, taskPage: HOME_TASK_PAGE_SIZE, sessionPage: HOME_TASK_LIMIT, seedTime: 1_700_000_000, readDelayMs: 2_000, readFailure: 'preview_home_tasks_unavailable', projectReadFailure: 'preview_home_projects_unavailable', recoveryPath: '/__preview/home/projects/recover', recoveryUnavailable: 'preview_home_recovery_unavailable' } as const
+export interface PreviewHomePolicy { projects: number; tasks: number; content?: 'standard' | 'long'; read?: 'delayed' | 'failed'; projectRead?: 'delayed' | 'failed' }
+export const PREVIEW_HOME = { projects: 50, tasks: 200, maximumProjects: 200, maximumTasks: 1000, projectPage: HOME_PROJECT_PAGE_SIZE, taskPage: HOME_TASK_PAGE_SIZE, sessionPage: HOME_TASK_LIMIT, seedTime: 1_700_000_000, readDelayMs: 2_000, readFailure: 'preview_home_tasks_unavailable', projectReadFailure: 'preview_home_projects_unavailable', recoveryPath: '/__preview/home/projects/recover', taskRecoveryPath: '/__preview/home/tasks/recover', recoveryUnavailable: 'preview_home_recovery_unavailable' } as const
 
 export class PreviewHomeError extends Error {
   constructor(readonly status: number) { super(PREVIEW_HOME.recoveryUnavailable) }
@@ -15,7 +15,7 @@ export class PreviewHomeRead {
   private recovered = false
   private readonly pending = new Set<() => void>()
 
-  constructor(private readonly mode: PreviewHomePolicy['read'] | PreviewHomePolicy['projectRead']) {}
+  constructor(private readonly mode: PreviewHomePolicy['read'] | 'fail-once') {}
 
   async read(signal: AbortSignal): Promise<'ready' | 'failed' | 'cancelled'> {
     if (this.disposed || signal.aborted) return 'cancelled'

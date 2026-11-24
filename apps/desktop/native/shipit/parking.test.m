@@ -1,8 +1,11 @@
 #define SS_PREFLIGHT_EMBED 1
 #import "preflight.m"
 #import <ServiceManagement/ServiceManagement.h>
+#import "succession.h"
+#include <sys/wait.h>
 static NSUInteger RemoveCalls;
 static BOOL UseFixtureJobs;
+static BOOL AuthorizeFixtureParking;
 static NSArray *FixtureJobs;
 static CFArrayRef FixtureAllJobs(CFStringRef domain) {
   if (UseFixtureJobs)
@@ -10,12 +13,21 @@ static CFArrayRef FixtureAllJobs(CFStringRef domain) {
   return SMCopyAllJobDictionaries(domain);
 }
 static Boolean FixtureRemoveJob(CFStringRef domain, CFStringRef label, AuthorizationRef authorization, Boolean wait, CFErrorRef *error) {
-  (void)domain; (void)label; (void)authorization; (void)wait; (void)error;
+  (void)authorization; (void)error;
   RemoveCalls++;
-  return false;
+  if (!AuthorizeFixtureParking || !CFEqual(domain, kSMDomainUserLaunchd) || !wait ||
+      ![FixtureJobs.firstObject[@"Label"] isEqual:(__bridge NSString *)label]) return false;
+  FixtureJobs = @[];
+  return true;
+}
+static BOOL FixtureVerifyRequest(NSDictionary *request, NSURL *state, NSString *label,
+    NSString *rollbackKey, NSError **error) {
+  if (!AuthorizeFixtureParking) return SSVerifySuccession(request, state, label, rollbackKey, error);
+  return ![request[@"installationAuthorized"] boolValue] && ![request[@"launchAfterInstallation"] boolValue];
 }
 #define SMCopyAllJobDictionaries FixtureAllJobs
 #define SMJobRemove FixtureRemoveJob
+#define SSVerifySuccession FixtureVerifyRequest
 #import "parking.h"
 #include <assert.h>
 
@@ -71,6 +83,49 @@ int main(int argc, const char **argv) {
     assert(!SSParkSuccession(config, &error) && error.code == EPERM && RemoveCalls == 0);
     NSLog(@"parking refusal checks passed=5; mutation calls=0; ServiceManagement removal is stubbed only in this contract");
     NSLog(@"parking ownership checks passed=7; user launchd query passed; no job mutated");
+
+    pid_t publisher = fork();
+    if (!publisher) _exit(0);
+    assert(publisher > 0 && waitpid(publisher, NULL, 0) == publisher);
+    NSString *preparation = [directory stringByAppendingPathComponent:@"preparation"];
+    assert([NSFileManager.defaultManager createDirectoryAtPath:[source stringByAppendingPathComponent:@"Contents"] withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:NULL]);
+    assert([NSFileManager.defaultManager createDirectoryAtPath:preparation withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:NULL]);
+    config = @{@"mode":@"abandon", @"publisher":@(publisher), @"state":state, @"source":source, @"target":target, @"binding":binding, @"preparation":preparation};
+    NSDictionary *parked = nil;
+    NSDictionary *prepared = nil;
+    NSString *bundle = request[@"bundleIdentifier"];
+    AuthorizeFixtureParking = YES;
+    assert(!SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 0);
+    FixtureJobs = @[@{@"Label":label, @"ProgramArguments":@[installedHelper, label, state]}];
+    assert(!SSParkRequestJob(config, @"com.other.fixture", &parked, &prepared, NULL) && RemoveCalls == 0);
+    NSMutableDictionary *granted = [request mutableCopy];
+    granted[@"installationAuthorized"] = @YES;
+    granted[@"launchAfterInstallation"] = @YES;
+    assert([[NSJSONSerialization dataWithJSONObject:granted options:0 error:NULL] writeToFile:state atomically:NO]);
+    assert(!SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 0);
+    assert([[NSJSONSerialization dataWithJSONObject:request options:0 error:NULL] writeToFile:state atomically:NO]);
+    assert(SSPreparationOpenDirectory(preparation, NULL));
+    assert(!SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 0 && FixtureJobs.count == 1);
+    assert(SSPreparationCopy([NSURL fileURLWithPath:source], [NSURL fileURLWithPath:target], binding, NULL));
+    SSPreparationClose();
+    NSString *journal = [preparation stringByAppendingPathComponent:@"journal.plist"];
+    NSData *ready = [NSData dataWithContentsOfFile:journal];
+    NSMutableDictionary *entry = [NSPropertyListSerialization propertyListWithData:ready options:NSPropertyListMutableContainers format:NULL error:NULL];
+    entry[@"record"][@"state"] = @"copying";
+    assert([[NSPropertyListSerialization dataWithPropertyList:entry format:NSPropertyListBinaryFormat_v1_0 options:0 error:NULL] writeToFile:journal atomically:NO]);
+    assert(!SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 0 && FixtureJobs.count == 1);
+    entry[@"record"][@"state"] = @"ready";
+    NSMutableDictionary *wrongBinding = [binding mutableCopy];
+    wrongBinding[@"requestId"] = [@"c" stringByPaddingToLength:64 withString:@"c" startingAtIndex:0];
+    entry[@"record"][@"binding"] = wrongBinding;
+    assert([[NSPropertyListSerialization dataWithPropertyList:entry format:NSPropertyListBinaryFormat_v1_0 options:0 error:NULL] writeToFile:journal atomically:NO]);
+    assert(!SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 0 && FixtureJobs.count == 1);
+    assert([ready writeToFile:journal atomically:NO]);
+    assert(SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 1 && FixtureJobs.count == 0);
+    assert([parked[@"binding"] isEqual:binding]);
+    assert(prepared[@"journal"] != nil);
+    assert(SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 1);
+    NSLog(@"automatic parking checks passed=10; the matching user job was removed only in the fixture");
   }
   return 0;
 }

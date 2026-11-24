@@ -1,3 +1,4 @@
+import { registeredProjects } from '../../project'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { WebNavigationContext } from '../../contracts/navigation'
@@ -108,8 +109,13 @@ export function LiteratureCard({
   const authorizationPreview =
     type === 'literature-search' &&
     Boolean(authorizationRequest || (searchResult?.selection?.artifact_id && !abstractOnly))
+  const { projects, sessionProjects } = state
+  const registry = useMemo(
+    () => registeredProjects({ projects, sessionProjects }),
+    [projects, sessionProjects]
+  )
   const project = thread.projectPath
-    ? state.projects.find((item) => item.path === thread.projectPath)
+    ? registry.find((item) => item.path === thread.projectPath)
     : undefined
   const projectId = project?.id
   const projectName = project?.name
@@ -125,7 +131,7 @@ export function LiteratureCard({
           return found
         }
         const targetProject = (id: string | undefined): string | undefined => {
-          if (id && !state.projects.some((candidate) => candidate.id === id))
+          if (id && !registry.some((candidate) => candidate.id === id))
             throw new Error(SCOPE_CHANGED)
           return id
         }
@@ -234,6 +240,7 @@ export function LiteratureCard({
       projectId,
       projectName,
       state.projects,
+      registry,
       thread.projectPath,
       thread.sessionId,
       thread.workdir,
@@ -332,6 +339,7 @@ export function LiteratureCard({
           }}
         >
           <LiteratureDetail
+            noteProjectId={projectId ?? ''}
             id={libraryItem}
             attachmentId={null}
             onClose={() => setLibraryItem(null)}

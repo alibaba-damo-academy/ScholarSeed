@@ -21,7 +21,7 @@ import time
 from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Iterator
+from typing import Callable, Iterator
 from uuid import uuid4
 
 from service.content.domain import naming
@@ -38,7 +38,7 @@ from service.persistence.project import (
     schema_transaction,
     table_clauses,
 )
-from service.platform.content import AssetKind, ProjectLayout
+from service.platform.content import AssetKind, BuiltinProjectRole, ProjectLayout
 from service.platform.notifications import ChangeHub, ChangeTopic
 
 #: 表名。
@@ -102,7 +102,10 @@ _EXTERNAL_ROOT_SCHEMA = f"""(
     )
     """
 
+NAMED_PROJECTS_TABLE = "named_projects"
+
 _SCHEMA = (
+    f"CREATE TABLE IF NOT EXISTS {NAMED_PROJECTS_TABLE}(role TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES {PROJECTS_TABLE}(project_id) ON DELETE CASCADE)",
     f"""CREATE TABLE IF NOT EXISTS {PROJECT_CREATIONS_TABLE} (
         operation_id TEXT PRIMARY KEY REFERENCES {OPERATIONS_TABLE}(operation_id),
         project_id TEXT NOT NULL UNIQUE,
@@ -236,6 +239,7 @@ class ProjectCreation:
     plan: ProjectRow
     nonce: str
     directory_identity: str | None
+    role: BuiltinProjectRole | None = None
 
 
 @dataclass(frozen=True)
@@ -557,6 +561,22 @@ class ContentCatalog:
         with closing(self._connect()) as connection, schema_transaction(connection):
             self.initialize_schema(connection)
 
+    def named_project(self, role: str) -> str | None:
+        with closing(self._connect()) as connection:
+            row = connection.execute(
+                f"SELECT project_id FROM {NAMED_PROJECTS_TABLE} WHERE role=?", (role,)
+            ).fetchone()
+            return row[0] if row else None
+
+    def builtin_project_roles(self) -> dict[str, BuiltinProjectRole]:
+        with closing(self._connect()) as connection:
+            rows = connection.execute(f"SELECT project_id, role FROM {NAMED_PROJECTS_TABLE}")
+            return {
+                project: BuiltinProjectRole(role)
+                for project, role in rows
+                if role in BuiltinProjectRole
+            }
+
     @classmethod
     def initialize_schema(cls, connection: sqlite3.Connection) -> None:
         """Apply owner migrations inside the caller's schema transaction."""
@@ -758,6 +778,11 @@ class ContentCatalog:
                 row.seeded_from,
             ),
         )
+        if creations and creations[0].role is not None:
+            connection.execute(
+                f"INSERT INTO {NAMED_PROJECTS_TABLE}(role,project_id) VALUES (?,?)",
+                (creations[0].role.value, row.project_id),
+            )
         if effect is not None:
             cls._record_operation_effect(connection, *effect)
         return row
@@ -868,6 +893,8 @@ class ContentCatalog:
                 ):
                     raise ValueError("invalid creation record")
                 _inventory_path(plan.dir_root)
+                raw_role = command["parameters"].get("role")
+                role = BuiltinProjectRole(raw_role) if raw_role is not None else None
                 if (
                     connection.execute(
                         f"SELECT 1 FROM {PROJECTS_TABLE} WHERE project_id = ? OR dir_root = ?",
@@ -890,6 +917,7 @@ class ContentCatalog:
                     plan,
                     record["nonce"],
                     record["directory_identity"],
+                    role,
                 )
             )
         return tuple(creations)
@@ -1202,6 +1230,36 @@ class ContentCatalog:
     ) -> tuple[ExternalRootRow, ...]:
         with reader(self.path) if read_only else self._tx() as connection:
             return self.external_root_rows(connection, project_id, include_revoked=include_revoked)
+
+    @contextmanager
+    def read_project_scope(
+        self,
+    ) -> Iterator[Callable[[str], tuple[ProjectRow | None, tuple[ExternalRootRow, ...]]]]:
+        """Read each project and its active grants in one fresh statement."""
+
+        with reader(self.path) as connection:
+
+            def read_scope(
+                project_id: str,
+            ) -> tuple[ProjectRow | None, tuple[ExternalRootRow, ...]]:
+                rows = connection.execute(
+                    f"""SELECT project.project_id, project.display_name, project.dir_root,
+                               project.layout, project.created_at, project.seeded_from,
+                               project.{PROJECT_ARCHIVED_AT_COLUMN}, project.{PROJECT_DESCRIPTION_COLUMN},
+                               project.{PROJECT_PINNED_COLUMN}, root.root_id, root.source_path, root.mount_path,
+                               root.{EXTERNAL_ROOT_KIND_COLUMN}, root.authorized_at, root.revoked_at
+                        FROM {PROJECTS_TABLE} AS project
+                        LEFT JOIN {EXTERNAL_ROOTS_TABLE} AS root
+                            ON root.project_id = project.project_id AND root.revoked_at IS NULL
+                        WHERE project.project_id = ? ORDER BY root.authorized_at ASC""",
+                    (project_id,),
+                ).fetchall()
+                return (
+                    _project_row(rows[0]) if rows else None,
+                    tuple(_external_row(row) for row in rows if row["root_id"] is not None),
+                )
+
+            yield read_scope
 
     @staticmethod
     def external_root_rows(

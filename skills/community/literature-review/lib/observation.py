@@ -2,11 +2,11 @@
 import json
 from pathlib import Path
 import subprocess
-import sys
 
 from generation_diagnostics import GenerationError
 from task_contract import atomic_json
 
+CLI = 'scholarseed-cli'
 KEY = 'literature-review.figures'
 BINDING = '.slr-binding.json'
 CONTEXT = 'observation_context'
@@ -43,7 +43,7 @@ def observe(workspace, execution_ref, timeout=OBSERVE_TIMEOUT_SECONDS, expected_
     if current != expected:
         raise GenerationError('FIGURE_OBSERVATION_CONTEXT_CHANGED', 'Task activation changed during generation; preserve completed work and explicitly resume under the new activation.')
     request = {'context': expected, 'key': KEY, 'execution_ref': execution_ref}
-    command = [sys.executable, '-X', 'utf8', '-m', 'service.cli.bridge', 'task', 'observe',
+    command = [CLI, 'task', 'observe',
                '--json', json.dumps(request, ensure_ascii=False)]
     try:
         result = subprocess.run(command, capture_output=True, text=True, encoding='utf-8',

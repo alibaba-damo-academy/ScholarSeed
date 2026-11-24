@@ -78,7 +78,7 @@ export function ReviewDocument({
         <Card
           padding="none"
           variant="tinted"
-          className="rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] px-[var(--vds-space-5)] py-[var(--vds-space-4)]"
+          className="rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)] px-[var(--vds-space-5)] py-[var(--vds-space-4)]"
         >
           <dl className="m-0 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-[var(--vds-space-5)] gap-y-[var(--vds-space-2)] [&_dd]:m-0 [&_dt]:text-[var(--vds-text-secondary)]">
             <dt>{t('review.researchScope')}</dt>
@@ -107,7 +107,7 @@ export function ReviewDocument({
           <Card
             padding="sm"
             variant="tinted"
-            className="rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] !bg-transparent"
+            className="rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)] !bg-transparent"
           >
             {review.sections.length > 0 ? (
               <ol className="m-0 list-none space-y-[var(--vds-space-2)] p-0">
@@ -118,7 +118,7 @@ export function ReviewDocument({
                     </p>
                     {section.description && (
                       <blockquote className="m-0 rounded-[var(--vds-radius-4)] bg-[var(--vds-bg-gray-default-transparent)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] leading-[var(--vds-literature-review-text-line-height)] text-[var(--vds-text-secondary)]">
-                        <p className="m-0 border-s-2 border-[var(--vds-border-default)] ps-[var(--vds-space-3)]">
+                        <p className="m-0 border-s-2 border-[var(--vds-divider-default)] ps-[var(--vds-space-3)]">
                           {section.description}
                         </p>
                       </blockquote>
@@ -169,7 +169,7 @@ export function ReviewDocument({
                 key={label}
                 padding="none"
                 variant="tinted"
-                className="grid content-start gap-[var(--vds-space-2)] rounded-[var(--vds-radius-8)] border border-[var(--vds-border-default)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]"
+                className="grid content-start gap-[var(--vds-space-2)] rounded-[var(--vds-radius-8)] border border-[var(--vds-divider-default)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]"
               >
                 <dt className="leading-[var(--vds-literature-review-text-line-height)] text-[var(--vds-text-secondary)]">
                   {label}
@@ -184,7 +184,7 @@ export function ReviewDocument({
                           {text.slice(0, position).trim()}
                         </span>
                       )}
-                      <span className="text-[length:var(--vds-font-headline)] leading-[var(--vds-lh-title)] font-[var(--vds-fw-semibold)]">
+                      <span className="text-[length:var(--vds-font-headline)] leading-[var(--vds-lh-title)] font-[var(--vds-fw-medium)]">
                         {number}
                       </span>
                       {text.slice(position + number.length).trim() && (
@@ -238,7 +238,7 @@ export function ReviewDocument({
           <Card
             padding="none"
             variant="tinted"
-            className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] !bg-transparent"
+            className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)] !bg-transparent"
           >
             <Table
               aria-label={t('review.verificationTitle')}

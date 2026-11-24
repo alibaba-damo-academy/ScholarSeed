@@ -323,7 +323,7 @@ export function Shortcuts(): React.JSX.Element {
               title={group.label}
             >
               <Card padding="none" className="!rounded-[var(--vds-settings-shortcut-card-radius)]">
-                <ul className="m-0 list-none divide-y divide-[var(--vds-divider-default)] p-0">
+                <ul className="m-0 list-none divide-y divide-[var(--vds-divider-menu)] p-0">
                   {group.shortcuts.map((shortcut) => {
                     const text = shortcutText(shortcut, t)
                     const bindings = effectiveShortcutBindings(shortcut.id, state.shortcutOverrides)
@@ -345,7 +345,7 @@ export function Shortcuts(): React.JSX.Element {
                           {bindings.length ? (
                             bindings.map((binding) => (
                               <kbd
-                                className="rounded-[var(--vds-radius-2)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] px-[var(--vds-space-2)] py-[var(--vds-space-1)] font-[var(--vds-font-mono)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-1-center)]"
+                                className="rounded-[var(--vds-radius-2)] border border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)] px-[var(--vds-space-2)] py-[var(--vds-space-1)] font-[var(--vds-font-mono)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-1-center)]"
                                 key={`${binding.modifiers.join('-')}-${binding.key}`}
                               >
                                 {formatShortcut(binding, platform)}

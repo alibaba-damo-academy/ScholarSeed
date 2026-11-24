@@ -1,15 +1,24 @@
 from datetime import date, datetime, timedelta
 from enum import StrEnum
-from typing import Any, Mapping
+from typing import Any, Literal, Mapping
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from service.platform.context import (
+    ContextLabelFallback,
+    ContextOrigin,
+    ContextRefKind,
+    ContextRetention,
+    SelectionAnchor,
+)
 from service.scheduling.utils import CRON_LIMIT, cron_date_matches, cron_fields
 
 CARD_TYPE = "scheduled-task"
 TITLE_LIMIT = 200
 PROMPT_LIMIT = 20000
+TASK_ID_LIMIT = 200
+REQUEST_ID_LIMIT = 100
 WEEK_DAYS = 7
 SEARCH_DAYS = 366 * 8
 MINUTES_PER_HOUR = 60
@@ -38,6 +47,68 @@ class RunState(StrEnum):
     MISSED = "missed"
 
 
+class RunFailure(StrEnum):
+    MISSED = "schedule_missed"
+    OFFLINE = "schedule_missed_offline"
+    EXECUTION = "schedule_execution_failed"
+    INTERRUPTED = "schedule_interrupted"
+    SESSION = "schedule_session_unavailable"
+    MODEL = "schedule_model_unavailable"
+    TURN = "schedule_turn_unavailable"
+    REFERENCE = "schedule_reference_unavailable"
+
+
+class ScheduleExecutionError(RuntimeError):
+    def __init__(self, reason: RunFailure) -> None:
+        self.reason = reason
+        super().__init__(reason)
+
+
+class ExecutionReference(BaseModel):
+    """任务保存的对话输入引用；执行时重新授权，不信任保存时的派生值。"""
+
+    model_config = ConfigDict(extra="allow", str_strip_whitespace=True)
+
+    type: Literal["skill", "file", "directory"]
+    id: str = Field(min_length=1)
+    title: str
+    path: str = Field(min_length=1)
+
+
+class ExecutionContext(BaseModel):
+    """任务保存的上下文附加候选，形状与 Desktop 选择器候选一致。"""
+
+    model_config = ConfigDict(extra="allow", populate_by_name=True, str_strip_whitespace=True)
+
+    kind: ContextRefKind
+    source_id: str = Field(min_length=1)
+    label: str
+    source_revision: str | None = None
+    project_id: str | None = None
+    retention: ContextRetention = ContextRetention.SESSION
+    origin: ContextOrigin = ContextOrigin.EXPLICIT
+    label_fallback: ContextLabelFallback | None = Field(default=None, alias="labelFallback")
+    selection_source_label: str | None = None
+    anchor: SelectionAnchor | None = None
+
+    @field_validator("label_fallback", mode="before")
+    @classmethod
+    def valid_label_fallback(cls, value: Any) -> Any:
+        # Desktop 候选使用页面驼峰值；服务端契约使用蛇形枚举值。
+        return {"untitledSession": "untitled_session", "newSession": "new_session"}.get(
+            value, value
+        )
+
+
+class ScheduleExecution(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    model_key: str = Field(min_length=1)
+    reasoning_effort: str = ""
+    references: list[ExecutionReference] = Field(default_factory=list)
+    contexts: list[ExecutionContext] = Field(default_factory=list)
+
+
 class Schedule(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -51,6 +122,7 @@ class Schedule(BaseModel):
     once_date: str = Field(default="", max_length=10)
     interval_minutes: int = Field(default=30, ge=1, le=INTERVAL_LIMIT)
     cron: str = Field(default="", max_length=CRON_LIMIT)
+    execution: ScheduleExecution | None = None
 
     @field_validator("timezone")
     @classmethod
@@ -125,5 +197,58 @@ class Schedule(BaseModel):
         raise ValueError("schedule_time_unavailable")
 
 
+class CreateSchedule(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    request_id: str = Field(min_length=1, max_length=REQUEST_ID_LIMIT)
+    schedule: Schedule
+
+    @model_validator(mode="after")
+    def server_execution(self) -> "CreateSchedule":
+        if self.schedule.execution is not None:
+            raise ValueError("schedule_execution_is_server_owned")
+        return self
+
+
+class ScheduleCard(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    task_id: str = Field(min_length=1, max_length=TASK_ID_LIMIT)
+
+
+class CreatedSchedule(ScheduleCard):
+    ok: Literal[True] = True
+
+
+class ScheduleList(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ScheduleRevision(ScheduleCard):
+    revision: int = Field(ge=1, strict=True)
+
+
+class UpdateSchedule(ScheduleRevision):
+    schedule: Schedule
+    enabled: bool | None = None
+
+    @model_validator(mode="after")
+    def server_execution(self) -> "UpdateSchedule":
+        if self.schedule.execution is not None:
+            raise ValueError("schedule_execution_is_server_owned")
+        return self
+
+
+class RunSchedule(ScheduleRevision):
+    request_id: str = Field(min_length=1, max_length=REQUEST_ID_LIMIT)
+
+
 def validate_card(value: Mapping[str, Any]) -> dict[str, Any]:
-    return Schedule.model_validate(value).model_dump(mode="json")
+    if "task_id" in value:
+        return ScheduleCard.model_validate(value).model_dump(mode="json")
+    schedule = Schedule.model_validate(value)
+    dumped = schedule.model_dump(mode="json")
+    # 缺省与 null 同义；卡片不输出空 execution，消费端无需区分两者。
+    if schedule.execution is None:
+        del dumped["execution"]
+    return dumped

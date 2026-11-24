@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogPortal,
   DialogTitle,
-  Input
+  Input,
 } from '../../components/ui'
 import { LiteratureApiError, importIdentifier } from './api'
 import type { ImportDestination } from './catalog'
@@ -41,7 +41,7 @@ export interface IdentifierImportProps {
 export function IdentifierImport({
   onClose,
   onImported,
-  resolveDestination
+  resolveDestination,
 }: IdentifierImportProps): React.JSX.Element {
   const { t } = useTranslation('literature')
   const { t: ui } = useTranslation('ui')
@@ -68,7 +68,9 @@ export function IdentifierImport({
       submitting.current = false
       setSaving(false)
       setFailure(
-        identifierImportFailureKey(reason instanceof LiteratureApiError ? reason.failure.code : null)
+        identifierImportFailureKey(
+          reason instanceof LiteratureApiError ? reason.failure.code : null
+        )
       )
     }
   }
@@ -105,7 +107,7 @@ export function IdentifierImport({
             value={identifier}
           />
           <DialogFooter>
-            <Button disabled={saving} onClick={onClose} variant="outline">
+            <Button disabled={saving} onClick={onClose} variant="ghost">
               {ui('cancel')}
             </Button>
             <Button

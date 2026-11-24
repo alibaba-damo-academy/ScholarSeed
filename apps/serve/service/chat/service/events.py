@@ -67,10 +67,8 @@ from service.chat.provenance import MODEL_RUN_FIELD, ModelRun
 from service.chat.runtime.live import LiveSession
 from service.chat.service.plan import PlanToolProjection
 from service.platform.context import ASSISTANT_CONTEXT_MARKER
+from service.platform.sse import SSE_HEARTBEAT_FRAME, sse_encode
 
-SSE_DATA_PREFIX = "data: "
-SSE_FRAME_SUFFIX = "\n\n"
-SSE_HEARTBEAT_FRAME = "event: heartbeat\ndata: {}\n\n"
 HISTORY_ACTIVITY_EVENT_KINDS = frozenset(
     {
         PRODUCT_EVENT_ANSWER_SOURCES,
@@ -112,12 +110,15 @@ TURN_OUTCOME_BY_EVENT_KIND = {
     PRODUCT_EVENT_TURN_INTERRUPTED: PRODUCT_TURN_OUTCOME_INTERRUPTED,
     PRODUCT_EVENT_TURN_UNKNOWN: PRODUCT_TURN_OUTCOME_UNKNOWN,
 }
+CONVERSATION_ACTIVITY_KINDS = frozenset(
+    (
+        PRODUCT_EVENT_USER_MESSAGE,
+        PRODUCT_EVENT_HIL_RESOLVED,
+        *TURN_OUTCOME_BY_EVENT_KIND,
+    )
+)
 ASSISTANT_HISTORY_INCOMPLETE = "assistant_context_history_incomplete"
 ASSISTANT_HISTORY_INCOMPLETE_TEXT = "上下文历史投影不完整，请重新发送该问题。"
-
-
-def sse_encode(event: dict[str, Any]) -> str:
-    return f"{SSE_DATA_PREFIX}{json.dumps(event, ensure_ascii=False, separators=(',', ':'))}{SSE_FRAME_SUFFIX}"
 
 
 class EventService:
@@ -137,6 +138,21 @@ class EventService:
         """Return the durable provider-neutral messages owned by product events."""
 
         return self._events.portable_history(session_id)
+
+    def conversation_activity_changes(self, after, limit):
+        return self._events.activity_changes(after, CONVERSATION_ACTIVITY_KINDS, limit)
+
+    def last_conversation_activity_times(self, session_ids):
+        return self._events.latest_times(session_ids, CONVERSATION_ACTIVITY_KINDS)
+
+    def last_conversation_activity_at(self, session_id: str) -> float | None:
+        """Conversation activity survives restart; UI edits never reset its idle clock.
+
+        Include submitted messages before vendor binding, terminal turns (including
+        failures/interruption), and user confirmation responses. An executing turn or
+        pending confirmation is separately excluded by the session's busy state.
+        """
+        return self.last_conversation_activity_times([session_id]).get(session_id)
 
     def _records(self, session_id: str, after_seq: int = 0) -> Iterator[ProductEventRecord]:
         while True:

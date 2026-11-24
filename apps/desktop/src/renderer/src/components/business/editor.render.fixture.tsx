@@ -33,6 +33,7 @@ function Fixture(): React.JSX.Element {
     (ordering ? [...referenceLabels].sort() : referenceLabels).map((label, index) => ({
       key: label,
       inline: !ordering || label === 'session' || label === 'skill',
+      removeOnBackspace: index > 0,
       onRemove: () => setReferenceLabels((current) => current.filter((item) => item !== label)),
       content: ordering ? (
         <ReferenceAttachment

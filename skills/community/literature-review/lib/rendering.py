@@ -19,6 +19,7 @@ FIGURE_STAGE = 'figures_plan_generate'
 FIGURE_REPORT = '05_generation/_status/figures_plan_generate.json'
 FIGURE_WAIT_TIMEOUT_KEY = 'figure_wait_timeout_sec'
 FIGURE_WAIT_TIMEOUT_SECONDS = 1800
+POLL_SECONDS = 0.5
 WAITING_FIGURE_DISPATCH = 'waiting_figure_dispatch'
 
 DIRECTORY = '05_generation/_internal/rendering'

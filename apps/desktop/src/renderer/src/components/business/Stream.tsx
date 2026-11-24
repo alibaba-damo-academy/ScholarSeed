@@ -1,3 +1,5 @@
+import { registeredProjects } from '../../project'
+import { captureWorkbenchTurn } from '../../workbench-turn'
 import { PluginInteraction } from './Frame'
 import {
   conversationTurns,
@@ -41,6 +43,7 @@ import { deliveryLabel } from '../../delivery'
 import {
   authenticationRecoveryAction,
   formatTurnFailure,
+  presentRuntimeFailures,
   isRecoverableTurnFailure,
 } from '../../failures'
 import { feedback, renderFeedback } from '../../contracts/feedback'
@@ -286,6 +289,7 @@ import {
   IconButton,
   Pagination,
   ScrollArea,
+  ScrollAreaScrollbar,
   Skeleton,
   Spinner,
   Textarea,
@@ -361,7 +365,7 @@ const TOOL_RUN_ICON_CLASS =
   'grid w-[25px] h-[25px] place-items-center rounded-[7px] bg-[color-mix(in_oklch,var(--accent-soft)_72%,var(--bg-2))] group-[.has-error]:bg-[color-mix(in_oklch,var(--c-tension)_12%,var(--bg-2))] group-[.is-running]:bg-[color-mix(in_oklch,var(--active-bg)_54%,var(--bg-2))]'
 const TOOL_RUN_COPY_CLASS = 'grid min-w-0 gap-px'
 const TOOL_RUN_TITLE_CLASS =
-  'overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[11.5px] font-semibold text-[var(--text)]'
+  'overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[11.5px] font-[var(--vds-fw-medium)] text-[var(--text)]'
 const TOOL_RUN_SUMMARY_CLASS =
   'overflow-hidden text-ellipsis whitespace-nowrap text-[10.5px] text-[var(--text-3)]'
 const TOOL_RUN_STATE_CLASS =
@@ -568,28 +572,44 @@ function canForkFromUserMessage(thread: Thread, launching: boolean): boolean {
   )
 }
 
+interface MessageEditing {
+  activeId: string | null
+  setActive: (itemId: string, editing: boolean) => void
+}
+
 export function Stream({
   home = false,
+  emptyContent,
   onOpenDelivery,
+  findBoundaryRef,
+  findHeaderTarget,
   findOpen = false,
   findRequest = 0,
   onFindClose,
   scrollControlTarget = null,
+  scrollbarTarget = null,
 }: {
   home?: boolean
+  emptyContent?: React.ReactNode
   scrollControlTarget?: HTMLDivElement | null
+  scrollbarTarget?: HTMLDivElement | null
   onOpenDelivery?: (member: DeliveryCardMember) => void
+  findBoundaryRef?: React.RefObject<HTMLElement | null>
+  findHeaderTarget?: HTMLDivElement | null
   findOpen?: boolean
   findRequest?: number
   onFindClose?: () => void
 }): React.JSX.Element {
   const { t, i18n } = useTranslation('components')
+  const { t: conversation } = useTranslation('conversation')
   const { state, set, patchThread, getSnapshot } = useApp()
   const thread = activeThread(state)
   const [recoveryChecking, setRecoveryChecking] = useState(false)
   const [failedRecovery, setFailedRecovery] = useState<RecoveryCheckIdentity | null>(null)
   const recoveryError = failedRecovery !== null && recoveryCheckIsCurrent(thread, failedRecovery)
-  const resourceProject = state.projects.find((project) => project.path === thread.projectPath)
+  const resourceProject = registeredProjects(state).find(
+    (project) => project.path === thread.projectPath
+  )
   const conv =
     state.activeSession === null && state.turnLaunch
       ? [state.turnLaunch.optimisticUserMessage]
@@ -605,6 +625,7 @@ export function Stream({
   const pendingHil = pendingHilItems(conv)
   const pendingTurnIds = new Set(pendingHil.map((item) => item.turnId))
   const streamRef = useRef<HTMLDivElement>(null)
+  const streamId = React.useId()
   const navigationRef = useRef<HTMLElement>(null)
   const navigationFocusRef = useRef<string | null>(null)
   const [currentNavigationKey, setCurrentNavigationKey] = useState<string>()
@@ -628,10 +649,12 @@ export function Stream({
     state.turnLaunch !== null || hasQueuedMessageAwaitingRuntime(thread.queuedMessages ?? [])
   const cardArtifacts = useCardArtifacts(conv)
   const artifactCardTypes = useArtifactCardTypes()
-  const presented = transcriptPresentationItems(currentConv).filter(
-    (item) =>
-      (thread.readOnly || !isDockedInstallation(item)) &&
-      (item.kind !== 'artifact' || !cardArtifacts.has(item.artifact.artifact_id))
+  const presented = presentRuntimeFailures(
+    transcriptPresentationItems(currentConv).filter(
+      (item) =>
+        (thread.readOnly || !isDockedInstallation(item)) &&
+        (item.kind !== 'artifact' || !cardArtifacts.has(item.artifact.artifact_id))
+    )
   )
   const activeTurnId = Object.entries(thread.turnOutcomes ?? {})
     .filter(([, outcome]) => outcome === 'running')
@@ -643,6 +666,21 @@ export function Stream({
         : null,
     [thread, state.turnLaunch]
   )
+  const [editedMessage, setEditedMessage] = useState<{ threadId: string; itemId: string } | null>(
+    null
+  )
+  useEffect(() => {
+    setEditedMessage((current) => (current?.threadId === thread.id ? current : null))
+  }, [thread.id])
+  const messageEditing: MessageEditing = {
+    activeId: editedMessage?.threadId === thread.id ? editedMessage.itemId : null,
+    setActive: (itemId, editing) =>
+      setEditedMessage((current) => {
+        if (editing)
+          return current?.threadId === thread.id ? current : { threadId: thread.id, itemId }
+        return current?.threadId === thread.id && current.itemId === itemId ? null : current
+      }),
+  }
   const rows = activityRows(presented, thread.turnOutcomes, postDeliveryCardTypes)
   const navigationTurns = conversationTurns(
     presented.map((item) =>
@@ -724,6 +762,12 @@ export function Stream({
   const fork = useForkOrigin(thread.sessionId)
   const forkBoundary = fork.origin ? forkBoundaryIndex(rows, fork.origin.inherited_messages) : -1
   const forkDivider = fork.origin ? <ForkOriginDivider {...fork} origin={fork.origin} /> : null
+  const inheritedFailures = new Set(fork.origin?.inherited_failed_turn_ids)
+  for (const item of presented) {
+    if (item.turnId && (item.kind === 'error' || (item.kind === 'agent' && item.text.trim()))) {
+      inheritedFailures.delete(item.turnId)
+    }
+  }
   const isArtifactReceiptRow = (row: ActivityRow | undefined): boolean => {
     if (row?.kind === 'artifacts')
       return !thread.sessionId || row.items.every((item) => !artifactPreviewKind(item.artifact))
@@ -868,6 +912,12 @@ export function Stream({
     focusBoundsRef.current = null
   }, [followScroll, thread.sessionId])
 
+  useLayoutEffect(() => {
+    if (!findOpen) return
+    followScroll.pause()
+    resumeFollowOnScroll.current = false
+  }, [findOpen, followScroll, thread.sessionId])
+
   const continueTurn = async (failure: Extract<ConvItem, { kind: 'error' }>): Promise<void> => {
     const sessionId = thread.sessionId
     if (
@@ -919,6 +969,7 @@ export function Stream({
       return
     }
     const clientUserMessageId = crypto.randomUUID()
+    const workbenchBinding = captureWorkbenchTurn()
     const optimistic = optimisticQueuedMessage(
       thread.queuedMessages ?? [],
       clientUserMessageId,
@@ -938,6 +989,7 @@ export function Stream({
     }))
     const delivered = await postTurn(sessionId, input, state.collaborationMode, {
       clientUserMessageId,
+      workbenchBinding,
       assistantContextRevision: state.aiPanel.revision,
       continueTurnId: failure.turnId,
       serviceInstanceId: getSnapshot().serviceInstanceId ?? undefined,
@@ -1154,9 +1206,14 @@ export function Stream({
     updateScrollToBottomVisibility()
   }, [conv, showWorking, updateScrollToBottomVisibility])
 
+  const historyActivity = useRef<{ sessionId: string | null; busy: boolean } | null>(null)
   useEffect(() => {
     const sessionId = thread.sessionId
-    if (!sessionId || busy) return () => undefined
+    const previous = historyActivity.current
+    historyActivity.current = { sessionId, busy }
+    // Opening/reconnecting belongs to live.ts; refresh here only after a turn finishes.
+    if (!sessionId || busy || previous?.sessionId !== sessionId || !previous.busy)
+      return () => undefined
     let current = true
     void getHistoryWithTodos(sessionId).then((history) => {
       if (!current || sessionRef.current !== sessionId || !history) return
@@ -1288,7 +1345,7 @@ export function Stream({
               >
                 <HoverCardContent
                   side="right"
-                  className="!w-[var(--vds-tooltip-max-width)] overflow-hidden border border-[var(--vds-border-default)] !p-[var(--vds-space-2)] motion-reduce:!animate-none"
+                  className="!w-[var(--vds-tooltip-max-width)] overflow-hidden border border-[var(--vds-divider-default)] !p-[var(--vds-space-2)] motion-reduce:!animate-none"
                 >
                   <span className="grid min-w-0 max-w-[var(--vds-tooltip-max-width)] gap-[var(--vds-space-1)]">
                     <span className="sr-only">{t('stream.navigation.question', { text: '' })}</span>
@@ -1353,12 +1410,16 @@ export function Stream({
         <ConversationFinder
           key={threadKey}
           root={streamRef}
+          boundaryRef={findBoundaryRef}
+          headerTarget={findHeaderTarget}
           focusRequest={findRequest}
           onClose={onFindClose}
         />
       )}
       <div
         ref={streamRef}
+        id={streamId}
+        aria-label={t('stream.history')}
         onWheel={(event) => {
           focusedSessionRef.current = null
           followScroll.pause()
@@ -1376,9 +1437,10 @@ export function Stream({
           resumeFollowOnScroll.current = false
         }}
         className={cx(
-          '[&::highlight(conversation-find-match)]:bg-[var(--vds-warning-light-bg-active)] [&::highlight(conversation-find-active)]:bg-[var(--vds-warning-bg-default)] [&::highlight(conversation-find-active)]:text-[var(--vds-text-primary)]',
-          'conversation-stream [--vds-card-radius:var(--vds-radius-6)] [container-name:conversation-stream] [container-type:inline-size] [scrollbar-gutter:stable_both-edges] [overflow-anchor:none] [&::-webkit-scrollbar]:w-[var(--vds-conversation-scrollbar-width)] [&_.vds-card]:!shadow-none',
+          '[&::highlight(conversation-find-match)]:text-[var(--vds-text-highlight)] [&::highlight(conversation-find-active)]:text-[var(--vds-text-highlight)] [&::highlight(conversation-find-active)]:underline',
+          'conversation-stream [--vds-card-radius:var(--vds-radius-6)] [container-name:conversation-stream] [container-type:inline-size] [scrollbar-gutter:stable_both-edges] [overflow-anchor:none] [&::-webkit-scrollbar]:w-[var(--vds-conversation-scrollbar-width)] [&_.vds-card:not([data-artifact-receipt])]:!shadow-none',
           home ? 'pt-0' : 'pt-[var(--vds-space-4)]',
+          scrollbarTarget && '![scrollbar-width:none] [&::-webkit-scrollbar]:!hidden',
           scrollOverlap &&
             '[mask-image:linear-gradient(to_bottom,black_calc(100%_-_2*var(--vds-space-8)),transparent)]',
           scrollbarVisible
@@ -1389,7 +1451,7 @@ export function Stream({
           flex: home ? 'none' : 1,
           minHeight: 0,
           overflowY: home ? 'visible' : 'auto',
-          paddingInline: 'var(--vds-space-4)',
+          paddingInline: 'var(--vds-conversation-inline-gutter)',
           paddingBottom: home ? '8px' : '10px',
           userSelect: 'text',
           WebkitUserSelect: 'text',
@@ -1440,19 +1502,37 @@ export function Stream({
                 />
               )}
               {conv.length === 0 &&
-                (thread.resumeState === 'pending' ? <Loading /> : <Empty home={home} />)}
+                (thread.resumeState === 'pending' || busy || admitting ? (
+                  <Loading />
+                ) : emptyContent ? (
+                  <div className="pt-[var(--vds-project-welcome-top)] pb-[var(--vds-space-8)]">
+                    {emptyContent}
+                  </div>
+                ) : (
+                  <Empty home={home} />
+                ))}
               {sections.map((section, sectionIndex) => {
                 const sectionTurn = section.kind === 'row' ? rowTurnId(section.row) : section.turnId
                 const nextSection = sections[sectionIndex + 1]
                 const nextTurn =
                   nextSection?.kind === 'row' ? rowTurnId(nextSection.row) : nextSection?.turnId
-                const missingAnswer =
-                  sectionTurn &&
+                const inheritedFailure =
+                  sectionTurn && sectionTurn !== nextTurn && inheritedFailures.has(sectionTurn)
+                const missingAnswer = inheritedFailure ? (
+                  <Alert
+                    tone="warning"
+                    layout="inline"
+                    role="status"
+                    className="mb-[var(--vds-space-3)] w-full"
+                    data-testid="fork-history-failure"
+                    description={conversation('failure.interrupted.message')}
+                  />
+                ) : sectionTurn &&
                   sectionTurn !== nextTurn &&
                   isEmptyTurn(thread, sectionTurn) &&
                   !conv.some((item) => item.kind === 'agent' && item.turnId === sectionTurn) ? (
-                    <EmptyTurn key={`empty:${sectionTurn}`} turnId={sectionTurn} />
-                  ) : null
+                  <EmptyTurn key={`empty:${sectionTurn}`} turnId={sectionTurn} />
+                ) : null
                 const renderRow = (row: ActivityRow, index: number): React.ReactNode => {
                   const previous = rows[index - 1]
                   const next = rows[index + 1]
@@ -1534,6 +1614,7 @@ export function Stream({
                     >
                       <Item
                         item={row.item}
+                        messageEditing={messageEditing}
                         messageForkAnchor={
                           row.item.kind === 'user' && row.item.itemId
                             ? messageForkAnchors?.get(row.item.itemId)
@@ -1542,11 +1623,7 @@ export function Stream({
                         skillNames={skillNames}
                         awaitingConfirmation={pendingTurnIds.has(row.item.turnId)}
                         latestAgent={index === latestAgentRow}
-                        sourcesContent={
-                          finalAgentRows.has(index) && row.item.turnId
-                            ? renderTurnSources(row.item.turnId)
-                            : undefined
-                        }
+                        finalAnswer={finalAgentRows.has(index)}
                         trailingContent={
                           attachedArtifacts || stoppedNotice || answerCards.length > 0 ? (
                             <>
@@ -1602,16 +1679,43 @@ export function Stream({
                       ? thread.turnTimings?.[turnId]
                       : undefined
                   const content = renderRow(row, index)
+                  const finalAgentRow =
+                    turnId &&
+                    !rows.slice(index + 1).some((candidate) => rowTurnId(candidate) === turnId)
+                      ? rows.find(
+                          (candidate, candidateIndex) =>
+                            finalAgentRows.has(candidateIndex) && rowTurnId(candidate) === turnId
+                        )
+                      : undefined
+                  const awaitingConfirmation = Boolean(turnId && pendingTurnIds.has(turnId))
                   const footer = (
-                    <>
+                    <div
+                      className={cx(
+                        'group/message empty:hidden',
+                        finalAgentRow && 'mb-[var(--vds-space-7)]',
+                        row.kind === 'artifacts' && '[&_[data-answer-source-list]]:mt-0'
+                      )}
+                    >
                       {turnId &&
-                        !turnsWithFinalAgent.has(turnId) &&
                         !rows
                           .slice(index + 1)
                           .some((candidate) => rowTurnId(candidate) === turnId) &&
                         renderTurnSources(turnId)}
+                      {finalAgentRow?.kind === 'item' && finalAgentRow.item.kind === 'agent' && (
+                        <AgentMessageActions
+                          item={finalAgentRow.item}
+                          latest={finalAgentRow === rows[latestAgentRow]}
+                          finalAnswer
+                          awaitingConfirmation={awaitingConfirmation}
+                          timing={
+                            awaitingConfirmation || !turnId
+                              ? undefined
+                              : thread.turnTimings?.[turnId]
+                          }
+                        />
+                      )}
                       {timing?.completedAt !== undefined && <TurnDuration timing={timing} />}
-                    </>
+                    </div>
                   )
                   return (
                     <React.Fragment key={row.key}>
@@ -1721,6 +1825,21 @@ export function Stream({
         {scrollControlPlacement && scrollControlTarget
           ? createPortal(scrollControl, scrollControlTarget)
           : scrollControl}
+        {scrollbarTarget &&
+          streamRef.current &&
+          createPortal(
+            <ScrollAreaScrollbar
+              viewport={streamRef.current}
+              orientation="vertical"
+              container={scrollbarTarget}
+              className={cx(
+                'pointer-events-auto',
+                !scrollbarVisible &&
+                  'opacity-0 focus:opacity-[var(--vds-opacity-full)] hover:opacity-[var(--vds-opacity-full)]'
+              )}
+            />,
+            scrollbarTarget
+          )}
       </div>
     </div>
   )
@@ -1817,7 +1936,7 @@ export function ConversationControls({
     // 禁 overflow-hidden: composer 的 @/技能弹层是 absolute 向上弹出、会超出本容器盒子被裁成一条边; 高度收敛靠 composer 内部限高滚动。
     <div
       className={cx(
-        'vds-ai-composer-host flex min-h-0 max-h-full flex-[0_1_auto] flex-col px-[var(--vds-conversation-scrollbar-width)] has-[[data-scroll-control-inline]]:pointer-events-none',
+        'vds-ai-composer-host flex min-h-0 max-h-full flex-[0_1_auto] flex-col has-[[data-scroll-control-inline]]:pointer-events-none',
         (hasPendingHil || hasInstallations) && 'max-h-3/4',
         hasPendingHil &&
           'has-[[data-clarification-paged=true]]:max-h-full [&_[data-testid=todo-panel]]:hidden'
@@ -1968,11 +2087,12 @@ function Empty({ home = false }: { home?: boolean }): React.JSX.Element {
 
 function Item({
   item,
+  messageEditing,
   messageForkAnchor,
   skillNames,
   awaitingConfirmation,
   latestAgent,
-  sourcesContent,
+  finalAnswer,
   trailingContent,
   running,
   turnOutcome,
@@ -1982,11 +2102,12 @@ function Item({
   onOpenDelivery,
 }: {
   item: ConvItem
+  messageEditing: MessageEditing
   messageForkAnchor?: string
   skillNames: SkillNames
   awaitingConfirmation: boolean
   latestAgent: boolean
-  sourcesContent?: React.ReactNode
+  finalAnswer: boolean
   trailingContent?: React.ReactNode
   running: boolean
   turnOutcome?: TurnOutcome
@@ -2011,6 +2132,7 @@ function Item({
         <UserBubble
           key={activeThread(state).sessionId}
           item={item}
+          messageEditing={messageEditing}
           forkAnchor={messageForkAnchor}
           skillNames={skillNames}
           running={running}
@@ -2030,20 +2152,22 @@ function Item({
     case 'agent':
       return (
         <AgentMsg
-          latest={latestAgent}
+          compact={turnOutcome === 'completed' && !finalAnswer}
           citationEnabled={interactions.citationEnabled}
-          copyEnabled={!awaitingConfirmation && turnOutcome !== 'running'}
-          forkEnabled={
-            !awaitingConfirmation &&
-            interactions.forkEnabled &&
-            !readOnly &&
-            turnOutcome === 'completed'
+          actionsContent={
+            !finalAnswer ? (
+              <AgentMessageActions
+                item={item}
+                latest={latestAgent}
+                finalAnswer={false}
+                awaitingConfirmation={awaitingConfirmation}
+                timing={awaitingConfirmation ? undefined : turnTiming}
+              />
+            ) : undefined
           }
           item={item}
-          sourcesContent={sourcesContent}
           trailingContent={trailingContent}
           selectionEnabled={!readOnly && interactions.selectionEnabled}
-          timing={awaitingConfirmation ? undefined : turnTiming}
         />
       )
     case 'delivery':
@@ -2492,12 +2616,13 @@ function TurnProcess({
             timing={timing}
           />
         ) : row.kind === 'item' && row.item.kind === 'thinking' ? (
-          <Markdown
-            key={row.key}
-            text={row.item.text}
-            math
-            className="!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-text-primary)]"
-          />
+          <div key={row.key} data-conversation-search-text>
+            <Markdown
+              text={row.item.text}
+              math
+              className="!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-text-primary)]"
+            />
+          </div>
         ) : null
       )}
     </ExecutionProcess>
@@ -2735,6 +2860,7 @@ function ThinkingActivityStep({
           '!border-[var(--vds-divider-default)] !px-[var(--vds-space-3)] !py-[var(--vds-space-2)] !whitespace-normal !bg-[var(--vds-surface-muted)]'
         )}
         data-testid="thinking-activity-content"
+        data-conversation-search-text
       >
         {item.itemId && selectionEnabled ? (
           <AnnotatedAnswer
@@ -3048,9 +3174,7 @@ function WebSearchStep({
       : t(TOOL_STATUS_KEYS[item.status].messageKey)
   return (
     <WebSearchRecord
-      title={
-        isSearch ? <span className="text-[length:var(--vds-font-body-lv1)]">{title}</span> : title
-      }
+      title={title}
       {...data}
       showKeywordCount={isSearch}
       groupOpen={groupOpen}
@@ -3961,12 +4085,16 @@ function BrowserApprovalCard({
     if (event.target instanceof Element && event.target.closest('button')) event.preventDefault()
   }
 
-  const approvalIcon = <IconFont type="icon-qingqiupizhun" />
+  const approvalIcon = (
+    <IconFont
+      type="icon-qingqiupizhun"
+      className="inline-flex size-[var(--vds-icon-6)] items-center justify-center !text-[length:var(--vds-icon-6)] leading-none text-[var(--vds-icon-outline-default)]"
+    />
+  )
   const confirmation = (
     <ConfirmationCard
       compact
       title={t('approval.title')}
-      icon={approvalIcon}
       description={t(
         approval?.action === 'navigate' ? 'approval.description' : 'approval.operationDescription'
       )}
@@ -4971,7 +5099,7 @@ function HilCard({
           />
         </div>
         {codeOpen && (
-          <div className="whitespace-pre-wrap border-t border-[var(--vds-border-default)] p-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] [overflow-wrap:anywhere]">
+          <div className="whitespace-pre-wrap border-t border-[var(--vds-divider-default)] p-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] [overflow-wrap:anywhere]">
             {displayed.question}
           </div>
         )}
@@ -5530,7 +5658,7 @@ function HilCard({
             </span>
             <span className="min-w-0 flex-1">
               {questionPolicy ? (
-                <span className="block min-w-0 font-[var(--vds-font-serif)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-subhead)] text-[var(--text)] [overflow-wrap:anywhere]">
+                <span className="block min-w-0 font-[var(--vds-font-serif)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--text)] [overflow-wrap:anywhere]">
                   {typeof questionPolicy.title === 'function'
                     ? questionPolicy.title(localization)
                     : questionPolicy.title}
@@ -5560,7 +5688,7 @@ function HilCard({
               minWidth: 0,
               fontFamily: 'var(--font-serif)',
               fontSize: 17.5,
-              fontWeight: 600,
+              fontWeight: 'var(--vds-fw-medium)',
               color: 'var(--text)',
               lineHeight: 1.35,
               overflowWrap: 'anywhere',
@@ -6373,7 +6501,7 @@ function HilCard({
                       primary
                         ? cx(
                             ACCENT_HOVER_BUTTON_CLASS,
-                            'border-[var(--accent)] bg-[var(--accent)] font-semibold text-[var(--on-accent)]'
+                            'border-[var(--accent)] bg-[var(--accent)] font-[var(--vds-fw-medium)] text-[var(--on-accent)]'
                           )
                         : cx(
                             OUTLINE_HOVER_BUTTON_CLASS,
@@ -6490,7 +6618,7 @@ function Thinking({
   const markdownClassName =
     '!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-conversation-answer-line-height)] text-[var(--text-2)] [&>*:last-child]:mb-0'
   return (
-    <div className="min-w-0" data-testid="turn-commentary">
+    <div className="min-w-0" data-testid="turn-commentary" data-conversation-search-text>
       {messageId ? (
         <AnnotatedAnswer
           citationEnabled={false}
@@ -6594,6 +6722,7 @@ function Reentry({ item }: { item: Extract<ConvItem, { kind: 'reentry' }> }): Re
 
 function UserBubble({
   item,
+  messageEditing,
   forkAnchor,
   skillNames,
   running,
@@ -6601,6 +6730,7 @@ function UserBubble({
   sentAt,
 }: {
   item: Extract<ConvItem, { kind: 'user' }>
+  messageEditing: MessageEditing
   forkAnchor?: string
   skillNames: SkillNames
   running: boolean
@@ -6611,12 +6741,15 @@ function UserBubble({
   const { t: assistantText } = useTranslation('assistant')
   const { t: conversationText } = useTranslation('conversation')
   const reviseMessage = useContext(MessageRevisionContext)
-  const [editing, setEditing] = useState(false)
+  const editing = messageEditing.activeId === item.itemId
+  const setEditing = (next: boolean): void => {
+    if (item.itemId) messageEditing.setActive(item.itemId, next)
+  }
   const displayText = item.displayMessage
     ? renderFeedback(localization, item.displayMessage)
     : item.text
   const hasMessageText = Boolean(displayText.trim())
-  const { state, act, set, getSnapshot } = useApp()
+  const { state, act, set, getSnapshot, sessionDeparture } = useApp()
   const thread = activeThread(state)
   const firstUser = thread.conversation.find((entry) => entry.kind === 'user')
   const canEdit = reviseMessage
@@ -6719,7 +6852,7 @@ function UserBubble({
       ((reference.type !== 'file' && reference.type !== 'directory') || !reference.path)
   )
   const selectionGroups = selectionReferenceGroups(contextRefs)
-  const project = state.projects.find(
+  const project = registeredProjects(state).find(
     (candidate) => candidate.path === activeThread(state).projectPath
   )
   const openContextSource = (reference: MessageReference): void => {
@@ -6793,9 +6926,10 @@ function UserBubble({
     return (
       <MessageRevisionEditor
         text={item.text}
+        departure={{ guard: sessionDeparture, owner: thread.id }}
         references={reviseMessage ? (item.refs ?? []) : undefined}
         onCancel={cancelEdit}
-        onSubmit={async (text, references, requestId) => {
+        onSubmit={async (text, references, requestId, releaseNavigation) => {
           if (!reviseMessage) {
             await createEditedBranch(text)
             return
@@ -6819,6 +6953,7 @@ function UserBubble({
             sessionCatalogRevision: current.sessionCatalogRevision + 1,
           }))
           setEditing(false)
+          releaseNavigation()
           act.openSession(result.sessionId, { itemId: result.itemId, turnId: result.turnId })
         }}
       />
@@ -7161,7 +7296,7 @@ function UserBubble({
                 statusStyle={false}
                 tooltip
               >
-                <Copy size={14} />
+                <Copy size={14} className="text-[var(--vds-icon-outline-default)]" />
               </CopyButton>
               {canEdit && (
                 <Tooltip content={editLabel} portalled>
@@ -7171,8 +7306,9 @@ function UserBubble({
                     size="xs"
                     variant={reviseMessage ? 'ghost' : 'ghostIcon'}
                     label={editLabel}
-                    icon={<Pencil size={14} />}
+                    icon={<Pencil size={14} className="text-[var(--vds-icon-outline-default)]" />}
                     data-testid={reviseMessage ? undefined : 'message-edit-fork'}
+                    disabled={messageEditing.activeId !== null}
                     onClick={() => setEditing(true)}
                   />
                 </Tooltip>
@@ -7540,7 +7676,7 @@ function RewindConfirmation({
             color: 'var(--text)',
             fontFamily: 'var(--font-serif)',
             fontSize: 18,
-            fontWeight: 600,
+            fontWeight: 'var(--vds-fw-medium)',
             lineHeight: 1.35,
             textAlign: 'center',
           }}
@@ -7588,7 +7724,7 @@ function RewindConfirmation({
             onClick={() => void onConfirm()}
             data-testid="rewind-confirm"
             disabled={restoring}
-            className="h-9 flex-1 rounded-[9px] border-0 bg-[var(--accent)] text-[12.5px] font-semibold text-[var(--on-accent)] disabled:cursor-default disabled:opacity-[0.65]"
+            className="h-9 flex-1 rounded-[9px] border-0 bg-[var(--accent)] text-[12.5px] font-[var(--vds-fw-medium)] text-[var(--on-accent)] disabled:cursor-default disabled:opacity-[0.65]"
           >
             {restoring ? t('stream.rewinding') : error ? t('stream.retry') : t('stream.rewind')}
           </Button>
@@ -7644,25 +7780,17 @@ function EmptyTurn({ turnId }: { turnId: string }): React.JSX.Element {
   return <EmptyAnswer onRetry={allowed ? retry : undefined} />
 }
 
-function AgentMsg({
-  citationEnabled,
-  latest,
-  copyEnabled,
-  forkEnabled,
+function AgentMessageActions({
   item,
-  sourcesContent,
-  trailingContent,
-  selectionEnabled,
+  latest,
+  finalAnswer,
+  awaitingConfirmation,
   timing,
 }: {
-  citationEnabled: boolean
-  latest: boolean
-  copyEnabled: boolean
-  forkEnabled: boolean
   item: Extract<ConvItem, { kind: 'agent' }>
-  sourcesContent?: React.ReactNode
-  trailingContent?: React.ReactNode
-  selectionEnabled: boolean
+  latest: boolean
+  finalAnswer: boolean
+  awaitingConfirmation: boolean
   timing?: TurnTiming
 }): React.JSX.Element {
   const { t } = useTranslation('components')
@@ -7700,13 +7828,93 @@ function AgentMsg({
       setForking(false)
     }
   }
-  const duration =
-    timing?.completedAt === undefined
-      ? null
-      : turnDurationLabel(timing.startedAt, timing.completedAt)
+  const outcome = item.turnId ? owner.turnOutcomes?.[item.turnId] : undefined
+  const interactions = answerInteractionCapabilities(outcome)
+  const copyEnabled =
+    !awaitingConfirmation && outcome !== 'running' && (outcome !== 'completed' || finalAnswer)
+  const forkEnabled =
+    finalAnswer &&
+    !awaitingConfirmation &&
+    interactions.forkEnabled &&
+    !owner.readOnly &&
+    outcome === 'completed'
+  return (
+    <div data-testid="turn-actions">
+      {item.text && copyEnabled && (
+        <MessageActions latest={latest}>
+          {mergeCards ? (
+            <ReplyCopy items={copyItems} turnId={item.turnId!} sessionId={sessionId} />
+          ) : (
+            <CopyButton
+              type="button"
+              size="xs"
+              variant="ghostIcon"
+              getValue={() => copyAnswer(item, sessionId)}
+              writeText={writeDesktopClipboard}
+              idleLabel={t('stream.copyReply')}
+              copiedLabel={t('stream.copied')}
+              copiedIcon={<Check size={14} />}
+              showLoading={false}
+              statusStyle={false}
+              tooltip
+            >
+              <Copy size={14} />
+            </CopyButton>
+          )}
+          {forkEnabled && item.turnId ? (
+            <Tooltip content={t('stream.forkTask')} portalled>
+              <IconButton
+                type="button"
+                size="xs"
+                variant="ghostIcon"
+                label={t('stream.forkTask')}
+                icon={<GitBranch size={14} />}
+                disabled={forking}
+                loading={forking}
+                data-testid="message-fork-task"
+                onClick={() => void fork()}
+              />
+            </Tooltip>
+          ) : null}
+          <TurnDuration timing={timing} />
+        </MessageActions>
+      )}
+      {forkError ? (
+        <p role="alert" className="text-[var(--vds-error-text-primary)]">
+          {forkError}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+function AgentMsg({
+  citationEnabled,
+  compact,
+  item,
+  trailingContent,
+  actionsContent,
+  selectionEnabled,
+}: {
+  citationEnabled: boolean
+  compact: boolean
+  item: Extract<ConvItem, { kind: 'agent' }>
+  trailingContent?: React.ReactNode
+  actionsContent?: React.ReactNode
+  selectionEnabled: boolean
+}): React.JSX.Element {
+  const { t } = useTranslation('components')
+  const { state } = useApp()
+  const owner = activeThread(state)
   const empty = !visibleMarkdownText(item.text).trim()
   return (
-    <div className="group/message" style={{ display: 'flex', gap: 11, marginBottom: 28 }}>
+    <div
+      className={cx(
+        'group/message',
+        Boolean(actionsContent) && (compact ? 'mb-[var(--vds-space-2)]' : 'mb-[var(--vds-space-7)]')
+      )}
+      style={{ display: 'flex', gap: 11 }}
+    >
       <div style={{ flex: 1, minWidth: 0 }}>
         {!empty ? (
           <div
@@ -7729,7 +7937,6 @@ function AgentMsg({
               citationPending={!citationEnabled}
               markdownClassName="!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-conversation-answer-line-height)]"
             />
-            {sourcesContent}
             {trailingContent}
           </div>
         ) : (
@@ -7738,50 +7945,7 @@ function AgentMsg({
             {trailingContent}
           </>
         )}
-        {item.text && copyEnabled && (
-          <MessageActions latest={latest}>
-            {mergeCards ? (
-              <ReplyCopy items={copyItems} turnId={item.turnId!} sessionId={sessionId} />
-            ) : (
-              <CopyButton
-                type="button"
-                size="xs"
-                variant="ghostIcon"
-                getValue={() => copyAnswer(item, sessionId)}
-                writeText={writeDesktopClipboard}
-                idleLabel={t('stream.copyReply')}
-                copiedLabel={t('stream.copied')}
-                copiedIcon={<Check size={14} />}
-                showLoading={false}
-                statusStyle={false}
-                tooltip
-              >
-                <Copy size={14} />
-              </CopyButton>
-            )}
-            {forkEnabled && item.turnId ? (
-              <Tooltip content={t('stream.forkTask')} portalled>
-                <IconButton
-                  type="button"
-                  size="xs"
-                  variant="ghostIcon"
-                  label={t('stream.forkTask')}
-                  icon={<GitBranch size={14} />}
-                  disabled={forking}
-                  loading={forking}
-                  data-testid="message-fork-task"
-                  onClick={() => void fork()}
-                />
-              </Tooltip>
-            ) : null}
-            <TurnDuration timing={timing} />
-          </MessageActions>
-        )}
-        {forkError ? (
-          <p role="alert" className="text-[var(--vds-error-text-primary)]">
-            {forkError}
-          </p>
-        ) : null}
+        {actionsContent}
         {item.evidence?.length ? (
           <div style={{ marginTop: 8, color: 'var(--text-3)', fontSize: 10.5 }}>
             {t('stream.evidence', { count: item.evidence.length })}
@@ -8079,14 +8243,15 @@ function ErrorCard({
   if (recoverableFailure) {
     return (
       <Alert
-        className="mb-[var(--vds-space-5)] w-full flex-wrap !items-center !rounded-[var(--vds-radius-5)] [--vds-alert-background:var(--vds-stream-error-bg)] [--vds-alert-border:var(--vds-stream-error-border)] [--vds-alert-icon-color:var(--vds-stream-error-text)]"
+        className="mb-[var(--vds-space-5)] w-full !items-center !rounded-[var(--vds-radius-5)] [--vds-alert-background:var(--vds-stream-error-bg)] [--vds-alert-border:var(--vds-stream-error-border)] [--vds-alert-icon-color:var(--vds-stream-error-text)]"
         data-testid="turn-recoverable-notice"
         layout="inline"
+        actionLayout="responsive"
         icon={<TriangleAlert className="size-[var(--vds-icon-8)]" aria-hidden />}
         tone="warning"
         action={
           recoveryAvailable ? (
-            <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
+            <>
               <Button
                 data-testid="turn-continue"
                 disabled={continuing || continueUnknown}
@@ -8111,7 +8276,7 @@ function ErrorCard({
               >
                 {conversation('failure.switchModel')}
               </Button>
-            </div>
+            </>
           ) : null
         }
       >

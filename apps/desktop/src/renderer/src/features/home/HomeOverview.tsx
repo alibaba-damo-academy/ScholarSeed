@@ -29,7 +29,8 @@ import { findSessionNode, serveSessionNode } from '../../tree'
 import { sessionNeedsAttention } from '../../attention'
 import { useAttention } from '../assistant/attention'
 import { createFormatters } from '../../../../localization/format'
-import { isProjectAvailable } from '../../project'
+import { isProjectAvailable, registeredProjects } from '../../project'
+import { builtinProjectView } from '../workbench/scope'
 import { sessionDisplayTitle } from '../../session'
 import { useApp } from '../../store'
 import { PROJECT_POPOVER_CONTENT_CLASS, ProjectMenu } from '../../shell/ProjectMenu'
@@ -75,9 +76,10 @@ export function HomeOverview(): React.JSX.Element {
   }, [state.backendReady, state.sessionCatalogRevision, revision])
   const activity = projectActivity(sessions)
   const projects = orderedProjects(state.projects, query, activity)
-  const recent = recentTasks(state.projects, sessions, '')
+  const registry = registeredProjects(state)
+  const recent = recentTasks(registry, sessions, '')
   const emptyProjects = state.projects.length === 0
-  const showTasks = !emptyProjects && (phase !== 'ready' || recent.length > 0)
+  const showTasks = registry.length > 0 && (phase !== 'ready' || recent.length > 0)
   const lastProjectPage = Math.max(0, Math.ceil(projects.length / HOME_PROJECT_PAGE_SIZE) - 1)
   const currentProjectPage = Math.min(projectPage, lastProjectPage)
   const lastTaskPage = Math.max(0, Math.ceil(recent.length / HOME_TASK_PAGE_SIZE) - 1)
@@ -95,7 +97,7 @@ export function HomeOverview(): React.JSX.Element {
             <Button
               variant="ghost"
               size="sm"
-              className="mr-auto"
+              className="mr-auto !font-[var(--vds-fw-medium)]"
               data-testid="home-project-selector"
             >
               {t('projects')}
@@ -111,10 +113,14 @@ export function HomeOverview(): React.JSX.Element {
         scroll="content"
         className="px-[var(--vds-layout-page-padding)] pt-[var(--vds-layout-home-content-padding-top)] pb-[var(--vds-space-6)]"
       >
-        <div className="mx-auto grid w-full min-w-0 gap-[var(--vds-space-6)] max-w-[var(--vds-layout-home-content-width)] [@media(width>1600px)]:max-w-none">
+        <div className="mx-auto grid w-full min-w-0 gap-[var(--vds-space-8)] max-w-[var(--vds-layout-home-content-width)] [@media(width>1600px)]:max-w-none">
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
-            <h1 className="flex items-center gap-[var(--vds-space-3)] font-[family-name:var(--vds-font-serif)] text-[length:var(--vds-font-display-lv4)] leading-[var(--vds-lh-display-lv4)] font-[var(--vds-fw-semibold)]">
-              <img src={brandMark} alt="" className="size-[var(--vds-space-10)] shrink-0" />
+            <h1 className="flex items-center gap-[var(--vds-space-3)] font-[family-name:var(--vds-font-serif)] text-[length:var(--vds-font-display-lv4)] leading-[var(--vds-lh-display-lv4)] font-[var(--vds-fw-medium)]">
+              <span
+                aria-hidden="true"
+                className="size-[var(--vds-space-10)] shrink-0 bg-[var(--vds-brand-bg-default)] [mask-image:var(--vds-home-brand-mask)] [mask-size:contain] [mask-position:center] [mask-repeat:no-repeat]"
+                style={{ '--vds-home-brand-mask': `url("${brandMark}")` } as React.CSSProperties}
+              />
               {t('welcome')}
             </h1>
             <div className="ml-auto flex items-center gap-[var(--vds-space-3)]">
@@ -235,7 +241,7 @@ export function HomeOverview(): React.JSX.Element {
                       <Card
                         key={project.id}
                         padding="md"
-                        className="group relative flex min-h-[var(--vds-layout-home-project-card-height)] min-w-0 items-start gap-[var(--vds-space-2)] !border-[var(--vds-border-default)] !bg-transparent !shadow-none [--vds-card-radius:var(--vds-radius-6)] [--vds-card-padding-md:var(--vds-layout-home-project-card-padding)] hover:!bg-[var(--vds-bg-gray-default-transparent)]"
+                        className="group relative flex min-h-[var(--vds-layout-home-project-card-height)] min-w-0 items-start gap-[var(--vds-space-2)] !bg-transparent !shadow-none [--vds-card-radius:var(--vds-radius-6)] [--vds-card-padding-md:var(--vds-layout-home-project-card-padding)] hover:!bg-[var(--vds-bg-gray-default-transparent)]"
                       >
                         <Button
                           variant="ghost"
@@ -350,9 +356,7 @@ export function HomeOverview(): React.JSX.Element {
                       (currentTaskPage + 1) * HOME_TASK_PAGE_SIZE
                     )
                     .map((session) => {
-                      const project = state.projects.find(
-                        (entry) => entry.path === session.project_path
-                      )!
+                      const project = registry.find((entry) => entry.path === session.project_path)!
                       const node =
                         findSessionNode(state.sessions ?? [], session.session_id) ??
                         serveSessionNode(
@@ -368,11 +372,13 @@ export function HomeOverview(): React.JSX.Element {
                           size="content"
                           className="relative w-full !h-[var(--vds-layout-home-task-height)] !items-start !justify-start !gap-[var(--vds-layout-home-task-gap)] !rounded-none !border-0 !px-[var(--vds-space-3)] !py-[var(--vds-space-3)] text-left !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-layout-home-task-title-line-height)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-primary)] after:absolute after:inset-x-[var(--vds-space-3)] after:bottom-0 after:h-[var(--vds-border-width-1)] after:bg-[var(--vds-divider-default)] last:after:hidden"
                           onClick={() => {
-                            openProject(project)
+                            if (project.role) {
+                              act.openWorkbenchView(builtinProjectView(project.role))
+                            } else openProject(project)
                             act.openSession(session.session_id)
                           }}
                         >
-                          <span className="inline-flex h-[var(--vds-layout-home-task-title-line-height)] shrink-0 items-center">
+                          <span className="inline-flex h-[var(--vds-layout-home-task-title-line-height)] w-[var(--vds-icon-8)] shrink-0 items-center justify-center">
                             <TaskStatus
                               node={node}
                               unread={sessionNeedsAttention(reminders.by_session[node.id] ?? 0)}
@@ -380,7 +386,7 @@ export function HomeOverview(): React.JSX.Element {
                                 <MessageCircle
                                   aria-hidden="true"
                                   strokeWidth={1.5}
-                                  className="size-[var(--vds-icon-8)] text-[var(--vds-text-tertiary)]"
+                                  className="size-[var(--vds-icon-7)] text-[var(--vds-text-tertiary)]"
                                 />
                               }
                             />

@@ -20,9 +20,11 @@ export interface MemoryEntry {
   id: string
   dimension: MemoryDimension
   content: string
-  previous?: string
+  previous?: string | null
+  revision?: number
   change: 'added' | 'updated'
   sessionId: string
+  sessionIds?: readonly string[]
   source: string
   updatedAt: string
 }
@@ -32,12 +34,36 @@ export interface MemoryGroup {
   name: string
   path: string
   entries: readonly MemoryEntry[]
+  files?: readonly MemoryDocument[]
+  documents?: readonly {
+    name: string
+    path: string
+    content: string
+    dimension: MemoryDimension
+    updatedAt?: string
+  }[]
+}
+export interface MemoryDocument {
+  name: string
+  path: string
+  dimension?: MemoryDimension
+  entries: readonly MemoryEntry[]
+  updatedAt: string
+  text?: string
+  status?: 'ok' | 'unreadable'
 }
 export interface MemoryState {
+  authenticated: boolean
+  accountRevision?: number
   enabled: Record<MemoryScope, boolean>
   groups: readonly MemoryGroup[]
-  setEnabled(scope: MemoryScope, enabled: boolean): void
-  clear(id: string): void
+  setEnabled(scope: MemoryScope, enabled: boolean): void | Promise<void>
+  clear(id: string): void | Promise<void>
+  captureEnabled?: boolean
+  setCaptureEnabled?(enabled: boolean): void | Promise<void>
+  busy?: boolean
+  error?: boolean
+  sessionChanges?(sessionId: string, signal?: AbortSignal): Promise<MemoryGroup[]>
 }
 // A missing provider keeps unconnected production surfaces hidden.
 export const MemoryContext = createContext<MemoryState | null>(null)

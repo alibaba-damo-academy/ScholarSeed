@@ -170,6 +170,7 @@ class _Live:
         self.suspensions = 0
         self.writable_roots: tuple[Path, ...] = ()
         self.local_socket = None
+        self.cli_context = None
         self.network_domains = ()
         self.lifecycle_lock = asyncio.Lock()
 
@@ -199,6 +200,9 @@ class _Runtime:
         self.quiescence_deadlines: list[float | None] = []
         self.catalog: SessionCatalogStore | None = None
         self._fail = fail
+
+    def memory_changed(self, live: _Live) -> bool:
+        return False
 
     def held_binding_state(self, session_id: str) -> dict[str, object]:
         return {"bridge_backed": False, "bridge_id": "", "alive": False}
@@ -621,6 +625,44 @@ def test_permission_downgrade_uses_current_authorization() -> None:
 
 
 class PermissionActivationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_permission_switch_waits_for_transient_runtime_activity(self) -> None:
+        live = _Live(environment=CURRENT)
+        service, runtime, catalog = _service(live, _Credentials(CURRENT))
+        suspend = live.suspend_runtime
+        attempts = 0
+
+        async def transient_activity() -> bool:
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                return False
+            return await suspend()
+
+        live.suspend_runtime = transient_activity
+        result, status = await service.set_mode(SESSION_ID, OWNER, "bypassPermissions")
+
+        self.assertEqual(status, 200, result)
+        self.assertEqual(attempts, 2)
+        self.assertEqual(runtime.quiescence_deadlines, [None])
+        self.assertEqual(result["active_mode"], "bypassPermissions")
+        self.assertEqual(catalog.get(SESSION_ID).policy_id, "bypassPermissions")
+
+    async def test_permission_switch_wait_failure_preserves_active_mode(self) -> None:
+        live = _Live(environment=CURRENT)
+        service, runtime, catalog = _service(live, _Credentials(CURRENT))
+        runtime.wait_until_suspended = AsyncMock(
+            side_effect=SessionActivationError("resource_wait_timeout")
+        )
+        result, status = await service.set_mode(SESSION_ID, OWNER, "bypassPermissions")
+
+        self.assertEqual(status, 500)
+        runtime.wait_until_suspended.assert_awaited_once()
+        self.assertEqual(result["mode"], "bypassPermissions")
+        self.assertEqual(result["active_mode"], "ask")
+        self.assertTrue(result["deferred"])
+        self.assertEqual(catalog.get(SESSION_ID).policy_id, "bypassPermissions")
+        self.assertEqual(runtime.policies, [])
+
     async def test_selecting_active_mode_cancels_next_turn_without_runtime_update(self) -> None:
         for active in (RuntimePermissionMode.ASK, RuntimePermissionMode.SAFE_AUTO):
             for pending in (False, True):
@@ -844,6 +886,19 @@ class PermissionActivationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNot(live.runtime_session, old)
         self.assertEqual(live.writable_roots, (live.runtime_workdir,))
         await service.prepare_turn(live)
+        self.assertEqual(live.suspensions, 1)
+
+    async def test_changed_memory_replaces_attachment_once(self) -> None:
+        live = _Live(environment=CURRENT)
+        service, runtime, _catalog = _service(live, _Credentials(CURRENT))
+        old = live.runtime_session
+        with patch.object(runtime, "memory_changed", side_effect=[True, False]):
+            await service.prepare_turn(live)
+            self.assertIsNotNone(live.runtime_session)
+            self.assertIsNot(live.runtime_session, old)
+            refreshed = live.runtime_session
+            await service.prepare_turn(live)
+        self.assertIs(live.runtime_session, refreshed)
         self.assertEqual(live.suspensions, 1)
 
     async def test_roots_changed_during_admission_refuse_execution(self) -> None:
@@ -1184,7 +1239,14 @@ class PermissionActivationTests(unittest.IsolatedAsyncioTestCase):
         live.runtime_session.mode = RuntimePermissionMode.BYPASS
         service, runtime, catalog = _service(live, _Credentials(CURRENT))
         catalog.set_policy(SESSION_ID, OWNER, RuntimePermissionMode.BYPASS.value)
-        with patch.object(live, "suspend_runtime", AsyncMock(return_value=False)):
+        with (
+            patch.object(live, "suspend_runtime", AsyncMock(return_value=False)),
+            patch.object(
+                runtime,
+                "wait_until_suspended",
+                AsyncMock(side_effect=SessionActivationError("resource_wait_timeout")),
+            ) as wait,
+        ):
             payload, status = await service.set_mode(
                 SESSION_ID, OWNER, RuntimePermissionMode.ASK.value
             )
@@ -1192,6 +1254,7 @@ class PermissionActivationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(payload["mode"], RuntimePermissionMode.ASK.value)
             self.assertEqual(payload["active_mode"], RuntimePermissionMode.BYPASS.value)
             self.assertTrue(payload["deferred"])
+            wait.assert_awaited_once()
             with self.assertRaisesRegex(RuntimeError, "quiescent"):
                 await service.prepare_turn(live)
         self.assertEqual(catalog.get(SESSION_ID).policy_id, RuntimePermissionMode.ASK.value)

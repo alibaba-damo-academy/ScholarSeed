@@ -1,5 +1,5 @@
 // Read-only startup classification. None of these results authorize backend admission.
-import { execFile } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { realpath } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import {
@@ -12,10 +12,12 @@ import {
   realpathSync,
 } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { constants as osConstants } from 'node:os'
 import { promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
 import {
   sameSquirrelBinding,
+  squirrelPublisherExited,
   validSquirrelBinding,
   type SquirrelHandoff,
   type SquirrelNativeRequest,
@@ -23,6 +25,7 @@ import {
 } from './squirrel.ts'
 import { BUILD_NUMBER_PATTERN, isNewerRelease } from './version.ts'
 import { classifyMacosTrust, parseCodesignIdentity } from './codesign.ts'
+import { captureRecord, sameRecord } from './terminal.ts'
 
 export const SQUIRREL_INSTALLATION_WINDOW_MS = 10 * 60_000
 const NATIVE_SETTLE_TIMEOUT_MS = 5000
@@ -32,6 +35,49 @@ const PROBE_MAX_BYTES = 1024 * 1024
 const SHIPIT_NAME = 'ShipIt'
 const SHIPIT_EXECUTABLE = ['Contents', 'Frameworks', 'Squirrel.framework', 'Resources', SHIPIT_NAME]
 const SHIPIT_STATE = 'ShipItState.plist'
+const PREPARATION_DIRECTORY = 'CandidatePreparation'
+
+export function squirrelNativeRequestAbsent(cache: string, bundle: string): boolean {
+  if (!/^[A-Za-z0-9.-]+$/.test(bundle)) return false
+  try {
+    lstatSync(join(cache, `${bundle}.ShipIt`, SHIPIT_STATE))
+    return false
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT'
+  }
+}
+
+export function legacySquirrelPublisherAbsent(
+  processes: string,
+  pid: number,
+  executable: string
+): boolean {
+  let current = false
+  for (const line of processes.split(/\r?\n/)) {
+    if (!line.trim()) continue
+    const match = /^\s*(\d+)\s+(.+)$/.exec(line)
+    if (!match) return false
+    const name = basename(match[2])
+    if (name === SHIPIT_NAME) return false
+    if (name !== basename(executable)) continue
+    if (Number(match[1]) !== pid) return false
+    current = true
+  }
+  return current
+}
+
+export function inspectLegacySquirrelPublisher(): boolean {
+  try {
+    const inventory = execFileSync('/bin/ps', ['-ww', '-axo', 'pid=,comm='], {
+      timeout: PROBE_TIMEOUT_MS,
+      maxBuffer: PROBE_MAX_BYTES,
+      encoding: 'utf8',
+    })
+    return legacySquirrelPublisherAbsent(inventory, process.pid, process.execPath)
+  } catch {
+    return false
+  }
+}
 const SHIPIT_REQUEST_FLAGS = [
   'installationAuthorized',
   'launchAfterInstallation',
@@ -100,7 +146,8 @@ export async function squirrelHelpersAbsent(
   processes: string,
   uid: number,
   executables: readonly string[],
-  canonicalize: (path: string) => Promise<string> = realpath
+  canonicalize: (path: string) => Promise<string> = realpath,
+  refuseUnboundHelpers = false
 ): Promise<boolean> {
   if (!processes.trim() || !executables.length || executables.some((path) => !isAbsolute(path)))
     return false
@@ -110,6 +157,7 @@ export async function squirrelHelpersAbsent(
     if (!match) return false
     if (![0, uid].includes(Number(match[1]))) continue
     const path = match[2]
+    if (refuseUnboundHelpers && basename(path) === SHIPIT_NAME) return false
     if (executables.includes(path)) return false
     if (!isAbsolute(path)) {
       if (basename(path) === SHIPIT_NAME) return false
@@ -126,12 +174,34 @@ export async function squirrelHelpersAbsent(
   return true
 }
 
+async function squirrelHelperPaths(executable: string, source?: string): Promise<string[]> {
+  const executables = [executable]
+  if (source) {
+    // The bound candidate can own the helper during relaunch.
+    const candidateHelper = join(source, ...SHIPIT_EXECUTABLE)
+    executables.push(candidateHelper)
+    try {
+      executables.push(await realpath(candidateHelper))
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+  }
+  return executables
+}
+
 export async function inspectSquirrelIdle(
   cache: string,
   bundle: string,
   application: string,
   handoff: SquirrelHandoff | null,
-  verifyReplacement?: (application: string) => Promise<void>
+  verifyReplacement?: (application: string) => Promise<void>,
+  requiredOutcome?:
+    'cancelled-preparation' | 'failed-preparation' | 'failed-installation' | 'terminal-failure',
+  orphanedLaunch?: {
+    candidate: string
+    observedLaunch(source: string, target: string): boolean
+  },
+  missingAcknowledgement?: () => boolean
 ): Promise<boolean> {
   if (process.platform !== 'darwin' || !process.getuid || !/^[A-Za-z0-9.-]+$/.test(bundle))
     return false
@@ -176,26 +246,21 @@ export async function inspectSquirrelIdle(
     if ((await realpath(cache)) !== cache) return false
     const target = await realpath(application)
     if (target !== application) return false
-    const executables = [await realpath(join(target, ...SHIPIT_EXECUTABLE))]
     const native = handoff?.nativeRequest
-    if (native) {
-      if (
-        native.target.path !== target ||
+    if (
+      native &&
+      (native.target.path !== target ||
         !validSquirrelBinding(native.binding) ||
         !sameSquirrelBinding(handoff?.binding, native.binding) ||
-        native.binding.candidate !== handoff?.candidate
-      )
-        return false
-      // Include the bound candidate: it can own the helper during relaunch.
-      const candidateHelper = join(native.source.path, ...SHIPIT_EXECUTABLE)
-      executables.push(candidateHelper)
-      try {
-        executables.push(await realpath(candidateHelper))
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-      }
-    }
+        native.binding.candidate !== handoff?.candidate)
+    )
+      return false
+    const executables = await squirrelHelperPaths(
+      await realpath(join(target, ...SHIPIT_EXECUTABLE)),
+      native?.source.path
+    )
     const before = snapshot()
+    if (requiredOutcome && (!before.bytes || !native)) return false
     const options = {
       timeout: PROBE_TIMEOUT_MS,
       maxBuffer: PROBE_MAX_BYTES,
@@ -203,54 +268,190 @@ export async function inspectSquirrelIdle(
     }
     const helpersAbsent = async () => {
       const processes = await run('/bin/ps', ['-ww', '-axo', 'uid=,comm='], options)
-      return squirrelHelpersAbsent(processes.stdout, uid, executables)
+      // Without a bound candidate, a user/root ShipIt may belong to this update.
+      return squirrelHelpersAbsent(processes.stdout, uid, executables, realpath, handoff === null)
     }
     if (!(await helpersAbsent())) return false
-    let failed: (() => Promise<boolean>) | undefined
+    const replacement = captureDirectory(target)
+    const contents = captureDirectory(join(target, 'Contents'))
+    if (verifyReplacement) await verifyReplacement(target)
+    const replacementStable = () =>
+      JSON.stringify(replacement) === JSON.stringify(captureDirectory(target)) &&
+      JSON.stringify(contents) === JSON.stringify(captureDirectory(join(target, 'Contents')))
+    let terminal: (() => boolean | Promise<boolean>) | undefined
     if (before.bytes) {
-      if (!native) return false
+      if (!native && !orphanedLaunch) return false
       const conversion = run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '-'], options)
       conversion.child.stdin?.end(before.bytes)
       const request = JSON.parse((await conversion).stdout)
+      const source = resolve(fileURLToPath(request.updateBundleURL))
       if (
         request.bundleIdentifier !== bundle ||
-        !sameSquirrelBinding(request.binding, native.binding) ||
+        !validSquirrelBinding(request.binding) ||
         !SHIPIT_REQUEST_FLAGS.every((key) => typeof request[key] === 'boolean') ||
-        (request.installationAuthorized && !request.launchAfterInstallation) ||
-        resolve(fileURLToPath(request.targetBundleURL)) !== target ||
-        resolve(fileURLToPath(request.updateBundleURL)) !== native.source.path
+        resolve(fileURLToPath(request.targetBundleURL)) !== target
       )
         return false
-      // A superseding installation has its own identity. Keep the historical
-      // failure bound to the old target; never rebase that failure onto this app.
-      const replacement = captureDirectory(target)
-      const contents = captureDirectory(join(target, 'Contents'))
-      if (verifyReplacement) await verifyReplacement(target)
-      const replacementStable = () =>
-        JSON.stringify(replacement) === JSON.stringify(captureDirectory(target)) &&
-        JSON.stringify(contents) === JSON.stringify(captureDirectory(join(target, 'Contents')))
-      failed = async () =>
-        replacementStable() &&
-        (await readFailure(
-          request.updateBundleURL,
-          target,
-          native,
-          verifyReplacement ? replacement : undefined
-        )) &&
-        replacementStable()
-      if (!(await failed())) return false
+      if (native) {
+        if (
+          !sameSquirrelBinding(request.binding, native.binding) ||
+          source !== native.source.path ||
+          ((requiredOutcome === 'cancelled-preparation' ||
+            requiredOutcome === 'failed-preparation') &&
+            (request.installationAuthorized || request.launchAfterInstallation)) ||
+          (requiredOutcome === 'failed-installation' &&
+            (!request.installationAuthorized || !request.launchAfterInstallation)) ||
+          (requiredOutcome === 'terminal-failure' &&
+            request.installationAuthorized !== request.launchAfterInstallation) ||
+          (request.installationAuthorized && !request.launchAfterInstallation)
+        )
+          return false
+        // Keep the historical failure bound to the original target.
+        terminal =
+          missingAcknowledgement ??
+          (() =>
+            readFailure(
+              request.updateBundleURL,
+              target,
+              native,
+              verifyReplacement ? replacement : undefined,
+              requiredOutcome === 'cancelled-preparation' ? osConstants.errno.ECANCELED : undefined
+            ))
+      } else {
+        if (
+          !orphanedLaunch ||
+          !request.installationAuthorized ||
+          !request.launchAfterInstallation ||
+          request.binding.candidate !== orphanedLaunch.candidate
+        )
+          return false
+        terminal = () => orphanedLaunch.observedLaunch(source, target)
+      }
+      if (!replacementStable() || !(await terminal()) || !replacementStable()) return false
     }
     // Both branches retain native records. A failed request is terminal evidence,
     // not an invitation to replay installation or delete an unresolved request.
-    if (!(await helpersAbsent()) || (failed && !(await failed()))) return false
+    if (!(await helpersAbsent()) || (terminal && !(await terminal()))) return false
     const after = snapshot()
     return (
       before.identity === after.identity &&
+      replacementStable() &&
       (before.bytes === null ? after.bytes === null : !!after.bytes?.equals(before.bytes))
     )
   } catch {
     return false
   }
+}
+
+interface FinishedSquirrelRequest {
+  request: SquirrelNativeRequest
+  recheck(stateSha256?: string): boolean
+}
+
+/** Qualify the current native request, then an earlier request if publication was interrupted. */
+export async function inspectFinishedSquirrelRequest(
+  cache: string,
+  bundle: string,
+  application: string,
+  handoff: SquirrelHandoff,
+  recoverFailure = false
+): Promise<FinishedSquirrelRequest | null> {
+  const { sourcePid } = handoff
+  const owner = join(cache, `${bundle}.ShipIt`)
+  const uid = process.getuid?.()
+  const installing = handoff.state === 'installing'
+  const abandonedPreparation = () => !!sourcePid && squirrelPublisherExited(sourcePid)
+  const publisherReleased = () =>
+    installing || abandonedPreparation() || (recoverFailure && handoff.state === 'failed')
+  if (
+    process.platform !== 'darwin' ||
+    uid === undefined ||
+    !/^[A-Za-z0-9.-]+$/.test(bundle) ||
+    !publisherReleased()
+  )
+    return null
+  // ShipIt can publish before Desktop records the downloaded event. An older
+  // request is only a fallback and must still match the native state on disk.
+  const current =
+    handoff.nativeRequest ??
+    (['requested', 'failed'].includes(handoff.state)
+      ? await bindSquirrelRequest(cache, bundle, application, handoff).catch(() => undefined)
+      : undefined)
+  const outcome = installing
+    ? recoverFailure
+      ? 'terminal-failure'
+      : 'failed-installation'
+    : recoverFailure
+      ? 'failed-preparation'
+      : 'cancelled-preparation'
+  const inspect = async (
+    nativeRequest: SquirrelNativeRequest | undefined,
+    expected: NonNullable<Parameters<typeof inspectSquirrelIdle>[5]>
+  ): Promise<FinishedSquirrelRequest | null> => {
+    try {
+      if (!nativeRequest || dirname(dirname(nativeRequest.source.path)) !== owner) return null
+      const owners = [0, uid]
+      const statePath = join(owner, SHIPIT_STATE)
+      const ackPath = join(dirname(nativeRequest.source.path), TERMINAL_ACK)
+      const state = captureRecord(statePath, PROBE_MAX_BYTES, owners)
+      const readAcknowledgement = () => {
+        try {
+          return captureRecord(ackPath, TERMINAL_ACK_LIMIT, owners)
+        } catch (error) {
+          if (recoverFailure && (error as NodeJS.ErrnoException).code === 'ENOENT') return null
+          throw error
+        }
+      }
+      const ack = readAcknowledgement()
+      const acknowledgementMissing = () => readAcknowledgement() === null
+      if (!validSquirrelBinding(nativeRequest.binding)) return null
+      const bound = {
+        ...handoff,
+        candidate: nativeRequest.binding.candidate,
+        binding: nativeRequest.binding,
+        nativeRequest,
+      }
+      if (
+        !(await inspectSquirrelIdle(
+          cache,
+          bundle,
+          application,
+          bound,
+          undefined,
+          expected,
+          undefined,
+          ack ? undefined : acknowledgementMissing
+        ))
+      )
+        return null
+      const recheck = (stateSha256?: string): boolean => {
+        try {
+          return (
+            publisherReleased() &&
+            (stateSha256 === state.snapshot.sha256 || (!!ack && stateSha256 === undefined)) &&
+            sameRecord(statePath, state, PROBE_MAX_BYTES, owners) &&
+            (ack
+              ? sameRecord(ackPath, ack, TERMINAL_ACK_LIMIT, owners)
+              : acknowledgementMissing()) &&
+            squirrelCaptureMatches(
+              nativeRequest.source,
+              captureDirectory(nativeRequest.source.path)
+            ) &&
+            squirrelCaptureMatches(nativeRequest.target, captureDirectory(application))
+          )
+        } catch {
+          return false
+        }
+      }
+      return recheck(state.snapshot.sha256) ? { request: nativeRequest, recheck } : null
+    } catch {
+      return null
+    }
+  }
+  return (
+    (await inspect(current, outcome)) ??
+    (recoverFailure ? await inspect(handoff.previousFailure, 'terminal-failure') : null)
+  )
 }
 
 export function squirrelAdmission(
@@ -310,7 +511,8 @@ export async function bindSquirrelRequest(
   cache: string,
   bundle: string,
   application: string,
-  handoff: SquirrelHandoff
+  handoff: SquirrelHandoff,
+  applicationSupport?: string
 ): Promise<SquirrelNativeRequest> {
   if (!/^[A-Za-z0-9.-]+$/.test(bundle)) throw new Error('Invalid Squirrel request bundle')
   const statePath = join(cache, `${bundle}.ShipIt`, SHIPIT_STATE)
@@ -369,7 +571,74 @@ export async function bindSquirrelRequest(
       JSON.stringify({ source: capture(source), target: capture(target), binding: handoff.binding })
   )
     throw new Error('Squirrel request candidate changed or differs')
-  return nativeRequest
+  const prepared = applicationSupport
+    ? await readPreparedCandidate(applicationSupport, bundle, nativeRequest)
+    : undefined
+  return prepared ? { ...nativeRequest, prepared } : nativeRequest
+}
+
+function squirrelCaptureMatches(
+  expected: SquirrelNativeCapture,
+  actual: SquirrelNativeCapture
+): boolean {
+  return (
+    expected.path === actual.path &&
+    (['parent', 'item'] as const).every((part) =>
+      (['dev', 'ino', 'uid'] as const).every(
+        (field) => expected[part]?.[field] === actual[part][field]
+      )
+    )
+  )
+}
+
+async function readPreparedCandidate(
+  support: string,
+  bundle: string,
+  request: SquirrelNativeRequest
+): Promise<SquirrelNativeCapture | undefined> {
+  try {
+    const owner = join(realpathSync(support), `${bundle}.ShipIt`)
+    const directory = join(owner, PREPARATION_DIRECTORY)
+    for (const path of [owner, directory]) {
+      const info = lstatSync(path)
+      if (!info.isDirectory() || info.uid !== process.getuid!() || info.mode & UNSAFE_WRITE_MODE)
+        return undefined
+    }
+    const bytes = readNativeRecord(join(directory, 'journal.plist'), PROBE_MAX_BYTES)
+    const conversion = run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '-'], {
+      timeout: PROBE_TIMEOUT_MS,
+      maxBuffer: PROBE_MAX_BYTES,
+      encoding: 'utf8',
+    })
+    conversion.child.stdin?.end(bytes)
+    const { schema, record } = JSON.parse((await conversion).stdout)
+    if (
+      schema !== '1' ||
+      record?.state !== 'ready' ||
+      record.failure ||
+      record.ownership ||
+      !sameSquirrelBinding(record.binding, request.binding) ||
+      !squirrelCaptureMatches(record.source, request.source) ||
+      !squirrelCaptureMatches(record.target, request.target)
+    )
+      return undefined
+    const candidate = captureDirectory(realpathSync(record.candidate.path))
+    return squirrelCaptureMatches(record.candidate, candidate) ? candidate : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export function squirrelPreparedDevice(
+  prepared: SquirrelNativeCapture | undefined
+): number | undefined {
+  try {
+    if (prepared && squirrelCaptureMatches(prepared, captureDirectory(realpathSync(prepared.path))))
+      return prepared.item.dev
+  } catch {
+    // The native copy has changed. Keep the conservative space check.
+  }
+  return undefined
 }
 
 function captureDirectory(path: string): SquirrelNativeCapture {
@@ -396,7 +665,8 @@ async function readFailure(
   source: string,
   application: string,
   expected?: SquirrelNativeRequest,
-  replacement?: SquirrelNativeCapture
+  replacement?: SquirrelNativeCapture,
+  failureCode?: number
 ): Promise<boolean> {
   let descriptor: number | undefined
   try {
@@ -476,6 +746,7 @@ async function readFailure(
       record.ready === false &&
       Number.isSafeInteger(record.code) &&
       record.code !== 0 &&
+      (failureCode === undefined || record.code === failureCode) &&
       sameSquirrelBinding(record.binding, expected.binding) &&
       matches(record.source, expectedSource) &&
       (replacement
@@ -591,30 +862,6 @@ export async function inspectSquirrelStartup(
     ])
     const executable = await realpath(join(application, ...SHIPIT_EXECUTABLE))
     const uid = process.getuid()
-    const candidates = processes.stdout.split(/\r?\n/).flatMap((line) => {
-      const match = /^\s*(\d+)\s+(.+)$/.exec(line)
-      return match && [0, uid].includes(Number(match[1])) && match[2].endsWith('/ShipIt')
-        ? [{ uid: Number(match[1]), path: match[2] }]
-        : []
-    })
-    const canonical = await Promise.allSettled(
-      candidates.map(async (candidate) => `${candidate.uid} ${await realpath(candidate.path)}`)
-    )
-    const observed = canonical.flatMap((entry) =>
-      entry.status === 'fulfilled' ? [entry.value] : []
-    )
-    const status = classifySquirrelStartup(
-      handoff,
-      {
-        application,
-        executable,
-        uid,
-        target: target.stdout,
-        processes: observed.join('\n'),
-      },
-      Date.now()
-    )
-    const active = observed.some((entry) => entry.endsWith(` ${executable}`))
     const source = await run(
       '/usr/bin/plutil',
       [
@@ -627,12 +874,40 @@ export async function inspectSquirrelStartup(
       ],
       options
     )
+    const native = handoff.nativeRequest
     if (
-      sameSquirrelBinding(handoff.binding, handoff.nativeRequest?.binding) &&
-      (await readSquirrelFailure(source.stdout.trim(), application, handoff.nativeRequest))
+      native &&
+      sameSquirrelBinding(handoff.binding, native.binding) &&
+      (await readSquirrelFailure(source.stdout.trim(), application, native))
+    ) {
+      const executables = await squirrelHelperPaths(executable, native.source.path)
+      return (await squirrelHelpersAbsent(processes.stdout, uid, executables))
+        ? 'failed'
+        : 'restoring'
+    }
+    const candidates = processes.stdout.split(/\r?\n/).flatMap((line) => {
+      const match = /^\s*(\d+)\s+(.+)$/.exec(line)
+      return match && [0, uid].includes(Number(match[1])) && match[2].endsWith('/ShipIt')
+        ? [{ uid: Number(match[1]), path: match[2] }]
+        : []
+    })
+    const canonical = await Promise.allSettled(
+      candidates.map(async (candidate) => `${candidate.uid} ${await realpath(candidate.path)}`)
     )
-      return active ? 'restoring' : 'failed'
-    return status
+    const observed = canonical.flatMap((entry) =>
+      entry.status === 'fulfilled' ? [entry.value] : []
+    )
+    return classifySquirrelStartup(
+      handoff,
+      {
+        application,
+        executable,
+        uid,
+        target: target.stdout,
+        processes: observed.join('\n'),
+      },
+      Date.now()
+    )
   } catch {
     // Missing/stale native state, command failure and timeout never release the handoff.
     return 'unconfirmed'

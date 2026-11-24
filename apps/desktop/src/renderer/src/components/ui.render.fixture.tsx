@@ -36,6 +36,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
   Button,
+  Tag,
   NavigationButton,
   Card,
   CardContent,
@@ -311,6 +312,7 @@ function NavigationTabsReorderDemo(): React.JSX.Element {
 }
 
 function Fixture(): React.JSX.Element {
+  const [inputTags, setInputTags] = useState(['AI', 'Robotics'])
   const [controlledPopoverOpen, setControlledPopoverOpen] = useState(false)
   const controlledMenuRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -498,6 +500,18 @@ function Fixture(): React.JSX.Element {
       />
       <output data-testid="render-navigation-context-tab">{navigationContextTab}</output>
       <NavigationTabs
+        data-testid="render-navigation-tabs-content"
+        showOverview={false}
+        value="search-0"
+        tabs={[
+          { id: 'discovery', label: 'Discover', sizing: 'content', closable: false },
+          ...Array.from({ length: 8 }, (_, index) => ({
+            id: `search-${index}`,
+            label: `Long literature search query ${index}`,
+          })),
+        ]}
+      />
+      <NavigationTabs
         data-testid="render-navigation-tabs-without-overview"
         showOverview={false}
         tabs={[{ id: 'split', label: '右侧文件.md' }]}
@@ -572,6 +586,19 @@ function Fixture(): React.JSX.Element {
         data-testid="render-input-helper"
       />
       <Input
+        label="Keyword tags"
+        data-testid="render-input-tags"
+        startContent={inputTags.map((value) => (
+          <Tag
+            key={value}
+            closeLabel={`Remove ${value}`}
+            onClose={() => setInputTags((tags) => tags.filter((tag) => tag !== value))}
+          >
+            {value}
+          </Tag>
+        ))}
+      />
+      <Input
         helperText="名称将展示给团队成员。"
         invalid
         label="辅助错误"
@@ -637,6 +664,9 @@ function Fixture(): React.JSX.Element {
         <span>选项标题</span>
         <span>选项描述</span>
       </Checkbox>
+      <Checkbox size="small" data-testid="render-checkbox-small" label="Small selection" />
+      <Checkbox size="small" checked="mixed" data-testid="render-checkbox-small-mixed" />
+      <Checkbox size="small" disabled data-testid="render-checkbox-small-disabled" />
       <section
         className="grid w-[var(--vds-conversation-content-width)] gap-[var(--vds-space-3)]"
         data-testid="render-question-options"
@@ -722,6 +752,7 @@ function Fixture(): React.JSX.Element {
       />
       <Alert
         data-testid="render-alert-persistent"
+        actionLayout="responsive"
         layout="stacked"
         title="请求失败"
         description="请检查网络连接，然后重试。"
@@ -838,6 +869,14 @@ function Fixture(): React.JSX.Element {
       <CopyButton data-testid="render-copy-button" feedbackDuration={50} value="copy-value">
         复制
       </CopyButton>
+      <CopyButton
+        data-testid="render-copy-leading"
+        icon={<Copy />}
+        copiedIcon={<Check />}
+        idleLabel="复制代码"
+        value="code-value"
+        writeText={async () => undefined}
+      />
       <CopyButton
         data-testid="render-copy-icon"
         iconOnly
@@ -1161,6 +1200,7 @@ function Fixture(): React.JSX.Element {
         shadow="auto"
         orientation="both"
         data-testid="render-overlay-scroll"
+        verticalControls={{ previous: 'Overlay up', next: 'Overlay down', variant: 'image' }}
         horizontalControls={{ previous: 'Overlay previous', next: 'Overlay next' }}
         style={{ height: '80px', width: '160px' }}
         viewportClassName="h-full"
@@ -1931,7 +1971,9 @@ function Fixture(): React.JSX.Element {
             </Button>
           </DialogClose>
           <p>验证 asChild 合并属性。</p>
-          <DialogClose data-testid="render-dialog-cancel">取消</DialogClose>
+          <DialogClose variant="ghost" data-testid="render-dialog-cancel">
+            取消
+          </DialogClose>
           <Button
             data-testid="dialog-disable-focused-action"
             disabled={dialogActionDisabled}
@@ -2031,7 +2073,7 @@ function Fixture(): React.JSX.Element {
         <PopoverTrigger asChild>
           <Button data-testid="focus-popover-trigger">焦点弹出层</Button>
         </PopoverTrigger>
-        <PopoverContent data-testid="focus-popover-content">
+        <PopoverContent arrow data-testid="focus-popover-content">
           <Checkbox data-testid="focus-popover-checkbox" label="启用选项" />
           <HoverCard>
             <HoverCardTrigger asChild>

@@ -603,7 +603,7 @@ def _cli_gate_runs() -> None:
 
 def _bridge_reference_gate() -> None:
     name = "scholarseed-product-operations"
-    relative = Path(name) / "references/scholarseed-bridge/contracts/artifact.jsonl"
+    relative = Path(name) / "references/scholarseed-cli/contracts/artifact.jsonl"
     with tempfile.TemporaryDirectory(prefix="skill-bridge-reference-") as temporary:
         source = Path(temporary) / "community"
         shutil.copytree(COMMUNITY_SKILLS_ROOT / name, source / name)
@@ -664,10 +664,10 @@ def _bridge_reference_gate() -> None:
             and all(
                 (packed_skill / "references" / path).is_file()
                 for path in (
-                    "scholarseed-bridge/README.md",
+                    "scholarseed-cli/README.md",
                     "scholarseed-frontend/README.md",
                     "scholarseed-chat-ui/README.md",
-                    "scholarseed-bridge/guides/artifacts.md",
+                    "scholarseed-cli/guides/artifacts.md",
                     "scholarseed-chat-ui/guides/evidence.md",
                     "scholarseed-chat-ui/guides/plot/schema.json",
                 )
@@ -798,7 +798,7 @@ def _dependency_identity() -> None:
         _write_source_skill(source / "example")
         registry = source.parent / "registry.json"
         registry.write_bytes(
-            json_bytes({"dependencies": {"example": {"executables": ["scholarseed-bridge"]}}})
+            json_bytes({"dependencies": {"example": {"executables": ["scholarseed-cli"]}}})
         )
         target = root / "compiled"
         compile_source_skills(target, source)
@@ -835,16 +835,55 @@ def _dependency_identity() -> None:
         )
 
 
+def _plugin_identity_is_atomic() -> None:
+    with tempfile.TemporaryDirectory(prefix="skill-plugin-identity-") as temporary:
+        root = Path(temporary)
+        source = root / "community"
+        _write_source_skill(source / "example")
+        (root / "registry.json").write_bytes(json_bytes({"dependencies": {"example": {}}}))
+        descriptor = {
+            "schema": 2,
+            "id": "example",
+            "version": "1.0.0",
+            "host": ">=0.3.0",
+            "skill": "SKILL.md",
+            "capabilities": [],
+        }
+        path = source / "example/.scholarseed-plugin.json"
+        path.write_bytes(json_bytes(descriptor))
+        target = root / "compiled"
+        compile_source_skills(target, source)
+        original = (target / "example/.scholarseed-package.json").read_bytes()
+        for label, invalid in (
+            ("version", json_bytes({**descriptor, "version": "0.9.0"})),
+            ("name", json_bytes({**descriptor, "id": "another"})),
+            ("invalid JSON", b"{"),
+            ("duplicate keys", json_bytes(descriptor).replace(b'"id":', b'"id":"other","id":')),
+        ):
+            path.write_bytes(invalid)
+            try:
+                compile_source_skills(target, source)
+            except SkillPackError:
+                check(
+                    f"plugin {label} failure preserves the previously verified pack",
+                    (target / "example/.scholarseed-package.json").read_bytes() == original,
+                )
+            else:
+                check(f"plugin {label} mismatch must reject the pack", False)
+
+
 def main() -> int:
     _dependency_identity()
+    _plugin_identity_is_atomic()
     with tempfile.TemporaryDirectory(prefix="bridge-entry-pack-") as temporary:
         target = Path(temporary) / "skills"
         compile_source_skills(target)
         document = (target / "agentic-search/SKILL.md").read_text(encoding="utf-8")
         check(
-            "standalone search publishes through the model tool",
-            "scholarseed_bridge" in document
-            and "scholarseed-bridge literature result" not in document,
+            "standalone search publishes through the scoped CLI",
+            "`scholarseed-cli` CLI" in document
+            and '"operation":"result"' in document
+            and "scholarseed_bridge" not in document,
         )
         check(
             "standalone search retains its metadata checkpoint",
@@ -852,9 +891,10 @@ def main() -> int:
         )
         for name in ("project-literature", "research-idea-partner"):
             package = json.loads((target / name / ".scholarseed-package.json").read_bytes())
+            executables = package["dependencies"].get("executables", [])
             check(
-                f"{name} requires no unauthenticated shell bridge",
-                "scholarseed-bridge" not in package["dependencies"].get("executables", []),
+                f"{name} declares the current product CLI executable",
+                "scholarseed-cli" in executables and "scholarseed-bridge" not in executables,
             )
     _source_inventory_modes()
     _plugin_create_identity()

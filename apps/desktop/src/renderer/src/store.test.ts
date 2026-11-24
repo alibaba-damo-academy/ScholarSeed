@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { runInNewContext } from 'node:vm'
+import { runInNewContext as evaluateScript } from 'node:vm'
 import { transformSync } from 'esbuild'
 import { block } from '../../test-helpers/source-contract.ts'
 import { DEFAULT_RENDERER_PREFERENCES, defaultRendererPreferences } from '../../preferences.ts'
 import { defaultSelectionPrompts, sanitizeSelectionPrompts } from '../../prompts.ts'
 import { sanitizeOnboarding } from '../../onboarding.ts'
+import { PROJECT_PAGE_VIEWS } from '../../navigation.ts'
 
 import { StoreContext } from './storeContext.ts'
+import { SessionDeparture } from './departure.ts'
 import {
   composerDraftKey,
   createComposerDraftStore,
@@ -21,6 +23,7 @@ import {
   mainViewForWorkbenchTab,
   newProjectTab,
   openFixedTab,
+  openWorkbenchTab,
   OVERVIEW_TAB,
   type WorkbenchTab,
   literatureNavigation,
@@ -41,6 +44,18 @@ import { findSessionNode, upsertSessionNode } from './tree.ts'
 import type { SessionNode, SessionStatus, Thread } from './model.ts'
 
 const storeSource = readFileSync(new URL('./store.tsx', import.meta.url), 'utf8')
+
+function runInNewContext(
+  source: string,
+  context: Record<string, unknown>,
+  options?: Parameters<typeof evaluateScript>[2]
+): ReturnType<typeof evaluateScript> {
+  return evaluateScript(
+    source,
+    { sessionDeparture: { current: new SessionDeparture() }, ...context },
+    options
+  )
+}
 
 test('opening an empty composer with attached context does not replace its draft identity', () => {
   const panel = readFileSync(new URL('./features/assistant/AiPanel.tsx', import.meta.url), 'utf8')
@@ -223,7 +238,7 @@ function sessionDraftHarness() {
   const listeners = new Map<string, () => void>()
   let restore = () => {}
   const result = {} as {
-    startPanelDraft: () => void
+    startPanelDraft: (seed?: { composerText?: string }) => void
     openPanelSession: (node: SessionNode) => void
     clearSessionSelection: () => void
     openWorkbenchView: (view: string) => void
@@ -297,6 +312,7 @@ function sessionDraftHarness() {
     assistantScopeReset: () => ({ activeSession: null, composerRefs: [] }),
     LITERATURE_SCOPE_KEY: 'literature',
     ASSISTANT_FALLBACK_VIEW: 'resource',
+    PROJECT_PAGE_VIEWS,
     SURFACE_RESET: {},
     COMPOSER_RESET: { composerRefs: [], composerSubmitRequested: false },
     HOME_RESET: { activeSession: null, composerRefs: [], composerSubmitRequested: false },
@@ -319,6 +335,100 @@ function sessionDraftHarness() {
     },
   }
 }
+
+test('discovery starts collapsed but an explicit paper discussion reveals its seeded draft', () => {
+  const harness = sessionDraftHarness()
+  const shellSource = readFileSync(new URL('./shell/WorkbenchShell.tsx', import.meta.url), 'utf8')
+  const panelVisibility = (): boolean =>
+    runInNewContext(
+      `${block(shellSource, 'const discoverySearch =', 'const modulePanelWidthValue =')}
+       assistantOpen`,
+      {
+        state: { ...harness.state, activeTab: 'discovery', tabs: [] },
+      }
+    )
+
+  harness.navigate(() => harness.result.openWorkbenchView('discovery'))
+  assert.equal(harness.state.mainView, 'discovery')
+  assert.equal(harness.state.aiPanel.open, false)
+  assert.equal(panelVisibility(), false)
+  assert.equal(
+    runInNewContext(
+      `${block(shellSource, 'const discoverySearch =', 'const modulePanelWidthValue =')} !discoverySearch`,
+      { state: { ...harness.state, activeTab: 'discovery', tabs: [] } }
+    ),
+    true,
+    'the collapsed discovery overview keeps the AI entry available'
+  )
+
+  const composerText = 'Discuss this paper: Does Reasoning Improve Psychological Depth?'
+  harness.navigate(() => harness.result.startPanelDraft({ composerText }))
+  assert.equal(harness.state.mainView, 'discovery')
+  assert.equal(harness.state.activeSession, null)
+  assert.equal(harness.composerDraft.getSnapshot(), composerText)
+  assert.equal(harness.state.composerSubmitRequested, false)
+  assert.equal(panelVisibility(), true)
+})
+
+test('opening literature details can collapse the assistant without changing its draft or context', async () => {
+  for (const assistantOpen of [undefined, false]) {
+    let state = {
+      activeSession: 'existing-session',
+      tabs: [],
+      aiPanel: { open: true, refs: [{ id: 'existing-context' }] },
+      workbenchLayout: { open: false },
+      recentLiterature: [],
+    }
+    const originalPanel = state.aiPanel
+    const composerDraft = createComposerDraftStore('Existing unsent text')
+    const focused: Array<{ id: string; view?: 'reading' }> = []
+    const actions = {} as {
+      openLiteratureItem: (
+        id: string,
+        projectId: string,
+        options?: { assistantOpen?: boolean; detailView?: 'reading' }
+      ) => Promise<boolean>
+    }
+    runInNewContext(
+      transformSync(
+        `Object.assign(actions, {${block(storeSource, 'openLiteratureItem: async', 'markLiteratureFulltext:')}})`,
+        { loader: 'ts' }
+      ).code,
+      {
+        actions,
+        composerDraft,
+        beginNavigation: () => ({}),
+        stateRef: {
+          get current() {
+            return state
+          },
+        },
+        getLiterature: async () => ({}),
+        catalogue: {
+          scope: () => {},
+          focus: (id: string, view?: 'reading') => focused.push({ id, view }),
+        },
+        literatureNavigation,
+        touchRecentLiterature: (_current: unknown, item: unknown) => [item],
+        setState: (update: (current: typeof state) => typeof state) => {
+          state = update(state)
+        },
+      }
+    )
+    assert.equal(
+      await actions.openLiteratureItem('paper-record', '', {
+        assistantOpen,
+        detailView: 'reading',
+      }),
+      true
+    )
+    assert.deepEqual(focused, [{ id: 'paper-record', view: 'reading' }])
+    assert.equal(state.aiPanel.open, assistantOpen ?? true)
+    assert.equal(state.aiPanel.refs, originalPanel.refs)
+    assert.equal(state.activeSession, 'existing-session')
+    assert.equal(composerDraft.getSnapshot(), 'Existing unsent text')
+  }
+})
 
 test('leaving for a new task restores the same session draft and registered attachment without sending', () => {
   const harness = sessionDraftHarness()
@@ -417,9 +527,11 @@ test('browser navigation preserves layout for in-page links and reveals split la
       `const actions = {${action}}; actions.openWorkbenchView('browser', { preserveProject: true, browserPageId: 'source-page', browserPageOwned: true ${preserveLayout ? ', preserveLayout: true' : ''} })`,
       { loader: 'ts', format: 'cjs' }
     ).code
-    for (const full of [false, true]) {
+    for (const { full, mainView } of [false, true].flatMap((full) =>
+      ['resource', 'literature', 'discovery'].map((mainView) => ({ full, mainView }))
+    )) {
       let state = {
-        mainView: 'resource',
+        mainView,
         homeSelectedProjectId: 'project',
         activeSession: 'session',
         composerText: 'unsent draft',
@@ -449,6 +561,8 @@ test('browser navigation preserves layout for in-page links and reveals split la
         },
       })
       assert.equal(state.workbenchLayout.open, true)
+      assert.equal(state.mainView, mainView)
+      assert.equal(state.tabs.find((tab) => tab.kind === 'browser')?.navigationView, mainView)
       assert.equal(state.workbenchLayout.full, preserveLayout && full)
       assert.equal(state.workbenchLayout.conversationFull, false)
       assert.equal(state.workbenchLayout.taskTab, preserveLayout && full)
@@ -552,6 +666,64 @@ test('activating an existing literature tab preserves the current surface, draft
       documentNavigationView(snapshot.tabs[id], snapshot.sessions[snapshot.tabs[id].sessionId]),
       mainView
     )
+  }
+})
+
+test('switching a legacy browser and project explorer retains the project view', () => {
+  const workspace = new DocumentWorkspace(documentLoader)
+  const browser: WorkbenchTab = {
+    id: 'legacy-browser',
+    kind: 'browser',
+    title: 'Browser',
+    closable: true,
+  }
+  const explorer: WorkbenchTab = {
+    id: 'explorer',
+    kind: 'explorer',
+    title: 'Files',
+    closable: true,
+  }
+  const stateRef = {
+    current: {
+      mainView: 'resource',
+      homeSelectedProjectId: 'project',
+      activeTab: explorer.id,
+      tabs: [
+        browser,
+        explorer,
+        { id: 'literature', kind: 'literature', title: 'Library', closable: false } as WorkbenchTab,
+      ],
+      aiPanel: { cover: false },
+    },
+  }
+  const result = { actions: null as unknown as { activateTab: (id: string) => void } }
+  runInNewContext(
+    transformSync(
+      `result.actions = {${block(storeSource, 'activateTab: (id, options) => {', 'openVersionDiff:')}}`,
+      { loader: 'ts' }
+    ).code,
+    {
+      result,
+      stateRef,
+      availabilityPolicy: { tabIdAvailable: () => true, tabAvailable: () => true },
+      assistantProject: () => ({ projectId: 'project' }),
+      documentWorkspaces: { forProject: () => workspace },
+      mainViewForWorkbenchTab,
+      openWorkbenchTab,
+      OVERVIEW_TAB,
+      FIXED_TAB_BY_VIEW: {},
+      setState: (update: (current: typeof stateRef.current) => typeof stateRef.current) => {
+        stateRef.current = update(stateRef.current)
+      },
+    }
+  )
+  for (let pass = 0; pass < 3; pass += 1) {
+    for (const tab of [browser, explorer]) {
+      result.actions.activateTab(tab.id)
+      assert.equal(stateRef.current.mainView, 'resource')
+      assert.equal(stateRef.current.activeTab, tab.id)
+      assert.equal(stateRef.current.tabs.length, 3)
+    }
   }
 })
 

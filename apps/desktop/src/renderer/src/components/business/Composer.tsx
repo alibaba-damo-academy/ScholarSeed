@@ -1,3 +1,5 @@
+import { captureWorkbenchTurn } from '../../workbench-turn'
+import { pageProjectRole } from '../../features/workbench/scope'
 import { draftSessionTitle } from '../../session'
 import { assistantContextFailure } from '../../features/assistant/state'
 import {
@@ -87,6 +89,7 @@ import {
 } from '../../hil'
 import { predictionTurn } from '../../prediction'
 import { useComposerPrediction } from '../../features/assistant/prediction'
+import { AI_TASK_STARTERS } from '../../features/assistant/starters'
 import { ModelMenu } from './ModelMenu'
 import { Reconfigure } from './Reconfigure'
 import { HOST_CONFIGURATION_CONFLICT } from '../../../../reconfiguration'
@@ -162,6 +165,7 @@ import {
   canOfferTurnRecovery,
   effectiveReadiness,
   hasCurrentTurnCapabilityFailure,
+  isResourceFinalizing,
   permissionModeFeedback,
   permissionModeNeedsConfirmation,
   permissionModeShowsNextTurn,
@@ -315,7 +319,7 @@ const composerInputShellClass = (surface: SessionSurface): string =>
 // 待处理消息随排队增多而变长; 与执行计划 (TodoPanel) 同处 flex:0 0 auto 的 composer-host,
 // 不设上限时会把上方的执行计划顶出视口。限高并在本区域内滚动, 保证计划等始终可见。
 const queuedMessageClass =
-  'mx-[var(--vds-space-3)] grid max-h-[var(--vds-composer-suggestion-list-max-height)] divide-y divide-[var(--vds-divider-default)] overflow-y-auto overscroll-contain rounded-t-[var(--vds-radius-4)] border border-b-0 border-solid border-[var(--vds-border-default)] px-[var(--vds-space-3)] py-0 [scrollbar-color:var(--vds-scrollbar-thumb)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-[var(--vds-scrollbar-size)] [&::-webkit-scrollbar-thumb]:rounded-[var(--vds-scrollbar-radius)] [&::-webkit-scrollbar-thumb]:bg-[var(--vds-scrollbar-thumb)] [&::-webkit-scrollbar-track]:bg-transparent'
+  'mx-[var(--vds-space-3)] grid max-h-[var(--vds-composer-suggestion-list-max-height)] divide-y divide-[var(--vds-divider-default)] overflow-y-auto overscroll-contain rounded-t-[var(--vds-radius-4)] border border-b-0 border-solid border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-0 [scrollbar-color:var(--vds-scrollbar-thumb)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-[var(--vds-scrollbar-size)] [&::-webkit-scrollbar-thumb]:rounded-[var(--vds-scrollbar-radius)] [&::-webkit-scrollbar-thumb]:bg-[var(--vds-scrollbar-thumb)] [&::-webkit-scrollbar-track]:bg-transparent'
 const queuedMessageRowClass =
   'flex min-h-[var(--vds-control-height-lg)] min-w-0 flex-wrap items-center gap-[var(--vds-space-2)] py-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)]'
 const queuedAlertClass =
@@ -348,12 +352,12 @@ const stopButtonClass = (interrupting: boolean): string =>
   ].join(' ')
 const sendButtonClass = (surface: SessionSurface, canSend: boolean, launching: boolean): string =>
   surface === 'assistant'
-    ? 'grid size-8 min-w-8 shrink-0 place-items-center rounded-[var(--vds-radius-4)] border-0 bg-[var(--vds-brand-bg-default)] p-0 text-[var(--vds-static-white)] disabled:cursor-not-allowed disabled:bg-[var(--vds-surface-muted)] disabled:text-[var(--vds-text-tertiary)]'
+    ? 'grid size-8 min-w-8 shrink-0 place-items-center rounded-[var(--vds-radius-4)] border-0 bg-[var(--vds-brand-bg-default)] p-0 text-[var(--vds-text-on-brand)] enabled:hover:text-[var(--vds-text-on-brand-hover)] enabled:active:text-[var(--vds-text-on-brand-active)] disabled:cursor-not-allowed disabled:bg-[var(--vds-surface-muted)] disabled:text-[var(--vds-text-tertiary)]'
     : [
         'grid h-[34px] min-h-[34px] w-[34px] min-w-[34px] place-items-center rounded-full border-0 [padding:0] transition-[background,color,transform] duration-[150ms]',
         canSend || launching
-          ? '[background:var(--brand-ink)] [color:white] opacity-100 hover:[background:var(--brand-ink-hover)]'
-          : '[background:var(--bg-3)] [color:var(--text-3)] opacity-60',
+          ? '[background:var(--brand-ink)] text-[var(--vds-text-on-brand)] enabled:hover:text-[var(--vds-text-on-brand-hover)] enabled:active:text-[var(--vds-text-on-brand-active)] opacity-100 hover:[background:var(--brand-ink-hover)]'
+          : 'bg-[var(--vds-surface-muted)] text-[var(--vds-text-tertiary)]',
         launching ? 'cursor-wait' : canSend ? 'cursor-pointer' : 'cursor-not-allowed',
       ].join(' ')
 // 无可用模型提示行: 小圆点与两条下划线出口与正文同基线, 钉在输入卡片上方。
@@ -762,6 +766,8 @@ export function Composer({
   const selectionBlocked = Boolean(sidNow && modelSelectionBlocked(state.serviceInstanceId, sidNow))
   const selectedEffort = composerReasoningEffort(state)
   const running = Boolean(thread.running)
+  const resourceFinalizing = isResourceFinalizing(thread)
+  const recoveryBlocksSubmission = Boolean(thread.recoveryPending && !resourceFinalizing)
   const recoveryAvailable =
     canOfferTurnRecovery(thread) && !thread.recoveryPending && !selectionBlocked
   const queuedMessages = thread.queuedMessages ?? []
@@ -772,7 +778,10 @@ export function Composer({
   )
   const [queueEditError, setQueueEditError] = React.useState(false)
   const interrupting = Boolean(thread.interrupting)
-  const canStop = running || interrupting || hasAcceptedMessageAwaitingRuntime(queuedMessages)
+  const canStop =
+    interrupting ||
+    running ||
+    (!resourceFinalizing && hasAcceptedMessageAwaitingRuntime(queuedMessages))
   const launching =
     state.turnLaunch !== null || thread.resumeState === 'pending' || state.modelSelectionPending > 0
   // 资源页只遮住旧对话页；文档旁的 AI 助手仍可交互，不得因此禁用候选菜单。
@@ -1213,7 +1222,8 @@ export function Composer({
   // 没有队列兜底, 未知态（readiness 尚未加载）同样必须闭门。
   const runtimeReady =
     state.runtimePreparation?.state !== 'restart_required' &&
-    (runtimeAdmission === 'ready' ||
+    (resourceFinalizing ||
+      runtimeAdmission === 'ready' ||
       (runtimeAdmission === 'transient' && Boolean(sidNow)) ||
       (!sidNow && state.runtimePreparationTarget === state.model) ||
       (!sidNow &&
@@ -1227,10 +1237,12 @@ export function Composer({
   const modelAvailable = exactDraftModelId
     ? Boolean(selectedModel && !selectedModel.disabled)
     : hasSelectableModel(state.catalog.models)
+  const runningFollowUpUnavailable =
+    running && (followUp.loading || followUp.saving || followUp.error)
   const canSend =
     !confirmation.pending &&
     !thread.readOnly &&
-    !(running && (followUp.loading || followUp.saving || followUp.error)) &&
+    !runningFollowUpUnavailable &&
     (editing
       ? Boolean(text.trim()) && queuedActionId === null
       : canSubmitComposer({
@@ -1240,7 +1252,7 @@ export function Composer({
             selectedSkillsReady &&
             !selectionBlocked &&
             activeThread(state).terminated !== true &&
-            !thread.recoveryPending,
+            !recoveryBlocksSubmission,
           creditsAvailable: !creditBlocked,
           modelAvailable,
           launching,
@@ -1248,6 +1260,25 @@ export function Composer({
           interrupting,
           hasContent,
         }))
+  let sendButtonLabel: string = t('composer.sendMessage')
+  let sendButtonHint: string | undefined
+  if (editing) {
+    sendButtonLabel = t('composer.editQueued')
+  } else if (resourceFinalizing) {
+    sendButtonLabel = t('composer.enqueue')
+  } else if (running || interrupting) {
+    sendButtonLabel = RUNNING_SEND_HINT_TITLE
+  } else if (creditBlocked) {
+    sendButtonHint = t('composer.creditsExhaustedTitle')
+  } else if (!modelAvailable) {
+    sendButtonHint = t(
+      authenticated ? 'composer.noModelAuthenticatedSendTitle' : 'composer.noModelSendTitle'
+    )
+  } else if (!runtimeReady) {
+    sendButtonHint = t('composer.runtimeNotReady')
+  } else if (launching) {
+    sendButtonHint = t('composer.creating')
+  }
   const setPendingRefs = React.useCallback(
     (patch: React.SetStateAction<ComposerReference[]>) => {
       if (editing) return
@@ -1264,16 +1295,29 @@ export function Composer({
         const onRemove = editing
           ? undefined
           : () =>
-              setPendingRefs((items) =>
-                items.filter((item) => item.type !== reference.type || item.id !== reference.id)
-              )
+              set((current) => {
+                const removesTaskType =
+                  reference.type === 'skill' &&
+                  AI_TASK_STARTERS.some(
+                    (starter) =>
+                      starter.skillName === reference.id &&
+                      starter.taskType === current.composerTaskType
+                  )
+                return {
+                  composerRefs: current.composerRefs.filter(
+                    (item) => item.type !== reference.type || item.id !== reference.id
+                  ),
+                  composerTaskType: removesTaskType ? '' : current.composerTaskType,
+                }
+              })
         return {
           key: `${reference.type}:${reference.id}`,
           inline: reference.type === 'skill',
+          removeOnBackspace: reference.type === 'skill',
           attachment: reference,
           content:
             reference.type === 'skill' ? (
-              <ComposerSkillRefs refs={[reference]} onRemove={onRemove} />
+              <ComposerSkillRefs refs={[reference]} />
             ) : (
               <DraftAttachments
                 refs={[reference]}
@@ -1704,7 +1748,7 @@ export function Composer({
     // also covers Enter and the desktop driver during a live/authorization turn.
     if (
       confirmation.pending ||
-      (running && (followUp.loading || followUp.saving || followUp.error)) ||
+      runningFollowUpUnavailable ||
       thread.readOnly ||
       state.turnLaunch ||
       getSnapshot().modelSelectionPending > 0 ||
@@ -1714,7 +1758,7 @@ export function Composer({
       creditBlocked ||
       !modelAvailable ||
       !selectedSkillsReady ||
-      thread.recoveryPending
+      recoveryBlocksSubmission
     )
       return false
     const v = message.trim()
@@ -1812,11 +1856,14 @@ export function Composer({
         composerDraft.set((current) => (current.trim() === v ? '' : current))
       return response.ok
     }
-    const presentAsUserMessage = shouldOptimisticallyPresentUserMessage(
-      Boolean(activeThread(state).running),
-      activeThread(state).queuedMessages ?? []
-    )
+    const presentAsUserMessage =
+      !resourceFinalizing &&
+      shouldOptimisticallyPresentUserMessage(
+        Boolean(activeThread(state).running),
+        activeThread(state).queuedMessages ?? []
+      )
     const clientUserMessageId = crypto.randomUUID()
+    const workbenchBinding = captureWorkbenchTurn()
     const activeDocument = activeDocumentForTurn(state)
     const selectedLiteratureIds = selectedLiteratureForTurn(state)
     const interruptedTurn = [...thread.conversation]
@@ -1917,12 +1964,14 @@ export function Composer({
       restoreDraft()
     }
     let preparationInstanceId: string | undefined
-    let preparationController: AbortController | undefined
+    // Existing-session enqueue skips runtime preparation but still awaits reference work.
+    const preparationController = new AbortController()
+    preparationWait.current = preparationController
     const submissionCurrent = (sessionId: string | null = activeThreadId): boolean => {
       const current = getSnapshot()
       const valid =
         composerMounted.current &&
-        !preparationController?.signal.aborted &&
+        !preparationController.signal.aborted &&
         current.draftGeneration === state.draftGeneration &&
         current.modelSelectionGeneration === state.modelSelectionGeneration &&
         current.modelSelectionPending === 0 &&
@@ -1957,10 +2006,13 @@ export function Composer({
         )
       return valid
     }
-    {
-      const controller = new AbortController()
-      preparationController = controller
-      preparationWait.current = controller
+    if (resourceFinalizing) {
+      if (!state.serviceInstanceId) {
+        set({ foregroundError: feedback('components', 'composer.runtimeNotReady') })
+        return false
+      }
+      preparationInstanceId = state.serviceInstanceId
+    } else {
       if (presentAsUserMessage && activeThreadId) {
         patchThread(activeThreadId, (current) => ({
           conversation: appendOptimisticUserMessage(current.conversation, optimisticUserMessage),
@@ -1973,10 +2025,13 @@ export function Composer({
           : {}),
       }))
       try {
-        const prepared = await waitForPreparation(prepareModel(selectedModelKey), controller.signal)
+        const prepared = await waitForPreparation(
+          prepareModel(selectedModelKey),
+          preparationController.signal
+        )
         const current = getSnapshot()
         if (
-          controller.signal.aborted ||
+          preparationController.signal.aborted ||
           current.activeSession !== activeThreadId ||
           current.draftGeneration !== state.draftGeneration ||
           current.modelSelectionGeneration !== state.modelSelectionGeneration ||
@@ -2011,7 +2066,7 @@ export function Composer({
         }
         return false
       } finally {
-        if (!preparationInstanceId && preparationWait.current === controller)
+        if (!preparationInstanceId && preparationWait.current === preparationController)
           preparationWait.current = null
         if (!preparationInstanceId && presentAsUserMessage && activeThreadId) {
           patchThread(activeThreadId, (current) => ({
@@ -2044,12 +2099,13 @@ export function Composer({
       const openingPermissionMode = pendingMode ?? state.globalPermissionMode
       const opened = await openSession({
         projectPath,
+        projectRole: pageProjectRole(state.mainView, state.homeSelectedProjectId),
         modelId: exactDraftModelId || state.model || undefined,
         reasoningEffort: selectedEffort,
         permissionMode: openingPermissionMode,
         prepareRuntime: true,
         serviceInstanceId: preparationInstanceId,
-        signal: preparationController?.signal,
+        signal: preparationController.signal,
       })
       if (!submissionCurrent()) return false
       if (!opened?.session_id || opened.runtime_id !== 'codex' || !opened.readiness.ready) {
@@ -2295,8 +2351,10 @@ export function Composer({
       )
     }
     set({ composerTaskType: '' })
+    // Once dispatched, keep the enqueue result even if the composer is no longer active.
     const delivered = await postTurn(targetSessionId, input, state.collaborationMode, {
       ...targetAdmission,
+      workbenchBinding,
       expectedModelId: selectedModelKey,
       serviceInstanceId: preparationInstanceId,
       followUpMode: submittedFollowUpMode,
@@ -2406,7 +2464,7 @@ export function Composer({
   }
 
   const submit = (
-    message = text,
+    message: string | undefined = undefined,
     references = pendingRefs,
     preserveDraft = false
   ): Promise<boolean> => {
@@ -2440,7 +2498,11 @@ export function Composer({
     }
     submissionInFlight.current = true
     setSubmittingMessage(true)
-    return submitOnce(message, references, preserveDraft).finally(() => {
+    return submitOnce(
+      message ?? composerDraft.prepareSubmission(),
+      references,
+      preserveDraft
+    ).finally(() => {
       preparationWait.current = null
       submissionInFlight.current = false
       setSubmittingMessage(false)
@@ -2478,7 +2540,7 @@ export function Composer({
       return
     draftSubmissionConsumed.current = true
     set({ composerSubmitRequested: false })
-    if (scoped) void submit(composerDraft.getSnapshot(), [])
+    if (scoped) void submit(undefined, [])
     else void submit()
   })
 
@@ -2783,6 +2845,7 @@ export function Composer({
     if (queued.serverPresent === false) {
       const result = await postTurn(sessionId, queued.input, state.collaborationMode, {
         clientUserMessageId: queuedMessageId,
+        workbenchBinding: captureWorkbenchTurn(),
         assistantContextRevision: queued.assistantContextRevision,
         activeDocument: queued.activeDocument,
         selectedLiteratureIds: queued.selectedLiteratureIds,
@@ -2941,7 +3004,7 @@ export function Composer({
     !modelAvailable ||
     creditBlocked ||
     Boolean(thread.terminated) ||
-    Boolean(thread.recoveryPending) ||
+    recoveryBlocksSubmission ||
     selectionBlocked ||
     queuedMessages.length > 0
 
@@ -3180,7 +3243,7 @@ export function Composer({
               className={cx(
                 composerDropZoneClass(home, draggingFiles, surface),
                 inline &&
-                  '!min-h-[var(--vds-floating-composer-height)] !flex-row flex-wrap items-center gap-[var(--vds-space-1)] !rounded-[var(--vds-radius-6)] !px-[var(--vds-space-3)] !pt-[var(--vds-space-2)] !pb-[var(--vds-space-3)]'
+                  '!min-h-[var(--vds-floating-composer-height)] !flex-row flex-wrap items-center gap-[var(--vds-space-1)] !rounded-[var(--vds-radius-6)] !px-[var(--vds-space-3)] !py-[var(--vds-space-2)]'
               )}
             >
               {draggingFiles && (
@@ -3523,11 +3586,11 @@ export function Composer({
                       disabled={modeChanging}
                       aria-busy={modeChanging}
                       aria-haspopup="menu"
-                      className={`min-h-[var(--vds-control-height-md)] min-w-[var(--vds-control-height-md)] overflow-hidden gap-[var(--vds-space-2)] px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] ${inline ? 'order-2 !size-[var(--vds-space-8)] !p-0' : ''} ${activeModeMeta.tone === 'danger' ? '!text-[var(--vds-warning-text-primary)]' : ''}`}
+                      className={`min-h-[var(--vds-control-height-md)] min-w-[var(--vds-control-height-md)] overflow-hidden gap-[var(--vds-space-2)] px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] ${inline ? 'order-2 !size-[var(--vds-space-8)] !p-0' : ''} ${activeModeMeta.tone === 'danger' ? '!text-[var(--vds-error-text-primary)]' : ''}`}
                       icon={
                         <IconFont
                           type={modeControlIcon}
-                          className={`text-[length:var(--vds-font-body-lv2)] leading-none ${activeModeMeta.tone === 'danger' ? 'text-[var(--vds-warning-text-primary)]' : 'text-[var(--vds-icon-outline-default)]'}`}
+                          className={`text-[length:var(--vds-font-body-lv2)] leading-none ${activeModeMeta.tone === 'danger' ? 'text-[var(--vds-error-text-primary)]' : 'text-[var(--vds-icon-outline-default)]'}`}
                         />
                       }
                     >
@@ -3548,12 +3611,9 @@ export function Composer({
                   </PopoverTrigger>
                   {/* 权限模式菜单: 内容照设计稿, 图标 + 档位名 + 描述; 位置由 Popover 自动上翻。 */}
                   <PopoverContent
-                    className="no-drag z-[var(--vds-z-popover)] !max-w-[var(--vds-composer-mode-menu-viewport-max-width)] gap-0 rounded-[var(--vds-radius-4)]"
+                    className="no-drag z-[var(--vds-z-popover)] !max-w-[var(--vds-composer-mode-menu-viewport-max-width)] !gap-[var(--vds-space-1)] rounded-[var(--vds-radius-4)]"
                     data-testid="mode-menu"
                   >
-                    <div className="mb-[var(--vds-space-2)] pt-[10px] px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-6)]">
-                      {t('composer.modeMenuTitle')}
-                    </div>
                     {currentModeInfo?.switch_warning && (
                       <p className="px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-warning-text-primary)] [contain:inline-size]">
                         {t('composer.modeUnconfirmed')}
@@ -3578,16 +3638,16 @@ export function Composer({
                           onClick={() => requestMode(m)}
                         >
                           <span
-                            className={`grid size-[var(--vds-space-8)] flex-none place-items-center rounded-[var(--vds-radius-4)] border-[length:var(--vds-border-width-1)] bg-[var(--vds-bg-white-default)] ${meta.tone === 'danger' ? 'border-[var(--vds-warning-light-border)] text-[var(--vds-warning-text-primary)]' : 'border-[var(--vds-border-default)] text-[var(--vds-icon-outline-default)]'}`}
+                            className={`grid size-[var(--vds-space-8)] flex-none place-items-center rounded-[var(--vds-radius-4)] border-[length:var(--vds-border-width-1)] bg-[var(--vds-bg-white-default)] ${meta.tone === 'danger' ? 'border-[var(--vds-error-light-border)] text-[var(--vds-error-text-primary)]' : 'border-[var(--vds-border-default)] text-[var(--vds-icon-outline-default)]'}`}
                           >
                             <IconFont
                               type={PERMISSION_MODE_ICON_TYPES[m] ?? 'icon-qingqiupizhun'}
-                              className="text-[15px] leading-none"
+                              className="text-[length:var(--vds-icon-7)] leading-none"
                             />
                           </span>
                           <span className="min-w-0 flex-1">
                             <span
-                              className={`flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] ${meta.tone === 'danger' ? 'text-[var(--vds-warning-text-primary)]' : 'text-[var(--vds-text-primary)]'}`}
+                              className={`flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] ${meta.tone === 'danger' ? 'text-[var(--vds-error-text-primary)]' : 'text-[var(--vds-text-primary)]'}`}
                             >
                               {meta.label}
                               {active &&
@@ -3598,11 +3658,15 @@ export function Composer({
                                       : t('composer.modePendingConfirmation')}
                                   </span>
                                 ) : (
-                                  <span className="text-[12.5px] text-[var(--accent-ink)]">✓</span>
+                                  <span
+                                    className={`text-[12.5px] ${meta.tone === 'danger' ? 'text-[var(--vds-error-text-primary)]' : 'text-[var(--accent-ink)]'}`}
+                                  >
+                                    ✓
+                                  </span>
                                 ))}
                             </span>
                             <span
-                              className={`block min-w-0 whitespace-normal break-words text-left text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] ${meta.tone === 'danger' ? 'text-[var(--vds-warning-text-primary)]' : 'text-[var(--vds-text-6)]'}`}
+                              className={`block min-w-0 whitespace-normal break-words text-left text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] ${meta.tone === 'danger' ? 'text-[var(--vds-error-text-primary)]' : 'text-[var(--vds-text-6)]'}`}
                             >
                               {meta.hint}
                             </span>
@@ -3612,9 +3676,9 @@ export function Composer({
                     })}
                     {fullAccessConfirmOpen && (
                       /* 上边框去掉: 确认区仅靠警告底色与圆角与菜单项区分, 不再加分割线。 */
-                      <div className="mx-[var(--vds-space-1)] mb-[var(--vds-space-1)] mt-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] bg-[var(--vds-warning-light-bg-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] [contain:inline-size]">
+                      <div className="mx-[var(--vds-space-1)] mb-[var(--vds-space-1)] mt-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] bg-[var(--vds-error-light-bg-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] [contain:inline-size]">
                         {/* 标题前不再加 shield icon; 按钮统一用 Button 组件 variant/size, 不手写样式。 */}
-                        <div className="text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] text-[var(--vds-warning-text-primary)]">
+                        <div className="text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] text-[var(--vds-error-text-primary)]">
                           <span>{MODE_FULL_ACCESS_CONFIRM_TITLE}</span>
                         </div>
                         <p className="mb-[var(--vds-space-2)] mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
@@ -3632,7 +3696,7 @@ export function Composer({
                           <Button
                             type="button"
                             data-testid="mode-bypassPermissions-confirm"
-                            variant="warning"
+                            variant="danger"
                             size="md"
                             onClick={() => requestMode('bypassPermissions')}
                           >
@@ -3642,7 +3706,7 @@ export function Composer({
                       </div>
                     )}
                     {(showsNextTurn || currentModeInfo?.switch_warning) && running && (
-                      <div className="mt-[var(--vds-space-2)] mb-[var(--vds-space-1)] flex items-center justify-between gap-[var(--vds-space-2)] border-t border-solid border-[var(--vds-border-default)] pt-[var(--vds-space-2)]">
+                      <div className="mt-[var(--vds-space-2)] mb-[var(--vds-space-1)] flex items-center justify-between gap-[var(--vds-space-2)] border-t border-solid border-[var(--vds-divider-menu)] pt-[var(--vds-space-2)]">
                         <p className="m-0 min-w-0 flex-1 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-6)]">
                           {t('composer.modeCurrentTask', { mode: activeModeMeta.label })}
                         </p>
@@ -3682,7 +3746,12 @@ export function Composer({
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
-                        <AlertDialogCancel data-testid="mode-application-cancel">
+                        <AlertDialogCancel
+                          variant={
+                            modeConfirmation?.mode === 'bypassPermissions' ? 'outline' : 'ghost'
+                          }
+                          data-testid="mode-application-cancel"
+                        >
                           {t('composer.cancel')}
                         </AlertDialogCancel>
                         <AlertDialogAction
@@ -3695,7 +3764,7 @@ export function Composer({
                         <AlertDialogAction
                           data-testid="mode-application-now"
                           variant={
-                            modeConfirmation?.mode === 'bypassPermissions' ? 'warning' : 'primary'
+                            modeConfirmation?.mode === 'bypassPermissions' ? 'danger' : 'primary'
                           }
                           onClick={() => confirmMode('interrupt_continue')}
                         >
@@ -3784,7 +3853,7 @@ export function Composer({
                         !contextReady && 'context',
                         !selectedSkillsReady && 'skills',
                         thread.terminated === true && 'terminated',
-                        thread.recoveryPending && 'recovery',
+                        recoveryBlocksSubmission && 'recovery',
                         creditBlocked && 'credits',
                         !modelAvailable && 'model',
                         launching && 'launching',
@@ -3800,48 +3869,28 @@ export function Composer({
                         ? 'submitting'
                         : launching
                           ? 'opening'
-                          : running || interrupting
+                          : resourceFinalizing || running || interrupting
                             ? 'queueing'
                             : 'idle'
                     }
                     aria-busy={launching || submittingMessage}
-                    aria-label={
-                      editing
-                        ? t('composer.editQueued')
-                        : running || interrupting
-                          ? RUNNING_SEND_HINT_TITLE
-                          : t('composer.sendMessage')
-                    }
+                    aria-label={sendButtonLabel}
                     onClick={() => void submit()}
                     disabled={!canSend || submittingMessage}
                     variant={surface === 'assistant' ? 'primary' : 'ghostIcon'}
                     size={surface === 'assistant' ? 'md' : 'icon'}
                     unstyled
                     className={`${sendButtonClass(surface, canSend, launching || submittingMessage)}${inline ? ' order-4' : ''}`}
-                    title={
-                      editing
-                        ? t('composer.editQueued')
-                        : running || interrupting
-                          ? RUNNING_SEND_HINT_TITLE
-                          : creditBlocked
-                            ? t('composer.creditsExhaustedTitle')
-                            : !modelAvailable
-                              ? t(
-                                  authenticated
-                                    ? 'composer.noModelAuthenticatedSendTitle'
-                                    : 'composer.noModelSendTitle'
-                                )
-                              : !runtimeReady
-                                ? t('composer.runtimeNotReady')
-                                : launching
-                                  ? t('composer.creating')
-                                  : t('composer.sendMessage')
-                    }
+                    title={sendButtonHint ?? sendButtonLabel}
                   >
                     {launching || submittingMessage ? (
                       <Spinner imageSrc={aiThinking} size="sm" aria-hidden="true" />
                     ) : (
-                      <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
+                      <ArrowUp
+                        size={16}
+                        className="[--vds-icon-stroke-width:var(--vds-composer-send-icon-stroke)]"
+                        aria-hidden="true"
+                      />
                     )}
                   </Button>
                 )}

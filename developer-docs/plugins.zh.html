@@ -387,7 +387,7 @@ version: &quot;0.1.0&quot;
 }
 </code></pre>
 <h2 id="create--请求卡片">请求卡片</h2>
-<p>安装并启用后，AI 使用以下 <code>scholarseed_bridge</code> 工具参数请求卡片：</p>
+<p>安装并启用后，AI 运行 <code>scholarseed-cli component request</code> 请求卡片，通过 <code>--json</code> 传入下方的 <code>request</code> 对象。</p>
 <pre><code class="language-json">{
   &quot;capability&quot;: &quot;component&quot;,
   &quot;operation&quot;: &quot;request&quot;,
@@ -702,18 +702,18 @@ const LEGACY_SELECTION = 'literature.selection';
 <article id="api" data-page="api" aria-label="Plugin 可用 API"><a class="source" href="plugins/api.zh.md">查看 Markdown 源文档</a><h1 id="api--plugin-可用-api">Plugin 可用 API</h1>
 <p><strong>简体中文</strong> · <a href="plugins.html#api">English</a> · <a href="plugins.zh.html#api">离线阅读</a></p>
 <p><a href="#guide">Plugin 概览</a></p>
-<p><code>scholarseed-bridge</code> 是书深后端的 CLI，供 Agent 查询资料、管理文献和展示对话卡片。Skill 通过 CLI 调用这些能力；卡片界面使用<a href="#api--前端-sdk">前端 SDK</a>。</p>
+<p><code>scholarseed-cli</code> 是书深后端的 CLI，供 Agent 查询资料、管理文献和展示对话卡片。Skill 通过 CLI 调用这些能力；卡片界面使用<a href="#api--前端-sdk">前端 SDK</a>。</p>
 <h2 id="api--使用-cli">使用 CLI</h2>
-<p>在书深的 Agent 执行环境中运行，命令格式为 <code>scholarseed-bridge &lt;能力组&gt; &lt;操作&gt; --json '&lt;请求&gt;'</code>：</p>
-<pre><code class="language-sh">scholarseed-bridge history list --json '{&quot;limit&quot;:5}'
-scholarseed-bridge component catalog --json '{&quot;include_ui&quot;:true}'
-scholarseed-bridge component preflight --json '{&quot;slots&quot;:[&quot;reading.focus&quot;]}'
+<p>在书深的 Agent 执行环境中运行，命令格式为 <code>scholarseed-cli &lt;能力组&gt; &lt;操作&gt; --json '&lt;请求&gt;'</code>：</p>
+<pre><code class="language-sh">scholarseed-cli history list --json '{&quot;limit&quot;:5}'
+scholarseed-cli component catalog --json '{&quot;include_ui&quot;:true}'
+scholarseed-cli component preflight --json '{&quot;slots&quot;:[&quot;reading.focus&quot;]}'
 </code></pre>
 <p>CLI 自动使用当前会话的项目和授权。用 <code>--help</code> 查看参数：</p>
-<pre><code class="language-sh">scholarseed-bridge --help
-scholarseed-bridge component request --help
+<pre><code class="language-sh">scholarseed-cli --help
+scholarseed-cli component request --help
 </code></pre>
-<p>AI 还可以通过模型工具 <code>scholarseed_bridge</code> 调用后端，参数格式为 <code>{capability, operation, request}</code>。本页的 JSON 示例使用这个格式；CLI 的 <code>--json</code> 只接收其中的 <code>request</code>。</p>
+<p>本页用 <code>{capability, operation, request}</code> 表示操作。调用 CLI 时，将 <code>capability</code> 和 <code>operation</code> 作为位置参数，内部 <code>request</code> 对象通过 <code>--json</code> 传入。</p>
 <h2 id="api--查询实际契约">查询实际契约</h2>
 <p>在已安装对应版本后端的 Python 环境运行：</p>
 <pre><code class="language-sh">python -m service.cli.plugins describe
@@ -814,7 +814,7 @@ mount(state =&gt; React.createElement(Notes, { state }));
 <pre><code class="language-json">{&quot;capability&quot;:&quot;contract&quot;,&quot;operation&quot;:&quot;describe&quot;,&quot;request&quot;:{&quot;target_capability&quot;:&quot;literature&quot;,&quot;target_operation&quot;:&quot;read&quot;}}
 </code></pre>
 <h3 id="api--当前-cli-工具列表">当前 CLI 工具列表</h3>
-<p>表中名称接在 <code>scholarseed-bridge</code> 后。</p>
+<p>表中名称接在 <code>scholarseed-cli</code> 后。</p>
 <table>
 <thead>
 <tr>
@@ -1091,7 +1091,7 @@ mount(state =&gt; React.createElement(Notes, { state }));
 </tr>
 </tbody>
 </table>
-</article><footer>正文由仓库 Markdown 生成。修改源文档后运行 <code>python doc/plugins/build.py</code> 更新中英文页面。</footer></main>
+</article><footer>正文由仓库 Markdown 生成。修改源文档后运行 <code>python developer-docs/plugins/build.py</code> 更新中英文页面。</footer></main>
     <aside class="outline" aria-label="本页目录"><h2>本页目录</h2><div id="outline"></div></aside>
   </div>
   <script>

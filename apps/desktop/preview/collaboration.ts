@@ -180,7 +180,7 @@ export const PDFE_ROLES = [
     focus: 'roleDesignFocus',
     knowledge: [
       { title: 'knowledgeDesign', path: 'apps/desktop/DESIGN.md' },
-      { title: 'knowledgeDesignMap', path: 'apps/desktop/docs/architecture/design-map.md' },
+      { title: 'knowledgeDesignMap', path: 'apps/desktop/docs/design/foundations.md' },
       { title: 'knowledgeComponents', path: 'apps/desktop/docs/design/components.md' },
       { title: 'knowledgeInteraction', path: 'apps/desktop/docs/design/interaction.md' },
     ],

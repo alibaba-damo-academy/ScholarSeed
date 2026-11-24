@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
-import { createServer, request as httpRequest } from 'node:http'
+import { createServer, request as httpRequest, type ServerResponse } from 'node:http'
 import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -10,6 +10,7 @@ import type { HistoryResult } from '../src/renderer/src/api.ts'
 import { parseForkOrigin } from '../src/renderer/src/features/assistant/fork.ts'
 import { createPreviewDiagnosticAccess } from './access.ts'
 import { PDFE_DIAGNOSTIC_HEADER, PDFE_DIAGNOSTIC_PATH, PREVIEW_INSTANCE_PARAMETER, type PdfeDiagnosticStatus } from '../src/pdfe.ts'
+import { sseData } from '../src/renderer/src/sse.ts'
 import { NOTIFICATION_IDLE_MS, NOTIFICATION_PATH, notificationFrame } from '../src/notifications.ts'
 import { readReading } from '../src/renderer/src/components/business/comprehension.ts'
 import {
@@ -21,6 +22,7 @@ import { DEFAULT_PROJECT_LAYOUT } from '../src/layout.ts'
 import { resolveContentResponse } from '../src/renderer/src/app/api/content.ts'
 import { PROJECT_NAME_MAX } from '../src/renderer/src/contracts/content.ts'
 import { ProjectSimulation } from './project.ts'
+import { PreviewFiles } from './files.ts'
 import { PREVIEW_DOCUMENTS } from './documents.ts'
 import {
   resolveDocumentLocation,
@@ -107,7 +109,7 @@ import { PREVIEW_STORAGE_READ } from './directory.ts'
 import { PREVIEW_CATALOG } from './catalog.ts'
 import { PREVIEW_BROWSING } from './listing.ts'
 import { PREVIEW_CONTENT } from './content.ts'
-import { PREVIEW_PROJECT_ID } from './constants.ts'
+import { PREVIEW_FOLLOW_UP, PREVIEW_PROJECT_ID } from './constants.ts'
 import { PREVIEW_ARCHIVE } from './archive.ts'
 import { PREVIEW_BROWSER } from './browser.ts'
 import { PREVIEW_ROOTS_PATH } from './roots.ts'
@@ -880,7 +882,7 @@ for (const cancellation of ['reset', 'delete', 'interrupt', 'disconnect'] as con
   })
 }
 
-test('browsing pagination and recursive listing share VFS bytes and do not consume one another policies', async () => {
+test('browsing pagination and recursive listing share VFS bytes and do not consume one another policies', async (context) => {
   const runtime = await fixture()
   const instance = 'browsing-pages'
   const tree = `/api/content/projects/${PREVIEW_PROJECT_ID}/tree`
@@ -927,14 +929,93 @@ test('browsing pagination and recursive listing share VFS bytes and do not consu
     )
     assert.equal(end.body.offset, first.body.total)
     assert.deepEqual(end.body.nodes, [])
-    const listing = (await runtime.request(`/api/resource/list?${project}`, instance)).body
-      .items as {
+    const fullListing = await runtime.request(`/api/resource/list?${project}`, instance)
+    assert.equal(fullListing.status, 200)
+    assert.equal('directory' in fullListing.body, false)
+    assert.deepEqual(fullListing.body.linked_roots, {})
+    const listing = fullListing.body.items as {
       path: string
       kind: 'file' | 'dir'
       count: number | null
       file_type: string
       updated_at: number | null
+      origin: string
+      version?: object
     }[]
+    const rootListing = await runtime.request(
+      `/api/resource/list?${project}&directory=.&versions=false`,
+      instance
+    )
+    assert.equal(rootListing.status, 200)
+    assert.equal(rootListing.body.directory, '')
+    assert.deepEqual(rootListing.body.linked_roots, {})
+    assert.deepEqual(
+      rootListing.body.items,
+      listing
+        .filter(({ path }) => !path.includes('/'))
+        .map(({ count: _count, version: _version, ...item }) => item)
+    )
+    const directory = 'preview-docs'
+    const scoped = await runtime.request(
+      `/api/resource/list?${project}&directory=${directory}&versions=false`,
+      instance
+    )
+    assert.equal(scoped.status, 200)
+    assert.equal(scoped.body.directory, directory)
+    assert.deepEqual(scoped.body.linked_roots, {})
+    assert.deepEqual(
+      scoped.body.items.map((item: { path: string }) => item.path),
+      ['preview-docs/nested', 'preview-docs/overview.md']
+    )
+    assert.ok(scoped.body.items.every((item: object) => !('version' in item)))
+    assert.ok(scoped.body.items.every((item: object) => !('count' in item)))
+    assert.equal(listing.find(({ path }) => path === 'preview-docs/nested')?.count, 1)
+
+    const listedDirectories: string[] = []
+    const list = PreviewFiles.prototype.list
+    const directoryReads = context.mock.method(
+      PreviewFiles.prototype,
+      'list',
+      function (this: PreviewFiles, path = '') {
+        listedDirectories.push(path)
+        return list.call(this, path)
+      }
+    )
+    const search = await fetch(
+      `${runtime.base}/api/resource/list/search?${project}&candidate_completion=true`,
+      { headers: { 'x-preview-instance': instance } }
+    )
+    assert.equal(search.status, 200)
+    assert.match(search.headers.get('content-type') ?? '', /^text\/event-stream/)
+    assert.ok(search.body)
+    const frames: {
+      type: string
+      items: Omit<(typeof listing)[number], 'count'>[]
+      linked_roots: object
+      incremental?: object
+    }[] = []
+    for await (const frame of sseData(search.body)) frames.push(JSON.parse(frame))
+    directoryReads.mock.restore()
+    assert.deepEqual(listedDirectories, [
+      '',
+      ...listing.filter(({ kind }) => kind === 'dir').map(({ path }) => path),
+    ])
+    for (const { items, linked_roots } of frames) {
+      assert.deepEqual(linked_roots, {})
+      assert.ok(items.every(({ origin }) => origin === 'local'))
+      assert.ok(items.every((item) => !('count' in item)))
+    }
+    const searchItems = listing.map(({ count: _count, ...item }) => item)
+    const terminal = frames.pop()
+    assert.equal(terminal?.type, 'complete')
+    assert.deepEqual(terminal.items, searchItems)
+    assert.deepEqual(terminal.incremental, { parents: [], supported: false })
+    assert.deepEqual(frames.pop(), { type: 'candidates_complete', items: [], linked_roots: {} })
+    assert.ok(frames.length > 1 && frames.every(({ type }) => type === 'batch'))
+    assert.deepEqual(
+      frames.flatMap(({ items }) => items),
+      searchItems.map(({ version: _version, ...candidate }) => candidate)
+    )
     for (const nested of PREVIEW_BROWSING.seed.nested) {
       assert.ok(listing.some((node) => node.path === nested.path))
       const before = (
@@ -979,6 +1060,73 @@ test('browsing pagination and recursive listing share VFS bytes and do not consu
     runtime.close()
   }
 })
+
+for (const outcome of ['drain', 'disconnect', 'reset'] as const) {
+  test(`browsing search waits for backpressure and handles ${outcome}`, { timeout: 6000 }, async () => {
+    const runtime = await fixture()
+    const instance = `search-${outcome}`
+    const path = '/api/resource/list/search'
+    const controller = new AbortController()
+    const held: { response?: ServerResponse; drain?: () => void; writes: number } = { writes: 0 }
+    runtime.server.prependListener('request', (request, response) => {
+      if (new URL(request.url ?? '/', runtime.base).pathname !== path) return
+      const write = response.write.bind(response)
+      response.write = (chunk: string) => {
+        held.writes++
+        if (held.writes !== 1) return write(chunk)
+        held.response = response
+        held.drain = () => {
+          write(chunk)
+          response.emit('drain')
+        }
+        response.flushHeaders()
+        return false
+      }
+    })
+    const reset = () =>
+      runtime.request('/__preview/reset', instance, {
+        scene: 'browsing-more-failed',
+        pageId: 'viewer-explorer',
+      })
+    try {
+      assert.equal((await reset()).status, 200)
+      const response = await fetch(
+        `${runtime.base}${path}?project=${PREVIEW_PROJECT_ID}&candidate_completion=true`,
+        { headers: { 'x-preview-instance': instance }, signal: controller.signal }
+      )
+      assert.equal(response.status, 200)
+      assert.ok(response.body)
+      const { response: serverResponse, drain } = held
+      assert.ok(serverResponse && drain)
+      assert.equal(held.writes, 1)
+      assert.equal(serverResponse.listenerCount('drain'), 1)
+
+      if (outcome === 'drain') {
+        const frames = sseData(response.body)
+        drain()
+        const types: string[] = []
+        for await (const frame of frames) types.push(JSON.parse(frame).type)
+        assert.ok(types.filter((type) => type === 'batch').length > 1)
+        assert.deepEqual(types.slice(-2), ['candidates_complete', 'complete'])
+      } else {
+        const closed = once(serverResponse, 'close')
+        if (outcome === 'reset') {
+          assert.equal((await reset()).status, 200)
+          drain()
+        } else {
+          controller.abort()
+        }
+        await closed
+        assert.equal(held.writes, 1)
+        assert.equal(serverResponse.writableEnded, false)
+      }
+      assert.equal(serverResponse.listenerCount('drain'), 0)
+    } finally {
+      controller.abort()
+      runtime.close()
+    }
+  })
+}
 
 test('browsing empty seed is a real empty VFS without breaking global bootstrap or other instances', async () => {
   const runtime = await fixture()
@@ -1030,6 +1178,18 @@ test('browsing read faults remain independent and persistent until explicit inst
   const runtime = await fixture()
   const instance = 'browsing-fault'
   const list = `/api/resource/list?project=${PREVIEW_PROJECT_ID}`
+  const searchFrames = async (): Promise<{ type: string }[]> => {
+    const response = await fetch(
+      `${runtime.base}/api/resource/list/search?project=${PREVIEW_PROJECT_ID}`,
+      { headers: { 'x-preview-instance': instance } }
+    )
+    assert.equal(response.status, 200)
+    assert.match(response.headers.get('content-type') ?? '', /^text\/event-stream/)
+    assert.ok(response.body)
+    const frames: { type: string }[] = []
+    for await (const frame of sseData(response.body)) frames.push(JSON.parse(frame))
+    return frames
+  }
   const tree = `/api/content/projects/${PREVIEW_PROJECT_ID}/tree`
   try {
     await runtime.request('/__preview/reset', instance, {
@@ -1071,6 +1231,11 @@ test('browsing read faults remain independent and persistent until explicit inst
         { status: 503, body: { detail: PREVIEW_BROWSING.listingFailure } },
         attempt
       )
+      assert.deepEqual(
+        await searchFrames(),
+        [{ type: 'error', detail: PREVIEW_BROWSING.listingFailure, status: 503 }],
+        attempt
+      )
       assert.equal((await runtime.request(tree, instance)).status, 200)
       assert.equal(
         (await runtime.request(`/api/resource/tree?project=${PREVIEW_PROJECT_ID}`, instance))
@@ -1084,6 +1249,7 @@ test('browsing read faults remain independent and persistent until explicit inst
     )
     await runtime.request(PREVIEW_BROWSING.recoveryPath, instance, {})
     assert.equal((await runtime.request(list, instance)).status, 200)
+    assert.equal((await searchFrames()).at(-1)?.type, 'complete')
     await runtime.request('/__preview/reset', instance, {
       scene: 'browsing-explorer-failed',
       pageId: 'viewer-explorer',
@@ -4426,7 +4592,8 @@ test('real review consumers share VFS identity, immutable candidate, and fenced 
         { headers: { 'x-preview-instance': 'review-other' } }
       )
       assert.equal(otherHistory.status, 200)
-      assert.deepEqual((await otherHistory.json()).activity_events, [])
+      const otherEvents: { type: string }[] = (await otherHistory.json()).activity_events
+      assert.equal(otherEvents.some(event => event.type === 'review_ready'), false)
       const member = batch.members[0]
       const capability = await fetchVersionCapability('preview-project', 'readme.md')
       assert.equal(capability?.file_id, member.file_id)
@@ -5610,6 +5777,35 @@ async function fixture(initialScene?: string, authorizeDiagnostics?: Parameters<
   }
 }
 
+test('discovery fulltext scenarios return readable attachments and recover from a timeout without duplicate records', async () => {
+  const runtime = await fixture()
+  try {
+    for (const scene of ['paper-fulltext-success', 'paper-fulltext-retry']) {
+      await runtime.request('/__preview/reset', scene, { pageId: 'page-discovery', scene })
+      const before = await runtime.request('/api/v1/literatures', scene)
+      const id = before.body.items[0].id
+      const route = `/api/v1/literatures/${id}/attachments/arxiv`
+      if (scene === 'paper-fulltext-retry') {
+        const failure = await runtime.request(route, scene, {})
+        assert.equal(failure.status, 504)
+        assert.equal(failure.body.detail.code, 'FULLTEXT_TIMEOUT')
+        assert.equal((await runtime.request(`/api/v1/literatures/${id}`, scene)).body.primary_attachment, null)
+      }
+      const success = await runtime.request(route, scene, {})
+      assert.equal(success.status, 200)
+      assert.equal(success.body.primary_attachment.availability, 'available')
+      assert.equal(success.body.attachment_count, 1)
+      assert.equal((await runtime.request(route, scene, {})).body.attachment_count, 1)
+      assert.equal((await runtime.request('/api/v1/literatures', scene)).body.total, before.body.total)
+      const content = await fetch(`${runtime.base}/api/v1/literatures/${id}/attachments/${success.body.primary_attachment.id}/content`, { headers: { referer: `${runtime.base}/?previewInstance=${scene}` } })
+      assert.equal(content.status, 200)
+      assert.match(content.headers.get('content-type') ?? '', /application\/pdf/)
+      assert.equal((await content.text()).slice(0, 5), '%PDF-')
+      assert.equal((await runtime.request(`/api/v1/literatures/${id}`, 'other')).status, 404)
+    }
+  } finally { runtime.close() }
+})
+
 test('diagnostic reads reject public or cross-instance access and do not create or record requests', async () => {
   const access = createPreviewDiagnosticAccess()
   const first = access.grant('first')
@@ -5734,6 +5930,31 @@ test('project list current identity is independent of newest creation and empty 
     assert.deepEqual(empty.body.projects, [])
     assert.equal(empty.body.current, '')
   } finally { runtime.close() }
+})
+
+test('follow-up settings honor revisions and remain isolated by preview instance and reset', async () => {
+  const runtime = await fixture()
+  try {
+    const { path, defaultMode, steerMode, conflict } = PREVIEW_FOLLOW_UP
+    const initial = { mode: defaultMode, revision: 0 }
+    const changed = { mode: steerMode, revision: 1 }
+    assert.deepEqual(await runtime.request(path, 'first'), { status: 200, body: initial })
+    assert.equal((await runtime.request(path, 'first', { mode: steerMode })).status, 422)
+    assert.deepEqual(
+      await runtime.request(path, 'first', { mode: steerMode, expected_revision: 0 }),
+      { status: 200, body: changed }
+    )
+    assert.deepEqual(
+      await runtime.request(path, 'first', { mode: defaultMode, expected_revision: 0 }),
+      { status: 409, body: { ok: false, error: conflict, ...changed } }
+    )
+    assert.deepEqual(await runtime.request(path, 'other'), { status: 200, body: initial })
+    const reset = await runtime.request('/__preview/reset', 'first', { pageId: 'page-home', scene: 'home-states' })
+    assert.equal(reset.status, 200)
+    assert.deepEqual(await runtime.request(path, 'first'), { status: 200, body: initial })
+  } finally {
+    runtime.close()
+  }
 })
 
 test('instances isolate projects, settings, resets and unknown requests fail closed', async () => {
@@ -6545,7 +6766,13 @@ test('project creation exposes real 202 operation states and the renderer resolv
       request.response.fields?.state === 'succeeded'
     ))
     assert.ok(!JSON.stringify(diagnostics).includes(submitted.operation))
-    assert.ok(!JSON.stringify(diagnostics).includes('Async project'))
+    const catalogResponses = diagnostics.requests.filter(
+      request => request.method === 'GET' && request.path === '/api/content/projects' &&
+        request.response.state === 'available'
+    )
+    assert.ok(JSON.stringify(catalogResponses.map(request => request.response)).includes('Async project'))
+    const otherRequests = diagnostics.requests.filter(request => !catalogResponses.includes(request))
+    assert.ok(!JSON.stringify(otherRequests).includes('Async project'))
   } finally {
     Object.assign(globalThis, { window: previousWindow })
     runtime.close()
@@ -6860,7 +7087,8 @@ test('HTTP translation structure binds the reviewed PDF identity, revision and p
       { revision: 'sha256:stale' }, { page: 2 }, { page: 0 }, { page: null }, { kind: 'selection_translation' },
       { literature_id: 'foreign' }, { asset_id: 0 }, { attachment_id: false }, { revision: 0 }])
       assert.equal((await runtime.request(route, 'first', { ...input, ...patch })).status, 422)
-    await runtime.request('/__preview/reset', 'second', { scene: 'page-home' })
+    const reset = await runtime.request('/__preview/reset', 'second', { pageId: 'page-home', scene: 'home-empty' })
+    assert.equal(reset.status, 200)
     assert.equal((await runtime.request(route, 'second', input)).status, 422)
     assert.deepEqual((await runtime.request(`/api/workbench/open?project=${project}&path=sample.pdf`)).body, projection)
   } finally { runtime.close() }

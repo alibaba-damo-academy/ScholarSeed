@@ -1,3 +1,4 @@
+import { perception } from '../../contracts/perception'
 import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
 import { createPortal } from 'react-dom'
@@ -147,7 +148,7 @@ const MARKDOWN_CITATION_MARKER_CLASS =
 const REFERENCE_PREVIEW_CLOSE_MS = 180
 const FRAGMENT_HIGHLIGHT_DURATION_MS = 1
 const MARKDOWN_PAPER_CLASS =
-  '!mx-auto !my-[var(--vds-space-6)] flex min-h-[calc(100%_-_var(--vds-space-6)*2)] w-[calc(100%_-_var(--vds-space-6)*2)] max-w-none flex-col rounded-[var(--vds-radius-2)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] !px-[calc(var(--vds-space-8)*2)] !py-[calc(var(--vds-space-8)*2)] shadow-[var(--vds-shadow-1-center)] [--crepe-font-default:var(--vds-font-main)] [--crepe-font-title:var(--vds-font-main)] [@container(max-width:760px)]:!mx-[var(--vds-space-3)] [@container(max-width:760px)]:!my-[var(--vds-space-3)] [@container(max-width:760px)]:w-[calc(100%_-_var(--vds-space-3)*2)] [@container(max-width:760px)]:!px-[var(--vds-space-8)] [@container(max-width:760px)]:!py-[var(--vds-space-8)] [&>.ProseMirror]:!m-0 [&>.ProseMirror]:!w-full [&>.ProseMirror]:!min-h-0 [&>.ProseMirror]:!flex-1 [&>.ProseMirror]:!border-0 [&>.ProseMirror]:!p-0 [&>.ProseMirror]:!outline-none [&>.ProseMirror]:!shadow-none [&>.ProseMirror]:!bg-transparent [&>.ProseMirror]:text-[var(--vds-text-primary)] [&>.ProseMirror]:text-[length:var(--vds-font-body-lv2)] [&>.ProseMirror]:leading-[var(--vds-lh-body-lv2)] [&>.ProseMirror]:![font-family:var(--vds-font-main)] [&>.ProseMirror]:![font-weight:var(--vds-fw-regular)] [&>.ProseMirror_:is(h1,h2,h3,h4,h5,h6)]:![font-weight:var(--vds-fw-semibold)] [&>.ProseMirror>:nth-child(1_of_:not(.ProseMirror-widget,.prosemirror-virtual-cursor))]:!mt-0'
+  '!mx-auto !my-[var(--vds-space-6)] flex min-h-[calc(100%_-_var(--vds-space-6)*2)] w-[calc(100%_-_var(--vds-space-6)*2)] max-w-none flex-col rounded-[var(--vds-radius-2)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] !px-[calc(var(--vds-space-8)*2)] !py-[calc(var(--vds-space-8)*2)] shadow-[var(--vds-shadow-1-center)] [--crepe-font-default:var(--vds-font-main)] [--crepe-font-title:var(--vds-font-main)] [@container(max-width:760px)]:!mx-[var(--vds-space-3)] [@container(max-width:760px)]:!my-[var(--vds-space-3)] [@container(max-width:760px)]:w-[calc(100%_-_var(--vds-space-3)*2)] [@container(max-width:760px)]:!px-[var(--vds-space-8)] [@container(max-width:760px)]:!py-[var(--vds-space-8)] [&>.ProseMirror]:!m-0 [&>.ProseMirror]:!w-full [&>.ProseMirror]:!min-h-0 [&>.ProseMirror]:!flex-1 [&>.ProseMirror]:!border-0 [&>.ProseMirror]:!p-0 [&>.ProseMirror]:!outline-none [&>.ProseMirror]:!shadow-none [&>.ProseMirror]:!bg-transparent [&>.ProseMirror]:text-[var(--vds-text-primary)] [&>.ProseMirror]:text-[length:var(--vds-font-body-lv2)] [&>.ProseMirror]:leading-[var(--vds-lh-body-lv2)] [&>.ProseMirror]:![font-family:var(--vds-font-main)] [&>.ProseMirror]:![font-weight:var(--vds-fw-regular)] [&>.ProseMirror_:is(h1,h2,h3,h4,h5,h6)]:![font-weight:var(--vds-fw-medium)] [&>.ProseMirror>:nth-child(1_of_:not(.ProseMirror-widget,.prosemirror-virtual-cursor))]:!mt-0'
 
 const SOURCE_MAP_VERSION = 'milkdown-source-map-v3'
 const CODE_EDITOR_SELECTOR = '.cm-editor'
@@ -198,7 +199,7 @@ interface MarkdownToolbarAction {
 }
 const SLASH_MENU_SELECTOR = '.milkdown-slash-menu'
 const MARKDOWN_SLASH_MENU_CLASS =
-  '[&_.milkdown-slash-menu]:!z-[var(--vds-z-markdown-slash-menu)] [&_.milkdown-slash-menu]:!w-[var(--vds-markdown-slash-menu-width)] [&_.milkdown-slash-menu]:!max-h-[var(--vds-markdown-slash-menu-max-height)] [&_.milkdown-slash-menu]:!overflow-y-auto [&_.milkdown-slash-menu]:!border [&_.milkdown-slash-menu]:!border-[var(--vds-divider-default)] [&_.milkdown-slash-menu]:!rounded-[var(--vds-radius-5)] [&_.milkdown-slash-menu]:!bg-[var(--vds-bg-page)] [&_.milkdown-slash-menu]:!px-[calc(var(--vds-space-1)+var(--vds-space-half))] [&_.milkdown-slash-menu]:!py-[var(--vds-space-2)] [&_.milkdown-slash-menu]:!text-[var(--vds-text-primary)] [&_.milkdown-slash-menu]:!shadow-[var(--vds-markdown-slash-menu-shadow)] [&_.milkdown-slash-menu]:[scrollbar-width:thin] [&_.milkdown-slash-menu]:[scrollbar-color:var(--vds-markdown-slash-menu-scrollbar-color)_transparent] [&_.milkdown-slash-menu_.tab-group]:!hidden [&_.milkdown-slash-menu_.menu-groups]:!p-0 [&_.milkdown-slash-menu_.menu-group+.menu-group]:!mt-[var(--vds-markdown-slash-menu-group-gap)] [&_.milkdown-slash-menu_.menu-group+.menu-group]:!border-t [&_.milkdown-slash-menu_.menu-group+.menu-group]:!border-[var(--vds-divider-default)] [&_.milkdown-slash-menu_.menu-group+.menu-group]:!pt-[var(--vds-markdown-slash-menu-group-gap)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!block [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!px-[calc(var(--vds-space-2)+var(--vds-space-half))] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!pb-[var(--vds-space-1)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!pt-[calc(var(--vds-space-1)+var(--vds-space-half))] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!text-[var(--vds-text-tertiary)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!text-[length:var(--vds-markdown-slash-menu-heading-font-size)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!font-[var(--vds-fw-semibold)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!leading-[var(--vds-space-5)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!normal-case [&_.milkdown-slash-menu_li]:!relative [&_.milkdown-slash-menu_li]:!flex [&_.milkdown-slash-menu_li]:!h-[var(--vds-markdown-slash-menu-item-height)] [&_.milkdown-slash-menu_li]:!box-border [&_.milkdown-slash-menu_li]:!items-center [&_.milkdown-slash-menu_li]:!rounded-[var(--vds-radius-3)] [&_.milkdown-slash-menu_li]:!px-[calc(var(--vds-space-2)+var(--vds-space-half))] [&_.milkdown-slash-menu_li]:!text-[length:var(--vds-font-body-lv1)] [&_.milkdown-slash-menu_li:is(:hover,.hover)]:!bg-[var(--vds-bg-white-default)]'
+  '[&_.milkdown-slash-menu]:!z-[var(--vds-z-markdown-slash-menu)] [&_.milkdown-slash-menu]:!w-[var(--vds-markdown-slash-menu-width)] [&_.milkdown-slash-menu]:!max-h-[var(--vds-markdown-slash-menu-max-height)] [&_.milkdown-slash-menu]:!overflow-y-auto [&_.milkdown-slash-menu]:!border [&_.milkdown-slash-menu]:!border-[var(--vds-divider-default)] [&_.milkdown-slash-menu]:!rounded-[var(--vds-radius-5)] [&_.milkdown-slash-menu]:!bg-[var(--vds-bg-page)] [&_.milkdown-slash-menu]:!px-[calc(var(--vds-space-1)+var(--vds-space-half))] [&_.milkdown-slash-menu]:!py-[var(--vds-space-2)] [&_.milkdown-slash-menu]:!text-[var(--vds-text-primary)] [&_.milkdown-slash-menu]:!shadow-[var(--vds-markdown-slash-menu-shadow)] [&_.milkdown-slash-menu]:[scrollbar-width:thin] [&_.milkdown-slash-menu]:[scrollbar-color:var(--vds-markdown-slash-menu-scrollbar-color)_transparent] [&_.milkdown-slash-menu_.tab-group]:!hidden [&_.milkdown-slash-menu_.menu-groups]:!p-0 [&_.milkdown-slash-menu_.menu-group+.menu-group]:!mt-[var(--vds-markdown-slash-menu-group-gap)] [&_.milkdown-slash-menu_.menu-group+.menu-group]:!border-t [&_.milkdown-slash-menu_.menu-group+.menu-group]:!border-[var(--vds-divider-default)] [&_.milkdown-slash-menu_.menu-group+.menu-group]:!pt-[var(--vds-markdown-slash-menu-group-gap)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!block [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!px-[calc(var(--vds-space-2)+var(--vds-space-half))] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!pb-[var(--vds-space-1)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!pt-[calc(var(--vds-space-1)+var(--vds-space-half))] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!text-[var(--vds-text-tertiary)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!text-[length:var(--vds-markdown-slash-menu-heading-font-size)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!font-[var(--vds-fw-medium)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!leading-[var(--vds-space-5)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!normal-case [&_.milkdown-slash-menu_li]:!relative [&_.milkdown-slash-menu_li]:!flex [&_.milkdown-slash-menu_li]:!h-[var(--vds-markdown-slash-menu-item-height)] [&_.milkdown-slash-menu_li]:!box-border [&_.milkdown-slash-menu_li]:!items-center [&_.milkdown-slash-menu_li]:!rounded-[var(--vds-radius-3)] [&_.milkdown-slash-menu_li]:!px-[calc(var(--vds-space-2)+var(--vds-space-half))] [&_.milkdown-slash-menu_li]:!text-[length:var(--vds-font-body-lv1)] [&_.milkdown-slash-menu_li:is(:hover,.hover)]:!bg-[var(--vds-bg-white-default)]'
 const EDITOR_ACTION_SELECTOR = 'button,[role="button"],[role="menuitem"]'
 const TOGGLE_INLINE_MATH_COMMAND = 'ToggleLatex'
 const MARKDOWN_DELETION_KEYS = new Set(['Backspace', 'Delete'])
@@ -451,6 +452,20 @@ function MarkdownHeader({
   const { t } = useTranslation('workbench')
   const switchView = (target: DocumentViewKind): void => {
     if (target === 'edit' && visualDisabled) return
+    if (target === viewKind) return
+    const file =
+      session &&
+      perception.current?.object({ ...session.source, project_id: workspace.projectId ?? '' })
+    perception.current?.action({
+      project_id: workspace.projectId ?? '',
+      context_project_id: workspace.projectId ?? '',
+      subject_type: 'document_view',
+      subject_id: 'markdown.mode',
+      action: 'change',
+      before: { mode: viewKind },
+      after: { mode: target },
+      ...(file ? { file } : {}),
+    })
     workspace.setTabView(tabId, target)
   }
   return (
@@ -551,6 +566,7 @@ function MarkdownVisualEditor({
   const workspace = useWorkspaceController()
   const openWebSource = React.useContext(WebNavigationContext)
   const session = state.sessions[sessionId]
+  const readingSource = session?.source
   const [uploadError, setUploadError] = useState<{ cause: unknown } | null>(null)
   const { toast } = useToast()
   const imageFailureText = useImageFailureText()
@@ -970,7 +986,7 @@ function MarkdownVisualEditor({
       cancelAnimationFrame(frame)
       cancelFlash?.()
     }
-  }, [selectionReveal, selectionRevealReady, session?.text, state.focusedTabId, tabId])
+  }, [selectionReveal, selectionRevealReady, session?.text, state.focusedTabId, tabId, t, toast])
   const clearFindMatch = useCallback((): void => {
     if (!crepeReadyRef.current) return
     crepeRef.current?.editor.action((ctx) => {
@@ -1149,6 +1165,7 @@ function MarkdownVisualEditor({
   useSelectionActionContribution(tabId, selectionActions)
 
   useEffect(() => {
+    const session = workspace.getSnapshot().sessions[sessionId]
     if (!hostRef.current || !session || session.text === null || session.loadState !== 'ready')
       return
 
@@ -1471,7 +1488,16 @@ function MarkdownVisualEditor({
       crepe.editor.action((ctx) => {
         const scroller = hostRef.current?.querySelector<HTMLElement>(':scope > .milkdown')
         if (scroller)
-          disposeReadingPosition = preserveMarkdownReadingPosition(scroller, ctx.get(editorViewCtx))
+          disposeReadingPosition = preserveMarkdownReadingPosition(
+            scroller,
+            ctx.get(editorViewCtx),
+            readingSource
+              ? perception.current?.reader({
+                  ...readingSource,
+                  project_id: workspace.projectId ?? '',
+                })
+              : undefined
+          )
       })
     })
 
@@ -1498,6 +1524,7 @@ function MarkdownVisualEditor({
     i18n,
     markUserEdit,
     readOnly,
+    readingSource,
     replaceExternalText,
     sessionId,
     session?.loadState,
@@ -1840,7 +1867,7 @@ function MarkdownVisualEditor({
 
       <div
         ref={hostRef}
-        className={`vds-markdown-crepe h-full min-h-0 w-full [&>.milkdown]:block [&>.milkdown]:h-full [&>.milkdown]:min-h-0 [&>.milkdown]:w-full [&>.milkdown]:overflow-auto [&>.milkdown]:[scrollbar-gutter:stable] [&>.milkdown]:bg-[var(--vds-bg-gray-default)] [&>.milkdown::-webkit-scrollbar]:w-[var(--vds-space-3)] [&>.milkdown::-webkit-scrollbar]:h-[var(--vds-space-3)] [&>.milkdown::-webkit-scrollbar-thumb]:min-h-[var(--vds-space-8)] [&>.milkdown::-webkit-scrollbar-thumb]:border-[length:var(--vds-border-width-3)] [&>.milkdown::-webkit-scrollbar-thumb]:border-solid [&>.milkdown::-webkit-scrollbar-thumb]:border-transparent [&>.milkdown::-webkit-scrollbar-thumb]:rounded-[var(--vds-radius-4)] [&>.milkdown::-webkit-scrollbar-thumb]:bg-[var(--vds-scrollbar-thumb)] [&>.milkdown::-webkit-scrollbar-thumb]:bg-clip-padding [&_.milkdown-top-bar]:!hidden [&_.milkdown-link-preview]:!hidden [&_.ProseMirror_a:not([data-citation-marker])]:!text-[var(--vds-link)] [&_.ProseMirror_a:not([data-citation-marker]):hover]:!text-[var(--vds-link-hover)] [&_.ProseMirror_a:not([data-citation-marker]):active]:!text-[var(--vds-link-active)] [&_.ProseMirror_a:not([data-citation-marker])]:cursor-pointer [&_.ProseMirror_a:not([data-citation-marker]):focus-visible]:outline [&_.ProseMirror_a:not([data-citation-marker]):focus-visible]:outline-[var(--vds-link)] [&_.ProseMirror_code:not(pre_code)]:!inline [&_.ProseMirror_code:not(pre_code)]:[overflow-wrap:anywhere] [&_.ProseMirror]:select-text ${MARKDOWN_SLASH_MENU_CLASS}`}
+        className={`vds-markdown-crepe h-full min-h-0 w-full [&>.milkdown]:block [&>.milkdown]:h-full [&>.milkdown]:min-h-0 [&>.milkdown]:w-full [&>.milkdown]:overflow-auto [&>.milkdown]:[scrollbar-gutter:stable] [&>.milkdown]:!bg-[var(--vds-bg-gray-default)] [&>.milkdown::-webkit-scrollbar]:w-[var(--vds-space-3)] [&>.milkdown::-webkit-scrollbar]:h-[var(--vds-space-3)] [&>.milkdown::-webkit-scrollbar-thumb]:min-h-[var(--vds-space-8)] [&>.milkdown::-webkit-scrollbar-thumb]:border-[length:var(--vds-border-width-3)] [&>.milkdown::-webkit-scrollbar-thumb]:border-solid [&>.milkdown::-webkit-scrollbar-thumb]:border-transparent [&>.milkdown::-webkit-scrollbar-thumb]:rounded-[var(--vds-radius-4)] [&>.milkdown::-webkit-scrollbar-thumb]:bg-[var(--vds-scrollbar-thumb)] [&>.milkdown::-webkit-scrollbar-thumb]:bg-clip-padding [&_.milkdown-top-bar]:!hidden [&_.milkdown-link-preview]:!hidden [&_.ProseMirror_a:not([data-citation-marker])]:!text-[var(--vds-link)] [&_.ProseMirror_a:not([data-citation-marker]):hover]:!text-[var(--vds-link-hover)] [&_.ProseMirror_a:not([data-citation-marker]):active]:!text-[var(--vds-link-active)] [&_.ProseMirror_a:not([data-citation-marker])]:cursor-pointer [&_.ProseMirror_a:not([data-citation-marker]):focus-visible]:outline [&_.ProseMirror_a:not([data-citation-marker]):focus-visible]:outline-[var(--vds-link)] [&_.ProseMirror_code:not(pre_code)]:!inline [&_.ProseMirror_code:not(pre_code)]:[overflow-wrap:anywhere] [&_.ProseMirror]:select-text ${MARKDOWN_SLASH_MENU_CLASS}`}
         data-shortcut-scope="markdown"
         data-testid={readOnly ? 'markdown-preview' : 'markdown-visual-editor'}
         onBeforeInputCapture={markUserEdit}

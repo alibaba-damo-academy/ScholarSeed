@@ -17,6 +17,7 @@ from service.persistence.project import (
     ProjectDatabasePath,
     connect,
     inspect_database,
+    reader,
     rebuild_table,
     reject_schema_residue,
     schema_transaction,
@@ -1814,6 +1815,27 @@ class VersionStore:
         finally:
             connection.close()
 
+    def pendings(self, file_ids: tuple[str, ...]) -> dict[str, PendingSnapshot]:
+        """Read the selected pending rows while the caller holds the project writer."""
+
+        if not file_ids or not self._database.exists():
+            return {}
+        self.ensure()
+        result: dict[str, PendingSnapshot] = {}
+        with transaction(self._database) as connection:
+            for offset in range(0, len(file_ids), SQLITE_BIND_BATCH_SIZE):
+                batch_ids = file_ids[offset : offset + SQLITE_BIND_BATCH_SIZE]
+                placeholders = ",".join("?" for _ in batch_ids)
+                rows = connection.execute(
+                    f"SELECT * FROM resources_pending WHERE file_id IN ({placeholders})",
+                    batch_ids,
+                )
+                for row in rows:
+                    snapshot = pending.from_row(row)
+                    if snapshot is not None:
+                        result[snapshot.file_id] = snapshot
+        return result
+
     def legacy_reviews(self) -> tuple[migration.LegacyReview, ...]:
         if not self._database.exists():
             return ()
@@ -2670,13 +2692,13 @@ class VersionStore:
     def finalizations(
         self, session_id: str, *, cursor: str | None, limit: int
     ) -> tuple[ResourceFinalization, ...]:
-        """Read bounded pending archives; cursor remains valid after an entry is resolved."""
+        """Read one committed page, including cursor, path hints and retry eligibility."""
 
         if not self._database.exists():
             return ()
         self.ensure()
-        connection = connect(self._database)
-        try:
+        with reader(self._database) as connection:
+            connection.execute("BEGIN")
             boundary = None
             if cursor is not None:
                 boundary = connection.execute(
@@ -2704,8 +2726,6 @@ class VersionStore:
                 ),
             ).fetchall()
             return tuple(self._finalization(connection, row) for row in rows)
-        finally:
-            connection.close()
 
     def finalization(self, session_id: str, turn_id: str) -> ResourceFinalization | None:
         if not self._database.exists():

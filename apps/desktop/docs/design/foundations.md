@@ -6,11 +6,7 @@
 
 ## Font Weights
 
-**required**: Except for Markdown rendered as conversation content, all text on pages and in their overlays uses only regular 400 (`--vds-fw-regular`) or medium 500 (`--vds-fw-medium`). Weights of 600 and above are prohibited.
-
-**Required.** Except for Markdown rendered as conversation content, all text on pages and in
-their overlays uses only regular 400 (`--vds-fw-regular`) or bold 500 (`--vds-fw-medium`).
-Font weights of 600 or above are prohibited.
+**required**: Throughout the ScholarSeed client, regular text defaults to 400 (`--vds-fw-regular`) and bold or emphasized text defaults to 500 (`--vds-fw-medium`). Weights of 600 and above are prohibited in every UI state, including titles, navigation, controls, overlays, and conversation Markdown. Native `b`/`strong` text also uses 500. Do not introduce heavier numeric values, CSS `bold`/`bolder`, or semibold/bold utility classes. The legacy semibold token remains a compatibility alias for medium 500; new consumers use the medium token directly.
 
 <a id="图表配色与文字"></a>
 
@@ -33,12 +29,61 @@ Effective values are defined in `src/renderer/src/design/*.css` and its entry po
 
 ## Current / Required / Gap / Advisory
 
+- **required (paper discovery, 2026-11-23 user references)**: Hot-topic cards expose “Not interested, show less” through their lower-right More menu, accessible on hover and keyboard focus. Reuse the existing discovery dismissal state sequence: first fade/translate for 300ms, then collapse the card over 300ms while showing feedback; retain the 3-second feedback phase and its 300ms closing transition. Surviving visible cards move from their pre-removal position to their new grid position over `--vds-discovery-reflow-duration` (420ms), using `--vds-ease-standard`; category replacement is not a dismissal animation. Respect reduced motion for both transitions and grid reflow. Hidden papers are excluded for the current mounted discovery view. This local interaction does not establish a persisted recommendation preference or an upstream feedback API.
+- **required (future paper interpretation integration, 2026-11-23 user references)**: Reuse the current card and detail components when the API provides one-sentence interpretations. Place card interpretation below the title block and above venue/date/authors, preserving the existing `body-lv1` size/line height, regular weight, secondary text color and ellipsis behavior. Place detail interpretation below the title block and above bibliographic metadata, preserving `Reader`'s reading-summary `body-lv2` size/line height, regular weight and secondary text color with natural wrapping. Keep abstracts separate; do not fabricate interpretation content, map unrelated fields as interpretations, or broadly restyle titles, metadata, thumbnails, card geometry or the detail header during API integration. The dismissal restoration does not add interpretation data or change the current abstract fallback.
+
+- **required (model configuration layout)**: Keep the model name, reasoning, visibility, and context-window columns visible in the Settings content area without initial horizontal scrolling. The compact column allocation and 600px minimum table width are responsive layout derivations, not fixed artboard measurements. Reasoning selectors and context sliders fill their columns; longer model names truncate, and smaller containers retain horizontal scrolling.
+
+- **required (conversation spacing, 2026-11-19 user feedback)**: Conversation content keeps at least 24px of space on each inline side, including between the content and an open task overview panel. Use `--vds-conversation-inline-gutter` for the stream and its aligned controls/composer. Subtract only the actual reserved scrollbar gutter from stream padding; do not add scrollbar padding around the composer or reduce the visible minimum at narrower widths or when the task overview opens.
+
+- **required (task overview placement, 2026-11-23 user feedback)**: When the conversation body is narrower than `--vds-task-overview-dock-min-width`, the expanded overview overlays its right side without reducing the message stream or composer width. Wider bodies reserve space beside the conversation. The 632px threshold is a responsive derivation: 360px for the conversation plus the 240px overview and its 32px horizontal padding. Measure the full body rather than the remaining conversation width so opening the overview cannot oscillate between placements. Preserve the mounted panel and its expansion state while resizing; the header toggle remains available to close the overlay.
+
+- **required (conversation scrollbar placement, 2026-11-23 user feedback)**: The conversation scrollbar overlays the far right edge of the full conversation body, including when task overview is open. It reserves no content padding or reading width. Its thumb, drag and keyboard actions control the message viewport; the overview retains its own independent scrolling. Keep the existing minimum conversation gutters and composer alignment.
+
+- **required (result-card hover, 2026-11-19 user reference)**: Artifact and result receipts, including literature search, schedules, and review checks, do not add shadows on hover. On hover or keyboard focus, replace their description with “View details” or the explicitly configured opening action. Preserve the description when unavailable, retain keyboard focus feedback, and keep card geometry stable while switching text.
+
+- **required (navigation disclosure, 2026-11-19 user reference)**: Navigation selector disclosure chevrons use a 14px vector icon with a 1.1px stroke. Keep the stroke independent of inherited font weight and preserve its pixel width when the SVG scales.
+
+- **required (neutral outlines and separators, 2026-11-19 user feedback)**: Reserve `--vds-border-default` for input controls, buttons, and white card outlines. Table frames, table rows, lists, panel boundaries, content separators, and non-white or transparent containers use `--vds-divider-default`, including explicit and system dark themes. This also applies to shared Table, Divider, muted disclosure content, and legacy soft-divider aliases. Preserve semantic selection, focus, error, warning, and brand feedback.
+
+- **required (card outlines, 2026-11-19 user feedback)**: All card outlines use the divider semantic color through `--vds-card-border` → `--vds-divider-default` in light, explicit dark, and system themes. This includes paper discovery, skills, connectors, schedules, execution records, My Projects, and My Tasks. Card consumers must not override this with the standard control-border color; dashed suggestion cards retain their border style.
+
+- **required (off switches on selected rows, 2026-11-19 user reference)**: Shared Switch controls reuse the popover outline token `--vds-pophover-default` for their thin inset outline when off, including disabled controls. Do not add a Switch-specific token. Light-theme and checked tracks retain their existing appearance. Preserve dimensions, disabled behavior, and the keyboard focus ring.
+
+- **required (labeled activity navigation, 2026-11-19 user reference)**: Main activity entries show their existing localized names below their icons. Increase the rendered main-navigation icons from 19px to 21px. Use an 80px rail and 60×60px main buttons with 4px horizontal padding. At the existing 12px body size, four-character Chinese labels fit. Use regular weight for unselected labels and medium weight for the selected label. Use `--vds-text-primary` for selected labels and icons and `--vds-text-tertiary` for unselected labels and icons, including on hover. Longer localized names truncate and retain their complete tooltip and accessible name.
+
+- **required (described menu items and icon tiles, 2026-11-19 user reference)**: Skill-add and schedule-create menus share the MenuItem `icon`/`description` layout: a 32px icon tile, 16px glyph, 8px gap, and shared title/description typography. Menu tiles and ConfirmationCard icon backgrounds use `--vds-icon-tile-background`: raised white in light mode, muted surface in explicit and system dark modes. Dark icon tiles must remain darker than their containing menu/card. ConfirmationCard retains its existing 36px tile and 8px text gap.
+
+- **required (feedback scrim, 2026-11-19 user feedback)**: Feedback inherits the shared Dialog neutral scrim in light and dark themes. Opening feedback may dim the workspace but must not tint it yellow or introduce a feature-specific overlay color.
+
+- **required (dark brand placeholder, 2026-11-19 user feedback)**: Reduce the prominence of green placeholder text by mapping `--vds-brand-text-placeholder` to existing brand step 5 in explicit and system dark themes. Keep all ten brand-scale values, the step-9 default tint background, and the light-theme mapping unchanged. This semantic adjustment also affects brand Tag accents and the import dialog hint that share the placeholder token; primary brand text continues to use step 3.
+
+- **required (dark outlines)**: Explicit and system dark themes use `--vds-border-default: #363636` for standard outlines and `--vds-divider-default: #303030` for quieter separators. This small contrast increase keeps existing line widths and light-theme values (user-confirmed, 2026-11-19).
+- **required (outline buttons)**: Enabled outline buttons retain their default border color during hover and press in both themes. SVG and IconFont icons use `--vds-icon-outline-default`, while labels keep `--vds-text-primary`. Background state feedback and keyboard focus rings remain; disabled and loading borders and foregrounds keep their existing semantics (user-confirmed, 2026-11-19).
+- **required (tertiary buttons)**: Use `--vds-other-overlay-1/2/3` for default, hover, and pressed backgrounds. Tertiary buttons use translucent neutral fills in both themes and do not inherit the light outline button's opaque white background. Enabled SVG and IconFont icons use `--vds-icon-outline-default`, while labels keep `--vds-text-primary`; disabled and loading icons inherit the disabled foreground (user-confirmed, 2026-11-19).
+
+- **required (Tabs)**: Horizontal indicators and vertical selected tabs share `--vds-tabs-active-bg` and `--vds-tabs-active-shadow`. Light mode uses the existing raised white surface and level-one center shadow; explicit and system dark modes use `#141414` with a transparent, zero-size shadow to increase selected-fill contrast against the tab-list overlay without a dark halo. This tab-specific value does not alter global surfaces, borders, or dividers. Keyboard focus rings remain visible (user-confirmed direction, 2026-11-19).
+
+- **required (conversation find)**: Keep the existing Input and IconButton styles. When the conversation header has at least `--vds-conversation-find-width` of unused space after its title and actions, show Find in that header. Otherwise use the same controls in a narrower floating panel above the content. Opening Find must not move or reduce the task overview. Preserve the query, match selection and keyboard focus when resizing between placements. Previous/next actions and their spacing to the header action group use `--vds-ai-header-actions-gap`; omit the separate close button. The active search button toggles Find closed, while Escape closes and the search shortcut opens or refocuses it. The 360px width is a layout derivation from the user-confirmed placement requirement (2026-11-19), not a copied reference-image component style.
+
 - **current**: The new design system uses `--vds-*`; `legacy.css` provides aliases for old variables.
 - **required**: New visual styles MUST use existing semantic tokens. If a token is missing, add its semantics in the design owner rather than writing hex/rgb/hsl or fixed Tailwind colors in a feature.
-- **required**: Lucide icons consume `--vds-icon-stroke-width` (1.5) through a shared Tailwind descendant utility on the application and component-example root containers. This does not affect non-Lucide SVGs; do not add local stroke widths for Lucide icons.
+- **required**: Lucide icons consume `--vds-icon-stroke-width` (1.5) through a shared Tailwind descendant utility on the application and component-example root containers. This does not affect non-Lucide SVGs; do not add local stroke widths for Lucide icons except for confirmed design requirements. The 16px composer send icon uses `--vds-composer-send-icon-stroke` (1.8), scoped through the shared stroke variable, and inherits the primary Button foreground tokens (user-confirmed, 2026-11-19).
 - **required**: z-index, duration, and size thresholds MUST come from named tokens/constants; “adjust until it covers the other element” is not a valid basis.
 - **gap**: Some legacy variables remain defined in both root `styles.css` and `design/legacy.css`. This document records the overlap; it does not claim to have unified them.
 - **advisory**: Dynamic geometry, document coordinates, progress, and user-provided colors MAY use inline styles, but SHOULD be passed through CSS custom properties with their source documented.
+
+## Discovery Reader Without an Abstract
+
+When the original abstract is unavailable, display a centered empty-state card with a title,
+an invitation to add the paper to the library, and the existing full-text acquisition action.
+Use `EmptyState` with the panel variant, `--vds-space-5` padding, the component's
+`--vds-space-2` gaps, and the existing themed card surface, border, and radius.
+Keep library continuation outside the empty card until full text is ready; do not show the
+ordinary abstract footer or its divider in this state. Preserve acquisition progress,
+explicit errors, retry, and continuation after acquisition. Papers with an original abstract
+retain the ordinary abstract layout. Dark-theme rendering follows existing semantic tokens;
+no separate dark-theme reference was supplied.
 
 ## Ownership / Dependency
 

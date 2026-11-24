@@ -32,6 +32,7 @@
   <a href="#integrations">Integrations</a> ·
   <a href="#research-paper">Research paper</a> ·
   <a href="#for-developers">For developers</a> ·
+  <a href="https://discord.gg/ayKyU5qhf">Discord</a> ·
   <a href="README_zh.md">中文</a>
 </p>
 
@@ -182,6 +183,18 @@ Switch models per conversation. Keys stay on your machine.
 
 ---
 
+### Research memory
+
+The model accesses memory through `scholarseed-cli memory <operation>` in the current session shell. The operations are `search`, `read`, `source`, and `remember`. Their contracts are discoverable through the shared Bridge registry. `remember` schedules synchronization after the current turn. Its acknowledgement confirms scheduling.
+
+Memory uses the existing model connections in Settings, including the official model service when signed in. Global and project memory are enabled by default. A completed conversation synchronizes its new messages every five turns; an explicit request to remember something schedules synchronization after that turn. Conversations without a project maintain only personal background; the other four dimensions require a project. Existing entries retain their original scope and are not automatically migrated. Pause-based synchronization is deferred.
+
+Settings → Memory controls reading and updating for each scope. Global memory covers only personal background; project memory covers collaboration style, output requirements, research focus, and research plans and progress. Browse the real Markdown files, preview their contents, or clear one scope with confirmation. The conversation overview shows only files updated by that conversation.
+
+Desktop global memory is published to `<SCHOLARSEED_HOME>/memory/` (default `~/.scholarseed/memory/`): `MEMORY.md` and `background.md`. Project memory is published to `<project root>/memory/`, alongside `sessions/`: `MEMORY.md`, `collaboration.md`, `expression.md`, `research-focus.md`, and `research-progress.md`. Dimension files appear when corresponding entries exist and the library is displayed. The directories are created on demand. Library clearing removes the generated memory files and leaves unrelated files intact.
+
+The existing `service/personalization.sqlite3` database is unchanged. Historical overview snapshots remain in its adjacent `personalization.overviews/` cache so reading an older session revision cannot overwrite current memory. Shared server deployments retain owner-scoped private projections. Existing cache files are not automatically migrated or deleted. **TODO:** define and implement reconciliation of local file edits and deletions; these generated projections are not yet an editable source of truth, and automatic regeneration does not preserve external edits.
+
 ## Integrations
 
 **Literature**
@@ -312,7 +325,7 @@ description: Compare selected project papers using the lab's reading criteria.
 5. Draft a summary for review; ask before changing library records.
 ```
 
-This file supplies instructions. Installing a plugin or adding a dedicated card also requires the descriptor, packaging, validation, and installation steps in the [plugin creation guide](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/doc/plugins/create.md). A `SKILL.md` file alone does not create a custom UI.
+This file supplies instructions. Installing a plugin or adding a dedicated card also requires the descriptor, packaging, validation, and installation steps in the [plugin creation guide](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/developer-docs/plugins/create.md). A `SKILL.md` file alone does not create a custom UI.
 
 ### Add cards and application actions
 
@@ -321,11 +334,11 @@ The two frontend interfaces have different roles:
 - **`window.scholarseedUI`** mounts React components and provides ScholarSeed's UI and conversation components.
 - **`window.plugin`** handles card state and interactions through methods including `onState`, `save`, `submit`, and `request`.
 
-Skills use **`scholarseed-bridge`** to read authorized materials, manage literature, present cards, and organize results within the current project and permissions. A card's buttons do not inherit every backend operation.
+Skills use **`scholarseed-cli`** to read authorized materials, manage literature, present cards, and organize results within the current project and permissions. A card's buttons do not inherit every backend operation.
 
 For example, a lab workflow could compare 30 papers, present a selection card, then produce a report and save reading notes or organize papers within the granted permissions. The method, card implementation, and application actions must each be connected and tested.
 
-See the [plugin overview](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/doc/plugins.md), [API guide](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/doc/plugins/api.md), [public cards](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/doc/plugins/cards.md), and [testing guide](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/doc/plugins/testing.md). Interfaces are in developer preview and may introduce breaking changes. Inspect the contract for your matching backend with:
+See the [plugin overview](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/developer-docs/plugins.md), [API guide](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/developer-docs/plugins/api.md), [public cards](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/developer-docs/plugins/cards.md), and [testing guide](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/developer-docs/plugins/testing.md). Interfaces are in developer preview and may introduce breaking changes. Inspect the contract for your matching backend with:
 
 ```bash
 python -m service.cli.plugins describe
@@ -418,11 +431,19 @@ The AI invokes these operations following the Skill; ScholarSeed checks the curr
 
 ## Community & contributing
 
+Join the [ScholarSeed Discord community](https://discord.gg/ayKyU5qhf) to ask questions, share how you use ScholarSeed in your research, and discuss extensions with other users and builders.
+
+- **Get help** in `#help-and-feedback` with setup, everyday use, and research workflows.
+- **Share your work** in `#showcase`: reading methods, literature review workflows, and research examples.
+- **Build together** in `#skills-and-connectors`: discuss ideas for research Skills and connectors, and share what you are building.
+
+English and Chinese are both welcome. Start with `#start-here` for the community guide and rules.
+
 Scan the QR code to join the ScholarSeed community and discuss your experience and research questions.
 
 <img src="./assets/community-qr.png" alt="ScholarSeed community group QR code" width="280">
 
-- Report bugs and request features through [Issues](https://github.com/alibaba-damo-academy/ScholarSeed/issues). Include your operating system, application version, steps to reproduce, and expected behavior.
+- Report bugs and request features through [GitHub Issues](https://github.com/alibaba-damo-academy/ScholarSeed/issues), where they can be tracked. Include your operating system, application version, steps to reproduce, and expected behavior.
 - See [CONTRIBUTING.md](CONTRIBUTING.md) for development and contribution instructions.
 - Built by Alibaba DAMO Academy, Decision Intelligence Lab.
 
@@ -435,7 +456,7 @@ ScholarSeed stands on a lot of other people's work. Thank you to:
 | Agent runtime | [OpenAI Codex](https://github.com/openai/codex) App Server 0.165.0 · [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) |
 | Literature | [Zotero](https://www.zotero.org) · [zotero-mcp](https://github.com/54yyyu/zotero-mcp) · [OpenAlex](https://openalex.org) · [arXiv](https://arxiv.org) · [Brave Search](https://brave.com/search/api/) |
 | PDF & documents | [PDFium](https://pdfium.googlesource.com/pdfium/) via [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) · [pypdf](https://github.com/py-pdf/pypdf) · [pdfplumber](https://github.com/jsvine/pdfplumber) · [python-docx](https://github.com/python-openxml/python-docx) · [python-pptx](https://github.com/scanny/python-pptx) · [openpyxl](https://foss.heptapod.net/openpyxl/openpyxl) |
-| Office preview | [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) · [ExcelJS](https://github.com/exceljs/exceljs) · [pptx-renderer](https://github.com/aiden0z/pptx-renderer) · [emf-converter](https://github.com/ChristopherVR/emf-converter) · [ZetaOffice](apps/desktop/src/renderer/public/office/THIRD_PARTY_NOTICES.md) (wasm) with [Fontconfig](https://www.freedesktop.org/wiki/Software/fontconfig/) and [FreeType](https://freetype.org) |
+| Office preview | [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) · [ExcelJS](https://github.com/exceljs/exceljs) · [pptx-renderer](https://github.com/aiden0z/pptx-renderer) · [emf-converter](https://github.com/ChristopherVR/emf-converter) |
 | Writing | [TeX Live](https://tug.org/texlive/) 2026 · [Milkdown](https://milkdown.dev) · [CodeMirror](https://codemirror.net) |
 | Desktop | [Electron](https://www.electronjs.org) 44 · [React](https://react.dev) · [Vite](https://vite.dev) / [electron-vite](https://electron-vite.org) · [electron-builder](https://www.electron.build) · [Velopack](https://velopack.io) (Windows updates) · [Tailwind CSS](https://tailwindcss.com) · [i18next](https://www.i18next.com) · [Playwright](https://playwright.dev) |
 | Backend | [FastAPI](https://fastapi.tiangolo.com) · [python-build-standalone](https://github.com/astral-sh/python-build-standalone) CPython 3.14 · [uv](https://github.com/astral-sh/uv) · [DuckDB](https://duckdb.org) · [httpx](https://www.python-httpx.org) · [Pydantic](https://pydantic.dev) · [truststore](https://github.com/sethmlarson/truststore) |
@@ -450,5 +471,4 @@ ScholarSeed's original source code is licensed under the [Apache License 2.0](LI
 Third-party software, assets, and bundled runtimes remain under their respective licenses. Their licenses are not replaced by Apache-2.0. Available notices include:
 
 - [Desktop dependencies and corresponding source notices](apps/desktop/resources/notices/README.md)
-- [Office viewer third-party notices](apps/desktop/src/renderer/public/office/THIRD_PARTY_NOTICES.md)
 - [`paper-fulltext-dl` third-party notices](skills/community/precise-literature-search/vendor/THIRD_PARTY_NOTICES.md)

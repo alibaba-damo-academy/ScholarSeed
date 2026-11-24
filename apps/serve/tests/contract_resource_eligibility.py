@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from service.content.domain.model import ContentError
 from service.content.persistence.catalog import ContentCatalog
-from service.content.service.enumeration import scan_files
+from service.content.service.enumeration import entries_for_paths, scan_files
 from service.content.service.port import ContentService, ProjectRegistry
 from service.content.service.space import Mount, ProjectSpace
 from service.paths import PROJECT_DB_RELATIVE
@@ -177,6 +177,25 @@ class EligibilityContract(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(scan_files(scope, paths=("resources/virtual-neighbor",)), ())
 
+    @unittest.skipUnless(os.name == "posix", "POSIX uses the existing stat result")
+    async def test_resource_enumeration_reuses_the_stat_file_type(self) -> None:
+        (self.resources / "folder").mkdir()
+        scope = ProjectSpace(self.project)
+        target = self.target.resolve()
+        original = Path.is_file
+
+        def reject_duplicate_file_probe(path: Path) -> bool:
+            if path == target:
+                raise AssertionError("A file with metadata must not be inspected twice")
+            return original(path)
+
+        with patch.object(Path, "is_file", reject_duplicate_file_probe):
+            entries = scan_files(scope)
+            selected = entries_for_paths(scope, (self.path, "resources/folder"))
+
+        self.assertEqual(selected, entries)
+        self.assertEqual([(entry.path, entry.size) for entry in entries], [(self.path, 8)])
+
     async def begin(self) -> None:
         await self.deliveries.begin_turn("session", "turn", self.project.root)
         await self.deliveries.bind_turn("session", "turn", "vendor", "generation")
@@ -220,11 +239,11 @@ class EligibilityContract(unittest.IsolatedAsyncioTestCase):
         await self.hint(pdf)
         await self.hint(self.target)
         with patch.object(
-            self.versions, "capture_agent", wraps=self.versions.capture_agent
+            self.content, "capture_from_space", wraps=self.content.capture_from_space
         ) as capture:
             result = await self.finish()
         self.assertEqual(self.captured_paths(result), [self.path])
-        self.assertNotIn("resources/source.pdf", [call.args[1] for call in capture.call_args_list])
+        self.assertNotIn("resources/source.pdf", [call.args[2] for call in capture.call_args_list])
         saved = self.versions.seal(self.project.id, "resources/source.pdf", VersionOrigin.USER)
         self.assertFalse(saved.unchanged)
         self.assertEqual(len(self.versions.history(self.project.id, "resources/source.pdf")), 2)
@@ -238,14 +257,14 @@ class EligibilityContract(unittest.IsolatedAsyncioTestCase):
         pdf = self.resources / "source.pdf"
         pdf.write_bytes(b"%PDF-1.4\ninitial\n")
         self.supervisor.scan_project(self.project.id)
-        capture = self.content.capture_stable
+        capture = self.content.capture_from_space
 
-        def capture_readable(project_id, path, maximum, target):
+        def capture_readable(scope, project_id, path, maximum, target):
             if path == "resources/source.pdf":
                 raise ContentError("read_failed")
-            return capture(project_id, path, maximum, target)
+            return capture(scope, project_id, path, maximum, target)
 
-        with patch.object(self.content, "capture_stable", side_effect=capture_readable):
+        with patch.object(self.content, "capture_from_space", side_effect=capture_readable):
             await self.begin()
             self.target.write_text("agent\n", encoding="utf-8")
             await self.hint(self.target)
@@ -353,7 +372,9 @@ class EligibilityContract(unittest.IsolatedAsyncioTestCase):
         new = self.resources / "failed.md"
         new.write_text("unarchived\n", encoding="utf-8")
         await self.hint(new, "create")
-        with patch.object(self.content, "capture_stable", side_effect=ContentError("read_failed")):
+        with patch.object(
+            self.content, "capture_from_space", side_effect=ContentError("read_failed")
+        ):
             with self.assertRaisesRegex(ContentError, "read_failed"):
                 await self.finish()
         unrelated = self.resources / "external.md"
@@ -441,7 +462,7 @@ class EligibilityContract(unittest.IsolatedAsyncioTestCase):
         self.target.write_text("once\n", encoding="utf-8")
         await self.hint(self.target)
         with patch.object(
-            self.content, "capture_stable", wraps=self.content.capture_stable
+            self.content, "capture_from_space", wraps=self.content.capture_from_space
         ) as capture:
             result = await self.finish()
         self.assertTrue(result.review_ids)
@@ -627,7 +648,9 @@ class EligibilityContract(unittest.IsolatedAsyncioTestCase):
     async def test_read_failure_is_not_a_tombstone_or_silent_success(self) -> None:
         await self.begin()
         await self.hint(self.target)
-        with patch.object(self.content, "capture_stable", side_effect=ContentError("read_failed")):
+        with patch.object(
+            self.content, "capture_from_space", side_effect=ContentError("read_failed")
+        ):
             with self.assertRaisesRegex(ContentError, "read_failed"):
                 await self.finish()
         self.assertEqual(len(self.versions.history(self.project.id, self.path)), 1)

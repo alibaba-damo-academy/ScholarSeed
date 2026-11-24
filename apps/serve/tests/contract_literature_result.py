@@ -33,7 +33,6 @@ from service.chat.service.cards import (  # noqa: E402
     DisplayCardError,
 )
 from service.chat.service.tasks import ProductTaskLease  # noqa: E402
-from service.cli.bridge import BLOCKING_CHECKPOINTS, parser  # noqa: E402
 from service.literature.api.gate import FulltextGate  # noqa: E402
 from service.literature.api.result import register_result_routes  # noqa: E402
 from service.literature.domain.model import LIBRARY_UNAVAILABLE, LiteratureError  # noqa: E402
@@ -72,6 +71,8 @@ from service.platform.vocabulary import (  # noqa: E402 - requires SCHOLARSEED_H
     BRIDGE_SESSION_HEADER,
     BRIDGE_TOKEN_HEADER,
 )
+
+from .bridge_baseline import BLOCKING_CHECKPOINTS, parser  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -228,8 +229,12 @@ class LiteratureResultContract(unittest.TestCase):
         self.assertIn("ends the current turn immediately", skill)
         phase_four = skill.index("## Phase 4: authorize and download")
         skill_stage = skill.index('stage.py" authorize-download', phase_four)
-        skill_publication = skill.index("`scholarseed_bridge` model tool", skill_stage)
+        skill_publication = skill.index(
+            '`scholarseed-cli` CLI with `{"capability":"literature","operation":"result",',
+            skill_stage,
+        )
         skill_download = skill.index('stage.py" download', skill_publication)
+        self.assertIn('"checkpoint":"selection"', skill[skill_publication:skill_download])
         self.assertLess(skill_stage, skill_publication)
         self.assertLess(skill_publication, skill_download)
 

@@ -1,0 +1,18 @@
+{
+  "id": "comparison",
+  "slot": "template.comparison",
+  "layout": {
+    "format": "openui-lang",
+    "version": 1,
+    "path": "layout.openui"
+  },
+  "input_schema": "input.schema.json",
+  "preview": "example.json",
+  "requests": ["requests/display.json"],
+  "bindings": {
+    "items": "items",
+    "previous": "previous",
+    "current": "current",
+    "evidence": "evidence"
+  }
+}

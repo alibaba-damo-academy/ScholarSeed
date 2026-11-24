@@ -3,7 +3,16 @@ import type { ScheduledRun, ScheduledTask } from './model'
 export const ALL_FILTER = 'all'
 export const RUN_STATUSES = ['completed', 'failed', 'running', 'interrupted'] as const
 export const SECONDS_PER_MINUTE = 60
-export const HISTORY_PREVIEW_LIMIT = 6
+export const HISTORY_PREVIEW_LIMIT = 5
+export const TASK_FILTER_NAME_LIMIT = 20
+const taskNameSegments = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+
+export function taskFilterLabel(name: string): string {
+  const characters = Array.from(taskNameSegments.segment(name), (part) => part.segment)
+  return characters.length > TASK_FILTER_NAME_LIMIT
+    ? `${characters.slice(0, TASK_FILTER_NAME_LIMIT).join('')}…`
+    : name
+}
 
 export function newestTasks<T extends Pick<ScheduledTask, 'created_at'>>(tasks: readonly T[]): T[] {
   return [...tasks].sort((left, right) => right.created_at - left.created_at)
@@ -16,20 +25,9 @@ export function remainingSession(runs: ScheduledRun[], removed: string[]): strin
   )
 }
 
-export function replacementSession(
-  runs: ScheduledRun[],
-  sessionId: string | null,
-  initialSessionId: string | null
-): string | null {
-  if (
-    !sessionId ||
-    sessionId !== initialSessionId ||
-    runs.some((run) => run.session_id === sessionId)
-  )
-    return null
-  return remainingSession(runs, [])
-}
 const MILLISECONDS_PER_SECOND = 1000
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * MILLISECONDS_PER_SECOND
+const RECENT_CALENDAR_DAYS = 2
 export type StatusFilter = typeof ALL_FILTER | (typeof RUN_STATUSES)[number]
 
 const HISTORY_STATUS = {
@@ -97,6 +95,37 @@ export function runDate(timestamp: number, locale: string, timeZone?: string): s
     hourCycle: 'h23',
     timeZone,
   }).format(timestamp * MILLISECONDS_PER_SECOND)
+}
+
+export function overviewRunTitle(run: ScheduledRun, locale: string): string {
+  return run.title?.trim() ? run.title : overviewRunDate(run.started_at, locale)
+}
+
+export function overviewRunDate(timestamp: number, locale: string, now = new Date()): string {
+  const date = new Date(timestamp * MILLISECONDS_PER_SECOND)
+  // Compare calendar days rather than elapsed hours across midnight or DST changes.
+  const calendarDay = (value: Date): number =>
+    Date.UTC(value.getFullYear(), value.getMonth(), value.getDate()) / MILLISECONDS_PER_DAY
+  const days = calendarDay(date) - calendarDay(now)
+  const relative =
+    days <= 0 && days >= -RECENT_CALENDAR_DAYS
+      ? new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(days, 'day')
+      : ''
+  const day = new Intl.DateTimeFormat(locale, {
+    ...(date.getFullYear() !== now.getFullYear() ? { year: 'numeric' as const } : {}),
+    month: 'short',
+    day: 'numeric',
+  })
+    .formatToParts(date)
+    .map((part) => part.value.trim())
+    .filter(Boolean)
+    .join(' ')
+  const time = new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(date)
+  return [relative, day, time].filter(Boolean).join(' ')
 }
 
 const RUN_ACTIONS = {

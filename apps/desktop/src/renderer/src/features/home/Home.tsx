@@ -19,12 +19,16 @@ import { RESEARCH_IDEA_TASK_TYPE } from '../../api'
 // session is selected; the first sent turn creates the real session and the
 // conversation view takes over.
 
-const PRESET_KEYS = { review: { titleKey: 'home.reviewTitle', hintKey: 'home.reviewHint' }, idea: { titleKey: 'home.ideaTitle', hintKey: 'home.ideaHint' }, reproduce: { titleKey: 'home.reproduceTitle', hintKey: 'home.reproduceHint' } } as const
+const PRESET_KEYS = {
+  review: { titleKey: 'home.reviewTitle', hintKey: 'home.reviewHint' },
+  idea: { titleKey: 'home.ideaTitle', hintKey: 'home.ideaHint' },
+  reproduce: { titleKey: 'home.reproduceTitle', hintKey: 'home.reproduceHint' },
+} as const
 const HOME_GUTTER_CLASS = 'px-[var(--conversation-inline-gutter)]'
 const QUICKSTART_CARD_CLASS = [
   'flex min-h-[108px] w-full min-w-0 flex-col gap-[9px] rounded-[var(--card-radius)]',
-  'border border-[var(--border-soft)] bg-[var(--bg-2)] px-[var(--vds-space-4)] py-[15px] text-left shadow-none',
-  'transition-[background,box-shadow,border-color] duration-150 ease-in-out hover:bg-[var(--bg-2)] hover:shadow-[var(--shadow-card)]'
+  'border border-[var(--vds-card-border)] bg-[var(--bg-2)] px-[var(--vds-space-4)] py-[15px] text-left shadow-none',
+  'transition-[background,box-shadow,border-color] duration-150 ease-in-out hover:bg-[var(--bg-2)] hover:shadow-[var(--shadow-card)]',
 ].join(' ')
 
 /** Returns a time-of-day greeting: 早上好 / 下午好 / 晚上好. */
@@ -57,7 +61,9 @@ function BrandMark(): React.JSX.Element {
 function QuickStartCard({ preset }: { preset: QuickStartPreset }): React.JSX.Element {
   const { t } = useTranslation('shell')
   const { set } = useApp()
-  const messages = Object.prototype.hasOwnProperty.call(PRESET_KEYS, preset.id) ? PRESET_KEYS[preset.id as keyof typeof PRESET_KEYS] : null
+  const messages = Object.prototype.hasOwnProperty.call(PRESET_KEYS, preset.id)
+    ? PRESET_KEYS[preset.id as keyof typeof PRESET_KEYS]
+    : null
   return (
     <Button
       unstyled
@@ -66,14 +72,14 @@ function QuickStartCard({ preset }: { preset: QuickStartPreset }): React.JSX.Ele
       onClick={() => {
         set({
           composerText: preset.prompt,
-          composerTaskType: preset.id === 'idea' ? RESEARCH_IDEA_TASK_TYPE : ''
+          composerTaskType: preset.id === 'idea' ? RESEARCH_IDEA_TASK_TYPE : '',
         })
         focusComposer({ selectionStart: 0, selectionEnd: 0 })
       }}
     >
       <span className="flex w-full min-w-0 items-center gap-[var(--vds-space-2)] overflow-hidden text-[var(--text)] [&_svg]:w-[15px] [&_svg]:min-w-[15px] [&_svg]:basis-[15px]">
         <Icon name={preset.icon} size={15} />
-        <span className="block min-w-0 flex-1 basis-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold">
+        <span className="block min-w-0 flex-1 basis-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-[var(--vds-fw-medium)]">
           {messages ? t(messages.titleKey) : preset.title}
         </span>
       </span>
@@ -96,7 +102,10 @@ function ProjectPicker(): React.JSX.Element {
   const selectedName = selectedProject(state)?.name || null
 
   return (
-    <Popover open={state.homeProjectMenuOpen} onOpenChange={(open) => set({ homeProjectMenuOpen: open })}>
+    <Popover
+      open={state.homeProjectMenuOpen}
+      onOpenChange={(open) => set({ homeProjectMenuOpen: open })}
+    >
       <div className="mt-[10px]">
         <PopoverTrigger asChild>
           <Button
@@ -105,7 +114,9 @@ function ProjectPicker(): React.JSX.Element {
             className="inline-flex min-h-[30px] items-center gap-[7px] rounded-[9px] border border-[var(--border-soft)] bg-[var(--bg-2)] px-[11px] text-xs text-[var(--text-2)] transition-[background,color] duration-150 hover:bg-[var(--bg-3)] hover:text-[var(--text)] focus-visible:bg-[var(--bg-3)] focus-visible:text-[var(--text)]"
           >
             <Icon name="folder" size={14} />
-            <span className="max-w-60 overflow-hidden text-ellipsis whitespace-nowrap">{selectedName || t('home.selectProject')}</span>
+            <span className="max-w-60 overflow-hidden text-ellipsis whitespace-nowrap">
+              {selectedName || t('home.selectProject')}
+            </span>
             <Icon name="chevron-down" size={12} />
           </Button>
         </PopoverTrigger>
@@ -120,7 +131,7 @@ function ProjectPicker(): React.JSX.Element {
 export function Home(): React.JSX.Element {
   const { t } = useTranslation('shell')
   const { t: accountText } = useTranslation('account')
-  const { state } = useApp()
+  const { state, set } = useApp()
   // 身份取自账号 chrome 的同一个 hook (AccountMenu 是它的单一所有者)。自己再存一份
   // 就会在登录/登出后停在旧值上 —— 问候语会一直喊错人。
   const { user, profile } = useAccountIdentity(state.backendReady)
@@ -137,19 +148,23 @@ export function Home(): React.JSX.Element {
         <header className={`flex items-center gap-[22px] pb-[26px] ${HOME_GUTTER_CLASS}`}>
           <BrandMark />
           <div className="min-w-0">
-            <h2 className="mt-[var(--vds-space-0)] mb-[var(--vds-space-0)] font-[var(--serif-display)] text-[clamp(22px,2.8vw,28px)] leading-[1.2] font-bold tracking-[0.01em] text-[var(--text)]">
+            <h2 className="mt-[var(--vds-space-0)] mb-[var(--vds-space-0)] font-[var(--serif-display)] text-[clamp(22px,2.8vw,28px)] leading-[1.2] font-[var(--vds-fw-medium)] tracking-[0.01em] text-[var(--text)]">
               {greeting}
             </h2>
-            <h2 className="mt-[2px] mb-[var(--vds-space-0)] font-[var(--serif-display)] text-[clamp(22px,2.8vw,28px)] leading-[1.2] font-bold tracking-[0.01em] text-[var(--text)]">
+            <h2 className="mt-[2px] mb-[var(--vds-space-0)] font-[var(--serif-display)] text-[clamp(22px,2.8vw,28px)] leading-[1.2] font-[var(--vds-fw-medium)] tracking-[0.01em] text-[var(--text)]">
               {t('home.question')}
             </h2>
-            <p className="mt-[9px] mb-[var(--vds-space-0)] text-sm leading-normal text-[var(--text-3)]">{t('home.subtitle')}</p>
+            <p className="mt-[9px] mb-[var(--vds-space-0)] text-sm leading-normal text-[var(--text-3)]">
+              {t('home.subtitle')}
+            </p>
           </div>
         </header>
 
         <Composer home homeExtras={<ProjectPicker />} />
 
-        <div className={`mt-[34px] mb-[18px] flex items-center gap-[var(--vds-space-3)] text-[10.5px] text-[var(--text-3)] ${HOME_GUTTER_CLASS}`}>
+        <div
+          className={`mt-[34px] mb-[18px] flex items-center gap-[var(--vds-space-3)] text-[10.5px] text-[var(--text-3)] ${HOME_GUTTER_CLASS}`}
+        >
           <span className="h-px flex-1 bg-[var(--border-soft)]" aria-hidden />
           <span>{t('home.quickStart')}</span>
           <span className="h-px flex-1 bg-[var(--border-soft)]" aria-hidden />

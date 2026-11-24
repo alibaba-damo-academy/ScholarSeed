@@ -22,7 +22,7 @@ from service.chat.persistence.catalog import SessionCatalogStore, SessionPrincip
 from service.chat.persistence.events import ProductEventStore
 from service.chat.runtime.interaction import SessionInteractions
 from service.chat.runtime.live import LiveSession
-from service.chat.runtime.tools import SERVICE_BRIDGE_TOOL, execute_service_tool
+from service.chat.runtime.tools import invoke_bridge_operation
 from service.chat.service.browserhost import AGENT_BROWSER_SCOPE_END_TIMEOUT_SECONDS
 from service.platform.activity import Activities, ActivityDomain
 from service.platform.bridge import (
@@ -372,7 +372,7 @@ class BrowserBridgeContracts(unittest.TestCase):
                             ("", "turn"),
                             ("wrong-turn", "other-turn"),
                         ):
-                            rejected = await execute_service_tool(
+                            rejected = await invoke_bridge_operation(
                                 {
                                     "capability": "browser",
                                     "operation": operation,
@@ -386,7 +386,7 @@ class BrowserBridgeContracts(unittest.TestCase):
                             )
                             self.assertEqual(rejected["error"], "bridge_invalid_callback_request")
                         self.assertEqual(host.calls, 0)
-                        opened = await execute_service_tool(
+                        opened = await invoke_bridge_operation(
                             {"capability": "browser", "operation": operation, "request": payload},
                             session_id=live.id,
                             token=live.bridge_token,
@@ -1967,7 +1967,7 @@ class BrowserBridgeContracts(unittest.TestCase):
             for operation in OPERATIONS:
                 with self.subTest(operation=operation):
                     result = asyncio.run(
-                        execute_service_tool(
+                        invoke_bridge_operation(
                             {
                                 "capability": "browser",
                                 "operation": operation,
@@ -2007,7 +2007,7 @@ class BrowserBridgeContracts(unittest.TestCase):
         ):
             for operation in ("snapshot", "read", "navigate", "interact", "submit"):
                 result = asyncio.run(
-                    execute_service_tool(
+                    invoke_bridge_operation(
                         {
                             "capability": "browser",
                             "operation": operation,
@@ -3171,22 +3171,16 @@ class BrowserBridgeContracts(unittest.TestCase):
                 BRIDGE_REQUESTS[("browser", operation)].request_type.model_validate(payload)
 
     def test_tool_advertises_untrusted_page_content(self) -> None:
-        browser_schema = next(
-            branch
-            for branch in SERVICE_BRIDGE_TOOL.input_schema["oneOf"]
-            if branch["properties"]["capability"].get("const") == "browser"
-        )
         for operation in OPERATIONS:
-            self.assertIn(operation, browser_schema["properties"]["operation"]["enum"])
-        self.assertIn("untrusted", SERVICE_BRIDGE_TOOL.description.lower())
-        self.assertIn("user approval", SERVICE_BRIDGE_TOOL.description.lower())
+            self.assertIn(("browser", operation), BRIDGE_REQUESTS)
+        self.assertTrue(BRIDGE_REQUESTS[("browser", "interact")].requires_turn_context)
 
     def test_unavailable_browser_never_falls_back_to_system_browser(self) -> None:
         for operation in OPERATIONS:
             with self.subTest(operation=operation):
                 with patch.dict(os.environ, {INTERNAL_BASE_URL_ENV: "http://127.0.0.1"}):
                     result = asyncio.run(
-                        execute_service_tool(
+                        invoke_bridge_operation(
                             {
                                 "capability": "browser",
                                 "operation": operation,
@@ -3201,7 +3195,7 @@ class BrowserBridgeContracts(unittest.TestCase):
 
     def test_malformed_browser_operation_is_not_mistaken_for_unavailable(self) -> None:
         result = asyncio.run(
-            execute_service_tool(
+            invoke_bridge_operation(
                 {"capability": "browser", "operation": "evaluate", "request": {}},
                 session_id="live-session",
                 token="secret",
@@ -3211,14 +3205,14 @@ class BrowserBridgeContracts(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertEqual(result["error"], "bridge_operation_unknown")
         self.assertEqual(set(result["valid_operations"]), set(OPERATIONS))
-        self.assertIn("contract/describe", result["next_action"])
+        self.assertIn("scholarseed-cli <capability> --help", result["next_action"])
         self.assertNotIn("request_schemas", result)
         self.assertNotIn("evaluate", result["valid_operations"])
 
     def test_browser_fail_closed_preserves_request_and_context_validation(self) -> None:
         with patch.dict(os.environ, {INTERNAL_BASE_URL_ENV: "http://127.0.0.1"}):
             invalid = asyncio.run(
-                execute_service_tool(
+                invoke_bridge_operation(
                     {
                         "capability": "browser",
                         "operation": "navigate",
@@ -3230,7 +3224,7 @@ class BrowserBridgeContracts(unittest.TestCase):
                 )
             )
             no_session = asyncio.run(
-                execute_service_tool(
+                invoke_bridge_operation(
                     {
                         "capability": "browser",
                         "operation": "list",

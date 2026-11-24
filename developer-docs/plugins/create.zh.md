@@ -209,7 +209,7 @@ version: "0.1.0"
 
 ## 请求卡片
 
-安装并启用后，AI 使用以下 `scholarseed_bridge` 工具参数请求卡片：
+安装并启用后，AI 运行 `scholarseed-cli component request` 请求卡片，通过 `--json` 传入下方的 `request` 对象。
 
 ```json
 {

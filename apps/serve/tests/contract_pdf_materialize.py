@@ -18,7 +18,6 @@ from apps.serve.tests import pdf as pdf_fixture
 from service.assistant.api.citations import register_citation_bridge
 from service.chat.persistence.catalog import SessionCatalogStore, SessionPrincipal, SessionStatus
 from service.chat.service.publication import SessionArtifactStorage
-from service.cli.bridge import parser
 from service.content.domain.model import ContentError
 from service.content.persistence.catalog import ContentCatalog
 from service.content.service import assets
@@ -37,6 +36,8 @@ from service.platform.vocabulary import (
     BRIDGE_TOKEN_HEADER,
 )
 from service.workbench.service.materialize import PAGE_SEPARATOR, PdfMaterializer
+
+from .bridge_baseline import parser
 
 
 def pdf_bytes(*pages: str) -> bytes:

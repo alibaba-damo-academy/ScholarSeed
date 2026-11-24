@@ -23,6 +23,7 @@ from service.chat.service.tasks import (
     verified_authorization_context,
 )
 from service.literature.api.gate import FulltextGate
+from service.literature.domain.material import MATERIALS_CHECKPOINT
 from service.literature.persistence.files import (
     read_scoped_file,
     scoped_workspace,
@@ -37,6 +38,7 @@ from service.literature.service.confirmation import (
     confirmation_continuation,
     prepare_confirmation,
 )
+from service.literature.service.preparation import ReviewMaterials
 from service.literature.service.result import (
     ARTIFACT_REFERENCE_FIELDS,
     SEARCH_CARD,
@@ -98,6 +100,7 @@ def register_literature_review_routes(
     *,
     activities: Activities,
     reading_reuse: ReadingReuse | None = None,
+    materials: ReviewMaterials | None = None,
 ) -> APIRouter:
     router = APIRouter(dependencies=[Depends(session_bridge_admission(sessions, activities))])
 
@@ -118,6 +121,34 @@ def register_literature_review_routes(
             command = LiteratureReviewPublish.model_validate(json.loads(raw))
             checkpoint = command.checkpoint
             workspace = scoped_workspace(command.workspace)
+            if checkpoint == MATERIALS_CHECKPOINT:
+                if materials is None or fulltext_gate is None:
+                    raise ValueError("review_material_service_unavailable")
+                run = await activities.to_thread(
+                    ActivityDomain.BRIDGE, review_workspace_run, live.runtime_workdir, workspace
+                )
+
+                def current_context():
+                    require_turn()
+                    return verified_authorization_context(
+                        live, ProductTaskType.LITERATURE_REVIEW, workspace=workspace, run_id=run
+                    )
+
+                context = current_context()
+                lease = live.active_task_lease
+
+                def current():
+                    if current_context() != context or live.active_task_lease is not lease:
+                        raise PermissionError("review_task_changed")
+
+                def authorize(ref, digest, library_refs):
+                    fulltext_gate.require_review_source(
+                        live, turn_id, context, ref, digest, library_refs
+                    )
+
+                return JSONResponse(
+                    await materials.prepare(live, workspace, current, authorize, context)
+                )
             if checkpoint == PLAN_CHECKPOINT:
                 lease = getattr(live, "active_task_lease", None)
                 if lease is None:

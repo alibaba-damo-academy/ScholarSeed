@@ -5,6 +5,7 @@ const leases = require('../../../../scripts/shared/lease.cjs')
 const python = require('../../../../scripts/shared/python.cjs')
 const toolchain = require('../../../../scripts/pre/toolchain.cjs')
 const { waitForGroupExit, PROCESS_TREE_UNCONFIRMED_EXIT } = require('../../../../scripts/shared/execution.cjs')
+const { prepareDevelopmentCLI } = require('../cd/cli.cjs')
 
 const DESKTOP = path.resolve(__dirname, '../..')
 const ROOT = path.resolve(DESKTOP, '../..')
@@ -50,12 +51,12 @@ function main(argv = process.argv.slice(2), acquire = leases.acquire) {
         throw new Error('Desktop Python environment changed while acquiring its lease')
       }
     }
-    return start(command(binary, args), args, lease)
+    return start(command(binary, args), args, lease, kind === 'desktop')
   }
   catch (error) { lease.release(); throw error }
 }
 
-async function start(entry, args, lease) {
+async function start(entry, args, lease, prepareCLI = false) {
   let child
   const development = entry === path.join(__dirname, 'supervision.mjs')
   const controlled = development
@@ -85,6 +86,9 @@ async function start(entry, args, lease) {
   process.on('SIGINT', onInterrupt)
   process.on('SIGTERM', onTerminate)
   try {
+    if (prepareCLI) {
+      await prepareDevelopmentCLI(path.resolve(process.env.SCHOLARSEED_REPO || ROOT))
+    }
     child = spawn(process.execPath, [...(development ? ['--experimental-transform-types'] : []), entry, ...args], {
       cwd: DESKTOP, env: process.env, stdio: controlled ? ['ignore', 'pipe', 'pipe', 'ipc'] : 'inherit', windowsHide: true,
       detached: controlled || process.platform !== 'win32'

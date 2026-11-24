@@ -80,7 +80,7 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
 
         class RetryModel(native.Model):
             async def chat_stream(self, messages, **kwargs):
-                packet = json.loads(messages[1]['content'])
+                packet = native.authoring_context(messages)
                 if 'sources' in packet:
                     owner.assertTrue(rendering_done.is_set())
                 else:
@@ -164,8 +164,11 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
                 await generate(self.ws, native.CFG, native.CFG, native.Model(), execution_ref=self.execution_ref)
         self.assertEqual(result.exception.code, 'FIGURE_EXECUTION_CHANGED')
 
-    async def test_activation_context_is_frozen_before_producer_generation(self):
+    async def test_activation_context_is_frozen_across_generation(self):
         self.prepare_chain()
+        self.submit(['F2'])
+        self.execution_ref = observed.REFERENCE
+        self.signal()
         owner = self
 
         class ReactivatedModel(native.Model):
@@ -173,14 +176,13 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
                 atomic_json(owner.ws/'.slr-binding.json', {'observation_context': {**observed.CONTEXT, 'lease_revision': 9}})
                 return await super().chat_stream(messages, **kwargs)
 
-        adopted = observed.response()
-        adopted['context'] = {**observed.CONTEXT, 'lease_revision': 9}
-        response = subprocess.CompletedProcess([], 0, json.dumps(adopted), '')
+        response = subprocess.CompletedProcess([], 0, json.dumps(observed.response()), '')
         with patch('observation.subprocess.run', return_value=response) as run:
             with self.assertRaises(GenerationError) as result:
                 await generate(self.ws, native.CFG, native.CFG, ReactivatedModel(), execution_ref=observed.REFERENCE)
         self.assertEqual(result.exception.code, 'FIGURE_OBSERVATION_CONTEXT_CHANGED')
-        run.assert_not_called()
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(json.loads(run.call_args.args[0][-1])['context'], observed.CONTEXT)
 
     async def test_completed_receipt_wins_a_terminal_observation_race(self):
         self.prepare_figures()
@@ -216,7 +218,7 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
 
         class RevalidatedModel(native.Model):
             async def chat_stream(self, messages, **kwargs):
-                packet = json.loads(messages[1]['content'])
+                packet = native.authoring_context(messages)
                 if 'chapter_ids' in packet:
                     report = json.loads(owner.report.read_text())
                     owner.assertEqual(report['status'], 'RUNNING')
@@ -255,11 +257,10 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
             node = copy.deepcopy(sample)
             node.update(section_id=sid, title='Mechanisms '+sid)
             node['analysis_tasks'][0]['task_id'] = 'A'+sid
-            node['depends_on'] = [str(int(sid)-1)] if sid != '1' else []
             chapters.append(node)
         for sid, role, dependency in (('4', 'synthesis', '3'), ('5', 'conclusion', '4')):
             node = copy.deepcopy(self.outline['outline_tree'][2])
-            node.update(section_id=sid, title=role, role=role, depends_on=[dependency])
+            node.update(section_id=sid, title=role, role=role)
             chapters.append(node)
         self.outline['outline_tree'] = chapters
         self.prepare_figures(dependent=True, mixed=mixed)
@@ -280,37 +281,37 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
                 await asyncio.sleep(.001)
         await asyncio.wait_for(poll(), 2)
 
-    async def test_producer_closure_then_dispatch_overlaps_remaining_chapters(self):
+    async def test_later_section_figures_dispatch_without_generated_chapter_dependencies(self):
         for mixed in (False, True):
             with self.subTest(mixed=mixed):
                 self.setUp()
-                producers = self.prepare_chain(mixed=mixed)
+                self.prepare_chain(mixed=mixed)
                 dispatched = asyncio.Event()
-                remaining_started = asyncio.Event()
+                chapters_started = asyncio.Event()
                 complete = asyncio.Event()
                 owner = self
 
-                class WaveModel(native.Model):
+                class ParallelModel(native.Model):
                     async def chat_stream(self, messages, **kwargs):
-                        packet = json.loads(messages[1]['content'])
+                        packet = native.authoring_context(messages)
                         if 'sources' in packet:
                             owner.assertTrue(complete.is_set())
-                        elif packet['chapter_ids'][0] not in producers:
-                            owner.assertTrue(dispatched.is_set(), 'remaining chapter started before dispatch')
+                        else:
+                            owner.assertTrue(dispatched.is_set())
                             owner.assertFalse(complete.is_set())
-                            remaining_started.set()
+                            chapters_started.set()
                         return await super().chat_stream(messages, **kwargs)
 
-                model = WaveModel()
+                model = ParallelModel()
 
                 async def worker():
-                    await self.until(lambda: all((self.ws/f'05_generation/chapters/{sid}.tex').exists() for sid in producers))
-                    self.assertEqual({p['chapter_ids'][0] for p in model.calls}, producers)
+                    await self.until(lambda: (self.ws/'_status/writing.json').is_file())
+                    self.assertEqual(model.calls, [])
                     self.submit(['F1', 'F2'] if mixed else ['F2'])
                     dispatched.set()
                     self.signal()
-                    await remaining_started.wait()
-                    await asyncio.sleep(.02)
+                    await chapters_started.wait()
+                    await self.until(lambda: len(model.calls) == 6)
                     complete.set()
                     self.finish_figures()
 
@@ -318,75 +319,85 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
                     await asyncio.wait_for(asyncio.gather(generate(self.ws, native.CFG, native.CFG, model), worker()), 3)
                 self.assertEqual(len(model.calls), 7)
 
-    async def test_no_remaining_chapters_skips_dispatch_and_joins_figures(self):
-        producers = self.prepare_chain()
+    def completed_chapters(self, ids):
         chapters = self.ws/'05_generation/chapters'
-        chapters.mkdir()
-        completed = set('012345')-producers
-        for sid in completed:
-            (chapters/f'{sid}.tex').write_text('Already completed chapter.')
-        atomic_json(self.ws/'_status/writing.json', {'jobs': {sid: {'state': 'complete'} for sid in completed}})
+        chapters.mkdir(exist_ok=True)
+        for sid in ids:
+            (chapters/f'{sid}.tex').write_text('Already completed chapter '+sid)
+        atomic_json(self.ws/'_status/writing.json', {'jobs': {sid: {'state': 'complete'} for sid in ids}})
+        return {sid: (chapters/f'{sid}.tex').read_bytes() for sid in ids}
+
+    async def test_no_remaining_chapters_skips_dispatch_and_joins_figures(self):
+        self.prepare_chain()
+        frozen = self.completed_chapters('012345')
         model = native.Model()
 
         async def worker():
-            await self.until(lambda: all((chapters/f'{sid}.tex').exists() for sid in producers))
             await self.until(lambda: json.loads((self.ws/'_status/writing.json').read_text())['state'] == 'waiting_figures')
             self.submit(['F2'])
             self.finish_figures()
 
         with patch('chapter_pipeline.precompile', return_value={'status': 'SUCCESS'}):
             await asyncio.wait_for(asyncio.gather(generate(self.ws, native.CFG, native.CFG, model), worker()), 3)
-        self.assertEqual({p['chapter_ids'][0] for p in model.calls if 'chapter_ids' in p}, producers)
+        self.assertFalse(any('chapter_ids' in packet for packet in model.calls))
+        for sid, content in frozen.items():
+            self.assertEqual((self.ws/f'05_generation/chapters/{sid}.tex').read_bytes(), content)
 
-    async def test_producer_failure_keeps_successful_siblings_without_starting_remainder(self):
-        producers = self.prepare_chain()
+    async def test_chapter_failure_keeps_successful_siblings_without_refinement(self):
+        self.prepare_chain()
+        self.submit(['F2'])
+        self.signal()
         model = native.Model()
         model.fail = '1'
         with self.assertRaises(GenerationError):
             await generate(self.ws, native.CFG, native.CFG, model)
-        self.assertEqual({p['chapter_ids'][0] for p in model.calls}, producers)
+        self.assertEqual({p['chapter_ids'][0] for p in model.calls}, set('012345'))
         self.assertTrue((self.ws/'05_generation/chapters/2.tex').is_file())
+        self.assertFalse((self.ws/'05_generation/full_draft_v1.tex').exists())
 
-    async def test_cancelled_producer_wave_resumes_without_repeating_completed_chapters(self):
-        producers = self.prepare_chain()
+    async def test_cancelled_dispatch_wait_resumes_without_repeating_completed_chapters(self):
+        self.prepare_chain()
+        frozen = self.completed_chapters('12')
         model = native.Model()
         task = asyncio.create_task(generate(self.ws, native.CFG, native.CFG, model))
-        await self.until(lambda: all((self.ws/f'05_generation/chapters/{sid}.tex').exists() for sid in producers))
-        await asyncio.sleep(.02)
+        await self.until(lambda: json.loads((self.ws/'_status/writing.json').read_text()).get('state') == 'waiting_figure_dispatch')
         task.cancel()
         with self.assertRaises(asyncio.CancelledError):
             await task
-        self.assertEqual(json.loads((self.ws/'_status/writing.json').read_text())['state'], 'waiting_figure_dispatch')
-        self.assertEqual({p['chapter_ids'][0] for p in model.calls}, producers)
+        self.assertEqual(model.calls, [])
         self.submit(['F2'])
         self.signal()
 
         async def worker():
-            await self.until(lambda: len(model.calls) > len(producers))
+            await self.until(lambda: len(model.calls) == 4)
             self.finish_figures()
 
         with patch('chapter_pipeline.precompile', return_value={'status': 'SUCCESS'}):
             await asyncio.wait_for(asyncio.gather(generate(self.ws, native.CFG, native.CFG, model), worker()), 3)
         chapter_ids = [p['chapter_ids'][0] for p in model.calls if 'chapter_ids' in p]
         self.assertEqual(len(chapter_ids), len(set(chapter_ids)))
-        self.assertEqual(set(chapter_ids), set('012345'))
+        self.assertEqual(set(chapter_ids), set('0345'))
+        for sid, content in frozen.items():
+            self.assertEqual((self.ws/f'05_generation/chapters/{sid}.tex').read_bytes(), content)
 
-    async def test_producer_dispatch_timeout_preserves_producers_and_does_not_start_remainder(self):
-        producers = self.prepare_chain()
+    async def test_dispatch_timeout_preserves_completed_chapters_without_new_calls(self):
+        self.prepare_chain()
+        frozen = self.completed_chapters('12')
         model = native.Model()
         with self.assertRaises(GenerationError) as failure:
             await generate(self.ws, native.CFG, {**native.CFG, 'figure_wait_timeout_sec': .02}, model)
         self.assertEqual(failure.exception.code, 'FIGURES_DISPATCH_TIMEOUT')
-        self.assertEqual({p['chapter_ids'][0] for p in model.calls}, producers)
+        self.assertEqual(model.calls, [])
+        for sid, content in frozen.items():
+            self.assertEqual((self.ws/f'05_generation/chapters/{sid}.tex').read_bytes(), content)
 
-    async def test_failed_render_after_producer_handoff_preserves_chapters_without_refinement(self):
-        producers = self.prepare_chain()
+    async def test_failed_render_after_dispatch_preserves_chapters_without_refinement(self):
+        self.prepare_chain()
+        self.submit(['F2'])
+        self.signal()
         model = native.Model()
 
         async def worker():
-            await self.until(lambda: all((self.ws/f'05_generation/chapters/{sid}.tex').exists() for sid in producers))
-            self.submit(['F2'])
-            self.signal()
             await self.until(lambda: len(model.calls) == 6)
             self.signal('FAILED', 'figures_plan_generate')
 
@@ -397,35 +408,23 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all((self.ws/f'05_generation/chapters/{sid}.tex').is_file() for sid in '012345'))
         self.assertFalse((self.ws/'05_generation/full_draft_v1.tex').exists())
 
-    async def test_terminal_producer_preserves_full_body_before_synthesis_without_refinement(self):
-        producers = self.prepare_chain(terminal_producer=True)
-        dispatched = asyncio.Event()
-        owner = self
-
-        class FinalModel(native.Model):
-            async def chat_stream(self, messages, **kwargs):
-                packet = json.loads(messages[1]['content'])
-                sid = packet['chapter_ids'][0]
-                if sid not in producers:
-                    owner.assertTrue(dispatched.is_set())
-                if packet['section_role'] in ('abstract', 'synthesis', 'conclusion'):
-                    owner.assertEqual({part['section_id'] for part in packet['completed_dependency_sections']}, {'1', '2', '3'})
-                    owner.assertTrue(all(part['content'] for part in packet['completed_dependency_sections']))
-                return await super().chat_stream(messages, **kwargs)
-
-        model = FinalModel()
+    async def test_synthesis_figures_use_confirmed_evidence_without_a_prose_graph(self):
+        self.prepare_chain(terminal_producer=True)
+        self.submit(['F2'])
+        self.signal()
+        model = native.Model()
 
         async def worker():
-            await self.until(lambda: (self.ws/'05_generation/chapters/4.tex').exists())
-            self.submit(['F2'])
-            dispatched.set()
-            self.signal()
-            await self.until(lambda: any(p['chapter_ids'][0] not in producers for p in model.calls))
+            await self.until(lambda: len(model.calls) == 6)
             self.finish_figures()
 
-        with patch('chapter_pipeline.policy', return_value={'refine': False}):
+        with patch('chapter_pipeline.precompile', return_value={'status': 'SUCCESS'}):
             await asyncio.wait_for(asyncio.gather(generate(self.ws, native.CFG, native.CFG, model), worker()), 3)
-        self.assertEqual(len(model.calls), 6)
+        synthesis = [p for p in model.calls if p.get('section_role') in ('abstract', 'synthesis', 'conclusion')]
+        self.assertEqual(len(synthesis), 3)
+        self.assertTrue(all(packet['evidence'] for packet in synthesis))
+        self.assertTrue(all('completed_dependency_sections' not in packet for packet in synthesis))
+        self.assertEqual(len(model.calls), 7)
 
     async def test_chapters_wait_for_dispatch_overlap_render_and_refine_joins(self):
         self.prepare_figures()
@@ -436,7 +435,7 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
 
         class ObservedModel(native.Model):
             async def chat_stream(self, messages, **kwargs):
-                packet = json.loads(messages[1]['content'])
+                packet = native.authoring_context(messages)
                 if 'sources' in packet:
                     owner.assertTrue(complete.is_set(), 'refinement must join finished figures')
                 else:
@@ -534,7 +533,7 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(model.calls), 3)
         self.assertNotIn(['1'], [packet.get('chapter_ids') for packet in model.calls])
 
-    async def test_dependent_and_mixed_figures_do_not_block_producer_chapters(self):
+    async def test_figures_owned_by_later_sections_need_no_completed_prose(self):
         for mixed in (False, True):
             with self.subTest(mixed=mixed):
                 self.setUp()
@@ -542,10 +541,11 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
                 model = native.Model()
 
                 async def worker():
-                    while not (self.ws / '05_generation/chapters/1.tex').exists():
-                        await asyncio.sleep(.001)
+                    await self.until(lambda: (self.ws/'_status/writing.json').is_file())
+                    self.assertEqual(model.calls, [])
                     self.submit(['F1', 'F2'] if mixed else ['F2'])
                     self.signal()
+                    await self.until(lambda: len(model.calls) == 3)
                     self.finish_figures()
 
                 with patch('chapter_pipeline.precompile', return_value={'status': 'SUCCESS'}):

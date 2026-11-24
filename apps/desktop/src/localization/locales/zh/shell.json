@@ -1,5 +1,16 @@
 {
+  "accountMenu": {
+    "systemAppearance": "系统（{{appearance}}）"
+  },
   "navigation": {
+    "collapse": "缩小导航",
+    "expand": "展开导航",
+    "activity": {
+      "home": "项目中心",
+      "discovery": "论文发现",
+      "literature": "文献中心",
+      "skills": "扩展"
+    },
     "projects": "首页",
     "returnHome": "返回项目中心",
     "skipToContent": "跳转到主要内容"
@@ -87,7 +98,7 @@
       "title": "最近打开",
       "openedAt": "打开于 {{time}}",
       "path": "{{project}}/资料库/{{path}}",
-      "empty": "暂无最近打开的文件。"
+      "empty": "暂无最近打开的文件"
     },
     "noHits": "暂无搜索结果",
     "more": "查看更多",

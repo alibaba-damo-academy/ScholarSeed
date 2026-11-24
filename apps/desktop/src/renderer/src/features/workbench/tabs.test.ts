@@ -37,10 +37,15 @@ import {
 
 test('discovery owns its search tabs and returns to its feed when closing', () => {
   const feed = FIXED_TAB_BY_VIEW.discovery
-  const search: WorkbenchTab = {
-    ...literatureSearchTab('query', 'reasoning'),
-    navigationView: 'discovery',
-  }
+  const tabs = openLiteratureSearchTabs(
+    [],
+    [{ id: 'query', query: 'reasoning', origin: 'discovery' }]
+  )
+  assert.deepEqual(
+    tabs.map((tab) => tab.id),
+    [feed.id, 'literature-search:query']
+  )
+  const search = tabs[1]
   assert.equal(workbenchTabVisible(feed, 'discovery'), true)
   assert.equal(workbenchTabVisible(feed, 'literature'), false)
   assert.equal(workbenchTabVisible(search, 'discovery'), true)
@@ -571,8 +576,16 @@ test('browser is a closable workbench surface sharing project tabs and new tabs'
   )
   assert.equal(
     tabVisibleInCurrentView('literature', 'browser', createAvailabilityPolicy(true)),
-    true
+    false
   )
+  assert.equal(mainViewForWorkbenchTab(browser), 'resource')
+  for (const view of ['resource', 'literature', 'discovery'] as const) {
+    assert.equal(mainViewForWorkbenchTab(browser, view), view)
+  }
+  assert.equal(mainViewForWorkbenchTab(browser, 'browser'), 'resource')
+  for (const navigationView of ['resource', 'literature', 'discovery'] as const) {
+    assert.equal(mainViewForWorkbenchTab({ ...browser, navigationView }), navigationView)
+  }
   for (const kind of ['file', 'new_tab', 'library', 'explorer'] as const)
     assert.equal(tabVisibleInCurrentView(kind, 'browser', createAvailabilityPolicy(true)), true)
   const blank = newProjectTab('alpha')

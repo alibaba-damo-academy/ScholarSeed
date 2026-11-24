@@ -159,6 +159,7 @@ class PdfIndex:
     unavailable_pages: tuple[int, ...] = ()
     omissions: tuple[PdfOmission, ...] = ()
     regions: tuple[PdfVisualRegion, ...] = ()
+    reading_visuals: dict | None = None
 
 
 @dataclass(frozen=True)

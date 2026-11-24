@@ -5,11 +5,6 @@
     "fixedTailwindColor": 0,
     "visualInlineStyle": 0
   },
-  "src/renderer/src/components/business/Feedback.tsx": {
-    "rawColor": 1,
-    "fixedTailwindColor": 1,
-    "visualInlineStyle": 0
-  },
   "src/renderer/src/components/business/Sidebar.tsx": {
     "rawColor": 0,
     "fixedTailwindColor": 0,
@@ -23,7 +18,7 @@
   "src/renderer/src/components/business/Stream.tsx": {
     "rawColor": 0,
     "fixedTailwindColor": 0,
-    "visualInlineStyle": 73
+    "visualInlineStyle": 72
   },
   "src/renderer/src/components/primitive/Iconfont/index.tsx": {
     "rawColor": 1,
@@ -65,11 +60,6 @@
     "fixedTailwindColor": 0,
     "visualInlineStyle": 1
   },
-  "src/renderer/src/features/workbench/office/frame.ts": {
-    "rawColor": 1,
-    "fixedTailwindColor": 0,
-    "visualInlineStyle": 0
-  },
   "src/renderer/src/features/workbench/pdf/Page.tsx": {
     "rawColor": 1,
     "fixedTailwindColor": 0,
@@ -101,7 +91,7 @@
     "visualInlineStyle": 0
   },
   "src/renderer/src/styles.css": {
-    "rawColor": 58,
+    "rawColor": 49,
     "fixedTailwindColor": 0,
     "visualInlineStyle": 0
   }

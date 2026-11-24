@@ -14,7 +14,12 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.status import HTTP_400_BAD_REQUEST, HTTP_403_FORBIDDEN, HTTP_408_REQUEST_TIMEOUT
 
-from service.chat.api.bridge import bridge_caller, session_bridge_admission
+from service.chat.api.bridge import (
+    bridge_caller,
+    callback_headers,
+    invalid_bridge_request,
+    session_bridge_admission,
+)
 from service.chat.api.browser import transport_request_id
 from service.chat.persistence.catalog import (
     BrowserActionCapacityError,
@@ -236,13 +241,11 @@ def register_browser_history_routes(
                 (BROWSER_HISTORY_CAPABILITY, BROWSER_HISTORY_OPERATION)
             ].request_type
             payload = request_type.model_validate(json.loads(raw)).model_dump()
-        except (ValueError, ValidationError):
-            return JSONResponse(
-                {"ok": False, "error": "bridge_invalid_parameters"}, HTTP_400_BAD_REQUEST
-            )
+        except (ValueError, ValidationError) as error:
+            return invalid_bridge_request(request, error)
         raw.clear()
-        request_id = request.headers.get(BRIDGE_CALLBACK_REQUEST_HEADER, "")
-        callback_turn_id = request.headers.get(BRIDGE_CALLBACK_TURN_HEADER, "")
+        request_id = callback_headers(request).get(BRIDGE_CALLBACK_REQUEST_HEADER, "")
+        callback_turn_id = callback_headers(request).get(BRIDGE_CALLBACK_TURN_HEADER, "")
         if (
             not request_id
             or len(request_id) > BRIDGE_CALLBACK_REQUEST_CHARS

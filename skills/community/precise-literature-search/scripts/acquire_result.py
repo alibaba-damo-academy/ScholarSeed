@@ -7,6 +7,7 @@ not evidence: it is shape-checked here, cross-checked against the confirmed sele
 by the caller, and re-verified by serve against its own object map at the delivery
 checkpoint. Nothing in the skill treats it as proof that bytes exist.
 """
+
 from __future__ import annotations
 
 import json
@@ -19,7 +20,7 @@ ACQUIRE_RESULT_RELATIVE = "downloads/acquire-result.json"
 MANAGED_STORAGE = "managed"
 PAPER_REF_PREFIX = "paper:"
 MISSING_HINT = (
-    f"{ACQUIRE_RESULT_RELATIVE} is missing: call the scholarseed_bridge tool with "
+    f"{ACQUIRE_RESULT_RELATIVE} is missing: call the scholarseed-cli CLI with "
     '{{"capability":"literature","operation":"acquire","request":{{"run":"<run directory relative '
     'to the session workdir>","papers":[{{"paper_id":"<id>","identifier":"<arxiv id or doi>",'
     '"identifier_kind":"arxiv","title":"<title>"}}]}}}} for every paper the product authorization '

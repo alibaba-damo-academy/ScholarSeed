@@ -17,6 +17,7 @@ type SkillTestWindow = Window & {
   skillRequests: DeviceSkillRequest[]
   releaseSkillInstall: () => void
   releaseNextPage: () => void
+  releaseFirstAttribution: () => void
   releaseConnectorInstall: () => void
   connectorRequests: { action: { operation: string } }[]
   removeResearchCategory: boolean
@@ -103,7 +104,8 @@ test(
       await expect(page.getByRole('tab')).toHaveCount(0)
       await page.getByTestId('skills-installed').click()
       await expect(page.getByRole('tab', { name: '来自广场', exact: true })).toBeVisible()
-      for (const tab of await page.getByRole('tab').all()) {
+      await expect(page.getByRole('tab', { selected: true })).toHaveCSS('font-weight', '500')
+      for (const tab of await page.getByRole('tab', { selected: false }).all()) {
         await expect(tab).toHaveCSS('font-weight', '400')
       }
       const back = page.getByRole('button', { name: '已安装技能', exact: true })
@@ -422,6 +424,10 @@ window.scholarseed = { openExternal: async url => { window.skillActions.push(url
     if (location.search.includes('delayInitialMarket')) await new Promise(() => {})
     if (window.failSkillLoad) return { status: 503, body: '{}' }
     if (request.label === 'analysis') return marketPage([])
+    if (location.search.includes('deferredAttribution')) return marketPage(Array.from({ length: 30 }, (_, index) => ({
+      ...marketItem, slug: 'market-' + index, nativeSlug: 'market-' + index, namespace: 'global',
+      attributionDeferred: true,
+    })))
     if (location.search.includes('paginate')) {
       if (request.query === 'missing') return marketPage([])
       if (request.cursor) {
@@ -436,6 +442,10 @@ window.scholarseed = { openExternal: async url => { window.skillActions.push(url
     if (!location.search.includes('marketData')) return marketPage([])
     if (request.query === 'old') return new Promise(resolve => { window.releaseOldMarket = () => resolve(marketPage([{ ...marketItem, name: 'Stale result' }])) })
     return marketPage(request.query === 'missing' ? [] : location.search.includes('scrollMarket') ? Array.from({ length: 40 }, (_, index) => ({ ...marketItem, slug: 'market-' + index, name: 'Paper tools ' + index })) : [marketItem])
+  }
+  if (request.operation === 'marketplace-attribution') {
+    if (request.slug === 'market-0') await new Promise(resolve => { window.releaseFirstAttribution = resolve })
+    return { status: 200, body: JSON.stringify({ attribution, attributionStatus: 'ready' }) }
   }
   if (request.operation === 'marketplace-detail') {
     if (location.search.includes('delayDocument')) await new Promise(() => {})
@@ -666,7 +676,7 @@ test(
       await page.emulateMedia({ colorScheme: 'dark' })
       await expect(auth.getByTestId('connector-oauth-panel')).toHaveCSS(
         'background-color',
-        'rgb(40, 40, 40)'
+        'rgb(36, 36, 36)'
       )
       await page.emulateMedia({ colorScheme: 'light' })
       await expect(auth.getByRole('button', { name: '重新打开授权页面', exact: true })).toHaveCount(
@@ -740,7 +750,14 @@ test(
       assert.equal(geometry.top, 12)
       assert.equal(geometry.bottom, 12)
       assert.equal(geometry.gap, 8)
-      await expect(connector.locator('.vds-card__footer')).toHaveCSS('padding-top', '12px')
+      await expect(connector.locator('.vds-card__footer')).toHaveCSS('padding-top', '0px')
+      await expect(connector.locator('.vds-card__footer')).toHaveCSS('border-top-width', '0px')
+      assert.equal(
+        await description.evaluate((element) => element.getBoundingClientRect().height),
+        await description.evaluate(
+          (element) => 2 * parseFloat(getComputedStyle(element).lineHeight)
+        )
+      )
       await expect(connector.locator('..')).toHaveCSS('row-gap', '12px')
       const internalGap = await connector.evaluate((element) => {
         const header = element.querySelector('.vds-card__header')!.getBoundingClientRect()
@@ -819,7 +836,7 @@ test(
 )
 
 test(
-  'connector dialogs use regular weight and omit redundant explanatory headings',
+  'connector dialogs use a medium title, regular form text and no redundant headings',
   { timeout: 60_000 },
   async () => {
     const baseUrl = await fixtureUrl()
@@ -838,7 +855,7 @@ test(
       await page.evaluate(() => (window as unknown as SkillTestWindow).releaseConnectorInstall())
       const authorization = page.getByRole('dialog').last()
       await expect(authorization).not.toContainText('凭据仅保存在本机后端私有存储中')
-      await expect(authorization.getByRole('heading')).toHaveCSS('font-weight', '400')
+      await expect(authorization.getByRole('heading')).toHaveCSS('font-weight', '500')
       await expect(authorization.locator('label').first()).toHaveCSS('font-weight', '400')
       const notices = authorization.getByRole('status')
       await expect(notices).toHaveCount(1)
@@ -903,11 +920,23 @@ test('plugin-create is visible in both system and user catalogs', async () => {
     await page.getByTestId('skills-add').click()
     const create = page.getByTestId('skills-create')
     await expect(create).toBeEnabled()
+    for (const item of [create, page.getByRole('menuitem', { name: /本地上传/ })]) {
+      const geometry = await item.evaluate((node) => {
+        const icon = node.querySelector('[data-slot="menu-item-icon"]')!.getBoundingClientRect()
+        const copy = node.querySelector('[data-slot="menu-item-copy"]')!.getBoundingClientRect()
+        return { width: icon.width, height: icon.height, gap: copy.left - icon.right }
+      })
+      assert.deepEqual(geometry, { width: 32, height: 32, gap: 8 })
+    }
+    const uploadIcon = page.getByRole('menuitem', { name: /本地上传/ }).locator('svg')
+    const uploadStroke = await uploadIcon.evaluate((icon: SVGSVGElement) => {
+      const scale = icon.getBoundingClientRect().width / icon.viewBox.baseVal.width
+      return Number.parseFloat(getComputedStyle(icon).strokeWidth) * scale
+    })
+    assert.ok(Math.abs(uploadStroke - 1.2) < 0.001)
     await create.click()
     const use = page.getByRole('dialog')
-    await expect(
-      use.getByRole('heading', { name: '使用 plugin-create', exact: true })
-    ).toBeVisible()
+    await expect(use.getByRole('heading', { name: '通过书深创建', exact: true })).toBeVisible()
     await expect(use.getByRole('button', { name: '带入新任务', exact: true })).toBeDisabled()
     await use.getByLabel('任务内容').fill('创建一个论文证据核对技能')
     await use.getByRole('button', { name: '带入新任务', exact: true }).click()
@@ -930,9 +959,26 @@ test('plugin-create is visible in both system and user catalogs', async () => {
         },
       ]
     )
-    await page.goto(new URL('/__skills', baseUrl).href)
-    await page.getByTestId('skills-add').click()
-    await expect(page.getByTestId('skills-create')).toBeDisabled()
+  } finally {
+    await browser.close()
+  }
+})
+
+test('creating a skill opens the dialog without a local catalog result', async () => {
+  const baseUrl = await fixtureUrl()
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+  try {
+    const page = await browser.newPage({ viewport: VIEWPORT })
+    for (const route of ['/__skills?delayInitialLocal', '/__skills']) {
+      await page.goto(new URL(route, baseUrl).href)
+      await page.getByTestId('skills-add').click()
+      const create = page.getByTestId('skills-create')
+      await expect(create).toBeEnabled()
+      await create.click()
+      await expect(
+        page.getByRole('dialog').getByRole('heading', { name: '通过书深创建', exact: true })
+      ).toBeVisible()
+    }
   } finally {
     await browser.close()
   }
@@ -1476,9 +1522,9 @@ test(
       assert.equal(connectorsTabBounds.x - skillsTabBounds.x - skillsTabBounds.width, 8)
       assert.equal(skillsTabBounds?.height, TITLEBAR_DESIGN.height)
       assert.equal(connectorsTabBounds?.height, TITLEBAR_DESIGN.height)
-      await expect(skillsTab).toHaveCSS('font-size', '14px')
-      await expect(connectorsTab).toHaveCSS('font-weight', '500')
-      await expect(skillsTab).toHaveCSS('font-weight', '500')
+      await expect(skillsTab).toHaveCSS('font-size', '16px')
+      await expect(connectorsTab).toHaveCSS('font-weight', '600')
+      await expect(skillsTab).toHaveCSS('font-weight', '600')
       await expect(skillsTab).toHaveCSS('gap', '6px')
       await expect(skillsTab).toHaveCSS('border-radius', '8px')
       await expect(skillsTab).toHaveCSS('padding-left', '8px')
@@ -1607,7 +1653,7 @@ test(
       await credential.fill('test-only-key')
       await expect(submitAuthorization).toBeEnabled()
       await expect(authorization.getByRole('button', { name: '取消', exact: true })).toHaveClass(
-        /vds-button--outline/
+        /vds-button--ghost/
       )
       await authorization.getByRole('button', { name: '清空 API Key', exact: true }).click()
       await expect(credential).toHaveValue('')
@@ -1710,7 +1756,7 @@ test(
           (await authorizedDetail.evaluate((element) => Number(getComputedStyle(element).zIndex)))
       )
       await expect(confirmation.getByRole('button', { name: '取消', exact: true })).toHaveClass(
-        /vds-button--outline/
+        /vds-button--ghost/
       )
       await confirmation.getByRole('button', { name: '取消', exact: true }).click()
       await authorizedDetail.getByRole('button', { name: '更换授权', exact: true }).click()
@@ -1819,7 +1865,7 @@ test(
       await field.getByRole('button', { name: '删除字段 1', exact: true }).click()
       await expect(field).toHaveCount(0)
       await expect(dialog.getByRole('button', { name: '预览配置' })).toBeDisabled()
-      await expect(dialog.getByRole('button', { name: '取消' })).toHaveClass(/vds-button--outline/)
+      await expect(dialog.getByRole('button', { name: '取消' })).toHaveClass(/vds-button--ghost/)
       await expect(dialog.getByPlaceholder('请输入连接器名称')).toHaveAttribute('required', '')
       await modes.getByRole('tab', { name: 'JSON', exact: true }).click()
       await expect(dialog.getByLabel('MCP JSON 配置', { exact: false })).toHaveValue('')
@@ -2259,6 +2305,41 @@ test(
 )
 
 test(
+  'marketplace renders before sources arrive and requests only cards entering the viewport',
+  { timeout: 60_000 },
+  async () => {
+    const baseUrl = await fixtureUrl()
+    const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+    try {
+      const page = await browser.newPage({ viewport: VIEWPORT })
+      await page.goto(new URL('/__skills?marketData=1&deferredAttribution=1', baseUrl).href)
+      const first = page.getByTestId('marketplace-card-market-0')
+      const last = page.getByTestId('marketplace-card-market-29')
+      const sourceRequests = () =>
+        page.evaluate(() =>
+          (window as unknown as SkillTestWindow).skillRequests
+            .filter((request) => request.operation === 'marketplace-attribution')
+            .map((request) => request.slug)
+        )
+
+      await expect(first).toBeInViewport()
+      await expect.poll(sourceRequests).toContain('market-0')
+      await expect(first.getByText('GitHub', { exact: true })).toHaveCount(0)
+      assert.ok(!(await sourceRequests()).includes('market-29'))
+
+      await page.evaluate(() => (window as unknown as SkillTestWindow).releaseFirstAttribution())
+      await expect(first.getByText('GitHub', { exact: true })).toBeVisible()
+      await last.scrollIntoViewIfNeeded()
+      await expect(last.getByText('GitHub', { exact: true })).toBeVisible()
+      assert.equal((await sourceRequests()).filter((slug) => slug === 'market-0').length, 1)
+      assert.equal((await sourceRequests()).filter((slug) => slug === 'market-29').length, 1)
+    } finally {
+      await browser.close()
+    }
+  }
+)
+
+test(
   'marketplace loads the next page on scroll with a single flight and stops at the end',
   { timeout: 60_000 },
   async () => {
@@ -2425,7 +2506,9 @@ test(
       await expect(page.getByTestId('skills-search')).toHaveCount(1)
       await expect(page.getByTestId('skills-installed')).toBeVisible()
       const detailBox = await page.getByTestId('skill-detail').boundingBox()
-      assert.ok(detailBox && detailBox.width <= VIEWPORT.width / 2)
+      assert.ok(detailBox)
+      assert.equal(Math.round(detailBox.width), 1000)
+      assert.equal(Math.round(detailBox.x + detailBox.width / 2), VIEWPORT.width / 2)
       await expect(
         page.getByTestId('skill-detail').getByTestId('marketplace-install-market-paper')
       ).toBeInViewport()
@@ -2619,7 +2702,10 @@ test(
       await openInstalledSkills(page)
       await expect(page.getByTestId('skill-card-skill-0')).toBeVisible()
       const localBox = await page.getByTestId('skill-card-skill-0').boundingBox()
-      assert.ok(localBox && localBox.height >= marketHeight)
+      assert.ok(
+        localBox && localBox.height >= marketHeight,
+        JSON.stringify({ localHeight: localBox?.height, marketHeight })
+      )
       assert.ok(localBox)
       await page.getByTestId('skill-view-skill-0').click()
       const localDialog = await page.getByTestId('skill-detail').boundingBox()
@@ -2633,6 +2719,33 @@ test(
     }
   }
 )
+
+test('installed skills and marketplace use the same responsive column count', async () => {
+  const baseUrl = await fixtureUrl()
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+  try {
+    const page = await browser.newPage()
+    for (const width of [900, 1900]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(new URL('/__skills?marketData=1&scrollMarket=1', baseUrl).href)
+      const marketCard = page.getByTestId('marketplace-card-market-0')
+      await expect(marketCard).toBeVisible()
+      const marketColumns = await marketCard
+        .locator('..')
+        .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length)
+      assert.ok(width === 900 ? marketColumns === 2 : marketColumns > 3)
+      await openInstalledSkills(page)
+      const installedCard = page.getByTestId('skill-card-skill-0')
+      await expect(installedCard).toBeVisible()
+      const installedColumns = await installedCard
+        .locator('..')
+        .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length)
+      assert.equal(installedColumns, marketColumns)
+    }
+  } finally {
+    await browser.close()
+  }
+})
 
 test(
   'skills catalog uses compact cards, isolated tab searches and a scrolling list',
@@ -2717,7 +2830,7 @@ test(
           gap: Number.parseFloat(style.columnGap),
         }
       })
-      assert.equal(grid.columns, 2)
+      assert.equal(grid.columns, 3)
       assert.equal(
         Math.round(box.width),
         Math.round((grid.width - grid.gap * (grid.columns - 1)) / grid.columns)
@@ -2743,8 +2856,8 @@ test(
       await expect(page.getByTestId('skill-detail')).toBeVisible()
       const detailBounds = await page.getByTestId('skill-detail').boundingBox()
       assert.ok(detailBounds)
-      assert.equal(Math.round(detailBounds.width), 512)
-      assert.equal(Math.round(detailBounds.height), 560)
+      assert.equal(Math.round(detailBounds.width), 1000)
+      assert.equal(Math.round(detailBounds.height), 672)
       assert.equal(Math.round(detailBounds.x + detailBounds.width / 2), VIEWPORT.width / 2)
       assert.equal(Math.round(detailBounds.y + detailBounds.height / 2), VIEWPORT.height / 2)
       await expect(

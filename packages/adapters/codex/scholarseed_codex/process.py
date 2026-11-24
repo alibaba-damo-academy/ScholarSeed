@@ -172,6 +172,7 @@ from scholarseed_runtime.contract.session import RUNTIME_SUSPEND_BUSY, RUNTIME_S
 
 LOGGER = logging.getLogger(__name__)
 INITIALIZE_METHOD = "initialize"
+CODEX_RPC_TIMEOUT_ERROR = "runtime_rpc_timeout"
 CODEX_SAMPLE_METHOD = "thread/sample"
 CODEX_SAMPLE_CANCEL_METHOD = "thread/sample/cancel"
 CODEX_SAMPLE_TIMEOUT_SECONDS = 40
@@ -214,7 +215,7 @@ THREAD_RESUME_FAILED = "thread_resume_failed"
 THREAD_CLOSED_ERROR = "codex_thread_closed"
 THREAD_RECOVERY_FAILED = "agent_runtime_unavailable"
 THREAD_ATTACHMENT_RECOVERABLE_ERRORS = frozenset(
-    {"agent_runtime_exit", "runtime_transport_lost", "runtime_rpc_timeout", RUNTIME_SUSPEND_STALE}
+    {"agent_runtime_exit", "runtime_transport_lost", CODEX_RPC_TIMEOUT_ERROR, RUNTIME_SUSPEND_STALE}
 )
 
 
@@ -1209,7 +1210,7 @@ class CodexProcessHost:
             )
             raise AppServerError(
                 f"App Server request timed out: {method}",
-                safe_error="runtime_rpc_timeout",
+                safe_error=CODEX_RPC_TIMEOUT_ERROR,
                 method=method,
                 generation=request_generation,
                 rpc_latency_ms=max(
@@ -1727,12 +1728,21 @@ class CodexProcessHost:
 
     async def seed_history(self, thread_id: str, history: tuple[HistoryEntry, ...]) -> None:
         """Initialize a newly created thread with portable text, never vendor response ids."""
-        if history:
-            self.attachment(thread_id).fresh_generation = 0
         items = self._portable_history_items(history)
-        if items:
-            await self.request(
-                CODEX_THREAD_INJECT_ITEMS_METHOD, {"threadId": thread_id, "items": items}
+        if not items:
+            return
+        attachment = self.attachment(thread_id)
+        attachment.fresh_generation = 0
+        await self.request(
+            CODEX_THREAD_INJECT_ITEMS_METHOD, {"threadId": thread_id, "items": items}
+        )
+        if self._threads.get(thread_id) is attachment:
+            attachment.history += tuple(
+                replace(entry, role=entry.role.strip().lower(), text=entry.text.strip())
+                for entry in history
+                if entry.role.strip().lower()
+                in {CODEX_HISTORY_ROLE_USER, CODEX_HISTORY_ROLE_ASSISTANT}
+                and entry.text.strip()
             )
 
     @staticmethod

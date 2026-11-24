@@ -1,3 +1,4 @@
+import { registeredProjects } from '../../project'
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getSessionContinuation, type SessionContinuationPreview } from '../../api'
@@ -96,7 +97,7 @@ function previewFailure(
     return 'modelUnavailable'
   if (
     preview.project_path !== null &&
-    !state.projects.some(
+    !registeredProjects(state).some(
       (project) =>
         project.path === preview.project_path && project.available !== false && !project.archived_at
     )
@@ -238,7 +239,7 @@ export function Continuation({ item }: { item: FailureItem }): React.JSX.Element
     const projectId =
       preview.project_path === null
         ? null
-        : current.projects.find((project) => project.path === preview.project_path)!.id
+        : registeredProjects(current).find((project) => project.path === preview.project_path)!.id
     pendingRef.current = true
     try {
       act.startDraft({ composerText, projectId, modelId: preview.model_id, submit: false })
@@ -319,7 +320,7 @@ export function Continuation({ item }: { item: FailureItem }): React.JSX.Element
               </>
             ) : null}
             <DialogFooter>
-              <Button data-testid="continuation-cancel" onClick={closePreview} variant="outline">
+              <Button data-testid="continuation-cancel" onClick={closePreview} variant="ghost">
                 {t('continuation.cancel')}
               </Button>
               {failureCode === 'previewFailed' && !draftConflict ? (

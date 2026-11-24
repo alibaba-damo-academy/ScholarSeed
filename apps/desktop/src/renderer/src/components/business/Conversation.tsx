@@ -107,7 +107,7 @@ export function SelectionReference({
               <div
                 key={item.id}
                 data-testid={`selection-reference-${item.id}`}
-                className="grid min-w-0 gap-[var(--vds-space-2)] border-t border-[var(--vds-border-default)] pt-[var(--vds-space-2)]"
+                className="grid min-w-0 gap-[var(--vds-space-2)] border-t border-[var(--vds-divider-menu)] pt-[var(--vds-space-2)]"
               >
                 <Button
                   variant="link"
@@ -189,7 +189,7 @@ export function ConversationReference({
           className={
             onNavigate
               ? 'inline-flex max-w-full items-center gap-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-brand-text-primary)]'
-              : 'inline-flex min-h-[var(--vds-control-height-md)] max-w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] px-[var(--vds-space-2)] py-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]'
+              : 'inline-flex min-h-[var(--vds-control-height-md)] max-w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)] px-[var(--vds-space-2)] py-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]'
           }
           onClick={
             onNavigate
@@ -226,7 +226,7 @@ export function ConversationReference({
         className="!w-[var(--vds-conversation-reference-width)] !max-w-[var(--vds-conversation-reference-width)] overflow-hidden !rounded-[var(--vds-radius-6)] !border-[var(--vds-border-default)] !bg-[var(--vds-surface-raised)] p-0 shadow-[var(--vds-shadow-lg)]"
         data-testid="session-reference-preview"
       >
-        <div className="border-b border-[var(--vds-divider-default)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]">
+        <div className="border-b border-[var(--vds-divider-menu)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]">
           <div className="whitespace-normal [overflow-wrap:anywhere] font-[var(--vds-fw-medium)] leading-[var(--vds-conversation-reference-title-leading)] text-[var(--vds-text-primary)]">
             {title}
           </div>
@@ -247,7 +247,7 @@ export function ConversationReference({
             {messages.map((message, index) => (
               <div
                 key={`${message.message_id}:${index}`}
-                className="grid gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] pb-[var(--vds-space-3)] last:border-0 last:pb-0"
+                className="grid gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-menu)] pb-[var(--vds-space-3)] last:border-0 last:pb-0"
               >
                 <div className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-caption)] font-[var(--vds-fw-medium)] text-[var(--vds-text-tertiary)]">
                   {message.role === 'user'
@@ -281,7 +281,7 @@ export function ConversationReference({
           </div>
         </ScrollArea>
         {onMore ? (
-          <div className="border-t border-[var(--vds-divider-default)] p-[var(--vds-space-2)] text-center">
+          <div className="border-t border-[var(--vds-divider-menu)] p-[var(--vds-space-2)] text-center">
             <Button size="sm" variant="ghost" disabled={loading} onClick={onMore}>
               {t('sessionReference.referenceMore')}
             </Button>

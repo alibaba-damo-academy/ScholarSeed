@@ -1,3 +1,4 @@
+import { registeredProjects } from '../../project'
 import React, { useState } from 'react'
 import { AppWindow, BookOpen, File, Folder, Globe, Link, MessageSquare, Plug } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -56,7 +57,7 @@ export function OverviewReferences({
   const [detail, setDetail] = useState<TaskSource | null>(null)
   const [opening, setOpening] = useState(false)
   const thread = activeThread(state)
-  const project = state.projects.find((project) => project.path === thread.projectPath)
+  const project = registeredProjects(state).find((project) => project.path === thread.projectPath)
   const sources = sharedTaskSources(thread.conversation, project?.id ?? '')
   const open = async (reference: MessageReference): Promise<void> => {
     if (opening) return

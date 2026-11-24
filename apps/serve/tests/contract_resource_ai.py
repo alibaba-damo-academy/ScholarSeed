@@ -681,6 +681,52 @@ class ResourceContracts(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("sk-secret", rendered)
         self.assertNotIn("private source text", rendered)
 
+    async def test_plain_http_diagnostics_preserve_rejection_and_redact_request(self):
+        request = ModelInvocationRequest(
+            "diagnostic",
+            "owner",
+            "p",
+            "memory.overview",
+            "qwen",
+            "private policy",
+            "private source text",
+            ModelInvocationLimits(1000, 100),
+        )
+        detail = "unsupported schema field: uniqueItems; Bearer sk-secret; private source text; private policy"
+        for content, content_type in (
+            (detail, "text/plain"),
+            ("data: " + json.dumps({"error": {"message": detail}}) + "\n\n", "text/event-stream"),
+            (
+                "data: " + json.dumps({"type": "error", "message": detail}) + "\n\n",
+                "text/event-stream",
+            ),
+            (
+                "data: "
+                + json.dumps(
+                    {"type": "response.failed", "response": {"error": {"message": detail}}}
+                )
+                + "\n\n",
+                "text/event-stream",
+            ),
+        ):
+            with self.subTest(content_type=content_type):
+                response = httpx.Response(
+                    400,
+                    content=content,
+                    headers={"Content-Type": content_type},
+                    request=httpx.Request(
+                        "POST",
+                        "https://example.test/v1/responses",
+                        headers={"Authorization": "Bearer sk-secret"},
+                    ),
+                )
+                with self.assertLogs("service.inference.transport", level="WARNING") as logs:
+                    await log_http_failure(response, request)
+                rendered = " ".join(logs.output)
+                self.assertIn("unsupported schema field: uniqueItems", rendered)
+                for secret in ("sk-secret", "private source text", "private policy"):
+                    self.assertNotIn(secret, rendered)
+
 
 if __name__ == "__main__":
     unittest.main()

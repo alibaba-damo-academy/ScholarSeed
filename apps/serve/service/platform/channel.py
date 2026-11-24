@@ -4,38 +4,34 @@ from __future__ import annotations
 
 import json
 import os
+import uuid
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
 from pydantic import BaseModel
 
-from service.platform.bridge import TASK_OBSERVE_ROUTE
+from service.platform.grants import read_context
 from service.platform.vocabulary import (
+    BRIDGE_CONTEXT_ENV,
+    BRIDGE_INVOCATION_HEADER,
     BRIDGE_MAX_RESPONSE_BYTES,
-    BRIDGE_SESSION_ENV,
     BRIDGE_SESSION_HEADER,
-    BRIDGE_SOCKET_ENV,
     BRIDGE_TIMEOUT_SECONDS,
-    BRIDGE_TOKEN_ENV,
     BRIDGE_TOKEN_HEADER,
-    INTERNAL_BASE_URL_ENV,
     LOCAL_SOCKET_BASE_URL,
     LOOPBACK_NAMES,
-    OBSERVATION_BASE_URL_ENV,
-    OBSERVATION_SESSION_ENV,
-    OBSERVATION_SOCKET_ENV,
-    OBSERVATION_TOKEN_ENV,
-    OBSERVATION_TOKEN_HEADER,
 )
 
-BRIDGE_CONTEXT_UNAVAILABLE = (
-    "bridge_context_unavailable: this terminal has no authenticated bridge context"
-)
+BRIDGE_CONTEXT_UNAVAILABLE = "bridge_context_unavailable"
 BRIDGE_CONTEXT_RECOVERY = (
-    "In a ScholarSeed Agent turn, call the scholarseed_bridge model tool with the same "
-    "capability, operation and request. Do not retry this terminal command or copy credentials. "
-    "Outside an Agent turn, stop and return to ScholarSeed."
+    "Stop: this command requires a current ScholarSeed execution context. "
+    "Do not copy credentials, inspect another session, or retry through another entry."
 )
+
+
+class BridgeContextError(ValueError):
+    """The caller has no readable current execution context."""
 
 
 class BridgeResponseError(ValueError):
@@ -45,72 +41,49 @@ class BridgeResponseError(ValueError):
 
 
 def decode(raw: str, request_type: type[BaseModel]) -> dict:
-    return request_type.model_validate(json.loads(raw)).model_dump(exclude_unset=True)
+    return request_type.model_validate_json(raw).model_dump(mode="json", exclude_unset=True)
 
 
-def request(route: str, payload: dict, *, blocking: bool = False) -> dict:
-    base_url = os.environ.get(INTERNAL_BASE_URL_ENV, "").rstrip("/")
-    token = os.environ.get(BRIDGE_TOKEN_ENV, "")
-    session_id = os.environ.get(BRIDGE_SESSION_ENV, "")
-    local_socket = os.environ.get(BRIDGE_SOCKET_ENV, "")
-    if (not base_url and not local_socket) or not token or not session_id:
-        raise ValueError(BRIDGE_CONTEXT_UNAVAILABLE)
-    return _request(
-        route, payload, base_url, local_socket, session_id, token, BRIDGE_TOKEN_HEADER, blocking
-    )
+def context() -> dict:
+    location = os.environ.get(BRIDGE_CONTEXT_ENV, "")
+    if not location:
+        raise BridgeContextError(BRIDGE_CONTEXT_UNAVAILABLE)
+    try:
+        return read_context(Path(location))
+    except (OSError, ValueError, TypeError) as from_error:
+        raise BridgeContextError(BRIDGE_CONTEXT_UNAVAILABLE) from from_error
 
 
-def request_observation(payload: dict) -> dict:
-    """The tool capability has exactly one status-read endpoint, never a route parameter."""
-    base_url = os.environ.get(OBSERVATION_BASE_URL_ENV, "").rstrip("/")
-    local_socket = os.environ.get(OBSERVATION_SOCKET_ENV, "")
-    token = os.environ.get(OBSERVATION_TOKEN_ENV, "")
-    session_id = os.environ.get(OBSERVATION_SESSION_ENV, "")
-    if (not base_url and not local_socket) or not token or not session_id:
-        raise ValueError("task_observation_context_unavailable")
-    if not local_socket and urlsplit(base_url).hostname not in LOOPBACK_NAMES:
-        raise ValueError("task_observation_local_transport_required")
-    return _request(
-        TASK_OBSERVE_ROUTE,
-        payload,
-        base_url,
-        local_socket,
-        session_id,
-        token,
-        OBSERVATION_TOKEN_HEADER,
-    )
-
-
-def _request(
+def request(
     route: str,
     payload: dict,
-    base_url: str,
-    local_socket: str,
-    session_id: str,
-    token: str,
-    token_header: str,
+    *,
     blocking: bool = False,
+    call_id: str = "",
+    timeout_seconds: float | None = None,
 ) -> dict:
+    document = context()
+    base_url = document["base_url"].rstrip("/")
+    token, session_id, local_socket = document["token"], document["session_id"], document["socket"]
     if local_socket:
         base_url = LOCAL_SOCKET_BASE_URL
     address = urlsplit(base_url)
     if address.username or address.password or address.query or address.fragment:
         raise ValueError("bridge_address_invalid")
-    if address.scheme != "https" and not (
-        address.scheme == "http" and address.hostname in LOOPBACK_NAMES
-    ):
+    if address.scheme != "http" or address.hostname not in LOOPBACK_NAMES:
         raise ValueError("bridge_secure_transport_required")
     transport = httpx.HTTPTransport(uds=local_socket) if local_socket else None
-    timeout = (
-        httpx.Timeout(BRIDGE_TIMEOUT_SECONDS, read=None)
-        if blocking
-        else httpx.Timeout(BRIDGE_TIMEOUT_SECONDS)
-    )
+    duration = BRIDGE_TIMEOUT_SECONDS if timeout_seconds is None else timeout_seconds
+    timeout = httpx.Timeout(duration, read=None) if blocking else httpx.Timeout(duration)
     with httpx.Client(timeout=timeout, trust_env=False, transport=transport) as client:
         with client.stream(
             "POST",
             f"{base_url}{route}",
-            headers={BRIDGE_SESSION_HEADER: session_id, token_header: token},
+            headers={
+                BRIDGE_SESSION_HEADER: session_id,
+                BRIDGE_TOKEN_HEADER: token,
+                BRIDGE_INVOCATION_HEADER: call_id or uuid.uuid4().hex,
+            },
             json=payload,
         ) as response:
             body = bytearray()

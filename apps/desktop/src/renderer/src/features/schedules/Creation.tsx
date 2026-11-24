@@ -32,12 +32,14 @@ interface PendingCreation {
   projectId: string
   schedule: Schedule
   task?: ScheduledTask
+  history?: boolean
 }
 const PendingContext = createContext<{
   pending: PendingCreation | null
   clear: () => void
   edit: (projectId: string, task: ScheduledTask) => void
-}>({ pending: null, clear: () => undefined, edit: () => undefined })
+  showHistory: (projectId: string, task: ScheduledTask) => void
+}>({ pending: null, clear: () => undefined, edit: () => undefined, showHistory: () => undefined })
 
 export const useScheduleCreation = (): React.ContextType<typeof PendingContext> =>
   useContext(PendingContext)
@@ -108,6 +110,11 @@ export function ScheduleCreationProvider({
             act.selectProject(targetProject)
             act.openWorkbenchView(SCHEDULE_ROUTE, { preserveProject: true })
           },
+          showHistory: (targetProject, task) => {
+            setPending({ projectId: targetProject, schedule: task, task, history: true })
+            act.selectProject(targetProject)
+            act.openWorkbenchView(SCHEDULE_ROUTE, { preserveProject: true })
+          },
         }}
       >
         <SourcesContext.Provider value={sources}>{children}</SourcesContext.Provider>
@@ -129,7 +136,11 @@ export function ScheduleCreationProvider({
             aria-label={t('creation.methodHint')}
             className="gap-[var(--vds-space-4)]"
           >
-            <RadioGroupItem value={METHODS.conversation} label={t('creation.conversation')}>
+            <RadioGroupItem
+              align="first-line"
+              value={METHODS.conversation}
+              label={t('creation.conversation')}
+            >
               <span className="grid gap-[var(--vds-space-1)]">
                 <strong>{t('creation.conversation')}</strong>
                 <span className="text-[var(--vds-text-secondary)]">
@@ -137,7 +148,7 @@ export function ScheduleCreationProvider({
                 </span>
               </span>
             </RadioGroupItem>
-            <RadioGroupItem value={METHODS.form} label={t('creation.form')}>
+            <RadioGroupItem align="first-line" value={METHODS.form} label={t('creation.form')}>
               <span className="grid gap-[var(--vds-space-1)]">
                 <strong>{t('creation.form')}</strong>
                 <span className="text-[var(--vds-text-secondary)]">{t('creation.formHint')}</span>
@@ -172,7 +183,7 @@ export function ScheduleCreationProvider({
             )}
           </div>
           <DialogFooter>
-            <Button variant="secondary" onClick={() => setSeed(null)}>
+            <Button variant="ghost" onClick={() => setSeed(null)}>
               {t('cancel')}
             </Button>
             <Button disabled={!project} onClick={proceed}>

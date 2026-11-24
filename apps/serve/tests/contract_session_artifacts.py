@@ -53,6 +53,8 @@ from service.chat.service.publication import (
 )
 from service.content.persistence.catalog import ContentCatalog
 from service.content.service.port import ContentService, ProjectRegistry
+from service.perception.service import MemoryService
+from service.perception.store import MemoryStore
 from service.platform.activity import Activities
 from service.platform.content import ArtifactScopeKind
 from service.platform.files import export_file_name
@@ -67,6 +69,34 @@ OWNER = SessionPrincipal("artifact-owner")
 
 
 class SessionArtifactContract(unittest.TestCase):
+    def test_registered_file_lookup_requires_exact_path_and_session_principal(self):
+        record = self.index()
+        source = Path(record.canonical_path)
+        source.write_bytes(b"before")
+        reader = ArtifactService(self.catalog, self.artifacts, self.events, WorkbenchFormatPolicy())
+        self.assertEqual(
+            reader.registered_file_changes(OWNER.user_id, str(source)),
+            [(SESSION_ID, artifact_identity(record))],
+        )
+        self.assertEqual(reader.registered_file_changes("another-owner", str(source)), [])
+        self.assertEqual(
+            reader.registered_file_changes(OWNER.user_id, str(source.parent / "other.md")), []
+        )
+
+    def test_artifact_metadata_does_not_require_reading_document_bytes(self) -> None:
+        record = self.index()
+        reader = ArtifactService(self.catalog, self.artifacts, self.events, WorkbenchFormatPolicy())
+        self.assertFalse(Path(record.canonical_path).exists())
+        metadata = reader.describe_document(SESSION_ID, artifact_identity(record))
+        self.assertEqual(metadata["path"], "outputs/report.md")
+        source = reader.describe_source(SESSION_ID, artifact_identity(record))
+        self.assertFalse(source["available"])
+        self.assertEqual(source["path"], "outputs/report.md")
+        with self.assertRaisesRegex(ArtifactReadError, ARTIFACT_NOT_FOUND):
+            reader.describe_source(SESSION_ID, "withdrawn-index")
+        with self.assertRaises(ArtifactReadError):
+            reader.read_document(SESSION_ID, artifact_identity(record))
+
     def test_analysis_reads_require_session_owner_and_published_artifact(self) -> None:
         reader = ArtifactService(self.catalog, self.artifacts, self.events, WorkbenchFormatPolicy())
         path = "outputs/report.pdf"
@@ -1008,47 +1038,24 @@ class SessionArtifactContract(unittest.TestCase):
                 self.assertEqual(target.read_bytes(), after)
                 self.assertEqual(receipt.revision, f"sha256:{sha256(after).hexdigest()}")
 
-    def test_file_change_safe_spreadsheet_can_be_saved(self) -> None:
-        def workbook_bytes(value: str) -> bytes:
-            workbook = Workbook()
-            sheet = workbook.active
-            assert sheet is not None
-            sheet["A1"] = value
-            output = BytesIO()
-            workbook.save(output)
-            workbook.close()
-            return output.getvalue()
+    def test_file_change_spreadsheet_edit_is_closed_and_bytes_preserved(self) -> None:
+        self._assert_spreadsheet_replacement_is_readonly(b"not a spreadsheet")
 
-        before = workbook_bytes("before")
-        after = workbook_bytes("after")
-        original_path = "outputs/data.xlsx"
-        target = self.root / SESSION_ID / original_path
-        target.write_bytes(before)
-        artifact = self.index(
-            key="safe-spreadsheet",
-            original_path=original_path,
-            content_sha256=sha256(before).hexdigest(),
-            size_bytes=len(before),
-            mime_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        )
-        artifact_id = artifact_identity(artifact)
-        reader = ArtifactService(self.catalog, self.artifacts, self.events, WorkbenchFormatPolicy())
-
-        self.assertTrue(reader.editable(SESSION_ID, artifact_id))
-        reader.write_raw(
-            SESSION_ID,
-            artifact_id,
-            after,
-            f"sha256:{sha256(before).hexdigest()}",
-        )
-
-        self.assertEqual(target.read_bytes(), after)
-
-    def test_file_change_rejects_unsafe_spreadsheet_replacement(self) -> None:
+    def test_file_change_valid_spreadsheet_replacement_is_readonly(self) -> None:
         workbook = Workbook()
         sheet = workbook.active
         assert sheet is not None
-        sheet["A1"] = "safe"
+        sheet["A1"] = "after"
+        output = BytesIO()
+        workbook.save(output)
+        workbook.close()
+        self._assert_spreadsheet_replacement_is_readonly(output.getvalue())
+
+    def _assert_spreadsheet_replacement_is_readonly(self, replacement: bytes) -> None:
+        workbook = Workbook()
+        sheet = workbook.active
+        assert sheet is not None
+        sheet["A1"] = "before"
         output = BytesIO()
         workbook.save(output)
         workbook.close()
@@ -1057,23 +1064,26 @@ class SessionArtifactContract(unittest.TestCase):
         target = self.root / SESSION_ID / original_path
         target.write_bytes(before)
         artifact = self.index(
-            key="unsafe-spreadsheet-replacement",
+            key="closed-spreadsheet",
             original_path=original_path,
             content_sha256=sha256(before).hexdigest(),
             size_bytes=len(before),
             mime_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
+        artifact_id = artifact_identity(artifact)
         reader = ArtifactService(self.catalog, self.artifacts, self.events, WorkbenchFormatPolicy())
 
+        self.assertFalse(reader.editable(SESSION_ID, artifact_id))
         with self.assertRaisesRegex(ArtifactReadError, ARTIFACT_EDIT_UNAVAILABLE):
             reader.write_raw(
                 SESSION_ID,
-                artifact_identity(artifact),
-                b"not a spreadsheet",
+                artifact_id,
+                replacement,
                 f"sha256:{sha256(before).hexdigest()}",
             )
-
+        self.assertFalse(reader.editable(SESSION_ID, artifact_id))
         self.assertEqual(target.read_bytes(), before)
+        self.assertEqual(reader.export_bytes(SESSION_ID, artifact_id)[0], before)
 
     def test_publication_without_verified_content_cannot_be_edited(self) -> None:
         artifact = self.index(source_kind=ArtifactSource.ARTIFACT_PUBLISH)
@@ -1466,7 +1476,6 @@ class SessionArtifactContract(unittest.TestCase):
             ("report.md", b"original = 1\n", b"edited = 2\n"),
             ("notes.txt", b"original = 1\n", b"edited = 2\n"),
             ("script.py", b"original = 1\n", b"edited = 2\n"),
-            ("table.xlsx", workbook_bytes("original"), workbook_bytes("edited")),
         )
         for filename, original, changed in cases:
             with self.subTest(filename=filename):
@@ -1510,6 +1519,77 @@ class SessionArtifactContract(unittest.TestCase):
                 )
                 self.assertEqual(content.read_artifact(publication.content), original)
                 reader.write_raw(SESSION_ID, artifact_id, original, receipt.revision)
+
+        original = workbook_bytes("original")
+        (self.root / SESSION_ID / "table.xlsx").write_bytes(original)
+        publication = publications.publish(
+            PublicationCommand(
+                "",
+                SESSION_ID,
+                "turn-a",
+                "table.xlsx",
+                "table.xlsx",
+                ArtifactRole.FINAL,
+                "table.xlsx",
+            ),
+            provenance={},
+        )
+        session = self.catalog.get(SESSION_ID)
+        assert session is not None
+        payload, _events = publications.project(publication, session, self.events, self.artifacts)
+        reader = ArtifactService(self.catalog, self.artifacts, self.events, WorkbenchFormatPolicy())
+        reader.bind_content(content)
+        raw, _media, editable, revision = reader.read_document(SESSION_ID, payload["artifact_id"])
+        self.assertFalse(editable)
+        self.assertEqual(raw, original)
+        with self.assertRaisesRegex(ArtifactReadError, ARTIFACT_EDIT_UNAVAILABLE):
+            reader.write_raw(SESSION_ID, payload["artifact_id"], workbook_bytes("edited"), revision)
+        self.assertEqual(content.read_artifact(publication.content), original)
+
+    def test_saved_artifact_route_captures_only_successful_user_changes(self):
+        source = self.root / SESSION_ID / "outputs" / "report.md"
+        source.write_text("before", encoding="utf-8")
+        artifact = self.index(content_sha256=sha256(source.read_bytes()).hexdigest())
+        identifier = artifact_identity(artifact)
+        reader = ArtifactService(self.catalog, self.artifacts, self.events, WorkbenchFormatPolicy())
+        application = FastAPI()
+        memory = MemoryStore(self.database)
+        memory.configure(OWNER.user_id, True)
+        application.state.perception = MemoryService(memory, Mock())
+        sessions = Mock()
+        sessions.require_access.side_effect = self.catalog.require
+        sessions.is_readonly.return_value = False
+        mount_session_routes(
+            application,
+            sessions=sessions,
+            turns=Mock(),
+            events=Mock(),
+            artifacts=reader,
+            credentials=Mock(),
+        )
+        route = f"/api/serve/sessions/{SESSION_ID}/artifacts/{identifier}/raw"
+        with (
+            patch("service.chat.api.sessions.request_owner_id", return_value=OWNER.user_id),
+            TestClient(application) as client,
+        ):
+            opened = client.get(route)
+            self.assertEqual(opened.status_code, 200, opened.text)
+            saved = client.put(
+                route,
+                content=b"Compare 4-bit against 8-bit.",
+                headers={"if-match": opened.headers["etag"]},
+            )
+            self.assertEqual(saved.status_code, 204, saved.text)
+            batch = memory.pending(OWNER.user_id)[0]
+            self.assertEqual(batch["object_id"], f"{SESSION_ID}:{identifier}")
+            self.assertEqual(
+                batch["events"][0]["payload"]["after"]["text"], "Compare 4-bit against 8-bit."
+            )
+            rejected = client.put(
+                route, content=b"stale", headers={"if-match": opened.headers["etag"]}
+            )
+            self.assertNotEqual(rejected.status_code, 204)
+            self.assertEqual(len(memory.pending(OWNER.user_id)[0]["events"]), 1)
 
     def test_working_changes_never_replace_or_delete_publications(self) -> None:
         published = replace(self.index(source_kind=ArtifactSource.ARTIFACT_PUBLISH), role="final")

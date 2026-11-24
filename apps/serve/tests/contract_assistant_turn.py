@@ -70,7 +70,7 @@ from service.chat.persistence.catalog import (  # noqa: E402
     UncertaintyKind,
     UncertaintyState,
 )
-from service.chat.persistence.events import ProductEventStore  # noqa: E402
+from service.chat.persistence.events import ProductEventRecord, ProductEventStore  # noqa: E402
 from service.chat.service.events import EventService  # noqa: E402
 from service.chat.service.recovery import RECOVERY_SOURCE  # noqa: E402
 from scholarseed_runtime.gateway.driver import RuntimeTurnOutcome, RuntimeTurnResult  # noqa: E402
@@ -232,11 +232,77 @@ class ReadyProvider:
 
 
 class AssistantTurnContract(unittest.TestCase):
+    def test_memory_prepares_before_first_snapshot_without_holding_session_lock(self) -> None:
+        remembered = [""]
+        locks = []
+        assistant = AssistantService(self.store, memory_summary=lambda *_args: remembered[0])
+        turns = TurnService(
+            {SESSION_ID: self.live},
+            self.live._logger,
+            context_source=assistant,
+            activities=self.activities,
+        )
+
+        async def prepare(*_args):
+            locks.append(self.live.lifecycle_lock.locked())
+            remembered[0] = "Fresh memory: compare 4-bit and 8-bit"
+
+        turns.bind_memory_prepare(prepare)
+        result, status = asyncio.run(turns.post(SESSION_ID, self.body(0), side=False))
+        self.assertEqual(status, 202, result)
+        snapshot = self.store.snapshot_for_turn(SESSION_ID, CLIENT_TURN)
+        assert snapshot is not None
+        self.assertTrue(any("Fresh memory" in item.excerpt_text for item in snapshot.items))
+        self.assertEqual(locks, [False])
+
+    def test_interruption_during_memory_preparation_prevents_late_submission(self) -> None:
+        async def scenario():
+            entered, release = asyncio.Event(), asyncio.Event()
+
+            async def prepare(*_args):
+                entered.set()
+                await release.wait()
+
+            self.turns.bind_memory_prepare(prepare)
+            sending = asyncio.create_task(self.turns.post(SESSION_ID, self.body(0), side=False))
+            await asyncio.wait_for(entered.wait(), 1)
+            sessions = self.session_service()
+            sessions.bind_preparation_cancellation(self.turns.cancel_memory_preparation)
+            stopped = await asyncio.wait_for(sessions.interrupt(SESSION_ID), 1)
+            self.assertTrue(stopped["cancelled_waiting"])
+            result, status = await asyncio.wait_for(sending, 1)
+            self.assertEqual(status, 409, result)
+            self.assertFalse(self.adapter.inputs)
+            self.assertIsNone(self.store.snapshot_for_turn(SESSION_ID, CLIENT_TURN))
+
+        asyncio.run(scenario())
+
     def test_stop_inspects_native_activity_after_product_turn_has_ended(self) -> None:
         async def scenario() -> None:
             self.assertFalse(self.live.running)
             sessions = self.session_service()
             sessions._runtime = SimpleNamespace(runtime_id=RUNTIME_ID)
+            activity = RuntimeActivitySnapshot("fixture", 0, 0, True, ("native_turn_active",))
+            with (
+                patch.object(
+                    self.live.runtime_session, "activity", new=AsyncMock(return_value=activity)
+                ),
+                patch.object(self.live, "interrupt", new=AsyncMock()) as interrupt,
+            ):
+                result = await sessions.interrupt(SESSION_ID)
+            self.assertTrue(result["ok"])
+            self.assertFalse(result["idle"])
+            interrupt.assert_awaited_once_with(
+                cleanup_background_processes=True, user_requested=True
+            )
+
+        asyncio.run(scenario())
+
+    def test_cancelled_memory_preparation_still_checks_native_activity(self) -> None:
+        async def scenario() -> None:
+            sessions = self.session_service()
+            sessions._runtime = SimpleNamespace(runtime_id=RUNTIME_ID)
+            sessions.bind_preparation_cancellation(AsyncMock(return_value=True))
             activity = RuntimeActivitySnapshot("fixture", 0, 0, True, ("native_turn_active",))
             with (
                 patch.object(
@@ -3138,6 +3204,91 @@ class AssistantTurnContract(unittest.TestCase):
         self.assertEqual(len(self.adapter.inputs), 2)
         queued_rows = self.catalog.queued_messages(SESSION_ID)
         self.assertEqual(queued_rows, ())
+
+    def test_review_announcement_failure_does_not_block_settlement_or_queue(self) -> None:
+        batch_id = "committed-review-batch"
+        deliveries = SimpleNamespace(
+            begin_turn=AsyncMock(return_value=ResourceTurnContext()),
+            finish_turn=AsyncMock(
+                side_effect=(
+                    ReviewCaptureResult(batch_id=batch_id, project_id="project-contract"),
+                    ReviewCaptureResult(),
+                )
+            ),
+        )
+        self.live.project_path = self.live.runtime_workdir
+        logger = Mock(wraps=self.live._logger)
+        turns = TurnService(
+            {SESSION_ID: self.live},
+            logger,
+            context_source=self.assistant,
+            deliveries=deliveries,
+            activities=self.activities,
+        )
+        selection = self.select(0)
+        append = self.events.append
+
+        def fail_review_announcement(**fields: Any) -> ProductEventRecord:
+            if fields["kind"] == PRODUCT_EVENT_REVIEW_READY:
+                raise RuntimeError("review announcement journal append failed")
+            return append(**fields)
+
+        async def exercise() -> None:
+            self.adapter.started = asyncio.Event()
+            self.adapter.release = asyncio.Event()
+            active, status = await turns.post(
+                SESSION_ID, {**self.body(selection.revision), "wait": False}, side=False
+            )
+            self.assertEqual(status, 202, active)
+            await self.adapter.started.wait()
+            queued, status = await turns.post(
+                SESSION_ID,
+                self.body(selection.revision, client_turn_id="queued-after-review-announcement"),
+                side=False,
+            )
+            self.assertEqual((queued.get("disposition"), status), ("queued", 202), queued)
+            task = self.live.current_task
+            assert task is not None
+            await self.live._project_runtime_event(
+                RuntimeEvent(
+                    schema_version=1,
+                    event_id="completed-before-review-announcement",
+                    runtime_id=RUNTIME_ID,
+                    product_session_id=SESSION_ID,
+                    native_session_id=self.adapter.session_id,
+                    native_turn_id="assistant-vendor-turn",
+                    correlation_id=CLIENT_TURN,
+                    process_generation=1,
+                    sequence=1,
+                    kind=RuntimeEventKind.TURN_COMPLETED,
+                    delivery=DeliveryClass.MUST_PERSIST,
+                    observed_at="fixture",
+                )
+            )
+            self.assertIsNotNone(self.catalog.pending_turn_settlement(SESSION_ID))
+            self.adapter.release.set()
+            result = await task
+            self.assertEqual(result.status, TurnStatus.COMPLETED)
+            self.assertIsNone(self.catalog.pending_turn_settlement(SESSION_ID))
+            async with asyncio.timeout(QUEUE_SETTLEMENT_TIMEOUT_SECONDS):
+                while self.catalog.queued_messages(SESSION_ID) or self.live.current_task:
+                    await asyncio.sleep(0)
+
+        with patch.object(self.events, "append", side_effect=fail_review_announcement):
+            asyncio.run(exercise())
+
+        self.assertEqual(deliveries.finish_turn.await_count, 2)
+        self.assertEqual(len(self.adapter.inputs), 2)
+        logger.error.assert_called_once_with(
+            "resource_review_publication_failed",
+            extra={
+                "session_id": SESSION_ID,
+                "turn_id": CLIENT_TURN,
+                "batch_id": batch_id,
+                "failure_type": "RuntimeError",
+            },
+            exc_info=True,
+        )
 
     def test_completed_runtime_with_failed_finalization_does_not_auto_run_queue(self) -> None:
         selection = self.select(0)

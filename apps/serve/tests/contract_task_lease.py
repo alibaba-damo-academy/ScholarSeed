@@ -103,6 +103,8 @@ class TaskLeaseContract(unittest.TestCase):
             project_id="",
             project_path=None,
             bridge_token="private",
+            cli_context=None,
+            observation_context=None,
             runtime_workdir=self.root,
             active_product_turn_id="turn-1",
             product_turn_generation=1,

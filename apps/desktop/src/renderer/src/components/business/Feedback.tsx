@@ -41,11 +41,11 @@ const IMAGE_MAX_TOTAL_BYTES = 40 * 1024 * 1024
 
 type Phase = 'editing' | 'submitting' | 'done'
 
-const scrimClassName = 'feedback-scrim z-[var(--vds-z-dialog-overlay)] bg-[rgb(38_32_20_/_45%)]'
+const scrimClassName = 'feedback-scrim z-[var(--vds-z-dialog-overlay)]'
 const dialogClassName =
   'feedback-dialog vds-panel z-[var(--vds-z-dialog)] flex w-[min(520px,calc(100vw-40px))] max-h-[calc(100vh-80px)] flex-col gap-[9px] overflow-y-auto px-[18px] pb-[15px] pt-[var(--vds-space-4)]'
 const titleClassName =
-  'feedback-title m-[var(--vds-space-0)] text-[14px] font-semibold text-[var(--text)]'
+  'feedback-title m-[var(--vds-space-0)] text-[14px] font-[var(--vds-fw-medium)] text-[var(--text)]'
 const doneClassName =
   'feedback-done flex flex-col items-start gap-[7px] py-[var(--vds-space-1)] pb-[2px]'
 const doneTitleClassName =
@@ -70,9 +70,10 @@ const attachClassName =
 const chipRemoveClassName =
   'feedback-chip-remove grid cursor-pointer place-items-center border-0 bg-transparent p-[var(--vds-space-0)]'
 const consentClassName =
-  'feedback-consent flex flex-col gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] p-[var(--vds-space-3)]'
+  'feedback-consent flex flex-col gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] border border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)] p-[var(--vds-space-3)]'
 const checkTextClassName = 'flex flex-col gap-[var(--vds-space-1)] text-left'
-const checkTitleClassName = 'feedback-check-title text-[11.5px] font-[550] text-[var(--text)]'
+const checkTitleClassName =
+  'feedback-check-title text-[11.5px] font-[var(--vds-fw-medium)] text-[var(--text)]'
 const checkDescriptionClassName =
   'feedback-check-description text-[10.5px] not-italic leading-normal text-[var(--text-3)]'
 const errorClassName = 'feedback-error text-[11px] leading-[1.45] text-[var(--c-tension)]'
@@ -125,6 +126,7 @@ export function Feedback({
   phone,
   sessionId,
   autoScreenshot,
+  diagnosticsAvailable = true,
   onClose,
   onRecord,
 }: {
@@ -133,12 +135,13 @@ export function Feedback({
   sessionId: string | null
   /** 打开弹窗前抓取的当前窗口截图字节; null/缺省 = 没有自动截图 (抓取失败已静默降级)。 */
   autoScreenshot?: Uint8Array | null
+  diagnosticsAvailable?: boolean
   onClose: () => void
   onRecord?: () => void
 }): React.JSX.Element {
   const { t } = useTranslation('components')
   const [description, setDescription] = React.useState('')
-  const [includeLogs, setIncludeLogs] = React.useState(true)
+  const [includeLogs, setIncludeLogs] = React.useState(diagnosticsAvailable)
   const [includeTrace, setIncludeTrace] = React.useState(true)
   const [images, setImages] = React.useState<File[]>([])
   // 自动截图作为独立、显著、可删的预附件; 不混进手动 images chip, 提交时再合并到首位。
@@ -412,7 +415,7 @@ export function Feedback({
               )}
             </div>
 
-            <div className={consentClassName}>
+            <div className={consentClassName} hidden={!diagnosticsAvailable}>
               <Checkbox
                 align="first-line"
                 checked={includeLogs}

@@ -23,7 +23,26 @@ export const DiscoveryFeedContext = createContext<DiscoveryFeed>({
 
 export const HOT_DISCOVERY_PERIODS = ['week', 'month'] as const
 export const PERSONAL_FEED_BATCH_SIZE = 3
-export const INTEREST_TEXT_LIMIT = 80
+export const INTEREST_TEXT_LIMIT = 10
+
+export function visibleInterestCount(
+  widths: readonly number[],
+  available: number,
+  gap: number,
+  addWidth: number,
+  moreWidth: number
+): number {
+  const total = widths.reduce((sum, width) => sum + width + gap, addWidth)
+  if (total <= available) return widths.length
+  let used = addWidth + moreWidth + gap
+  let count = 0
+  for (const width of widths) {
+    if (used + width + gap > available) break
+    used += width + gap
+    count += 1
+  }
+  return count
+}
 
 export function createInterest(
   value: string,
@@ -46,6 +65,19 @@ export function createInterest(
     label: { zh: label, en: label },
     paperIds: [...new Set(matching.flatMap((interest) => [...interest.paperIds]))],
   }
+}
+
+export function mergeInterests(
+  values: readonly string[],
+  existing: readonly DiscoveryInterest[]
+): DiscoveryInterest[] | null {
+  const merged = [...existing]
+  for (const value of values) {
+    const interest = createInterest(value, merged)
+    if (!interest) return null
+    if (!merged.some((item) => item.id === interest.id)) merged.push(interest)
+  }
+  return merged
 }
 
 export function recommendationBatch(

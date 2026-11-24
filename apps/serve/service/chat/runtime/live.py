@@ -6,9 +6,11 @@ import asyncio
 import inspect
 import json
 import mimetypes
+import os
 import secrets
 import uuid
-from dataclasses import asdict, replace
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
@@ -67,7 +69,11 @@ from scholarseed_runtime.contract.input import TurnInput
 from scholarseed_runtime.contract.inventory import SkillInventory
 from scholarseed_runtime.contract.permission import PERMISSION_MODE_KEY
 from scholarseed_runtime.contract.resource import ResourceReceipt
-from scholarseed_runtime.contract.session import SuspendState, ThreadReplacementTarget
+from scholarseed_runtime.contract.session import (
+    RUNTIME_ACTIVITY_CHANGED,
+    SuspendState,
+    ThreadReplacementTarget,
+)
 from scholarseed_runtime.gateway.driver import (
     RuntimeCommandError,
     RuntimeDriver,
@@ -227,8 +233,9 @@ from service.chat.runtime.projection import (
     execution_batch_id,
 )
 from service.chat.runtime.tools import (
-    SERVICE_TOOL_CAPABILITIES,
+    artifact_tool_missing_parameters,
     execute_service_tool,
+    session_service_tools,
 )
 from service.chat.runtime.utils import integer, optional_integer
 from service.chat.service.cards import (
@@ -273,20 +280,28 @@ from service.platform.bridge import (
     COMPONENT_HOST_PLUGIN,
     COMPONENT_REQUEST_MARKER,
     COMPONENT_SCHEMA_DEFAULT,
+    PLAN_CAPABILITY,
+    PLAN_NOT_ENABLED,
     PLAN_SOURCE,
     PLUGIN_INSTALL_CAPABILITY,
     SERVICE_PLAN_TOOL_NAME,
     ComponentInvocation,
     DisplayCardContent,
     PlanCommand,
+    PlanEnable,
     PluginInstallation,
 )
 from service.platform.citations import CitationAnswerFilter
 from service.platform.context import ContextOrigin, ContextRefKind, ContextResolutionState
 from service.platform.files import FILE_ACCESS_DENIED, file_access_code
+from service.platform.grants import BridgeGrant
 from service.platform.resources import AgentResourceChangeSink
 from service.platform.storage import filesystem_path
-from service.platform.vocabulary import COMPONENT_ANSWER_CAPABILITY
+from service.platform.vocabulary import (
+    COMPONENT_ANSWER_CAPABILITY,
+    INTERNAL_BASE_URL_ENV,
+    OBSERVATION_CONTEXT_ENV,
+)
 
 READ_ONLY_TOOL_NAME = "read"
 PENDING_HIL_BLOCKER = "pending_hil"
@@ -305,6 +320,16 @@ SessionActivityObserver = Callable[["LiveSession"], None]
 
 
 PROGRESS_BATCH_BYTE_LIMIT = 1024 * 1024
+ARTIFACT_CORRECTION_CALLBACK_LIMIT = 32
+
+
+@dataclass
+class _ArtifactCorrection:
+    generation: int
+    native_turn_id: str
+    client_turn_id: str
+    pending_calls: set[str]
+    offered: bool = False
 
 
 class LiveSession:
@@ -364,6 +389,9 @@ class LiveSession:
         ) = None
         self.bridge_token = secrets.token_urlsafe(BRIDGE_TOKEN_BYTES)
         self.observation_token = secrets.token_urlsafe(BRIDGE_TOKEN_BYTES)
+        self.cli_context: BridgeGrant | None = None
+        self.observation_context: BridgeGrant | None = None
+
         # The model bridge id the attached native runtime was last told to use; written at
         # attach/APPLIED commit, cleared with the attachment. Empty for direct connections.
         self.held_model_bridge_id = ""
@@ -454,6 +482,7 @@ class LiveSession:
         # ``ledger.active_turn_id`` 不是一回事 —— 后者是 vendor 轮 id，要等 Codex 的 turnStarted
         # 事件回来才落定，而这一轮的模型调用那时可能已经打出去了（会记到上一轮头上）。
         self.active_product_turn_id = ""
+        self.resource_finalizing_turn_id = ""
         self._model_bridge_failure: tuple[str, dict[str, Any]] | None = None
         self.active_assistant_snapshot_id = ""
         self.active_assistant_revision: int | None = None
@@ -504,6 +533,7 @@ class LiveSession:
         self._projection_lock = asyncio.Lock()
         self._service_callbacks: set[asyncio.Task[None]] = set()
         self._plan_tool_receipts: dict[tuple[int, str, str], dict] = {}
+        self._artifact_correction: _ArtifactCorrection | None = None
         self._projection_recovery_lock = asyncio.Lock()
         self._local_history: list[dict[str, Any]] = []
         self._message_snapshots = MessageSnapshots()
@@ -529,7 +559,7 @@ class LiveSession:
         self._rpc_evidence: list[RuntimeRpcEvidence] = []
         self._local_input_paths: dict[str, tuple[Path, InputKind]] = {}
         self._local_input_path_ids: dict[Path, str] = {}
-        self.restore_local_input_paths()
+        self.restore_local_input_paths(self._events.replay(self.id))
         self.ledger = SessionLedger(
             self.id,
             catalog,
@@ -720,13 +750,19 @@ class LiveSession:
         if origin is not None and origin.payload.get(SESSION_FORK_COPIED_FIELD):
             source = Path(origin.payload[SESSION_FORK_COPIED_FIELD])
             roots = tuple(root for root in roots if not source.is_relative_to(root))
-        return session_permission(
+        permission = session_permission(
             mode,
             revision=f"permission:{mode.value}",
             writable_roots=roots,
             local_socket=self.local_socket,
             network_domains=self.network_domains,
         )
+        if self.cli_context is not None:
+            return self.cli_context.restrict(
+                permission,
+                companions=(self.observation_context,) if self.observation_context else (),
+            )
+        return permission
 
     def retarget_environment(self, process_environment: Mapping[str, str]) -> None:
         """换掉本会话进程要带的 env（key 被轮换后）。
@@ -799,7 +835,7 @@ class LiveSession:
         if self.runtime_session is not None:
             raise RuntimeError("runtime attachment is already active")
         self.bridge_token = secrets.token_urlsafe(BRIDGE_TOKEN_BYTES)
-        self.observation_token = secrets.token_urlsafe(BRIDGE_TOKEN_BYTES)
+        self.observation_token = self.observation_context.token if self.observation_context else ""
         self.observation_owner_id = self.user_id
         self._trace.add_secrets(
             (
@@ -812,6 +848,39 @@ class LiveSession:
                 ),
             )
         )
+
+    def prepare_cli_context(self, request_id: str) -> None:
+        self.close_cli_context()
+        self.cli_context = BridgeGrant.create(
+            request_id,
+            self.id,
+            os.environ.get(INTERNAL_BASE_URL_ENV, ""),
+            self.local_socket,
+            workdir=self.runtime_workdir,
+        )
+        try:
+            self.observation_context = BridgeGrant.create(
+                request_id,
+                self.id,
+                os.environ.get(INTERNAL_BASE_URL_ENV, ""),
+                self.local_socket,
+                workdir=self.runtime_workdir,
+                context_env=OBSERVATION_CONTEXT_ENV,
+            )
+        except BaseException:
+            self.close_cli_context()
+            raise
+        self.observation_token = self.observation_context.token
+        self.observation_owner_id = self.user_id
+        self._trace.add_secrets((self.cli_context.token, self.observation_context.token))
+
+    def close_cli_context(self) -> None:
+        if self.observation_context is not None:
+            self.observation_context.close()
+            self.observation_context = None
+        if self.cli_context is not None:
+            self.cli_context.close()
+            self.cli_context = None
 
     def activation_timing(self, request_id: str) -> RuntimeTimingPort:
         return self._trace.activation(request_id, dispatch=self._persistence.enqueue)
@@ -942,6 +1011,10 @@ class LiveSession:
                 )
 
             receipt = await driver.suspend(checkpoint)
+            if receipt is None:
+                self.suspend_blockers = (RUNTIME_ACTIVITY_CHANGED,)
+                self.trace_resource("suspend_blocked", blockers=list(self.suspend_blockers))
+                return False
             if receipt.state is not SuspendState.RELEASED:
                 self.trace_resource(
                     "suspend_pending",
@@ -959,6 +1032,8 @@ class LiveSession:
             self._skill_inventory = None
             self.bridge_token = ""
             self.observation_token = ""
+            self.close_cli_context()
+
             self.held_model_bridge_id = ""
             await self.end_browser_scope()
             self.active_product_turn_id = ""
@@ -980,10 +1055,18 @@ class LiveSession:
         # 必须在把轮交给 runtime 之前落定：之后 Codex 子进程的每次模型调用都经 loopback bridge
         # 出站，bridge 只能按会话反查「这一轮是谁」。
         self.active_product_turn_id = turn_input.client_user_message_id
+        if self.cli_context is not None and self.cli_context.owner is None:
+            self.cli_context.activate(self)
+        if self.observation_context is not None and self.observation_context.owner is None:
+            self.observation_context.activate(self)
         self._running_model = self.model_run
         if frozen_request is not None:
             if frozen_request.command_id != turn_input.client_user_message_id:
                 raise RuntimeError("frozen runtime command does not match the current input")
+            if self.project_path == self.runtime_workdir:
+                await self._persistence.run(
+                    self._catalog.prepare_output, self.id, self.runtime_workdir
+                )
             return await driver.submit(
                 replace(
                     frozen_request,
@@ -1004,6 +1087,9 @@ class LiveSession:
             for item in turn_input.items
         )
         if self.project_path == self.runtime_workdir:
+            output_dir = await self._persistence.run(
+                self._catalog.prepare_output, self.id, self.runtime_workdir
+            )
             record = self._catalog.get(self.id)
             if record is None:
                 raise RuntimeError("session context is unavailable")
@@ -1013,6 +1099,7 @@ class LiveSession:
                     "text": session_context(
                         title=record.title if record.title_fallback is None else "",
                         cwd=self.runtime_workdir,
+                        output_dir=Path(output_dir) if output_dir is not None else None,
                     ),
                     "path": "",
                     "name": "",
@@ -1066,23 +1153,42 @@ class LiveSession:
         # 模型调用要记到它头上，而不是记到之前那一轮。
         previous_product_turn_id = self.active_product_turn_id
         self.active_product_turn_id = turn_input.client_user_message_id
-        receipt = await session.steer(
-            SteerRequest(
-                command_id=turn_input.client_user_message_id,
-                items=tuple(
-                    {
-                        "kind": item.kind.value,
-                        "text": item.text,
-                        "path": str(item.path) if item.path is not None else "",
-                        "name": item.name,
-                    }
-                    for item in turn_input.items
-                ),
-                expected_turn_id=expected_turn_id,
+        grant = self.cli_context
+        if grant is not None:
+            try:
+                grant.rebind_product_turn(self, previous_product_turn_id, expected_turn_id)
+                if self.observation_context is not None:
+                    self.observation_context.rebind_product_turn(
+                        self, previous_product_turn_id, expected_turn_id
+                    )
+            except ValueError:
+                self.active_product_turn_id = previous_product_turn_id
+                raise
+        try:
+            receipt = await session.steer(
+                SteerRequest(
+                    command_id=turn_input.client_user_message_id,
+                    items=tuple(
+                        {
+                            "kind": item.kind.value,
+                            "text": item.text,
+                            "path": str(item.path) if item.path is not None else "",
+                            "name": item.name,
+                        }
+                        for item in turn_input.items
+                    ),
+                    expected_turn_id=expected_turn_id,
+                )
             )
-        )
+        except BaseException:
+            # Unknown steer outcome cannot retain a bearer grant for either input.
+            if grant is not None:
+                grant.close()
+            raise
         if receipt.state is not CommandState.ACCEPTED:
             self.active_product_turn_id = previous_product_turn_id
+            if grant is not None:
+                grant.rebind_product_turn(self, turn_input.client_user_message_id, expected_turn_id)
             raise RuntimeCommandError(receipt)
         return receipt.correlation_id or expected_turn_id
 
@@ -1283,13 +1389,15 @@ class LiveSession:
             callback.kind is not CallbackKind.DYNAMIC_TOOL
             or callback.native_session_id != self.vendor_thread_id
             or callback.native_turn_id != self.ledger.active_turn_id
-            or prompt.get("tool") not in SERVICE_TOOL_CAPABILITIES
+            or prompt.get("tool")
+            not in {tool.name for tool in session_service_tools(product_plan=True)}
         ):
             result: dict[str, Any] = {"ok": False, "error": "bridge_access_denied"}
         else:
             try:
+                arguments = prompt.get("arguments")
                 result = await execute_service_tool(
-                    prompt.get("arguments"),
+                    arguments,
                     session_id=self.id,
                     token=self.bridge_token,
                     local_socket=self.local_socket,
@@ -1297,6 +1405,14 @@ class LiveSession:
                     callback_turn_id=callback.native_turn_id,
                     tool_name=str(prompt.get("tool")),
                     workdir=self.runtime_workdir,
+                    product_plan=(
+                        (
+                            prompt.get("tool") == SERVICE_PLAN_TOOL_NAME
+                            or isinstance(arguments, Mapping)
+                            and arguments.get("capability") == PLAN_CAPABILITY
+                        )
+                        and await self._persistence.run(self.plans.enabled)
+                    ),
                 )
             except Exception:
                 self._logger.exception("service_tool_execution_failed session_id=%s", self.id)
@@ -1344,6 +1460,35 @@ class LiveSession:
             )
             if plan_receipt:
                 self._plan_tool_receipts[receipt_key] = plan_receipt
+        correction = None
+        if (
+            callback.native_item_id
+            and callback.native_turn_id == self.ledger.active_turn_id
+            and self.active_product_turn_id
+            and self.attachment_model_bridge_id()
+            and artifact_tool_missing_parameters(prompt.get("tool"), result)
+        ):
+            correction = self._artifact_correction
+            if (
+                correction is None
+                or correction.generation != generation
+                or correction.native_turn_id != callback.native_turn_id
+                or correction.client_turn_id != self.active_product_turn_id
+            ):
+                correction = self._artifact_correction = _ArtifactCorrection(
+                    generation, callback.native_turn_id, self.active_product_turn_id, set()
+                )
+            if correction.offered:
+                result["next_action"] = (
+                    "A correction was already offered in this turn. Report the missing required "
+                    "fields if publication could not be completed."
+                )
+                correction = None
+            elif len(correction.pending_calls) >= ARTIFACT_CORRECTION_CALLBACK_LIMIT:
+                correction = None
+            else:
+                correction.pending_calls.add(callback.native_item_id)
+        # Track the call before responding. The next model request can arrive before the RPC returns.
         receipt = await session.respond(
             RuntimeCallbackResponse(
                 request_id=callback.request_id,
@@ -1351,9 +1496,12 @@ class LiveSession:
                 values=result,
                 idempotency_key=callback.request_id,
                 responded_at=datetime.now(UTC).isoformat(),
+                allow_tool_correction=correction is not None,
             )
         )
         if receipt.state is not CommandState.APPLIED:
+            if correction is not None and receipt.state is CommandState.REJECTED:
+                correction.pending_calls.discard(callback.native_item_id)
             self._plan_tool_receipts.pop(receipt_key, None)
             self._logger.warning(
                 "service_tool_response_rejected session_id=%s request_id=%s",
@@ -1907,6 +2055,8 @@ class LiveSession:
             RuntimeEventKind.TURN_INTERRUPTED,
             RuntimeEventKind.TURN_UNKNOWN,
         }:
+            if self._artifact_correction and self._artifact_correction.native_turn_id == turn_id:
+                self._artifact_correction = None
             self._plan_tool_receipts = {
                 key: value for key, value in self._plan_tool_receipts.items() if key[1] != turn_id
             }
@@ -2038,18 +2188,26 @@ class LiveSession:
                 idempotency_key=key,
             )
 
-    async def set_turn_settlement_blocked(self, event: RuntimeEvent, *, blocked: bool) -> None:
+    async def set_turn_settlement_blocked(
+        self,
+        event: RuntimeEvent,
+        *,
+        blocked: bool,
+        reason: str = PRODUCT_SETTLEMENT_ACTIVITY_UNAVAILABLE,
+    ) -> None:
         async with self.lifecycle_lock, self._publication_lock:
             if self.terminating or self.terminated:
                 return
             if self._publication_error is not None:
                 raise self._publication_error
-            record = await self._persistence.run(self._set_turn_settlement_blocked, event, blocked)
+            record = await self._persistence.run(
+                self._set_turn_settlement_blocked, event, blocked, reason
+            )
             if record is not None:
                 await self._deliver_committed(record)
 
     def _set_turn_settlement_blocked(
-        self, event: RuntimeEvent, blocked: bool
+        self, event: RuntimeEvent, blocked: bool, reason: str
     ) -> ProductEventRecord | None:
         with self._events.transaction() as connection:
             pending = self._catalog.pending_turn_settlement(self.id, connection=connection)
@@ -2071,9 +2229,10 @@ class LiveSession:
                     "runtime_id": self.runtime_id,
                     "recovery_pending": True,
                     "recovery_blocked": blocked,
+                    "resource_finalizing": False,
                     **(
                         {
-                            "reason": PRODUCT_SETTLEMENT_ACTIVITY_UNAVAILABLE,
+                            "reason": reason,
                             "incident_id": (
                                 f"{PRODUCT_RECOVERY_BLOCKED_KEY_PREFIX}:{event.event_id}:{transition_id}"
                             ),
@@ -2119,13 +2278,17 @@ class LiveSession:
                 return True
             if event.kind is RuntimeEventKind.TURN_COMPLETED:
                 await self.finalize_answer_model(event.native_turn_id, f"runtime:{event.event_id}")
+                if self.project_path is not None and not pending.recovery_blocked:
+                    self.resource_finalizing_turn_id = pending.native_turn_id
             if execution_tree_idle and event.kind is RuntimeEventKind.TURN_INTERRUPTED:
                 payload = event.payload if isinstance(event.payload, Mapping) else {}
                 event = replace(event, payload={**payload, EXECUTION_TREE_IDLE_FIELD: True})
+
             await self.ledger.terminal(
                 event,
                 fallback_submission_id=self.last_submission_id,
                 finish_messages=self._message_snapshots.finish_turn,
+                resource_finalizing=self.resource_finalizing_turn_id == pending.native_turn_id,
             )
             return True
 
@@ -2149,6 +2312,7 @@ class LiveSession:
                 self._finish_turn_settlement, native_turn_id, state
             )
             if record is not None:
+                self.resource_finalizing_turn_id = ""
                 await self._deliver_committed(record)
 
     def _finish_turn_settlement(self, native_turn_id: str, state: str) -> ProductEventRecord | None:
@@ -2172,6 +2336,7 @@ class LiveSession:
                     "runtime_id": self.runtime_id,
                     "recovery_pending": False,
                     "recovery_blocked": False,
+                    "resource_finalizing": False,
                 },
                 idempotency_key=(
                     f"{PRODUCT_SETTLEMENT_FINISHED_KEY_PREFIX}:"
@@ -2294,6 +2459,18 @@ class LiveSession:
     @property
     def model_request_id(self) -> str:
         return self.auxiliary_model_request_id or self.active_product_turn_id
+
+    def observe_model_tool_outputs(self, client_turn_id: str, call_ids: set[str]) -> None:
+        correction = self._artifact_correction
+        if (
+            correction is not None
+            and correction.generation == self.attachment_generation
+            and correction.native_turn_id == self.ledger.active_turn_id
+            and correction.client_turn_id == client_turn_id == self.active_product_turn_id
+            and not correction.pending_calls.isdisjoint(call_ids)
+        ):
+            correction.offered = True
+            correction.pending_calls.clear()
 
     def content_source(self, client_turn_id: str) -> ContentSource | None:
         if client_turn_id and client_turn_id == self.auxiliary_model_request_id:
@@ -3082,10 +3259,10 @@ class LiveSession:
         registered = self._local_input_paths.get(reference_id or "")
         return canonical if registered is not None and registered[1] == InputKind.FILE else None
 
-    def restore_local_input_paths(self) -> None:
+    def restore_local_input_paths(self, events: Iterable[ProductEventRecord]) -> None:
         """Rehydrate sent local path references from the durable product event log."""
 
-        for event in self._events.replay(self.id):
+        for event in events:
             if event.kind != PRODUCT_EVENT_USER_MESSAGE:
                 continue
             references = event.payload.get("refs")
@@ -3113,6 +3290,31 @@ class LiveSession:
                 self._local_input_paths[reference_id] = (canonical, kind)
                 self._local_input_path_ids[canonical] = reference_id
 
+    async def enable_plan(self, command: PlanEnable, turn_id: str) -> None:
+        async with self._projection_lock:
+
+            def require_turn() -> None:
+                if (
+                    not self.running
+                    or self.interrupting
+                    or self.terminating
+                    or self.terminated
+                    or not turn_id
+                    or turn_id != self.publication_turn_id
+                ):
+                    raise PermissionError("plan_turn_inactive")
+
+            record = await self._persistence.run(
+                self.plans.enable,
+                command,
+                turn_id=turn_id,
+                runtime_id=self.runtime_id,
+                vendor_thread_id=self.vendor_thread_id,
+                require_turn=require_turn,
+            )
+            if record is not None:
+                self._trace_and_broadcast(record)
+
     async def write_plan(self, command: PlanCommand) -> ProductEventRecord:
         async with self._projection_lock:
 
@@ -3126,6 +3328,8 @@ class LiveSession:
                     or command.turn_id != self.publication_turn_id
                 ):
                     raise PermissionError("plan_turn_inactive")
+                if not self.plans.enabled():
+                    raise PermissionError(PLAN_NOT_ENABLED)
 
             record = await self._persistence.run(
                 self.plans.write,
@@ -4247,6 +4451,8 @@ class LiveSession:
             await close(interactions.cancel_product_requests)
         self.bridge_token = ""
         self.observation_token = ""
+        self.close_cli_context()
+
         if self.runtime_driver is not None and await close(self.runtime_driver.close):
             self.runtime_driver = None
             self.runtime_session = None

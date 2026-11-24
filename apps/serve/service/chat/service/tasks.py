@@ -69,12 +69,12 @@ TASK_RECOVERY_CONTEXT = (
     "is unrelated, do not continue the previous task."
 )
 TASK_ACTIVATION_REQUIRED_ACTION = (
-    "Use the scholarseed_bridge model tool for task activate "
+    "Use scholarseed-cli task activate --json with the verified request "
     "(capability=task, operation=activate). Read the actual skill and workspace binding "
     "for task_type, skill_name, skill_version, skill_path and the session-workdir-relative "
     "workspace; follow the operation's request schema. Do not guess fields or values. "
     "If no valid binding exists, initialize or restore it through the skill's documented entry. "
-    "A workspace launcher does not itself renew this lease. Do not invoke a bridge subprocess. "
+    "A workspace launcher does not itself renew this lease. Use only the host-scoped CLI. "
     "Retry the checkpoint only after activation succeeds in this turn. "
     "Do not repeat the same failed request while inputs and state are unchanged."
 )

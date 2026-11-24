@@ -46,6 +46,7 @@ export function Reading({
   onSource,
   onChat,
   onSaved,
+  onOpenPdf,
 }: {
   literatureId: string
   attachmentId: string
@@ -54,6 +55,7 @@ export function Reading({
   showSources?: boolean
   onSource: (source: ReadingEvidence, revision: string) => void
   onChat?: (summary: string) => void | boolean | Promise<void | boolean>
+  onOpenPdf?: () => void
   onSaved?: () => void
 }): React.JSX.Element {
   const { t, i18n } = useTranslation('pdf')
@@ -150,6 +152,7 @@ export function Reading({
     state.catalog.models,
     requestModelKey(state.catalog.models, state.model, state.activeSession, state.threads)
   )
+  const sourceRevision = data?.revision || revision
   const observedTaskId = task?.task_id
   const observing = readingBusy(task)
   const readingComplete = task?.reading_complete
@@ -356,7 +359,11 @@ export function Reading({
             testIdPrefix="pdf-interpretation-model"
           />
         </div>
-        <Tooltip portalled content={t('reading.regenerate')} className="ml-auto">
+        <Tooltip
+          portalled
+          content={t('reading.regenerate')}
+          className={onOpenPdf ? undefined : 'ml-auto'}
+        >
           <IconButton
             label={t('reading.regenerate')}
             title={undefined}
@@ -375,6 +382,11 @@ export function Reading({
             onClick={() => void cancel()}
           >
             {t('reading.cancel')}
+          </Button>
+        )}
+        {onOpenPdf && (
+          <Button className="ml-auto" variant="outline" size="sm" onClick={onOpenPdf}>
+            {t('reading.viewInPdf')}
           </Button>
         )}
       </div>
@@ -461,6 +473,16 @@ export function Reading({
             <div className="min-h-0 flex-1 overflow-auto overscroll-contain">
               <Summary
                 value={summary}
+                figureBase={
+                  preview
+                    ? undefined
+                    : {
+                        path: `/api/v1/literatures/${encodeURIComponent(literatureId)}/attachments/${encodeURIComponent(attachmentId)}/regions`,
+                        revision: sourceRevision.startsWith('sha256:')
+                          ? sourceRevision
+                          : `sha256:${sourceRevision}`,
+                      }
+                }
                 showSources={showSources}
                 result={preview || summary.organization === 'fallback' ? undefined : asset}
                 onSource={(source) => onSource(source, data?.revision || revision)}

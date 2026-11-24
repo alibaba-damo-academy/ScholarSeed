@@ -50,11 +50,36 @@ export function TaskOverviewLayout({
   )
 }
 
-export function TaskOverviewBody({ children }: { children: React.ReactNode }): React.JSX.Element {
+export function TaskOverviewBody({
+  children,
+  scrollbarRef,
+}: {
+  children: React.ReactNode
+  scrollbarRef?: React.Ref<HTMLDivElement>
+}): React.JSX.Element {
   const host = React.useContext(OverviewLayoutContext)
   const reserved = host?.reserveSpace ?? false
+  const body = React.useRef<HTMLDivElement>(null)
+  const [overlay, setOverlay] = React.useState(false)
+  React.useLayoutEffect(() => {
+    const element = body.current
+    if (!reserved || !element) return
+    const update = (): void => {
+      const minimum = Number.parseFloat(
+        getComputedStyle(element).getPropertyValue('--vds-task-overview-dock-min-width')
+      )
+      setOverlay(element.getBoundingClientRect().width < minimum)
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [reserved])
   return (
-    <div className={reserved ? 'flex min-h-0 min-w-0 flex-1' : 'contents'}>
+    <div
+      ref={body}
+      className={`relative flex min-h-0 min-w-0 flex-1${reserved ? '' : ' flex-col'}`}
+    >
       <div
         className={reserved ? 'flex min-h-0 min-w-0 flex-1 flex-col' : 'contents'}
         data-testid="task-overview-conversation"
@@ -65,10 +90,12 @@ export function TaskOverviewBody({ children }: { children: React.ReactNode }): R
         <div
           ref={host.setTarget}
           hidden={!host.open}
-          className="h-full min-h-0 w-[calc(var(--vds-task-overview-width)+var(--vds-space-8))] shrink-0 px-[var(--vds-space-4)] pb-[var(--vds-space-3)] pt-[var(--vds-space-2)]"
+          className={`h-full min-h-0 w-[calc(var(--vds-task-overview-width)+var(--vds-space-8))] max-w-full shrink-0 px-[var(--vds-space-4)] pb-[var(--vds-space-3)] pt-[var(--vds-space-2)]${overlay ? ' pointer-events-none absolute inset-y-0 right-0 z-[var(--vds-z-surface-panel)]' : ''}`}
           data-testid="task-overview-dock"
+          data-layout={overlay ? 'overlay' : 'docked'}
         />
       )}
+      <div ref={scrollbarRef} className="pointer-events-none absolute inset-0" />
     </div>
   )
 }
@@ -144,6 +171,7 @@ function OverviewPanel({
   sessionId?: string | null
   openForSessionId?: string | null
 }): React.JSX.Element {
+  const { act, set } = useApp()
   const { t } = useTranslation('components')
   const [open, setOpen] = React.useState(false)
   React.useEffect(() => {
@@ -234,11 +262,18 @@ function OverviewPanel({
     >
       <ScrollArea
         shadow="auto"
+        overlay
+        overlayScrollOnly
+        verticalControls={{
+          previous: t('overview.scrollUp'),
+          next: t('overview.scrollDown'),
+          variant: 'image',
+        }}
         className={reserved ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'max-h-[inherit]'}
-        viewportClassName={`${reserved ? 'min-h-0 max-h-none flex-1 ' : ''}![scrollbar-color:transparent_transparent] group-hover/task-overview:![scrollbar-color:var(--vds-scrollbar-thumb)_transparent] [&::-webkit-scrollbar-thumb]:!bg-transparent group-hover/task-overview:[&::-webkit-scrollbar-thumb]:!bg-[var(--vds-scrollbar-thumb)]`}
-        viewportProps={{ 'data-testid': 'task-overview-scroll' }}
+        viewportClassName={reserved ? 'min-h-0 max-h-none flex-1' : undefined}
+        viewportProps={{ 'data-testid': 'task-overview-scroll', 'aria-label': t('overview.title') }}
       >
-        <div ref={bindBoundary} className="grid gap-[var(--vds-space-2)] py-[var(--vds-space-2)]">
+        <div ref={bindBoundary} className="grid gap-[var(--vds-space-1)] py-[var(--vds-space-2)]">
           {children}
           <div className={OVERVIEW_CARD_CLASS}>
             <SessionArtifacts
@@ -261,7 +296,27 @@ function OverviewPanel({
               }}
             />
           </section>
-          <MemoryUpdates sessionId={sessionId} />
+          <MemoryUpdates
+            sessionId={sessionId}
+            onOpenFile={(file) => {
+              set((current) => ({
+                workbenchLayout: {
+                  ...current.workbenchLayout,
+                  open: true,
+                  full: false,
+                  taskTab: false,
+                  conversationFull: false,
+                  swapped: false,
+                },
+              }))
+              act.openFilePreview({
+                path: file.path,
+                title: file.name,
+                source: { kind: 'memory', path: file.path },
+              })
+              if (menuItem) setOpen(false)
+            }}
+          />
         </div>
       </ScrollArea>
     </OverviewActionsContext.Provider>
@@ -291,7 +346,7 @@ function OverviewPanel({
               aria-label={t('overview.panel')}
               data-testid="task-overview"
               data-presentation="reserved"
-              className={`flex !max-h-full flex-col rounded-[var(--vds-radius-6)] ${contentClassName}`}
+              className={`pointer-events-auto flex !max-h-full flex-col rounded-[var(--vds-radius-6)] ${contentClassName}`}
             >
               {content}
             </section>,

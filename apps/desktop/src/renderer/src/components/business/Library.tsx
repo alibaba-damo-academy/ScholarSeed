@@ -16,6 +16,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   SearchBox,
+  Spinner,
   LoadingFallback,
   Tooltip,
   type ButtonProps,
@@ -283,7 +284,7 @@ export function LibraryToolbar({
                 ref={searchButtonRef}
                 variant="ghost"
                 size="sm"
-                className="col-start-1 row-start-1 aria-expanded:invisible"
+                className="col-start-1 row-start-1 !text-[var(--vds-icon-outline-default)] aria-expanded:invisible"
                 aria-expanded={expanded}
                 aria-controls={searchId}
                 label={placeholder}
@@ -351,17 +352,21 @@ export function LibraryFilter({
   value,
   options,
   onChange,
+  onOpenChange,
+  loading,
   includeAll = true,
 }: {
   label: string
   value: string
   options: { value: string; label: string }[]
   onChange: (value: string) => void
+  onOpenChange?: (open: boolean) => void
+  loading?: boolean
   includeAll?: boolean
 }): React.JSX.Element {
   const { t } = useTranslation('layout')
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
@@ -380,7 +385,7 @@ export function LibraryFilter({
           />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent>
+      <DropdownMenuContent aria-busy={loading || undefined}>
         <DropdownMenuRadioGroup>
           {includeAll && (
             <>
@@ -405,6 +410,7 @@ export function LibraryFilter({
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
+        {loading && <Spinner size="sm" />}
       </DropdownMenuContent>
     </DropdownMenu>
   )

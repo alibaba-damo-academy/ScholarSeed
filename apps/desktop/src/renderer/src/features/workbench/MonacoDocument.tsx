@@ -731,7 +731,7 @@ export function MonacoDocument({
           }}
         />
         <DialogFooter>
-          <Button variant="outline" onClick={() => setGoToLineOpen(false)}>
+          <Button variant="ghost" onClick={() => setGoToLineOpen(false)}>
             {uiText('cancel')}
           </Button>
           <Button disabled={!canGoToLine} onClick={goToLine}>
@@ -852,7 +852,7 @@ export function MonacoDocument({
   if (!toolbarHost) {
     return (
       <>
-        <section className="grid size-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--vds-bg-page)]">
+        <section className="grid size-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--vds-bg-gray-default)]">
           <div
             className="flex min-h-[var(--vds-workbench-header-height)] min-w-0 flex-nowrap items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-2)] py-[var(--vds-space-1)]"
             data-save-state={session.saveState}

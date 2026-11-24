@@ -3,7 +3,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 
-from service.scheduling.model import POLL_SECONDS, RunState
+from service.scheduling.model import POLL_SECONDS, RunState, ScheduleExecutionError
 from service.scheduling.store import ScheduleStore
 
 logger = logging.getLogger(__name__)
@@ -16,8 +16,10 @@ class Scheduler:
         self.loop: asyncio.Task | None = None
         self.running: set[asyncio.Task] = set()
         self.recovered: set[str] = set()
+        self.started_at = time.time()
 
     async def start(self) -> None:
+        self.started_at = time.time()
         for project in self.store.content.projects():
             if project.available and project.archived_at is None:
                 try:
@@ -28,8 +30,10 @@ class Scheduler:
 
     def recover(self, project_id: str) -> None:
         if project_id not in self.recovered:
-            self.store.recover(project_id)
+            runs = self.store.recover(project_id, before=self.started_at)
             self.recovered.add(project_id)
+            for run in runs:
+                self.launch(run)
 
     async def close(self) -> None:
         if self.loop is not None:
@@ -46,6 +50,24 @@ class Scheduler:
         self.running.add(task)
         task.add_done_callback(self.running.discard)
 
+    def run_now(
+        self,
+        project_id: str,
+        identity: str,
+        owner: str,
+        actor: str,
+        *,
+        revision: int | None = None,
+        run_id: str | None = None,
+    ) -> dict:
+        self.recover(project_id)
+        run = self.store.claim(project_id, identity, owner=owner, revision=revision, run_id=run_id)
+        if run is None:
+            return {"ok": True, "run_id": run_id, "replayed": True}
+        run["actor"] = actor
+        self.launch(run)
+        return {"ok": True, "run_id": run["run_id"]}
+
     async def perform(self, run: dict) -> None:
         try:
             await self.execute(run)
@@ -54,6 +76,9 @@ class Scheduler:
                 run["project_id"], run["run_id"], RunState.INTERRUPTED, "schedule_interrupted"
             )
             raise
+        except ScheduleExecutionError as error:
+            logger.exception("Scheduled task execution failed run=%s", run["run_id"])
+            self.store.finish(run["project_id"], run["run_id"], RunState.FAILED, error.reason)
         except Exception:
             logger.exception("Scheduled task execution failed run=%s", run["run_id"])
             self.store.finish(

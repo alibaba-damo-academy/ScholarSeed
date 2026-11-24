@@ -2,18 +2,29 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   DAY_HOURS,
-  EDITOR_FREQUENCIES,
+  FREQUENCIES,
   HOUR_MINUTES,
+  editorTimezone,
   newSchedule,
   schedulePayload,
   scheduleValid,
+  snapshotTask,
   validCron,
   validDate,
   type Schedule,
+  type ScheduledTask,
 } from './model.ts'
 
-test('form frequencies omit custom plans and time choices cover each minute', () => {
-  assert.deepEqual(EDITOR_FREQUENCIES, ['once', 'interval', 'hourly', 'daily', 'weekly', 'monthly'])
+test('form frequencies include custom plans and time choices cover each minute', () => {
+  assert.deepEqual(FREQUENCIES, [
+    'once',
+    'interval',
+    'hourly',
+    'daily',
+    'weekly',
+    'monthly',
+    'custom',
+  ])
   assert.deepEqual(
     DAY_HOURS,
     Array.from({ length: 24 }, (_, index) => index)
@@ -23,6 +34,22 @@ test('form frequencies omit custom plans and time choices cover each minute', ()
     Array.from({ length: 60 }, (_, index) => index)
   )
   assert.equal(newSchedule().timezone, Intl.DateTimeFormat().resolvedOptions().timeZone)
+})
+
+test('editing keeps the saved plan timezone instead of the system timezone', () => {
+  assert.equal(editorTimezone('America/New_York'), 'America/New_York')
+  assert.equal(editorTimezone('  '), Intl.DateTimeFormat().resolvedOptions().timeZone)
+  assert.equal(editorTimezone(undefined), Intl.DateTimeFormat().resolvedOptions().timeZone)
+})
+
+test('absent and null execution both mean no saved configuration', () => {
+  const base = { ...newSchedule(), name: 'Check', prompt: 'Reply once' }
+  assert.equal(scheduleValid(base), true)
+  assert.equal(scheduleValid({ ...base, execution: null }), true)
+  assert.equal(scheduleValid({ ...base, execution: undefined }), true)
+  assert.equal(scheduleValid({ ...base, execution: {} as never }), false)
+  const payload = schedulePayload({ ...base, execution: null })
+  assert.equal('execution' in payload, false)
 })
 
 test('task configuration survives serialization without sharing references or permission settings', () => {
@@ -46,7 +73,6 @@ test('task configuration survives serialization without sharing references or pe
   payload.execution!.references[0].title = 'Changed'
   assert.equal(value.execution!.references[0].title, 'Review')
   for (const execution of [
-    null,
     {},
     { ...value.execution, references: null },
     { ...value.execution, model_key: '' },
@@ -99,6 +125,7 @@ test('extended schedule fields validate and survive the payload', () => {
   assert.equal(scheduleValid({ ...base, frequency: 'interval', interval_minutes: 0 }), false)
   assert.equal(scheduleValid({ ...base, frequency: 'interval', interval_minutes: 1.5 }), false)
   assert.equal(validDate('2026-02-30'), false)
+  assert.equal(validDate('0000-01-01'), false)
   assert.equal(validDate('2028-02-29'), true)
   for (const cron of ['0 9 * * 1-5', '*/30 * * * *', '0 0 1,15 * 0,7', '0-59/5 9-17 * * *'])
     assert.equal(validCron(cron), true)
@@ -121,4 +148,22 @@ test('schedule payload strips server metadata and trims user text', () => {
   assert.equal(payload.prompt, 'Reply')
   assert.equal('id' in payload, false)
   assert.equal('revision' in payload, false)
+})
+
+test('first-frame seed resolves created task from a warm snapshot only', () => {
+  const task: ScheduledTask = {
+    ...newSchedule(),
+    name: 'Check',
+    prompt: 'Reply once',
+    id: 'card:session:card-1',
+    enabled: true,
+    revision: 1,
+    next_at: 0,
+    created_at: 0,
+  }
+  const snapshot = { tasks: [task], runs: [] }
+  assert.equal(snapshotTask(snapshot, task.id), task)
+  assert.equal(snapshotTask(snapshot, 'card:session:other'), undefined)
+  assert.equal(snapshotTask(undefined, task.id), undefined)
+  assert.equal(snapshotTask({ tasks: [], runs: [] }, task.id), undefined)
 })

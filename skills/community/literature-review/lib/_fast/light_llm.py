@@ -336,10 +336,7 @@ class _OpenAICompatLLM(LightLLM):
         # field; when False we explicitly disable it so the model doesn't
         # auto-engage reasoning on stages that expect direct answers.
         extra_body = dict(kwargs.get("extra_body") or {})
-        if self.thinking:
-            extra_body.setdefault("thinking", {"type": "enabled"})
-        else:
-            extra_body.setdefault("enable_thinking", False)
+        extra_body.setdefault("enable_thinking", bool(self.thinking))
 
         create_kwargs: dict[str, Any] = {
             "model": kwargs.get("model", self.model),
@@ -352,6 +349,8 @@ class _OpenAICompatLLM(LightLLM):
         # response_format={"type": "json_object"}); harmless when absent.
         if kwargs.get("response_format"):
             create_kwargs["response_format"] = kwargs["response_format"]
+        if kwargs.get("reasoning_effort") is not None:
+            create_kwargs["reasoning_effort"] = kwargs["reasoning_effort"]
         from request_capacity import configured_check
         configured_check(create_kwargs["model"],create_kwargs["messages"],create_kwargs["max_tokens"])
         return create_kwargs

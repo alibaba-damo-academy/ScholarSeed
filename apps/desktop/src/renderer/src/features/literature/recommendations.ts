@@ -31,7 +31,6 @@ export const TOPIC_LABELS = {
   earth: 'discovery.topics.earth',
   eco: 'discovery.topics.eco',
 } as const
-export const DISCOVERY_EDITION = '2026-11-09'
 export const DISCOVERY_PERIODS = ['today', 'week', 'month'] as const
 export type DiscoveryPeriod = (typeof DISCOVERY_PERIODS)[number]
 const PERIOD_DAYS = { today: 1, week: 7, month: 30 } as const
@@ -53,6 +52,8 @@ export interface CuratedPaper {
   id: string
   topic: CuratedTopic
   topics: CuratedTopic[]
+  /** Editorial sample classification using GB/T 13745-2009 codes. */
+  disciplines: string[]
   label: string
   metadata: LiteratureSearchPaper
   originalLanguage: string

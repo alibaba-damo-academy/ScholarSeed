@@ -437,6 +437,7 @@ class CodexRuntimeSession:
             request.optional_capabilities, self._required_capabilities
         )
         self._enabled_capabilities = self._required_capabilities
+        self._runtime_version = ""
         self._events = ObservationMailbox()
         self._tasks: set[asyncio.Task[Any]] = set()
         self._sequence = 0
@@ -460,6 +461,7 @@ class CodexRuntimeSession:
             network_access=request.permission.network_access,
             network_domains=request.permission.network_domains,
             deny_read_roots=request.permission.deny_read_roots,
+            read_only_roots=request.permission.read_only_roots,
         )
         launch_arguments = windows_sandbox_arguments(CODEX_DEFAULT_SANDBOX_MODE)
         process_environment, launch_arguments = managed_codex_launch(
@@ -1047,6 +1049,7 @@ class CodexRuntimeSession:
                     await self._host_pool.aclose()
             raise
         readiness = self._native.host.readiness
+        self._runtime_version = readiness.version
         self._binding = RuntimeBinding(
             product_session_id=self._request.product_session_id,
             runtime_id=CODEX_RUNTIME_ID,
@@ -1154,9 +1157,7 @@ class CodexRuntimeSession:
         return capabilities(
             enabled,
             text_sample=(
-                self._binding is not None
-                and (_parse_codex_version(self._native.host.version) or ())
-                >= CODEX_SAMPLE_MIN_VERSION
+                (_parse_codex_version(self._runtime_version) or ()) >= CODEX_SAMPLE_MIN_VERSION
             ),
         )
 
@@ -1268,8 +1269,10 @@ class CodexRuntimeSession:
                 normalized = replace(normalized, sequence=self._sequence)
         if isinstance(normalized, RuntimeEvent):
             normalized = replace(normalized, event_id=self._event_id(event.session_id))
+        # Save callback identity before the service can send its response.
+        loop_tripped = self._loop_guard.observe(event)
         await self._publish_observation(normalized)
-        if self._loop_guard.observe(event):
+        if loop_tripped:
             await self._publish_loop_incident(event, REPEATED_TOOL_LOOP_ERROR)
             task = asyncio.create_task(self._interrupt_loop(event))
             self._tasks.add(task)
@@ -1780,6 +1783,10 @@ class CodexRuntimeSession:
     async def respond(self, response: RuntimeCallbackResponse) -> CommandReceipt:
         values = response.values if isinstance(response.values, Mapping) else {}
         if response.decision == CallbackKind.DYNAMIC_TOOL.value:
+            correction = self._loop_guard.respond(
+                response.request_id,
+                allow_correction=response.allow_tool_correction and values.get("ok") is False,
+            )
             payload = json_value(values)
             resolved = await self._native.resolve_tool(
                 response.request_id,
@@ -1790,6 +1797,8 @@ class CodexRuntimeSession:
                     ),
                 ),
             )
+            if not resolved:
+                self._loop_guard.discard_correction(correction)
             return CommandReceipt(
                 response.idempotency_key,
                 CommandState.APPLIED if resolved else CommandState.REJECTED,
@@ -1847,7 +1856,10 @@ class CodexRuntimeSession:
             return True
 
     def _permission_candidate(self, intent: PermissionIntent) -> CodexSessionOpenRequest | None:
-        if self._permission.deny_read_roots != intent.deny_read_roots:
+        if (
+            self._permission.deny_read_roots != intent.deny_read_roots
+            or self._permission.read_only_roots != intent.read_only_roots
+        ):
             return None
         current_policy = CODEX_PERMISSION_POLICIES[self._permission.mode]
         requested_policy = CODEX_PERMISSION_POLICIES[intent.mode]
@@ -1857,6 +1869,7 @@ class CodexRuntimeSession:
             network_access=self._permission.network_access,
             network_domains=self._permission.network_domains,
             deny_read_roots=self._permission.deny_read_roots,
+            read_only_roots=self._permission.read_only_roots,
         )
         requested_profile, requested_arguments = local_socket_permissions(
             requested_policy.sandbox,
@@ -1864,6 +1877,7 @@ class CodexRuntimeSession:
             network_access=intent.network_access,
             network_domains=intent.network_domains,
             deny_read_roots=intent.deny_read_roots,
+            read_only_roots=intent.read_only_roots,
         )
         if current_profile != requested_profile or current_arguments != requested_arguments:
             return None

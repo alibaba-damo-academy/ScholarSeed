@@ -141,6 +141,9 @@ test('native contract registry selects each dependency without changing executio
   assert.equal(calls.length, 18)
   const compilation = name => calls.find(call => call.args.includes(path.join(directory, `${name}-test`)))
   const succession = compilation('succession').args
+  const architecture = { arm64: 'arm64', x64: 'x86_64' }[process.arch]
+  for (const call of calls.filter(call => call.executable === '/usr/bin/xcrun'))
+    assert.deepEqual(Array.from(call.args.slice(0, 3)), ['clang', '-arch', architecture])
   assert.ok(compilation('retirement'))
   assert.equal(succession[succession.indexOf('Security') - 1], '-framework')
   assert.ok(compilation('readonly').args.includes('-DCFPreferencesSetValue=SSReadOnlyPreferenceSet'))

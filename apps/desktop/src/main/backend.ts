@@ -1,5 +1,6 @@
 import { captureSourceBaseline, SOURCE_BASELINE_ENV } from './source.ts'
 import { applicationResources } from './resources.ts'
+import { COMPONENT_CHECK_LAUNCH_ENV } from './componentcheck'
 import {
   drainProcessFamily,
   WINDOWS_BACKEND_BOOTSTRAP,
@@ -44,6 +45,7 @@ import {
   bundledToolResources,
 } from './toolchain.ts'
 import { browserEnvironment } from '../../runtime/browser.cjs'
+import { cliExecutablePath, developmentBin } from '../../runtime/cli.cjs'
 import {
   inspectPythonAsync,
   verifyDevelopmentPythonAsync,
@@ -85,7 +87,9 @@ import {
 } from './storage'
 import {
   pythonExecutablePath,
+  bridgeLauncherPath,
   skillPythonLauncherPath,
+  writeBridgeLauncher,
   writeSkillPythonLauncher,
 } from '../../runtime/python.cjs'
 import {
@@ -103,7 +107,7 @@ import {
   texliveExecutionResources,
 } from '../../runtime/texlive.cjs'
 import { isFirstRun, resolveStartupBudgetMs, writeStartupMarker } from './startupmarker'
-import { clientVersion } from './version'
+import { clientVersion, STARTUP_BUILD_NUMBER } from './version'
 import { createAgentTransport, type AgentTransport } from './agenttransport'
 import type { StorageLaunchProjection } from './vaultstorage'
 import { stopChildProcess } from './subprocess'
@@ -385,6 +389,7 @@ export interface BackendStartOptions {
   browserActionActions?: NonNullable<Parameters<typeof createAgentTransport>[5]>
   browserHistoryActions?: NonNullable<Parameters<typeof createAgentTransport>[6]>
   browserSearchAction?: NonNullable<Parameters<typeof createAgentTransport>[7]>
+  workbenchToolAction?: NonNullable<Parameters<typeof createAgentTransport>[8]>['workbench']
 }
 
 function pickPort(): Promise<number> {
@@ -460,7 +465,6 @@ const BACKEND_DIR = 'backend'
 const BUNDLED_SKILL_LOCK_FILE = 'skills.lock.json'
 const BUNDLED_SKILL_LOCK_ENV = 'SCHOLARSEED_BUNDLED_SKILL_LOCK'
 const HOOK_BIN_DIR = 'bin'
-const DEV_SKILL_BIN_DIRECTORY = ['tmp', 'desktop-backend', 'bin'] as const
 const NODE_SHIM = process.platform === 'win32' ? 'node.cmd' : 'node'
 const SCHOLARSEED_CODEX_EXECUTABLE_ENV = 'SCHOLARSEED_CODEX_EXECUTABLE'
 const SCHOLARSEED_PYTHON_ENV = 'SCHOLARSEED_PYTHON'
@@ -471,7 +475,7 @@ const PYTHONPATH_ENV = 'PYTHONPATH'
 const ELECTRON_EXECUTABLE_ENV = 'SCHOLARSEED_ELECTRON_EXECUTABLE'
 // Absolute path to the packaged product-shell directory (backend/bin/). serve
 // composition_ prefers this over PATH scanning when spawning subprocess
-// scopes that need to call `scholarseed-bridge`.
+// scopes that need to call `scholarseed-cli`.
 const SCHOLARSEED_BRIDGE_DIR_ENV = 'SCHOLARSEED_BRIDGE_DIR'
 /**
  * 主进程独有的密钥（proposal 47 §6.6）。
@@ -483,6 +487,8 @@ const SCHOLARSEED_BRIDGE_DIR_ENV = 'SCHOLARSEED_BRIDGE_DIR'
 const SCHOLARSEED_HOST_PROCESS_KEY_ENV = 'SCHOLARSEED_HOST_PROCESS_KEY'
 const SCHOLARSEED_AGENT_BROWSER_PORT_ENV = 'SCHOLARSEED_AGENT_BROWSER_PORT'
 const SCHOLARSEED_AGENT_BROWSER_KEY_ENV = 'SCHOLARSEED_AGENT_BROWSER_KEY'
+const SCHOLARSEED_AGENT_WORKBENCH_PORT_ENV = 'SCHOLARSEED_AGENT_WORKBENCH_PORT'
+const SCHOLARSEED_AGENT_WORKBENCH_KEY_ENV = 'SCHOLARSEED_AGENT_WORKBENCH_KEY'
 const WINDOWS_PYTHON = ['python', 'python.exe'] as const
 const WINDOWS_TEXLIVE_ENTRY = 'xelatex.exe'
 const POSIX_PYTHON = ['python', 'bin', 'python3'] as const
@@ -577,7 +583,7 @@ export async function resolveBackendPaths(): Promise<BackendPaths> {
     python: process.env[SCHOLARSEED_PYTHON_ENV] || join(repoRoot, ...venvPython),
     cwd: repoRoot,
     hookBin: null,
-    skillBin: join(repoRoot, ...DEV_SKILL_BIN_DIRECTORY),
+    skillBin: developmentBin(repoRoot),
   }
 }
 
@@ -818,6 +824,7 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
         platform: process.platform,
         arch: process.arch,
         version: app.getVersion(),
+        buildNumber: readProductConfig(log).config.buildNumber || STARTUP_BUILD_NUMBER,
         phase,
         event,
         elapsedMs: Math.round(now - startedAt),
@@ -963,12 +970,17 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     }
     enterPhase(BACKEND_STARTUP_PHASE.skillLauncher)
     try {
-      if (app.isPackaged && !existsSync(skillPythonLauncherPath(skillBin))) {
-        throw new Error(
-          `packaged Skill Python launcher missing: ${skillPythonLauncherPath(skillBin)}`
-        )
+      const cli = cliExecutablePath(skillBin)
+      if (!existsSync(cli)) throw new Error(`ScholarSeed CLI missing: ${cli}`)
+      if (app.isPackaged) {
+        for (const launcher of [skillPythonLauncherPath(skillBin), bridgeLauncherPath(skillBin)]) {
+          if (!existsSync(launcher))
+            throw new Error(`packaged product launcher missing: ${launcher}`)
+        }
+      } else {
+        writeSkillPythonLauncher(skillBin, python)
+        writeBridgeLauncher(skillBin, python)
       }
-      if (!app.isPackaged) writeSkillPythonLauncher(skillBin, python)
     } catch (error) {
       startupError = error
       const detail = error instanceof Error ? error.message : String(error)
@@ -1099,22 +1111,24 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
 
     persist(`[shell] spawning backend: ${python} ${args.join(' ')}\n[shell] cwd=${cwd}\n`)
     enterPhase(BACKEND_STARTUP_PHASE.agent)
-    const agentTransport = productConfig.features.browser
-      ? await createAgentTransport(
-          options.browserList ?? (() => []),
-          options.browserPrepareRead,
-          options.browserReadActions,
-          options.browserListAuthority,
-          options.browserNavigateActions,
-          options.browserActionActions,
-          options.browserHistoryActions,
-          options.browserSearchAction,
-          {
-            advancedEnabled: productConfig.features.browserAdvancedSettings,
-            navigationEnabled: productConfig.features.browserAgentNavigation,
-          }
-        )
-      : null
+    const agentTransport =
+      productConfig.features.browser || options.workbenchToolAction
+        ? await createAgentTransport(
+            options.browserList ?? (() => []),
+            options.browserPrepareRead,
+            options.browserReadActions,
+            options.browserListAuthority,
+            options.browserNavigateActions,
+            options.browserActionActions,
+            options.browserHistoryActions,
+            options.browserSearchAction,
+            {
+              advancedEnabled: productConfig.features.browserAdvancedSettings,
+              navigationEnabled: productConfig.features.browserAgentNavigation,
+              workbench: options.workbenchToolAction,
+            }
+          )
+        : null
     handle.agentTransport = agentTransport
     enterPhase(BACKEND_STARTUP_PHASE.browser)
     const env: NodeJS.ProcessEnv = {
@@ -1218,13 +1232,22 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     }
     delete env[SCHOLARSEED_AGENT_BROWSER_PORT_ENV]
     delete env[SCHOLARSEED_AGENT_BROWSER_KEY_ENV]
-    if (agentTransport) {
+    delete env[SCHOLARSEED_AGENT_WORKBENCH_PORT_ENV]
+    delete env[SCHOLARSEED_AGENT_WORKBENCH_KEY_ENV]
+    if (agentTransport && productConfig.features.browser) {
       env[SCHOLARSEED_AGENT_BROWSER_PORT_ENV] = String(agentTransport.port)
       env[SCHOLARSEED_AGENT_BROWSER_KEY_ENV] = agentTransport.key
+    }
+    if (agentTransport && options.workbenchToolAction) {
+      env[SCHOLARSEED_AGENT_WORKBENCH_PORT_ENV] = String(agentTransport.port)
+      env[SCHOLARSEED_AGENT_WORKBENCH_KEY_ENV] = agentTransport.key
     }
     if (hookBin) {
       env[ELECTRON_EXECUTABLE_ENV] = process.execPath
     }
+    env[COMPONENT_CHECK_LAUNCH_ENV] = JSON.stringify(
+      app.isPackaged ? [process.execPath] : [process.execPath, app.getAppPath()]
+    )
     const seed = captureSeedSource(env, seedConfig)
     if (seedConfig) env[SCHOLARSEED_CONFIG_SEED_ENV] = seedConfig
     if (resolvedProductConfig.source) {

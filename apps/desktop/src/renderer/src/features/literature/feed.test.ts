@@ -5,7 +5,34 @@ import {
   visibleFeedMode,
   recommendationBatch,
   createInterest,
+  mergeInterests,
+  visibleInterestCount,
 } from './feed.ts'
+
+test('keyword batches merge once, deduplicate existing and pending labels, and reject invalid batches', () => {
+  const existing = [createInterest('AI', [])!]
+  const result = mergeInterests([' ai ', '强化学习', '强化学习', '机器人'], existing)!
+  assert.deepEqual(
+    result.map((item) => item.label.zh),
+    ['AI', '强化学习', '机器人']
+  )
+  assert.equal(result[0], existing[0])
+  assert.deepEqual(
+    existing.map((item) => item.label.zh),
+    ['AI']
+  )
+  assert.equal(mergeInterests(['强化学习', '一二三四五六七八九十一'], existing), null)
+  assert.deepEqual(mergeInterests([], existing), existing)
+})
+
+test('interest overflow reserves add and more controls, and returns all at an exact fit', () => {
+  assert.equal(visibleInterestCount([80, 80, 80], 292, 8, 28, 64), 3)
+  assert.equal(visibleInterestCount([80, 80, 80], 291, 8, 28, 64), 2)
+  assert.equal(visibleInterestCount([80, 80, 80], 187, 8, 28, 64), 0)
+  assert.equal(visibleInterestCount([80, 80, 80], 188, 8, 28, 64), 1)
+  assert.equal(visibleInterestCount([400], 200, 8, 28, 64), 0)
+  assert.equal(visibleInterestCount([], 28, 8, 28, 64), 0)
+})
 
 test('refresh switches batches, cycles safely and excludes dismissed papers', () => {
   const feed = {
@@ -58,13 +85,15 @@ test('custom interests trim input, reuse existing labels and only match declared
   const interests = [
     {
       id: 'reasoning',
-      label: { zh: '推理模型', en: 'Reasoning models' },
+      label: { zh: '推理模型', en: 'AI models' },
       paperIds: ['a'],
       matchTerms: ['强化学习', 'reinforcement learning'],
     },
   ]
   assert.equal(createInterest('   ', interests), null)
-  assert.equal(createInterest(' REASONING   models ', interests), interests[0])
+  assert.equal(createInterest(' AI   models ', interests), interests[0])
+  assert.equal(createInterest('一二三四五六七八九十', interests)?.label.zh, '一二三四五六七八九十')
+  assert.equal(createInterest('一二三四五六七八九十一', interests), null)
   const custom = createInterest('  强化学习  ', interests)!
   assert.equal(custom.label.zh, '强化学习')
   assert.deepEqual(custom.paperIds, ['a'])

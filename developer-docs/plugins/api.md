@@ -14,26 +14,26 @@ summary: Find actual contracts for the frontend SDK, component discovery, and Sk
 
 [Plugin Overview](../plugins.md)
 
-`scholarseed-bridge` is ScholarSeed's backend CLI for agents to inspect resources, manage literature, and display conversation cards. Skills use this CLI; card interfaces use the [frontend SDK](#frontend-sdk).
+`scholarseed-cli` is ScholarSeed's backend CLI for agents to inspect resources, manage literature, and display conversation cards. Skills use this CLI; card interfaces use the [frontend SDK](#frontend-sdk).
 
 ## Use the CLI
 
-Inside ScholarSeed's agent execution environment, use `scholarseed-bridge <capability> <operation> --json '<request>'`:
+Inside ScholarSeed's agent execution environment, use `scholarseed-cli <capability> <operation> --json '<request>'`:
 
 ```sh
-scholarseed-bridge history list --json '{"limit":5}'
-scholarseed-bridge component catalog --json '{"include_ui":true}'
-scholarseed-bridge component preflight --json '{"slots":["reading.focus"]}'
+scholarseed-cli history list --json '{"limit":5}'
+scholarseed-cli component catalog --json '{"include_ui":true}'
+scholarseed-cli component preflight --json '{"slots":["reading.focus"]}'
 ```
 
 The CLI uses the current session's project and authorization. Inspect parameters with:
 
 ```sh
-scholarseed-bridge --help
-scholarseed-bridge component request --help
+scholarseed-cli --help
+scholarseed-cli component request --help
 ```
 
-AI can also call the `scholarseed_bridge` model tool using `{capability, operation, request}`. JSON examples below use that envelope; the CLI's `--json` accepts only its inner `request`.
+The JSON examples below describe operations as `{capability, operation, request}`. Pass `capability` and `operation` as CLI positional arguments and pass the inner `request` object with `--json`.
 
 ## Inspect the Actual Contract
 
@@ -134,7 +134,7 @@ List operations and inspect their request contract:
 
 ### Current CLI Operations
 
-Names in this table follow `scholarseed-bridge`.
+Names in this table follow `scholarseed-cli`.
 
 | Commands and operations | Purpose | Effects and precautions |
 | --- | --- | --- |

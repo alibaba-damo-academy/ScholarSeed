@@ -1,3 +1,4 @@
+import { registeredProjects } from '../project'
 import { sessionDisplayTitle } from '../session'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
@@ -60,7 +61,7 @@ const RUNTIME_PREFLIGHT_TITLE_ROW_CLASS_NAME = 'mb-[10px] flex items-center gap-
 const RUNTIME_PREFLIGHT_DOT_CLASS_NAME =
   'size-[9px] rounded-[var(--vds-radius-circle)] bg-[var(--c-tension)]'
 const RUNTIME_PREFLIGHT_TITLE_CLASS_NAME =
-  'text-[14px] font-[var(--vds-fw-semibold)] text-[var(--text)]'
+  'text-[14px] font-[var(--vds-fw-medium)] text-[var(--text)]'
 const RUNTIME_PREFLIGHT_CODE_CLASS_NAME =
   'mb-[6px] text-[10px] leading-[var(--vds-lh-caption)] text-[var(--text-3)]'
 const RUNTIME_PREFLIGHT_MESSAGE_CLASS_NAME =
@@ -95,7 +96,7 @@ export function Conversation(): React.JSX.Element {
   const blockedReadiness = blocksRuntimePreflight(surfaceReadiness) ? surfaceReadiness : null
   const [taskMonitorOpen, setTaskMonitorOpen] = React.useState(true)
   const threadProject = thread.projectPath
-    ? state.projects.find((project) => project.path === thread.projectPath)?.name
+    ? registeredProjects(state).find((project) => project.path === thread.projectPath)?.name
     : null
   const openDelivery = (member: DeliveryCardMember): void => {
     if (!member.workspacePath) return

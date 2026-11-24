@@ -26,15 +26,12 @@ code_refs:
   - ".gitlab-ci.yml"
 ---
 
-<a id="ops-开发工具概要设计"></a>
 # ops Development Tool High-Level Design
 
 Current repository ownership is defined by [Repository and Knowledge Boundaries](repositories.md): general knowledge and tools are maintained with the public source. The `cd/public`, overlay, and private-export steps in this page's historical migration record are not current product release entry points.
 
-<a id="1-背景目标与总体方案"></a>
 ## 1. Background, Goals, and Overall Approach
 
-<a id="11-背景与目标"></a>
 ### 1.1 Background and Goals
 
 The number of root and local scripts and package scripts has grown. Entry points are scattered, similarly named commands have different meanings, users have difficulty choosing the right command, and shared orchestration risks being maintained more than once. ops improves usability and maintainability through a unified task interface and clear responsibility boundaries; moving files or mechanically reducing the number of commands is not the goal. See the [current-state and migration inventory](ops-cli-inventory.md) for the evidence, requirement categories, old-entry mapping, and consumer records. This document maintains only the technical approach, interfaces, and invariants; it does not duplicate the item-by-item inventory.
@@ -49,7 +46,6 @@ Unified inclusion means that every development tool has an explicit owner and di
 
 The CLI does not take over product business logic, the standalone Trace CLI, or external release systems. It does not build a plugin platform or general-purpose workflow engine, and a unified entry point alone is not claimed to reduce runtime cost or prove product acceptance.
 
-<a id="12-总体方案与关键取舍"></a>
 ### 1.2 Overall Approach and Key Trade-offs
 
 Use `scripts/ops-cli.cjs` as the repository's unified development entry point and necessary orchestration layer, running JavaScript directly with Node:
@@ -71,7 +67,6 @@ The CLI centrally manages public command names, scopes, prerequisite orchestrati
 
 Adding a command tree without consolidating duplicated orchestration is not completion; moving all scripts and breaking their original Owners is not completion either. The directory and source-execution design below serves this goal. It does not create a separate dependency package or a tool project that every contributor must compile.
 
-<a id="13-入口方式与当前状态"></a>
 ### 1.3 Entry Point and Current Status
 
 Place the CLI directly in the existing scripts directory. Its only Node entry point is `scripts/ops-cli.cjs`; do not create a separate CLI directory. The root package script targets `"ops": "node scripts/ops-cli.cjs"`.
@@ -100,7 +95,6 @@ The CLI itself requires only the Node version declared by the repository and the
 
 Reading order: §§1–3 describe responsibilities, directories, and source execution; §§4–6 define command interfaces, permissions, and execution invariants; §7 defines the one-time switch and acceptance. The itemized current-state and source mapping is maintained only in the separate inventory.
 
-<a id="14-典型用法四个无参数入口"></a>
 ### 1.4 Typical Usage: Four No-Argument Entry Points
 
 Each of the four top-level commands provides a complete default task chain without requiring users to understand subcommands first. “Complete” here means that the task is closed from prerequisites through result; it does not mean automatically invoking every other top-level command, every optional capability, or real-model acceptance.
@@ -140,7 +134,6 @@ On exit, clean up this task's watcher, timers, process subtree, and locks. If th
 
 This explicitly changes the four no-argument groups from “help only” to “run the task.” Root `pnpm ops` still displays help; `pnpm ops pre/dev/ci/cd --help` and `help/list` never trigger preparation, startup, tests, or builds. Unknown arguments/subcommands produce errors and do not fall back to the default chain. A prerequisite failure in any chain stops later stages and preserves the actual exit code and diagnostics. Dangerous actions are not implicitly confirmed because there is no TTY or the command runs in CI. Other non-leaf commands without a registered default action still display help only.
 
-<a id="2-scripts组织与职责"></a>
 ## 2. scripts Organization and Responsibilities
 
 Do not create a standalone CLI project. Organize repository tools into directories by their actual `pre`, `dev`, `ci`, `cd`, and `shared` responsibilities. The user-facing command tree handles interaction; directories define implementation ownership. A same-named forwarding file is not required for every leaf.
@@ -192,17 +185,14 @@ macOS and Windows continue to resolve paths through Node/pathlib. Move PS1/PSM1 
 | Installation hooks/first-run bootstrap | Original package scripts and repository-side modules | No CLI dependency; do not call third-party modules that have not yet been installed. |
 | Duplicate wrappers and historical aliases | Remove in the same change after checking consumers | No permanent compatibility shells; retain explicitly deferred entry points as recorded in the inventory. |
 
-<a id="3-源码执行与仓库身份"></a>
 ## 3. Source Execution and Repository Identity
 
-<a id="31-node入口与依赖"></a>
 ### 3.1 Node Entry Point and Dependencies
 
 The CLI itself runs `.cjs` directly with a supported Node version and built-in modules; basic parsing/help adds no runtime dependency. Top-level imports may use only Node built-ins and side-effect-free local modules. Loading must not run environment checks, download anything, probe the product, or load missing Desktop dependencies. Launch domain third-party tools through a stable boundary when the relevant task is explicitly run. If a third-party dependency is genuinely needed in the future, explain its benefits and its effect on root dependencies and CI without installation; do not silently violate this constraint.
 
 Use the repository's source of truth for Node and package-manager versions; do not create a separate CLI version lock or package-release cycle. Version output may report the root project version and any available source identifier, but must not invent a separate release version. Missing optional Git identifiers must not block help. Node child processes use the verified `process.execPath`; Python and other tools are resolved by their Owners, with no fallback that guesses from PATH.
 
-<a id="32-根script与参数"></a>
 ### 3.2 Root Script and Arguments
 
 The root `package.json` recommends one user entry point and retains an internal script through which the actual package manager establishes execution identity:
@@ -223,7 +213,6 @@ Explicit CI recipes in Linux containers use the Python Owner's non-Desktop inter
 
 Maintainers and other contributors run the same Git-managed source directly, with no compilation, committed build artifacts, installed-copy refresh, or local file dependency. Do not add a root installation step solely for the entry point. If an actual task lacks a dependency, it still fails according to its original recipe or installs it in an explicitly permitted preparation stage. A non-installation task must not silently install something merely because the entry point is lightweight.
 
-<a id="33-仓库及worktree身份"></a>
 ### 3.3 Repository and Worktree Identity
 
 Source modules locate themselves relative to the entry-point file. The execution target is still resolved from `cwd` or explicit `--repo` and validated against the root package, `scripts/ops-cli.cjs` entry point, and Desktop declaration, supporting worktree `.git` files. Do not infer the target from `node_modules`, package caches, or an outer `INIT_CWD`. Help and actual execution show the explicit target; each task specifies its cwd.
@@ -232,18 +221,15 @@ An absolute-path Node invocation from outside the repository must specify and va
 
 The CLI need not be reinstalled after pulling or switching branches, but exit commands running in that worktree before switching source. A running Node process does not automatically load new modules; hot replacement of orchestration is unsupported. Domain dependency/lock changes still follow the original installation rules. On Windows, cover file contention and failure recovery; interrupt only this task's subtree and never kill other worktrees forcefully.
 
-<a id="34-源码验证"></a>
 ### 3.4 Source Verification
 
 Use `node --test` to verify command contracts, orchestration, and execution primitives; tests must not compare script text alone as a substitute for behavior. CI runs source directly from a clean checkout and verifies that help does not depend on root/Desktop `node_modules`; it does not build or compare `dist`. Real tasks still require Owner-level verification of preparation chains, platforms, reports, and exit results. Reconsider packaging only for future cross-repository reuse or standalone release; do not introduce a separate package, `bin`, file dependency, or extra version synchronization merely to unify repository commands.
 
-<a id="4-命令组织与接口"></a>
 ## 4. Command Organization and Interfaces
 
-<a id="41-组织原则"></a>
 ### 4.1 Organization Principles
 
-Organize commands by user task, not by file count. Assign tools to the following four dispositions; maintain each item's conclusion in the [requirement disposition inventory](ops-cli-inventory.md#3-需求分类与目标处置). This document defines only organizational rules. The target interface does not mean the CLI is implemented, and does not authorize removing old entry points.
+Organize commands by user task, not by file count. Assign tools to the following four dispositions; maintain each item's conclusion in the [requirement disposition inventory](ops-cli-inventory.md#3-requirement-classification-and-target-disposition). This document defines only organizational rules. The target interface does not mean the CLI is implemented, and does not authorize removing old entry points.
 
 | Category | Criteria | Delivery |
 | --- | --- | --- |
@@ -252,7 +238,6 @@ Organize commands by user task, not by file count. Assign tools to the following
 | Internalize | A hook, resolver, cache, protocol adapter, or build stage with no independent user goal. | Make it a prerequisite of its owning command or an internal library; do not add a public command for every file. |
 | Defer | Supply-chain/cross-repository permissions are complex, platform support is incomplete, capability is unimplemented, or value evidence is insufficient. | Explicitly exclude it from this scope and retain its original controlled entry point; this is not delayed wiring or a compatibility period for an included command. |
 
-<a id="42-多级命令树"></a>
 ### 4.2 Multi-level Command Tree
 
 The unified entry point is `pnpm ops`, with the task domains `pre/dev/ci/cd`. Organize by user task rather than flattening the script files. Not every path needs three levels, and do not add undocumented synonyms. The top-level default actions in §1.4 are explicit convenience entry points that select the same specialized recipe; they do not copy implementations, prerequisites, or reports, nor create a second task set.
@@ -329,7 +314,6 @@ pnpm ops cd build local                        # 本地运行包；macOS保留�
 pnpm ops cd build release --channel release    # 正式渠道发布包构建，不上传
 ```
 
-<a id="环境与工程检查"></a>
 #### Environment and Engineering Checks
 
 `pre` no longer has a `check` group; `doctor` is the unified way to discover environment checks. In `doctor`, `--scope` means only an environment target, not a subsystem filter for `ci test`. The default `environment` scope retains exactly the original `doctor` set of node/npm/uv/python/codex/electron checks and Codex-cache recovery side effects; it adds no links, deps marker, or full-manager checks. `toolchain`, `interpreter`, `deps`, and `links` each call the corresponding existing Owner specialization; shared checks do not mean the sets are equivalent. `frontend` remains only the Node+npm subset used internally by the original hook/CI; do not add a public leaf.
@@ -338,11 +322,10 @@ pnpm ops cd build release --channel release    # 正式渠道发布包构建，�
 
 `ci format` defaults to the same behavior as `--check`: it does not write source or automatically install tools. `--write` and `--check` are mutually exclusive. Follow the original formatter's isort/black/import rules; if a tool is missing, retain the original write-mode `prepare-dev` prerequisite and disclose it in help. ESLint `--fix`, Desktop docs `--write`, and i18n `--generate` are explicit write modes for their respective check targets; do not disguise them as formatting or provide a general `fix-all`. Register only the existing write scopes. Reject unsupported combinations, such as Python `lint --fix`, workspace docs `--write`, and mixing report/gaps with write modes, before side effects.
 
-`pre doctor links` checks symbolic links actually registered in Git and their ordinary filesystem targets; it is not hard-coded to a particular host directory. Host checks for development Skills have moved to the internal source repository and are not part of the public CLI.
+`pre doctor links` checks symbolic links actually registered in Git and their ordinary filesystem targets; it is not hard-coded to a particular host directory. Development Skill discovery and invocation are checked in the [coding host](skills.md#development-workflow-boundary).
 
 `docs workspace` defaults to `full`; it also supports `structure`, and structure mode must be given an explicit path. `desktop` defaults to `full` and supports `report`. Workspace structure checking calls `structure-core.mjs` through the repository's `scripts/ci/docs/structure-check.mjs` and does not depend on an internal Skill path. `skills product` defaults to `source`. A report does not mean quality has passed.
 
-<a id="测试类型与子系统"></a>
 #### Test Types and Subsystems
 
 Test type is the execution method; scope is the subsystem under test. Maintain one case registry; do not create parallel desktop/server/frontend test subtrees. The canonical scopes are desktop, serve, runtime, trace, and tooling. Desktop includes renderer/main/preload/native; select frontend-specific cases through their registered suites. “Server” is a conceptual label; commands use the actual Owner name `serve`. A suite selects only an existing named set and cannot pass through an arbitrary script.
@@ -359,7 +342,6 @@ Each case has one base type and one Owner/scope. `smoke` is a curated cross-laye
 - `ci test --affected [--base <ref>] [files...]` computes recommendations and fallback only; it does not execute tests and cannot be combined with execution type/scope/suite/profile. Output `kind=affected`; fallback 3 retains its original semantics.
 - API registers only `serve --suite projects`. The original Serve runner executes its three existing contract suites for project read models, queries, and resource lists; this is not complete API coverage. It does not allow arbitrary case selection, model calls, or replacing the original continuous CI. `integration_serve` includes a real model and remains a separate real-path recipe. Screenshot files are not visual regression tests. `visual` requires a baseline, tolerance, theme/size/font environment, comparison result, and permission to update the baseline; do not auto-update baselines to make failures pass. Mark unwired combinations as `planned` in `list` and reject execution; do not register an empty “success” shell. Fully map existing consumers first; do not use the new categories to remove old cases.
 
-<a id="本地与发布构建"></a>
 #### Local and Release Builds
 
 CD publicly exposes only `build local/release`. Select the original artifact type with `target` and the build stage with `stage`; do not flatten `package`/`pipeline` or expose a command per artifact. The default target is `desktop`; for local desktop builds, the default stage is `installer`. `app` uses only the original `electron-vite build` application-build recipe; `dir` uses the original development unpacked-build recipe. `app` is a CLI stage name and must not be passed directly as a stage unsupported by the original `build.cjs`. `backend/web/wheels/trace/skills` each follow their original Owner's preparation and build. Only `desktop` accepts `app/dir/installer`; other targets reject these stages. `release` currently supports only `desktop`, with `release` as the default channel; `preview` and `release` retain their original channel identities.
@@ -376,7 +358,6 @@ CD publicly exposes only `build local/release`. Select the original artifact typ
 
 Register workflows as a closed set by build mode: `direct` is the default for each; `distribution` is release-only; `package-acceptance` is local-only. This is not an arbitrary workflow DSL and does not silently add every prerequisite. `candidate dir` must select the original `package:check` recipe and retain its update-URL source and validation; do not first run release-wrapper mandatory signing/update-URL selection and then pretend to skip it. The Desktop installer builder runs fixed smoke exactly once, independently of workflow; `app`, `backend`, `dir`, and candidate-directory checks do not run it. `package-acceptance` is only for a complete local Desktop installer and cannot be combined with release, candidate, dir, arbitrary targets, or pruned tests. Deterministic verification of channel wiring does not replace real signing and release acceptance for both channels. `candidate` is not an automatic downgrade after signing fails: it must be explicitly selected and preserve the original Owner's security/upload-rejection contract.
 
-<a id="默认执行与保留边界"></a>
 #### Default Execution and Retained Boundaries
 
 The root entry point and ordinary non-leaf commands without a registered default action display help when invoked without arguments. `pre/dev/ci/cd` run the default chains in §1.4; `--help` and `list` run no task. Unknown subcommands/options produce an error and do not fall back to a default chain. No-TTY/CI does not auto-confirm; long-running tasks block or are interrupted according to their Owner's rules, and are not automatically backgrounded or used to call a model.
@@ -389,7 +370,6 @@ Wrapping the old root `start/desktop`, Desktop artifact `preview/shoot/preview:w
 
 Integrating external upload/publish/deploy requires separately defining artifact identity, channel, permissions, idempotency, and readback; do not register an empty shell in this change.
 
-<a id="43-ai与自动化调用契约"></a>
 ### 4.3 AI and Automation Invocation Contract
 
 This section specifies an interface yet to be implemented; it does not mean an invokable CLI already exists. In ordinary mode, preserve native task stdio and exit codes; do not require every domain tool to be converted to JSON. Meta-commands and finite state queries provide machine interfaces. Each other leaf must declare whether it supports JSON result adaptation; reject unsupported commands before execution rather than running them and then reporting that their output cannot be encoded.
@@ -405,7 +385,6 @@ This section specifies an interface yet to be implemented; it does not mean an i
 - Long-running tasks such as default `dev`, `browser/serve`, and log following declare blocking behavior, ownership, and interruption method; do not impose a common timeout or add background mode. Finite waits declare timeout and failure semantics. A status query must not claim business acceptance merely because “the process exists.”
 - Pass native arguments unchanged as an argv array; do not rebuild them into a string. Each leaf registers its passthrough targets and policies for arguments that can affect behavior. Arguments that change the execution entry point, configuration, installation/model mode, path scope, baseline, or authorization must become explicit controlled options with effects recalculated, or be rejected. Do not permit an argument merely because it follows `--` when its impact cannot be determined; reject before side effects rather than rewriting arbitrary native-tool parsers.
 
-<a id="5-权限与副作用契约"></a>
 ## 5. Permission and Side-Effect Contract
 
 Permissions depend on actual effects, not names such as `pre/doctor/check`. For every leaf mode/context, register prerequisites, network access, source/host/external writes, model costs, installation, and process tags; combinations take the union of their effects. Help and real execution share this registry; do not create a separate “read-only” list.
@@ -427,10 +406,8 @@ The CLI validates explicit inputs, targets, and actual system permissions; it ca
 
 For example, the original logs command may create an empty log, while target `dev logs` explicitly changes this behavior and requires real-host acceptance; `pre doctor` may restore artifacts; `config template` writes configuration; and `ci test e2e --scope desktop --suite model-probe` requests a model. Names do not prove a command is read-only. `browser --mock` and a real backend must register different preparation chains and effects.
 
-<a id="6-生命周期ci-和跨平台不变量"></a>
 ## 6. Lifecycle, CI, and Cross-Platform Invariants
 
-<a id="生命周期"></a>
 ### Lifecycle
 
 The migration unit is “root wrapper → dependency preparation/check → environment configuration → package manager → hook → main command,” not merely replacing a leaf script. Wire the actual implementations moved into the CLI and their consumers atomically in the same change. Preserve the existing complete Desktop preparation boundary and debug supervision semantics; reuse domain implementations according to their Owners and do not add transitional forwarding shells.
@@ -441,11 +418,10 @@ The selected package manager remains responsible for lifecycle execution; do not
 
 Installation hooks must not depend on the not-yet-installed CLI, which would cause an infinite loop during a fresh install. After migration, a single implementation belongs to the CLI or the actual domain Owner; retain old hooks only where real compatibility consumers require them.
 
-The [lifecycle inventory](ops-cli-inventory.md#6-生命周期钩子关联) records all hook and inline-prerequisite relationships. Verify current source and consumers during implementation; the inventory does not replace evidence from actual package-manager configuration or execution.
+The [lifecycle inventory](ops-cli-inventory.md#6-lifecycle-hook-relationships) records all hook and inline-prerequisite relationships. Verify current source and consumers during implementation; the inventory does not replace evidence from actual package-manager configuration or execution.
 
 Protect development-environment resources with shared leases. Python preparation and Desktop dependency installation hold exclusive leases on the directories they actually write. Development Desktop, the browser development surface, Electron preview, and Serve hold read leases on the environments they use while running. `pre clean` deletes only after obtaining an exclusive lease on the target directory. On concurrent conflict, fail directly; do not kill processes or infer lease expiration from a PID. If an abnormal exit leaves uncertainty about whether the process tree stopped or writes completed, retain the lease receipt and ask for manual inspection; do not auto-clean merely because the PID exited. This lock constrains only repository commands integrated with this Owner; it does not claim to protect against external processes that bypass the CLI or directly modify files.
 
-<a id="执行context与准备语义"></a>
 ### Execution Context and Preparation Semantics
 
 Global `--context local|ci` defaults to `local` and selects a bounded, registered source recipe; do not switch automatically based on CI environment variables. `local` means the original root-wrapper semantics, not “a human-operated host,” and may also be used in CI; it preserves check/ensure, environment defaults, and hooks. Register `ci` only for leaves where existing CI consumers genuinely differ, exactly reproducing the original job's direct subpackage invocation and explicit prerequisites; it is not a skip-preparation switch. Both contexts share domain actions and test sets. Differences are limited to verified source-specific wrappers/preparation and are disclosed explicitly in help and JSON.
@@ -454,7 +430,6 @@ If a leaf has no `ci` recipe, `context=ci` must return `UNSUPPORTED`; do not acc
 
 A CI recipe must not add a full Desktop installation/marker that the original job did not have, nor automatically run or omit job prerequisites just to deduplicate them. GitLab jobs that need the distinct recipe explicitly pass `context=ci`; native jobs with no difference retain `local`, so do not add `context=ci` uniformly to every CI invocation. Preserve original installation order, `allow_failure`, timeouts, artifacts, and reports.
 
-<a id="包管理器选择与依赖身份"></a>
 ### Package-Manager Selection and Dependency Identity
 
 The package manager that starts the CLI and the task executor are separate. Selection precedence is explicit `--package-manager npm|pnpm` → verifiable runtime context → repository default `pnpm`. Explicit npm can override the startup context introduced by `pnpm ops`. Reject contradictory identity fields or version mismatches. Do not guess the installation method from the simultaneous presence of lockfiles, and do not silently convert existing npm dependencies to pnpm or vice versa.
@@ -465,7 +440,6 @@ Establish the context once. The package manager invokes the same root ops script
 
 Installation/check tasks verify the manager, version, and dependency markers according to their original recipe. Update dependencies through the original Owner only when `prepare/install` is explicit. A valid CI recipe without hook installation uses its original prerequisites and does not pretend to generate a complete development marker. Regression coverage must include the pnpm entry → explicit npm → nested prerequisite/CI stage path, as well as pnpm invocation without an explicit override.
 
-<a id="ci自举既有linux任务与消费者切换"></a>
 ### CI Bootstrap, Existing Linux Jobs, and Consumer Switch
 
 CLI loading depends only on supported Node and repository source; do not run `checkToolchain` while loading or displaying help. CI needs only the declared Node/pnpm and original task executor prepared; do not add root dependency installation just to obtain the entry point.
@@ -491,14 +465,13 @@ Preserve pretest differences, test sets, concurrency, quarantine, budgets, stage
 
 The domain Owner controls host-resource policy for the test system: the Desktop mixed complement follows its local serialization constant, which the generic CI CPU quota does not override. Other CPU stages continue using the existing quota; do not add a second scheduler.
 
-<a id="跨平台与安全"></a>
 ### Cross-Platform and Security
 
 On macOS, use explicit executable paths and argv arrays. On Windows, distinguish exe/cmd/bat and reuse supported package-manager boundaries; do not concatenate user input into a shell command.
 
 Paths must cover spaces, Chinese characters, drive letters, Git worktree `.git` files, and LF/CRLF. Preserve cwd, environment precedence, stdio, TTY, exit codes, and Ctrl+C process-tree cleanup. Clean up only child processes owned by this task; do not kill processes by global name or restart Serve during an active conversation. Electron APFS sharing continues to follow the macOS Owner only; Windows installation paths and behavior remain unchanged.
 
-Release, signing, upload, model calls, deferred user-data deletion, and global command installation each retain their own authorization boundary. A unified CLI grants no additional permissions. See [Development and Acceptance](../runbooks/development.md#跨平台开发与验收) for platform requirements.
+Release, signing, upload, model calls, deferred user-data deletion, and global command installation each retain their own authorization boundary. A unified CLI grants no additional permissions. See [Development and Acceptance](../runbooks/development.md#cross-platform-development-and-acceptance) for platform requirements.
 
 | Behavior | macOS | Windows | Shared failure and acceptance contract |
 | --- | --- | --- | --- |
@@ -513,16 +486,14 @@ Development hosts cover macOS arm64/x64 and Windows x64. Linux covers the named 
 
 If the overall switch includes an actual consumer on a platform, do not release it until that consumer is verified. Do not lower the product's two-platform acceptance bar.
 
-<a id="desktop-领域配方与检查配置"></a>
 ### Desktop Domain Recipes and Check Configuration
 
 Organize Desktop `package.json` by installation, preparation, development, checks, tests, and builds; keep hooks next to their main commands. ops does not inline Desktop details, and Desktop does not call ops in reverse. Long commands are handled by this Owner's `pretest.cjs`, `test.cjs`, and `e2e.cjs`: launch with Node argv, use a fixed package cwd, inherit stdio/env, and short-circuit on failure. Signal exits follow shared execution semantics; do not normalize interruption to ordinary failure.
 
-Only the Desktop test runner declares test-file inventories and bounded globs; local ordinary/coverage runs and root CI read the same source. Do not parse package command strings. CI still runs prerequisites independently and preserves the original concurrency quota, quarantine, stage ID, c8 coverage scope, and reports. Parameterize E2E build prerequisites and project selection; do not turn the general Playwright entry point into an automatic build. The [Desktop test Owner](../../apps/desktop/docs/quality/testing.md#工程脚本接口) maintains lifecycle and retained interfaces; see the [current-state inventory](ops-cli-inventory.md#86-desktop-工程接口优化2026-10-26) for removal and consumer mapping.
+Only the Desktop test runner declares test-file inventories and bounded globs; local ordinary/coverage runs and root CI read the same source. Do not parse package command strings. CI still runs prerequisites independently and preserves the original concurrency quota, quarantine, stage ID, c8 coverage scope, and reports. Parameterize E2E build prerequisites and project selection; do not turn the general Playwright entry point into an automatic build. The [Desktop test Owner](../../apps/desktop/docs/quality/testing.md#工程脚本接口) maintains lifecycle and retained interfaces; see the [current-state inventory](ops-cli-inventory.md#86-desktop-engineering-interface-improvements-2026-10-26) for removal and consumer mapping.
 
 The TypeScript solution's references are the project list for checks. The type runner and i18n checker read the same source; common strict-check options belong to the base configuration, while each project retains its runtime environment and target. Closures of real Programs may overlap. Do not remove environment checks for directory tidiness, mask errors with global Node/DOM types, or exclude newly discovered failing files. Complete type coverage does not mean Electron builds, installers, or cross-platform runtime acceptance are complete.
 
-<a id="脚本模块导入与别名"></a>
 ### Script Module Imports and Aliases
 
 **Status: Not adopted after this round's evaluation.** Neither the root nor Desktop declares Node `imports`; no active or proposed alias syntax is provided for copying. Nearby modules use `./` and `../`; cross-Owner dependencies retain explicit literal relative imports at the top of the file. Renderer/Vite/TypeScript resolution configuration does not replace module resolution for directly executed CommonJS/ESM.
@@ -537,7 +508,6 @@ AI Coding should first read the nearest `package.json` to the calling file and i
 
 Node rule reference: [Node 24.16 package imports](https://nodejs.org/download/release/v24.16.0/docs/api/packages.html#subpath-imports).
 
-<a id="冒烟与本地构建的源码状态"></a>
 ### Source State for Smoke and Local Builds
 
 `pnpm ops ci` / `ci test smoke` and `pnpm ops cd` / `cd build local` may start with uncommitted worktree changes; a commit is not required to get development feedback. This policy applies only to fixed smoke and local dev builds. It does not relax the clean-worktree requirement for full quality, package-acceptance workflows, preview/release, or candidates.
@@ -548,10 +518,8 @@ Full-content collection treats `ctime` as a read-race signal, not as source-cont
 
 Reports and local build results must truthfully retain dirty state and source identity. Do not present a dirty worktree as clean or identify an uncommitted version by HEAD alone. Passing dirty smoke does not qualify a release; a dirty local package is not thereby releasable. Core cases, integrity, zero-skip/retry, cleanup, platform, and local ad-hoc signing criteria remain unchanged.
 
-<a id="7-整体切换与验收"></a>
 ## 7. Overall Switch and Acceptance
 
-<a id="71-体验与可维护性的完成标准"></a>
 ### 7.1 Completion Criteria for Usability and Maintainability
 
 Fewer commands, moved files, or passing documentation checks do not independently prove improvement. Use the observable results below to determine whether design goals have been achieved. Record actual results after implementation; do not claim an efficiency-improvement percentage at the design stage.
@@ -566,7 +534,6 @@ Fewer commands, moved files, or passing documentation checks do not independentl
 | Shared responsibilities genuinely converge | Orchestration and execution primitives for included tasks have one Owner; remove old public aliases and their consumers together, without compatibility forwarding chains. |
 | Behavior and maintenance cost are verifiable | Compare old and new entry points on corresponding versions, package-manager configurations, and hosts; lifecycle/CI/error results do not regress, and unaccepted scope remains explicit. |
 
-<a id="72-一次性交付门槛"></a>
 ### 7.2 One-Time Delivery Gate
 
 Implementation may be divided into development tasks and internal commits, but verification must occur only on the integration branch. After all in-scope commands, consumers, and tool source are ready, deliver the overall switch in one MR; do not enable it externally by task domain in stages.
@@ -593,7 +560,6 @@ CI must actually cover the CLI entry point without root installation, atomic-pac
 
 External upload, public push, and supply-chain reconstruction still require separate interfaces and authorization; do not implement them incidentally while removing old commands. These are the observable release criteria for the overall delivery. Implementation and verification are in progress; passing an individual command, document, or regression does not mean all user flows, external consumers, and cross-platform acceptance are complete.
 
-<a id="8-待冻结决策"></a>
 ## 8. Decisions to Freeze
 
 - Minimum command registration for `ops-cli.cjs`, feature-based reuse boundaries, and source/target repository compatibility criteria.
