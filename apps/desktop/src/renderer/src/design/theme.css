@@ -310,9 +310,9 @@
   --vds-resizable-handle-active-length: 50px;
   --vds-resizable-handle-active-guide-size: var(--vds-border-width-1);
   --vds-resizable-handle-active-radius: var(--vds-radius-6);
-  --vds-resizable-handle-active-background: #faf8f4;
+  --vds-resizable-handle-active-background: var(--vds-bg-gray-default);
   --vds-resizable-handle-active-border: var(--vds-divider-default);
-  --vds-resizable-handle-active-dot-color: var(--vds-line-5);
+  --vds-resizable-handle-active-dot-color: var(--vds-icon-outline-default);
   --vds-resizable-handle-active-dot-size: 4px;
   --vds-resizable-handle-active-dot-inner-offset: 5px;
   --vds-resizable-handle-active-dot-outer-offset: 15px;
@@ -324,10 +324,10 @@
     transparent
   );
   --vds-resizable-handle-active-guide-fade-length: 15%;
-  --vds-resizable-handle-drag-background: #e9eeeb;
-  --vds-resizable-handle-drag-border: #a6beb3;
-  --vds-resizable-handle-drag-dot-color: #2c5545;
-  --vds-resizable-handle-drag-guide-color: #a6beb3;
+  --vds-resizable-handle-drag-background: var(--vds-brand-light-bg-default);
+  --vds-resizable-handle-drag-border: var(--vds-brand-light-border);
+  --vds-resizable-handle-drag-dot-color: var(--vds-brand-text-primary);
+  --vds-resizable-handle-drag-guide-color: var(--vds-brand-light-border);
   --vds-resizable-handle-drag-guide-edge-color: color-mix(
     in srgb,
     var(--vds-resizable-handle-drag-guide-color) 30%,

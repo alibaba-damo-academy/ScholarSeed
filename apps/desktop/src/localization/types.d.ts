@@ -8902,6 +8902,8 @@ declare module 'i18next' {
             "systemAppearance": "系统（{{appearance}}）"
         },
         "navigation": {
+            "collapse": "缩小导航",
+            "expand": "展开导航",
             "activity": {
                 "home": "项目中心",
                 "discovery": "论文发现",
