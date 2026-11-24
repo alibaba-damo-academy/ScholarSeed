@@ -56,6 +56,10 @@ MIT**, not a choice of either license.
 
 ## Obtain the corresponding source
 
+The Desktop CLI redistributes code from the Go standard library, Cobra, pflag,
+purego, mousetrap and golang.org/x/sys. The original licenses and pinned source
+archives are listed in the supplements of [manifest.json](manifest.json).
+
 The public HTTPS links point to exact versions or commits and do not require a
 company account. The lightningcss npm tarball mainly contains the JavaScript
 interface and is not a substitute for the Rust source archive, which includes

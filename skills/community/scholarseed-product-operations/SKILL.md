@@ -1,6 +1,6 @@
 ---
 name: scholarseed-product-operations
-version: "2026.11.24+1"
+version: "2026.11.24+2"
 description: >-
   Use ScholarSeed product operations, conversation components, local code execution
   and project edits. Covers resources/PDFs, retrieval, history, delivery/imports,
@@ -9,7 +9,7 @@ description: >-
   operate the workbench, or for choosing displayed rows even if no card was requested.
   Skip for self-contained text answers unrelated to product usage.
 metadata:
-  version: "2026.11.24+1"
+  version: "2026.11.24+2"
 ---
 
 # ScholarSeed Product Operations
@@ -26,16 +26,17 @@ Do not load Bridge merely to run local code or use the native plan tool.
 | Run code or install dependencies, including research/data work | [Execution](references/execution.md) |
 | Edit project files, test or maintain a repository | [Project](references/project.md) |
 | Recover a denied tool call | [Recovery](references/recovery.md) |
-| Read/manage project resources | [Resources](references/scholarseed-bridge/guides/resources.md) |
-| Interpret PDFs or retrieve evidence | [Evidence](references/scholarseed-bridge/guides/retrieval.md) |
-| Read earlier/attached conversations | [History](references/scholarseed-bridge/guides/history.md) |
-| Retrieve relevant memories or explicitly remember a preference | [Memory](references/scholarseed-bridge/guides/memory.md) |
-| Transfer/process/publish files or directories | [Artifacts](references/scholarseed-bridge/guides/artifacts.md) |
-| Explicitly import into a library | [Imports](references/scholarseed-bridge/guides/imports.md) |
-| Manage a product plan | [Plans](references/scholarseed-bridge/guides/plans.md) |
-| Create a scheduled task for the current project | [Scheduled tasks](references/schedules.md) |
-| Inspect/change MCP servers | [MCP](references/scholarseed-bridge/guides/mcp.md) |
-| Open a webpage, including external-browser requests | [Browser](references/scholarseed-bridge/guides/browser.md) |
+| Read/manage project resources | [Resources](references/scholarseed-cli/guides/resources.md) |
+| Interpret PDFs or retrieve evidence | [Evidence](references/scholarseed-cli/guides/retrieval.md) |
+| Read earlier/attached conversations | [History](references/scholarseed-cli/guides/history.md) |
+| Inspect memory state, recall evidence or explicitly remember a preference | [Memory](references/scholarseed-cli/guides/memory.md) |
+| Transfer/process/publish files or directories | [Artifacts](references/scholarseed-cli/guides/artifacts.md) |
+| Explicitly import into a library | [Imports](references/scholarseed-cli/guides/imports.md) |
+| Manage a product plan | [Plans](references/scholarseed-cli/guides/plans.md) |
+| Create, inspect or manage scheduled tasks in the current project | [Scheduled tasks](references/schedules.md) |
+| Explore hot papers and related papers | [Paper discovery](references/scholarseed-cli/guides/discovery.md) |
+| Inspect/change MCP servers | [MCP](references/scholarseed-cli/guides/mcp.md) |
+| Open a webpage, including external-browser requests | [Browser](references/scholarseed-cli/guides/browser.md) |
 | Provide a clickable source/result/file entry | [Links](references/scholarseed-frontend/README.md) |
 | Use native artifact previews or the workbench | [Workbench](references/scholarseed-chat-ui/guides/workbench.md) |
 | Explain how to use literature and desktop settings, or perform an explicit workbench action | [Workbench operations](references/workbench-operations.md) |
@@ -44,8 +45,8 @@ Do not load Bridge merely to run local code or use the native plan tool.
 | Create/edit a task Canvas | [Canvas](references/scholarseed-chat-ui/guides/canvas.md) |
 | Author an executable custom card/plugin | [Authoring](references/scholarseed-chat-ui/guides/authoring.md) |
 
-Before a Bridge call, read its short [protocol](references/scholarseed-bridge/README.md)
-once and only the selected operation contract. For an unclear UI choice use the
+Before a Bridge call, read the short [protocol](references/scholarseed-cli/README.md)
+once and run the selected operation's `--help`. For an unclear UI choice use the
 [UI chooser](references/scholarseed-chat-ui/README.md), not every UI guide.
 
 For file-only transfer or processing, use the artifacts guide; File bytes are not
@@ -59,6 +60,6 @@ remain native product flows. This skill grants no access or write permission.
 For remembered file attention or annotations, use `perception.search` in the current
 project, then `perception.detail` or `perception.evidence` when the injected file
 memories are insufficient. These file memories complement the existing conversation
-`memory.*` tools. Read the generated reference for each operation. A paper comment
+`memory.*` tools. Use the selected operation's `--help`. A paper comment
 is evidence of local attention, not a universal user belief; archived fragments
 are historical and must not be presented as current file contents.

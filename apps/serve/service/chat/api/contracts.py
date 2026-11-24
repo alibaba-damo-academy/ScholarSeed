@@ -10,7 +10,11 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.status import HTTP_200_OK, HTTP_400_BAD_REQUEST, HTTP_403_FORBIDDEN
 
-from service.chat.api.bridge import scoped_bridge_admission, scoped_bridge_caller
+from service.chat.api.bridge import (
+    invalid_bridge_request,
+    scoped_bridge_admission,
+    scoped_bridge_caller,
+)
 from service.chat.service.contracts import describe_contract, list_contracts
 from service.platform.activity import Activities, ActivityDomain
 from service.platform.bridge import (
@@ -47,10 +51,8 @@ def register_contract_routes(
                 ContractList if request.url.path == CONTRACT_LIST_ROUTE else ContractDescribe
             )
             command = command_type.model_validate(json.loads(raw))
-        except (ValidationError, ValueError):
-            return JSONResponse(
-                {"ok": False, "error": "bridge_invalid_parameters"}, HTTP_400_BAD_REQUEST
-            )
+        except (ValidationError, ValueError) as error:
+            return invalid_bridge_request(request, error)
         project_id = getattr(live, "project_id", None)
         plans = getattr(live, "plans", None)
         product_plan = bool(

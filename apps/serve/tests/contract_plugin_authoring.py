@@ -24,12 +24,7 @@ from service.capabilities.service.descriptor import (
 )
 from service.capabilities.service.package import PACKAGE_MANIFEST
 from service.cli.plugins import main
-from service.platform.bridge import (
-    BRIDGE_REQUESTS,
-    CONTRACT_CAPABILITY,
-    CONTRACT_DESCRIBE_OPERATION,
-    ComponentInvocation,
-)
+from service.platform.bridge import BRIDGE_REQUESTS, ComponentInvocation
 
 
 class AuthoringContract(unittest.TestCase):
@@ -71,17 +66,19 @@ class AuthoringContract(unittest.TestCase):
         self.assertNotIn("expected_revision", planning)
         self.assertNotIn("turn_id", planning)
 
-    def test_authoring_discovers_native_contracts_without_executing_operations(self):
+    def test_authoring_points_to_offline_cli_help(self):
         status, result = self.call("describe")
         self.assertEqual(status, 0, result)
-        discovery = result["native_contract_discovery"]
-        entry = BRIDGE_REQUESTS[(CONTRACT_CAPABILITY, CONTRACT_DESCRIBE_OPERATION)]
-        self.assertEqual(discovery["capability"], CONTRACT_CAPABILITY)
-        self.assertEqual(discovery["operation"], CONTRACT_DESCRIBE_OPERATION)
-        self.assertEqual(discovery["request_schema"], entry.request_type.model_json_schema())
-        self.assertFalse(discovery["grants_permissions"])
-        request = entry.request_type.model_validate(discovery["example"])
-        self.assertIn((request.target_capability, request.target_operation), BRIDGE_REQUESTS)
+        self.assertEqual(
+            result["cli_help"],
+            {
+                "root": "scholarseed-cli --help",
+                "group": "scholarseed-cli <capability> --help",
+                "operation": "scholarseed-cli <capability> <operation> --help",
+                "grants_permissions": False,
+            },
+        )
+        self.assertNotIn("native_contract_discovery", result)
 
     def test_prepare_reuses_only_exact_contract_snapshot(self):
         snapshot = self.root / "contract.json"
@@ -320,7 +317,7 @@ class AuthoringContract(unittest.TestCase):
         identity = full.pop("identity")
         canonical = json.dumps(full, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         self.assertEqual(identity["sha256"], hashlib.sha256(canonical.encode()).hexdigest())
-        self.assertEqual(identity["version"], "1.1.0")
+        self.assertEqual(identity["version"], "2.0.0")
         status, compact = self.call("describe", "--identity")
         self.assertEqual(status, 0)
         self.assertEqual(compact, identity)

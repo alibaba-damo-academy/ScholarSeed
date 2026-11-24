@@ -25,6 +25,12 @@
 stages:
   - verify
 
+product-cli:
+  stage: verify
+  image: node:24.16.0
+  script:
+    - node apps/desktop/scripts/cd/cli.cjs --check
+
 default:
   image: python:3.12-slim
   interruptible: true

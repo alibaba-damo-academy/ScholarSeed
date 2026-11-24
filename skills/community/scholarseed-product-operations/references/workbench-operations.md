@@ -10,7 +10,7 @@ For a how-to question, explain the steps and leave the workbench unchanged:
 - **Open settings.** Open the account menu, choose Settings, and select General, AI Prompts, or Library files. Use the language control in the account menu to choose Chinese, English, or System. If the app asks to save unsaved files, review them and confirm or cancel in the app.
 - **Turn on automatic saving for files.** Open Settings from the account menu, choose Library files, and turn on **Automatically save files**. This desktop preference applies across projects. The workbench automatically saves the focused editable file when focus leaves the workbench.
 
-When the user asks you to do it, including a follow-up such as “Do it for me,” use `scholarseed-bridge` with capability `workbench`. Discover only the relevant capability with `list_tools`, then call `invoke_tool` with the discovered name and input.
+When the user asks you to do it, including a follow-up such as “Do it for me,” use `scholarseed-cli` with capability `workbench`. Discover only the relevant capability with `list_tools`, then call `invoke_tool` with the discovered name and input.
 
 | Intent | Discovery input | Discovered tool and input |
 |---|---|---|
@@ -26,6 +26,6 @@ When the user asks you to do it, including a follow-up such as “Do it for me,�
 
 When language switching returns `confirmation_required`, ask the user to review the existing unsaved-file dialog and act there. Report the change only after a completed receipt. Do not retry or approve an unsaved-file action on the user's behalf.
 
-See the [operation contracts](scholarseed-bridge/contracts/workbench.jsonl).
+Use `scholarseed-cli workbench --help` to find operations and the selected operation's `--help` for its request.
 
 If no project is active, ask the user to select one. If the project changes before the operation completes, tell the user and wait for a new request. Confirm a navigation or preference update after the tool returns `status: completed`. If the tool is unavailable, give the manual steps. If the write fails, explain the failed save even if the switch changed on screen. If the outcome is unconfirmed, report that uncertainty.

@@ -1,6 +1,6 @@
 ---
 name: web-search
-version: "2026.11.19+cli.1"
+version: "2026.11.20+2"
 description: "Search public-web sources for cited conversational answers, or run ScholarSeed's bounded search Invocation when a profile and candidate-output contract are supplied. Preserve the official/native/browser provider order; ordinary answers verify sources and respond in prose, while Invocations return candidates."
 description_zh: "为普通对话检索并核实公网来源、提供引用；收到明确 profile 和候选输出契约时执行书深受限搜索 Invocation，保留官方 API、原生搜索、浏览器的既定路径。"
 metadata:
@@ -22,8 +22,8 @@ metadata:
 
 ## Conversational answers
 
-Inside a ScholarSeed conversation, use the available `scholarseed-bridge` tool with
-`capability="search"`, `operation="run"`, and `request={"purpose":"...","query":"...","profile":"official","limit":20}`
+Inside a ScholarSeed conversation, run
+`scholarseed-cli search run --json '{"purpose":"...","query":"...","profile":"official","limit":20}'`
 for the official candidate-collection step. The product executes the bounded skill and
 registers its explicitly published result independently of displayed shell output.
 Set `purpose` to a brief user-facing explanation of why this search is needed, in the
@@ -117,7 +117,7 @@ Keep the remaining route in this one Invocation:
    with `--artifact-path web-search-browser-result.json`.
 
 The product Invocation entrypoint defaults to and only accepts `--result-policy resource-session`.
-Call the `scholarseed-bridge` CLI with capability `search`, operation `browser`,
+Call the `scholarseed-cli` CLI with capability `search`, operation `browser`,
 and the exact query, engine `bing`, and limit. Pass its returned `response_path` as
 `--bridge-response` to invoke.py; never read, rewrite or invent that file.
 Preserve that option: it uses the product's scoped `search/browser` bridge to the
@@ -226,6 +226,6 @@ Invocations, not for replacing a conversational answer with a file card.
 
 For official and browser Invocation profiles, `scripts/invoke.py` is the only writer of the
 requested JSON artifact. After it returns, publish that exact path with the
-`scholarseed-bridge` CLI (`capability=artifact`, `operation=publish`,
+`scholarseed-cli` CLI (`capability=artifact`, `operation=publish`,
 `request={"path":"<requested JSON artifact path>","role":"final"}`). Do not rewrite
 it or publish a model-generated replacement; confirm publication only after `ok: true`.
