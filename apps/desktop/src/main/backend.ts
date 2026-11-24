@@ -1284,6 +1284,7 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     args.push(
       '--parent-control',
       '--await-toolchain',
+      '--await-schedule-credentials',
       '--await-skill-python',
       '--shutdown-timeout-seconds',
       String(SHUTDOWN_SECONDS)

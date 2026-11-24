@@ -40,6 +40,8 @@ class Scheduler:
         self.running: set[asyncio.Task] = set()
         self.recovered: set[str] = set()
         self.recovery_lock = asyncio.Lock()
+        self.credentials_ready = asyncio.Event()
+        self.credentials_ready.set()
         self.started_at = time.time()
 
         self._owner: asyncio.AbstractEventLoop | None = None
@@ -75,6 +77,7 @@ class Scheduler:
             for run in runs:
                 self.launch(run)
 
+        await self.credentials_ready.wait()
         async with self.recovery_lock:
             if project_id not in self.recovered:
                 await _store_io(

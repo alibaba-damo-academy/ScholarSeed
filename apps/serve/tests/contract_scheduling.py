@@ -24,6 +24,9 @@ from service.chat.service.scheduling import (
     ScheduledExecution,
 )
 from service.chat.service.sessions import SessionService
+from service.identity.api.routes import register_auth
+from service.identity.service.account_token import AccountTokenHolder
+from service.identity.utils import HOST_PROCESS_HEADER, HOST_PROCESS_KEY_ENV
 from service.persistence.project import transaction
 from service.platform.activity import Activities, ActivityDomain
 from service.platform.bridge import BLOCKING_OPERATIONS, SCHEDULE_ROUTE_PREFIX
@@ -488,6 +491,43 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
                 result["runs"][0]["status"],
                 RunState.RUNNING if delay < 300 else RunState.MISSED,
             )
+
+    async def test_desktop_recovery_waits_for_credential_restore_before_claiming(self):
+        task = self.store.save("project", "due", "owner", "actor", self.schedule, None, True)
+        holder = AccountTokenHolder()
+        token = "test.account.credential"
+        observed = []
+
+        async def execute(run):
+            observed.append(holder.current(run["actor"]))
+
+        scheduler = Scheduler(self.store, execute)
+        scheduler.started_at = task["next_at"] + 1
+        app = FastAPI()
+        mount_schedules(app, self.store, scheduler, AsyncMock(), Mock())
+        auth = Mock(providers=[])
+        auth.identity.return_value = {"user_id": "actor", "email": ""}
+        register_auth(
+            app, activities=Activities(), enabled=False, service=auth, account_tokens=holder
+        )
+        app.state.schedule_credentials_ready.clear()
+        recovery = asyncio.create_task(scheduler.recover("project"))
+        await asyncio.sleep(0)
+        self.assertFalse(recovery.done())
+        self.assertEqual(self.store.conversation("project", "due", "owner")["runs"], [])
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            with patch.dict("os.environ", {HOST_PROCESS_KEY_ENV: "test-host"}):
+                path = "/api/serve/schedules/start"
+                self.assertEqual((await client.post(path)).status_code, 403)
+                self.assertFalse(app.state.schedule_credentials_ready.is_set())
+                client.cookies.set("scholarseed_token", token)
+                for _ in range(2):
+                    response = await client.post(path, headers={HOST_PROCESS_HEADER: "test-host"})
+                    self.assertEqual(response.status_code, 200)
+        await asyncio.wait_for(recovery, timeout=3)
+        await asyncio.gather(*scheduler.running)
+        self.assertEqual(observed, [token])
+        self.assertEqual(len(self.store.conversation("project", "due", "owner")["runs"]), 1)
 
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()

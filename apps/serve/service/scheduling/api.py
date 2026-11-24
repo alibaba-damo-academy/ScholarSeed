@@ -25,6 +25,7 @@ from service.identity.utils import (
     owner_id_for,
     request_owner_id,
     request_user_id,
+    require_host_process,
 )
 from service.platform.activity import Activities
 from service.platform.bridge import BRIDGE_REQUESTS, SCHEDULE_MANAGEMENT
@@ -87,6 +88,7 @@ def mount_schedules(
     completed_turn_summaries: Callable[[SessionPrincipal, dict[str, str]], dict[str, str]],
 ) -> None:
     previous = app.router.lifespan_context
+    app.state.schedule_credentials_ready = scheduler.credentials_ready
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
@@ -98,6 +100,12 @@ def mount_schedules(
                 await scheduler.close()
 
     app.router.lifespan_context = lifespan
+
+    @app.post("/api/serve/schedules/start", dependencies=[Depends(require_host_process)])
+    async def start_desktop_schedules() -> dict[str, bool]:
+        # The identity middleware has already checked the desktop session cookie, if present.
+        scheduler.credentials_ready.set()
+        return {"ok": True}
 
     @app.get(API_ROOT)
     def list_schedules(project_id: str, request: Request):
