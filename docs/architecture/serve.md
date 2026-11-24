@@ -199,9 +199,11 @@ registered request model. A supplied `--call-id` is a UUID normalized to
 lowercase hex. Otherwise the client generates one. HTTP error responses
 retain structured business receipts, including per-item errors on a batch.
 
-The channel uses a private file located by `SCHOLARSEED_BRIDGE_CONTEXT`, Unix
-socket on macOS and loopback HTTP on Windows. System proxies and redirects
-are disabled. Serve applies response budgets at its operation boundaries.
+The Go CLI reads its private context file from `SCHOLARSEED_BRIDGE_CONTEXT`
+by default. Use `--context-file` to select an absolute context path for one
+invocation. The channel uses a Unix socket on macOS and loopback HTTP on
+Windows. System proxies and redirects are disabled. Serve applies response
+budgets at its operation boundaries.
 Ordinary operations use a 30-second network inactivity limit and browser
 operations use 130 seconds. Operations or checkpoints registered as blocking
 retain the connect and write limit while waiting for confirmation without a
@@ -209,7 +211,7 @@ read deadline. Interruption can leave a write outcome unknown.
 
 [The Bridge registry](../../apps/serve/service/platform/bridge.py) owns operations, request models and routing. The [Go CLI](../../apps/cli/README.md) embeds the operation catalog generated from that registry and sends the business JSON to Serve for validation. Run `scholarseed-cli help` for offline discovery, or `scholarseed-cli contract describe` for the live contract. Serve grants authorization only when a call meets its current turn and domain checks. The dedicated `update_plan` and `publish_artifacts` tools retain their callback contracts.
 
-The [grant Owner](../../apps/serve/service/platform/grants.py) creates one immutable private context file in a separate directory for an admitted turn. Its locator alone enters that Thread's ordinary execution environment through Runtime; the shared App Server process receives no session context or token. The CLI reads the file afresh on each invocation and never caches a current session, reads a token from environment variables, or accepts credential arguments. Serve binds the grant to the live owner, user, working directory, product turn, native turn, attachment and interruption generations, and execution activity. Completion, cancellation and detach revoke the host authority and remove the file. A background process retains its old locator and gains no authority in the next turn. Crash residue cannot recreate an in-memory grant.
+The [grant Owner](../../apps/serve/service/platform/grants.py) creates one immutable private context file in a separate directory for an admitted turn. Its locator alone enters that Thread's ordinary execution environment through Runtime; the shared App Server process receives no session context or token. The CLI reads the file afresh on each invocation and never caches a current session or accepts token values through flags or environment variables. Serve binds the grant to the live owner, user, working directory, product turn, native turn, attachment and interruption generations, and execution activity. Completion, cancellation and detach revoke the host authority and remove the file. A background process retains its old locator and gains no authority in the next turn. Crash residue cannot recreate an in-memory grant.
 
 Restricted execution denies the entire grant store and grants a more specific read-only exception for its own context directory. POSIX modes and Windows ACLs alone do not isolate conversations running as the same OS user. Runtime's paired `deny_read_roots` / `read_only_roots` intent must be enforced together; the Adapter must not silently discard the denials on an unsupported platform. Explicit full-access execution retains its user-authorized filesystem authority, including access outside its own workspace; it is not a security boundary against another full-access process.
 

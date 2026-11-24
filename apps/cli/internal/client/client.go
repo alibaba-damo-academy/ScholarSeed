@@ -10,7 +10,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -29,7 +28,7 @@ func (failure Failure) Error() string { return failure.Code }
 
 var ContextUnavailable = Failure{
 	"bridge_context_unavailable",
-	"Run the command inside a current ScholarSeed product turn. Start a new turn if the previous turn ended.",
+	"Use a current ScholarSeed turn. If you pass --context-file, give the absolute path to that turn's private context file. Start a new turn if the previous turn ended.",
 }
 
 type Grant struct {
@@ -41,9 +40,8 @@ type Grant struct {
 	Workdir   string `json:"workdir"`
 }
 
-func ReadGrant(wire catalog.Wire) (Grant, error) {
+func ReadGrant(wire catalog.Wire, path string) (Grant, error) {
 	var grant Grant
-	path := os.Getenv(wire.ContextEnv)
 	if !filepath.IsAbs(path) {
 		return grant, ContextUnavailable
 	}

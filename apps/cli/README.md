@@ -13,6 +13,18 @@ Each invocation submits one request. Its JSON receipt appears on stdout
 with exit status 0 for success or 1 for failure. Command usage errors are
 reported on stderr with exit status 2.
 
+Use the global `--context-file` flag to select a live turn's private context
+file for one invocation.
+
+```sh
+scholarseed-cli --context-file "/absolute/path/to/context.json" contract list
+```
+
+Omit the flag to use `SCHOLARSEED_BRIDGE_CONTEXT`. Both inputs require an
+absolute path. An invalid explicit path returns `bridge_context_unavailable`,
+even when the environment variable points to a valid file. Serve checks that
+the file's grant still belongs to a live authorized turn.
+
 ## Manage schedules, memory and paper discovery
 
 | Commands | Scope and receipt |
