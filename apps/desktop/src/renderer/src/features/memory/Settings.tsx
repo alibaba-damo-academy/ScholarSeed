@@ -302,17 +302,33 @@ export function MemorySettings(): React.JSX.Element | null {
         </SettingsGroup>
       </PageSection>
       <PageSection title={t('global')}>
-        <SettingsGroup>
-          {memory.groups.filter((group) => group.scope === 'global').map(row)}
-        </SettingsGroup>
+        {memory.groups.some(
+          (group) => group.scope === 'global' && memoryFiles(group).length > 0
+        ) ? (
+          <SettingsGroup>
+            {memory.groups.filter((group) => group.scope === 'global').map(row)}
+          </SettingsGroup>
+        ) : (
+          <EmptyState
+            variant="compact"
+            title={t('noGlobalMemory')}
+            data-testid="memory-global-empty"
+          />
+        )}
       </PageSection>
       <PageSection title={t('project')}>
-        {memory.groups.some((group) => group.scope === 'project') ? (
+        {memory.groups.some(
+          (group) => group.scope === 'project' && memoryFiles(group).length > 0
+        ) ? (
           <SettingsGroup>
             {memory.groups.filter((group) => group.scope === 'project').map(row)}
           </SettingsGroup>
         ) : (
-          <p className="text-[var(--vds-text-tertiary)]">{t('noProjects')}</p>
+          <EmptyState
+            variant="compact"
+            title={t('noProjects')}
+            data-testid="memory-project-empty"
+          />
         )}
       </PageSection>
       <AlertDialog
