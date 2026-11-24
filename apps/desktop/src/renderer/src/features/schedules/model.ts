@@ -58,6 +58,7 @@ export interface ScheduledTask extends Schedule {
 }
 export interface ScheduledRun {
   title?: string
+  summary?: string
   archived?: boolean
   busy?: boolean
   id: string
