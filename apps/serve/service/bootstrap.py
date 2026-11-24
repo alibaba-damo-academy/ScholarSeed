@@ -4740,7 +4740,7 @@ def _compose_app(
     browser_history_router = register_browser_history_routes(
         app, app.state.session_service, app.state.browser_host_client, activities=activities
     )
-    schedule_store = ScheduleStore(content)
+    schedule_store = ScheduleStore(content, app.state.model_service.is_model_selectable)
     schedule_router = mount_schedule_bridge(
         app, schedule_store, app.state.session_service, activities
     )

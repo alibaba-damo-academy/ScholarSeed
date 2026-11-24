@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 import sqlite3
 import time
+from collections.abc import Callable
 from pathlib import Path
 from uuid import uuid4
 
@@ -22,8 +23,14 @@ class ScheduleConflict(ValueError):
 
 
 class ScheduleStore:
-    def __init__(self, content: ContentPort) -> None:
+    def __init__(self, content: ContentPort, model_selectable: Callable[[str, str], bool]) -> None:
         self.content = content
+        self._model_selectable = model_selectable
+
+    def model_available(self, schedule: Schedule, actor: str) -> bool:
+        return schedule.execution is not None and self._model_selectable(
+            schedule.execution.model_key, actor
+        )
 
     def database(self, project_id: str):
         database = self.content.resolve(project_id, PROJECT_DB_RELATIVE)
@@ -140,10 +147,13 @@ class ScheduleStore:
             if row is not None:
                 if row["owner"] != owner:
                     raise ScheduleConflict("schedule_conflict")
-                if revision is None and Schedule.model_validate_json(row["body"]) == schedule:
+                unchanged = Schedule.model_validate_json(row["body"]) == schedule
+                if revision is None and unchanged:
                     return self.task(row)
                 if revision != row["revision"]:
                     raise ScheduleConflict("schedule_conflict")
+                if (enabled or not unchanged) and not self.model_available(schedule, actor):
+                    raise ValueError(RunFailure.MODEL)
                 next_at = schedule.next_after(now)
                 if enabled and next_at == NO_NEXT_RUN:
                     raise ValueError("schedule_time_unavailable")
@@ -154,6 +164,8 @@ class ScheduleStore:
             else:
                 if revision is not None:
                     raise ScheduleConflict("schedule_not_found")
+                if not self.model_available(schedule, actor):
+                    raise ValueError(RunFailure.MODEL)
                 next_at = schedule.next_after(now)
                 if next_at == NO_NEXT_RUN:
                     raise ValueError("schedule_time_unavailable")

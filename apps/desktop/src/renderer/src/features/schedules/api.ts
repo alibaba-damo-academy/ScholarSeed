@@ -168,6 +168,7 @@ export async function waitForScheduleRun(project: string, runId: string): Promis
   while (Date.now() < deadline) {
     const snapshot = await loadSchedules(project)
     const run = snapshot.runs.find((entry) => entry.id === runId)
+    if (run?.error === 'schedule_model_unavailable') throw new Error(run.error)
     if (run?.session_id) return run.session_id
     if (run && run.status !== 'running') break
     await new Promise((resolve) => setTimeout(resolve, RUN_SESSION_POLL_INTERVAL))
