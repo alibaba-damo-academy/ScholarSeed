@@ -9,7 +9,6 @@ import {
   BookOpenText,
   Folders,
   FolderTree,
-  LayoutDashboard,
   LibraryBig,
   MessageCircle,
   Newspaper,
@@ -185,11 +184,7 @@ export function TabBar({
                 className="!size-[var(--vds-icon-8)] shrink-0 !rounded-none !bg-transparent"
               />
             ) : tab.kind === 'literature' ? (
-              state.homeSelectedProjectId ? (
-                <LibraryBig size={16} strokeWidth={1.8} />
-              ) : (
-                <LayoutDashboard size={16} strokeWidth={1.8} />
-              )
+              <LibraryBig size={16} strokeWidth={1.45} />
             ) : tab.kind === 'new_tab' ? (
               <IconFont type="icon-shushen" />
             ) : tab.kind === 'library' ? (

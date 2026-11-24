@@ -1378,16 +1378,16 @@ export const selectLabelClassName =
 export const selectItemBaseClassName =
   'vds-select__item relative flex items-center justify-between [gap:var(--vds-space-2)] [min-height:32px] [padding:5px_32px_5px_12px] [border-radius:var(--vds-radius-4)] [color:var(--vds-text-primary)] [font-size:var(--vds-font-body-lv2)] [font-weight:400] [line-height:var(--vds-lh-body-lv2)] cursor-pointer hover:[background:var(--vds-bg-gray-default-transparent)] focus-visible:outline-none focus-visible:[background:var(--vds-bg-gray-default-transparent)]'
 export const selectItemSelectedClassName =
-  'vds-select__item--selected [background:var(--vds-brand-light-bg-default)] hover:[background:var(--vds-brand-light-bg-default)] focus-visible:[background:var(--vds-brand-light-bg-default)] [color:var(--vds-brand-text-primary)]'
+  'vds-select__item--selected [color:var(--vds-brand-text-primary)]'
 export const selectItemLabelClassName = 'vds-select__item-label min-w-0'
 export const selectItemIndicatorClassName =
-  'vds-select__item-indicator absolute [top:50%] [right:var(--vds-space-2)] [color:var(--vds-brand-bg-default)] [font-size:16px] [line-height:1] [transform:translateY(-50%)]'
+  'vds-select__item-indicator absolute size-[var(--vds-icon-7)] [top:50%] [right:var(--vds-space-2)] [color:var(--vds-brand-bg-default)] !text-[length:var(--vds-icon-7)] [line-height:1] [transform:translateY(-50%)]'
 export const selectTriggerValueClassName =
   'vds-select__trigger-value min-w-0 overflow-hidden text-ellipsis whitespace-nowrap'
 export const selectTriggerIconClassName =
   'vds-select__trigger-icon inline-flex items-center justify-center flex-none [color:var(--vds-icon-outline-muted)] [font-size:14px] [line-height:1] transition-transform duration-[var(--vds-duration-fast)] ease-[var(--vds-ease-standard)] group-data-[state=open]:![transform:rotate(180deg)]'
 export const selectSeparatorClassName =
-  'vds-select__separator [height:var(--vds-border-width-1)] [margin:var(--vds-space-1)_0] [background:var(--vds-divider-default)]'
+  'vds-select__separator [height:var(--vds-border-width-1)] [margin:var(--vds-space-1)_0] [background:var(--vds-divider-menu)]'
 export const selectScrollButtonClassName =
   'vds-select__scroll-button flex items-center justify-center [min-height:var(--vds-control-height-sm)] [color:var(--vds-text-tertiary)]'
 export const sliderLabelClassName =

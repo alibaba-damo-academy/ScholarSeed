@@ -434,7 +434,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
       'text field',
       'search box',
     ],
-    use: '**所有**单行输入, 含 text/search/number/date 等 type；密码输入优先用 PasswordInput，内置显隐切换；size=standard 对应设计表单36px',
+    use: '**所有**单行输入, 含 text/search/number/date 等 type；startContent 可组合 Tag，在输入框内换行展示可删除标签；密码输入优先用 PasswordInput，内置显隐切换；size=standard 对应设计表单36px',
     replaces: ['input'],
     avoid: '多行用 Textarea; 验证码分格用 InputOTP; 带候选列表用 Command',
   },
@@ -558,7 +558,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
     avoid: '固定比例布局不要引入它',
   },
   ScrollArea: {
-    exports: ['ScrollArea', 'ScrollBar'],
+    exports: ['ScrollArea', 'ScrollBar', 'ScrollAreaScrollbar'],
     intents: ['滚动容器', '自定义滚动条', '长列表滚动', 'scroll area', 'scrollbar', '上下滚动箭头'],
     use: '带统一滚动条样式的滚动容器；overlay 提供不占布局宽度、可拖拽和键盘操作的覆盖式滚动条；shadow="auto" 按上下剩余内容显示渐变遮罩，shadow=true 保持双边遮罩；verticalControls.variant=image 提供24px上下箭头；horizontalControls 按横向溢出方向显示按钮及渐变，variant=image 复用图片条箭头，scrollBy=items 按完整子项翻页，hoverOnly 保留键盘聚焦显示',
     replaces: ['div'],

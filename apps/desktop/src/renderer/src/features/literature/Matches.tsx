@@ -595,17 +595,21 @@ function SearchContents({
           viewportClassName="min-h-0 flex-1 px-[var(--vds-space-4)] pb-[var(--vds-space-4)] [&>div]:flex [&>div]:flex-col [&>div]:gap-[var(--vds-space-4)]"
           viewportProps={{ 'aria-label': t('result.receipt') }}
         >
-          {streamError ? (
-            <Alert tone="error" title={t('search.streamFailed')} description={streamError} />
+          {streamError || error || warning ? (
+            <div className="-mb-[var(--vds-space-4)] grid gap-[var(--vds-space-3)] pt-[var(--vds-space-3)]">
+              {streamError ? (
+                <Alert tone="error" title={t('search.streamFailed')} description={streamError} />
+              ) : null}
+              {error ? (
+                <Alert
+                  tone="error"
+                  title={t('search.incomplete')}
+                  description={failureMessage ?? error}
+                />
+              ) : null}
+              {warning ? <Alert tone="warning" description={warning} /> : null}
+            </div>
           ) : null}
-          {error ? (
-            <Alert
-              tone="error"
-              title={t('search.incomplete')}
-              description={failureMessage ?? error}
-            />
-          ) : null}
-          {warning ? <Alert tone="warning" description={warning} /> : null}
 
           <Collapsible
             data-testid="search-process"
@@ -615,7 +619,7 @@ function SearchContents({
           >
             <div
               data-testid="search-action-bar"
-              className="sticky top-0 z-[var(--vds-z-sticky-header)] -mx-[var(--vds-space-4)] flex min-h-[var(--vds-control-height-md)] min-w-0 flex-wrap items-center justify-between gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]"
+              className="sticky top-0 z-[var(--vds-z-sticky-header)] -mx-[var(--vds-space-4)] -mb-[var(--vds-space-1)] flex min-h-[var(--vds-control-height-md)] min-w-0 flex-wrap items-center justify-between gap-[var(--vds-space-2)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-4)] pt-[var(--vds-space-3)]"
             >
               <CollapsibleTrigger asChild>
                 <Button
@@ -662,6 +666,7 @@ function SearchContents({
                 />
               ) : null}
             </CollapsibleContent>
+            <Divider className="[--vds-divider-margin-horizontal:0]" />
           </Collapsible>
           {!running && papers.length === 0 ? (
             <EmptyState

@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from service.memory.domain.model import COUNTING
+from service.memory.persistence.versions import MemoryVersions
 from service.persistence.project import (
     database_files,
     reader,
@@ -176,40 +177,48 @@ class MemoryBindings:
         with transaction(self.database, immediate=True, private=True) as db:
             self.initialize_schema(db)
 
-    def replace_scopes(self, session_id: str, owner: str, scopes: dict) -> None:
+    def replace_scopes(
+        self, session_id: str, owner: str, scopes: dict, *, wake_idle: bool = False
+    ) -> None:
         """Publish both switches and pinned revisions together, including when disabling one."""
-        tables = {"project": MEMORY_BINDINGS_TABLE, "global": MEMORY_GLOBAL_BINDINGS_TABLE}
         with transaction(self.database, immediate=True, private=True) as db:
-            changed = False
-            for name, table in tables.items():
-                previous = db.execute(
-                    f"SELECT owner,namespace,revision,overview_units FROM {table} WHERE session_id=?",
-                    (session_id,),
-                ).fetchone()
-                if previous and previous["owner"] != owner:
-                    raise ValueError("memory_owner_mismatch")
-                entry = scopes.get(name)
-                if entry is None:
-                    if previous:
-                        db.execute(f"DELETE FROM {table} WHERE session_id=?", (session_id,))
-                        changed = True
-                elif previous is None or tuple(previous) != (owner, *entry):
-                    db.execute(
-                        f"INSERT INTO {table} VALUES(?,?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET "
-                        "namespace=excluded.namespace,revision=excluded.revision,overview_units=excluded.overview_units",
-                        (session_id, owner, *entry, time.time()),
-                    )
-                    changed = changed or previous is None or previous["namespace"] != entry[0]
-            if changed:
-                db.execute(f"DELETE FROM {MEMORY_BUDGET_TABLE} WHERE session_id=?", (session_id,))
-                db.execute(f"DELETE FROM {MEMORY_RECEIPTS_TABLE} WHERE session_id=?", (session_id,))
-            if scopes:
+            self.replace_scopes_in(db, session_id, owner, scopes)
+            if wake_idle:
+                MemoryVersions.wake_in(db, session_id)
+
+    @staticmethod
+    def replace_scopes_in(db, session_id, owner, scopes):
+        tables = {"project": MEMORY_BINDINGS_TABLE, "global": MEMORY_GLOBAL_BINDINGS_TABLE}
+        changed = False
+        for name, table in tables.items():
+            previous = db.execute(
+                f"SELECT owner,namespace,revision,overview_units FROM {table} WHERE session_id=?",
+                (session_id,),
+            ).fetchone()
+            if previous and previous["owner"] != owner:
+                raise ValueError("memory_owner_mismatch")
+            entry = scopes.get(name)
+            if entry is None:
+                if previous:
+                    db.execute(f"DELETE FROM {table} WHERE session_id=?", (session_id,))
+                    changed = True
+            elif previous is None or tuple(previous) != (owner, *entry):
                 db.execute(
-                    f"INSERT OR REPLACE INTO {MEMORY_COUNTING_TABLE} VALUES(?,?)",
-                    (session_id, COUNTING),
+                    f"INSERT INTO {table} VALUES(?,?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET "
+                    "namespace=excluded.namespace,revision=excluded.revision,overview_units=excluded.overview_units",
+                    (session_id, owner, *entry, time.time()),
                 )
-            else:
-                db.execute(f"DELETE FROM {MEMORY_COUNTING_TABLE} WHERE session_id=?", (session_id,))
+                changed = changed or previous is None or previous["namespace"] != entry[0]
+        if changed:
+            db.execute(f"DELETE FROM {MEMORY_BUDGET_TABLE} WHERE session_id=?", (session_id,))
+            db.execute(f"DELETE FROM {MEMORY_RECEIPTS_TABLE} WHERE session_id=?", (session_id,))
+        if scopes:
+            db.execute(
+                f"INSERT OR REPLACE INTO {MEMORY_COUNTING_TABLE} VALUES(?,?)",
+                (session_id, COUNTING),
+            )
+        else:
+            db.execute(f"DELETE FROM {MEMORY_COUNTING_TABLE} WHERE session_id=?", (session_id,))
 
     def bind(
         self, session_id: str, owner: str, namespace: str, revision: int, overview_units: int

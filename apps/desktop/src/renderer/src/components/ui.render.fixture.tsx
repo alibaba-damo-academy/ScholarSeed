@@ -36,6 +36,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
   Button,
+  Tag,
   NavigationButton,
   Card,
   CardContent,
@@ -311,6 +312,7 @@ function NavigationTabsReorderDemo(): React.JSX.Element {
 }
 
 function Fixture(): React.JSX.Element {
+  const [inputTags, setInputTags] = useState(['AI', 'Robotics'])
   const [controlledPopoverOpen, setControlledPopoverOpen] = useState(false)
   const controlledMenuRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -584,6 +586,19 @@ function Fixture(): React.JSX.Element {
         data-testid="render-input-helper"
       />
       <Input
+        label="Keyword tags"
+        data-testid="render-input-tags"
+        startContent={inputTags.map((value) => (
+          <Tag
+            key={value}
+            closeLabel={`Remove ${value}`}
+            onClose={() => setInputTags((tags) => tags.filter((tag) => tag !== value))}
+          >
+            {value}
+          </Tag>
+        ))}
+      />
+      <Input
         helperText="名称将展示给团队成员。"
         invalid
         label="辅助错误"
@@ -854,6 +869,14 @@ function Fixture(): React.JSX.Element {
       <CopyButton data-testid="render-copy-button" feedbackDuration={50} value="copy-value">
         复制
       </CopyButton>
+      <CopyButton
+        data-testid="render-copy-leading"
+        icon={<Copy />}
+        copiedIcon={<Check />}
+        idleLabel="复制代码"
+        value="code-value"
+        writeText={async () => undefined}
+      />
       <CopyButton
         data-testid="render-copy-icon"
         iconOnly

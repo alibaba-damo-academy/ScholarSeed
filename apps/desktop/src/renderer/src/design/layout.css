@@ -100,6 +100,7 @@
   --vds-preview-width: min(var(--vds-layout-reading-width), 90vw);
   /* Component overview cards share one preview stage across all categories. */
   --vds-component-preview-height: 192px;
+  --vds-confirmation-example-height: 384px;
   --vds-preview-content-max-height: 60dvh;
   --vds-pdfe-copy-action-opacity: 1;
   --vds-pdfe-principles-width: 80rem;
@@ -284,6 +285,8 @@
   --vds-library-header-background: var(--vds-bg-gray-hover);
   --vds-library-tab-shadow: inset 0 -4px 0 var(--vds-brand-text-primary);
   --vds-task-overview-width: 240px;
+  /* Preserve 360px for conversation content beside the 240px panel and 32px gutter. */
+  --vds-task-overview-dock-min-width: 632px;
   --vds-conversation-find-width: 360px;
   --vds-task-overview-row-height: 30px;
   --vds-task-overview-directory-height: 28px;
@@ -310,6 +313,8 @@
   --vds-navigation-button-icon-size: 14px;
   --vds-navigation-button-disclosure-stroke: 1.1;
   --vds-layout-rail-width: 80px;
+  --vds-layout-rail-collapsed-width: 56px;
+  --vds-layout-rail-toggle-icon-size: 8px;
   --vds-layout-window-controls-end: 74px;
   --vds-layout-overview-title-inset: calc(
     var(--vds-layout-window-controls-end) + var(--vds-space-3) - var(--vds-layout-rail-width)
@@ -565,6 +570,7 @@
   --vds-schedule-page-width: 1040px;
   --vds-schedule-editor-width: min(600px, calc(100vw - var(--vds-space-8)));
   --vds-schedule-create-menu-width: 260px;
+  --vds-schedule-date-width: 160px;
   --vds-schedule-filter-trigger-width: 160px;
   --vds-schedule-recommendation-icon-stroke: 1.2;
   --vds-artifact-card-min-width: calc((650px - var(--vds-space-2)) / 2);
@@ -648,7 +654,7 @@
   --vds-ai-session-font-weight: var(--vds-fw-medium);
   --vds-ai-session-letter-spacing: 0.03em;
   --vds-ai-header-actions-gap: 2px;
-  --vds-ai-task-starters-gap: 7px;
+  --vds-ai-task-starters-gap: 12px;
   --vds-ai-task-starter-min-height: 76px;
   --vds-ai-task-starter-content-gap: calc(var(--vds-space-1) + var(--vds-space-half) / 2);
   --vds-ai-task-starter-padding: var(--vds-space-3) var(--vds-space-4);

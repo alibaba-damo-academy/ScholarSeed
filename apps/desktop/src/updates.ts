@@ -6,7 +6,6 @@
 // list it.
 
 export const UPDATE_HEALTH_CHANNEL = 'scholarseed:update-workbench-ready'
-export const UPDATE_REPAIR_CHANNEL = 'scholarseed:update-repair'
 
 // 渠道集合放在共享契约：main 的产品配置校验与 renderer 的关于页展示消费同一份
 // 字面量，避免跨进程边界各写一遍 'preview'。
@@ -172,7 +171,6 @@ export interface UpdateProgress {
 
 export interface UpdateSnapshot {
   startupVerification?: 'starting' | 'verified'
-  repairAvailable?: boolean
   /** Explicit origin of an application-generated fallback; never inferred from error text. */
   errorFallback?: UpdateInstallFallback
   phase: UpdatePhase

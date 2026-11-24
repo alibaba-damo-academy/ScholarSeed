@@ -526,7 +526,7 @@ export function ReferencePicker({
         className={
           modal
             ? 'grid flex-none gap-[var(--vds-space-2)] pb-[var(--vds-space-4)]'
-            : 'grid flex-none gap-[var(--vds-space-2)] border-b border-[var(--border-soft)] bg-[var(--bg-2)] px-[var(--vds-space-2)] pb-[var(--vds-space-3)] pt-[var(--vds-space-2)]'
+            : 'grid flex-none gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-menu)] bg-[var(--bg-2)] px-[var(--vds-space-2)] pb-[var(--vds-space-3)] pt-[var(--vds-space-2)]'
         }
       >
         <div
@@ -1026,7 +1026,7 @@ export function ReferencePicker({
           className={
             modal
               ? 'flex flex-none items-center justify-between gap-[var(--vds-space-2)] pt-[var(--vds-space-4)]'
-              : 'flex flex-none items-center justify-between gap-[var(--vds-space-2)] border-t border-[var(--border-soft)] bg-[var(--bg-2)] px-[var(--vds-space-3)] py-[var(--vds-space-2)]'
+              : 'flex flex-none items-center justify-between gap-[var(--vds-space-2)] border-t border-[var(--vds-divider-menu)] bg-[var(--bg-2)] px-[var(--vds-space-3)] py-[var(--vds-space-2)]'
           }
         >
           <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--text-3)]">

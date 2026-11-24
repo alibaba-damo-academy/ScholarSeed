@@ -1,5 +1,16 @@
 {
+  "accountMenu": {
+    "systemAppearance": "系统（{{appearance}}）"
+  },
   "navigation": {
+    "collapse": "缩小导航",
+    "expand": "展开导航",
+    "activity": {
+      "home": "项目中心",
+      "discovery": "论文发现",
+      "literature": "文献中心",
+      "skills": "扩展"
+    },
     "projects": "首页",
     "returnHome": "返回项目中心",
     "skipToContent": "跳转到主要内容"

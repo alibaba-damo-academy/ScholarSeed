@@ -1466,7 +1466,7 @@ function FileVersionPage(): React.JSX.Element {
                 </CollapsibleTrigger>
               </SettingsRow>
               <CollapsibleContent>
-                <div className="border-t border-[var(--vds-divider-default)] py-[var(--vds-layout-page-padding)]">
+                <div className="border-t border-[var(--vds-divider-menu)] py-[var(--vds-layout-page-padding)]">
                   {saved && (
                     <VersionScope
                       mode={mode}
@@ -1621,7 +1621,7 @@ const PANEL_BUTTON_CLASS_NAME =
   '!min-h-[30px] flex-none !rounded-[7px] !border ![border-color:var(--border)] !bg-transparent !px-[var(--vds-space-3)] !py-[var(--vds-space-0)] !text-[11px] !text-[var(--text-2)] hover:enabled:![border-color:var(--c-experience)] hover:enabled:!bg-transparent disabled:!cursor-not-allowed disabled:!opacity-45'
 const SECURITY_CARD_CLASS_NAME = `${SETTINGS_CARD_CLASS_NAME} px-[18px]`
 const SETTINGS_ROW_CLASS_NAME =
-  'flex min-h-[var(--vds-space-9)] items-center gap-[var(--vds-space-4)] border-b border-[var(--vds-divider-default)] py-[var(--vds-space-4)] last:border-b-0 [&>button]:shrink-0 max-[760px]:gap-[var(--vds-space-2)]'
+  'flex min-h-[var(--vds-space-9)] items-center gap-[var(--vds-space-4)] border-b border-[var(--vds-divider-menu)] py-[var(--vds-space-4)] last:border-b-0 [&>button]:shrink-0 max-[760px]:gap-[var(--vds-space-2)]'
 const SETTINGS_ROW_COPY_CLASS_NAME = 'min-w-0 flex-1'
 const SETTINGS_ROW_TITLE_CLASS_NAME =
   'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]'
@@ -2728,8 +2728,8 @@ const MODEL_SETTINGS_TABLE_CLASS_NAME =
 const MODEL_SETTINGS_TABLE_INNER_CLASS_NAME = 'min-w-[var(--vds-settings-model-table-min-width)]'
 const MODEL_SETTINGS_TABLE_GRID_CLASS_NAME =
   'grid w-full grid-cols-[var(--vds-settings-model-columns)] gap-[var(--vds-space-3)]'
-const MODEL_SETTINGS_TABLE_HEADER_CLASS_NAME = `${MODEL_SETTINGS_TABLE_GRID_CLASS_NAME} border-b border-[color:var(--vds-divider-default)] bg-[var(--vds-other-overlay-1)] px-4 py-3 text-[14px] font-[var(--vds-fw-medium)] text-[var(--vds-text-secondary)]`
-const MODEL_SETTINGS_TABLE_ROW_CLASS_NAME = `${MODEL_SETTINGS_TABLE_GRID_CLASS_NAME} items-center border-b border-[color:var(--vds-divider-default)] px-4 py-3 last:border-b-0`
+const MODEL_SETTINGS_TABLE_HEADER_CLASS_NAME = `${MODEL_SETTINGS_TABLE_GRID_CLASS_NAME} border-b border-[color:var(--vds-divider-menu)] bg-[var(--vds-other-overlay-1)] px-4 py-3 text-[14px] font-[var(--vds-fw-medium)] text-[var(--vds-text-secondary)]`
+const MODEL_SETTINGS_TABLE_ROW_CLASS_NAME = `${MODEL_SETTINGS_TABLE_GRID_CLASS_NAME} items-center border-b border-[color:var(--vds-divider-menu)] px-4 py-3 last:border-b-0`
 const MODEL_SHELL_CLASS_NAME = [
   'grid min-h-0 flex-1 grid-cols-2',
   'overflow-hidden rounded-[var(--vds-settings-model-panel-radius)] border border-[var(--border-soft)]',
@@ -4711,11 +4711,15 @@ function ArchivedProjectsPage(): React.JSX.Element {
       const { ok, fail, errors } = await applyToProjects(targets, (project) =>
         forgetProject(project.id)
       )
+      const failureMessage =
+        errors[0] === 'content_directory_busy'
+          ? projectText('notices.removeBusy')
+          : projectText('notices.removeFailed', { code: errors[0] })
       setDeleteTargets([])
       if (single) {
         if (fail > 0) {
           toast({
-            title: projectText('notices.removeFailed', { code: errors[0] }),
+            title: failureMessage,
             tone: 'error',
           })
           return
@@ -4724,8 +4728,7 @@ function ArchivedProjectsPage(): React.JSX.Element {
       } else {
         toast({
           title: t('accountPanel.archives.batchSummary', { ok, fail }),
-          description:
-            fail > 0 ? projectText('notices.removeFailed', { code: errors[0] }) : undefined,
+          description: fail > 0 ? failureMessage : undefined,
           tone: fail === 0 ? 'success' : 'error',
         })
       }
@@ -4780,7 +4783,7 @@ function ArchivedProjectsPage(): React.JSX.Element {
         <Card padding="none" className="overflow-hidden">
           {selectionMode && (
             <div
-              className="flex min-w-0 max-w-full items-center gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]"
+              className="flex min-w-0 max-w-full items-center gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-menu)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]"
               data-testid="account-archived-batch-bar"
             >
               <Checkbox
@@ -4822,7 +4825,7 @@ function ArchivedProjectsPage(): React.JSX.Element {
           {projects.map((project) => (
             <div
               key={project.id}
-              className="flex min-w-0 max-w-full items-center gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] last:border-b-0"
+              className="flex min-w-0 max-w-full items-center gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-menu)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] last:border-b-0"
               data-testid={`account-archived-${project.id}`}
             >
               {selectionMode && (
@@ -5174,13 +5177,13 @@ export function AccountPanel({
                 variant="ghost"
                 className={cx(
                   SETTINGS_NAV_BUTTON_CLASS_NAME,
+                  'focus-visible:!shadow-none',
                   embedded ? SETTINGS_DIALOG_NAV_BUTTON_CLASS_NAME : undefined,
                   activePage === item.id ? SETTINGS_NAV_BUTTON_ACTIVE_CLASS_NAME : undefined
                 )}
                 data-active={activePage === item.id ? 'true' : undefined}
                 data-testid={`account-settings-nav-${item.id}`}
                 aria-label={label}
-                title={label}
                 key={item.id}
                 onClick={() => onPage(item.id)}
               >

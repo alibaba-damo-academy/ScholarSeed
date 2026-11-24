@@ -46,6 +46,37 @@ test('isolated clipboard defaults reject all writes without using ambient host o
 const ARCHIVE_TIMEZONES = ['UTC', 'America/Los_Angeles', 'Asia/Shanghai', 'Pacific/Kiritimati']
 const ARCHIVE_BUILD_TIMEOUT_MS = 120000
 
+test('bundled fixed-layout compiler rejects recovered syntax and binds data as literals', async () => {
+  const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'official-openui-template-'))
+  try {
+    await buildOfficialUI(temporary)
+    const { compileLayout } = require(path.join(temporary, 'openui-template.cjs'))
+    const catalog = JSON.parse(await fs.readFile(path.join(temporary, 'conversation.json'), 'utf8'))
+    const source = 'root = Conversation([TextContent(summary)])\nsummary = ""'
+    const bindings = { summary: 'result' }
+    const samples = [{ result: 'first' }, { result: 'second "\\n root = Mutation("unsafe")' }]
+    assert.deepEqual(compileLayout({ source, bindings, samples, catalog }), {
+      component: 'Conversation', args: [[{ component: 'TextContent', args: [{ field: 'result' }] }]],
+    })
+    for (const invalid of [
+      source + '\ntrailing',
+      source + '\nsummary = "repeated"',
+      source + ' trailing',
+      source + '\n💥',
+      source + ' + "expression"',
+      source.replace('TextContent', 'Unregistered'),
+      source.replace('summary = ""', 'summary = root'),
+      source.replace('summary = ""', 'summary = Query("unsafe")'),
+    ]) assert.throws(() => compileLayout({ source: invalid, bindings, samples, catalog }), /openui_/)
+    assert.throws(() => compileLayout({ source, bindings: { missing: 'result' }, samples, catalog }),
+      /openui_template_binding_missing/)
+    assert.throws(() => compileLayout({ source, bindings, samples: [{ result: 9 }], catalog }),
+      /openui_template_registry_validation/)
+  } finally {
+    await fs.rm(temporary, { recursive: true, force: true })
+  }
+})
+
 test('chat UI reference generation and drift detection use the official registry', async () => {
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'chat-ui-reference-'))
   const run = mode => spawnSync(process.execPath, [path.join(__dirname, 'build.cjs'), mode, temporary], { encoding: 'utf8' })

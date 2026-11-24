@@ -25,7 +25,7 @@ export function SelectionPreview({
   return (
     <HoverCardContent
       className={cx(
-        '!w-[var(--vds-selection-preview-width)] !max-w-[var(--vds-popover-available-width)] max-h-[var(--vds-selection-preview-max-height)] !rounded-[var(--vds-radius-6)] !border-0 !bg-[var(--vds-static-white)] !p-[var(--vds-space-2)] !shadow-[var(--vds-shadow-2-center)]',
+        '!w-[var(--vds-selection-preview-width)] !max-w-[var(--vds-popover-available-width)] max-h-[var(--vds-selection-preview-max-height)] !rounded-[var(--vds-radius-6)] !border-0 !bg-[var(--vds-surface-raised)] !p-[var(--vds-space-2)] !shadow-[var(--vds-shadow-2-center)]',
         className
       )}
       {...props}

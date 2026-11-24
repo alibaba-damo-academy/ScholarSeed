@@ -61,15 +61,20 @@ export function Suggestions({
             }}
           >
             <div className="flex min-w-0 flex-col gap-[var(--vds-space-2)]">
-              <div className="flex h-[var(--vds-control-height-md)] items-center justify-between">
+              <div className="flex h-[var(--vds-control-height-xs)] items-center justify-between">
                 <card.Icon
                   aria-hidden="true"
                   className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-icon-outline-default)] [stroke-width:var(--vds-schedule-recommendation-icon-stroke)]!"
                 />
-                <Tooltip content={t('createTooltip')} portalled side="top">
+                <Tooltip
+                  content={t('createTooltip')}
+                  portalled
+                  side="top"
+                  className="!absolute top-[var(--vds-space-3)] right-[var(--vds-space-4)]"
+                >
                   <IconButton
                     variant="outline"
-                    size="md"
+                    size="sm"
                     icon={<Plus aria-hidden="true" />}
                     label={`${t('createTooltip')} · ${card.name}`}
                     title={undefined}

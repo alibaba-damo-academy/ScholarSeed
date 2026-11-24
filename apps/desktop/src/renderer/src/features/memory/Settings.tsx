@@ -22,6 +22,7 @@ import {
   BreadcrumbSeparator,
   PageSection,
   Switch,
+  Tooltip,
 } from '../../components/ui'
 import { SettingsField, SettingsGroup, SettingsPage } from '../../components/business/Settings'
 import { useMemory, type MemoryGroup } from './context'
@@ -117,24 +118,39 @@ export function MemorySettings(): React.JSX.Element | null {
           </time>
         )}
         <div className="flex shrink-0 items-center gap-[var(--vds-space-1)]">
-          <IconButton
-            icon={<FolderOpen />}
-            size="sm"
-            variant="ghost"
-            label={t('openDirectory', { name: title(group) })}
-            disabled={opening || !group.path}
-            data-testid={`memory-local-directory-${group.id}`}
-            onClick={() => void openLocal(group.path)}
-          />
-          <IconButton
-            icon={<Trash2 className="text-[var(--vds-error-text-primary)]" />}
-            size="sm"
-            variant="ghost"
-            label={t('clear', { name: title(group) })}
-            disabled={!group.entries.length || memory.busy}
-            data-testid={`memory-clear-${group.id}`}
-            onClick={() => setClearId(group.id)}
-          />
+          <Tooltip
+            content={t('openDirectory', { name: title(group) })}
+            contentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+          >
+            <IconButton
+              icon={<FolderOpen />}
+              size="sm"
+              variant="ghost"
+              label={t('openDirectory', { name: title(group) })}
+              title={undefined}
+              disabled={opening || !group.path}
+              data-testid={`memory-local-directory-${group.id}`}
+              onClick={() => void openLocal(group.path)}
+            />
+          </Tooltip>
+          <Tooltip
+            content={t('clear', { name: title(group) })}
+            contentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+          >
+            <span className="inline-flex">
+              <IconButton
+                icon={<Trash2 className="text-[var(--vds-error-text-primary)]" />}
+                size="sm"
+                variant="ghost"
+                label={t('clear', { name: title(group) })}
+                title={undefined}
+                className="disabled:pointer-events-none"
+                disabled={!group.entries.length || memory.busy}
+                data-testid={`memory-clear-${group.id}`}
+                onClick={() => setClearId(group.id)}
+              />
+            </span>
+          </Tooltip>
         </div>
       </div>
     )
@@ -205,15 +221,21 @@ export function MemorySettings(): React.JSX.Element | null {
                   >
                     {formatDate(file.updatedAt)}
                   </time>
-                  <IconButton
-                    icon={<FolderOpen />}
-                    size="sm"
-                    variant="ghost"
-                    label={t('openFile', { path: file.path })}
-                    data-testid={`memory-local-file-${file.name}`}
-                    disabled={opening}
-                    onClick={() => void openLocal(file.path)}
-                  />
+                  <Tooltip
+                    content={t('openFile', { path: file.path })}
+                    contentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+                  >
+                    <IconButton
+                      icon={<FolderOpen />}
+                      size="sm"
+                      variant="ghost"
+                      label={t('openFile', { path: file.path })}
+                      title={undefined}
+                      data-testid={`memory-local-file-${file.name}`}
+                      disabled={opening}
+                      onClick={() => void openLocal(file.path)}
+                    />
+                  </Tooltip>
                 </div>
               ))}
             </SettingsGroup>
