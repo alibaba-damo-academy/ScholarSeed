@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { RotateCw, Link2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -24,6 +24,7 @@ import {
 } from '../ui'
 import { IconFont } from '../primitive/Iconfont'
 import { Scene, instanceCode, type SceneReference } from './Scene'
+import { applyTheme } from '../../theme'
 
 export const GENERAL_SCENES = {
   'icon-button': ['primary', 'secondary', 'neutral', 'ghost'],
@@ -271,16 +272,6 @@ export function GeneralSample({
             className="grid gap-[var(--vds-space-5)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-5)] text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-1-center)]"
             data-theme={scene}
           >
-            <div className="grid gap-[var(--vds-space-2)]">
-              <Badge variant="brand">{t(scene === 'dark' ? 'theme.dark' : 'theme.light')}</Badge>
-              <h3 className="m-0 text-[length:var(--vds-font-title)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-title)] text-[var(--vds-text-primary)]">
-                {t('theme.title')}
-              </h3>
-              <p className="m-0 max-w-2xl text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
-                {t('theme.description')}
-              </p>
-            </div>
-
             <div className="grid grid-cols-3 gap-[var(--vds-space-3)] max-[960px]:grid-cols-1">
               <Card>
                 <CardHeader>
@@ -358,7 +349,19 @@ export function GeneralScenes({
   reference?: SceneReference
 }): ReactNode {
   const { t } = useTranslation('examples')
-  const [scene, setScene] = useState<GeneralScene>(GENERAL_SCENES[kind][0])
+  const [scene, setScene] = useState<GeneralScene>(() =>
+    kind === 'theme' && document.documentElement.dataset.theme === 'dark'
+      ? 'dark'
+      : GENERAL_SCENES[kind][0]
+  )
+  useEffect(() => {
+    if (kind !== 'theme') return
+    const previous = document.documentElement.dataset.theme
+    return () => {
+      if (previous === undefined) delete document.documentElement.dataset.theme
+      else document.documentElement.dataset.theme = previous
+    }
+  }, [kind])
   const [size, setSize] = useState<IconButtonSize>('md')
   const [state, setState] = useState<GeneralState>('normal')
   const states =
@@ -380,6 +383,9 @@ export function GeneralScenes({
               aria-pressed={scene === value}
               onClick={() => {
                 setScene(value)
+                if (kind === 'theme' && (value === 'light' || value === 'dark')) {
+                  applyTheme(value)
+                }
                 if (value !== 'ghost' && state === 'selected') setState('normal')
               }}
             >
