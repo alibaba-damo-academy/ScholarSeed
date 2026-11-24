@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
 import type { Project } from '../../api'
 import { useApp, type AppState } from '../../store'
-import { effectiveSessionModelKey } from '../../catalog'
+import { effectiveSessionModelKey, selectableActionModelKey } from '../../catalog'
 import { modelDefaultEffort } from '../../reasoning'
 import { scheduleLabels } from './labels'
 import { Timing } from './Timing'
@@ -52,13 +52,14 @@ import {
 
 /** Default form execution configuration: current conversation model, no references. */
 export function defaultExecution(state: AppState): ScheduleExecution {
-  const modelKey = effectiveSessionModelKey(
+  const preferred = effectiveSessionModelKey(
     state.catalog.models,
     state.model,
     state.activeSession,
     state.threads,
     state.draftModelId
   )
+  const modelKey = selectableActionModelKey(preferred, state.catalog.models, state.model)
   const model = state.catalog.models.find((entry) => entry.key === modelKey)
   return {
     model_key: modelKey,
@@ -89,7 +90,12 @@ export function Editor({
       ...newSchedule(),
       ...initial,
       timezone: editorTimezone(initial.timezone),
-      execution: structuredClone(initial.execution ?? defaultExecution(state)),
+      execution: structuredClone(
+        initial.execution ??
+          (editing
+            ? { model_key: '', reasoning_effort: '', references: [], contexts: [] }
+            : defaultExecution(state))
+      ),
     }
   })
   const [busy, setBusy] = useState(false)
@@ -113,8 +119,22 @@ export function Editor({
     }))
     setError(null)
   }
+  const modelAvailable = state.catalog.models.some(
+    (entry) => entry.key === value.execution.model_key && !entry.disabled
+  )
+  const canSave = modelAvailable && scheduleValid(value)
+  const intervalError =
+    value.interval_minutes === undefined
+      ? t('intervalRequired')
+      : value.interval_minutes < 1
+        ? t('intervalMinimum', { min: 1 })
+        : value.interval_minutes > INTERVAL_LIMIT
+          ? t('intervalMaximum', { max: INTERVAL_LIMIT })
+          : !Number.isInteger(value.interval_minutes)
+            ? t('intervalInteger')
+            : null
   const submit = async (): Promise<void> => {
-    if (pending.current || !scheduleValid(value)) return
+    if (pending.current || !canSave) return
     pending.current = true
     setBusy(true)
     setError(null)
@@ -215,17 +235,33 @@ export function Editor({
                     <Input
                       type="number"
                       aria-label={t('interval')}
+                      aria-describedby={intervalError ? `${id}-interval-error` : undefined}
                       min={1}
                       max={INTERVAL_LIMIT}
                       step={1}
-                      value={value.interval_minutes ?? 30}
-                      onChange={(event) => update({ interval_minutes: Number(event.target.value) })}
+                      value={value.interval_minutes ?? ''}
+                      onChange={(event) =>
+                        update({
+                          interval_minutes:
+                            event.target.value === '' ? undefined : Number(event.target.value),
+                        })
+                      }
+                      invalid={Boolean(intervalError)}
                       required
                       disabled={busy}
                     />
                     <span className="shrink-0 text-[var(--vds-text-secondary)]">
                       {t('minutes')}
                     </span>
+                    {intervalError && (
+                      <span
+                        id={`${id}-interval-error`}
+                        role="alert"
+                        className="text-[var(--vds-error-text-primary)]"
+                      >
+                        {intervalError}
+                      </span>
+                    )}
                   </div>
                 )}
                 <Timing value={value} disabled={busy} onChange={update} />
@@ -307,7 +343,15 @@ export function Editor({
                 onChange={(execution) => update({ execution })}
               />
             </div>
-            {error !== null && (
+            {(!modelAvailable || error === 'schedule_model_unavailable') && (
+              <Alert
+                tone="error"
+                description={t(
+                  value.execution.model_key ? 'failureReasons.model' : 'modelRequired'
+                )}
+              />
+            )}
+            {error !== null && error !== 'schedule_model_unavailable' && (
               <Alert
                 tone="error"
                 description={t(
@@ -319,7 +363,7 @@ export function Editor({
               <DialogClose variant="outline" disabled={busy}>
                 {t('cancel')}
               </DialogClose>
-              <Button type="submit" disabled={busy || !scheduleValid(value)}>
+              <Button type="submit" disabled={busy || !canSave}>
                 {t(busy ? 'saving' : editing ? 'save' : 'createTask')}
               </Button>
             </DialogFooter>

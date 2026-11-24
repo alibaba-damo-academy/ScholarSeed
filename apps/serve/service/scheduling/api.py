@@ -1,3 +1,4 @@
+import asyncio
 import json
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -13,15 +14,18 @@ from scholarseed_runtime.contract import RuntimePermissionMode
 from service.chat.api.bridge import bridge_caller, invalid_bridge_request, session_bridge_admission
 from service.chat.api.commands import SessionCommand, register_session_commands
 from service.chat.constants import PRODUCT_INTERACTION_MANUAL
+from service.chat.persistence.catalog import SessionPrincipal
 from service.chat.runtime.live import LiveSession
 from service.chat.service.scheduling import ScheduledCreation
 from service.chat.service.sessions import SessionService
+from service.content.domain.model import ContentError
 from service.identity.utils import (
     OWNERSHIP_AXIS_DEFAULT,
     OWNERSHIP_AXIS_STATE,
     owner_id_for,
     request_owner_id,
     request_user_id,
+    require_host_process,
 )
 from service.platform.activity import Activities
 from service.platform.bridge import BRIDGE_REQUESTS, SCHEDULE_MANAGEMENT
@@ -30,6 +34,7 @@ from service.scheduling.model import (
     TASK_ID_LIMIT,
     CreateSchedule,
     RunSchedule,
+    RunState,
     Schedule,
     ScheduleCard,
     ScheduleRevision,
@@ -63,8 +68,13 @@ class SaveSchedule(BaseModel):
 
 
 def _check_project(store: ScheduleStore, project_id: str) -> None:
-    project = next((item for item in store.content.projects() if item.id == project_id), None)
-    if project is None:
+    try:
+        project = store.content.project(project_id)
+    except ContentError as error:
+        if error.code != "unknown_project":
+            raise
+        raise HTTPException(404, "schedule_project_unavailable") from error
+    if project.id != project_id:
         raise HTTPException(404, "schedule_project_unavailable")
     if not project.available or project.archived_at is not None:
         raise HTTPException(409, "schedule_project_unavailable")
@@ -75,8 +85,10 @@ def mount_schedules(
     store: ScheduleStore,
     scheduler: Scheduler,
     open_conversation: Callable[[str, str, str, str], Awaitable[str | None]],
+    completed_turn_summaries: Callable[[SessionPrincipal, dict[str, str]], dict[str, str]],
 ) -> None:
     previous = app.router.lifespan_context
+    app.state.schedule_credentials_ready = scheduler.credentials_ready
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
@@ -88,6 +100,12 @@ def mount_schedules(
                 await scheduler.close()
 
     app.router.lifespan_context = lifespan
+
+    @app.post("/api/serve/schedules/start", dependencies=[Depends(require_host_process)])
+    async def start_desktop_schedules() -> dict[str, bool]:
+        # The identity middleware has already checked the desktop session cookie, if present.
+        scheduler.credentials_ready.set()
+        return {"ok": True}
 
     @app.get(API_ROOT)
     def list_schedules(project_id: str, request: Request):
@@ -122,10 +140,24 @@ def mount_schedules(
     @app.get(API_ROOT + "/{identity}/conversation")
     def conversation_history(project_id: str, identity: str, request: Request):
         _check_project(store, project_id)
+        owner = request_owner_id(request)
         try:
-            return store.conversation(project_id, identity, request_owner_id(request))
+            history = store.conversation(project_id, identity, owner)
         except ScheduleConflict as error:
             raise HTTPException(404, str(error)) from error
+        runs = history["runs"]
+        summaries = completed_turn_summaries(
+            SessionPrincipal(owner),
+            {
+                run["id"]: run["session_id"]
+                for run in runs
+                if run["session_id"] and run["status"] == RunState.COMPLETED
+            },
+        )
+        for run in runs:
+            if run["id"] in summaries:
+                run["summary"] = summaries[run["id"]]
+        return history
 
     @app.post(API_ROOT + "/{identity}/conversation")
     async def open_task_conversation(project_id: str, identity: str, request: Request):
@@ -151,9 +183,9 @@ def mount_schedules(
 
     @app.post(API_ROOT + "/{identity}/run")
     async def run_schedule(project_id: str, identity: str, request: Request):
-        _check_project(store, project_id)
+        await asyncio.to_thread(_check_project, store, project_id)
         try:
-            return scheduler.run_now(
+            return await scheduler.run_now(
                 project_id, identity, request_owner_id(request), request_user_id(request)
             )
         except ScheduleConflict as error:
@@ -271,7 +303,7 @@ def mount_schedule_bridge(
                         return JSONResponse({"ok": True, "task_id": identity})
                     if operation == "run":
                         return JSONResponse(
-                            scheduler.run_now(
+                            await scheduler.run_now(
                                 project_id,
                                 identity,
                                 owner,

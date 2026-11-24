@@ -7,10 +7,11 @@ import type { AssistantContextCandidate } from '../../contracts/assistant'
 import { ReferencePicker } from './References'
 import '../../styles.css'
 
-const sourceId = new URLSearchParams(location.search).get('source') ?? 'literature'
+const params = new URLSearchParams(location.search)
+const sourceId = params.get('source') ?? 'literature'
 const localization = createLocalization('en', resources)
 const candidates = ['Alpha', 'Beta', 'Unavailable'].map((label) => ({
-  kind: sourceId === 'resource' ? 'file' : 'literature',
+  kind: sourceId === 'resource' ? 'file' : sourceId,
   source_id: label,
   label,
   unavailable_reason: label === 'Unavailable' ? 'Unavailable' : undefined,
@@ -32,7 +33,7 @@ function Fixture(): React.JSX.Element {
           query={query}
           sourceId={sourceId}
           sourceLabel="Library"
-          onCancel={() => undefined}
+          onCancel={params.has('menu') ? undefined : () => undefined}
         />
         <output data-testid="confirmed">{confirmed}</output>
       </div>

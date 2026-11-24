@@ -47,8 +47,6 @@ export const exampleMenuItems = [
   { id: 'textarea', labelKey: 'menu.textarea' },
   { id: 'select', labelKey: 'menu.select' },
   { id: 'loading', labelKey: 'menu.loading' },
-  { id: 'theme', labelKey: 'menu.theme' },
-  { id: 'token-swatches', labelKey: 'menu.token-swatches' },
 ] as const
 
 export const primitiveMenuItems = [
@@ -68,15 +66,12 @@ export const businessMenuItems = [
   { id: 'model-menu', labelKey: 'menu.model-menu' },
   { id: 'project-form', labelKey: 'menu.project-form' },
   { id: 'research-context', labelKey: 'menu.research-context' },
-  { id: 'session-artifacts', labelKey: 'menu.session-artifacts' },
   { id: 'session-context-menu', labelKey: 'menu.session-context-menu' },
   { id: 'session-title', labelKey: 'menu.session-title' },
   { id: 'sidebar', labelKey: 'menu.sidebar' },
   { id: 'skill-refs', labelKey: 'menu.skill-refs' },
   { id: 'status-strip', labelKey: 'menu.status-strip' },
-  { id: 'stream', labelKey: 'menu.stream' },
   { id: 'task-monitor', labelKey: 'menu.task-monitor' },
-  { id: 'todo-panel', labelKey: 'menu.todo-panel' },
   { id: 'workspace-files', labelKey: 'menu.workspace-files' },
 ] as const
 

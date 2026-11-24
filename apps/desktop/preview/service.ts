@@ -8,6 +8,7 @@ import { posix } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { defaultRendererPreferences, sanitizeRendererPreferences } from '../src/preferences.ts'
 import { PREFERENCE_FIELDS } from '../src/preference-diagnostics.ts'
+import { FEEDBACK_LIMITS } from '../src/feedback.ts'
 import { ONBOARDING_GROUPS } from '../src/onboarding.ts'
 import { NOTIFICATION_PATH } from '../src/notifications.ts'
 import { PDFE_DIAGNOSTIC_HEADER, PDFE_DIAGNOSTIC_PATH, type PdfeDiagnosticStatus } from '../src/pdfe.ts'
@@ -198,7 +199,6 @@ const RESOURCE_LIST_SCOPE = {
 
 const FEEDBACK = {
   path: '/api/serve/feedback',
-  maxImages: 5,
   maxImageBytes: 20 * 1024 * 1024,
   maxImagesBytes: 40 * 1024 * 1024,
   maxReportBytes: 2 * 1024 * 1024,
@@ -1719,7 +1719,7 @@ async function feedbackReceipt(request: IncomingMessage): Promise<Omit<FeedbackR
     throw new Error(`${key} must be a boolean`)
   }
   const images = form.getAll('images')
-  if (images.length > FEEDBACK.maxImages) throw new Error('at most 5 images')
+  if (images.length > FEEDBACK_LIMITS.images) throw new Error(`at most ${FEEDBACK_LIMITS.images} images`)
   let imageBytes = 0
   let imageCount = 0
   for (const image of images) {
