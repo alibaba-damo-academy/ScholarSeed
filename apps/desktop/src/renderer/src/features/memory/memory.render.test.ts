@@ -26,7 +26,18 @@ test('memory settings use saved switches, real documents and scoped confirmation
         import { MemorySettings } from './src/renderer/src/features/memory/Settings'
         import { MemoryUpdates } from './src/renderer/src/features/memory/Updates'
         import { loadDocument } from './src/renderer/src/features/workbench/api'
-        window.scholarseed = { getApiBase: () => '${origin}' }
+        window.pathActions = []
+        window.scholarseed = {
+          getApiBase: () => '${origin}',
+          addAuthorizedRoot: async (scope, path) => {
+            window.pathActions.push(['authorize', scope, path])
+            return true
+          },
+          openPath: async (path) => {
+            window.pathActions.push(['open', path])
+            return { ok: true, path }
+          },
+        }
         const i18n = createLocalization('en', resources)
         function Probe() {
           const [session, select] = useState('one')
@@ -214,6 +225,11 @@ test('memory settings use saved switches, real documents and scoped confirmation
   const global = page.getByTestId('memory-global-switch')
   await expect(global).toBeChecked()
   await expect(global).toBeEnabled()
+  await page.getByTestId('memory-local-directory-global').click()
+  assert.deepEqual(await page.evaluate('window.pathActions'), [
+    ['authorize', 'external', '/memory/'],
+    ['open', '/memory/'],
+  ])
   await global.click()
   await expect(global).not.toBeChecked()
   await expect(page.getByTestId('memory-project-switch')).toBeChecked()
@@ -234,6 +250,11 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await expect(page.getByTestId('session-memory')).toBeVisible()
   await page.getByTestId('memory-directory-global').click()
   await expect(page.getByTestId('memory-file-background.md')).toHaveCount(1)
+  await page.getByTestId('memory-local-file-background.md').click()
+  assert.deepEqual(await page.evaluate('window.pathActions.slice(-2)'), [
+    ['authorize', 'external', '/memory/background.md'],
+    ['open', '/memory/background.md'],
+  ])
   await page.getByTestId('memory-file-background.md').click()
   await expect(page.getByTestId('memory-document-content')).toContainText('Manual text')
   await expect(page.getByTestId('memory-document-content')).toContainText(
