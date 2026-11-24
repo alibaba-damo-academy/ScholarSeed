@@ -10,7 +10,48 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from service.literature.api.precise import precise_source, register_precise_l1_routes
+from service.literature.service.preparation import ReviewMaterials
+from service.platform.activity import ActivityDomain
 from service.platform.bridge import LITERATURE_L1_ROUTE
+
+
+class PreciseL1MaterialsTests(unittest.IsolatedAsyncioTestCase):
+    async def test_asset_uses_owned_worker_and_reuses_model_settings(self):
+        source = SimpleNamespace(snapshot={"source_revision": "fixture-revision"})
+        live = SimpleNamespace(user_id="user", project_id="project")
+        configured = Mock()
+        configured.read_text.return_value = '{"stages":{"processing":{"model":"test-model"}}}'
+        actions = Mock(invoke_compiled=AsyncMock())
+
+        async def finish_thread(domain, action, *args, **kwargs):
+            self.assertEqual(domain, ActivityDomain.BRIDGE)
+            return action(*args, **kwargs)
+
+        async def produce_asset(reading_source, client, **options):
+            self.assertIs(reading_source, source)
+            self.assertEqual(options["run_in_thread"], materials._finish_thread)
+            compiled = SimpleNamespace(input_text="test fragment")
+            await client.invoke(compiled, 1)
+            await client.invoke(compiled, 2)
+            return {"ready": True}
+
+        activities = Mock(finish_thread=AsyncMock(side_effect=finish_thread))
+        materials = ReviewMaterials(Path("."), actions, activities)
+        with (
+            patch("service.literature.service.preparation.prepare_pdf", return_value=source),
+            patch(
+                "service.literature.service.preparation.material_asset", side_effect=produce_asset
+            ),
+            patch("service.literature.service.preparation.MODEL_CONFIG", configured),
+        ):
+            asset = await materials.precise_asset(live, "paper", "en", "Paper", b"PDF", Mock())
+        self.assertEqual(asset, {"ready": True})
+        activities.finish_thread.assert_awaited_once()
+        configured.read_text.assert_called_once_with(encoding="utf-8")
+        self.assertEqual(
+            [call.kwargs["model_key"] for call in actions.invoke_compiled.await_args_list],
+            ["test-model", "test-model"],
+        )
 
 
 class PreciseL1SourceTests(unittest.TestCase):
