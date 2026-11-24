@@ -95,7 +95,7 @@ export function MemorySettings(): React.JSX.Element | null {
         <div className="grid min-w-0 flex-1 justify-items-start gap-[var(--vds-space-1)]">
           <Button
             unstyled
-            className="max-w-full truncate text-left text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)] hover:underline"
+            className="max-w-full cursor-pointer truncate text-left text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)]"
             data-testid={`memory-directory-${group.id}`}
             onClick={() => {
               setOpenError(null)
@@ -137,7 +137,7 @@ export function MemorySettings(): React.JSX.Element | null {
             content={t('clear', { name: title(group) })}
             contentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
           >
-            <span className="inline-flex">
+            <span className="inline-flex has-[:disabled]:cursor-not-allowed">
               <IconButton
                 icon={<Trash2 className="text-[var(--vds-error-text-primary)]" />}
                 size="sm"
@@ -195,14 +195,16 @@ export function MemorySettings(): React.JSX.Element | null {
                   className="flex min-w-0 items-center gap-[var(--vds-space-3)] p-[var(--vds-space-3)]"
                   data-testid={`memory-file-row-${file.name}`}
                 >
-                  <FileText
-                    aria-hidden
-                    className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-text-tertiary)]"
-                  />
+                  <span className="flex h-[var(--vds-lh-body-lv2)] shrink-0 self-start items-center">
+                    <FileText
+                      aria-hidden
+                      className="size-[var(--vds-icon-8)] text-[var(--vds-text-tertiary)]"
+                    />
+                  </span>
                   <div className="grid min-w-0 flex-1 justify-items-start gap-[var(--vds-space-1)]">
                     <Button
                       unstyled
-                      className="max-w-full truncate text-left text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)] hover:underline"
+                      className="max-w-full cursor-pointer truncate text-left text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]"
                       data-testid={`memory-file-${file.name}`}
                       onClick={() => setSelectedPath(file.path)}
                     >
