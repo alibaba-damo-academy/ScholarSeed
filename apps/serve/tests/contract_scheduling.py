@@ -27,7 +27,7 @@ from service.platform.activity import Activities, ActivityDomain
 from service.platform.bridge import BLOCKING_OPERATIONS, SCHEDULE_ROUTE_PREFIX
 from service.platform.toolchain import ToolchainReadiness
 from service.platform.vocabulary import BRIDGE_SESSION_HEADER, BRIDGE_TOKEN_HEADER
-from service.scheduling.api import mount_schedule_bridge
+from service.scheduling.api import mount_schedule_bridge, mount_schedules
 from service.scheduling.model import (
     CreateSchedule,
     Frequency,
@@ -296,6 +296,23 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         )
         self.addAsyncCleanup(client.aclose)
         return live, launched, client, completed
+
+    async def test_conversation_history_returns_the_completed_runs_summary(self):
+        self.store.content.projects = lambda: [
+            SimpleNamespace(id="project", available=True, archived_at=None)
+        ]
+        self.store.save("project", "task", "local", "local", self.schedule, None, True)
+        run = self.store.claim("project", "task", owner="local")["run_id"]
+        self.store.attach("project", run, "session")
+        self.store.finish("project", run, RunState.COMPLETED)
+        summaries = Mock(return_value={run: "Three papers found."})
+        app = FastAPI()
+        mount_schedules(app, self.store, Mock(), AsyncMock(), summaries)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            response = await client.get("/api/serve/projects/project/schedules/task/conversation")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["runs"][0]["summary"], "Three papers found.")
+        self.assertEqual(summaries.call_args.args[1], {run: "session"})
 
     async def test_bridge_lists_current_scope_and_updates_only_observed_revision(self):
         live, _, client, _ = self.bridge()

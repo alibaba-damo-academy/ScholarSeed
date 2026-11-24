@@ -66,6 +66,7 @@ from service.chat.api.workbench_tools import workbench_tool_router
 from service.chat.constants import SESSION_PROJECT_NOT_REGISTERED_ERROR
 from service.chat.persistence import journal
 from service.chat.persistence.artifacts import ArtifactSchema, SessionArtifactStore
+from service.chat.persistence.attention import AttentionStore
 from service.chat.persistence.catalog import SessionCatalogStore, SessionPrincipal, SessionSchema
 from service.chat.persistence.events import EventSchema, ProductEventStore
 from service.chat.persistence.projects import PROJECTS_KEY
@@ -4834,6 +4835,7 @@ def _compose_app(
         schedule_store,
         scheduler,
         ScheduledConversations(schedule_store, app.state.session_service).open,
+        AttentionStore(app.state.session_catalog).completed_turn_summaries,
     )
     register_resource_routes(app)
     app.state.resource_search = ResourceSearchService(
