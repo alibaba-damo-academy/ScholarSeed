@@ -43,7 +43,6 @@ from service.assistant.service.citations import CitationService
 from service.assistant.service.context import AssistantService, protect_answer
 from service.assistant.service.links import LibraryLinkProjection
 from service.assistant.service.literature import AssistantLiteratureService
-from service.assistant.service.nextsteps import NEXT_STEPS_CARD, validate_next_steps_card
 from service.assistant.service.resources import AssistantResourceService
 from service.capabilities.api.admission import register_skill_admission
 from service.capabilities.api.management import register_skill_management
@@ -219,6 +218,7 @@ from service.literature.service.evidence import LiteratureEvidenceService
 from service.literature.service.fulltexts import ManagedFulltexts, task_documents
 from service.literature.service.materials import prepare_index_materials
 from service.literature.service.pdf import LiteraturePdf
+from service.literature.service.preparation import ReviewMaterials
 from service.literature.service.queries import LiteratureQueries
 from service.literature.service.records import AttachmentRecords
 from service.literature.service.reference import LiteratureReferenceService
@@ -266,6 +266,7 @@ from service.paths import (
     SESSION_CATALOG_DB,
     SESSION_RUNTIME_DIR,
     USER_MEMORY_DIR,
+    bridge_context_directory,
     coordination_root,
     texlive_cache_directory,
 )
@@ -300,6 +301,7 @@ from service.platform.bridge import (
     DisplayCardPublisher,
     SkillCaller,
 )
+from service.platform.cards import DIRECT_CARD_VALIDATORS
 from service.platform.citations import PDF_INDEX_STATE
 from service.platform.content import ArtifactScopeKind, AssetKind, ProjectRef, RootKind
 from service.platform.context import (
@@ -417,8 +419,6 @@ from service.resources.service.retention import ResourceRetentionService
 from service.resources.service.search import OfficialSearchClient, ResourceSearchService
 from service.resources.service.writer import ResourceWriter
 from service.scheduling.api import mount_schedule_bridge, mount_schedules
-from service.scheduling.model import CARD_TYPE as SCHEDULE_CARD
-from service.scheduling.model import validate_card as validate_schedule_card
 from service.scheduling.service import Scheduler
 from service.scheduling.store import ScheduleStore
 from service.settings.config import (
@@ -3689,7 +3689,9 @@ def create_app(
     )
     app.state.content_operations = operations
     builtin_projects = BuiltinProjects(app.state.content_catalog, app.state.content, operations)
-    app.state.session_service.bind_default_project(builtin_projects.literature)
+    app.state.session_service.bind_builtin_projects(
+        builtin_projects.ensure, builtin_projects.lookup
+    )
 
     async def link_import(job: ImportJob) -> None:
         await operations.execute(
@@ -3770,7 +3772,9 @@ def _compose_app(
         runtime_discovery = replace(
             runtime_discovery,
             sandbox_resources=runtime_discovery.sandbox_resources.with_workspace(
-                workspace, metadata_directories=(SCHOLARSEED_HOME, SERVICE_DIR, SESSION_RUNTIME_DIR)
+                workspace,
+                metadata_directories=(SCHOLARSEED_HOME, SERVICE_DIR, SESSION_RUNTIME_DIR),
+                bridge_directory=bridge_context_directory(),
             ),
         )
     selected_product = (product or PRODUCT_ALL).strip().lower()
@@ -3906,7 +3910,7 @@ def _compose_app(
             raise ValueError("memory_project_required") from error
         if project.id != project_id or not project.available:
             raise ValueError("memory_project_required")
-        app.state.session_service.require_memory_project(Path(project.root).resolve(), owner)
+        app.state.session_service.require_project_access(Path(project.root).resolve(), owner)
         return project.id
 
     def memory_owner(session_id: str) -> str:
@@ -3924,9 +3928,12 @@ def _compose_app(
         record = app.state.session_catalog.get(session_id)
         if record is None:
             return False
-        owner = memory_owner(session_id)
+        return memory_actor_allowed(session_id, record.principal_id)
+
+    def memory_actor_allowed(session_id, principal_id):
+        owner = owner_id_for(principal_id, app.state.ownership_axis)
         live = app.state.session_service.interaction_session(session_id)
-        actor = live.user_id if live else record.principal_id
+        actor = live.user_id if live else principal_id
         if live is not None and actor == LOCAL_USER_ID:
             return False
         if actor and actor != LOCAL_USER_ID:
@@ -3936,6 +3943,18 @@ def _compose_app(
             except PermissionError:
                 return False
         return memory_access.available(owner)
+
+    def memory_scan_access(rows):
+        principals = app.state.session_catalog.principals_for_sessions(
+            [row["session_id"] for row in rows]
+        )
+        return {
+            row["session_id"]: owner_id_for(principals[row["session_id"]], app.state.ownership_axis)
+            == row["owner"]
+            and memory_actor_allowed(row["session_id"], principals[row["session_id"]])
+            for row in rows
+            if row["session_id"] in principals
+        }
 
     session_memory = SessionMemory(
         memory_service,
@@ -3966,6 +3985,8 @@ def _compose_app(
         settings=app.state.settings_service,
         projects=content.projects,
         management_router=memory_management_router,
+        scan_access=memory_scan_access,
+        scan_events=app.state.event_service,
         bind_sync=lambda callback: app.state.turn_service.bind_memory_sync(
             lambda session_id, _actor: callback(session_id, memory_owner(session_id))
         ),
@@ -3996,8 +4017,8 @@ def _compose_app(
     )
     literature_references = LiteratureReferenceService(content)
     cards = CardRegistry()
-    cards.register(NEXT_STEPS_CARD, validate_next_steps_card)
-    cards.register(SCHEDULE_CARD, validate_schedule_card)
+    for card_type, validator in DIRECT_CARD_VALIDATORS.items():
+        cards.register(card_type, validator)
     cards.register(
         SEARCH_CARD,
         validate_search_card,
@@ -4605,12 +4626,18 @@ def _compose_app(
     task_router = register_task_routes(
         app, app.state.session_service, activities=activities, prepare_inputs=task_inputs
     )
+    app.state.assistant_actions = AssistantActionService(
+        assistant_invocations, activities=activities, model=direct_model
+    )
     review_router = register_literature_review_routes(
         app,
         app.state.session_service,
         app.state.fulltext_gate,
         activities=activities,
         reading_reuse=ReadingReuse(literature_repository, literature_analysis),
+        materials=ReviewMaterials(
+            literature_repository.database, app.state.assistant_actions, activities
+        ),
     )
     citation_router = register_citation_bridge(
         app,
@@ -4783,11 +4810,6 @@ def _compose_app(
                     application.state.runtime_service.bind_local_socket(None)
 
         app.router.lifespan_context = lifespan
-    app.state.assistant_actions = AssistantActionService(
-        assistant_invocations,
-        activities=activities,
-        model=direct_model,
-    )
     app.state.turn_service.bind_context_source(app.state.assistant)
     app.state.runtime_service.bind_project_resolver(
         lambda path: (

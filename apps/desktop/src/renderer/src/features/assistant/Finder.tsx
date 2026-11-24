@@ -116,7 +116,13 @@ export function ConversationFinder({
     }
     refresh()
     const observer = new MutationObserver(refresh)
-    observer.observe(content, { subtree: true, childList: true, characterData: true })
+    observer.observe(content, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['hidden', 'aria-hidden'],
+    })
     return () => observer.disconnect()
   }, [query, root])
 
@@ -149,7 +155,7 @@ export function ConversationFinder({
       inline={inline}
       showClose={false}
       actionsClassName="gap-[var(--vds-ai-header-actions-gap)]"
-      className="w-[var(--vds-conversation-find-width)] max-w-full text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
+      className="w-[var(--vds-conversation-find-width)] max-w-full text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)] [&_[role=status]]:translate-y-[var(--vds-space-half)]"
       anchor={anchor}
       input={inputRef}
       testId="conversation-find"
@@ -165,7 +171,9 @@ export function ConversationFinder({
         close: t('find.close'),
         status:
           query && text === query
-            ? t('find.count', { current: ranges.length ? active + 1 : 0, total: ranges.length })
+            ? ranges.length
+              ? t('find.count', { current: active + 1, total: ranges.length })
+              : t('find.empty')
             : '',
       }}
       onText={(value, composing) => {

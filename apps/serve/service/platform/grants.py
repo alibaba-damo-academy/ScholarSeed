@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import secrets
+import sys
 import uuid
 from contextlib import closing
 from dataclasses import dataclass, field, replace
@@ -12,11 +14,13 @@ from pathlib import Path
 from typing import Any
 
 from scholarseed_runtime.contract import PermissionIntent
-from service.paths import SCHOLARSEED_HOME
+from service.paths import SCHOLARSEED_HOME, bridge_context_directory
+from service.platform.access import open_shared_context_directory, shared_context_lock
 from service.platform.storage import canonical_root, open_private_directory
 from service.platform.vocabulary import (
     BRIDGE_CONTEXT_DIRECTORY,
     BRIDGE_CONTEXT_ENV,
+    BRIDGE_CONTEXT_FILENAME,
     BRIDGE_CONTEXT_TOKEN_BYTES,
     BRIDGE_CONTEXT_VERSION,
     BRIDGE_MAX_CONTEXT_BYTES,
@@ -24,14 +28,27 @@ from service.platform.vocabulary import (
 
 CONTEXT_UNAVAILABLE = "bridge_context_unavailable"
 CONTEXT_INVALID = "bridge_context_invalid"
-CONTEXT_FILENAME = "context.json"
+WINDOWS_CONTEXT = sys.platform == "win32"
+LOGGER = logging.getLogger(__name__)
 
 
 def read_context(path: Path) -> dict[str, Any]:
     """Read a private ordinary file without following a substituted leaf."""
-    with closing(open_private_directory(path.parent, (), search_ancestors=True)) as directory:
-        with os.fdopen(directory.open_private(path.name, os.O_RDONLY), "rb") as stream:
-            raw = stream.read(BRIDGE_MAX_CONTEXT_BYTES + 1)
+    stage = "directory"
+    try:
+        with closing(open_private_directory(path.parent, (), search_ancestors=True)) as directory:
+            stage = "file"
+            with os.fdopen(directory.open_private(path.name, os.O_RDONLY), "rb") as stream:
+                raw = stream.read(BRIDGE_MAX_CONTEXT_BYTES + 1)
+    except OSError as error:
+        LOGGER.warning(
+            "Bridge context read failed: stage=%s target=%s system_error=%s incident=%s",
+            stage,
+            path.parent if stage == "directory" else path,
+            getattr(error, "winerror", None) or error.errno,
+            getattr(error, "permission_incident_id", ""),
+        )
+        raise
     if len(raw) > BRIDGE_MAX_CONTEXT_BYTES:
         raise ValueError(CONTEXT_INVALID)
     document = json.loads(raw)
@@ -57,6 +74,7 @@ class BridgeGrant:
     session_id: str
     path: Path
     token: str = field(repr=False)
+    shared: bool = False
     owner: Any = field(default=None, repr=False)
     snapshot: tuple[Any, ...] = field(default=(), repr=False)
     native_turn: str = ""
@@ -75,9 +93,15 @@ class BridgeGrant:
     ) -> BridgeGrant:
         token = secrets.token_urlsafe(BRIDGE_CONTEXT_TOKEN_BYTES)
         scope = uuid.uuid4().hex
-        with closing(
-            open_private_directory(canonical_root(root), (BRIDGE_CONTEXT_DIRECTORY, scope))
-        ) as directory:
+        store = bridge_context_directory(root)
+        opened = (
+            open_shared_context_directory(store, scope)
+            if WINDOWS_CONTEXT
+            else closing(
+                open_private_directory(canonical_root(root), (BRIDGE_CONTEXT_DIRECTORY, scope))
+            )
+        )
+        with opened as directory:
             document = {
                 "version": BRIDGE_CONTEXT_VERSION,
                 "session_id": session_id,
@@ -86,20 +110,26 @@ class BridgeGrant:
                 "socket": str(socket or ""),
                 "workdir": str(workdir or root),
             }
+            raw = json.dumps(document).encode()
             with os.fdopen(
-                directory.open_private(CONTEXT_FILENAME, os.O_WRONLY | os.O_CREAT | os.O_EXCL), "wb"
+                directory.open_private(
+                    BRIDGE_CONTEXT_FILENAME, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                ),
+                "wb",
             ) as stream:
-                stream.write(json.dumps(document).encode())
+                stream.write(raw)
                 stream.flush()
-            path = directory.path / CONTEXT_FILENAME
-        return cls(key, session_id, path, token)
+            path = directory.path / BRIDGE_CONTEXT_FILENAME
+        return cls(key, session_id, path, token, shared=WINDOWS_CONTEXT)
 
     @property
     def environment(self) -> dict[str, str]:
         return {BRIDGE_CONTEXT_ENV: str(self.path)}
 
     def restrict(self, permission: PermissionIntent) -> PermissionIntent:
-        """Deny peer grants while exposing only this immutable execution context."""
+        """POSIX isolates peer grants; Windows explicitly permits shared task reads."""
+        if self.shared:
+            return permission
         root = self.path.parent.parent
         return replace(
             permission,
@@ -164,14 +194,21 @@ class BridgeGrant:
         self.owner = None
         self.snapshot = ()
         try:
-            with closing(open_private_directory(canonical_root(self.path.parent), ())) as directory:
-                try:
-                    directory.remove_private(self.path.name)
-                except FileNotFoundError:
-                    pass
-            with closing(
-                open_private_directory(canonical_root(self.path.parent.parent), ())
-            ) as directory:
-                directory.rmdir(self.path.parent.name)
+            if self.shared:
+                with shared_context_lock(self.path.parent.parent):
+                    self._remove_files()
+            else:
+                self._remove_files()
         except FileNotFoundError:
             pass
+
+    def _remove_files(self) -> None:
+        with closing(open_private_directory(canonical_root(self.path.parent), ())) as directory:
+            try:
+                directory.remove_private(self.path.name)
+            except FileNotFoundError:
+                pass
+        with closing(
+            open_private_directory(canonical_root(self.path.parent.parent), ())
+        ) as directory:
+            directory.rmdir(self.path.parent.name)

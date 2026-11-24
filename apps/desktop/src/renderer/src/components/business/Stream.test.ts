@@ -103,26 +103,15 @@ test('subagent progress reuses main agent thinking and tool presenters', () => {
   contains('conversation(SUBAGENT_ACTION_KEYS[key].key)', { attribute: 'label' })
 })
 
-test('turn sources sit next to the answer before artifacts and copy actions', () => {
-  const message = jsxWithAttributes(streamSource, { className: 'group/message' })
-  const answer = message.indexOf('<AnnotatedAnswer')
-  const sources = message.indexOf('{sourcesContent}')
-  const artifacts = message.indexOf('{trailingContent}')
-  const actions = message.indexOf('<MessageActions')
-  assert.ok(answer >= 0 && sources > answer)
-  assert.ok(artifacts > sources && actions > sources)
-  expressions(message)('!item.turnId', { attribute: 'showSources' })
-  expressions(message)('loadAnswerImage', { attribute: 'loadRemoteImage' })
+test('answer content retains per-message sources and image loading', () => {
+  expressions(streamSource)('!item.turnId', { attribute: 'showSources' })
   expressions(streamSource)('loadAnswerImage', { attribute: 'loadRemoteImage' })
 })
 
-test('turn sources use the final answer anchor with a card-only fallback', () => {
+test('turn sources use one footer for answers and card-only turns', () => {
   const contains = expressions(streamSource)
   contains(
-    'finalAgentRows.has(index) && row.item.turnId ? renderTurnSources(row.item.turnId) : undefined'
-  )
-  contains(
-    'turnId && !turnsWithFinalAgent.has(turnId) && !rows.slice(index + 1).some((candidate) => rowTurnId(candidate) === turnId) && renderTurnSources(turnId)'
+    'turnId && !rows.slice(index + 1).some((candidate) => rowTurnId(candidate) === turnId) && renderTurnSources(turnId)'
   )
   contains("thread.sessionId && thread.turnOutcomes?.[turnId] !== 'running'", 'renderTurnSources')
   assert.equal(streamSource.match(/<TurnCitationSources\b/g)?.length, 1)

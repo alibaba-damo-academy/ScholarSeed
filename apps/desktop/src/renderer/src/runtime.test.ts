@@ -1258,6 +1258,35 @@ test('recoverable notice JSX renders localized messages, pending buttons and bou
   }
 })
 
+test('resource finalization projects separately from blocked recovery', () => {
+  const settling = projectSessionState({
+    state: 'idle',
+    runtime_id: 'codex',
+    recovery_pending: true,
+    recovery_blocked: false,
+    resource_finalizing: true,
+  })
+  assert.equal(settling.running, false)
+  assert.equal(settling.recoveryPending, true)
+  assert.equal(settling.resourceFinalizing, true)
+  const blocked = projectSessionState({
+    state: 'failed',
+    runtime_id: 'codex',
+    recovery_pending: true,
+    recovery_blocked: true,
+  })
+  assert.equal(blocked.recoveryBlocked, true)
+  assert.equal(blocked.resourceFinalizing, false)
+  const settled = projectSessionState({
+    state: 'idle',
+    runtime_id: 'codex',
+    recovery_pending: false,
+  })
+  assert.equal(settled.resourceFinalizing, false)
+  const incremental = projectSessionState({ state: 'idle', runtime_id: 'codex' })
+  assert.equal('resourceFinalizing' in incremental, false)
+})
+
 test('assistant copy action requires text, a stopped turn and no pending confirmation', () => {
   const stream = readFileSync(new URL('./components/business/Stream.tsx', import.meta.url), 'utf8')
   const syntax = ts.createSourceFile(
@@ -1343,7 +1372,9 @@ test('successful preparation reconnects only an existing failed session', async 
     if (
       ts.isBlock(node) &&
       node.statements.some(
-        (statement) => statement.getText(syntax) === 'preparationController = controller'
+        (statement) =>
+          ts.isTryStatement(statement) &&
+          statement.tryBlock.getText(syntax).includes('requestSessionResume(sid)')
       )
     )
       blocks.push(node)
@@ -1371,10 +1402,10 @@ test('successful preparation reconnects only an existing failed session', async 
           threads: { thread: { sessionId, resumeState } },
           turnLaunch: null as unknown,
         }
+        const preparationController = new AbortController()
         const result = await runInNewContext(script, {
-          AbortController,
-          preparationController: undefined,
-          preparationWait: { current: null },
+          preparationController,
+          preparationWait: { current: preparationController },
           preparationInstanceId: undefined,
           optimisticUserMessage: { itemId: 'message' },
           clientUserMessageId: 'message',
@@ -1511,16 +1542,23 @@ test('recovery check keeps a live turn running independently of pending settleme
     assert.deepEqual(projectRecoveryCheck({ ...response, activity_active: true }), {
       recoveryBlocked: false,
       recoveryPending: pending,
+      resourceFinalizing: false,
       running: true,
       status: 'running',
     })
     assert.deepEqual(projectRecoveryCheck({ ...response, activity_active: false }), {
       recoveryBlocked: false,
       recoveryPending: pending,
+      ...(!pending ? { resourceFinalizing: false } : {}),
       running: false,
       status: 'done',
     })
   }
+  assert.equal(
+    projectRecoveryCheck({ ok: false, recovery_blocked: true, recovery_pending: true })
+      .resourceFinalizing,
+    false
+  )
 })
 
 test('recovery check ignores superseded recovery state, not ordinary stream progress', () => {
@@ -2186,6 +2224,35 @@ test('session open validates and allow-lists the typed recovery snapshot', () =>
   assert.equal('response' in (safeHil ?? {}), false)
 })
 
+test('session open requires a boolean finalization marker and pending settlement', () => {
+  const snapshot = {
+    session_id: 'session-1',
+    running: false,
+    uncertain_operations: [],
+    unknown_outcome: false,
+    active_turn_id: null,
+  }
+  for (const fields of [
+    { resource_finalizing: 'true', recovery_pending: true },
+    { resource_finalizing: null, recovery_pending: true },
+    { resource_finalizing: true },
+    { resource_finalizing: true, recovery_pending: false },
+  ]) {
+    const parsed = parseOpenSessionResponse({ ...snapshot, ...fields })
+    assert.ok('error' in parsed)
+    assert.equal(parsed.applicationFailure?.key, 'request.invalidRecovery')
+  }
+  for (const marker of [undefined, false, true]) {
+    const parsed = parseOpenSessionResponse({
+      ...snapshot,
+      recovery_pending: marker === true,
+      resource_finalizing: marker,
+    })
+    assert.ok(!('error' in parsed))
+    assert.equal(parsed.resource_finalizing, marker)
+  }
+})
+
 for (const kind of ['user_input', 'permission', 'command_approval']) {
   test(`session open restores a waiting turn with pending ${kind}`, () => {
     const pendingHil = [
@@ -2636,6 +2703,45 @@ test('provider retries are not presented as agent connection recovery', async ()
     formatRuntimeStatus(status.text, locale.getFixedT(null, 'conversation')),
     /连接中断/
   )
+  const recovered = {
+    ...providerRetry,
+    state: 'recovered' as const,
+    strategy: 'none' as const,
+    retryability: 'terminal' as const,
+    safe_error: 'codex_provider_recovered',
+  }
+  const active = { ...thread(), ...update, running: true, status: 'running' as const }
+  const recovery = applyRuntimeIncident({ threads: { [active.id]: active } }, active.id, {
+    data: recovered,
+    turn_id: 'turn-provider',
+    seq: 14,
+  })
+  const restored = recovery.threads[active.id]
+  const replayed = reportRuntimeIncident(restored, recovered, 'turn-provider', undefined, 14)
+  assert.equal(replayed.conversation?.length, 1)
+  const recoveredStatus = replayed.conversation?.[0]
+  assert.ok(recoveredStatus?.kind === 'status' && typeof recoveredStatus.text !== 'string')
+  assert.equal(recoveredStatus.incidentId, providerRetry.incident_id)
+  assert.equal(recoveredStatus.eventSeq, 14)
+  assert.equal(
+    formatRuntimeStatus(recoveredStatus.text, locale.getFixedT(null, 'conversation')),
+    '模型服务已恢复响应'
+  )
+  await locale.changeLanguage('en')
+  assert.equal(
+    formatRuntimeStatus(recoveredStatus.text, locale.getFixedT(null, 'conversation')),
+    'The model service is responding again'
+  )
+  const nextRetry = reportRuntimeIncident(
+    { ...restored, ...replayed },
+    { ...providerRetry, incident_id: 'provider-next-request' },
+    'turn-provider',
+    undefined,
+    15
+  )
+  assert.equal(nextRetry.conversation?.length, 2)
+  assert.equal(restored.running, true)
+  assert.equal(restored.status, 'running')
 })
 
 test('resume status retains retry action ownership and renders parameters after language changes', async () => {

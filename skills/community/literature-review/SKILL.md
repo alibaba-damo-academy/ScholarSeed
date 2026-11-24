@@ -13,8 +13,8 @@ description_zh: >-
   快速模式基于摘要生成Markdown，不含图片；标准模式支持全文分析、
   图表及Markdown、PDF或DOCX交付。
 metadata:
-  version: "2026.11.23+1"
-version: "2026.11.23+1"
+  version: "2026.11.24+1"
+version: "2026.11.24+1"
 ---
 # Literature review
 
@@ -433,7 +433,14 @@ Report the evidence actually used. Scope scientific claims to that evidence and 
 does not establish evidence that was unavailable.
 
 Standard prioritizes existing framework cards. `workflow evidence --from fulltext` prepares missing materials
-and returns the outline or actionable diagnostics. Follow its result; unavailable full text may use abstracts
+through Serve. On `REVIEW_MATERIALS_REQUIRED`, check `scholarseed-cli literature review --help`
+and run the operation with
+`checkpoint=materials` and the activated workspace in the current authorized thread. Inspect the
+completed papers and failures, then resume `workflow evidence --from processing`. Reuse completed
+papers on retry; request fresh consent only when the selected source or authorization changes.
+If processing reports `REVIEW_MATERIALS_FAILED`, inspect the named papers and validation errors.
+An explicit `papers retry-extraction --ids <paper IDs>` reopens only those attempts.
+Follow the workflow's next action; unavailable full text may use abstracts
 under the agreed fallback policy. Task caching does not add papers to the library: the user decides whether
 to import after delivery. Task metadata adjustments do not overwrite library records.
 

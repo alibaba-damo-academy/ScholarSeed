@@ -14,6 +14,7 @@ import { catalogue, useCatalogue } from '../literature/catalog'
 import type { GlobalHit, SearchGroupCount } from './api'
 import { searchEverything } from './api'
 import { highlightRanges } from './highlight'
+import { searchIsBlocked, searchShortcut } from './keyboard'
 
 /** 搜索防抖，避免边打字边打后端。 */
 const SEARCH_DEBOUNCE_MS = 240
@@ -103,8 +104,20 @@ export function GlobalSearch(): React.JSX.Element {
   const [counts, setCounts] = useState<Record<string, SearchGroupCount>>({})
   const [expanded, setExpanded] = useState<Record<string, number>>({})
   const [loading, setLoading] = useState(false)
+  const scrimRef = useRef<HTMLDivElement | null>(null)
+  const inputRef = useRef<HTMLInputElement | null>(null)
   const resultsRef = useRef<HTMLDivElement | null>(null)
   const requestGeneration = useRef(0)
+
+  useEffect(() => {
+    const handleSearch = (event: KeyboardEvent): void => {
+      if (searchShortcut(event) !== 'project' || searchIsBlocked(scrimRef.current)) return
+      event.preventDefault()
+      inputRef.current?.focus()
+    }
+    window.addEventListener('keydown', handleSearch)
+    return () => window.removeEventListener('keydown', handleSearch)
+  }, [])
 
   // 文献总览的项目筛选由 literature catalogue 持有；进入该视图时
   // homeSelectedProjectId 会被清空，不能再把它当成全局搜索的项目范围。
@@ -222,11 +235,12 @@ export function GlobalSearch(): React.JSX.Element {
   const format = createFormatters(i18n.resolvedLanguage === 'en' ? 'en' : 'zh')
 
   return (
-    <div className="vds-modal-scrim" data-testid="global-search">
+    <div className="vds-modal-scrim" data-testid="global-search" ref={scrimRef}>
       <div className="vds-modal-backdrop" onClick={close} />
       <div className="vds-search-modal relative flex flex-col gap-[var(--vds-space-4)] self-start mt-[var(--vds-global-search-panel-offset-top)] w-[var(--vds-global-search-panel-width)] max-h-[var(--vds-global-search-panel-max-height)] pb-[var(--vds-space-3)] border border-[var(--vds-border-default)] rounded-[var(--vds-radius-8)] bg-[var(--vds-bg-white-default)] shadow-[var(--vds-global-search-panel-shadow)]">
-        <label className="vds-search-field flex items-center gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] text-[var(--vds-text-placeholder)] [&>.vds-field]:min-w-0 [&>.vds-field]:flex-1">
+        <label className="vds-search-field flex items-center gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] border-b border-[var(--vds-divider-menu)] text-[var(--vds-text-placeholder)] [&>.vds-field]:min-w-0 [&>.vds-field]:flex-1">
           <Input
+            ref={inputRef}
             autoFocus
             unstyled
             className="!h-auto !min-h-0 !border-0 !p-0 bg-transparent text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)] placeholder:text-[var(--vds-text-placeholder)] focus:outline-none"
@@ -247,7 +261,9 @@ export function GlobalSearch(): React.JSX.Element {
           data-testid="global-search-results"
           ref={resultsRef}
         >
-          {hits === null ? (
+          {loading ? (
+            <div className={SEARCH_HINT_CLASS}>{t('search.project.loading')}</div>
+          ) : hits === null ? (
             <div className={SEARCH_GROUP_CLASS} data-testid="search-recent">
               <div className={SEARCH_GROUP_HEADING_CLASS}>
                 <Clock3 size={14} strokeWidth={1.45} />
@@ -305,8 +321,6 @@ export function GlobalSearch(): React.JSX.Element {
                 />
               )}
             </div>
-          ) : loading ? (
-            <div className={SEARCH_HINT_CLASS}>{t('search.project.loading')}</div>
           ) : grouped.length === 0 ? (
             <EmptyState variant="compact" data-testid="search-empty" title={t('search.noHits')} />
           ) : (

@@ -2,7 +2,7 @@ import { Onboarding } from '../contracts/onboarding'
 import { FEEDBACK_RECORDER_START_EVENT } from '../../../feedback'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { Blocks, Box, LibraryBig, Newspaper } from 'lucide-react'
+import { Blocks, Box, LibraryBig, Newspaper, Triangle } from 'lucide-react'
 
 import { accountDisplayText } from '../account'
 import { featureRegistry } from '../app/composition'
@@ -19,7 +19,7 @@ import { useTaskCenter } from '../components/business/taskCenterContext'
 import { UpdateEntry } from '../components/business/UpdateEntry'
 import { IconFont } from '../components/primitive/Iconfont'
 import { Button, Popover, PopoverContent, PopoverTrigger, Tooltip } from '../components/ui'
-import { cx, navigationRailButtonClassName } from '../components/ui'
+import { cx, navigationRailButtonClassName, resizableHandleClassName } from '../components/ui'
 import { Icon } from '../icons'
 import { useApp } from '../store'
 
@@ -55,11 +55,16 @@ const activityIconFor = (key: string, icon: ActivityItem['icon']): React.JSX.Ele
 // 之上, 同层级下 DOM 在后的面板会盖住本栏子元素; 但必须留在浮层带 (60 起) 之下,
 // 否则项目切换弹层/全局搜索遮罩会被本栏盖住。见 design/zindex.css 的不变量注释。
 const ACTIVITY_RAIL_CLASS_NAME =
-  'vds-activity-rail relative z-[var(--vds-z-rail)] has-[.vds-tooltip--open]:z-[var(--vds-z-tooltip)] box-border flex w-[var(--vds-layout-rail-width)] flex-none flex-col items-center gap-[var(--vds-space-2)] border-r border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] py-[var(--vds-space-4)]'
+  'vds-activity-rail relative z-[var(--vds-z-rail)] has-[.vds-tooltip--open]:z-[var(--vds-z-tooltip)] box-border flex w-[var(--vds-layout-rail-width)] flex-none flex-col items-center gap-[var(--vds-space-2)] border-r border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] py-[var(--vds-space-4)] transition-[width] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none'
 const ACTIVITY_RAIL_MAIN_CLASS_NAME =
   'grid content-start justify-items-center gap-[var(--vds-space-1)] [--vds-layout-rail-button-width:var(--vds-layout-rail-labeled-button-width)] [--vds-layout-rail-button-height:var(--vds-layout-rail-labeled-button-height)] [--vds-layout-rail-icon-size:var(--vds-layout-rail-labeled-icon-size)]'
 const ACTIVITY_RAIL_FOOTER_CLASS_NAME = 'mt-auto grid justify-items-center gap-[var(--vds-space-1)]'
-const ACTIVITY_BUTTON_CLASS_NAME = navigationRailButtonClassName
+const ACTIVITY_BUTTON_CLASS_NAME = cx(
+  navigationRailButtonClassName,
+  '!transition-[width,height,gap,background-color,border-color,color,opacity] !duration-[var(--vds-duration-normal)] motion-reduce:!transition-none [&>svg]:transition-[width,height] [&>svg]:duration-[var(--vds-duration-normal)] [&>svg]:ease-[var(--vds-ease-standard)] motion-reduce:[&>svg]:transition-none'
+)
+const RAIL_TOGGLE_ICON_CLASS_NAME =
+  'pointer-events-none absolute left-1/2 top-1/2 z-[var(--vds-z-local-raised)] size-[var(--vds-layout-rail-toggle-icon-size)] -translate-x-1/2 -translate-y-1/2 text-[var(--vds-icon-outline-default)] opacity-0 transition-[rotate,opacity] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none group-hover/rail-toggle:opacity-[var(--vds-opacity-full)] group-focus-visible/rail-toggle:opacity-[var(--vds-opacity-full)]'
 // Keep the selected foreground above the shared rail button's default and hover colors.
 const ACTIVITY_BUTTON_ACTIVE_CLASS_NAME =
   'is-active bg-[var(--vds-bg-gray-active)] !text-[var(--vds-text-primary)]'
@@ -93,7 +98,15 @@ const avatarText = (name: string): string => Array.from(name).slice(0, 1).join('
  * 侧栏底部共用同一份实现 —— 两个表面按 mainView 互斥挂载，PRD 要求登录态变化时
  * 「任意模块」的头像入口都同步，所以这里不能各存一份身份 state。
  */
-export function ActivityRail(): React.JSX.Element {
+export function ActivityRail({
+  collapsed,
+  onToggle,
+  headerAbove = false,
+}: {
+  collapsed: boolean
+  onToggle: () => void
+  headerAbove?: boolean
+}): React.JSX.Element {
   const { state, set, act, closeMenus } = useApp()
   const { t, i18n } = useTranslation('shell')
   const englishNavigation = (i18n.resolvedLanguage || i18n.language).split('-')[0] === 'en'
@@ -123,8 +136,48 @@ export function ActivityRail(): React.JSX.Element {
 
   return (
     <>
-      <nav className={ACTIVITY_RAIL_CLASS_NAME} aria-label={ui('navigation.modules')}>
-        <div className={ACTIVITY_RAIL_MAIN_CLASS_NAME}>
+      <nav
+        className={ACTIVITY_RAIL_CLASS_NAME}
+        aria-label={ui('navigation.modules')}
+        data-collapsed={collapsed}
+      >
+        <Tooltip
+          content={t(collapsed ? 'navigation.expand' : 'navigation.collapse')}
+          side="right"
+          portalled
+          className={cx(
+            '!absolute right-0 z-[var(--vds-z-local-control)] !w-[var(--vds-resizable-handle-active-size)] translate-x-1/2',
+            headerAbove
+              ? 'top-[calc(-1*var(--vds-workbench-header-height))] h-[calc(100%+var(--vds-workbench-header-height))]'
+              : 'top-0 h-full'
+          )}
+        >
+          <Button
+            unstyled
+            aria-label={t(collapsed ? 'navigation.expand' : 'navigation.collapse')}
+            aria-expanded={!collapsed}
+            onClick={onToggle}
+            data-testid="activity-rail-toggle"
+            className={cx(
+              resizableHandleClassName,
+              'no-drag group/rail-toggle h-full w-full !flex-none !cursor-pointer !bg-transparent before:!hidden after:![background-image:none]'
+            )}
+          >
+            <Triangle
+              aria-hidden="true"
+              fill="currentColor"
+              stroke="none"
+              className={cx(RAIL_TOGGLE_ICON_CLASS_NAME, collapsed ? 'rotate-90' : '-rotate-90')}
+            />
+          </Button>
+        </Tooltip>
+        <div
+          className={
+            collapsed
+              ? 'grid content-start justify-items-center gap-[var(--vds-space-1)]'
+              : ACTIVITY_RAIL_MAIN_CLASS_NAME
+          }
+        >
           {items.map((view) => {
             const labelKey = ACTIVITY_LABEL_KEYS[view.key as keyof typeof ACTIVITY_LABEL_KEYS]
             const label = labelKey ? t(labelKey) : view.label(i18n, { hasProject: false })
@@ -142,7 +195,8 @@ export function ActivityRail(): React.JSX.Element {
                     className={cx(
                       ACTIVITY_BUTTON_CLASS_NAME,
                       englishNavigation && 'grid-cols-[minmax(0,1fr)]',
-                      'content-center gap-[var(--vds-space-1)] px-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] aria-[current=false]:hover:text-[var(--vds-text-tertiary)] focus-visible:shadow-[var(--vds-focus-ring)]',
+                      'content-center px-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] aria-[current=false]:hover:text-[var(--vds-text-tertiary)] focus-visible:shadow-[var(--vds-focus-ring)]',
+                      collapsed ? 'gap-0' : 'gap-[var(--vds-space-1)]',
                       current && ACTIVITY_BUTTON_ACTIVE_CLASS_NAME
                     )}
                     aria-label={label}
@@ -157,8 +211,12 @@ export function ActivityRail(): React.JSX.Element {
                   >
                     {activityIconFor(view.key, view.icon)}
                     <span
+                      aria-hidden={collapsed}
                       className={cx(
-                        'min-w-0 truncate',
+                        'min-w-0 truncate transition-[max-height,opacity] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none',
+                        collapsed
+                          ? 'max-h-0 opacity-0'
+                          : 'max-h-[var(--vds-lh-body-lv1)] opacity-[var(--vds-opacity-full)]',
                         englishNavigation
                           ? 'w-max max-w-[calc(var(--vds-layout-rail-width)-var(--vds-space-2))] justify-self-center'
                           : 'max-w-full'

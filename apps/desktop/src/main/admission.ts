@@ -5,6 +5,7 @@ import { promisify } from 'node:util'
 import { app, clipboard, dialog, Notification } from 'electron'
 import { startupAdmissionText } from './localization'
 import { redactDiagnosticError } from './redaction'
+import { repairFailureEvidence } from './restoration.ts'
 import type { SquirrelStartupStatus } from './squirrelstartup'
 
 const ACTION = { retry: 0, copy: 1, quit: 2 } as const
@@ -81,7 +82,9 @@ export async function reportMacRepair(
     version: app.getVersion(),
     hasSelection,
     ...(result ? { requestId: result.requestId, targetBuild: result.targetBuild } : {}),
-    ...(failure === undefined ? {} : { error: redactDiagnosticError(failure) }),
+    ...(failure === undefined
+      ? {}
+      : { error: redactDiagnosticError(failure), repair: repairFailureEvidence(failure) }),
   })
   try {
     await run(SYSTEM_LOGGER, ['-p', 'user.notice', '-t', SYSTEM_LOG_TAG, diagnostic], {
@@ -136,8 +139,7 @@ export async function recoverStartupAdmission(
   error: unknown,
   headless: boolean,
   log: (message: string) => void,
-  updatePending = false,
-  offerRepair?: () => Promise<boolean>
+  updatePending = false
 ): Promise<void> {
   log(`[startup] admission refused; preserving storage and update records: ${String(error)}\n`)
   if (
@@ -153,13 +155,6 @@ export async function recoverStartupAdmission(
       await logMacRefusal(refusal, log)
     } catch {
       log('[startup] system admission diagnostic unavailable\n')
-    }
-    if (!headless && offerRepair && (status === 'failed' || status === 'unconfirmed')) {
-      try {
-        if (await offerRepair()) return
-      } catch (failure) {
-        log(`[startup] repair entry refused: ${String(failure)}\n`)
-      }
     }
     try {
       if (!headless) await notifyMacRefusal(status)

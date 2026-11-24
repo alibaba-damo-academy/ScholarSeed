@@ -152,11 +152,77 @@ function fixture(context) {
       }),
     },
   }
-  return { config, journalPath, state, preparation, journal }
+  return { config, journalPath, state, preparation, journal, capture }
 }
 
+contract('retry needs terminal publication and an idle ShipIt while the restored app can run', async (context) => {
+  const { config, journalPath, journal, capture } = fixture(context)
+  const { selection: _selection, ...retry } = { ...config, mode: 'retry' }
+  const record = journal.record
+  fs.mkdirSync(path.join(record.candidate.path, 'Contents'), { recursive: true, mode: 0o700 })
+  Object.assign(record, {
+    source: capture(retry.source),
+    target: capture(retry.target),
+    directory: capture(record.directory.path, false),
+    candidate: capture(record.candidate.path),
+    binding: retry.binding,
+    terminalVersion: '1',
+    failure: { target: capture(retry.target), code: 60 },
+  })
+  const request = JSON.parse(fs.readFileSync(retry.state))
+  request.installationAuthorized = true
+  request.launchAfterInstallation = true
+  fs.writeFileSync(retry.state, JSON.stringify(request))
+  const acknowledgement = path.join(path.dirname(retry.source), '.scholarseed-prepare.plist')
+  const plist = (filename, value) => {
+    execFileSync('/usr/bin/plutil', ['-convert', 'binary1', '-o', filename, '-'], {
+      input: JSON.stringify(value),
+    })
+    fs.chmodSync(filename, 0o600)
+  }
+  plist(acknowledgement, {
+    schema: 1,
+    ready: false,
+    code: 60,
+    source: capture(retry.source, false),
+    target: capture(retry.target, false),
+    binding: retry.binding,
+  })
+  plist(journalPath, journal)
+  assert.throws(() => qualify(retry), { code: 'ERR_TERMINAL_OBSERVATION' })
+  record.failure.publication = {
+    schema: '1',
+    source: record.source,
+    target: record.target,
+    failureTarget: record.failure.target,
+    binding: record.binding,
+    code: record.failure.code,
+    candidate: record.candidate,
+    directory: record.directory,
+  }
+  plist(journalPath, journal)
+  await withProbeImage(path.join(retry.target, 'Contents', 'MacOS'), async (application) => {
+    repair.processScope([application.pid], 0)
+    const holder = qualify(retry)
+    try {
+      const { proof } = JSON.parse(holder.observe())
+      assert.equal(proof.kind, 'terminal-failure-observation')
+      assert.deepEqual(proof.binding, retry.binding)
+      assert.equal(Object.hasOwn(holder, 'repair'), false)
+      assert.throws(() => qualify(retry), { code: 'ERR_TERMINAL_BUSY' })
+    } finally {
+      holder.close()
+    }
+    await withProbeImage(path.join(record.candidate.path, 'Contents', 'MacOS'), (helper) => {
+      repair.processScope([application.pid, helper.pid], 0)
+      assert.throws(() => qualify(retry), { code: 'ERR_TERMINAL_OBSERVATION' })
+    }, { name: 'ShipIt', remove: false })
+  }, { name: 'ScholarSeed', remove: false })
+})
+
 contract('shipped repair library exposes no process-scope or fault-injection controls', (context) => {
-  assert.deepEqual(Object.getOwnPropertyNames(production), ['open', 'observedLaunch'])
+  assert.deepEqual(Object.getOwnPropertyNames(production), ['open', 'observedLaunch', 'abandonPreparation'])
+  assert.throws(() => production.abandonPreparation('{}'), { code: 'ERR_TERMINAL_ARGUMENT' })
   assert.notEqual(fs.realpathSync(library), fs.realpathSync(fixtureLibrary))
   assert.notEqual(path.dirname(fs.realpathSync(library)), path.dirname(fs.realpathSync(fixtureLibrary)))
   const current = fixture(context)
@@ -317,9 +383,13 @@ contract('native handoff-only selection uses real persistent directory identitie
   assert.match(proof.selection.sha256, /^[a-f0-9]{64}$/)
 })
 
-async function withDeletedImage(directory, inspect, anonymousExecutable = false) {
+async function withProbeImage(
+  directory,
+  inspect,
+  { name = 'mapped-sleep', remove = true, anonymousExecutable = false } = {}
+) {
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 })
-  const executable = path.join(directory, 'mapped-sleep')
+  const executable = path.join(directory, name)
   execFileSync('/usr/bin/xcrun', ['clang', '-arch', process.arch === 'x64' ? 'x86_64' : 'arm64', '-x', 'c', '-', '-o', executable], {
     input: '#include <stdio.h>\n#include <unistd.h>\n#include <sys/mman.h>\n' +
       `int main(void) { ${anonymousExecutable ? 'if (mmap(0, getpagesize(), PROT_READ | PROT_EXEC, MAP_PRIVATE | MAP_ANON, -1, 0) == MAP_FAILED) return 2;' : ''} puts("ready"); fflush(stdout); for (;;) pause(); }\n`,
@@ -332,7 +402,7 @@ async function withDeletedImage(directory, inspect, anonymousExecutable = false)
   const ready = once(child.stdout, 'data')
   try {
     assert.equal((await Promise.race([ready.then(([data]) => data.toString()), finished.then(([code, signal]) => `exited:${code}:${signal}`)])).trim(), 'ready')
-    fs.unlinkSync(executable)
+    if (remove) fs.unlinkSync(executable)
     await inspect(child)
     assert.equal(child.exitCode, null)
     assert.equal(child.signalCode, null)
@@ -356,7 +426,7 @@ integration('real kernel mappings allow deleted third-party images, refuse owned
   execFileSync(probe, [path.join(probeRoot, 'preflight-fixture')])
   for (const [owned, anonymousExecutable, expected] of [[false, false, 'absent'], [true, false, 'active'], [false, true, 'unknown']]) {
     const directory = owned ? path.join(current.config.target, 'Contents', 'MacOS') : path.join(path.dirname(current.config.source), 'third-party')
-    await withDeletedImage(directory, (child) => {
+    await withProbeImage(directory, (child) => {
       const observed = JSON.parse(execFileSync(probe, ['--mappings', String(child.pid), `${current.config.target}/Contents/`], { encoding: 'utf8' }))
       context.diagnostic(JSON.stringify({ arch: process.arch, expected, ...observed }))
       assert.equal(observed.activity, expected)
@@ -367,7 +437,7 @@ integration('real kernel mappings allow deleted third-party images, refuse owned
         assert.equal(observed.mappingReads, 2)
         assert.equal(observed.mappingError, 0)
       }
-    }, anonymousExecutable)
+    }, { anonymousExecutable })
   }
 })
 
@@ -375,12 +445,12 @@ integration('deleted third-party image does not hide a running owned image or bl
   const current = fixture(context)
   const foreign = path.join(path.dirname(current.config.source), 'third-party')
   const owned = path.join(current.config.target, 'Contents', 'MacOS')
-  await withDeletedImage(foreign, async (thirdParty) => {
+  await withProbeImage(foreign, async (thirdParty) => {
     repair.processScope([thirdParty.pid], 0)
     const holder = qualify(current.config)
     try { assert.equal(JSON.parse(holder.observe()).proof.kind, 'orphan-preparation-observation') }
     finally { holder.close() }
-    await withDeletedImage(owned, (application) => {
+    await withProbeImage(owned, (application) => {
       // Both inventory orders must retain the owned process rejection.
       for (const scope of [[thirdParty.pid, application.pid], [application.pid, thirdParty.pid]]) {
         repair.processScope(scope, 0)
@@ -395,7 +465,7 @@ integration('denied mapped evidence fails closed without mutating native records
   const before = fs.readFileSync(current.journalPath)
   const state = fs.readFileSync(current.state)
   const entries = fs.readdirSync(current.preparation).sort()
-  await withDeletedImage(path.join(path.dirname(current.config.source), 'permission-denied'), (child) => {
+  await withProbeImage(path.join(path.dirname(current.config.source), 'permission-denied'), (child) => {
     repair.processScope([child.pid], child.pid)
     assert.throws(() => qualify(current.config), (error) =>
       error.code === 'ERR_TERMINAL_OBSERVATION' && error.systemCode === os.constants.errno.EBUSY)
@@ -412,8 +482,8 @@ integration('denied mapped evidence fails closed without mutating native records
 
 integration('unknown anonymous executable memory rejects recovery through the real bridge', async (context) => {
   const current = fixture(context)
-  await withDeletedImage(path.join(path.dirname(current.config.source), 'anonymous-executable'), (child) => {
+  await withProbeImage(path.join(path.dirname(current.config.source), 'anonymous-executable'), (child) => {
     repair.processScope([child.pid], 0)
     assert.throws(() => qualify(current.config), (error) => error.code === 'ERR_TERMINAL_OBSERVATION')
-  }, true)
+  }, { anonymousExecutable: true })
 })

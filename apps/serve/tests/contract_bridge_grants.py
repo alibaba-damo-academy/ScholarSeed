@@ -4,6 +4,8 @@ import asyncio
 import os
 import tempfile
 import unittest
+from contextlib import closing, nullcontext
+from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -13,9 +15,11 @@ from starlette.requests import Request
 from scholarseed_runtime.contract import CommandReceipt, CommandState, PermissionIntent
 from scholarseed_runtime.contract.input import TurnInput
 from scholarseed_runtime.gateway.driver import RuntimeCommandError
+from service import paths
 from service.chat.api.bridge import callback_headers, scoped_bridge_caller
 from service.chat.runtime.live import LiveSession
 from service.chat.runtime.tools import session_service_tools
+from service.platform import grants
 from service.platform.bridge import (
     BRIDGE_CALLBACK_REQUEST_HEADER,
     BRIDGE_CALLBACK_TURN_HEADER,
@@ -33,6 +37,100 @@ from .bridge_baseline import parser
 
 
 class BridgeGrantContracts(unittest.TestCase):
+    def setUp(self):
+        # These contracts exercise POSIX isolation independently of the host OS.
+        platform = patch.object(grants, "WINDOWS_CONTEXT", False)
+        platform.start()
+        self.addCleanup(platform.stop)
+
+    def test_shared_path_uses_os_programdata_and_partitions_account_and_profile(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            with (
+                patch.object(paths, "sys", SimpleNamespace(platform="win32")),
+                patch.object(
+                    paths, "common_data_directory", return_value=str(base / "ProgramData")
+                ) as known,
+                patch.object(
+                    paths.windows, "current_sid", return_value="S-1-5-21-fixture"
+                ) as identity,
+                patch.dict(os.environ, {"ProgramData": str(base / "untrusted")}),
+            ):
+                first = paths.bridge_context_directory(base / "home-a")
+                expected = (
+                    base
+                    / "ProgramData"
+                    / (paths.BRIDGE_SHARED_NAMESPACE + sha256(b"S-1-5-21-fixture").hexdigest())
+                    / paths.storage_instance_id(base / "home-a")
+                    / "bridge-contexts"
+                )
+                self.assertEqual(first, expected)
+                self.assertNotEqual(first, paths.bridge_context_directory(base / "home-b"))
+                identity.return_value = "S-1-5-21-other"
+                self.assertNotEqual(first, paths.bridge_context_directory(base / "home-a"))
+                known.assert_called()
+                self.assertFalse(first.exists())
+            with (
+                patch.object(paths, "sys", SimpleNamespace(platform="darwin")),
+                patch.object(paths, "common_data_directory") as known,
+            ):
+                self.assertEqual(paths.bridge_context_directory(base), base / "bridge-contexts")
+                known.assert_not_called()
+
+    def test_context_read_failure_identifies_stage_without_credentials(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            missing = Path(temporary) / "missing" / "context.json"
+            with (
+                self.assertLogs(grants.LOGGER, level="WARNING") as logs,
+                self.assertRaises(OSError),
+            ):
+                read_context(missing)
+            self.assertIn("stage=directory", logs.output[0])
+            self.assertIn(str(missing.parent), logs.output[0])
+            missing.parent.mkdir(mode=0o700)
+            with (
+                self.assertLogs(grants.LOGGER, level="WARNING") as logs,
+                self.assertRaises(OSError),
+            ):
+                read_context(missing)
+            self.assertIn("stage=file", logs.output[0])
+
+    def test_windows_shared_context_keeps_unrelated_policy_and_revokes_on_close(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with (
+                patch.object(grants, "WINDOWS_CONTEXT", True),
+                patch.object(
+                    grants, "bridge_context_directory", return_value=root / "bridge-contexts"
+                ),
+                patch.object(
+                    grants,
+                    "open_shared_context_directory",
+                    side_effect=lambda store, scope: closing(
+                        grants.open_private_directory(root, (store.name, scope))
+                    ),
+                ),
+                patch.object(grants, "shared_context_lock", return_value=nullcontext()),
+            ):
+                first = BridgeGrant.create("a", "a", "http://localhost", None, root=root)
+                second = BridgeGrant.create("b", "b", "http://localhost", None, root=root)
+                permission = PermissionIntent(
+                    deny_read_roots=(root / "unrelated-secret",), read_only_roots=(root / "tools",)
+                )
+                self.assertEqual(first.restrict(permission), permission)
+                self.assertEqual(read_context(first.path)["token"], first.token)
+                self.assertEqual(read_context(second.path)["session_id"], "b")
+                self.assertNotIn(first.token, first.environment.values())
+                owner = SimpleNamespace(bridge_activity=object(), publication_turn_id="native")
+                first.activate(owner)
+                self.assertTrue(first.authenticates(owner, first.token))
+                first.close()
+                first.close()
+                self.assertFalse(first.authenticates(owner, first.token))
+                self.assertFalse(first.path.exists())
+                self.assertTrue(second.path.exists())
+                second.close()
+
     def test_private_scope_exposes_only_own_context_and_close_is_idempotent(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

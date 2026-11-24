@@ -13,12 +13,18 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import AsyncIterator, BinaryIO, Callable, Protocol, runtime_checkable
 
 IMPORT_CANCELLED_ERROR = "import_cancelled"
 DISK_FULL_ERROR = "disk_full"
+
+
+class BuiltinProjectRole(str, Enum):
+    LITERATURE = "literature-overview"
+    DISCOVERY = "paper-discovery"
 
 
 class ArtifactSnapshotFailure(str, Enum):
@@ -762,6 +768,12 @@ class ContentPort(Protocol):
         """Copy one stable generation into a caller-owned seekable stream."""
         ...
 
+    def capture_stable_batch(
+        self, project_id: str
+    ) -> AbstractContextManager[Callable[[str, int, BinaryIO], StableContentCapture]]:
+        """Reuse a reader while resolving current authorization on each capture."""
+        ...
+
     def publish_working_bytes(self, scope: ArtifactScope, path: str, content: bytes) -> bool:
         """Create an exact working file; return True only for identical existing bytes.
 
@@ -918,6 +930,12 @@ class ContentPort(Protocol):
         """Scan every resource once and report each newly discovered logical file."""
         ...
 
+    def scan_resource_inventory(
+        self, project_id: str, *, include_missing: tuple[str, ...] = ()
+    ) -> tuple[tuple[ResourceEntry, ...], dict[str, str | None]]:
+        """Enumerate resources and qualify their repository ownership in one pass."""
+        ...
+
     def resource_entries(
         self, project_id: str, paths: tuple[str, ...]
     ) -> tuple[ResourceEntry, ...]:
@@ -1002,6 +1020,10 @@ class ContentPort(Protocol):
 
     def projects(self) -> tuple[ProjectRef, ...]:
         """已登记的全部项目。"""
+        ...
+
+    def builtin_project_roles(self) -> dict[str, BuiltinProjectRole]:
+        """Registered project identities dedicated to built-in workspaces."""
         ...
 
     def create_project(self, name: str) -> ProjectRef:
