@@ -1,7 +1,7 @@
 import React from 'react'
-import { X } from 'lucide-react'
 import type { ComposerDraftStore } from '../../draft'
-import { IconButton, Input, Textarea, type TextareaProps } from '../ui'
+import { AttachmentContainer } from '../primitive'
+import { Input, Textarea, type TextareaProps } from '../ui'
 import { acceptsPrediction } from '../../prediction'
 
 const COMPOSITION_KEY_CODE = 229
@@ -36,6 +36,13 @@ function focusTemplateStart(field: HTMLSpanElement | null, offset = 0): void {
   host.ownerDocument
     .getSelection()
     ?.collapse(node, node instanceof Text ? Math.min(offset, node.length) : 0)
+}
+
+function templateRangeStart(host: HTMLElement, range: Range): number {
+  const before = range.cloneRange()
+  before.setStart(host, 0)
+  before.setEnd(range.startContainer, range.startOffset)
+  return before.toString().replace(TEMPLATE_FIELD_CARET, '').length
 }
 
 function referenceBounds(element: Element): DOMRect[] {
@@ -218,6 +225,44 @@ export const ComposerEditor = React.memo(function ComposerEditor({
   const boundaries = React.useRef<(HTMLInputElement | null)[]>([])
   const pendingBoundary = React.useRef<number | null>(null)
   const hasReferences = Boolean(references?.length)
+  const editorRoot = React.useRef<HTMLDivElement>(null)
+  const [caretPosition, setCaretPosition] = React.useState<number | 'text' | null>(null)
+  const backspaceKey =
+    allSelected || caretPosition === null
+      ? undefined
+      : caretPosition === 'text'
+        ? references?.at(-1)?.key
+        : references?.[caretPosition - 1]?.key
+  const syncCaretPosition = React.useCallback(() => {
+    const root = editorRoot.current
+    const active = root?.ownerDocument.activeElement
+    if (!root || !active || !root.contains(active)) {
+      setCaretPosition(null)
+      return
+    }
+    // Keep the caret's target visible when focus moves from that caret to its remove button.
+    if (active.matches('[data-caret-adjacent="true"] > [data-slot="attachment-remove"]')) return
+    const boundary = boundaries.current.findIndex((input) => input === active)
+    const input = inputRef.current
+    const host = templateInput.current?.parentElement
+    const selection = host?.ownerDocument.getSelection()
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : null
+    const atTextStart =
+      input && active === input
+        ? input.selectionStart === 0 && input.selectionEnd === 0
+        : host &&
+          host.contains(active) &&
+          range?.collapsed &&
+          host.contains(range.startContainer) &&
+          templateRangeStart(host, range) === 0
+    setCaretPosition(boundary >= 0 ? boundary : atTextStart ? 'text' : null)
+  }, [inputRef])
+  React.useEffect(() => {
+    const document = editorRoot.current?.ownerDocument
+    if (!document || !hasReferences || props.disabled || props.readOnly) return
+    document.addEventListener('selectionchange', syncCaretPosition)
+    return () => document.removeEventListener('selectionchange', syncCaretPosition)
+  }, [hasReferences, props.disabled, props.readOnly, syncCaretPosition])
   React.useLayoutEffect(() => {
     if (pendingBoundary.current === null) return
     const boundary = boundaries.current[Math.min(pendingBoundary.current, references?.length ?? 0)]
@@ -376,11 +421,58 @@ export const ComposerEditor = React.memo(function ComposerEditor({
       })
     } else if (result !== false) clear()
   }
-  const referenceBoundary = (
-    reference: ComposerEditorReference,
-    index: number,
-    focusTextStart: () => void
-  ): React.JSX.Element => (
+  const editable = !props.disabled && !props.readOnly
+  const focusPlainStart = (): void => {
+    inputRef.current?.focus()
+    inputRef.current?.setSelectionRange(0, 0)
+    syncCaretPosition()
+  }
+  const focusTracking = {
+    ref: editorRoot,
+    onFocus: syncCaretPosition,
+    onBlur: (event: React.FocusEvent<HTMLDivElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setCaretPosition(null)
+    },
+  }
+  const referenceContent = (reference: ComposerEditorReference): React.ReactNode => {
+    if (!editable || !reference.onRemove || !reference.removeLabel) return reference.content
+    return (
+      <AttachmentContainer
+        data-caret-adjacent={backspaceKey === reference.key}
+        removeLabel={reference.removeLabel}
+        removeVisibility={backspaceKey === reference.key ? 'always' : 'hover'}
+        onRemove={() => {
+          reference.onRemove?.()
+          const field = templateInput.current
+          if (field) focusTemplateField(field)
+          else focusPlainStart()
+        }}
+      >
+        {reference.content}
+      </AttachmentContainer>
+    )
+  }
+  const handleReferenceAtTextStart = (
+    event: React.KeyboardEvent<HTMLTextAreaElement | HTMLSpanElement>
+  ): boolean => {
+    const unmodified = !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey
+    const last = references?.at(-1)
+    if (event.key === 'ArrowLeft' && unmodified && references?.length) {
+      const boundary = boundaries.current[references.length - 1]
+      if (boundary) {
+        event.preventDefault()
+        boundary.focus()
+        return true
+      }
+    }
+    if (event.key === 'Backspace' && unmodified && last?.removeLabel && last.onRemove) {
+      event.preventDefault()
+      last.onRemove()
+      return true
+    }
+    return false
+  }
+  const referenceBoundary = (index: number, focusTextStart: () => void): React.JSX.Element => (
     <Input
       ref={(element) => {
         boundaries.current[index] = element
@@ -389,7 +481,7 @@ export const ComposerEditor = React.memo(function ComposerEditor({
       aria-label={props['aria-label']}
       tabIndex={-1}
       unstyled
-      disabled={props.disabled || props.readOnly || (!template && !reference.onRemove)}
+      disabled={!editable}
       value=""
       className={`!h-auto !w-[var(--vds-space-2)] !min-w-0 cursor-text !rounded-none !border-0 !bg-transparent !p-0 !shadow-none !outline-none [font:inherit]${template ? ' shrink-0 focus:!bg-[var(--vds-brand-light-bg-default)]' : ''}`}
       onChange={(event) => {
@@ -428,7 +520,6 @@ export const ComposerEditor = React.memo(function ComposerEditor({
     />
   )
   if (template) {
-    const editable = !props.disabled && !props.readOnly
     const notifyChange = (): void => {
       onDismissPrediction?.()
       onChange()
@@ -460,30 +551,13 @@ export const ComposerEditor = React.memo(function ComposerEditor({
       if (!['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return
       const range = selection.getRangeAt(0)
       if (!host.contains(range.startContainer) || !host.contains(range.endContainer)) return
-      const before = range.cloneRange()
-      before.setStart(host, 0)
-      before.setEnd(range.startContainer, range.startOffset)
-      const start = before.toString().replace(TEMPLATE_FIELD_CARET, '').length
+      const start = templateRangeStart(host, range)
+      if (range.collapsed && start === 0 && handleReferenceAtTextStart(event)) return
       const end = start + range.toString().replace(TEMPLATE_FIELD_CARET, '').length
       const fieldStart = template.prefix.length
       const fieldEnd =
         fieldStart + (field.textContent ?? '').replace(TEMPLATE_FIELD_CARET, '').length
-      if (event.key === 'ArrowLeft') {
-        const lastBoundary = boundaries.current[(references?.length ?? 0) - 1]
-        if (
-          lastBoundary &&
-          !event.shiftKey &&
-          !event.altKey &&
-          !event.metaKey &&
-          !event.ctrlKey &&
-          range.collapsed &&
-          start === 0
-        ) {
-          event.preventDefault()
-          lastBoundary.focus()
-        }
-        return
-      }
+      if (event.key === 'ArrowLeft') return
       if (event.key === 'ArrowRight') {
         const next = field.nextElementSibling?.firstChild
         if (
@@ -528,7 +602,11 @@ export const ComposerEditor = React.memo(function ComposerEditor({
       notifyChange()
     }
     return (
-      <div data-testid="composer-template" className={`w-full min-w-0 ${typographyClassName}`}>
+      <div
+        {...focusTracking}
+        data-testid="composer-template"
+        className={`w-full min-w-0 ${typographyClassName}`}
+      >
         <div
           className="whitespace-pre-wrap pr-[var(--vds-space-2)] [overflow-wrap:anywhere] leading-[var(--vds-composer-template-field-height)]"
           onClick={(event) => {
@@ -550,24 +628,8 @@ export const ComposerEditor = React.memo(function ComposerEditor({
               className="mr-[var(--vds-space-2)] inline-flex max-w-full items-center align-baseline"
             >
               {editable &&
-                referenceBoundary(reference, index, () =>
-                  focusTemplateStart(templateInput.current)
-                )}
-              {reference.content}
-              {editable && reference.onRemove && reference.removeLabel && (
-                <IconButton
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  icon={<X />}
-                  label={reference.removeLabel}
-                  onClick={() => {
-                    reference.onRemove?.()
-                    const field = templateInput.current
-                    if (field) focusTemplateField(field)
-                  }}
-                />
-              )}
+                referenceBoundary(index, () => focusTemplateStart(templateInput.current))}
+              {referenceContent(reference)}
             </div>
           ))}
           <span
@@ -729,6 +791,13 @@ export const ComposerEditor = React.memo(function ComposerEditor({
           event.nativeEvent.keyCode === COMPOSITION_KEY_CODE
         )
           return
+        if (
+          editable &&
+          event.currentTarget.selectionStart === 0 &&
+          event.currentTarget.selectionEnd === 0 &&
+          handleReferenceAtTextStart(event)
+        )
+          return
         if (acceptsPrediction(event, draft.getSnapshot(), prediction)) {
           event.preventDefault()
           event.stopPropagation()
@@ -748,9 +817,11 @@ export const ComposerEditor = React.memo(function ComposerEditor({
   )
   return (
     <div
+      {...focusTracking}
       className={`relative w-full min-w-0 ${typographyClassName}`}
       onPointerDownCapture={() => setAllSelected(false)}
       onBlur={(event) => {
+        focusTracking.onBlur(event)
         if (!event.currentTarget.contains(event.relatedTarget)) setAllSelected(false)
       }}
       onKeyDownCapture={(event) => {
@@ -783,15 +854,12 @@ export const ComposerEditor = React.memo(function ComposerEditor({
         >
           {references?.map((reference, index) => (
             <React.Fragment key={reference.key}>
-              {referenceBoundary(reference, index, () => {
-                inputRef.current?.focus()
-                inputRef.current?.setSelectionRange(0, 0)
-              })}
+              {referenceBoundary(index, focusPlainStart)}
               <div
                 data-testid={allSelected ? 'composer-selected-reference' : undefined}
                 className={`flex max-w-full shrink-0 items-center ${allSelected ? 'bg-[var(--vds-brand-light-bg-default)]' : ''}`}
               >
-                {reference.content}
+                {referenceContent(reference)}
               </div>
             </React.Fragment>
           ))}
