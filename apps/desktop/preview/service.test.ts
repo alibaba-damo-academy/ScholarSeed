@@ -5038,7 +5038,9 @@ test('real feedback multipart consumer produces isolated receipts without retain
       includeLogs: true,
       includeTrace: true,
       sessionId: 'preview-session',
-      images: [new File(['image payload'], 'private-image.png', { type: 'image/png' })],
+      images: Array.from({ length: 10 }, () =>
+        new File(['image payload'], 'private-image.png', { type: 'image/png' })
+      ),
       recordingReport: new File(['{"schemaVersion":1}'], 'recording.json', {
         type: 'application/json',
       }),
@@ -5052,8 +5054,8 @@ test('real feedback multipart consumer produces isolated receipts without retain
     const state = await runtime.request('/__preview/state', instance)
     assert.equal(state.body.feedback.receipts.length, 1)
     assert.equal(state.body.feedback.receipts[0].id, submitted.id)
-    assert.equal(state.body.feedback.receipts[0].imageCount, 1)
-    assert.equal(state.body.feedback.receipts[0].imageBytes, 13)
+    assert.equal(state.body.feedback.receipts[0].imageCount, 10)
+    assert.equal(state.body.feedback.receipts[0].imageBytes, 130)
     assert.equal(state.body.feedback.receipts[0].collectedLogs, false)
     assert.equal(state.body.feedback.receipts[0].collectedTrace, false)
     for (const secret of [unique, 'private@example.invalid', 'image payload', 'private-image.png'])
@@ -5103,10 +5105,10 @@ test('feedback validates multipart description, image bounds and report schema b
     assert.equal(
       (
         await send('Image count', (form) => {
-          for (let index = 0; index < 6; index++) form.append('images', new File([], 'empty.png'))
+          for (let index = 0; index < 11; index++) form.append('images', new File([], 'empty.png'))
         })
       ).body.detail,
-      'at most 5 images'
+      'at most 10 images'
     )
     assert.equal(
       (

@@ -478,3 +478,75 @@ test('feedback previews preserve the draft, restore focus and release image URLs
     await server.close()
   }
 })
+
+test('feedback shares ten image slots across capture, selection and paste', async () => {
+  const server = await servers.create({
+    cacheKey: 'feedback',
+    configFile: false,
+    root: ROOT_DIR,
+    plugins: [react()],
+    server: { host: '127.0.0.1', port: 0 },
+  })
+  let browser: Browser | undefined
+  try {
+    await server.listen()
+    const url = server.resolvedUrls?.local[0]
+    assert.ok(url)
+    browser = await chromium.launch()
+    const page = await browser.newPage()
+    const submitted: string[][] = []
+    await page.route(FEEDBACK_SUBMISSION_URL, async (route) => {
+      const request = route.request()
+      const body = request.postDataBuffer()
+      assert.ok(body)
+      const form = await new Response(new Uint8Array(body), {
+        headers: { 'Content-Type': request.headers()['content-type'] },
+      }).formData()
+      submitted.push(form.getAll('images').map((file) => (file as File).name))
+      await route.fulfill({ json: { id: FEEDBACK_TICKET } })
+    })
+
+    for (const [language, limit] of [
+      ['中文', '最多附 10 张截图'],
+      ['English', 'Attach up to 10 screenshots'],
+    ]) {
+      await page.goto(new URL(FIXTURE_URL, url).href)
+      await page.getByRole('button', { name: language, exact: true }).click()
+      await page.getByRole('button', { name: 'Open feedback', exact: true }).click()
+      const bytes = await page.getByTestId('feedback-auto-screenshot-thumb').evaluate(
+        async (img: HTMLImageElement) => Array.from(new Uint8Array(await (await fetch(img.src)).arrayBuffer()))
+      )
+      const files = Array.from({ length: 10 }, (_, index) => ({
+        name: `attachment-${index + 1}.png`,
+        mimeType: 'image/png',
+        buffer: Buffer.from(bytes),
+      }))
+      const picker = page.getByTestId('feedback-images')
+      const chips = page.getByTestId('feedback-image-preview')
+      await picker.setInputFiles(files.slice(0, 5))
+      await expect(chips).toHaveCount(5)
+      await picker.setInputFiles(files.slice(5, 9))
+      await expect(chips).toHaveCount(9)
+      await expect(picker).toHaveCount(0)
+
+      const description = page.getByTestId('feedback-description')
+      await description.fill('[Render test] Shared feedback image limit')
+      await description.evaluate((element, png) => {
+        const clipboardData = new DataTransfer()
+        clipboardData.items.add(new File([new Uint8Array(png)], 'overflow.png', { type: 'image/png' }))
+        element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }))
+      }, bytes)
+      await expect(page.getByTestId('feedback-error')).toHaveText(limit)
+      await expect(chips).toHaveText(files.slice(0, 9).map((file) => file.name))
+      await page.getByTestId('feedback-auto-screenshot-remove').click()
+      await picker.setInputFiles(files[9])
+      await expect(chips).toHaveCount(10)
+      await page.getByTestId('feedback-submit').click()
+      await expect(page.getByTestId('feedback-ticket')).toContainText(FEEDBACK_TICKET)
+      assert.deepEqual(submitted.pop(), files.map((file) => file.name))
+    }
+  } finally {
+    await browser?.close()
+    await server.close()
+  }
+})
