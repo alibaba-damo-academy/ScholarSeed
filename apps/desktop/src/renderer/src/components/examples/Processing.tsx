@@ -1,6 +1,5 @@
 import { Fragment, useState, type JSX, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plan, type PlanItem } from '../business/Plan'
 import { Alert, Button } from '../ui'
 import { ConversationAlertExamples } from './Alert'
 import { Scene, instanceCode, type SceneReference } from './Scene'
@@ -82,7 +81,7 @@ export function ProcessingSample({
   kind,
   scene = 'running',
 }: {
-  kind: Exclude<ProcessingKind, 'tools'>
+  kind: 'exceptions'
   scene?: ProcessingScene
 }): JSX.Element | null {
   const { t } = useTranslation('examples')
@@ -113,34 +112,6 @@ export function ProcessingSample({
             {retrying ? t('alerts.retrying') : t('processingPreview.alerts.error.action')}
           </Button>
         }
-      />
-    )
-  }
-  if (kind === 'plan') {
-    const status = scene === 'completed' ? 'done' : scene === 'failed' ? 'failed' : 'running'
-    const items: PlanItem[] = [
-      { id: 'scope', content: t('business.seed.todo.scope'), status: 'done' },
-      { id: 'search', content: t('business.seed.todo.search'), status },
-      {
-        id: 'write',
-        content: t('business.seed.todo.write'),
-        status: status === 'done' ? 'done' : 'todo',
-      },
-    ]
-    return (
-      <Plan
-        id="example-plan"
-        items={items}
-        running={status === 'running'}
-        summary={{
-          status,
-          label:
-            status === 'done'
-              ? t('processingPreview.planSummary.done')
-              : status === 'failed'
-                ? t('processingPreview.planSummary.failed')
-                : t('processingPreview.planSummary.running'),
-        }}
       />
     )
   }
