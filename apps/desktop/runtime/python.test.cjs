@@ -63,7 +63,7 @@ test('Retired Bridge launcher directs callers to Go CLI help and exits nonzero',
     const help = spawnSync(command, args, { encoding: 'utf8' })
     assert.equal(help.status, 1, help.stderr)
     assert.equal(help.stdout, '')
-    assert.match(help.stderr, /scholarseed-cli help/)
+    assert.match(help.stderr, /scholarseed-cli --help/)
     const invocation = process.platform === 'win32'
       ? ['/d', '/s', '/c', `"${launcher}" resource list`]
       : ['resource', 'list']
@@ -72,7 +72,7 @@ test('Retired Bridge launcher directs callers to Go CLI help and exits nonzero',
     })
     assert.equal(denied.status, 1, denied.stderr)
     assert.equal(denied.stdout, '')
-    assert.match(denied.stderr, /scholarseed-cli help/)
+    assert.match(denied.stderr, /scholarseed-cli --help/)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -21,7 +22,10 @@ import (
 	"github.com/alibaba-damo-academy/ScholarSeed/apps/cli/internal/files"
 )
 
-const name = "scholarseed-cli"
+const (
+	name            = "scholarseed-cli"
+	contextFileFlag = "context-file"
+)
 
 type input struct {
 	inline string
@@ -40,7 +44,7 @@ func (err usageError) Error() string { return err.message }
 func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	registry := catalog.Load()
 	root := group(name, "Run ScholarSeed product operations in the current turn.")
-	root.Long = root.Short + "\n\nHelp works offline. Use contract list or contract describe to check availability in the current conversation."
+	root.Long = root.Short + "\n\nUse scholarseed-cli <capability> --help to list operations and scholarseed-cli <capability> <operation> --help for the request. Help works offline."
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.SilenceUsage = true
 	root.SilenceErrors = true
@@ -48,6 +52,8 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	root.SetIn(stdin)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
+	root.PersistentFlags().String(contextFileFlag, "",
+		"Absolute path to the private context file for a live turn (defaults to "+registry.Wire.ContextEnv+").")
 	root.SetHelpCommand(&cobra.Command{
 		Use:   "help [capability] [operation]",
 		Short: "Show offline help for a command.",
@@ -102,10 +108,7 @@ func group(name, summary string) *cobra.Command {
 }
 
 func help(command *cobra.Command) string {
-	if command.Parent() == nil {
-		return name + " help"
-	}
-	return name + " help " + strings.TrimPrefix(command.CommandPath(), name+" ")
+	return command.CommandPath() + " --help"
 }
 
 func operation(wire catalog.Wire, op catalog.Operation, exit *int) *cobra.Command {
@@ -184,11 +187,16 @@ func readInput(command *cobra.Command, values input, grant client.Grant) ([]byte
 }
 
 func run(command *cobra.Command, wire catalog.Wire, op catalog.Operation, values input, callID string) map[string]json.RawMessage {
+	contextFile := command.Flags().Lookup(contextFileFlag)
+	contextPath := contextFile.Value.String()
+	if !contextFile.Changed {
+		contextPath = os.Getenv(wire.ContextEnv)
+	}
 	var grant client.Grant
 	var err error
 	withFile := command.Flags().Changed("request-file")
 	if withFile {
-		grant, err = client.ReadGrant(wire)
+		grant, err = client.ReadGrant(wire, contextPath)
 		if err != nil {
 			return failure(err)
 		}
@@ -202,7 +210,7 @@ func run(command *cobra.Command, wire catalog.Wire, op catalog.Operation, values
 		return failure(client.Failure{Code: "bridge_invalid_parameters", Next: "Provide one UTF-8 JSON object. See " + help(command) + "."})
 	}
 	if !withFile {
-		grant, err = client.ReadGrant(wire)
+		grant, err = client.ReadGrant(wire, contextPath)
 		if err != nil {
 			return failure(err)
 		}
@@ -247,7 +255,7 @@ func addRecovery(result map[string]json.RawMessage, command *cobra.Command) {
 	case code == "bridge_access_denied" || code == "bridge_context_unavailable":
 		next = client.ContextUnavailable.Next
 	case code == "plan_not_enabled":
-		next = "Use plan enable only when the user or an active workflow requires a structured plan. See scholarseed-cli help plan enable."
+		next = "Use plan enable only when the user or an active workflow requires a structured plan. See scholarseed-cli plan enable --help."
 	case code == "bridge_invalid_parameters" || len(result["validation_errors"]) != 0:
 		next = "Correct the rejected fields against " + help(command) + "."
 	case strings.Contains(code, "conflict") || strings.Contains(code, "stale_revision") || strings.Contains(code, "version_mismatch"):

@@ -28,7 +28,7 @@ interaction completed on that basis.
 For Canvas, open the bundled
 [Canvas signatures](canvas.md) and the [Canvas guide](guides/canvas.md), which
 routes to the [Canvas design guide](DESIGN.md) for authoring.
-For calls, use the [component contracts](../scholarseed-cli/contracts/component.jsonl).
+Run `scholarseed-cli component --help` to find operations and use the selected operation's `--help` for the request.
 There is no need to inspect UI source or query the catalog before using the
 same-release signatures. If the host rejects an unknown component or reports a
 registry mismatch, check the current `component/catalog` for the relevant mode.
