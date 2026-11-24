@@ -13,6 +13,7 @@ from scholarseed_runtime.contract import RuntimePermissionMode
 from service.chat.api.bridge import bridge_caller, invalid_bridge_request, session_bridge_admission
 from service.chat.api.commands import SessionCommand, register_session_commands
 from service.chat.constants import PRODUCT_INTERACTION_MANUAL
+from service.chat.persistence.catalog import SessionPrincipal
 from service.chat.runtime.live import LiveSession
 from service.chat.service.scheduling import ScheduledCreation
 from service.chat.service.sessions import SessionService
@@ -30,6 +31,7 @@ from service.scheduling.model import (
     TASK_ID_LIMIT,
     CreateSchedule,
     RunSchedule,
+    RunState,
     Schedule,
     ScheduleCard,
     ScheduleRevision,
@@ -75,6 +77,7 @@ def mount_schedules(
     store: ScheduleStore,
     scheduler: Scheduler,
     open_conversation: Callable[[str, str, str, str], Awaitable[str | None]],
+    completed_turn_summaries: Callable[[SessionPrincipal, dict[str, str]], dict[str, str]],
 ) -> None:
     previous = app.router.lifespan_context
 
@@ -122,10 +125,24 @@ def mount_schedules(
     @app.get(API_ROOT + "/{identity}/conversation")
     def conversation_history(project_id: str, identity: str, request: Request):
         _check_project(store, project_id)
+        owner = request_owner_id(request)
         try:
-            return store.conversation(project_id, identity, request_owner_id(request))
+            history = store.conversation(project_id, identity, owner)
         except ScheduleConflict as error:
             raise HTTPException(404, str(error)) from error
+        runs = history["runs"]
+        summaries = completed_turn_summaries(
+            SessionPrincipal(owner),
+            {
+                run["id"]: run["session_id"]
+                for run in runs
+                if run["session_id"] and run["status"] == RunState.COMPLETED
+            },
+        )
+        for run in runs:
+            if run["id"] in summaries:
+                run["summary"] = summaries[run["id"]]
+        return history
 
     @app.post(API_ROOT + "/{identity}/conversation")
     async def open_task_conversation(project_id: str, identity: str, request: Request):
