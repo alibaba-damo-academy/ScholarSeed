@@ -40,7 +40,7 @@ The experiment at commit `74cc0ae8` separates [page registration](../../apps/des
 ```mermaid
 flowchart LR
     U["User request in ScholarSeed"] --> L["Built-in assistant"]
-    L --> B["scholarseed-bridge CLI"]
+    L --> B["scholarseed-cli CLI"]
     B --> S["Serve business operations"]
     B --> H["Workbench tool discovery and invocation"]
     H --> M["Desktop main process validates session and window"]
@@ -86,7 +86,7 @@ Keep experimental API differences in the adapter. During implementation, check t
 
 ### Tool results returned to the conversation
 
-The pilot invocation waits within a bounded deadline and returns a structured receipt through Desktop main and the `scholarseed-bridge` CLI to the originating assistant turn. Include `request_id`, a `status` of `completed`, `failed`, or `confirmation_required`, and the observed result or a stable error code. A success receipt identifies the opened view and its bound project, or confirms the applied and saved auto-save preference. Credentials and full document content stay out of receipts.
+The pilot invocation waits within a bounded deadline and returns a structured receipt through Desktop main and the `scholarseed-cli` CLI to the originating assistant turn. Include `request_id`, a `status` of `completed`, `failed`, or `confirmation_required`, and the observed result or a stable error code. A success receipt identifies the opened view and its bound project, or confirms the applied and saved auto-save preference. Credentials and full document content stay out of receipts.
 
 A rejected preference write returns `preference_save_failed` and reports any verified visible or saved value. If the toggle changed on screen but saving failed, the assistant explains both outcomes. If the deadline expires before the result is known, return `outcome_unconfirmed`. Check the resulting state before retrying. The assistant reports success only after receiving a matching completion receipt. Any future tool that returns `accepted` for background work must also provide an authorized way to retrieve the terminal result by request ID.
 

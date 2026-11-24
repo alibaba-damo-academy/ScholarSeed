@@ -271,7 +271,6 @@ function TreeRow({
             className="vds-tree-icon inline-flex h-[var(--vds-icon-8)] w-[var(--vds-icon-8)] flex-[0_0_var(--vds-icon-8)] items-center justify-center text-[var(--vds-text-tertiary)] [&>svg]:h-[var(--vds-icon-8)] [&>svg]:w-[var(--vds-icon-8)] [&>svg]:flex-[0_0_auto] [&>svg]:[stroke-width:1.8]"
             data-testid={`tree-icon-${node.path}`}
             data-icon="folder-git"
-            title={t('panel.gitRepository')}
           >
             <FolderGit2 />
           </span>
@@ -311,10 +310,7 @@ function TreeRow({
             onCancel={act.cancelResourceNameDraft}
           />
         ) : (
-          <span
-            className="vds-tree-name min-w-0 flex-1 overflow-hidden whitespace-nowrap text-ellipsis text-[var(--vds-text-tertiary)]"
-            title={linked ? t('panel.linkedName', { name: node.name }) : node.name}
-          >
+          <span className="vds-tree-name min-w-0 flex-1 overflow-hidden whitespace-nowrap text-ellipsis text-[var(--vds-text-tertiary)]">
             {node.name}
           </span>
         )}
@@ -323,7 +319,6 @@ function TreeRow({
             className="shrink-0"
             size="sm"
             tone="neutral"
-            title={t('panel.gitRepository')}
             data-testid={`tree-git-${node.path}`}
           >
             {t('panel.gitLabel')}
@@ -845,7 +840,6 @@ export function ResourcePanel(): React.JSX.Element {
               variant="ghostIcon"
               size="sm"
               label={uiText('refresh')}
-              title={uiText('refresh')}
               data-testid="resource-refresh"
               icon={<RotateCw size={14} strokeWidth={1.8} />}
               onClick={() => void act.reloadResourceTree()}
@@ -854,7 +848,6 @@ export function ResourcePanel(): React.JSX.Element {
               variant="ghostIcon"
               size="sm"
               label={t('panel.collapseAll')}
-              title={t('panel.collapseAll')}
               data-testid="resource-collapse-all"
               // 没有展开的目录时点了也没反应，禁用比无声无息更诚实。
               disabled={!hasExpandedDirs}
@@ -867,7 +860,6 @@ export function ResourcePanel(): React.JSX.Element {
                   variant="ghostIcon"
                   size="sm"
                   label={t('panel.create')}
-                  title={t('panel.create')}
                   aria-pressed={resourceActionsOpen}
                   data-testid="resource-add"
                   icon={

@@ -41,6 +41,10 @@ MPL-2.0 全文随 [lightningcss 原始 LICENSE](lightningcss.txt) 提供，同�
 
 ## 获取对应源码
 
+桌面版 CLI 包含 Go 标准库、Cobra、pflag、purego、mousetrap 和
+golang.org/x/sys。原始许可和固定版本的源码归档见
+[manifest.json](manifest.json) 的 supplements。
+
 上述公开 HTTPS 链接无需公司账户，分别指向 Python sdist 和 lightningcss 的固定提交归档。
 lightningcss 的 npm tarball 主要是 JS 接口，不能代替 Rust 源码；这里的源码链接包含
 Rust 源码、Cargo 配置及上游构建材料，提交号取自 npm 发布元数据 gitHead。

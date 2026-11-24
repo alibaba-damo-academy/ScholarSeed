@@ -27,6 +27,7 @@ import tempfile
 os.environ["SCHOLARSEED_HOME"] = tempfile.mkdtemp(prefix="hotpapers-home-")
 
 import unittest  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
 
 import httpx  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
@@ -35,6 +36,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from service.literature.api.hotpapers import (  # noqa: E402
     DEFAULT_TIMEOUT_SECONDS,
     PREFIX,
+    register_hotpapers_bridge,
     register_hotpapers_routes,
     resolve_timeout_seconds,
 )
@@ -45,6 +47,9 @@ from service.literature.service.hotpapers import (  # noqa: E402
     QUOTA_EXHAUSTED,
     UPSTREAM_FAILED,
 )
+from service.platform.activity import Activities, ActivityDomain  # noqa: E402
+from service.platform.bridge import DISCOVERY_ROUTE_PREFIX  # noqa: E402
+from service.platform.vocabulary import BRIDGE_SESSION_HEADER, BRIDGE_TOKEN_HEADER  # noqa: E402
 
 CATEGORY = "计算机科学/学习与推理|Computer Science/Learning and reasoning"
 PAPER_ID = "arxiv:2611.24274v1"
@@ -115,6 +120,45 @@ class HotpapersProxyTests(unittest.TestCase):
     def get(self, reply: object, query: str = "") -> tuple[httpx.Response, RecordingTransport]:
         client, transport = self.client(reply)
         return client.get(f"{PREFIX}{query}"), transport
+
+    def test_bridge_uses_same_feed_and_validates_active_scope_before_egress(self) -> None:
+        app = FastAPI()
+        activities = Activities()
+        turn = activities.enter(ActivityDomain.TURN)
+        self.addCleanup(turn.close)
+        live = SimpleNamespace(
+            id="session",
+            bridge_token="test-token",
+            turn_activity=turn,
+            ledger=SimpleNamespace(active_turn_id="turn"),
+        )
+        sessions = SimpleNamespace(bridge_caller=lambda key: live if key == live.id else None)
+        recorder = RecordingTransport({"success": True, "data": LIST_DATA})
+        register_hotpapers_bridge(
+            app, sessions, activities=activities, transport=httpx.MockTransport(recorder.handler)
+        )
+        prefix = DISCOVERY_ROUTE_PREFIX
+        headers = {BRIDGE_SESSION_HEADER: live.id, BRIDGE_TOKEN_HEADER: live.bridge_token}
+        with TestClient(app) as client:
+            denied = client.post(prefix + "list", json={"cat": CATEGORY})
+            self.assertEqual(denied.status_code, 403)
+            invalid = client.post(prefix + "list", json={"id": PAPER_ID}, headers=headers)
+            self.assertEqual(invalid.status_code, 400)
+            self.assertEqual(recorder.requests, [])
+            listed = client.post(prefix + "list", json={"cat": CATEGORY}, headers=headers)
+            self.assertEqual(listed.json(), {"ok": True, **LIST_DATA})
+            self.assertEqual(
+                recorder.sent_params, {"listid": str(HOTPAPERS_LIST_ID), "cat": CATEGORY}
+            )
+            self.assertNotIn("authorization", recorder.requests[-1].headers)
+
+            recorder.reply = {"success": True, "data": DETAIL_DATA}
+            detail = client.post(prefix + "detail", json={"id": PAPER_ID}, headers=headers)
+            self.assertEqual(detail.json(), {"ok": True, **DETAIL_DATA})
+            recorder.reply = httpx.Response(429)
+            limited = client.post(prefix + "detail", json={"id": PAPER_ID}, headers=headers)
+            self.assertEqual(limited.status_code, 429)
+            self.assertEqual(limited.json()["error"], QUOTA_EXHAUSTED)
 
     def test_list_passthrough_and_fixed_listid(self) -> None:
         response, transport = self.get({"success": True, "data": LIST_DATA})

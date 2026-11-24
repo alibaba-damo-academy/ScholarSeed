@@ -128,6 +128,25 @@ class ScheduleStore:
             "session_id": session_id,
         }
 
+    def get(self, project_id: str, identity: str, owner: str) -> dict:
+        with transaction(self.database(project_id)) as connection:
+            row = connection.execute(
+                f"SELECT * FROM {TASK_TABLE} WHERE id=? AND owner=?", (identity, owner)
+            ).fetchone()
+        if row is None:
+            raise ScheduleConflict("schedule_not_found")
+        return self.task(row)
+
+    def has_run(self, project_id: str, identity: str, owner: str, run_id: str) -> bool:
+        with transaction(self.database(project_id)) as connection:
+            return (
+                connection.execute(
+                    f"SELECT 1 FROM {RUN_TABLE} WHERE id=? AND task_id=? AND owner=?",
+                    (run_id, identity, owner),
+                ).fetchone()
+                is not None
+            )
+
     def save(
         self,
         project_id: str,
@@ -193,15 +212,32 @@ class ScheduleStore:
                 raise ScheduleConflict("schedule_conflict")
 
     def claim(
-        self, project_id: str, identity: str, *, owner: str | None = None, now: float | None = None
+        self,
+        project_id: str,
+        identity: str,
+        *,
+        owner: str | None = None,
+        now: float | None = None,
+        revision: int | None = None,
+        run_id: str | None = None,
     ) -> dict | None:
         now = time.time() if now is None else now
         with transaction(self.database(project_id), immediate=True) as connection:
+            if (
+                run_id is not None
+                and connection.execute(
+                    f"SELECT 1 FROM {RUN_TABLE} WHERE id=? AND task_id=? AND owner=?",
+                    (run_id, identity, owner),
+                ).fetchone()
+            ):
+                return None
             row = connection.execute(
                 f"SELECT * FROM {TASK_TABLE} WHERE id=?", (identity,)
             ).fetchone()
             if row is None or (owner is not None and owner != row["owner"]):
                 raise ScheduleConflict("schedule_not_found")
+            if revision is not None and revision != row["revision"]:
+                raise ScheduleConflict("schedule_conflict")
             manual = owner is not None
             if not manual and (not row["enabled"] or row["next_at"] > now):
                 return None
@@ -213,7 +249,7 @@ class ScheduleStore:
                 ).fetchone()
             ):
                 raise ScheduleConflict("schedule_running")
-            return self._record(connection, row, project_id, manual=manual, now=now)
+            return self._record(connection, row, project_id, manual=manual, now=now, run_id=run_id)
 
     def _record(
         self,
@@ -224,6 +260,7 @@ class ScheduleStore:
         manual: bool,
         now: float,
         offline_before: float | None = None,
+        run_id: str | None = None,
     ) -> dict:
         schedule = Schedule.model_validate_json(row["body"])
         missed = (
@@ -232,7 +269,7 @@ class ScheduleStore:
             else not manual and now - row["next_at"] > MISFIRE_SECONDS
         )
         status = RunState.MISSED if missed else RunState.RUNNING
-        run_id = str(uuid4())
+        run_id = run_id or str(uuid4())
         connection.execute(
             f"INSERT INTO {RUN_TABLE} VALUES (?,?,?,?,?,?,?,?,?)",
             (

@@ -17,8 +17,15 @@ from typing import Iterator
 
 from service.brand import HOME_ENV, default_home
 from service.content.domain.model import PROJECT_STATE_DIRNAME
+from service.platform import windows
 from service.platform.registry import LEGACY_DIRECTORY, REGISTRY_DIRECTORY
-from service.platform.storage import DIRECTORY_ACL_READ_ACCESS, account_directory, open_directory
+from service.platform.storage import (
+    DIRECTORY_ACL_READ_ACCESS,
+    account_directory,
+    common_data_directory,
+    open_directory,
+)
+from service.platform.vocabulary import BRIDGE_CONTEXT_DIRECTORY
 
 
 def global_home() -> Path:
@@ -321,6 +328,22 @@ def storage_instance_id(root: Path = SCHOLARSEED_HOME) -> str:
 
     canonical = str(Path(root).expanduser().resolve())
     return sha256(canonical.encode("utf-8")).hexdigest()
+
+
+BRIDGE_SHARED_NAMESPACE = "ScholarSeed-Bridge-"
+
+
+def bridge_context_directory(root: Path = SCHOLARSEED_HOME) -> Path:
+    """Keep Windows shared grants outside private profiles; never migrate old grants."""
+    if sys.platform != "win32":
+        return root / BRIDGE_CONTEXT_DIRECTORY
+    account = sha256(windows.current_sid().encode("utf-8")).hexdigest()
+    return (
+        Path(common_data_directory())
+        / f"{BRIDGE_SHARED_NAMESPACE}{account}"
+        / storage_instance_id(root)
+        / BRIDGE_CONTEXT_DIRECTORY
+    )
 
 
 # ── Windows 版本化组件仓库 (proposal 108 §7 / P2a) ─────────────────────────

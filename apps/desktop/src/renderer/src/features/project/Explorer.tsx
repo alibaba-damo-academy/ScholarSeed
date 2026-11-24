@@ -260,7 +260,6 @@ export function Directory({
             <div
               className={`group/explorer-row relative flex h-[var(--vds-space-9)] min-w-0 shrink-0 items-center gap-[calc(var(--vds-space-1)+var(--vds-space-half))] rounded-[var(--vds-radius-4)] px-[var(--vds-space-1)] hover:bg-[var(--vds-bg-white-active)] ${!isDir && selected === node.path ? 'bg-[var(--vds-bg-white-active)]' : ''} ${dragTarget === node.path ? 'ring-2 ring-[var(--vds-border-brand)]' : ''}`}
               data-testid={`explorer-node-${node.path}`}
-              title={node.path}
               onContextMenu={(event) => {
                 event.preventDefault()
                 onMenu(node, event.clientX, event.clientY)
@@ -898,7 +897,6 @@ export function Explorer({
               size="sm"
               icon={icon}
               label={label}
-              title=""
               ref={id === 'explorer-search' ? searchButtonRef : undefined}
               aria-expanded={id === 'explorer-search' ? searchOpen : undefined}
               aria-controls={id === 'explorer-search' ? 'explorer-search-input' : undefined}
@@ -974,7 +972,6 @@ export function Explorer({
                     key={node.path}
                     variant="ghost"
                     disabled={!node.available}
-                    title={node.path}
                     data-testid={`explorer-search-result-${node.path}`}
                     className="!h-auto min-h-[var(--vds-space-9)] min-w-0 !justify-start !gap-[var(--vds-space-2)] !px-[var(--vds-space-2)] !text-left"
                     onClick={() => choose(node)}
@@ -995,7 +992,6 @@ export function Explorer({
         <div className={searching ? 'hidden' : 'contents'}>
           <div
             className="flex h-[var(--vds-space-9)] shrink-0 items-center gap-[calc(var(--vds-space-1)+var(--vds-space-half))] rounded-[var(--vds-radius-4)] px-[var(--vds-space-1)] hover:bg-[var(--vds-bg-white-active)]"
-            title={project.path}
             data-testid="explorer-root"
             onContextMenu={(event) => {
               event.preventDefault()
@@ -1073,7 +1069,6 @@ export function Explorer({
           icon={<FolderTree />}
           label={collapsed ? t('explorerExpandTree') : t('explorerHideTree')}
           className="aria-pressed:!bg-[var(--vds-explorer-tree-active-bg)]"
-          title=""
           aria-expanded={!collapsed}
           aria-pressed={!collapsed}
           aria-controls="project-explorer-tree"
@@ -1085,7 +1080,6 @@ export function Explorer({
         ref={breadcrumbRef}
         className="relative min-w-0 flex-1 overflow-hidden"
         label={t('explorerPath')}
-        title={breadcrumbPath || project.path}
       >
         <BreadcrumbList
           ref={breadcrumbMeasureRef}

@@ -3,7 +3,7 @@ from enum import StrEnum
 from typing import Any, Literal, Mapping
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from service.platform.context import (
     ContextLabelFallback,
@@ -17,6 +17,8 @@ from service.scheduling.utils import CRON_LIMIT, cron_date_matches, cron_fields
 CARD_TYPE = "scheduled-task"
 TITLE_LIMIT = 200
 PROMPT_LIMIT = 20000
+TASK_ID_LIMIT = 200
+REQUEST_ID_LIMIT = 100
 WEEK_DAYS = 7
 SEARCH_DAYS = 366 * 8
 MINUTES_PER_HOUR = 60
@@ -198,7 +200,7 @@ class Schedule(BaseModel):
 class CreateSchedule(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    request_id: str = Field(min_length=1, max_length=100)
+    request_id: str = Field(min_length=1, max_length=REQUEST_ID_LIMIT)
     schedule: Schedule
 
     @model_validator(mode="after")
@@ -211,11 +213,35 @@ class CreateSchedule(BaseModel):
 class ScheduleCard(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    task_id: str = Field(min_length=1, max_length=200)
+    task_id: str = Field(min_length=1, max_length=TASK_ID_LIMIT)
 
 
 class CreatedSchedule(ScheduleCard):
     ok: Literal[True] = True
+    first_run_at: AwareDatetime
+
+
+class ScheduleList(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ScheduleRevision(ScheduleCard):
+    revision: int = Field(ge=1, strict=True)
+
+
+class UpdateSchedule(ScheduleRevision):
+    schedule: Schedule
+    enabled: bool | None = None
+
+    @model_validator(mode="after")
+    def server_execution(self) -> "UpdateSchedule":
+        if self.schedule.execution is not None:
+            raise ValueError("schedule_execution_is_server_owned")
+        return self
+
+
+class RunSchedule(ScheduleRevision):
+    request_id: str = Field(min_length=1, max_length=REQUEST_ID_LIMIT)
 
 
 def validate_card(value: Mapping[str, Any]) -> dict[str, Any]:

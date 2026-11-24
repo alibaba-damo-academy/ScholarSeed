@@ -3,6 +3,8 @@
     "systemAppearance": "System ({{appearance}})"
   },
   "navigation": {
+    "collapse": "Collapse navigation",
+    "expand": "Expand navigation",
     "activity": {
       "home": "Project",
       "discovery": "Paper",

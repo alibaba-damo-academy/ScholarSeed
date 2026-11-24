@@ -116,7 +116,6 @@ export function AccountLogin({
           className={CLOSE_CLASS_NAME}
           data-testid="account-login-close"
           size="icon"
-          title={t('accountLogin.close')}
           variant="ghostIcon"
           onClick={onClose}
         >

@@ -690,6 +690,8 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-error-light-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-error-text-placeholder` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-error-text-primary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-example-ellipsis-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
 | `--vds-example-scroll-content-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-example-scroll-height` | `src/renderer/src/design/theme.css` · `:root,
@@ -914,10 +916,12 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-layout-pdf-translation-select-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-button-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-layout-rail-collapsed-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-labeled-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-labeled-button-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-labeled-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-layout-rail-toggle-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-reading-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-search-row-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |

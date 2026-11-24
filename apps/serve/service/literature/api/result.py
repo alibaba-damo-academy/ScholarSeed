@@ -124,7 +124,7 @@ AUTHORIZED_SOURCE_GUIDANCE = (
     "Only when disposition is authorized, use the exact sources[].ref_id for pdf/read. "
     "If managed full text is not available, use literature/acquire with the same run, "
     "sources[].id as paper_id and the identifier from the published metadata, then retry pdf/read. "
-    "Inspect contract/describe for each operation's request schema. "
+    "Use scholarseed-cli pdf read --help or scholarseed-cli literature acquire --help for the request. "
     "A paper: ref and a literature: catalogue ref are different authorization scopes; "
     "do not substitute a catalogue ref or treat title matches as authorization. "
     "Rejected or interrupted authorization does not permit either acquisition or reading."

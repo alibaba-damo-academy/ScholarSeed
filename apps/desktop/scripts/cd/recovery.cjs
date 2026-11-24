@@ -617,6 +617,7 @@ async function buildRecoveryMaintenance(output, inputs) {
           'dynamic_lookup',
           `-DNAPI_VERSION=${policy.napi}`,
           '-DNODE_GYP_MODULE_NAME=terminal',
+          '-DSS_TERMINAL_MAINTENANCE',
           '-I',
           path.join(headers, `node-v${policy.node}`, 'include', 'node'),
           ...TERMINAL_UNITS.map((unit) => path.join(temporary, 'sources', unit)),

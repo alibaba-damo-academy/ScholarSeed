@@ -24,7 +24,7 @@ test('shared queue view requires callbacks and preserves state and admission gat
   const steer = page.getByTestId('queued-steer-fixture-queue')
   const more = page.getByTestId('queued-more-fixture-queue')
   await expect(remove).toHaveAccessibleName('删除')
-  await expect(remove).toHaveAttribute('title', '删除')
+  await expect(remove).not.toHaveAttribute('title')
   await expect(remove).toHaveText('')
   await expect(remove.locator('svg')).toHaveCount(1)
   await expect(steer.locator('svg')).toHaveCount(1)

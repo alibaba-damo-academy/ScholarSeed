@@ -576,9 +576,9 @@
   },
   "ellipsis": {
     "title": "EllipsisText",
-    "normal": "Normal text",
+    "normal": "Fits without a tooltip",
     "short": "Short title",
-    "overflow": "Overflow text",
+    "overflow": "Truncates with a full-text tooltip",
     "documentTitle": "Multimodal Fusion and Vision-Language Models for Robot Learning.md",
     "portalled": "Portalled bottom tooltip",
     "analysisTitle": "Experimental records and comparative analysis with long-form document naming.md"

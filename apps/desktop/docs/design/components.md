@@ -26,6 +26,13 @@ removable chips that must align with secondary tabs; it does not create a tab ro
 <a id="resizable-独立拖拽"></a>
 ## Resizable Independent Dragging
 
+The divider handle's hover/focus pill consumes `--vds-bg-gray-default`,
+`--vds-divider-default`, and `--vds-icon-outline-default`. While dragging it consumes
+`--vds-brand-light-bg-default`, `--vds-brand-light-border`, and
+`--vds-brand-text-primary`, including the guide line. These semantic aliases apply
+to light, explicit dark, and system dark themes; fixed light palette values must
+not be used for the handle surface or drag feedback (user feedback, 2026-11-23).
+
 An explicit `onOffsetChange` on `ResizableHandle` selects independent pixel-offset mode. Even inside a panel group, it does not resize an ancestor panel; the ancestor group's disabled constraint still applies. Without this callback, the handle continues to resize its owning group. Independent mode reuses pointer capture, cancellation cleanup, and arrow-key entry points; consumers maintain the geometry.
 
 An explicit `ResizableHandle.onOffsetChange` selects independent pixel offsets, even inside a panel group. It does not resize the ancestor group and still respects its disabled state. Without that callback, the handle resizes its group. Consumers own geometry; pointer capture, cancellation cleanup and arrow keys remain shared.
@@ -96,6 +103,12 @@ Align the curved selected state's visual spacing with the tab body's side and th
 
 <a id="tooltip-边界定位"></a>
 ## Tooltip Boundary Positioning
+
+Caller width utilities on Tooltip replace its default content width. EllipsisText
+uses the resulting constrained width to detect actual overflow: fitting text has
+no tooltip, while truncated text ends in an ellipsis and exposes its full content
+on hover. The component examples compare short and long text within the same
+fixed width and retain the full-text tooltip only while overflow exists.
 
 `consumeEscape` defaults to `true`, preserving tooltip-first dismissal. A persistent tool's hint may explicitly set it to `false`: dismiss the hint without consuming Escape, allowing the host to cancel the operation according to its own input and overlay boundaries. This does not change the dismissal priority of Popover, Menu, or Dialog.
 
@@ -196,6 +209,27 @@ const Save = () => <button>保存</button>
 ## Update triggers
 
 Update when a component family, barrel, registry field, reuse strategy, ownership, or component maturity changes.
+
+### Activity navigation collapse
+
+The activity rail reuses `resizableHandleClassName` through the UI barrel for its boundary
+toggle. The toggle uses the divider's pill geometry and semantic surface, outline, and
+foreground colors, replacing the grip dots with a solid directional triangle colored
+with `--vds-icon-outline-default`. Its centering area includes an immediately preceding
+workbench header so the toggle aligns with the adjacent full-height divider. It appears on
+boundary hover or keyboard focus. The shell owns the collapsed state in window session
+storage: navigation and renderer reloads retain the latest choice, while a full client
+restart defaults to the expanded rail. Collapsed entries retain their accessible names,
+tooltips, and selected state.
+The triangle uses the 8px rail-toggle icon token, centered inside the unchanged handle.
+The shared Tooltip announces the next action: shrink navigation or expand navigation.
+Rail width, item geometry, label height/opacity, and triangle rotation transition together
+using the standard motion duration and easing. Labels remain mounted during the transition
+and become hidden from assistive technology when collapsed. Reduced-motion preferences
+disable these transitions, and an interrupted transition can reverse from its current frame.
+The labeled and icon-only widths consume the rail tokens in `design/layout.css`.
+This interaction follows the user-provided reference screenshots of 2026-11-23; dark mode
+uses the existing divider theme semantics rather than a separate supplied design.
 
 ## Stop condition
 

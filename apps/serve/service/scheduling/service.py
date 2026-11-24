@@ -50,6 +50,24 @@ class Scheduler:
         self.running.add(task)
         task.add_done_callback(self.running.discard)
 
+    def run_now(
+        self,
+        project_id: str,
+        identity: str,
+        owner: str,
+        actor: str,
+        *,
+        revision: int | None = None,
+        run_id: str | None = None,
+    ) -> dict:
+        self.recover(project_id)
+        run = self.store.claim(project_id, identity, owner=owner, revision=revision, run_id=run_id)
+        if run is None:
+            return {"ok": True, "run_id": run_id, "replayed": True}
+        run["actor"] = actor
+        self.launch(run)
+        return {"ok": True, "run_id": run["run_id"]}
+
     async def perform(self, run: dict) -> None:
         try:
             await self.execute(run)

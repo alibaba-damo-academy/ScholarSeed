@@ -88,7 +88,7 @@ SEARCH_PROFILES = {
 def search_prompt(command: WebSearchRequest, profile: SearchProfile) -> str:
     target = json.dumps(command.query, ensure_ascii=False)
     contract = (
-        f"Publish {profile.artifact} as a final artifact through scholarseed-bridge "
+        f"Publish {profile.artifact} as a final artifact through scholarseed-cli "
         "artifact/publish after the skill script's final write. The published artifact, "
         "not shell stdout, is the result."
         if profile.artifact

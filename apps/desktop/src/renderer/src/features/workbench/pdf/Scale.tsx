@@ -13,7 +13,7 @@ export function PdfScale({
   mode,
   scale,
   onModeChange,
-  onScaleChange
+  onScaleChange,
 }: {
   editLabel: string
   fitPageLabel: string
@@ -88,11 +88,13 @@ export function PdfScale({
   const nextLabel = nextFitMode(mode) === 'page' ? fitPageLabel : fitWidthLabel
   return (
     <Button
-      aria-label={t('pdfToolbar.scaleAction', { percent: Math.round(scale * 100), action: nextLabel })}
+      aria-label={t('pdfToolbar.scaleAction', {
+        percent: Math.round(scale * 100),
+        action: nextLabel,
+      })}
       className="min-w-[72px] tabular-nums"
       data-testid="pdf-scale"
       size="sm"
-      title={editLabel}
       variant="outline"
       onClick={handleClick}
       onDoubleClick={(event) => {
