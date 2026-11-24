@@ -287,6 +287,7 @@ def serve_main(argv: Optional[List[str]] = None) -> int:
         help="stop normally when the owning launcher's stdin pipe closes",
     )
     ap.add_argument("--await-toolchain", action="store_true")
+    ap.add_argument("--await-schedule-credentials", action="store_true")
     ap.add_argument("--tex-cache-root", default="")
     ap.add_argument("--await-skill-python", action="store_true")
     ap.add_argument(
@@ -400,6 +401,8 @@ def serve_main(argv: Optional[List[str]] = None) -> int:
     )
     if args.await_toolchain:
         app.state.runtime_service.toolchain.defer()
+    if args.await_schedule_credentials:
+        app.state.schedule_credentials_ready.clear()
     skill_python = ToolchainReadiness() if args.await_skill_python else None
     if skill_python is not None:
         skill_python.defer()
