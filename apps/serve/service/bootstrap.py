@@ -43,7 +43,6 @@ from service.assistant.service.citations import CitationService
 from service.assistant.service.context import AssistantService, protect_answer
 from service.assistant.service.links import LibraryLinkProjection
 from service.assistant.service.literature import AssistantLiteratureService
-from service.assistant.service.nextsteps import NEXT_STEPS_CARD, validate_next_steps_card
 from service.assistant.service.resources import AssistantResourceService
 from service.capabilities.api.admission import register_skill_admission
 from service.capabilities.api.management import register_skill_management
@@ -302,6 +301,7 @@ from service.platform.bridge import (
     DisplayCardPublisher,
     SkillCaller,
 )
+from service.platform.cards import DIRECT_CARD_VALIDATORS
 from service.platform.citations import PDF_INDEX_STATE
 from service.platform.content import ArtifactScopeKind, AssetKind, ProjectRef, RootKind
 from service.platform.context import (
@@ -419,8 +419,6 @@ from service.resources.service.retention import ResourceRetentionService
 from service.resources.service.search import OfficialSearchClient, ResourceSearchService
 from service.resources.service.writer import ResourceWriter
 from service.scheduling.api import mount_schedule_bridge, mount_schedules
-from service.scheduling.model import CARD_TYPE as SCHEDULE_CARD
-from service.scheduling.model import validate_card as validate_schedule_card
 from service.scheduling.service import Scheduler
 from service.scheduling.store import ScheduleStore
 from service.settings.config import (
@@ -4017,8 +4015,8 @@ def _compose_app(
     )
     literature_references = LiteratureReferenceService(content)
     cards = CardRegistry()
-    cards.register(NEXT_STEPS_CARD, validate_next_steps_card)
-    cards.register(SCHEDULE_CARD, validate_schedule_card)
+    for card_type, validator in DIRECT_CARD_VALIDATORS.items():
+        cards.register(card_type, validator)
     cards.register(
         SEARCH_CARD,
         validate_search_card,
