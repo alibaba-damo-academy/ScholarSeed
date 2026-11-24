@@ -2864,7 +2864,7 @@ async function workspaceShortcut(keyCode, modifiers = []) {
   const window = await app.browserWindow(product)
   await window.evaluate((window, input) => {
     window.focus()
-    const contents = window.contentView.children[0].webContents
+    const contents = window.contentView.children.find(view => new URL(view.webContents.getURL()).searchParams.get('pdfe') === 'product').webContents
     contents.focus()
     contents.sendInputEvent({ type: 'keyDown', ...input })
     contents.sendInputEvent({ type: 'keyUp', ...input })
@@ -5982,6 +5982,18 @@ for (const feedback of [
     }, feedback.status === 200 ? [] : [{ path: FEEDBACK_SUBMISSION_PATH, method: 'POST', status: feedback.status }])
   })
 }
+
+test('native feedback shortcut starts recording and then opens screenshot annotation', async ({}, testInfo) => {
+  await expect(product.getByTestId('feedback-recorder-entry')).toBeVisible()
+  await expect(product.getByRole('button', { name: '模拟协作账号（非真实用户） 的头像' })).toBeVisible()
+  const modifiers = process.platform === 'darwin' ? ['meta', 'alt'] : ['control', 'alt']
+  await workspaceShortcut('F', modifiers)
+  await expect(product.getByTestId('feedback-recorder-controls')).toBeVisible()
+  await expect(product.getByTestId('feedback-dialog')).toBeHidden()
+  await product.screenshot({ path: testInfo.outputPath('feedback-shortcut.png') })
+  await workspaceShortcut('F', modifiers)
+  await expect(product.getByTestId('feedback-annotator-surface')).toBeVisible()
+})
 
 test('native feedback captures and records from the real-submission entry', { annotation: { type: REAL_FEEDBACK_ANNOTATION } }, async ({}, testInfo) => {
   await normalUi(testInfo, async () => {

@@ -61,7 +61,6 @@ export function ReviewEvidenceTable({
                     <Button
                       unstyled
                       className="inline-flex w-full min-w-0 items-center gap-[var(--vds-space-2)] text-left hover:underline focus-visible:[box-shadow:var(--vds-focus-brand)]"
-                      title={title}
                       onClick={() =>
                         void openSource(citation_key).catch(() =>
                           toast({ title: t('review.referenceOpenFailed'), tone: 'error' })
@@ -76,9 +75,7 @@ export function ReviewEvidenceTable({
                       <span className="min-w-0 truncate">{title}</span>
                     </Button>
                   ) : (
-                    <span className="block truncate" title={title}>
-                      {title}
-                    </span>
+                    <span className="block truncate">{title}</span>
                   )}
                 </TableCell>
                 <TableCell className="whitespace-normal align-top">

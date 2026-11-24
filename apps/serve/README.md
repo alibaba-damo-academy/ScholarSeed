@@ -60,7 +60,15 @@ Cross-domain protocols live in `platform/`, and implementations are injected by 
 
 Serve owns project-scoped scheduled tasks under `/api/serve/projects/{project_id}/schedules`. The API lists, saves, deletes, and manually runs schedules, and exposes their conversation groups and history. Requests are scoped to the authenticated owner and an available, non-archived project. Schedule revisions prevent stale updates; a task cannot be deleted while it is running.
 
+The session Bridge uses the same store and scheduler for `schedule list`,
+`history`, `update`, `enable`, `disable`, `delete`, and `run`. It resolves the
+project and owner from the active turn. Deletion and manual execution wait for
+the Desktop confirmation. Manual execution returns a run ID that can be
+retrieved through history.
+
 Schedules support one-time, interval, hourly, daily, weekly, monthly, and custom cron frequencies in an explicit IANA time zone. The lifespan-owned scheduler persists task and run state, allows overlapping automatic batches while atomically claiming each scheduled deadline once, and records completed, failed, interrupted, or missed runs. Each run opens a product session and submits the configured prompt through the normal session and turn services; the conversation endpoint only reopens an available execution session and never creates one. Scheduled execution does not bypass normal model, credential, or turn admission. Manual runs remain blocked while another batch of that task is running. Existing databases drop the former single-running-batch index without removing history.
+
+The scheduler reads the active projects on startup and waits for the earliest enabled deadline across them. An empty schedule has no timer. Committed schedule edits and project catalog changes invalidate only the affected project. At a deadline, the scheduler rechecks eligibility and claims due runs in the existing database transactions. Desktop forwards system resume over its private backend channel so Serve can compare wall-clock deadlines again. Database and filesystem access for scheduling runs on worker threads.
 
 At scheduler startup, an overdue deadline less than 300 seconds before the fixed startup boundary is replayed once through the normal execution flow. Deadlines at least 300 seconds overdue are recorded as missed without creating sessions. Recovery duration does not change this admission decision. Scheduled execution waits for the existing toolchain readiness gate before opening a session; failed preparation fails the batch, and shutdown can cancel the wait. The next deadline retains the original cadence; a deadline at the startup boundary remains eligible. Recording the batch and advancing the plan are atomic, and recovery runs once per project per scheduler instance. Missed records expose their reason in the execution history. The existing online lateness allowance remains unchanged.
 
@@ -264,7 +272,7 @@ Request sampling starts only if DEBUG or WARNING is enabled when the request is 
 | --- | --- |
 | `scholarseed` / `scholarseed-desktop` | Launch the Electron desktop product |
 | `scholarseed-serve` | Launch the backend, bound to the local loopback address by default |
-| `scholarseed-bridge` | Stateless CLI for product operations in the current host-authorized turn |
+| `scholarseed-cli` | Stateless CLI for product operations in the current host-authorized turn |
 
 Desktop places its relocatable launcher in `backend/bin/` on the Agent PATH. Each admitted turn receives only a private context-file locator through its Thread execution environment. The CLI reads that immutable file for each invocation, sends one request, and exits. It does not read tokens from environment variables or accept credentials as command arguments. Serve binds authorization to the live session, turn, attachment and permissions; completion or cancellation revokes the grant. The dedicated native `update_plan` and `publish_artifacts` tools remain available.
 
@@ -314,7 +322,7 @@ Downloads retain the anonymous Cookie issued by the service; after same-origin r
 Installation reuses the user skill installer and rejects cross-platform path traversal, symlinks, and overwriting an existing name. It stores the marketplace URL, slug, and version in `.origin.json` at the user skill root, then refreshes discovery through the existing native inventory configuration chain.
 Installation channel and the package's upstream source are independent. The upload, marketplace-install, creation, and GitHub-import entry points record `installationSources` in product skill state; listings return `installationSource`. An old `.origin.json` inside an uploaded ZIP does not change the channel of that upload. If no trusted history exists, return `unknown`; do not infer that an item was uploaded because its source record is missing. Deleting a user skill also removes its channel record. System-provided cards always display “官方” (“Official”).
 Installed items belong under “我添加的” (“Added by me”), are not mixed with bundled skills, and do not bypass later dependency or third-party authorization requirements. “我添加的” reads metadata from mapped SkillHub sources in the UI language and reuses their `displayName` as the title, keeping it consistent with the marketplace. If the remote title is missing or unavailable, retain the local name; do not change the skill identity or installation record.
-The built-in `find-skill` is based on the deployed `skillhub-registry`, retains upstream sources, and uses the `scholarseed-bridge skill` CLI's `search`, `detail`, `list`, and `document` operations to read marketplace and local skills. `install`, `enable`, `disable`, `update`, and `delete` reuse the same capabilities management service. The CLI is bundled, and the model cannot choose a registry or installation directory or publish remotely.
+The built-in `find-skill` is based on the deployed `skillhub-registry`, retains upstream sources, and uses the `scholarseed-cli skill` CLI's `search`, `detail`, `list`, and `document` operations to read marketplace and local skills. `install`, `enable`, `disable`, `update`, and `delete` reuse the same capabilities management service. The CLI is bundled, and the model cannot choose a registry or installation directory or publish remotely.
 Write operations must pass through a real confirmation card in the current turn and recheck permissions and context before execution. Retrying the same `client_op_id` in the same turn reuses the completed receipt; a different target or parameters require a new ID. Installation uses a fixed version. Updates check the original source and expected previous version. The constraints that preinstalled skills cannot be deleted and required skills cannot be disabled remain unchanged.
 After writing, verify local state through `skill/list`; do not conflate installed, enabled, currently available, and loaded in the current turn. An item is shown as installed only when both source URL and slug match. Serve provides `registryAliases` for the supported default registry addresses, ignoring trailing slashes to prevent duplicate installations after an address change. Other environment-overridden addresses and different subpaths on the same origin remain distinct; do not merge by hostname or skill name. Existing source records are not rewritten; new installation records store the normalized full base URL. Source equivalence does not expand download-origin or allowlist trust.
 
@@ -435,6 +443,17 @@ The packaged default configuration source for a Windows per-user installation us
 ## Windows Session Directory Attribute Permissions
 
 Historical unassigned sessions continue to use Home/service/sessions/session-ID after acquiring Literature Overview project membership. Their branches receive independent session directories in the project. New unassigned sessions use the registered Literature Overview project. The composition root passes only the three product directories Home, service, and sessions to sandbox permission preparation, adding non-inheritable read-attributes permission to each directory itself. It does not grant permissions recursively, expose directory listing or private file contents, or change UAC. Private-directory validation accepts this exact metadata permission; file permissions and inherited/content permissions remain strictly rejected. Home/projects remains in use for Trace ledger lookup and is not repurposed as the session workspace.
+
+Bridge execution contexts use the OS-resolved ProgramData account/profile namespace
+on Windows. Resource preparation grants the verified sandbox group shared read
+access to live contexts and traversal within the product-owned namespace; it does
+not repair ProgramData or user-profile permissions. Only trusted host authorities
+may write these files, and the server still enforces live-turn authority and
+revocation. This policy does not provide peer-session credential confidentiality.
+macOS retains its private Home store and per-execution read scope. See the
+[Bridge authorization contract](../../docs/architecture/serve.md#product-tool-contract-discovery-and-bounded-correction)
+for the platform boundaries and required real-runtime verification.
+
 <a id="启动健康与能力"></a>
 ## Startup Health and Capabilities
 

@@ -32,6 +32,7 @@
   <a href="#integrations">Integrations</a> ·
   <a href="#research-paper">Research paper</a> ·
   <a href="#for-developers">For developers</a> ·
+  <a href="https://discord.gg/ayKyU5qhf">Discord</a> ·
   <a href="README_zh.md">中文</a>
 </p>
 
@@ -184,7 +185,7 @@ Switch models per conversation. Keys stay on your machine.
 
 ### Research memory
 
-The model accesses memory through `scholarseed-bridge memory <operation>` in the current session shell. The operations are `search`, `read`, `source`, and `remember`. Their contracts are discoverable through the shared Bridge registry. `remember` schedules synchronization after the current turn. Its acknowledgement confirms scheduling.
+The model accesses memory through `scholarseed-cli memory <operation>` in the current session shell. The operations are `search`, `read`, `source`, and `remember`. Their contracts are discoverable through the shared Bridge registry. `remember` schedules synchronization after the current turn. Its acknowledgement confirms scheduling.
 
 Memory uses the existing model connections in Settings, including the official model service when signed in. Global and project memory are enabled by default. A completed conversation synchronizes its new messages every five turns; an explicit request to remember something schedules synchronization after that turn. Conversations without a project maintain only personal background; the other four dimensions require a project. Existing entries retain their original scope and are not automatically migrated. Pause-based synchronization is deferred.
 
@@ -333,7 +334,7 @@ The two frontend interfaces have different roles:
 - **`window.scholarseedUI`** mounts React components and provides ScholarSeed's UI and conversation components.
 - **`window.plugin`** handles card state and interactions through methods including `onState`, `save`, `submit`, and `request`.
 
-Skills use **`scholarseed-bridge`** to read authorized materials, manage literature, present cards, and organize results within the current project and permissions. A card's buttons do not inherit every backend operation.
+Skills use **`scholarseed-cli`** to read authorized materials, manage literature, present cards, and organize results within the current project and permissions. A card's buttons do not inherit every backend operation.
 
 For example, a lab workflow could compare 30 papers, present a selection card, then produce a report and save reading notes or organize papers within the granted permissions. The method, card implementation, and application actions must each be connected and tested.
 
@@ -430,11 +431,19 @@ The AI invokes these operations following the Skill; ScholarSeed checks the curr
 
 ## Community & contributing
 
+Join the [ScholarSeed Discord community](https://discord.gg/ayKyU5qhf) to ask questions, share how you use ScholarSeed in your research, and discuss extensions with other users and builders.
+
+- **Get help** in `#help-and-feedback` with setup, everyday use, and research workflows.
+- **Share your work** in `#showcase`: reading methods, literature review workflows, and research examples.
+- **Build together** in `#skills-and-connectors`: discuss ideas for research Skills and connectors, and share what you are building.
+
+English and Chinese are both welcome. Start with `#start-here` for the community guide and rules.
+
 Scan the QR code to join the ScholarSeed community and discuss your experience and research questions.
 
 <img src="./assets/community-qr.png" alt="ScholarSeed community group QR code" width="280">
 
-- Report bugs and request features through [Issues](https://github.com/alibaba-damo-academy/ScholarSeed/issues). Include your operating system, application version, steps to reproduce, and expected behavior.
+- Report bugs and request features through [GitHub Issues](https://github.com/alibaba-damo-academy/ScholarSeed/issues), where they can be tracked. Include your operating system, application version, steps to reproduce, and expected behavior.
 - See [CONTRIBUTING.md](CONTRIBUTING.md) for development and contribution instructions.
 - Built by Alibaba DAMO Academy, Decision Intelligence Lab.
 

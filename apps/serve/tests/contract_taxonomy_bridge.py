@@ -15,7 +15,6 @@ from fastapi.testclient import TestClient
 
 from service.chat.runtime.tools import invoke_bridge_operation
 from service.chat.service.contracts import describe_contract
-from service.cli.bridge import execute
 from service.literature.api.taxonomy import register_taxonomy_bridge
 from service.literature.persistence.store import LiteratureRepository
 from service.literature.schema import LiteratureItem
@@ -29,6 +28,7 @@ from service.platform.vocabulary import (
 )
 
 from . import contract_resource_bridge as resource_fixtures
+from .bridge_baseline import execute
 
 
 class TaxonomyBridgeContracts(unittest.TestCase):

@@ -80,10 +80,11 @@ function createWorkspace(directory = path.resolve(__dirname, '../..'), environme
   }
 
   function skillsInstall() {
-    run(pythonPath(), ['-m', 'service.cli.prebundle', '--build'])
+    run(pythonPath(), ['-m', 'service.cli.prebundle', '--build', '--cli-catalog', 'apps/cli/internal/catalog/operations.json'])
   }
 
   function skillsVerify() {
+    run(pythonPath(), ['-m', 'service.cli.catalog'])
     run(pythonPath(), ['-m', 'service.cli.prebundle', '--verify-source'])
   }
 
@@ -155,7 +156,10 @@ function createWorkspace(directory = path.resolve(__dirname, '../..'), environme
       const port = environment.PORT || '8770'
       const cases = environment.CASES ? ['--cases-root', environment.CASES] : []
       const interpreter = pythonPath()
-      const childEnvironment = { ...environment, SCHOLARSEED_CODEX_EXECUTABLE: codex }
+      const productCLI = await require('../../apps/desktop/scripts/cd/cli.cjs').prepareDevelopmentCLI(REPO, environment)
+      const productBin = path.dirname(productCLI)
+      const childEnvironment = { ...environment, SCHOLARSEED_CODEX_EXECUTABLE: codex,
+        SCHOLARSEED_BRIDGE_DIR: productBin, PATH: [productBin, environment.PATH].filter(Boolean).join(path.delimiter) }
       const executable = path.join(inspectPython(interpreter).scripts, process.platform === 'win32' ? 'scholarseed-serve.exe' : 'scholarseed-serve')
       const args = dev
         ? ['scripts/dev/watch.py', '--python', interpreter, '--executable', executable, '--port', port, ...cases,

@@ -1302,7 +1302,6 @@ export function Stream({
       data-testid="scroll-to-bottom"
       data-scroll-control-inline={scrollControlPlacement ? true : undefined}
       aria-label={t('stream.bottom')}
-      title={t('stream.bottom')}
       onClick={() => {
         followScroll.resume()
         scrollToBottom(window.matchMedia(REDUCED_MOTION_QUERY).matches ? 'auto' : 'smooth')
@@ -2609,12 +2608,13 @@ function TurnProcess({
             timing={timing}
           />
         ) : row.kind === 'item' && row.item.kind === 'thinking' ? (
-          <Markdown
-            key={row.key}
-            text={row.item.text}
-            math
-            className="!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-text-primary)]"
-          />
+          <div key={row.key} data-conversation-search-text>
+            <Markdown
+              text={row.item.text}
+              math
+              className="!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-text-primary)]"
+            />
+          </div>
         ) : null
       )}
     </ExecutionProcess>
@@ -2838,6 +2838,7 @@ function ThinkingActivityStep({
           '!border-[var(--vds-divider-default)] !px-[var(--vds-space-3)] !py-[var(--vds-space-2)] !whitespace-normal !bg-[var(--vds-surface-muted)]'
         )}
         data-testid="thinking-activity-content"
+        data-conversation-search-text
       >
         {item.itemId && selectionEnabled ? (
           <AnnotatedAnswer
@@ -5312,7 +5313,6 @@ function HilCard({
                     type="button"
                     data-testid={`hil-permission-${option.id}`}
                     data-hil-decision={option.id}
-                    title={info.caption}
                     disabled={submitting}
                     onClick={() =>
                       answerPermission(option.id, info.short, {
@@ -6427,7 +6427,6 @@ function HilCard({
                             'border-[var(--border)] bg-transparent font-normal text-[var(--text)]'
                           )
                     )}
-                    title={oi.caption !== oi.short ? oi.caption : undefined}
                     onClick={() =>
                       answerPermission(o.id, t('stream.hil.allowedScope', { scope: oi.short }), {
                         kind: 'allowedScope',
@@ -6537,7 +6536,7 @@ function Thinking({
   const markdownClassName =
     '!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-conversation-answer-line-height)] text-[var(--text-2)] [&>*:last-child]:mb-0'
   return (
-    <div className="min-w-0" data-testid="turn-commentary">
+    <div className="min-w-0" data-testid="turn-commentary" data-conversation-search-text>
       {messageId ? (
         <AnnotatedAnswer
           citationEnabled={false}
@@ -7135,7 +7134,6 @@ function UserBubble({
                 )}
                 onClick={() => setConfirming(true)}
                 data-testid="rewind-prompt"
-                title={t('stream.rewindHere')}
                 aria-label={t('stream.rewindHere')}
               >
                 <Icon name="rewind" size={13} />

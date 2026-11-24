@@ -113,9 +113,7 @@ export function WorkspaceFiles(): React.JSX.Element {
         <Icon name="folder" size={18} />
         <div className={TITLE_WRAP_CLASS_NAME}>
           <div className={TITLE_CLASS_NAME}>{t('files.title')}</div>
-          <div title={listing?.root} className={ROOT_CLASS_NAME}>
-            {listing?.root || t('files.current')}
-          </div>
+          <div className={ROOT_CLASS_NAME}>{listing?.root || t('files.current')}</div>
         </div>
         {listing && (
           <>

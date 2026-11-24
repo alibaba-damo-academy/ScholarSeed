@@ -153,7 +153,11 @@ function Probe(): React.JSX.Element {
       </SessionDropdownMenu>
       {Reflect.get(window, 'forkConversationFixture') === true && (
         <DocumentWorkspaceContext.Provider value={documentWorkspaces.forProject(null)}>
-          <Stream home />
+          <Stream
+            home
+            findOpen={Reflect.get(window, 'conversationFindFixture') === true}
+            onFindClose={() => undefined}
+          />
         </DocumentWorkspaceContext.Provider>
       )}
       <Toaster />

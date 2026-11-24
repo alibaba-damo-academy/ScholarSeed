@@ -311,7 +311,6 @@ export function ProjectForm({
                     className={FIELD_INPUT_CLASS_NAME}
                     disabled
                     value={displayedFolder}
-                    title={displayedFolder}
                   />
                 </FormControl>
               </div>

@@ -228,10 +228,7 @@ export function ReferenceAttachment({
       {description !== undefined ? (
         <span className="flex min-w-0 flex-1 flex-col text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-caption)]">
           <span className="min-w-0 truncate text-[var(--vds-text-primary)]">{referenceLabel}</span>
-          <span
-            className="min-w-0 truncate text-[length:var(--vds-font-caption)] text-[var(--vds-text-placeholder)]"
-            title={previewTrigger || typeof description !== 'string' ? undefined : description}
-          >
+          <span className="min-w-0 truncate text-[length:var(--vds-font-caption)] text-[var(--vds-text-placeholder)]">
             {description}
           </span>
         </span>

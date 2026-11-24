@@ -1,8 +1,10 @@
 import asyncio
+from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from service.chat.constants import PRODUCT_TURN_OUTCOME_COMPLETED, PRODUCT_TURN_OUTCOME_INTERRUPTED
 from service.chat.persistence.catalog import SessionPrincipal
@@ -60,7 +62,12 @@ class ScheduledCreation:
             None,
             True,
         )
-        return CreatedSchedule(task_id=saved["id"])
+        # A retried creation can arrive after the scheduler has advanced next_at.
+        first_due = schedule.next_after(saved["created_at"])
+        return CreatedSchedule(
+            task_id=saved["id"],
+            first_run_at=datetime.fromtimestamp(first_due, ZoneInfo(schedule.timezone)),
+        )
 
 
 class ScheduledConversations:
@@ -108,20 +115,22 @@ class ScheduledExecution:
         principal = SessionPrincipal(run["owner"])
         schedule = run["schedule"]
         execution = schedule.execution
-        open_body: dict = {"project_path": project.root}
-        if execution is not None:
-            open_body["model_id"] = execution.model_key
-            if execution.reasoning_effort:
-                open_body["reasoning_effort"] = execution.reasoning_effort
+        if execution is None or not self.store.model_available(schedule, run["actor"]):
+            raise ScheduleExecutionError(RunFailure.MODEL)
+        open_body = {"project_path": project.root, "model_id": execution.model_key}
+        if execution.reasoning_effort:
+            open_body["reasoning_effort"] = execution.reasoning_effort
         opened, status = await self.sessions.open(open_body, principal, actor_id=run["actor"])
         if status != HTTP_OK:
+            if not self.store.model_available(schedule, run["actor"]):
+                raise ScheduleExecutionError(RunFailure.MODEL)
             raise ScheduleExecutionError(RunFailure.SESSION)
         session_id = opened["session_id"]
+        model_id = self.sessions.model(session_id)["model_id"]
+        if model_id != execution.model_key:
+            raise ScheduleExecutionError(RunFailure.MODEL)
         self.store.attach(project.id, run["run_id"], session_id)
         await self.sessions.rename(session_id, schedule.name, principal)
-        model_id = self.sessions.model(session_id)["model_id"]
-        if execution is not None and model_id != execution.model_key:
-            raise ScheduleExecutionError(RunFailure.MODEL)
         async with self.sessions.turn_admission(
             session_id,
             principal,

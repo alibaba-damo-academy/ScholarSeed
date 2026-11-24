@@ -18,7 +18,6 @@ from scholarseed_runtime.contract import ModelThinking
 from service.chat.api.generation import generation_read, register_generation_routes
 from service.chat.runtime.timing import InvocationTiming
 from service.chat.runtime.utils import runtime_failure
-from service.cli.bridge import parser
 from service.inference.transport import thinking_for
 from service.platform.activity import Activities, ActivityDomain
 from service.platform.bridge import (
@@ -39,6 +38,8 @@ from service.platform.inference import (
     ReasoningPolicy,
 )
 from service.platform.vocabulary import BRIDGE_SESSION_HEADER, BRIDGE_TOKEN_HEADER
+
+from .bridge_baseline import parser
 
 
 class GenerationLive:

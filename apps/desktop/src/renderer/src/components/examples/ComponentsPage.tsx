@@ -4789,7 +4789,7 @@ export function ComponentsPage({
                 </h2>
                 {activeExample === 'ellipsis-text' && (
                   <AtomicScenes
-                    sampleClassName="grid w-[260px] max-w-full gap-[var(--vds-space-3)]"
+                    sampleClassName="grid w-[var(--vds-example-ellipsis-width)] max-w-full gap-[var(--vds-space-3)]"
                     reference={sceneReference}
                     variants={[
                       {
@@ -4818,7 +4818,11 @@ export function ComponentsPage({
                             {' '}
                             {/* atomic:ellipsis-text:1:start */}
                             <div className="grid min-w-0 gap-[var(--vds-space-1)]">
-                              <EllipsisText tooltipSide="bottom" wrapperClassName="!block !w-full">
+                              <EllipsisText
+                                tooltipPortalled
+                                tooltipSide="bottom"
+                                wrapperClassName="!block !w-full"
+                              >
                                 {t('ellipsis.documentTitle')}
                               </EllipsisText>
                             </div>

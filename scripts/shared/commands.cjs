@@ -368,7 +368,10 @@ function cd(argv) {
   }
   if (kind === 'local') {
     if (stage === 'app' && forwarded.length) unsupported('Application-only compilation does not accept installer options')
-    return task('cd build local', [desktop(stage === 'app' ? 'build' : stage === 'dir' ? 'package:dir' : 'package', forwarded)], { contexts: stage === 'app' ? ['local', 'ci'] : ['local'] })
+    if (stage === 'app') {
+      return task('cd build local', [node('apps/desktop/scripts/cd/cli.cjs'), desktop('build')], { contexts: ['local', 'ci'] })
+    }
+    return task('cd build local', [desktop(stage === 'dir' ? 'package:dir' : 'package', forwarded)])
   }
   const channel = choice(args['--channel'] || 'release', ['preview', 'release'], '--channel')
   const channelArgs = channel === 'preview' ? ['--channel', channel] : []

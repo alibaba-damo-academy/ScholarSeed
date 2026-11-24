@@ -371,11 +371,21 @@ class ToolResources:
     principal: str | None = None
     metadata_directories: tuple[Path, ...] = ()
     electron_executable: Path | None = None
+    bridge_directory: Path | None = None
 
     def with_workspace(
-        self, workspace: Path, *, metadata_directories: tuple[Path, ...] = ()
+        self,
+        workspace: Path,
+        *,
+        metadata_directories: tuple[Path, ...] = (),
+        bridge_directory: Path | None = None,
     ) -> "ToolResources":
-        return replace(self, workspace=workspace, metadata_directories=metadata_directories)
+        return replace(
+            self,
+            workspace=workspace,
+            metadata_directories=metadata_directories,
+            bridge_directory=bridge_directory,
+        )
 
     def environment(self, workdir: Path) -> dict[str, str]:
         compiler = CompilerResources.from_tool_resources(self)
@@ -586,6 +596,7 @@ class ToolResources:
                     expected_principal=principal,
                     metadata_directories=self.metadata_directories,
                     cwd=cwd,
+                    bridge_directory=self.bridge_directory,
                 )
             )
         )

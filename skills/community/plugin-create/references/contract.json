@@ -1434,36 +1434,10 @@
     },
     "grants_permissions": false
   },
-  "native_contract_discovery": {
-    "capability": "contract",
-    "operation": "describe",
-    "request_schema": {
-      "additionalProperties": false,
-      "properties": {
-        "target_capability": {
-          "maxLength": 128,
-          "minLength": 1,
-          "title": "Target Capability",
-          "type": "string"
-        },
-        "target_operation": {
-          "maxLength": 128,
-          "minLength": 1,
-          "title": "Target Operation",
-          "type": "string"
-        }
-      },
-      "required": [
-        "target_capability",
-        "target_operation"
-      ],
-      "title": "ContractDescribe",
-      "type": "object"
-    },
-    "example": {
-      "target_capability": "literature",
-      "target_operation": "read"
-    },
+  "cli_help": {
+    "root": "scholarseed-cli --help",
+    "group": "scholarseed-cli <capability> --help",
+    "operation": "scholarseed-cli <capability> <operation> --help",
     "grants_permissions": false
   },
   "installation": {
@@ -1501,7 +1475,7 @@
     "revision": "immutable workspace-relative ZIP path and SHA256 per request_id"
   },
   "identity": {
-    "version": "1.1.0",
-    "sha256": "067fb3bf3784dd44633fc22aa2baefd601b5f2b6d9c8c98f13176920f84a122f"
+    "version": "2.0.0",
+    "sha256": "45ca44f2b2db4fe8ab50eb53c22db8eb30cd279e6d64df7d5ee120e90f98d114"
   }
 }

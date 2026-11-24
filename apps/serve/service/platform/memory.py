@@ -14,6 +14,7 @@ MEMORY_IDLE_SECONDS = 30 * 60
 MEMORY_SETTINGS_KEY = "memory"
 MEMORY_GLOBAL_DIMENSIONS = frozenset(("personal_background",))
 MEMORY_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "memory/"
+MEMORY_MANAGEMENT_ROUTE_PREFIX = MEMORY_ROUTE_PREFIX + "management/"
 MEMORY_API_PREFIX = "/api/serve/memory"
 MEMORY_GLOBAL_NAMESPACE = "global"
 MEMORY_PROJECT_PREFIX = "project-v3:"
@@ -158,6 +159,17 @@ class MemoryBindingRequest(BaseModel):
 
 class MemoryRemember(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class MemoryManagementQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+MEMORY_MANAGEMENT_SUMMARIES = {
+    "status": "Read memory status for the current conversation.",
+    "overview": "Read the current project's memory overview.",
+    "changes": "Read memory changes attributed to the current conversation.",
+}
 
 
 MEMORY_REQUESTS: dict[str, type[BaseModel]] = {

@@ -13,7 +13,7 @@ from starlette.status import (
     HTTP_403_FORBIDDEN,
 )
 
-from service.chat.api.bridge import bridge_caller, session_bridge_admission
+from service.chat.api.bridge import bridge_caller, invalid_bridge_request, session_bridge_admission
 from service.chat.constants import PRODUCT_EVENT_HISTORY_RETRIEVED
 from service.chat.service.history import HistoryError, HistoryService
 from service.chat.service.sessions import SessionService
@@ -55,10 +55,8 @@ def register_history_routes(
         raw = await request.body()
         try:
             query = request_type.model_validate(json.loads(raw))
-        except (ValueError, ValidationError):
-            return JSONResponse(
-                {"ok": False, "error": "bridge_invalid_parameters"}, HTTP_400_BAD_REQUEST
-            )
+        except (ValueError, ValidationError) as error:
+            return invalid_bridge_request(request, error)
         # No await between checking active scope and reading: admission cannot switch turns here.
         if (
             sessions.bridge_caller(session_id) is not live
