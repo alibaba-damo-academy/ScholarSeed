@@ -62,7 +62,7 @@
     "sourceUnavailable": "无法打开来源，来源可能已删除或不可用。",
     "empty": "暂无",
     "directory": "在文件夹中打开",
-    "directoryMac": "访达中打开",
+    "directoryMac": "在访达打开",
     "directoryFailed": "无法打开产物工作目录，请重试。"
   },
   "loginPrompt": {
@@ -107,6 +107,7 @@
     "builtin": "内置",
     "empty": "后端未返回模型。",
     "unavailable": "{{model}}（不可用）",
+    "restoredUnavailable": "此会话原用的模型当前不可用。请在输入框底部的模型菜单中选择一个可用模型。",
     "switchingTo": "正在切换至 {{model}}",
     "deferred": "模型与思考深度将在下一轮生效。",
     "defaultEffort": "模型默认",
@@ -118,6 +119,7 @@
   "project": {
     "required": "请填写项目名",
     "createFailed": "无法创建项目，请重试。",
+    "folderBusy": "所选文件夹或其上级、下级目录可能已被其他项目占用。请选择其他文件夹，或移除占用目录的项目后重试。",
     "saveFailed": "保存失败",
     "removeFailed": "移除失败",
     "created": "已创建项目 {{name}}",
@@ -838,6 +840,7 @@
     "predictionsDescription": "每轮回复后生成灰色建议，按 Tab 或右方向键接受为草稿，不自动发送。会产生额外模型用量。"
   },
   "stream": {
+    "history": "会话内容",
     "navigation": {
       "label": "对话轮次导航",
       "turn": "跳转到第 {{number}} 轮",

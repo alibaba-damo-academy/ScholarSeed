@@ -8,13 +8,15 @@ import {
   updateRepairSelection,
   updateRepairMode,
   repairInstalledUpdate,
-  UPDATE_REPAIR_WIZARD_ARGUMENT,
 } from './repair.ts'
-import { prepareRepair, runRepairWizard } from './rescue.ts'
 import { verifyApplication } from './terminal.ts'
 import { beginDomains } from '../../native/domains.cjs'
 import { removeLegacyCoordination } from '../../native/registry.cjs'
-import type { RecoveryNative, TerminalRestorationRuntime } from './restoration.ts'
+import {
+  ensureRepairLaunchDirectory,
+  type RecoveryNative,
+  type TerminalRestorationRuntime,
+} from './restoration.ts'
 import { systemCacheDir } from './cachedir.ts'
 import { TRAY_CHANNEL } from '../tray'
 import {
@@ -278,6 +280,7 @@ import { runPackageCheck } from './packagecheck'
 import { installContentSecurityPolicy, mainWindowContentSecurityPolicy } from './csp'
 import { installNetworkDiagnostics } from './latency'
 import { finishHeadlessCheck } from './headless'
+import { COMPONENT_CHECK_ARGUMENT, runComponentCheck } from './componentcheck'
 import {
   loadRendererPreferences,
   commitRendererPreferences,
@@ -290,7 +293,6 @@ import {
   startupFailureTitle,
   storageFailureMessage,
 } from './localization'
-import { detectRendererLanguage } from './locale'
 import { backendFailureMessage, updateInstallFailure, type BackendFailure } from './failure'
 import { resolveStartupBudgetMs } from './startupmarker'
 import {
@@ -303,6 +305,7 @@ import {
   canCommitDataHome,
   StorageConfigError,
 } from './storage'
+import { loginNavigation } from './lease-navigation.ts'
 import { DesktopHandoff, type AdoptOutcome, type DesktopAuthSnapshot } from './handoff'
 import {
   drainInbox,
@@ -331,7 +334,6 @@ import {
   LOCAL_LANE_UPDATE_REASON,
   UNSUPPORTED_UPDATE_ARCH,
   UPDATE_HEALTH_CHANNEL,
-  UPDATE_REPAIR_CHANNEL,
   updateCandidateKey,
 } from '../updates'
 import { AuthorizationScope, PathAuthorizer, isAuthorizationScope } from './authorization'
@@ -398,7 +400,6 @@ const coordinationReclamation = new CoordinationReclamation(
   pushLog
 )
 let completeUpdateLaunch: (() => void) | undefined
-let updateRepairActive = false
 let macShutdownReady = false
 let updateStartupVerification: UpdateSnapshot['startupVerification']
 
@@ -758,13 +759,21 @@ let latestUpdateCandidate: LatestVersionMeta | null = null
 let lastPreparationDeferral: string | null = null
 
 function publishUpdateSnapshot(next: UpdateSnapshot, archiveLimitedId?: string): UpdateSnapshot {
+  // Once superseded, the previous success must not come back when the new result clears.
+  if (
+    updateStartupVerification === 'verified' &&
+    (next.candidate ||
+      next.phase === 'failed' ||
+      next.phase === 'rolled-back' ||
+      next.error ||
+      next.errorFallback ||
+      next.rollbackVersion !== undefined)
+  ) {
+    updateStartupVerification = undefined
+  }
   const stamped = withAnnouncedKey({
     ...next,
     startupVerification: updateStartupVerification,
-    repairAvailable:
-      process.platform === MACOS_PLATFORM &&
-      app.isPackaged &&
-      resolveProductConfig(pushLog).releaseLane === 'distribution',
     latestCandidate:
       preparationPolicy &&
       next.candidate &&
@@ -884,7 +893,6 @@ function requirePreviewPolicyChange(): void {
     throw new Error('Preview update controls are unavailable')
   if (
     previewPolicyChanging ||
-    updateRepairActive ||
     updateInstallAbort ||
     updateInstallationInProgress ||
     updateRestartRequested ||
@@ -1417,6 +1425,23 @@ const updatePreparation = new UpdatePreparation(
         runBackgroundUpdateCheck()
         return true
       }
+      if (!completeUpdateLaunch && !macShutdownReady && updater.macPreparationRecoveryPending()) {
+        const recovered = await updater.recoverMacPreparation(pushLog)
+        if (recovered) macStartupDecision = recovered
+        if (!isCurrent()) return false
+        if (!recovered) {
+          record('finish', 'failed')
+          publishUpdateSnapshot({
+            ...currentUpdateSnapshot(),
+            phase: 'failed',
+            candidate,
+            errorOrigin: 'preparation',
+            errorFallback: 'preparation_failed',
+            installation: undefined,
+          })
+          return false
+        }
+      }
       if (!preparationPolicy) updater.supersedeStagedUpdate(candidate, pushLog)
       publishUpdateSnapshot({ phase: 'downloading', currentVersion: app.getVersion(), candidate })
       const staged = await updater.stageUpdate(candidate.id, progress, pushLog, signal)
@@ -1446,7 +1471,9 @@ const updatePreparation = new UpdatePreparation(
         progress,
         pushLog,
         signal,
-        macStartupDecision,
+        // A failed source must retain its handoff while its original launch
+        // context can still be needed to resume before workbench readiness.
+        completeUpdateLaunch ? undefined : macStartupDecision,
         attempt.origin === 'manual'
       )
       if (!isCurrent()) {
@@ -1466,7 +1493,9 @@ const updatePreparation = new UpdatePreparation(
               phase: 'failed',
               candidate: staged.ready.meta,
               error: native.error,
-              errorFallback: native.errorFallback ?? 'preparation_failed',
+              errorFallback: updater.macPreparationRecoveryPending()
+                ? 'preparation_failed'
+                : (native.errorFallback ?? 'preparation_failed'),
               errorOrigin: 'preparation',
               installation: undefined,
             },
@@ -2945,7 +2974,7 @@ const desktopHandoff = new DesktopHandoff({
   },
   publish: publishDesktopAuth,
   revealWindow: (reason) => revealMainWindow(reason),
-  openExternal: (url) => shell.openExternal(url),
+  openExternal: loginNavigation((url) => shell.openExternal(url)),
   loopback: listenForLoginCallback,
   // 87515374：orphaned/失败相位落身份账（实例 id / app 路径 / home），下次同类反馈能直接
   // 判定「哪份副本、哪个 home 收到深链」。SCHOLARSEED_PROTOCOL 在闭包调用时才求值，
@@ -4472,50 +4501,6 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
 
   // 取消进行中的安装准备（bug 87253073）：只 abort 信号，收尾交给 install handler 的失败分支
   // （回 ready/failed 可重试态）。这里不直接改快照，避免和进行中的安装各写一套状态。
-  ipcMain.handle(UPDATE_REPAIR_CHANNEL, async (event): Promise<StartUpdateResult> => {
-    requirePreviewSender(event)
-    requireDesktopWorkbench()
-    if (
-      !currentUpdateSnapshot().repairAvailable ||
-      currentUpdateSnapshot().errorFallback !== 'activation_recovery_required' ||
-      updateRepairActive ||
-      updateInstallAbort ||
-      updateRestartRequested ||
-      desktopHandoff.isBusy()
-    )
-      return { ok: false, errorFallback: 'activation_recovery_required' }
-    updateRepairActive = true
-    let stopping = false
-    try {
-      const application = applicationBundle(app.getPath('exe'))
-      const launch = await prepareRepair(
-        { ...repairBaseScope(), application, selection: desktopStorage() },
-        repairRuntime()
-      )
-      if (!launch) return { ok: false, cancelled: true }
-      if (updateInstallAbort || updateRestartRequested || desktopHandoff.isBusy())
-        throw new Error('ERR_UPDATE_REPAIR_BUSY')
-      await preferenceQuiescence.prepare()
-      stopping = true
-      requireCleanBackendStop(await finishApplicationShutdown())
-      app.relaunch(launch)
-      app.exit(0)
-      return { ok: true, mode: 'auto' }
-    } catch (error) {
-      pushLog(`[update] repair launch refused: ${String(error)}\n`)
-      if (!stopping) preferenceQuiescence.resume()
-      const t = mainLocalization().getFixedT(null, 'native')
-      await dialog.showMessageBox({
-        type: 'error',
-        message: t('repair.failed'),
-        detail: t('repair.failedDetail'),
-        buttons: [t('repair.cancel')],
-      })
-      return { ok: false, errorFallback: 'activation_recovery_required' }
-    } finally {
-      updateRepairActive = false
-    }
-  })
   ipcMain.handle('scholarseed:update-cancel', async (): Promise<StartUpdateResult> => {
     const controller = updateInstallAbort
     if (
@@ -4530,10 +4515,17 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
     return { ok: true }
   })
 
-  // 弹窗收起确认。身份由主进程按当前候选自己算，不接受渲染层传来的字符串 —— 那等于把
-  // 「往更新状态目录写任意内容」的授权交出去。落盘后重发快照，两个入口表面同时生效。
-  ipcMain.handle('scholarseed:update-announce-ack', (): boolean => {
+  // A completion receipt is session-scoped. Candidate acknowledgements use the
+  // main snapshot's identity and are persisted independently.
+  ipcMain.handle('scholarseed:update-announce-ack', (_event, kind: unknown): boolean => {
     if (!desktopWorkbenchReady()) return false
+    if (kind === 'completion') {
+      if (updateStartupVerification !== 'verified') return false
+      updateStartupVerification = undefined
+      publishUpdateSnapshot(currentUpdateSnapshot())
+      return true
+    }
+    if (kind !== undefined) return false
     const key = updateCandidateKey(currentUpdateSnapshot().candidate)
     if (!key) return false
     updater.writeAnnouncedKey(key)
@@ -5325,16 +5317,18 @@ function armBackgroundUpdateCheck(): void {
       nextPeriodicUpdateCheckAt,
       Date.now() + ACTIVE_UPDATE_CHECK_INTERVAL_MS
     )
+  const recoveringPreparation = !macShutdownReady && updater.macPreparationRecoveryPending()
   const blocked =
     updateInstallAbort ||
     updateInstallationInProgress ||
     updateRestartRequested ||
     macMaintenanceUncertain ||
-    updater.macHandoffCommitted()
+    (updater.macHandoffCommitted() && !recoveringPreparation)
   if (blocked) return
-  const decision = preparationPolicy
-    ? updatePreparation.decision(loadRendererPreferences().autoDownloadUpdates)
-    : undefined
+  const decision =
+    preparationPolicy && !recoveringPreparation
+      ? updatePreparation.decision(loadRendererPreferences().autoDownloadUpdates)
+      : undefined
   const at = nextUpdateCheckAt({
     now: Date.now(),
     periodicAt: nextPeriodicUpdateCheckAt,
@@ -5379,7 +5373,27 @@ function runBackgroundUpdateCheck(): void {
   updateCheckRetryAt = Date.now() + ACTIVE_UPDATE_CHECK_INTERVAL_MS
   void updateChecks
     .run()
-    .then((result) => {
+    .then(async (result) => {
+      if (
+        !completeUpdateLaunch &&
+        !macShutdownReady &&
+        !updatePreparation.running &&
+        updater.macPreparationRecoveryPending()
+      ) {
+        const recovered = await updater.recoverMacPreparation(pushLog)
+        if (recovered) {
+          macStartupDecision = recovered
+          if (
+            !preparationPolicy &&
+            result.has_update &&
+            updateChecks.isCurrent(result) &&
+            updater.isCurrentPreviewResult(result) &&
+            result.latest?.id === updatePreparation.candidate?.id &&
+            loadRendererPreferences().autoDownloadUpdates
+          )
+            updatePreparation.retry('background')
+        }
+      }
       publishUpdateCheckResult(result)
       const decision = preparationPolicy
         ? updatePreparation.decision(loadRendererPreferences().autoDownloadUpdates)
@@ -5576,6 +5590,7 @@ function repairRuntime(): TerminalRestorationRuntime {
       open: (configuration) => nativeRepair.open(configuration),
     }),
     begin: (native, coordinator, roots) => beginDomains(native, coordinator, roots, true),
+    ensureLaunchDirectory: ensureRepairLaunchDirectory,
     verifyApplication,
   }
 }
@@ -5602,46 +5617,7 @@ function relaunchRepairedUpdate(result: Awaited<ReturnType<typeof repairInstalle
   app.exit(0)
 }
 
-async function applyStartupRepairLanguage(): Promise<void> {
-  await app.whenReady()
-  await applyMainLanguage(detectRendererLanguage())
-}
-
-async function offerStartupRepair(): Promise<boolean> {
-  if (!app.isPackaged || process.platform !== MACOS_PLATFORM || headless) return false
-  await applyStartupRepairLanguage()
-  const t = mainLocalization().getFixedT(null, 'native')
-  const answer = await dialog.showMessageBox({
-    type: 'warning',
-    message: t('repair.startup'),
-    detail: t('repair.startupDetail'),
-    buttons: [t('repair.continue'), t('repair.cancel')],
-    defaultId: 1,
-    cancelId: 1,
-    noLink: true,
-  })
-  return (
-    answer.response === 0 &&
-    runRepairWizard(repairBaseScope(), repairRuntime(), relaunchRepairedUpdate, pushLog)
-  )
-}
-
 async function startDesktop(): Promise<void> {
-  if (process.argv.includes(UPDATE_REPAIR_WIZARD_ARGUMENT)) {
-    if (
-      process.platform !== MACOS_PLATFORM ||
-      !app.isPackaged ||
-      process.argv.filter((value) => value === UPDATE_REPAIR_WIZARD_ARGUMENT).length !== 1 ||
-      updateRepairTarget(process.argv, process.platform, app.isPackaged)
-    )
-      throw new Error('ERR_UPDATE_REPAIR_ARGUMENT')
-    await applyStartupRepairLanguage()
-    if (
-      !(await runRepairWizard(repairBaseScope(), repairRuntime(), relaunchRepairedUpdate, pushLog))
-    )
-      app.exit(0)
-    return
-  }
   const repairMode = updateRepairMode(process.argv)
   const repairTarget = updateRepairTarget(process.argv, process.platform, app.isPackaged)
   if (repairTarget) {
@@ -5956,13 +5932,7 @@ async function startDesktop(): Promise<void> {
       })
       .catch((e) => {
         if (!startupAdmissionResolved)
-          return recoverStartupAdmission(
-            e,
-            headless,
-            pushLog,
-            pendingUpdateLaunch !== null,
-            offerStartupRepair
-          )
+          return recoverStartupAdmission(e, headless, pushLog, pendingUpdateLaunch !== null)
         reportStartupFailure(startupFailureTitle(), String(e))
       })
   }
@@ -5981,20 +5951,23 @@ async function startDesktop(): Promise<void> {
   const PREPARATION_QUIT_TIMEOUT_MS = 15_000
   autoUpdater.on('error', () => {
     if (!updater.macHandoffCommitted()) return
+    const installationRequested =
+      updateRestartRequested || macShutdownReady || updater.macInstallationRequested()
     setUpdateInstallationInProgress(false)
     publishUpdateSnapshot({
       ...currentUpdateSnapshot(),
       phase: 'failed',
       installation: undefined,
       installStage: undefined,
-      errorFallback: 'activation_recovery_required',
-      errorOrigin: 'install',
+      errorFallback: installationRequested ? 'activation_recovery_required' : 'preparation_failed',
+      errorOrigin: installationRequested ? 'install' : 'preparation',
     })
     if (updateRestartRequested)
       reportStartupFailure(
         startupFailureTitle(),
         mainLocalization().getFixedT(null, 'account')('update.activationRecoveryRequired')
       )
+    else queueMicrotask(armBackgroundUpdateCheck)
   })
   autoUpdater.on('before-quit-for-update', () => {
     // No asynchronous work can be delayed by this non-cancellable notification.
@@ -6121,22 +6094,26 @@ async function startDesktop(): Promise<void> {
   })
 }
 
-void startDesktop().catch((error) => {
-  if (!startupAdmissionResolved) {
-    void recoverStartupAdmission(
-      error,
-      headless,
-      pushLog,
-      pendingUpdateLaunch !== null,
-      offerStartupRepair
-    )
-    return
-  }
-  reportStartupFailure(
-    startupFailureTitle(),
-    error instanceof StorageConfigError ? storageFailureMessage(error.path) : String(error)
+const componentCheckIndex = process.argv.indexOf(COMPONENT_CHECK_ARGUMENT)
+if (componentCheckIndex >= 0) {
+  void runComponentCheck(process.argv[componentCheckIndex + 1] ?? '').then(
+    (ok) => app.exit(ok ? 0 : 1),
+    (error) => {
+      console.error(String(error))
+      app.exit(2)
+    }
   )
-})
+} else
+  void startDesktop().catch((error) => {
+    if (!startupAdmissionResolved) {
+      void recoverStartupAdmission(error, headless, pushLog, pendingUpdateLaunch !== null)
+      return
+    }
+    reportStartupFailure(
+      startupFailureTitle(),
+      error instanceof StorageConfigError ? storageFailureMessage(error.path) : String(error)
+    )
+  })
 
 app.on('ready', (_event, launchInfo) => {
   if (process.platform === MACOS_PLATFORM) {

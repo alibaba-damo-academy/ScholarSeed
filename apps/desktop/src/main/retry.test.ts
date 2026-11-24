@@ -79,6 +79,7 @@ async function harness(platform: 'win32' | 'darwin' = 'win32') {
     updateRestartRequested: false,
     updateInstallationInProgress: false,
     macMaintenanceUncertain: false,
+    macShutdownReady: false,
     desktopWorkbenchReady: () => true,
     app: { getVersion: () => '0.2.0', isPackaged: false },
     backgroundUpdateTimer: null,
@@ -102,6 +103,7 @@ async function harness(platform: 'win32' | 'darwin' = 'win32') {
       isCurrentPreviewResult: () => true,
       previewPolicyRevision: () => 0,
       macHandoffCommitted: () => false,
+      macPreparationRecoveryPending: () => false,
       macPreparationReady: () => true,
       updateLaneUnsupported: () => false,
       archType: () => 'windows-amd64',
@@ -129,6 +131,20 @@ async function harness(platform: 'win32' | 'darwin' = 'win32') {
     timers,
   }
 }
+
+test('periodic checks stay armed for failed preparation but stop after installation handoff', async () => {
+  const h = await harness('darwin')
+  h.context.updater.macHandoffCommitted = () => true
+  h.schedule()
+  assert.equal(h.timers.length, 0)
+  h.context.updater.macPreparationRecoveryPending = () => true
+  h.schedule()
+  assert.equal(h.timers.length, 1)
+  assert.ok(h.timers[0] > 0)
+  h.context.macShutdownReady = true
+  h.schedule()
+  assert.equal(h.timers.length, 1)
+})
 
 test('a persisted archive limit projects the failure on the first cold update check', async () => {
   const h = await harness('darwin')
@@ -190,6 +206,30 @@ for (const platform of ['win32', 'darwin'] as const)
     await h.context.updatePreparation.settled()
     assert.equal(h.counts().prepares, 2, 'safe failure must still allow a genuinely newer release')
   })
+
+test('a new candidate consumes the previous success receipt before it is published', async () => {
+  const { context } = await harness('darwin')
+  context.updateStartupVerification = 'verified'
+  runInNewContext(
+    "publishUpdateSnapshot({ phase: 'up-to-date', currentVersion: '0.2.0' })",
+    context
+  )
+  assert.equal(context.updateSnapshot.startupVerification, 'verified')
+
+  runInNewContext(
+    "publishUpdateSnapshot({ phase: 'available', currentVersion: '0.2.0', candidate: latest })",
+    context
+  )
+  assert.equal(context.updateSnapshot.candidate?.id, first.id)
+  assert.equal(context.updateSnapshot.announcedKey, undefined)
+  assert.equal(context.updateSnapshot.startupVerification, undefined)
+
+  runInNewContext(
+    "publishUpdateSnapshot({ phase: 'up-to-date', currentVersion: '0.2.0' })",
+    context
+  )
+  assert.equal(context.updateSnapshot.startupVerification, undefined)
+})
 
 test('native preparation never publishes a workbench-blocking restart, while quiescence does', async () => {
   const current = await harness('darwin')

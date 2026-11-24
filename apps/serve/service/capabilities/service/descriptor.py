@@ -24,12 +24,19 @@ from pydantic import (
 )
 
 from service.capabilities.service.declarative import CANVAS_SLOT, ConversationLayout
+from service.capabilities.service.layout import compile_layout
 from service.capabilities.service.utils import json_object
+from service.platform.bridge import ComponentInvocation
 from service.platform.vocabulary import COMPONENT_ANSWER_CAPABILITY
 
 PLUGIN_DESCRIPTOR = ".scholarseed-plugin.json"
 HOST_INCOMPATIBLE = "host_incompatible"
 PLUGIN_SCHEMA = 2
+EXTERNAL_PLUGIN_SCHEMA = 3
+COMPONENT_DIRECTORY = "components"
+COMPONENT_DESCRIPTOR = "component.json"
+LAYOUT_SUFFIX = ".openui"
+JSON_SUFFIX = ".json"
 PLUGIN_SKILL_ENTRY = "SKILL.md"
 HOST_COMPONENT_PLUGIN = "host"
 HOST_COMPONENT_REVISION = "host-v3"
@@ -367,15 +374,12 @@ class UIDependency(Declaration):
     exports: list[Label] = Field(max_length=MAX_DECLARATIONS)
 
 
-class PluginDescriptor(Declaration):
-    schema_version: int = Field(alias="schema", ge=PLUGIN_SCHEMA, le=PLUGIN_SCHEMA)
+class PluginMetadata(Declaration):
     id: Identifier
     version: str
     host: str = Field(description="Explicit PEP 440 host version range, for example >=0.2.0,<0.3.0")
     skill: Literal["SKILL.md"]
-    ui: UIDependency | None = None
     capabilities: list[Capability] = Field(max_length=MAX_DECLARATIONS)
-    components: list[PluginComponent] = Field(default_factory=list, max_length=MAX_DECLARATIONS)
     configuration: list[PluginConfiguration] = Field(
         default_factory=list, max_length=MAX_DECLARATIONS
     )
@@ -399,13 +403,23 @@ class PluginDescriptor(Declaration):
         return value
 
     @model_validator(mode="after")
-    def declared_actions(self) -> PluginDescriptor:
-        if self.ui is not None and any(component.openui for component in self.components):
-            raise ValueError("openui_layout_sdk_dependency")
+    def unique_metadata(self) -> PluginMetadata:
         if len(set(self.capabilities)) != len(self.capabilities):
             raise ValueError("capabilities must be unique")
         if len({field.key for field in self.configuration}) != len(self.configuration):
             raise ValueError("configuration keys must be unique")
+        return self
+
+
+class PluginDescriptor(PluginMetadata):
+    schema_version: int = Field(alias="schema", ge=PLUGIN_SCHEMA, le=PLUGIN_SCHEMA)
+    ui: UIDependency | None = None
+    components: list[PluginComponent] = Field(default_factory=list, max_length=MAX_DECLARATIONS)
+
+    @model_validator(mode="after")
+    def declared_actions(self) -> PluginDescriptor:
+        if self.ui is not None and any(component.openui for component in self.components):
+            raise ValueError("openui_layout_sdk_dependency")
         if len({component.id for component in self.components}) != len(self.components):
             raise ValueError("component IDs must be unique")
         slots = [component.slot for component in self.components if component.slot is not None]
@@ -420,10 +434,156 @@ class PluginDescriptor(Declaration):
         return self
 
 
+class ExternalPluginDescriptor(PluginMetadata):
+    schema_version: Literal[3] = Field(alias="schema")
+    components: list[str] = Field(min_length=1, max_length=MAX_DECLARATIONS)
+
+
+class LayoutReference(Declaration):
+    format: Literal["openui-lang"]
+    version: Literal[1]
+    path: str
+
+
+class ComponentFile(Declaration):
+    id: Identifier
+    slot: Capability
+    layout: LayoutReference
+    input_schema: str
+    preview: str
+    requests: list[str] = Field(default_factory=list, max_length=MAX_DECLARATIONS)
+    bindings: dict[str, str] = Field(max_length=MAX_DECLARATIONS)
+
+
+class PluginResourceError(ValueError):
+    def __init__(self, code: str, path: str) -> None:
+        super().__init__(code)
+        self.path = path
+
+
+def _member(files: Mapping[str, bytes], path: str) -> bytes:
+    if path not in files:
+        raise PluginResourceError("resource_missing", path)
+    return files[path]
+
+
+def _member_json(files: Mapping[str, bytes], path: str, limit: int) -> dict[str, Any]:
+    try:
+        return json_object(_member(files, path), limit=limit)
+    except PluginResourceError:
+        raise
+    except (ValueError, UnicodeError) as error:
+        raise PluginResourceError("resource_json_invalid", path) from error
+
+
+def _local_resource(directory: PurePosixPath, name: str, suffix: str) -> str:
+    try:
+        relative = PurePosixPath(portable_resource(name))
+        if relative.suffix != suffix:
+            raise ValueError("unexpected resource suffix")
+    except ValueError as error:
+        raise PluginResourceError(
+            "component_resource_path_invalid", directory.as_posix()
+        ) from error
+    return (directory / relative).as_posix()
+
+
+def _external_component(files: Mapping[str, bytes], path: str) -> PluginComponent:
+    try:
+        relative = PurePosixPath(portable_resource(path))
+        if (
+            len(relative.parts) != 3
+            or relative.parts[0] != COMPONENT_DIRECTORY
+            or relative.name != COMPONENT_DESCRIPTOR
+        ):
+            raise ValueError("unexpected component entry")
+    except ValueError as error:
+        raise PluginResourceError("component_path_invalid", PLUGIN_DESCRIPTOR) from error
+    try:
+        component = ComponentFile.model_validate(_member_json(files, path, MAX_DESCRIPTOR_BYTES))
+    except ValidationError as error:
+        raise PluginResourceError("component_descriptor_invalid", path) from error
+    if component.id != relative.parent.name:
+        raise PluginResourceError("component_identity_mismatch", path)
+    directory = relative.parent
+    schema_path = _local_resource(directory, component.input_schema, JSON_SUFFIX)
+    input_schema = _member_json(files, schema_path, MAX_DESCRIPTOR_BYTES)
+    try:
+        validate_component_schema(input_schema)
+        if input_schema.get("type") != "object":
+            raise ValueError("component_object_schema_required")
+    except ValueError as error:
+        raise PluginResourceError(str(error), schema_path) from error
+    layout_path = _local_resource(directory, component.layout.path, LAYOUT_SUFFIX)
+    source = _member(files, layout_path)
+    preview = _local_resource(directory, component.preview, JSON_SUFFIX)
+    try:
+        scenario = ComponentScenario.model_validate(_member_json(files, preview, MAX_PREVIEW_BYTES))
+        samples = [
+            scenario.data,
+            *({**scenario.data, **(case.data or {})} for case in scenario.cases),
+        ]
+        for sample in samples:
+            validate_component_value(input_schema, sample)
+    except PluginResourceError:
+        raise
+    except ValueError as error:
+        raise PluginResourceError("component_preview_invalid", preview) from error
+    try:
+        layout = ConversationLayout.model_validate(
+            compile_layout(source, component.bindings, samples)
+        )
+        layout.validate_fields(input_schema)
+    except ValidationError as error:
+        raise PluginResourceError("openui_template_invalid", layout_path) from error
+    except UnicodeError as error:
+        raise PluginResourceError("openui_template_encoding_invalid", layout_path) from error
+    except ValueError as error:
+        raise PluginResourceError(str(error), layout_path) from error
+    if len(set(component.requests)) != len(component.requests):
+        raise PluginResourceError("component_request_duplicate", path)
+    for name in component.requests:
+        request_path = _local_resource(directory, name, JSON_SUFFIX)
+        request = _member_json(files, request_path, MAX_PREVIEW_BYTES)
+        try:
+            invocation = ComponentInvocation.model_validate(request)
+            if invocation.slot != component.slot:
+                raise ValueError("unexpected example slot")
+            validate_component_value(input_schema, invocation.data)
+        except ValueError as error:
+            raise PluginResourceError("component_request_example_invalid", request_path) from error
+    return PluginComponent(
+        id=component.id,
+        slot=component.slot,
+        preview=preview,
+        openui=layout,
+        input_schema=input_schema,
+    )
+
+
+def load_plugin_descriptor(
+    declaration: dict[str, Any], files: Mapping[str, bytes]
+) -> PluginDescriptor:
+    if declaration.get("schema") != EXTERNAL_PLUGIN_SCHEMA:
+        return PluginDescriptor.model_validate(declaration)
+    external = ExternalPluginDescriptor.model_validate(declaration)
+    if len(set(external.components)) != len(external.components):
+        raise PluginResourceError("component_reference_duplicate", PLUGIN_DESCRIPTOR)
+    return PluginDescriptor.model_validate(
+        {
+            **external.model_dump(exclude={"schema_version", "components"}),
+            "schema": PLUGIN_SCHEMA,
+            "components": [_external_component(files, path) for path in external.components],
+        }
+    )
+
+
 def plugin_contract() -> dict[str, Any]:
     return {
         "descriptor": PLUGIN_DESCRIPTOR,
         "schema": PluginDescriptor.model_json_schema(),
+        "external_schema": ExternalPluginDescriptor.model_json_schema(),
+        "external_component_schema": ComponentFile.model_json_schema(),
         "scenario_schema": ComponentScenario.model_json_schema(),
         "grants_permissions": False,
         "runtime_verified": False,
@@ -461,9 +621,13 @@ def inspect_plugin(
         )
         return result
     try:
-        descriptor = PluginDescriptor.model_validate(
-            json_object(files[PLUGIN_DESCRIPTOR], limit=MAX_DESCRIPTOR_BYTES)
+        declaration = json_object(files[PLUGIN_DESCRIPTOR], limit=MAX_DESCRIPTOR_BYTES)
+        descriptor = load_plugin_descriptor(declaration, files)
+    except PluginResourceError as error:
+        issues.append(
+            {"code": str(error), "path": error.path, "message": str(error), "severity": "error"}
         )
+        return result
     except ValidationError as exc:
         for error in exc.errors(include_url=False, include_context=False, include_input=False):
             issues.append(
@@ -486,6 +650,8 @@ def inspect_plugin(
         )
         return result
     result["descriptor"] = descriptor.model_dump(mode="json", by_alias=True)
+    if declaration.get("schema") == EXTERNAL_PLUGIN_SCHEMA:
+        result["package_schema"] = EXTERNAL_PLUGIN_SCHEMA
     if descriptor.ui is None:
         result["descriptor"].pop("ui")
     for path in files:

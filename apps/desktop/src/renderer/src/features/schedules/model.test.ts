@@ -125,6 +125,7 @@ test('extended schedule fields validate and survive the payload', () => {
   assert.equal(scheduleValid({ ...base, frequency: 'interval', interval_minutes: 0 }), false)
   assert.equal(scheduleValid({ ...base, frequency: 'interval', interval_minutes: 1.5 }), false)
   assert.equal(validDate('2026-02-30'), false)
+  assert.equal(validDate('0000-01-01'), false)
   assert.equal(validDate('2028-02-29'), true)
   for (const cron of ['0 9 * * 1-5', '*/30 * * * *', '0 0 1,15 * 0,7', '0-59/5 9-17 * * *'])
     assert.equal(validCron(cron), true)

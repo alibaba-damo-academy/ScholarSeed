@@ -14,6 +14,7 @@ import {
   AlertDialogAction,
   Button,
   Card,
+  Divider,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -74,6 +75,8 @@ import {
 const GRID = 'grid grid-cols-1 gap-[var(--vds-space-4)] @[480px]:grid-cols-2 @[640px]:grid-cols-3'
 const HISTORY_FILTER_TRIGGER =
   '!h-[var(--vds-control-height-md)] !px-[var(--vds-space-2)] !leading-[var(--vds-control-label-line-height)]'
+const HISTORY_FILTER_ITEM =
+  'aria-selected:!text-[var(--vds-text-primary)] [&>.vds-select__item-indicator]:!text-[var(--vds-brand-text-primary)]'
 // Reserve twenty full-width glyphs, an ellipsis, selection marker and menu padding.
 const CARD_TITLE =
   'text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]'
@@ -216,7 +219,8 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
   const taskOptions = historyTasks(snapshot?.tasks ?? [], snapshot?.runs ?? [])
   const runs = filterRuns(snapshot?.runs ?? [], taskFilter, statusFilter)
   const filteringRuns = taskFilter !== ALL_FILTER || statusFilter !== ALL_FILTER
-  const showTaskEmptyState = tab === 'tasks' && filtered.length === 0 && Boolean(snapshot || failed)
+  const showEmptyState =
+    (tab === 'tasks' ? filtered.length === 0 : runs.length === 0) && Boolean(snapshot || failed)
   const openRun = (sessionId: string): void => {
     act.openWorkbenchView('resource', { preserveProject: true })
     act.openSession(sessionId, undefined, 'task')
@@ -235,7 +239,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
   }
   return (
     <div className="@container h-full min-h-0 overflow-auto" data-testid="schedules-page">
-      <Page className="max-w-[var(--vds-schedule-page-width)] !min-h-full !gap-[var(--vds-space-8)] !p-[var(--vds-space-5)]">
+      <Page className="max-w-[var(--vds-schedule-page-width)] !min-h-full !gap-[var(--vds-space-8)] !px-[var(--vds-space-5)] !pt-[var(--vds-space-6)] !pb-[var(--vds-space-5)]">
         <PageHeader
           title={t('title')}
           description={t('description')}
@@ -277,7 +281,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
             </DropdownMenu>
           }
         />
-        <PageBody className={showTaskEmptyState ? '!flex flex-1 flex-col' : undefined}>
+        <PageBody className={showEmptyState ? '!flex flex-1 flex-col' : undefined}>
           <Suggestions onChoose={create} />
           <div className="mt-[var(--vds-space-4)] flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
             <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
@@ -297,7 +301,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                   placeholder={t('search')}
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  className="!w-auto max-w-full !ps-[var(--vds-space-8)] !text-[length:var(--vds-font-body-lv1)]"
+                  className="!w-auto max-w-full !ps-[var(--vds-space-8)] !text-[length:var(--vds-font-body-lv2)]"
                 />
               </div>
             ) : (
@@ -317,12 +321,14 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     </span>
                   </SelectTrigger>
                   <SelectContent align="end" sizing="content" minWidth={0}>
-                    <SelectItem value={ALL_FILTER}>{t('allTasks')}</SelectItem>
+                    <SelectItem value={ALL_FILTER} className={HISTORY_FILTER_ITEM}>
+                      {t('allTasks')}
+                    </SelectItem>
                     {taskOptions.map((task) => (
                       <SelectItem
                         key={task.id}
                         value={task.id}
-                        className="min-w-0 whitespace-nowrap"
+                        className={`min-w-0 whitespace-nowrap ${HISTORY_FILTER_ITEM}`}
                       >
                         <Tooltip
                           content={task.name}
@@ -354,9 +360,11 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     </span>
                   </SelectTrigger>
                   <SelectContent align="end">
-                    <SelectItem value={ALL_FILTER}>{t('allStatuses')}</SelectItem>
+                    <SelectItem value={ALL_FILTER} className={HISTORY_FILTER_ITEM}>
+                      {t('allStatuses')}
+                    </SelectItem>
                     {RUN_STATUSES.map((status) => (
-                      <SelectItem key={status} value={status}>
+                      <SelectItem key={status} value={status} className={HISTORY_FILTER_ITEM}>
                         {labels.statuses[status]}
                       </SelectItem>
                     ))}
@@ -475,7 +483,10 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                         >
                           {task.prompt}
                         </EllipsisText>
-                        <div className="mx-[var(--vds-space-4)] mt-auto flex items-center justify-between gap-[var(--vds-space-2)]">
+                        <div className="mx-[var(--vds-space-4)] mt-auto mb-[var(--vds-space-2)]">
+                          <Divider className="!my-0" />
+                        </div>
+                        <div className="mx-[var(--vds-space-4)] flex items-center justify-between gap-[var(--vds-space-2)]">
                           <Tag
                             size="small"
                             tone="neutral"

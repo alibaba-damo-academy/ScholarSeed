@@ -4,7 +4,7 @@
     "shortcut": "Find in conversation ({{shortcut}})",
     "placeholder": "Search this conversation",
     "count": "{{current}} / {{total}}",
-    "empty": "No matches",
+    "empty": "No results",
     "previous": "Previous (Shift+Enter)",
     "next": "Next (Enter)",
     "close": "Close search (Esc)"

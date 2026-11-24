@@ -10,14 +10,16 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from scholarseed_runtime.contract import CapabilitySet, RuntimeBinding, RuntimePermissionMode
 from service.assistant.persistence.citations import CitationStore
 from service.assistant.persistence.store import AssistantStore
 from service.chat import utils as chat_utils
 from service.chat.constants import (
+    PRODUCT_EVENT_DISPLAY_CARD,
     PRODUCT_EVENT_FILE_CHANGED,
+    PRODUCT_EVENT_HIL_REQUESTED,
     PRODUCT_EVENT_MESSAGE_DELTA,
     PRODUCT_EVENT_MESSAGE_QUEUED,
     PRODUCT_EVENT_TURN_COMPLETED,
@@ -55,6 +57,7 @@ from service.chat.service.sessions import (
     SessionService,
 )
 from service.content.domain.model import PROJECT_STATE_DIRNAME
+from service.literature.service.result import SEARCH_CARD
 from service.paths import (
     SESSION_ATTACHMENT_DIRNAME,
     SESSION_OUTPUT_DIRNAME,
@@ -278,14 +281,39 @@ class ForkTests(unittest.TestCase):
         self.assertEqual((grandchild / "outputs" / "报告.md").read_text(encoding="utf-8"), "branch")
 
     def test_sequential_non_project_forks_keep_independent_outputs(self) -> None:
+        self.check_sequential_forks(project=None)
+
+    def test_legacy_forks_attach_to_literature_and_keep_source_files(self) -> None:
+        project = self.root / "renamed-literature"
+        project.mkdir()
+        marker = project / "existing.txt"
+        marker.write_text("keep", encoding="utf-8")
+        self.service.bind_builtin_projects(AsyncMock(return_value=project), lambda _: project)
+        self.service._runtime.recover_publications = Mock()
+        self.service._workspaces = SimpleNamespace(
+            is_project=lambda path: path == project, allows=lambda **_: True
+        )
+        self.service.bind_session_directory(lambda scope, child: scope / "sessions" / child)
+        self.check_sequential_forks(project=project)
+        self.assertEqual(marker.read_text(encoding="utf-8"), "keep")
+
+    def check_sequential_forks(self, project: Path | None) -> None:
         source_id = "fork-source"
         source = self.root / source_id
         outputs = source / SESSION_OUTPUT_DIRNAME
         outputs.mkdir(parents=True)
         source_report = outputs / "report.md"
         source_report.write_text("original", encoding="utf-8")
+        attachment = source / SESSION_ATTACHMENT_DIRNAME / "paper.pdf"
+        attachment.parent.mkdir()
+        attachment.write_bytes(b"original attachment")
         self.register(source_id, source, output_root=outputs)
-        self.append("done", PRODUCT_EVENT_USER_MESSAGE, {"text": "question"}, source_id=source_id)
+        self.append(
+            "done",
+            PRODUCT_EVENT_USER_MESSAGE,
+            {"text": "question", "refs": [{"type": "file", "id": "paper", "path": str(attachment)}]},
+            source_id=source_id,
+        )
         self.append(
             "done", PRODUCT_EVENT_TURN_COMPLETED, {"status": "completed"}, source_id=source_id
         )
@@ -339,7 +367,18 @@ class ForkTests(unittest.TestCase):
                 )
                 child = self.catalog.get(child_id)
                 self.assertEqual(child.title, f"{source_id}({number})")
-                report = Path(child.output_root) / source_report.name
+                expected_project = str(project) if project else None
+                self.assertEqual(child.project_path, expected_project)
+                if project:
+                    self.assertEqual(Path(child.runtime_workdir), project / "sessions" / child_id)
+                report = Path(child.runtime_workdir) / source_report.relative_to(source)
+                child_attachment = AttachmentService(self.catalog, self.events).source_path(
+                    child_id, "paper"
+                )
+                self.assertEqual(
+                    Path(child_attachment), Path(child.runtime_workdir) / attachment.relative_to(source)
+                )
+                self.assertEqual(Path(child_attachment).read_bytes(), b"original attachment")
                 self.assertEqual(report.read_text(encoding="utf-8"), "original")
                 report.write_text(content, encoding="utf-8")
                 reports.append(report)
@@ -349,6 +388,14 @@ class ForkTests(unittest.TestCase):
         self.assertEqual(reports[1].read_text(encoding="utf-8"), "second branch")
         self.assertEqual(source_report.read_text(encoding="utf-8"), "original")
         self.assertEqual(self.events.portable_history(source_id), source_history)
+        parent = self.catalog.get(source_id)
+        self.assertEqual(parent.project_path, str(project) if project else None)
+        self.assertEqual(parent.runtime_workdir, str(source))
+        self.assertEqual(parent.output_root, str(outputs))
+        self.assertEqual(
+            AttachmentService(self.catalog, self.events).source_path(source_id, "paper"),
+            str(attachment),
+        )
 
     def test_workspace_copy_rejects_links_and_removes_partial_target(self) -> None:
         source = self.root / "workspace"
@@ -1219,6 +1266,58 @@ class ForkTests(unittest.TestCase):
             self.assertEqual(
                 self.open({"fork_session_id": "source", "fork_turn_id": "done"})[1], 200
             )
+
+    def test_fork_keeps_search_cards_at_the_cut_without_inheriting_interactions(self) -> None:
+        early = self.append("early", PRODUCT_EVENT_TURN_COMPLETED, {"status": "completed"})
+        card = {
+            "type": SEARCH_CARD,
+            "card_id": "search-card",
+            "content": {"session_id": "source", "metadata": {"artifact_id": "metadata"}},
+        }
+        source_card = self.append(
+            "search", PRODUCT_EVENT_DISPLAY_CARD, {**card, "component": {"component": "source"}}
+        )
+        self.append("search", PRODUCT_EVENT_HIL_REQUESTED, {"request_id": "authorization"})
+        self.append(
+            "other",
+            PRODUCT_EVENT_DISPLAY_CARD,
+            {"type": "other", "card_id": "other-card"},
+        )
+        cut = self.append("search", PRODUCT_EVENT_TURN_COMPLETED, {"status": "completed"})
+        self.append("later", PRODUCT_EVENT_DISPLAY_CARD, {**card, "card_id": "later-card"})
+
+        self.service.bind_fork_display_cards(SEARCH_CARD)
+        for child, through_seq in (
+            ("early-child", early.product_seq),
+            ("search-child", cut.product_seq),
+        ):
+            target = self.register(child)
+            origin = self.events.append(
+                session_id=child,
+                runtime_id="codex",
+                vendor_thread_id=target.vendor_thread_id,
+                vendor_turn_id=None,
+                vendor_item_id=None,
+                kind=SESSION_FORK_EVENT,
+                payload={"source_session_id": "source", "source_product_seq": through_seq},
+                idempotency_key=SESSION_FORK_KEY,
+            )
+            self.service._inherit_fork_history(
+                child, origin, target, copied_workdir=None, imported=False
+            )
+            self.service._inherit_fork_history(
+                child, origin, target, copied_workdir=None, imported=True
+            )
+
+        reopened = ProductEventStore(self.catalog.database)
+        kinds = {PRODUCT_EVENT_DISPLAY_CARD, PRODUCT_EVENT_HIL_REQUESTED}
+        self.assertEqual([row for row in reopened.replay("early-child") if row.kind in kinds], [])
+        inherited = [row for row in reopened.replay("search-child") if row.kind in kinds]
+        self.assertEqual(
+            [(row.kind, row.vendor_turn_id, row.payload) for row in inherited],
+            [(PRODUCT_EVENT_DISPLAY_CARD, "search", card)],
+        )
+        self.assertEqual(reopened.by_key("source", source_card.idempotency_key), source_card)
 
     def test_artifacts_keep_original_identity_and_do_not_copy_files(self) -> None:
         source = self.append("one", PRODUCT_EVENT_FILE_CHANGED, {"path": "report.md"})

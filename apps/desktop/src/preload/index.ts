@@ -1,4 +1,4 @@
-import { UPDATE_HEALTH_CHANNEL, UPDATE_REPAIR_CHANNEL, PREVIEW_UPDATE_IPC } from '../updates'
+import { UPDATE_HEALTH_CHANNEL, PREVIEW_UPDATE_IPC } from '../updates'
 import { PLUGIN_NAVIGATION_CHANNEL, PLUGIN_REVOKED_CHANNEL } from '../plugins'
 import { SETTINGS_PORTAL_CHANNEL } from '../settings'
 import {
@@ -735,15 +735,12 @@ const bridge = {
   installUpdate(expectedId: string): Promise<StartUpdateResult> {
     return ipcRenderer.invoke('scholarseed:update-install', expectedId)
   },
-  repairUpdate(): Promise<StartUpdateResult> {
-    return ipcRenderer.invoke(UPDATE_REPAIR_CHANNEL)
-  },
   cancelUpdate(): Promise<StartUpdateResult> {
     return ipcRenderer.invoke('scholarseed:update-cancel')
   },
-  // 不带参数：要记哪个候选由主进程按当前快照自己算，渲染层不传身份。
-  acknowledgeUpdateAnnouncement(): Promise<boolean> {
-    return ipcRenderer.invoke('scholarseed:update-announce-ack')
+  // The main process resolves the candidate identity from its own snapshot.
+  acknowledgeUpdateAnnouncement(kind?: 'completion'): Promise<boolean> {
+    return ipcRenderer.invoke('scholarseed:update-announce-ack', kind)
   },
   onUpdateState(cb: (state: UpdateSnapshot) => void): () => void {
     const h = (_e: unknown, state: UpdateSnapshot) => cb(state)

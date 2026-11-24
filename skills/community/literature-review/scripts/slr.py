@@ -42,7 +42,7 @@ from strategy import policy, QUICK
 from budget import measure, search_finished, timing
 from response import import_outline
 from platform_io import run_stream
-from platform_runtime import runtime_info, utf8_env, discover_python
+from platform_runtime import runtime_info, utf8_env, discover_python, same_interpreter, INTERPRETER_ABSOLUTE
 from citation_styles import style_ids
 from usage import accumulate
 from lifecycle import STOPPED_STATUSES, OperationBlocked, operation, read_status
@@ -54,6 +54,8 @@ from manuscript_publication import publication_source, deliverable_path
 from input_contracts import describe_init
 from local_papers import import_pdfs, load_local, budget as material_budget, validate_files
 from materials import import_materials
+from paper_materials import is_quick
+from reading import BUNDLE, RETRIEVAL
 
 TERMINAL_STATUSES = ("SUCCESS", "PARTIAL_SUCCESS", "FAILED")
 
@@ -217,6 +219,22 @@ def _cmd_run(args, attempt=None) -> int:
                           "status_reason": f"workspace does not exist: {workspace}"},
                          ensure_ascii=False))
         return 1
+
+    if args.stage == 'processing' and (workspace / RETRIEVAL / BUNDLE).is_file() and not is_quick(workspace):
+        from product_materials import prepare_cards
+        pending, failures = prepare_cards(workspace)
+        if pending:
+            result = {'stage': args.stage, 'status': 'PARTIAL_SUCCESS', 'code': 'REVIEW_MATERIALS_REQUIRED',
+                      'pending_papers': list(pending),
+                      'next_action': 'Run scholarseed-bridge literature review with checkpoint=materials and the activated workspace. Inspect its per-paper results, then resume workflow evidence --from processing.'}
+            emit(attempt.finish(result) if attempt else result, getattr(args, 'full', False))
+            return 0
+        if failures:
+            result = {'stage': args.stage, 'status': 'PARTIAL_SUCCESS', 'code': 'REVIEW_MATERIALS_FAILED',
+                      'issues': failures, 'ready_for_outline': False,
+                      'next_action': 'Inspect the failed papers and their diagnostics. To retry named papers explicitly, run papers retry-extraction --ids <paper IDs> before resuming processing.'}
+            emit(attempt.finish(result) if attempt else result, getattr(args, 'full', False))
+            return 0
 
     logs = workspace / '_logs'
     logs.mkdir(parents=True, exist_ok=True)
@@ -502,7 +520,7 @@ def cmd_init(args) -> int:
     workspace = _resolve_workspace(args)
     runtime = discover_python(slr_paths.HOME, os.environ.get('SCHOLARSEED_PYTHON'),
                               workspace if (workspace/'.slr-binding.json').exists() else None)
-    if Path(runtime['python']).absolute() != Path(sys.executable).absolute():
+    if not same_interpreter(runtime['python'], sys.executable, mode=INTERPRETER_ABSOLUTE):
         raise ValueError('Initialize with the bound product Python returned by doctor --scope runtime.')
     supplied = json_input(args.request) if getattr(args, 'request', None) else None
     if supplied is not None and not isinstance(supplied, dict):

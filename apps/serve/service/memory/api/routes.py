@@ -201,6 +201,8 @@ def register_memory_routes(
     settings=None,
     projects=None,
     bind_sync=None,
+    scan_access=None,
+    scan_events=None,
     login_required=None,
 ) -> SessionMemoryJobs:
     service.store.recover_interrupted()
@@ -462,14 +464,21 @@ def register_memory_routes(
         except (ValueError, ValidationError) as error:
             return JSONResponse({"ok": False, "error": str(error)}, 400)
 
-    reflection = MemoryReflection(synchronization, jobs, memory, sessions)
+    reflection = MemoryReflection(
+        synchronization,
+        jobs,
+        memory,
+        sessions,
+        scan_access=scan_access,
+        scan_events=scan_events,
+        settings=settings.memory if settings else None,
+    )
     app.state.memory_reflection = reflection
     prior_lifespan = app.router.lifespan_context
 
     @asynccontextmanager
     async def lifespan(application):
         async with prior_lifespan(application):
-            await reflection.tick()
             task = asyncio.create_task(reflection.run(), name="memory-reflection")
             try:
                 yield

@@ -190,7 +190,7 @@ export function ImportDialog(): React.JSX.Element {
               viewportClassName="max-h-[260px]"
             >
               <ul
-                className="divide-y divide-[var(--vds-divider-default)]"
+                className="divide-y divide-[var(--vds-divider-menu)]"
                 data-testid="resource-import-conflicts"
               >
                 {dialog.conflicts.map((conflict) => (

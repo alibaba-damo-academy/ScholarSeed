@@ -20,6 +20,7 @@ const SDK_BIBLIOGRAPHY_EXPORT = path.join(__dirname, 'saving.ts')
 const PACKAGE_MANIFEST = '.scholarseed-package.json'
 const UI_MANIFEST = '.scholarseed-ui.json'
 const DECLARATIVE_CATALOG = 'conversation.json'
+const TEMPLATE_COMPILER = 'openui-template.cjs'
 const SKILL_UI_REFERENCE = path.resolve(__dirname, '../../skills/community/scholarseed-product-operations/references/scholarseed-chat-ui')
 const FILE_MODE = 0o644
 const TAILWIND_IMPORT = /(['"])tailwindcss\1/
@@ -146,6 +147,8 @@ async function buildOfficialUI(output) {
   vm.runInNewContext(discovery.outputFiles[0].text, context, { timeout: CATALOG_EVALUATION_TIMEOUT_MS })
   await fs.writeFile(path.join(output, 'catalog.json'), `${JSON.stringify(context.module.exports.catalog, null, 2)}\n`)
   await fs.writeFile(path.join(output, DECLARATIVE_CATALOG), `${JSON.stringify(catalogs.declarative, null, 2)}\n`)
+  await build({ absWorkingDir: __dirname, entryPoints: ['template.ts'], outfile: path.join(output, TEMPLATE_COMPILER),
+    bundle: true, minify: true, platform: 'node', format: 'cjs', nodePaths: options.nodePaths })
   await fs.writeFile(path.join(output, 'canvas.json'), `${JSON.stringify(catalogs.canvas)}\n`)
   await fs.writeFile(path.join(output, 'canvas.schema.json'), `${JSON.stringify(catalogs.canvasSchema)}\n`)
   const dependency = createRequire(desktopRequire.resolve('echarts/package.json'))

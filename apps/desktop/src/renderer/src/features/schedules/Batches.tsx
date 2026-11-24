@@ -38,8 +38,7 @@ import {
   filterRuns,
   HISTORY_PREVIEW_LIMIT,
   previewRuns,
-  runDate,
-  overviewRunDate,
+  overviewRunTitle,
   runStatus,
   remainingSession,
 } from './history'
@@ -92,7 +91,7 @@ export function Batches({
   const displayed = selecting ? visible : previewRuns(visible, sessionId, expanded)
   const eligible = archivableRuns(visible)
   const chosen = eligible.filter((run) => selected.includes(run.id))
-  const label = (run: ScheduledRun): string => run.title || runDate(run.started_at, i18n.language)
+  const label = (run: ScheduledRun): string => overviewRunTitle(run, i18n.language)
   const navigateAfterRemoval = (removed: string[]): void => {
     const next = remainingSession(runs, removed)
     if (next) act.openSession(next, undefined, 'task')
@@ -168,7 +167,7 @@ export function Batches({
         {displayed.map((run, index) => (
           <div
             key={run.id}
-            className="group/batch relative flex min-w-0 items-center rounded-[var(--vds-radius-2)] after:pointer-events-none after:absolute after:inset-x-[calc(var(--vds-space-1)+var(--vds-space-half))] after:bottom-0 after:h-[var(--vds-border-width-1)] after:bg-[var(--vds-divider-default)] data-[last=true]:after:hidden hover:bg-[var(--vds-bg-white-hover-transparent)]"
+            className="group/batch relative flex min-w-0 items-center rounded-[var(--vds-radius-2)] after:pointer-events-none after:absolute after:inset-x-[calc(var(--vds-space-1)+var(--vds-space-half))] after:bottom-0 after:h-[var(--vds-border-width-1)] after:bg-[var(--vds-divider-menu)] data-[last=true]:after:hidden hover:bg-[var(--vds-bg-white-hover-transparent)]"
             aria-current={run.session_id === sessionId ? 'true' : undefined}
             data-testid="schedule-overview-run"
             data-last={index === displayed.length - 1}
@@ -202,23 +201,21 @@ export function Batches({
             >
               <span className="flex min-w-0 items-center justify-between gap-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]">
                 <span className="min-w-0 truncate" data-testid="schedule-overview-run-time">
-                  {overviewRunDate(run.started_at, i18n.language)}
+                  {label(run)}
                 </span>
                 <span
                   aria-hidden="true"
-                  className={`flex size-[var(--vds-icon-6)] shrink-0 items-center justify-center [&_svg]:!size-full ${run.status === 'completed' ? 'invisible' : ''} ${!selecting && run.session_id ? 'group-hover/batch:invisible group-focus-within/batch:invisible' : ''}`}
+                  className={`flex size-[var(--vds-icon-6)] -translate-x-[var(--vds-space-half)] shrink-0 items-center justify-center [&_svg]:!size-full ${run.status === 'completed' ? 'invisible' : ''} ${!selecting && run.session_id ? 'group-hover/batch:invisible group-focus-within/batch:invisible' : ''}`}
                 >
                   {RUN_INDICATORS[runStatus(run)]}
                 </span>
               </span>
               <span className="sr-only">{scheduleLabels(t).statuses[runStatus(run)]}</span>
               <span
-                className="block min-w-0 truncate text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] font-[var(--vds-fw-regular)] text-[var(--vds-text-placeholder)]"
+                className="block min-w-0 truncate text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-placeholder)]"
                 data-testid="schedule-overview-run-description"
               >
-                {run.status === 'completed' && run.title?.trim()
-                  ? run.title
-                  : descriptions[run.status]}
+                {descriptions[run.status]}
               </span>
             </Button>
             {!selecting && run.session_id && (
@@ -228,7 +225,7 @@ export function Batches({
                     icon={<EllipsisVertical />}
                     size="xs"
                     variant="ghostIcon"
-                    className="absolute top-[calc((var(--vds-lh-body-lv1)-var(--vds-icon-6))/2)] right-0 opacity-0 group-hover/batch:opacity-[var(--vds-opacity-full)] group-focus-within/batch:opacity-[var(--vds-opacity-full)] data-[state=open]:opacity-[var(--vds-opacity-full)] [&_svg]:!size-[var(--vds-icon-6)]"
+                    className="absolute top-[calc((var(--vds-lh-body-lv1)-var(--vds-icon-6))/2)] right-[var(--vds-space-1)] opacity-0 group-hover/batch:opacity-[var(--vds-opacity-full)] group-focus-within/batch:opacity-[var(--vds-opacity-full)] data-[state=open]:opacity-[var(--vds-opacity-full)] [&_svg]:!size-[var(--vds-icon-6)]"
                     label={t('batchActions', { name: label(run) })}
                   />
                 </DropdownMenuTrigger>
@@ -319,7 +316,7 @@ export function Batches({
             </Tooltip>
             <Tooltip content={t('archiveSelected', { count: chosen.length })}>
               <IconButton
-                icon={<Archive />}
+                icon={<Archive className="text-[var(--vds-error-text-primary)]" />}
                 size="xs"
                 variant="ghostIcon"
                 label={t('archiveSelected', { count: chosen.length })}
@@ -352,17 +349,20 @@ export function Batches({
           if (!busy) setConfirming(open)
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent showCloseButton={!busy}>
           <AlertDialogHeader>
             <AlertDialogTitle>{t('archiveSelected', { count: chosen.length })}</AlertDialogTitle>
             <AlertDialogDescription>{t('archiveBatchesDescription')}</AlertDialogDescription>
           </AlertDialogHeader>
           {failed && <Alert tone="error" description={t('archivePartialFailure')} />}
           <AlertDialogFooter>
-            <AlertDialogCancel variant="ghost" disabled={busy}>
-              {t('cancel')}
-            </AlertDialogCancel>
-            <Button loading={busy} disabled={!chosen.length} onClick={() => void archive()}>
+            <AlertDialogCancel disabled={busy}>{t('cancel')}</AlertDialogCancel>
+            <Button
+              variant="danger"
+              loading={busy}
+              disabled={!chosen.length}
+              onClick={() => void archive()}
+            >
               {t('archiveBatch')}
             </Button>
           </AlertDialogFooter>

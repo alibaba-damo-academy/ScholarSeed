@@ -1,5 +1,6 @@
+import { registeredProjects } from '../../project'
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Pencil, Timer } from 'lucide-react'
+import { Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   Alert,
@@ -16,14 +17,14 @@ import {
   IconButton,
   Switch,
   Tooltip,
+  useToast,
 } from '../../components/ui'
-import { OVERVIEW_CARD_CLASS, OverviewSection } from '../../components/business/SessionArtifacts'
+import { OVERVIEW_CARD_CLASS } from '../../components/business/SessionArtifacts'
 import { activeThread, useApp } from '../../store'
 import { deleteSchedule, loadScheduleConversation, loadScheduleGroups, saveSchedule } from './api'
 import { useScheduleCreation, useScheduleExecution } from './Creation'
 import { ScheduleMenu } from './Menu'
 import { Editor } from './Editor'
-import { scheduleCadence } from './labels'
 import { Batches } from './Batches'
 import {
   REFRESH_INTERVAL,
@@ -34,8 +35,6 @@ import {
 
 const SECONDARY =
   'text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]'
-const METADATA =
-  'text-[length:var(--vds-font-caption)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
 
 type ConversationSnapshot = {
   result: { sessionId: string; id: string; value: ScheduleConversation } | null
@@ -117,7 +116,7 @@ function useConversation() {
   const { state, act } = useApp()
   const sessionId = activeThread(state).sessionId
   const projectPath = activeThread(state).projectPath
-  const project = state.projects.find((item) => item.path === projectPath)
+  const project = registeredProjects(state).find((item) => item.path === projectPath)
   const projectId = project?.id
   const key = JSON.stringify([projectId, sessionId, state.serviceInstanceId])
   const observation = useMemo(() => {
@@ -225,7 +224,8 @@ export function ScheduleConversationEdit(): React.JSX.Element | null {
 
 export function ScheduleOverview(): React.JSX.Element | null {
   const { result, sessionId, project, failed, refresh, acceptTask } = useConversation()
-  const { t, i18n } = useTranslation('schedules')
+  const { t } = useTranslation('schedules')
+  const { toast } = useToast()
   const { showHistory } = useScheduleCreation()
   const runAndOpen = useScheduleExecution()
   const [editing, setEditing] = useState(false)
@@ -267,43 +267,43 @@ export function ScheduleOverview(): React.JSX.Element | null {
     }
   }
   return (
-    <div data-testid="schedule-overview" className={OVERVIEW_CARD_CLASS}>
-      <OverviewSection
-        title={
-          <span className="inline-flex items-center gap-[var(--vds-space-2)]">
-            <Timer aria-hidden className="size-[var(--vds-icon-7)] shrink-0" />
-            {t('title')}
-          </span>
-        }
-        headerPadding="schedule"
-      >
-        <div className="grid min-w-0 gap-[var(--vds-space-1)]">
-          {task ? (
-            <div
-              className={`group/schedule-card grid min-w-0 rounded-[var(--vds-radius-4)] px-[var(--vds-space-2)] py-[calc(var(--vds-space-1)+var(--vds-space-half))] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-within:bg-[var(--vds-bg-white-hover-transparent)] ${menuOpen ? 'bg-[var(--vds-bg-white-hover-transparent)]' : ''}`}
-              data-menu-open={menuOpen}
-            >
-              <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
-                <EllipsisText
-                  tabIndex={0}
-                  tooltipPortalled
-                  tooltipSide="left"
-                  tooltipContentClassName="[overflow-wrap:anywhere]"
-                  wrapperClassName="flex-1"
-                  data-testid="schedule-overview-title"
-                  className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
-                >
-                  {task.name}
-                </EllipsisText>
-                <ScheduleMenu
-                  onOpenChange={setMenuOpen}
-                  busy={busy}
-                  running={running}
-                  onHistory={() => showHistory(project.id, task)}
-                  onRun={() => void mutate(() => runAndOpen(project.id, task))}
-                  onEdit={() => setEditing(true)}
-                  onDelete={() => setDeleting(true)}
-                />
+    <div
+      data-testid="schedule-overview"
+      className={`group/schedule-overview ${OVERVIEW_CARD_CLASS}`}
+    >
+      <div className="grid min-w-0 gap-[var(--vds-space-1)]">
+        {task ? (
+          <div
+            className={`group/schedule-card grid min-w-0 rounded-[var(--vds-radius-4)] px-[var(--vds-space-2)] py-[calc(var(--vds-space-1)+var(--vds-space-half))] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-within:bg-[var(--vds-bg-white-hover-transparent)] ${menuOpen ? 'bg-[var(--vds-bg-white-hover-transparent)]' : ''}`}
+            data-menu-open={menuOpen}
+          >
+            <div className="flex min-h-[var(--vds-control-height-mini)] min-w-0 items-center gap-[var(--vds-space-2)]">
+              <EllipsisText
+                tabIndex={0}
+                tooltipPortalled
+                tooltipSide="left"
+                tooltipContentClassName="[overflow-wrap:anywhere]"
+                wrapperClassName="flex-1"
+                data-testid="schedule-overview-title"
+                className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
+              >
+                {t('overviewTitle', { name: task.name })}
+              </EllipsisText>
+              <ScheduleMenu
+                className="pointer-events-none absolute opacity-0 group-hover/schedule-overview:relative group-hover/schedule-overview:pointer-events-auto group-hover/schedule-overview:opacity-[var(--vds-opacity-full)] group-focus-within/schedule-overview:relative group-focus-within/schedule-overview:pointer-events-auto group-focus-within/schedule-overview:opacity-[var(--vds-opacity-full)] aria-expanded:relative aria-expanded:pointer-events-auto aria-expanded:opacity-[var(--vds-opacity-full)]"
+                onOpenChange={setMenuOpen}
+                busy={busy}
+                running={running}
+                onHistory={() => showHistory(project.id, task)}
+                onRun={() => void mutate(() => runAndOpen(project.id, task))}
+                onEdit={() => setEditing(true)}
+                onDelete={() => setDeleting(true)}
+              />
+              <Tooltip
+                content={t(task.enabled ? 'turnOffTask' : 'turnOnTask')}
+                side="top"
+                portalled
+              >
                 <Switch
                   className="[--vds-switch-width:var(--vds-space-8)] [--vds-switch-height:var(--vds-icon-9)] [--vds-switch-thumb-size:var(--vds-icon-7)]"
                   checked={task.enabled}
@@ -314,87 +314,29 @@ export function ScheduleOverview(): React.JSX.Element | null {
                       acceptTask(
                         await saveSchedule(project.id, task.id, task, task.revision, enabled)
                       )
+                      toast({ title: t(enabled ? 'taskEnabled' : 'taskDisabled'), tone: 'success' })
                     })
                   }
                 />
-              </div>
-              <div
-                data-testid="schedule-overview-details"
-                className="grid min-w-0 grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] group-hover/schedule-card:grid-rows-[1fr] group-hover/schedule-card:opacity-[var(--vds-opacity-full)] group-focus-within/schedule-card:grid-rows-[1fr] group-focus-within/schedule-card:opacity-[var(--vds-opacity-full)] group-data-[menu-open=true]/schedule-card:grid-rows-[1fr] group-data-[menu-open=true]/schedule-card:opacity-[var(--vds-opacity-full)] motion-reduce:transition-none"
-              >
-                <div className="min-h-0 overflow-hidden">
-                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-[var(--vds-space-2)] pt-[var(--vds-space-2)]">
-                    <EllipsisText
-                      multiline
-                      tooltipPortalled
-                      tooltipSide="left"
-                      tooltipContentClassName="whitespace-pre-wrap [overflow-wrap:anywhere]"
-                      wrapperClassName="!w-full"
-                      data-testid="schedule-overview-description"
-                      tabIndex={0}
-                      className={`${SECONDARY} line-clamp-2 w-full whitespace-pre-wrap [overflow-wrap:anywhere] !text-[var(--vds-text-tertiary)]`}
-                    >
-                      {task.prompt}
-                    </EllipsisText>
-                    <div
-                      className={`${METADATA} flex flex-wrap items-center justify-between gap-x-[var(--vds-space-2)] gap-y-[var(--vds-space-1)]`}
-                    >
-                      <Tooltip
-                        content={t('timezone', { zone: task.timezone })}
-                        portalled
-                        side="left"
-                      >
-                        <span
-                          tabIndex={0}
-                          className="flex items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-2)] bg-[var(--vds-bg-white-hover-transparent)] px-[calc(var(--vds-icon-6)/2)] py-[var(--vds-space-half)] leading-[var(--vds-lh-caption)]"
-                        >
-                          <Timer strokeWidth={1.5} className="size-[var(--vds-icon-6)] shrink-0" />
-                          <span className="text-[var(--vds-text-secondary)]">
-                            {scheduleCadence(task, t)}
-                          </span>
-                        </span>
-                      </Tooltip>
-                      <span className={METADATA}>
-                        {!task.enabled
-                          ? t('paused')
-                          : !task.next_at
-                            ? t('ended')
-                            : t('next', {
-                                time: `${new Intl.DateTimeFormat('en-US', {
-                                  month: 'numeric',
-                                  day: 'numeric',
-                                  timeZone: task.timezone,
-                                })
-                                  .format(task.next_at * 1000)
-                                  .replace('/', '.')} ${new Intl.DateTimeFormat(i18n.language, {
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                  timeZone: task.timezone,
-                                }).format(task.next_at * 1000)}`,
-                              })}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              </Tooltip>
             </div>
-          ) : (
-            <p className={SECONDARY}>{t('taskDeleted')}</p>
-          )}
-          {(failed || error) && (
-            <Alert
-              tone="error"
-              description={t(error ? 'actionFailed' : 'loadFailed')}
-              action={
-                <Button variant="ghost" onClick={refresh}>
-                  {t('retry')}
-                </Button>
-              }
-            />
-          )}
-          <Batches key={result.id} projectId={project.id} runs={runs} sessionId={sessionId} />
-        </div>
-      </OverviewSection>
+          </div>
+        ) : (
+          <p className={SECONDARY}>{t('taskDeleted')}</p>
+        )}
+        {(failed || error) && (
+          <Alert
+            tone="error"
+            description={t(error ? 'actionFailed' : 'loadFailed')}
+            action={
+              <Button variant="ghost" onClick={refresh}>
+                {t('retry')}
+              </Button>
+            }
+          />
+        )}
+        <Batches key={result.id} projectId={project.id} runs={runs} sessionId={sessionId} />
+      </div>
       {editing && task && (
         <Editor
           initial={task}

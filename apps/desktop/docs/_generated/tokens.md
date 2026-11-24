@@ -348,6 +348,8 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 :root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-button-outline-bg-hover` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-calendar-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
 | `--vds-canvas-preview-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-card-border` | `src/renderer/src/design/theme.css` · `:root,
@@ -480,6 +482,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-composer-send-icon-stroke` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-composer-suggestion-list-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-composer-template-field-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-confirmation-example-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-connector-oauth-background` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--vds-control-border` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
@@ -616,6 +619,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-discovery-reader-title-line` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-reader-top` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-reader-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-discovery-reflow-duration` | `src/renderer/src/design/motion.css` · `:root` | single |
 | `--vds-discovery-robot-bg` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-robot-ink` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-discovery-rule-width` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -910,10 +914,12 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-layout-pdf-translation-select-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-button-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-layout-rail-collapsed-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-labeled-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-labeled-button-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-labeled-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-layout-rail-toggle-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-rail-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-reading-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-search-row-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -1399,6 +1405,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-schedule-composer-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-schedule-composer-padding-block` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-schedule-create-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-schedule-date-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-schedule-editor-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-schedule-filter-trigger-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-schedule-page-width` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -1627,6 +1634,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-tabs-list-padding` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-task-overview-directory-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-task-overview-dock-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-task-overview-icon-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-task-overview-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-task-overview-row-height` | `src/renderer/src/design/layout.css` · `:root` | single |

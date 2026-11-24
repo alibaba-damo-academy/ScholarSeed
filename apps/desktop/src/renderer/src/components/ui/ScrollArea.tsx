@@ -331,27 +331,31 @@ function OverlayViewport({
         </div>
       </div>
       {viewport && orientation !== 'horizontal' && (
-        <OverlayBar
+        <ScrollAreaScrollbar
           viewport={viewport}
           orientation="vertical"
           insetSelector={verticalInsetSelector}
         />
       )}
       {viewport && orientation !== 'vertical' && (
-        <OverlayBar viewport={viewport} orientation="horizontal" />
+        <ScrollAreaScrollbar viewport={viewport} orientation="horizontal" />
       )}
     </>
   )
 }
 
-function OverlayBar({
+export function ScrollAreaScrollbar({
   viewport,
   orientation,
   insetSelector,
+  container,
+  className,
 }: {
   viewport: HTMLDivElement
   orientation: 'vertical' | 'horizontal'
   insetSelector?: string
+  container?: HTMLElement
+  className?: string
 }): React.JSX.Element | null {
   const vertical = orientation === 'vertical'
   const [metrics, setMetrics] = useState({
@@ -361,10 +365,12 @@ function OverlayBar({
     minimum: 0,
     inset: 0,
     trackInset: 0,
+    trackLength: 0,
   })
   const drag = useRef<{ pointer: number; position: number } | null>(null)
   useLayoutEffect(() => {
     let insetElement: Element | null = null
+    const contentElements = new Set<Element>()
     const measure = (): void => {
       const style = getComputedStyle(viewport)
       setMetrics({
@@ -374,12 +380,25 @@ function OverlayBar({
         inset: insetElement?.getBoundingClientRect().height ?? 0,
         minimum: parseFloat(style.getPropertyValue('--vds-scrollbar-thumb-min-size')),
         trackInset: parseFloat(style.getPropertyValue('--vds-scroll-area-track-inset')) || 0,
+        trackLength: container ? (vertical ? container.clientHeight : container.clientWidth) : 0,
       })
     }
     const observer = new ResizeObserver(measure)
     observer.observe(viewport)
-    if (viewport.firstElementChild) observer.observe(viewport.firstElementChild)
+    if (container) observer.observe(container)
     const observeInset = (): void => {
+      for (const element of contentElements) {
+        if (element.parentElement !== viewport) {
+          observer.unobserve(element)
+          contentElements.delete(element)
+        }
+      }
+      for (const element of viewport.children) {
+        if (!contentElements.has(element)) {
+          contentElements.add(element)
+          observer.observe(element)
+        }
+      }
       const next = insetSelector ? viewport.querySelector(insetSelector) : null
       if (next !== insetElement) {
         if (insetElement) observer.unobserve(insetElement)
@@ -388,8 +407,8 @@ function OverlayBar({
       }
       measure()
     }
-    const mutation = insetSelector ? new MutationObserver(observeInset) : null
-    mutation?.observe(viewport, { childList: true, subtree: true })
+    const mutation = new MutationObserver(observeInset)
+    mutation.observe(viewport, { childList: true, subtree: Boolean(insetSelector) })
     viewport.addEventListener('scroll', measure, { passive: true })
     observeInset()
     return () => {
@@ -397,10 +416,10 @@ function OverlayBar({
       mutation?.disconnect()
       viewport.removeEventListener('scroll', measure)
     }
-  }, [viewport, vertical, insetSelector])
+  }, [viewport, vertical, insetSelector, container])
   const maximum = metrics.total - metrics.size
   const visibleSize = metrics.size - metrics.inset
-  const trackSize = visibleSize - 2 * metrics.trackInset
+  const trackSize = (container ? metrics.trackLength : visibleSize) - 2 * metrics.trackInset
   if (maximum <= 0 || trackSize <= 0) return null
   const thumbSize = Math.min(
     trackSize,
@@ -428,6 +447,7 @@ function OverlayBar({
           : { left: metrics.trackInset, right: metrics.trackInset }
       }
       className={cx(
+        className,
         'absolute z-[var(--vds-z-local-control)] touch-none select-none rounded-[var(--vds-scrollbar-radius)]',
         insetSelector
           ? 'focus-visible:outline-none focus-visible:[&>[data-scroll-thumb]]:bg-[var(--vds-text-tertiary)]'

@@ -26,21 +26,6 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
   switch (id) {
     case 'conversation-messages':
       return <Message text={t('conversation.sampleText')} />
-    case 'conversation-context':
-      return (
-        <AttachmentList
-          refs={[
-            {
-              type: 'file',
-              id: 'sample-paper',
-              title: t('coreAttachmentTitle'),
-              path: '/preview/research.pdf',
-              mediaType: 'application/pdf',
-              size: 2480128,
-            },
-          ]}
-        />
-      )
     case 'attachments':
       return (
         <AttachmentList
@@ -478,7 +463,7 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
       )
     case 'transition-progress':
       return <TransitionProgress title={t('theme.sync')} detail={t('theme.description')} />
-    case 'conversation-processing':
+    case 'conversation-tools':
       return (
         <ToolExecution
           data={{
