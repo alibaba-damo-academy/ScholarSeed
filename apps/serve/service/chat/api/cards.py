@@ -167,7 +167,7 @@ def register_card_routes(
             )
         if registry is not None and not registry.allows_direct(command.type):
             return JSONResponse(
-                {"ok": False, "error": "display_card_requires_domain_publication"},
+                registry.publication_error(command.type, command.content),
                 HTTP_400_BAD_REQUEST,
             )
         if (
