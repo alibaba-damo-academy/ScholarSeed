@@ -436,6 +436,41 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             create.create("session", "project", request)
 
+    def test_creation_receipt_matches_first_deadline_in_the_task_timezone(self):
+        live = SimpleNamespace(
+            project_id="project",
+            user_id="actor",
+            model_id="model",
+            reasoning_effort="high",
+            catalog=SimpleNamespace(get=lambda _: object()),
+        )
+        self.store.content.project = lambda _: SimpleNamespace(available=True, archived_at=None)
+        creation = ScheduledCreation(
+            self.store, SimpleNamespace(bridge_caller=lambda _: live), "principal"
+        )
+        cases = [
+            (Frequency.DAILY, "Asia/Shanghai", "2026-11-24T00:59:00Z", "2026-11-24T09:00:00+08:00"),
+            (Frequency.DAILY, "Asia/Shanghai", "2026-11-24T01:01:00Z", "2026-11-25T09:00:00+08:00"),
+            (
+                Frequency.WEEKLY,
+                "America/New_York",
+                "2026-11-24T01:01:00Z",
+                "2026-11-30T09:00:00-05:00",
+            ),
+        ]
+        for frequency, zone, created_at, expected in cases:
+            with self.subTest(created_at=created_at, timezone=zone):
+                schedule = self.schedule.model_copy(
+                    update={"frequency": frequency, "timezone": zone}
+                )
+                request = CreateSchedule(request_id=f"{zone}-{created_at}", schedule=schedule)
+                now = datetime.fromisoformat(created_at).timestamp()
+                with patch("service.scheduling.store.time.time", return_value=now):
+                    receipt = creation.create("session", "project", request)
+                task = self.store.get("project", receipt.task_id, "actor")
+                self.assertEqual(receipt.model_dump(mode="json")["first_run_at"], expected)
+                self.assertEqual(task["next_at"], receipt.first_run_at.timestamp())
+
     def test_conversation_creation_rejects_execution_override_and_invalid_schedule(self):
         for schedule in (
             {**self.schedule.model_dump(), "execution": {"model_key": "forged"}},

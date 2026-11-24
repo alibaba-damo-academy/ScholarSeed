@@ -364,6 +364,7 @@ test('overview switch explains its next action and confirms only successful save
     await toggle.hover()
     await expect(page.getByRole('tooltip')).toContainText('turnOnTask')
     await toggle.press('Space')
+    await page.mouse.move(0, 0)
     await expect(page.getByText('taskEnabled', { exact: true })).toHaveCount(0)
     await command(page, 'saved')
     await expect(page.getByText('taskEnabled', { exact: true })).toBeVisible()
