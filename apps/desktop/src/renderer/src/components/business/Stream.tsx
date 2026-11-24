@@ -2609,12 +2609,13 @@ function TurnProcess({
             timing={timing}
           />
         ) : row.kind === 'item' && row.item.kind === 'thinking' ? (
-          <Markdown
-            key={row.key}
-            text={row.item.text}
-            math
-            className="!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-text-primary)]"
-          />
+          <div key={row.key} data-conversation-search-text>
+            <Markdown
+              text={row.item.text}
+              math
+              className="!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-text-primary)]"
+            />
+          </div>
         ) : null
       )}
     </ExecutionProcess>
@@ -2838,6 +2839,7 @@ function ThinkingActivityStep({
           '!border-[var(--vds-divider-default)] !px-[var(--vds-space-3)] !py-[var(--vds-space-2)] !whitespace-normal !bg-[var(--vds-surface-muted)]'
         )}
         data-testid="thinking-activity-content"
+        data-conversation-search-text
       >
         {item.itemId && selectionEnabled ? (
           <AnnotatedAnswer
@@ -6537,7 +6539,7 @@ function Thinking({
   const markdownClassName =
     '!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-conversation-answer-line-height)] text-[var(--text-2)] [&>*:last-child]:mb-0'
   return (
-    <div className="min-w-0" data-testid="turn-commentary">
+    <div className="min-w-0" data-testid="turn-commentary" data-conversation-search-text>
       {messageId ? (
         <AnnotatedAnswer
           citationEnabled={false}

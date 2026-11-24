@@ -116,7 +116,13 @@ export function ConversationFinder({
     }
     refresh()
     const observer = new MutationObserver(refresh)
-    observer.observe(content, { subtree: true, childList: true, characterData: true })
+    observer.observe(content, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['hidden', 'aria-hidden'],
+    })
     return () => observer.disconnect()
   }, [query, root])
 
