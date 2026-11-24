@@ -149,7 +149,7 @@ static NSDictionary *SSReadinessObserveBound(NSURL *source, NSURL *target, NSDic
     if (!src || !dst) { int saved = errno; if (directory >= 0) close(directory); SSFail(error, saved); return nil; }
     NSDictionary *observation = SSObservationReadAt(directory, @(SSAckName), SSMaximumAckBytes, NO, YES, error);
     int saved = errno;
-    close(directory);
+    if (close(directory) != 0) { SSFail(error, errno); return nil; }
     if (!observation) { if (pending && saved == ENOENT) *pending = YES; return nil; }
     id record = [NSPropertyListSerialization propertyListWithData:observation[@"data"] options:0 format:NULL error:NULL];
     BOOL ok = [record isKindOfClass:NSDictionary.class] && [record[@"schema"] isEqual:@1] &&
@@ -162,8 +162,9 @@ static NSDictionary *SSReadinessObserveBound(NSURL *source, NSURL *target, NSDic
     if (!ok) { SSFail(error, EINVAL); return nil; }
     return @{@"record":record, @"snapshot":observation[@"snapshot"]};
 }
-NSDictionary *SSReadinessFailureSnapshot(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger code, NSError **error) {
-    NSDictionary *observation = SSReadinessObserveBound(source, target, binding, YES, NULL, error);
+NSDictionary *SSReadinessFailureSnapshot(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger code, BOOL *missing, NSError **error) {
+    NSDictionary *observation = SSReadinessObserveBound(source, target, binding, YES, missing, error);
+    if (missing && *missing) return nil;
     NSDictionary *record = observation[@"record"];
     if (!record || [record[@"ready"] boolValue] || [record[@"code"] longLongValue] != code) { SSFail(error, EINVAL); return nil; }
     return observation[@"snapshot"];

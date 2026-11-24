@@ -203,7 +203,7 @@ test('project center stays above global navigation and preserves existing scope 
     /view\.key === 'home'\s*\? act\.openProjectCenter\(\)\s*:\s*act\.openWorkbenchView\(view\.key\)/
   )
   assert.doesNotMatch(shellSource, /modulePanelOpen && <ActivityRail/)
-  assert.equal(shellSource.match(/<ActivityRail \/>/g)?.length, 3)
+  assert.equal(shellSource.match(/<ActivityRail\b[^>]*\/>/g)?.length, 3)
   const start = storeSource.indexOf('openWorkbenchView: (view, options)')
   const navigation = storeSource.slice(start, storeSource.indexOf('toggleModulePanel: ()', start))
   assert.match(

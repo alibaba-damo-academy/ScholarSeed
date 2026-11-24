@@ -606,13 +606,13 @@ test(
     assert.equal(await inspect({ ...current, sourcePid: process.pid }), null)
     assert.equal(await inspect({ ...current, state: 'installing' }), null)
     const proof = await inspect()
-    assert.equal(proof?.(), true)
-    assert.equal((await inspect(requested))?.(), true)
+    assert.equal(proof?.recheck(), true)
+    assert.equal((await inspect(requested))?.recheck(), true)
     assert.equal(await inspect({ ...requested, binding: undefined }), null)
 
     await writeFile(statePath + '.replacement', JSON.stringify(request), { mode: 0o600 })
     await rename(statePath + '.replacement', statePath)
-    assert.equal(proof?.(), false)
+    assert.equal(proof?.recheck(), false)
     for (const authorization of [
       { installationAuthorized: true, launchAfterInstallation: true },
       { installationAuthorized: false, launchAfterInstallation: true },
@@ -624,6 +624,25 @@ test(
     await writeFile(statePath, JSON.stringify(request))
     await writeFile(ackPath, JSON.stringify({ ...ack, code: osConstants.errno.EIO }))
     assert.equal(await inspect(), null)
+    const recover = (entry: SquirrelHandoff) =>
+      inspectFinishedSquirrelRequest(cache, bundle, application, entry, true)
+    const earlier = {
+      ...native,
+      binding: { ...native.binding!, requestId: 'e'.repeat(64) },
+    }
+    assert.equal((await recover({ ...requested, previousFailure: earlier }))?.recheck(), true)
+    assert.deepEqual((await recover(requested))?.request, {
+      binding: native.binding,
+      source: native.source,
+      target: native.target,
+    })
+    assert.equal((await recover({ ...current, state: 'installing' }))?.recheck(), true)
+    assert.equal(
+      (await recover({ ...requested, state: 'failed', sourcePid: process.pid }))?.recheck(),
+      true
+    )
+    await writeFile(statePath, JSON.stringify({ ...request, launchAfterInstallation: true }))
+    assert.equal(await recover({ ...current, state: 'installing' }), null)
   }
 )
 
@@ -831,7 +850,7 @@ test(
     assert.equal(await inspectSquirrelStartup(current, directory, bundle, application), 'failed')
     assert.equal(await inspectSquirrelIdle(directory, bundle, application, current), true)
     const proof = await inspectFinishedSquirrelRequest(directory, bundle, application, current)
-    assert.equal(proof?.(), true)
+    assert.equal(proof?.recheck(), true)
     for (const [root, expected] of [
       [join(directory, 'Other App.app'), true],
       [source, false],
