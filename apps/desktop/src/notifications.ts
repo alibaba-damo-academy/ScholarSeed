@@ -24,6 +24,7 @@ export const NOTIFICATION_MAX_RETRY_MS = 30_000
 export const NOTIFICATION_IDLE_MS = 45_000
 export const NOTIFICATION_REQUEST_MS = 10_000
 const MAX_FRAME_BYTES = 1_048_576
+const SUPERSEDED_REFRESH = new DOMException('Snapshot refresh superseded', 'AbortError')
 export type NotificationTopic = (typeof NOTIFICATION_TOPICS)[number]
 export interface NotificationFrame {
   instanceId: string
@@ -79,7 +80,7 @@ export class DirtyRefresh<Value> {
 
   invalidate(reset = false): void {
     if (this.stopped) return
-    if (reset) this.request?.abort()
+    if (reset) this.request?.abort(SUPERSEDED_REFRESH)
     this.generation++
     this.schedule(0)
   }
@@ -112,7 +113,7 @@ export class DirtyRefresh<Value> {
       this.applied = generation
       this.attempt = 0
     } catch (error) {
-      if (!this.stopped) {
+      if (!this.stopped && request.signal.reason !== SUPERSEDED_REFRESH) {
         this.attempt++
         this.failure(error)
       }
