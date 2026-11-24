@@ -25,6 +25,23 @@ See the [repository formatting guidelines](formatting.md) for source formatting 
 The scripts in `package.json`, test recipes in `scripts/ci/`, nearby `__tests__/`, source-adjacent tests, `e2e/`, and main's shoot/drive/workbench harness are the sources of truth for execution.
 Desktop defaults to the pnpm version declared by the repository and `pnpm-lock.yaml`; `package-lock.json` is used for the explicit npm compatibility path. Both are real installation inputs and must be maintained together when dependencies change.
 
+### Experimental WebMCP navigation
+
+When the renderer exposes WebMCP, the workbench registers `open_global_literature` for the global literature view and `open_prompt_settings` for the AI prompts settings page. Both tools reuse the existing workbench navigation actions. To exercise the experiment after preparing the normal Desktop runtime and building the app, run from `apps/desktop`:
+
+```sh
+node node_modules/@playwright/test/cli.js test e2e/webmcp.spec.ts --project=webmcp
+```
+
+On macOS and Windows, `pnpm ops dev` enables WebMCP by default, including
+source-debug instances launched by Device Hub. Restart Electron to pick up a
+launcher change. Set `SCHOLARSEED_DEVTOOLS=0` to keep DevTools closed.
+Once the workbench is ready, verify that
+the secure product page exposes `document.modelContext` and that `getTools()`
+includes `open_global_literature` before starting the Driver.
+
+The tests launch isolated Electron instances with `--enable-blink-features=WebMCP` and verify the visible destination. The AI prompts case alternates one WebMCP execution with three Playwright clicks from the same home state and attaches raw timings and screenshots. The scripted comparison measures the action paths and page assertions. A model-driven evaluation needs a separate agent run and per-call usage records.
+
 <a id="工程脚本接口"></a>
 ### Engineering Script Interfaces
 
@@ -43,7 +60,7 @@ Install, development, check, test, and build scripts are grouped together; lifec
 | `pretest` | `scripts/ci/pretest.cjs` sequentially runs toolchain, runtime/build contracts, standards, and i18n tests/checks, stopping on the first failure |
 | `test` / `test:coverage` | `scripts/ci/test.cjs` owns the sole file inventory and native-file subset; `test` runs the full set, coverage runs its complement, both use local concurrency 1, and coverage does not implicitly add `pretest` |
 | CI `desktop-unit` / `desktop-extra-node` | Root CI reads the same inventory; coverage runs the complement, and layered native probes enter the existing serial `desktop-extra-node` without c8. Both stages follow host serial policy; generic CPU quotas do not increase file concurrency. Quarantine, reports, and the separate pretest stage remain |
-| `test:e2e:mr/live/update` | `scripts/ci/e2e.cjs` runs one `build` through the toolchain, then selects the original smoke/live/update projects; generic `test:e2e` still does not build |
+| `test:e2e:mr/live/update` | `scripts/ci/e2e.cjs` stages the product CLI and builds the app before running the requested smoke, live, or update project. Generic `test:e2e` uses existing build outputs. |
 | `package` / `package:check` / `package:distribution` | Respectively local packaging, candidate checking, and channel builds; the actual installer shares the builder's fixed smoke test, candidate-directory checks do not execute it, and Desktop `package:dist` prepares and delegates distribution dependencies |
 
 The `pretest` Owner owns the `standards` test recipe; root CI executes it even when temporary test isolation is enabled.

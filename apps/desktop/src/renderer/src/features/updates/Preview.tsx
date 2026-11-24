@@ -122,7 +122,7 @@ function PreviewControls({ state }: { state: UpdateSnapshot | null }): React.JSX
 
   return (
     <div
-      className="grid gap-[var(--vds-space-3)] border-t border-[var(--vds-border-default)] p-[var(--vds-space-4)]"
+      className="grid gap-[var(--vds-space-3)] border-t border-[var(--vds-divider-default)] p-[var(--vds-space-4)]"
       data-testid="preview-update-controls"
     >
       <Select

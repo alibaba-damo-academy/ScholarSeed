@@ -7,6 +7,8 @@ import { ToastProvider } from './components/ui'
 import { StoreProvider, useApp, type SessionSurface, type Store } from './store'
 import { Composer } from './components/business/Composer'
 import { AiPanel } from './features/assistant/AiPanel'
+import { assistantFeature } from './features/assistant/feature'
+import { DisplayCardProvider } from './components/business/Cards'
 import { ConversationControls, Stream } from './components/business/Stream'
 import { InteractionPolicyProvider } from './components/business/Interactions'
 import { fileRecovery } from './features/assistant/recovery'
@@ -14,8 +16,10 @@ import { TodoPanel } from './components/business/TodoPanel'
 import { DocumentWorkspaceContext, documentWorkspaces } from './features/workbench/workspace'
 import { getBackendHealth, getSharedRuntimeReconfiguration } from './api'
 import { projectBackendAvailability } from './runtime'
+import { useLiveSession } from './live'
 
 const localization = createLocalization('zh', resources, { report: () => undefined })
+const displayCards = new Map(assistantFeature().displayCards?.map((card) => [card.type, card]))
 let store: Store
 let hideComposer: () => void
 let setComposerSurface: (surface: SessionSurface) => void
@@ -50,7 +54,11 @@ function Fixture(): React.JSX.Element {
     <AiPanel embedded />
   ) : visible ? (
     <>
-      {Reflect.get(window, 'streamFixture') === true && <Stream home />}
+      {Reflect.get(window, 'streamFixture') === true && (
+        <DisplayCardProvider cards={displayCards}>
+          <Stream home />
+        </DisplayCardProvider>
+      )}
       <ConversationControls externalConfirmation={Reflect.get(window, 'hilDockFixture') !== true}>
         <Composer
           home
@@ -82,12 +90,18 @@ function Fixture(): React.JSX.Element {
   )
 }
 
+function LiveFixture(): null {
+  useLiveSession()
+  return null
+}
+
 createRoot(document.getElementById('root')!).render(
   <I18nextProvider i18n={localization}>
     <ToastProvider>
       <StoreProvider assistantSources={[]}>
         <DocumentWorkspaceContext.Provider value={documentWorkspaces.forProject(null)}>
           <InteractionPolicyProvider policies={[fileRecovery]}>
+            {Reflect.get(window, 'liveSessionFixture') === true && <LiveFixture />}
             <Fixture />
           </InteractionPolicyProvider>
         </DocumentWorkspaceContext.Provider>

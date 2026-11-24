@@ -41,7 +41,12 @@ export function Tabulation({
             orientation="both"
             overlay
             overlayVerticalInsetSelector="thead"
-            className="max-h-[var(--vds-conversation-table-max-height)] max-w-full"
+            className={cx(
+              'max-w-full [--vds-scroll-area-track-inset:var(--vds-space-3)]',
+              framed
+                ? 'max-h-[calc(var(--vds-conversation-block-max-height)-2*var(--vds-border-width-1))]'
+                : 'max-h-[var(--vds-conversation-block-max-height)]'
+            )}
             viewportProps={{
               'data-testid': 'table-scroll',
               tabIndex: 0,
@@ -51,7 +56,7 @@ export function Tabulation({
               '[&_table]:w-full [&_table]:border-collapse [&_table]:font-[family-name:var(--font-sans)] [&_table]:text-[length:var(--vds-font-body-lv2)] [&_table]:leading-[var(--vds-lh-body-lv2)] [&_table]:text-[var(--vds-text-primary)]',
               '[&_th]:min-w-[var(--vds-conversation-table-cell-min-width)] [&_td]:min-w-[var(--vds-conversation-table-cell-min-width)] [&_th]:max-w-[var(--vds-conversation-table-cell-max-width)] [&_td]:max-w-[var(--vds-conversation-table-cell-max-width)] [&_tr>*]:px-[var(--vds-space-3)] [&_tr>*]:py-[var(--vds-space-2)] [&_tbody_td]:[font-weight:var(--vds-fw-regular)] [&_tr>*]:text-[var(--vds-text-primary)] [&_td]:whitespace-normal [&_th]:whitespace-normal [&_td]:[overflow-wrap:anywhere] [&_th]:[overflow-wrap:anywhere]',
               '[&_tr]:border-0 [&_tr:not(:last-child)>*]:border-b-[length:var(--vds-conversation-table-divider-width)] [&_thead_tr>*]:border-b-[length:var(--vds-conversation-table-divider-width)] [&_tr>*:not(:last-child)]:border-r-[length:var(--vds-conversation-table-divider-width)] [&_tr>*]:border-solid [&_tr>*]:border-[var(--vds-divider-default)]',
-              '[&_tbody_td]:bg-[var(--vds-fill-2)] [&_tr>*:first-child]:sticky [&_tr>*:first-child]:left-0 [&_tr>*:first-child]:z-[var(--vds-z-content)] [&_tbody_tr>*:first-child]:bg-[var(--vds-fill-2)] [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-[var(--vds-z-content)] [&_thead_th]:bg-[var(--vds-fill-4)] [&_thead_tr>*:first-child]:z-[var(--vds-z-local-control)]'
+              '[&_tbody_td]:bg-[var(--vds-bg-gray-default)] [&_tr>*:first-child]:sticky [&_tr>*:first-child]:left-0 [&_tr>*:first-child]:z-[var(--vds-z-content)] [&_tbody_tr>*:first-child]:bg-[var(--vds-bg-gray-default)] [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-[var(--vds-z-content)] [&_thead_th]:bg-[var(--vds-bg-gray-hover)] [&_thead_tr>*:first-child]:z-[var(--vds-z-local-control)]'
             )}
           >
             {invalidSource === undefined ? (

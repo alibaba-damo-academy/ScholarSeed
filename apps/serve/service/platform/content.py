@@ -13,12 +13,18 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import AsyncIterator, BinaryIO, Callable, Protocol, runtime_checkable
 
 IMPORT_CANCELLED_ERROR = "import_cancelled"
 DISK_FULL_ERROR = "disk_full"
+
+
+class BuiltinProjectRole(str, Enum):
+    LITERATURE = "literature-overview"
+    DISCOVERY = "paper-discovery"
 
 
 class ArtifactSnapshotFailure(str, Enum):
@@ -163,6 +169,8 @@ class ContentSnapshot:
     size: int
     revision: str
     writable: bool
+    # Project-relative target used to keep preview metadata and bytes on the same path.
+    symlink_target: str | None = None
 
 
 @dataclass(frozen=True)
@@ -518,6 +526,41 @@ class AssetTree:
     updated_at: float | None = None
 
 
+ResourceTreeObserver = Callable[
+    [tuple[AssetTree, ...], dict[str, str | None], tuple[ExternalRootRef, ...]], None
+]
+
+
+@dataclass(frozen=True)
+class FlatResourceTree:
+    """Complete resource nodes and optional observations from the same read."""
+
+    nodes: tuple[AssetTree, ...]
+    repositories: dict[str, str | None]
+    incremental_parents: tuple[str, ...] | None = None
+    # A missing key requires inspection. None identifies a known non-file.
+    observed_entries: dict[str, ResourceEntry | None] = field(default_factory=dict)
+    directory: FileAssetRef | None = None
+
+
+@dataclass(frozen=True)
+class ResourceTreeGroup:
+    """Ordered direct children observed under an affected directory."""
+
+    parent: str
+    paths: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ResourceTreeChanges:
+    """Changed files and the complete order of their immediate sibling groups."""
+
+    nodes: tuple[AssetTree, ...]
+    repositories: dict[str, str | None]
+    groups: tuple[ResourceTreeGroup, ...]
+    root: str
+
+
 @dataclass(frozen=True)
 class AssetPage:
     """一层目录的一页子节点投影。
@@ -695,8 +738,14 @@ class ContentPort(Protocol):
         """计算与 CAS 写接口一致的完整内容 revision。"""
         ...
 
-    def snapshot(self, project_id: str, path: str) -> ContentSnapshot:
-        """读取文件元数据与 exact-bytes revision。"""
+    def snapshot(
+        self, project_id: str, path: str, *, allow_file_symlink: bool = False
+    ) -> ContentSnapshot:
+        """Read file metadata and its exact-bytes revision.
+
+        Opted-in file symlinks are read-only. The snapshot's symlink_target is
+        the resolved project-relative path of the authorized target.
+        """
         ...
 
     def stable_snapshot(self, project_id: str, path: str, max_bytes: int) -> StableContentSnapshot:
@@ -717,6 +766,12 @@ class ContentPort(Protocol):
         target: BinaryIO,
     ) -> StableContentCapture:
         """Copy one stable generation into a caller-owned seekable stream."""
+        ...
+
+    def capture_stable_batch(
+        self, project_id: str
+    ) -> AbstractContextManager[Callable[[str, int, BinaryIO], StableContentCapture]]:
+        """Reuse a reader while resolving current authorization on each capture."""
         ...
 
     def publish_working_bytes(self, scope: ArtifactScope, path: str, content: bytes) -> bool:
@@ -844,6 +899,27 @@ class ContentPort(Protocol):
         """Enumerate every file in resource and linked roots with a stable cursor."""
         ...
 
+    def flat_resource_tree(
+        self,
+        project_id: str,
+        roots: tuple[str, ...],
+        *,
+        include_repositories: bool = False,
+        track_parents: bool = False,
+        observe_entries: bool = False,
+        shallow: bool = False,
+        on_directory: ResourceTreeObserver | None = None,
+        check: Callable[[], None] | None = None,
+    ) -> FlatResourceTree:
+        """List all visible descendants under the requested authorized resource directories."""
+        ...
+
+    def resource_tree_changes(
+        self, project_id: str, paths: tuple[str, ...]
+    ) -> ResourceTreeChanges | None:
+        """Read changed ordinary files and sibling order, or require a full listing."""
+        ...
+
     def scan_resources(
         self,
         project_id: str,
@@ -852,6 +928,12 @@ class ContentPort(Protocol):
         paths: tuple[str, ...] | None = None,
     ) -> tuple[ResourceEntry, ...]:
         """Scan every resource once and report each newly discovered logical file."""
+        ...
+
+    def scan_resource_inventory(
+        self, project_id: str, *, include_missing: tuple[str, ...] = ()
+    ) -> tuple[tuple[ResourceEntry, ...], dict[str, str | None]]:
+        """Enumerate resources and qualify their repository ownership in one pass."""
         ...
 
     def resource_entries(
@@ -938,6 +1020,10 @@ class ContentPort(Protocol):
 
     def projects(self) -> tuple[ProjectRef, ...]:
         """已登记的全部项目。"""
+        ...
+
+    def builtin_project_roles(self) -> dict[str, BuiltinProjectRole]:
+        """Registered project identities dedicated to built-in workspaces."""
         ...
 
     def create_project(self, name: str) -> ProjectRef:
@@ -1093,6 +1179,7 @@ __all__ = [
     "FileAssetRef",
     "FileEvent",
     "FileEventKind",
+    "FlatResourceTree",
     "ImportMode",
     "ImportFailurePolicy",
     "DISK_FULL_ERROR",
@@ -1107,5 +1194,8 @@ __all__ = [
     "ResourceRevealKind",
     "ResourceSearchResult",
     "ResourceScanObserver",
+    "ResourceTreeChanges",
+    "ResourceTreeGroup",
+    "ResourceTreeObserver",
     "RootKind",
 ]

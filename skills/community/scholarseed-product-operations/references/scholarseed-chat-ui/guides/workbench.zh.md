@@ -6,7 +6,7 @@
 
 ## 先生成并发布真实产物
 
-遵循[文件产物指南](../../scholarseed-bridge/guides/artifacts.zh.md)和随包 artifact/publish 契约。
+遵循[文件产物指南](../../scholarseed-cli/guides/artifacts.zh.md)和随包 artifact/publish 契约。
 文件写入当前获准工作目录，发布前检查内容、类型和完整性。每个文件保留独立回执与对象身份；
 多个文件分别发布，部分成功不算全部成功。
 

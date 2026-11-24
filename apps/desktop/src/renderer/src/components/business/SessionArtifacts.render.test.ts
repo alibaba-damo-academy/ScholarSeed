@@ -145,7 +145,7 @@ const directoryPlugin: Plugin = {
   },
 }
 
-test('overview opens only the server directory for the current task and ignores old completions', async () => {
+test('overview scopes files and directory actions to the current task across session changes', async () => {
   const server = await servers.create({
     configFile: false,
     root: ROOT,
@@ -166,37 +166,62 @@ test('overview opens only the server directory for the current task and ignores 
     await page.goto(`${server.resolvedUrls!.local[0]}__directory`)
     const button = page.getByTestId('task-overview-directory')
     await expect(button).toBeDisabled()
+    await button.locator('..').hover()
+    await expect(page.getByRole('tooltip', { name: '在访达打开', exact: true })).toBeVisible()
+    await page.mouse.move(0, 0)
     await page.evaluate(() =>
       (window as unknown as DirectoryProbe).listings['task-a']({
         root: '/project',
+        project_path: '.',
         path: '',
-        items: [],
+        items: ['reference.md', 'other.md', 'draft.md'].map((name) => ({
+          name,
+          dir: false,
+          size: 10,
+        })),
+        artifacts: [
+          { artifact_id: 'draft', path: 'draft.md', name: 'draft.md', role: 'intermediate' },
+        ],
         crumbs: [],
         directory_path: '/project/output/a',
       })
     )
     await expect(button).toBeEnabled()
+    const process = page.getByTestId('task-overview-process')
+    await expect(process.getByTestId('session-artifact-draft')).toBeVisible()
+    await expect(process.getByTestId('task-overview-process-trigger')).toContainText('+1')
+    await expect(process.getByText('reference.md')).toHaveCount(0)
+    await expect(process.getByText('other.md')).toHaveCount(0)
+    await button.hover()
+    await expect(page.getByRole('tooltip', { name: '在访达打开', exact: true })).toBeVisible()
     await button.click()
     assert.deepEqual(await page.evaluate(() => (window as unknown as DirectoryProbe).opened), [
       '/project/output/a',
     ])
     await page.evaluate(() => {
       const probe = window as unknown as DirectoryProbe
-      probe.selectThread({ ...probe.thread, sessionId: 'task-b' })
+      probe.selectThread({
+        ...probe.thread,
+        sessionId: 'task-b',
+        workdir: '/project/sessions/task-b',
+      })
     })
     await expect(button).toBeDisabled()
     await page.evaluate(() => (window as unknown as DirectoryProbe).finishOpen({ ok: false }))
     await expect(page.getByRole('alert')).toHaveCount(0)
     await page.evaluate(() =>
       (window as unknown as DirectoryProbe).listings['task-b']({
-        root: '/project',
+        root: '/project/sessions/task-b',
+        project_path: 'sessions/task-b',
         path: '',
-        items: [],
+        items: [{ name: 'legacy.md', dir: false, size: 10 }],
         crumbs: [],
         directory_path: null,
       })
     )
     await expect(button).toBeDisabled()
+    await expect(process.getByRole('button', { name: 'legacy.md' })).toBeVisible()
+    await expect(process.getByTestId('session-artifact-draft')).toHaveCount(0)
     assert.deepEqual(await page.evaluate(() => (window as unknown as DirectoryProbe).opened), [
       '/project/output/a',
     ])
@@ -226,9 +251,11 @@ test('overview previews five artifacts, expands inline and fades only overflowin
           height: element.getBoundingClientRect().height,
           border: style.borderTopWidth,
           font: style.fontSize,
+          weight: style.fontWeight,
+          color: style.color,
         }
       }),
-      { height: 30, border: '0px', font: '12px' }
+      { height: 30, border: '0px', font: '14px', weight: '400', color: 'rgb(39, 39, 39)' }
     )
     await section.click()
     await expect(page.getByText('Section content')).not.toBeVisible()
@@ -241,10 +268,7 @@ test('overview previews five artifacts, expands inline and fades only overflowin
     await expect(page.getByTestId('group-6-more')).toHaveText('查看更多（1）')
     assert.equal(
       await page.getByTestId('group-6-more').evaluate((element) => getComputedStyle(element).color),
-      await page
-        .getByTestId('group-0')
-        .locator('p')
-        .evaluate((element) => getComputedStyle(element).color)
+      'rgb(109, 109, 109)'
     )
     await expect(page.getByTestId('sources').getByRole('button')).toHaveCount(1)
     await expect(page.getByTestId('empty-sources')).toHaveCount(0)
@@ -258,7 +282,7 @@ test('overview previews five artifacts, expands inline and fades only overflowin
           gap: style.columnGap,
         }
       }),
-      { line: '18px', weight: '400', color: 'rgb(76, 76, 76)', gap: '6px' }
+      { line: '18px', weight: '400', color: 'rgb(109, 109, 109)', gap: '6px' }
     )
     await page.getByTestId('group-6-trigger').hover()
     await expect(page.getByTestId('group-6-all')).toHaveCount(0)

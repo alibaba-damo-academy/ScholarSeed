@@ -158,7 +158,7 @@ export function OutputFileLink({
             }}
           />
           <DialogFooter>
-            <Button variant="outline" disabled={busy} onClick={() => setRenaming(false)}>
+            <Button variant="ghost" disabled={busy} onClick={() => setRenaming(false)}>
               {layoutText('explorerCancel')}
             </Button>
             <Button

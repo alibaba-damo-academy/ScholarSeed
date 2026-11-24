@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtemp, mkdir, chmod, copyFile, symlink, writeFile, rm, rename } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { constants as osConstants, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { lstatSync, readFileSync, realpathSync } from 'node:fs'
@@ -16,13 +16,27 @@ import {
   readSquirrelFailure,
   bindSquirrelRequest,
   inspectSquirrelIdle,
+  inspectFinishedSquirrelRequest,
   verifySquirrelReplacement,
   squirrelHelpersAbsent,
   squirrelLaunchSuperseded,
+  legacySquirrelPublisherAbsent,
+  squirrelPreparedDevice,
 } from './squirrelstartup.ts'
 import type { SquirrelHandoff } from './squirrel.ts'
 
 const now = 1_800_000_000_000
+
+test('legacy publisher inventory rejects another copy and incomplete process evidence', () => {
+  const app = '/Applications/Example.app/Contents/MacOS/Example'
+  const current = `12 ${app}\n13 /usr/bin/true\n`
+  assert.equal(legacySquirrelPublisherAbsent(current, 12, app), true)
+  assert.equal(legacySquirrelPublisherAbsent(current + '14 /other copy/Example\n', 12, app), false)
+  assert.equal(legacySquirrelPublisherAbsent(current + '14 Example\n', 12, app), false)
+  assert.equal(legacySquirrelPublisherAbsent(current + '14 /unknown/ShipIt\n', 12, app), false)
+  assert.equal(legacySquirrelPublisherAbsent(current + 'malformed\n', 12, app), false)
+  assert.equal(legacySquirrelPublisherAbsent('13 /usr/bin/true\n', 12, app), false)
+})
 test('superseded build evidence requires a strictly later valid build than both endpoints', () => {
   const expected = { sourceBuild: '202610271711', targetBuild: '202610271723' }
   assert.equal(squirrelLaunchSuperseded('202610280721', expected), true)
@@ -96,6 +110,12 @@ test('superseded recovery refuses active user or root helpers and incomplete pro
     await squirrelHelpersAbsent('502 /Applications/Other.app/ShipIt\r\n', 501, helpers),
     true
   )
+  for (const uid of [0, 501, 502]) {
+    assert.equal(
+      await squirrelHelpersAbsent(`${uid} /cache/unknown/ShipIt\n`, 501, helpers, undefined, true),
+      uid === 502
+    )
+  }
 })
 
 test(
@@ -449,6 +469,37 @@ test(
       })
     )
     const bound = await bindSquirrelRequest(directory, bundle, target, current)
+    const owner = join(dirname(state), 'CandidatePreparation')
+    const prepared = join(directory, 'native-copy', 'Example.app')
+    await mkdir(owner, { mode: 0o700 })
+    await mkdir(prepared, { recursive: true })
+    const identity = (path: string) => {
+      const { dev, ino, uid } = lstatSync(path)
+      return { dev, ino, uid }
+    }
+    const native = {
+      state: 'ready',
+      binding,
+      source: bound.source,
+      target: bound.target,
+      candidate: {
+        path: realpathSync(prepared),
+        parent: identity(dirname(prepared)),
+        item: identity(prepared),
+      },
+    }
+    const journal = join(owner, 'journal.plist')
+    await writeFile(journal, JSON.stringify({ schema: '1', record: native }), { mode: 0o600 })
+    execFileSync('/usr/bin/plutil', ['-convert', 'binary1', journal])
+    const ready = await bindSquirrelRequest(directory, bundle, target, current, directory)
+    assert.equal(squirrelPreparedDevice(ready.prepared), identity(prepared).dev)
+    await rename(prepared, prepared + '.old')
+    await mkdir(prepared)
+    assert.equal(squirrelPreparedDevice(ready.prepared), undefined)
+    assert.equal(
+      (await bindSquirrelRequest(directory, bundle, target, current, directory)).prepared,
+      undefined
+    )
     await assert.rejects(
       bindSquirrelRequest(directory, bundle, target, {
         ...current,
@@ -499,6 +550,103 @@ test(
 
 // OS contract fixture only: this is not a signed Squirrel update acceptance test.
 test(
+  'ordinary exit allows a fresh request only with bound native cancellation and stable evidence',
+  { skip: process.platform !== 'darwin' },
+  async (t) => {
+    const cache = realpathSync(await mkdtemp(join(tmpdir(), 'squirrel-cancelled-')))
+    t.after(() => rm(cache, { recursive: true, force: true }))
+    const bundle = 'org.scholarseed.cancelled'
+    const application = join(cache, 'Installed.app')
+    const owner = join(cache, `${bundle}.ShipIt`)
+    const source = join(owner, 'update.fixture', 'Candidate.app')
+    const statePath = join(owner, 'ShipItState.plist')
+    const ackPath = join(dirname(source), '.scholarseed-prepare.plist')
+    const helper = join(application, 'Contents/Frameworks/Squirrel.framework/Resources/ShipIt')
+    await mkdir(dirname(helper), { recursive: true })
+    await writeFile(helper, 'fixture: never executed')
+    await mkdir(source, { recursive: true, mode: 0o700 })
+    await mkdir(join(source, 'Contents', 'Resources'), { recursive: true })
+    await writeFile(
+      join(source, 'Contents', 'Resources', 'product.json'),
+      JSON.stringify({ build_number: handoff.buildNumber })
+    )
+    await writeFile(
+      join(source, 'Contents', 'Info.plist'),
+      JSON.stringify({ CFBundleShortVersionString: handoff.version })
+    )
+
+    const exited = spawn('/usr/bin/true')
+    await once(exited, 'exit')
+    assert.ok(exited.pid)
+    const native = terminalRecord(source, application)
+    const current: SquirrelHandoff = {
+      ...handoff,
+      sourcePid: exited.pid,
+      state: 'downloaded',
+      nativeRequest: native,
+    }
+    const request = {
+      bundleIdentifier: bundle,
+      binding: native.binding,
+      targetBundleURL: pathToFileURL(application).href,
+      updateBundleURL: pathToFileURL(source).href,
+      installationAuthorized: false,
+      launchAfterInstallation: false,
+      useUpdateBundleName: true,
+    }
+    const ack = { ...native, code: osConstants.errno.ECANCELED }
+    const inspect = (entry = current) =>
+      inspectFinishedSquirrelRequest(cache, bundle, application, entry)
+    const requested = { ...current, state: 'requested' as const, nativeRequest: undefined }
+
+    await writeFile(statePath, JSON.stringify(request), { mode: 0o600 })
+    assert.equal(await inspect(), null)
+    assert.equal(await inspect(requested), null)
+    await writeFile(ackPath, JSON.stringify(ack), { mode: 0o600 })
+    assert.equal(await inspect({ ...current, sourcePid: process.pid }), null)
+    assert.equal(await inspect({ ...current, state: 'installing' }), null)
+    const proof = await inspect()
+    assert.equal(proof?.recheck(), true)
+    assert.equal((await inspect(requested))?.recheck(), true)
+    assert.equal(await inspect({ ...requested, binding: undefined }), null)
+
+    await writeFile(statePath + '.replacement', JSON.stringify(request), { mode: 0o600 })
+    await rename(statePath + '.replacement', statePath)
+    assert.equal(proof?.recheck(), false)
+    for (const authorization of [
+      { installationAuthorized: true, launchAfterInstallation: true },
+      { installationAuthorized: false, launchAfterInstallation: true },
+    ]) {
+      await writeFile(statePath, JSON.stringify({ ...request, ...authorization }))
+      assert.equal(await inspect(), null)
+      assert.equal(await inspect(requested), null)
+    }
+    await writeFile(statePath, JSON.stringify(request))
+    await writeFile(ackPath, JSON.stringify({ ...ack, code: osConstants.errno.EIO }))
+    assert.equal(await inspect(), null)
+    const recover = (entry: SquirrelHandoff) =>
+      inspectFinishedSquirrelRequest(cache, bundle, application, entry, true)
+    const earlier = {
+      ...native,
+      binding: { ...native.binding!, requestId: 'e'.repeat(64) },
+    }
+    assert.equal((await recover({ ...requested, previousFailure: earlier }))?.recheck(), true)
+    assert.deepEqual((await recover(requested))?.request, {
+      binding: native.binding,
+      source: native.source,
+      target: native.target,
+    })
+    assert.equal((await recover({ ...current, state: 'installing' }))?.recheck(), true)
+    assert.equal(
+      (await recover({ ...requested, state: 'failed', sourcePid: process.pid }))?.recheck(),
+      true
+    )
+    await writeFile(statePath, JSON.stringify({ ...request, launchAfterInstallation: true }))
+    assert.equal(await recover({ ...current, state: 'installing' }), null)
+  }
+)
+
+test(
   'superseded inspection accepts only a stable bound native failure and preserves records',
   { skip: process.platform !== 'darwin' },
   async (t) => {
@@ -543,6 +691,18 @@ test(
       await writeFile(state, JSON.stringify({ ...request, ...patch }))
       assert.equal(await inspectSquirrelIdle(directory, bundle, application, current), false)
     }
+    await writeFile(state, original[0])
+    const inspectOrphan = (candidate: string, observed: boolean) =>
+      inspectSquirrelIdle(directory, bundle, application, null, async () => {}, undefined, {
+        candidate,
+        observedLaunch: (requestedSource, requestedTarget) =>
+          observed && requestedSource === source && requestedTarget === application,
+      })
+    assert.equal(await inspectOrphan(native.binding.candidate, true), true)
+    assert.equal(await inspectOrphan(native.binding.candidate, false), false)
+    assert.equal(await inspectOrphan('another-candidate', true), false)
+    await writeFile(state, JSON.stringify({ ...request, installationAuthorized: false }))
+    assert.equal(await inspectOrphan(native.binding.candidate, true), false)
     await writeFile(state, original[0])
     await writeFile(ack, JSON.stringify({ ...native, ready: true }))
     assert.equal(await inspectSquirrelIdle(directory, bundle, application, current), false)
@@ -600,6 +760,12 @@ test(
     )
     await rm(state)
     assert.equal(await inspectSquirrelIdle(directory, bundle, application, current), true)
+    assert.equal(
+      await inspectSquirrelIdle(directory, bundle, application, current, async () => {
+        throw new Error('replacement validation failed with no native state')
+      }),
+      false
+    )
   }
 )
 
@@ -634,7 +800,7 @@ test(
     const bundle = 'org.scholarseed.probe'
     const cache = join(directory, `${bundle}.ShipIt`)
     await mkdir(cache)
-    const source = join(directory, 'request', 'Example.app')
+    const source = join(cache, 'update.fixture', 'Example.app')
     await mkdir(source, { recursive: true })
     await chmod(dirname(source), 0o700)
     await writeFile(
@@ -666,6 +832,10 @@ test(
     }
     assert.equal(await inspectSquirrelStartup(current, directory, bundle, application), 'restoring')
     assert.equal(await inspectSquirrelIdle(directory, bundle, application, current), false)
+    assert.equal(
+      await inspectFinishedSquirrelRequest(directory, bundle, application, current),
+      null
+    )
     await rm(acknowledgement)
     assert.equal(
       await inspectSquirrelStartup(current, directory, bundle, application),
@@ -679,6 +849,8 @@ test(
     await exited
     assert.equal(await inspectSquirrelStartup(current, directory, bundle, application), 'failed')
     assert.equal(await inspectSquirrelIdle(directory, bundle, application, current), true)
+    const proof = await inspectFinishedSquirrelRequest(directory, bundle, application, current)
+    assert.equal(proof?.recheck(), true)
     for (const [root, expected] of [
       [join(directory, 'Other App.app'), true],
       [source, false],
@@ -690,9 +862,22 @@ test(
       owned.helper = active
       await once(active, 'spawn')
       assert.equal(await inspectSquirrelIdle(directory, bundle, application, current), expected)
+      assert.equal(
+        await inspectSquirrelStartup(current, directory, bundle, application),
+        expected ? 'failed' : 'restoring'
+      )
+      if (expected) {
+        // macOS can still report a live image whose executable no longer resolves.
+        await rm(other)
+        const status = await inspectSquirrelStartup(current, directory, bundle, application)
+        assert.equal(status, 'restoring')
+        const oldBuild = { version: '0.2.0', buildNumber: '202610130001' }
+        assert.equal(squirrelAdmission(oldBuild, current, status), 'exit')
+      }
       const stopped = once(active, 'exit')
       active.kill()
       await stopped
+      assert.equal(await inspectSquirrelStartup(current, directory, bundle, application), 'failed')
     }
     await rm(acknowledgement)
     assert.equal(

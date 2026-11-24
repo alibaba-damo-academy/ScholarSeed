@@ -5,6 +5,7 @@ import { promisify } from 'node:util'
 import { app, clipboard, dialog, Notification } from 'electron'
 import { startupAdmissionText } from './localization'
 import { redactDiagnosticError } from './redaction'
+import { repairFailureEvidence } from './restoration.ts'
 import type { SquirrelStartupStatus } from './squirrelstartup'
 
 const ACTION = { retry: 0, copy: 1, quit: 2 } as const
@@ -81,7 +82,9 @@ export async function reportMacRepair(
     version: app.getVersion(),
     hasSelection,
     ...(result ? { requestId: result.requestId, targetBuild: result.targetBuild } : {}),
-    ...(failure === undefined ? {} : { error: redactDiagnosticError(failure) }),
+    ...(failure === undefined
+      ? {}
+      : { error: redactDiagnosticError(failure), repair: repairFailureEvidence(failure) }),
   })
   try {
     await run(SYSTEM_LOGGER, ['-p', 'user.notice', '-t', SYSTEM_LOG_TAG, diagnostic], {
@@ -94,9 +97,8 @@ export async function reportMacRepair(
   }
 }
 
-async function reportMacRefusal(
+async function logMacRefusal(
   error: MacStartupAdmissionError,
-  headless: boolean,
   log: (message: string) => void
 ): Promise<void> {
   const diagnostic = JSON.stringify({
@@ -122,21 +124,14 @@ async function reportMacRefusal(
   )
   try {
     await Promise.race([
-      Promise.allSettled([
-        logging.catch(() => log('[startup] system admission diagnostic unavailable\n')),
-        headless ? Promise.resolve() : notifyMacRefusal(error.status),
-      ]),
+      logging.catch(() => log('[startup] system admission diagnostic unavailable\n')),
       new Promise<void>((resolve) => {
         deadline = setTimeout(resolve, REPORT_TIMEOUT_MS)
       }),
     ])
   } finally {
     clearTimeout(deadline)
-    try {
-      logging.child?.kill()
-    } finally {
-      app.exit(REFUSAL_EXIT_CODE)
-    }
+    logging.child?.kill()
   }
 }
 
@@ -144,29 +139,29 @@ export async function recoverStartupAdmission(
   error: unknown,
   headless: boolean,
   log: (message: string) => void,
-  updatePending = false,
-  offerRepair?: () => Promise<boolean>
+  updatePending = false
 ): Promise<void> {
   log(`[startup] admission refused; preserving storage and update records: ${String(error)}\n`)
   if (
     process.platform === MACOS_PLATFORM &&
     (error instanceof MacStartupAdmissionError || updatePending)
   ) {
-    const status = error instanceof MacStartupAdmissionError ? error.status : 'unconfirmed'
-    if (!headless && offerRepair && (status === 'failed' || status === 'unconfirmed')) {
-      try {
-        if (await offerRepair()) return
-      } catch (failure) {
-        log(`[startup] repair entry refused: ${String(failure)}\n`)
-      }
-    }
-    return reportMacRefusal(
+    const refusal =
       error instanceof MacStartupAdmissionError
         ? error
-        : new MacStartupAdmissionError('unconfirmed', error),
-      headless,
-      log
-    )
+        : new MacStartupAdmissionError('unconfirmed', error)
+    const status = refusal.status
+    try {
+      await logMacRefusal(refusal, log)
+    } catch {
+      log('[startup] system admission diagnostic unavailable\n')
+    }
+    try {
+      if (!headless) await notifyMacRefusal(status)
+    } finally {
+      app.exit(REFUSAL_EXIT_CODE)
+    }
+    return
   }
   if (headless) {
     app.exit(1)

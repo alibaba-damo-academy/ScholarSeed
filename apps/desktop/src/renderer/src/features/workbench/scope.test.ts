@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
-import { resolveDocumentWorkspaceProject } from './scope.ts'
+import { pageProjectRole, resolveDocumentWorkspaceProject } from './scope.ts'
 
 const dockSource = readFileSync(new URL('./Dock.tsx', import.meta.url), 'utf8')
 const mainSource = readFileSync(new URL('../../app/root.tsx', import.meta.url), 'utf8')
@@ -203,7 +203,7 @@ test('project center stays above global navigation and preserves existing scope 
     /view\.key === 'home'\s*\? act\.openProjectCenter\(\)\s*:\s*act\.openWorkbenchView\(view\.key\)/
   )
   assert.doesNotMatch(shellSource, /modulePanelOpen && <ActivityRail/)
-  assert.equal(shellSource.match(/<ActivityRail \/>/g)?.length, 3)
+  assert.equal(shellSource.match(/<ActivityRail\b[^>]*\/>/g)?.length, 3)
   const start = storeSource.indexOf('openWorkbenchView: (view, options)')
   const navigation = storeSource.slice(start, storeSource.indexOf('toggleModulePanel: ()', start))
   assert.match(
@@ -279,7 +279,7 @@ test('personal auto-save setting persists and leaving the document dock saves on
   assert.match(preferencesSource, /<Switch[\s\S]*checked=\{state\.autoSave\}/)
   assert.match(preferencesSource, /onCheckedChange=\{act\.setAutoSave\}/)
   assert.match(storeSource, /setAutoSave: \(autoSave\)/)
-  assert.match(storeSource, /autoSave: state\.autoSave/)
+  assert.match(storeSource, /writer\.submitConfirmed\(\{ autoSave \}\)/)
   assert.match(dockSource, /document\.addEventListener\('focusin', handleOutsideFocus, true\)/)
   assert.match(
     dockSource,
@@ -304,10 +304,10 @@ test('workbench navigation preserves the assistant inside one project and resets
     action,
     /const targetProjectId = leavesProjectScope \? null : current\.homeSelectedProjectId/
   )
-  assert.match(
-    action,
-    /const changesAssistantScope = assistantProject\(current\)\.projectId !== targetProjectId/
-  )
+  assert.equal(pageProjectRole('discovery', null), 'paper-discovery')
+  assert.equal(pageProjectRole('literature', null), 'literature-overview')
+  assert.equal(pageProjectRole('literature', 'project-id'), undefined)
+  assert.equal(pageProjectRole('home', null), undefined)
   assert.match(action, /changesAssistantScope \? assistantScopeReset\(current\) : \{\}/)
   assert.doesNotMatch(action, /activeSession: null/)
 })

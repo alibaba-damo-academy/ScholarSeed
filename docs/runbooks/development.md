@@ -1,4 +1,3 @@
-<a id="开发启动与代码评审入口"></a>
 # Development, Startup, and Code Review Entry Point
 
 Use this page to prepare Worktree development, choose a startup path, or deliver a review. Detailed build mechanisms are maintained by the
@@ -8,8 +7,6 @@ Command descriptions do not authorize installation, startup, merging, release, o
 For toolchain, language-mode, and directory-permission issues during Windows development startup, see
 [Windows issues and solutions](windows.md); that page distinguishes environment recovery, existing code prerequisites, and the scope of real acceptance.
 
-<a id="ci-模式-临时隔离与质量结论"></a>
-<a id="ci-模式临时隔离与质量结论"></a>
 ## CI Modes, Temporary Quarantine, and Quality Conclusions
 
 `pnpm ops ci test --profile quality` atomically overwrites the current run's summary at `tmp/ci-test/quality.json` by default; use `--result <path>`
@@ -46,7 +43,6 @@ For a focused check, use `node --test scripts/ci/__tests__/verdict.test.cjs`; it
 full CI, a real model, Desktop, or an installer. A full run must be separately accepted according to current authorization, environment prerequisites, and the affected
 Owner; old pass counts, screenshots, and commits from historical proposals are not proof of the current run.
 
-<a id="验证分层与-ci-编排器"></a>
 ## Validation Layers and CI Orchestrator
 
 Automated verification has two entry points with different responsibilities; they are not interchangeable:
@@ -74,7 +70,6 @@ The four-layer verification governance is organized by **when verification occur
 | L3 Full | Release version | `ci:package` → internal `ci:test --with-external` (full) → packaging → SHA verification → installed E2E | The full profile **must not use `--fast`**; release-level evidence semantics remain unchanged |
 | L4 Main path | Core post-release path (target ≤30min) | `--say/--drive/--mode-check` harness | Requires an initialized home (first launch/login/onboarding/project/model profile ready); a fresh home fails fast. Channel checklist review is a release-runbook coordination item, not automation in this repository |
 
-<a id="编排器性能决策记录"></a>
 ### Orchestrator Performance Decision Record
 
 - **Stage-level parallel scheduling**: Current choice: explicitly enable `scheduleStages` topological scheduling with `CI_PARALLEL=1`, running independent dependency
@@ -86,9 +81,7 @@ The four-layer verification governance is organized by **when verification occur
   Reassessment condition: if gitlab MR discrete jobs switch to the orchestrator, remeasure parallel gains and the core budget.
 - **CPU-aware concurrency wiring**: `ciStageQuota(budget, fallback)` parameterizes desktop `--test-concurrency`
   and run_all `--jobs`; defaults are desktop 4 / run-all 8 (historical values), and parallel scheduling expands them explicitly through quotas without changing defaults.
-- **Internal host checks**: Links, recording tools, and host cases for development Skills are maintained separately in the documentation source repository; public quality plans do not depend on the internal host.
-  The internal host still requires evidence of actual invocation; passing links does not replace semantic acceptance. This does not waive public source documentation,
-  component reuse, product Skills, or real product gates. Adding CI configuration does not prove a remote run has executed.
+- **Development Skill checks**: Verify package paths and real invocation in an independent checkout as described in the [Skill architecture](../architecture/skills.md#development-workflow-boundary). Product, documentation, and component reuse gates retain their own scope.
 - **Product contract collection**: Offline PDF/source contracts for highlights are collected from the complete source directory through the existing pytest runner and continue after Python preparation in the existing contract gate; they do not depend on the default runtime pack, call a real model, or enter packaging smoke.
   The seven Trace modules retain their original Owner commands, while pytest in the same directory discovers real contracts; the default quality chain does not run the CLI twice.
   Real Trace source comparisons run only with explicit `--integration`; missing data fails, and user sources are not read automatically in the deterministic set.
@@ -97,7 +90,6 @@ The four-layer verification governance is organized by **when verification occur
   The [render fixture](../../apps/desktop/src/test-helpers/render.ts) actually closes the browser, page context,
   and Vite server; cleanup failures remain failures. Handles left open after a test ends are investigated as leaks, not force-closed as a fallback to get green.
 
-<a id="已知缺口以-qualityjson-与缺陷跟踪为准不在此镜像具体数量"></a>
 ### Known Gaps (quality.json and defect tracking are authoritative; specific counts are not mirrored here)
 
 - desktop-unit was locally observed on macOS to hang until the stage timeout; the root cause is that `squirrelstartup.test.ts` copies `/bin/sleep`
@@ -106,7 +98,6 @@ The four-layer verification governance is organized by **when verification occur
   Reassess once the fix brings desktop-unit `durationMs` back down to a few minutes, so the actual gain from concurrency wiring can be observed.
 - The performance and hang conclusions above come from BEFORE/AFTER quality.json pairs on an exclusively used machine, not estimates; the hang currently caps the benefit of parallel scheduling.
 
-<a id="先定工作区和权限"></a>
 ## Establish the Workspace and Authorization First
 
 From the target Worktree root, check the branch, tracked/untracked files, staging area, other work, and differences from the remote.
@@ -114,7 +105,6 @@ Run `git fetch origin` before making changes. The root `AGENTS.md` defines the c
 use the target explicitly specified by the user. Do not reset or recreate an existing task branch. First protect work in a dirty tree;
 do not merge directly or use revert, hard reset, clean, or force-push to remove problems.
 
-<a id="分支与-code-mr-交付"></a>
 ### Branches and Code MR Delivery
 
 Use the current task's explicit source and target branches. Start task branches with `feature/`;
@@ -133,7 +123,6 @@ and read back the final source/target/status. A missing tool or failed authentic
 for that platform action, not permission to bypass it. Internal platform integrations are optional
 supplements and are not prerequisites for public development, tests, builds or review.
 
-<a id="工具链与支持入口"></a>
 ## Toolchain and Support Entry Points
 
 Take the Node and default pnpm versions from `.node-version` and the root/Desktop package declarations; npm/Yarn are allowed as compatible alternatives when actually invoked; take uv requirements from the root pyproject.
@@ -146,10 +135,9 @@ pnpm ops cd build local --stage app
 pnpm ops cd build release --stage dir --candidate
 ```
 
-<a id="worktree-初始化与-pnpm-前提"></a>
 ### Worktree Initialization and pnpm Prerequisites
 
-For quick debugging across multiple Worktrees, use [isolated hot-reload debugging](#隔离热更新调试) below; do not rebuild/preview for every UI change.
+For quick debugging across multiple Worktrees, use [isolated hot-reload debugging](#isolated-hot-reload-debugging) below; do not rebuild/preview for every UI change.
 
 New Worktrees use pnpm for frontend dependencies by default. Run `pnpm install --frozen-lockfile` from the repository root;
 the root `postinstall` checks and installs Desktop dependencies through `scripts/pre/toolchain.cjs ensure`,
@@ -236,8 +224,8 @@ runtime assets, so do not run them without authorization just to verify document
 For complete dependency, installer, platform, and credential contracts, consult the build Owner directly; do not use a global launcher or manually started Serve
 as a substitute for this Worktree's startup chain.
 
-Before installing, switching, or starting the toolchain, check [bundled artifacts](build.md#内置制品) and
-[Python distribution dependency sources](build.md#python-发行依赖来源): development and packaging use
+Before installing, switching, or starting the toolchain, check [bundled artifacts](build.md#bundled-artifacts) and
+[Python distribution dependency sources](build.md#python-distribution-dependency-sources): development and packaging use
 the same reviewed Python/SQLite archive. Before changing the selected venv's base interpreter, first stop processes using it;
 do not switch the base in the middle of a session. Runtime updates must update and verify the manifest together with all affected platform archives;
 a version check on one machine does not replace the corresponding macOS/Windows build and product acceptance.
@@ -248,7 +236,7 @@ real base path; Desktop development also checks before starting Serve, including
 The explicit external-interpreter option `PYTHON` may be used for non-Desktop libraries/CI, but cannot be presented as evidence for the bundled runtime.
 Locate console scripts installed by the target Python using its `sysconfig.get_path("scripts")`; do not guess that they are
 next to the interpreter. For platform naming and startup constraints, read
-[cross-platform implementation notes](build.md#跨平台实现注意事项); do not hand-assemble another entry point.
+[cross-platform implementation notes](build.md#cross-platform-implementation-notes); do not hand-assemble another entry point.
 
 The standard requires Desktop and the root `serve` to use reviewed artifacts from the [Codex manifest](../../scripts/vendor/codex/manifest.json);
 neither the host `PATH` nor external `SCHOLARSEED_CODEX_EXECUTABLE` may replace them.
@@ -257,12 +245,12 @@ the resolver's status/error: empty stdout injects an empty `SCHOLARSEED_CODEX_EX
 readiness probe and `process.py:194` startup fall back to the host PATH; the failure path is not yet fail-closed.
 Verify the source before operating. If the source is unknown or resolution fails, stop the relevant startup/acceptance; do not bypass this with a global CLI,
 and do not treat `/api/healthz` or Codex ready as provenance evidence. Fixing the implementation requires separate authorization from the relevant Owner.
-For resolution details, read this page's [Built-in Codex Artifact Resolution and Cache Troubleshooting](#内置-codex-制品解析与缓存排障).
+For resolution details, read this page's [Built-in Codex Artifact Resolution and Cache Troubleshooting](#built-in-codex-artifact-resolution-and-cache-troubleshooting).
 `doctor` reports actual versions, paths, and provenance, but it runs tool/interpreter probes; Codex resolution may also
 restore artifacts, access the network, and write caches. It is not a read-only documentation check and its name does not automatically authorize running it.
 
 The real `--say` route used by `health` is documented by the [workspace Owner](../../scripts/shared/workspace.cjs); this entry point does not call
-the `config(false)` initialization step. Before running it, satisfy the [Home and harness initialization prerequisites](#初始化-home-与-harness-前提) below,
+the `config(false)` initialization step. Before running it, satisfy the [Home and harness initialization prerequisites](#home-initialization-and-harness-prerequisites) below,
 and verify the actual Home, an available model connection, and authorization to call the model. It starts/builds Desktop and may consume tokens;
 do not interpret it using the old root command table's “bare LLM health-check” description, and do not reset configuration just to probe.
 The user-facing installation/startup entry point is `pnpm ops`; the actual Owner still owns the policies:
@@ -273,7 +261,7 @@ project block, preserve third-party content and `core.hooksPath`, and do not let
 Do not treat historical command summaries as descriptions of current side effects.
 
 Before preparing Desktop startup or choosing a session-acceptance command, read this section, the following
-[Home and harness initialization prerequisites](#初始化-home-与-harness-前提), and the startup-consistency,
+[Home and harness initialization prerequisites](#home-initialization-and-harness-prerequisites), and the startup-consistency,
 model-authentication, and mode-selection contracts in the [Desktop Debugging Engineering Specification](development.md). The following describes parameter behavior verified from source; it is not the result of this startup or acceptance run.
 
 The development entry point for `scholarseed-desktop` is [desktop.py](../../apps/serve/service/cli/desktop.py):
@@ -317,7 +305,6 @@ If login is needed or credentials are missing, stop the corresponding flow and r
 For routine debugging, follow the short decision path in the [Desktop Debugging Engineering Specification](development.md)
 directly, without building first. Load the [manual startup exception](development.md) only for an authorized custom runtime, build-artifact acceptance, or a diagnosed argument-forwarding fault; startup failure alone does not authorize bypassing preparation or security checks.
 
-<a id="隔离热更新调试"></a>
 ### Isolated Hot-Reload Debugging
 
 The root development launcher points `SCHOLARSEED_CODEX_HOME` to `codex/` under this checkout's isolated Home,
@@ -417,7 +404,6 @@ Both macOS and Windows use Node paths, ports, and locks. Windows process-tree sh
 closing CDP alone does not prove the backend exited. Record real startup/HMR on macOS and native execution on Windows separately;
 host validation on one platform does not prove product compatibility on the other. See the [Desktop Debugging Engineering Specification](development.md) for connection and observation procedures.
 
-<a id="python-索引与锁文件排障"></a>
 ## Troubleshooting Python Indexes and Lockfiles
 
 When changing Python dependencies or encountering a locked-sync rejection, first check the actual registry declarations in the root
@@ -443,7 +429,6 @@ uses the project's declared default index, preventing `UV_DEFAULT_INDEX` or `UV_
 Export still checks consistency between the project and lockfile and retains dependency hashes. This restriction applies only to export; installation still uses the caller's configuration.
 
 
-<a id="跨平台开发与验收"></a>
 ## Cross-Platform Development and Acceptance
 
 First distinguish development-environment changes from product delivery by the affected object. Changes limited to local Worktree initialization, frontend dependency installation,
@@ -486,10 +471,8 @@ behavior matrix.
 - When the full gate is already red, run the same command against an unmodified baseline to distinguish pre-existing failures from regressions. This comparison does not turn red checks
   green and does not let a baseline comparison on one platform imply a pass on the other.
 
-<a id="按改动选择命令与证据"></a>
 ## Choose Commands and Evidence by Change
 
-<a id="构建与用户数据清理"></a>
 ### Build Cleanup and User-Data Deletion
 
 `pnpm ops pre clean` cleans only the current repository's development virtual environment,
@@ -562,7 +545,7 @@ requiring a separate Owner solution and native exit/restart/descendant-lifecycle
 | Desktop types and interaction | `pnpm ops ci check types desktop` / `pnpm ops ci test --scope desktop` follow the Desktop Owner; accept product interactions separately under the local testing guide. Python checks do not establish that the renderer passed |
 | Serve domain and cross-package contracts | [run_all.py](../../apps/serve/tests/run_all.py) determines registered, excluded, and serial suites; a reduced plan must state omissions. Suite names or old docstrings do not prove actual coverage |
 | Installer and dependency boundary | `package:check` and the build guide verify the actual packaging path; the presence of a normal build or wheel does not prove installer closure, signing, or a real upgrade passed |
-| Documentation and Skills | `pnpm ops ci check docs workspace` discovers current knowledge and outputs the actual inventory without scanning the old root Wiki; use `pnpm ops ci check docs desktop` for Desktop docs. See [knowledge rules](../architecture/knowledge.md#当前检查范围) for complete scope, exclusions, and named work-record prerequisites. Instruction Skills still require real invocation in their owning host; structural success does not prove semantics or acceptance |
+| Documentation and Skills | `pnpm ops ci check docs workspace` discovers current knowledge and outputs the actual inventory without scanning the old root Wiki; use `pnpm ops ci check docs desktop` for Desktop docs. See [knowledge rules](../architecture/knowledge.md#current-check-scope) for complete scope, exclusions, and named work-record prerequisites. Instruction Skills still require real invocation in their owning host; structural success does not prove semantics or acceptance |
 
 Before adding or choosing tests, identify their Owner: Serve suites live under `apps/serve/tests/`; cross-package integration,
 acceptance, and release gates live in the root `tests/`. Current Runtime contracts are in `tests/contract_runtime_*.py`,
@@ -642,7 +625,6 @@ must follow task authorization; do not automatically run the full check suite or
 so success does not prove all tools/HIL/recovery paths. Record the actual command, code and uncommitted state, runtime environment,
 and coverage results; dirty-tree contents can differ even at the same HEAD, so a commit name alone is insufficient to identify the tested version.
 
-<a id="并行隔离与白屏排查"></a>
 ## Parallel Isolation and Blank-Window Troubleshooting
 
 Keep `.venv`, Desktop dependencies, product Home, Electron profile, and Serve instances separate to avoid mixing them across Worktrees.
@@ -650,7 +632,6 @@ Before startup, select a supported runtime dedicated to this task; do not overwr
 Follow the debugging Skill for `SCHOLARSEED_HOME` selection and short-path restrictions; do not arbitrarily replace the actual model/credentials.
 Using an authorized existing interpreter for static documentation checks does not mean product startup can borrow another Worktree's environment.
 
-<a id="初始化-home-与-harness-前提"></a>
 ### Home Initialization and Harness Prerequisites
 
 `--say` / `--drive` / `--mode-check` target an initialized Home: the first-launch landing page is closed,
@@ -714,7 +695,6 @@ instead of receiving only an undiagnosable network error. Changes to origin rule
 explicit origin configuration, or product startup after occupying the port have passed.
 This section preserves the mechanism and criteria, not command authorization or prior success claims from old plans.
 
-<a id="macos-开发应用身份与副作用"></a>
 ## macOS Development App Identity and Side Effects
 
 The current `predev/prepreview` scripts in the [Desktop package](../../apps/desktop/package.json)
@@ -739,7 +719,6 @@ If a change here affects identity wiring, real macOS acceptance requires an auth
 process, and URL reach the instance; mocked system commands do not prove the result. When updating this script or startup hook,
 also verify that the official product name remains unchanged and that the side effects above still apply. Windows does not use this macOS registration path.
 
-<a id="http-请求延迟诊断"></a>
 ## HTTP Request Latency Diagnostics
 
 [HTTP transport observation](../../apps/serve/service/platform/latency.py) records
@@ -827,7 +806,6 @@ never arrived, first inspect the client-side connection queue. High identity wai
 queueing; high event-loop lateness supports an event-loop/process scheduling stall. Controlled load and contract calibration do not mean the original
 incident has been reproduced; record actual versions, conditions, results, and evidence gaps, and do not hide the fault by relaxing timeouts.
 
-<a id="反馈证据与截图隐私"></a>
 ## Feedback Evidence and Screenshot Privacy
 
 [The feedback recording probe](../../apps/desktop/src/renderer/src/features/feedback-recorder/probe.ts)
@@ -846,7 +824,6 @@ Inspect and remove sensitive attachments before submission; changing the capture
 screenshots exclude every credential host. Regression checks separately cover recording installation/release, capture failure, preview/deletion, cancellation, and
 feedback-package upload. Use the final composite image from the real product, not a renderer-only image or historical upload success, as evidence.
 
-<a id="常见失败分流"></a>
 ## Common Failure Triage
 
 | Evidence | Next step and boundary |
@@ -857,10 +834,8 @@ feedback-package upload. Use the final composite image from the real product, no
 | `protected_assets_unavailable` during compilation | Check whether frozen source, tests, or build inputs changed during startup; `protected.ts` rejects snapshot drift. Finish editing, wait for this startup to exit, confirm `dev status` is stopped, then restart from the root entry point and keep inputs unchanged during compilation. If it continues to fail, inspect frozen inputs and the compilation closure; do not disable validation or substitute old artifacts |
 | Window opens but backend is unhealthy | Inspect logs from the same startup chain and actual healthz, then verify business prerequisites; do not start another Serve to mask the problem. Healthy status does not mean the session/model is usable |
 
-<a id="交付和验收"></a>
 ## Delivery and Acceptance
 
-<a id="内置-codex-制品解析与缓存排障"></a>
 ### Built-in Codex Artifact Resolution and Cache Troubleshooting
 
 Artifact versions, platforms, and integrity are maintained by the [vendor manifest](../../scripts/vendor/codex/README.md);

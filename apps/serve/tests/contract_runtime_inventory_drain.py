@@ -590,6 +590,7 @@ class RuntimeInventoryDrainContracts(unittest.IsolatedAsyncioTestCase):
         live = SimpleNamespace(
             id=session_id,
             runtime_id="fixture",
+            cli_context=None,
             project_id="",
             runtime_workdir=self.root,
             output_root=self.root,

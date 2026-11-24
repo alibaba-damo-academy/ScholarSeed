@@ -1,6 +1,6 @@
 import { test, expect, _electron } from '@playwright/test'
 import { createRequire } from 'node:module'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { basename, resolve } from 'node:path'
@@ -11,11 +11,13 @@ import { PDFE_ITERATION_FILENAME, PDFE_ITERATION_WORKTREE_ENV } from '../src/ite
 import { PREVIEW_HOME } from './home.ts'
 import { PREVIEW_ARCHIVE } from './archive.ts'
 import { conversationEntries } from '../src/renderer/src/components/examples/navigation.ts'
+import { markdownTypes } from '../src/renderer/src/components/examples/prose.ts'
+import examplesZh from '../src/localization/locales/zh/examples.json' with { type: 'json' }
 import { exampleMenuItems, primitiveMenuItems } from '../src/renderer/src/components/examples/catalog.ts'
 import { API_DIAGNOSTIC_PREFIX, SESSION_CATALOG_PATH } from '../src/requests.ts'
 import { NOTIFICATION_PATH } from '../src/notifications.ts'
 import { previewConsumption } from './coverage.ts'
-import { parsePdfeManifest, PDFE_CONTROL_SIZE, PDFE_DIAGNOSTIC_PATH, PDFE_DOCK_STEP, pdfeDockWidth, pdfeWindowWidth, PREVIEW_INSTANCE_PARAMETER, PREVIEW_PAGE_PARAMETER, PREVIEW_SCENE_PARAMETER } from '../src/pdfe.ts'
+import { parsePdfeManifest, PDFE_CONTROL_SIZE, PDFE_DIAGNOSTIC_PATH, PDFE_DOCK_STEP, PDFE_REAL_FEEDBACK_ENV, pdfeDockWidth, pdfeWindowWidth, PREVIEW_INSTANCE_PARAMETER, PREVIEW_PAGE_PARAMETER, PREVIEW_SCENE_PARAMETER } from '../src/pdfe.ts'
 import { WORKSPACE_WINDOW_SIZE, WORKSPACE_WINDOW_MINIMUM } from '../src/window.ts'
 import zh from './locales/zh.json' with { type: 'json' }
 import en from './locales/en.json' with { type: 'json' }
@@ -29,7 +31,6 @@ import { PREVIEW_DIAGNOSTIC_EVENT } from './bridge.ts'
 import { defaultSelectionPrompts } from '../src/prompts.ts'
 import { PREVIEW_DOCUMENTS } from './documents.ts'
 import { PREVIEW_SEARCH } from './searches.ts'
-import { PREVIEW_OFFICE_FRAME_PATH, previewOfficeFrameParameters } from './frames.ts'
 import { PREVIEW_CONTENT } from './content.ts'
 import { PREVIEW_ARTIFACTS } from './publications.ts'
 import { PREVIEW_CONVERSATION } from './conversation.ts'
@@ -73,6 +74,7 @@ const desktop = fileURLToPath(new URL('..', import.meta.url))
 const INITIAL_TARGET_ANNOTATION = 'pdfe-initial-target'
 const MISSING_ITERATION_ANNOTATION = 'pdfe-missing-iteration-manifest'
 const EDIT_ITERATION_ANNOTATION = 'pdfe-edit-iteration-manifest'
+const REAL_FEEDBACK_ANNOTATION = 'pdfe-real-feedback'
 const MATERIALS_INITIAL_TARGET = { type: INITIAL_TARGET_ANNOTATION, description: JSON.stringify({ pageId: 'development-components', sceneId: 'components-states' }) }
 const NATIVE_EVIDENCE_ROLES = ['product', 'controls']
 const NATIVE_EVIDENCE_STATUS = { captured: 'captured', hidden: 'hidden', unavailable: 'unavailable', failed: 'failed' }
@@ -143,12 +145,15 @@ test.beforeEach(async ({}, testInfo) => {
   controls = undefined
   const requested = testInfo.annotations.find(annotation => annotation.type === INITIAL_TARGET_ANNOTATION)
   const initial = requested ? JSON.parse(requested.description) : manifest.initial
-  const configured = parsePdfeManifest({ ...manifest, initial })
+  const configured = parsePdfeManifest({ ...manifest, instance: randomUUID(), initial })
   writeFileSync(resolve(application, 'pdfe.json'), JSON.stringify(configured), { mode: 0o600 })
   diagnosticGrant = grantDiagnostics(configured.instance)
   iterationFixture = undefined
   const editing = testInfo.annotations.some(annotation => annotation.type === EDIT_ITERATION_ANNOTATION)
   const env = pdfeLaunchEnvironment(diagnosticGrant, { ...process.env, OPENAI_API_KEY: 'pdfe-test-must-not-forward' }, editing)
+  if (testInfo.annotations.some(annotation => annotation.type === REAL_FEEDBACK_ANNOTATION)) {
+    env[PDFE_REAL_FEEDBACK_ENV] = '1'
+  }
   if (editing || testInfo.annotations.some(annotation => annotation.type === MISSING_ITERATION_ANNOTATION)) {
     const root = testInfo.outputPath('iteration-worktree')
     mkdirSync(root, { recursive: true })
@@ -248,6 +253,674 @@ test.afterEach(async ({}, testInfo) => {
 })
 
 test.afterAll(async () => { await server?.close() })
+
+test('native workbench right navigation, component modes and reference clipboard', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(120_000)
+  const capture = async (page, filename) => {
+    const host = await app.browserWindow(page)
+    await host.evaluate(window => { window.restore(); window.show(); window.focus() })
+    await expect.poll(() => host.evaluate(window => window.isVisible() && !window.isMinimized())).toBe(true)
+    await page.screenshot({ path: testInfo.outputPath(filename) })
+  }
+  const errors = []
+  product.on('pageerror', error => errors.push(error.message))
+  controls.on('pageerror', error => errors.push(error.message))
+  const overview = product.getByTestId('component-category-overview')
+  await expect(overview).toBeVisible()
+  const firstCardTitle = overview.getByRole('heading', { name: '文字消息', exact: true })
+  await expect(firstCardTitle).toBeInViewport()
+  const categories = controls.getByRole('navigation', { name: zh.componentsEntry })
+  await expect(categories.getByRole('button')).toHaveCount(5)
+  expect(await categories.getByRole('button').allTextContents()).toEqual([
+    zh.materialsColors + zh.materialsColorsDescription,
+    zh.materialsPrinciples + zh.materialsPrinciplesDescription,
+    zh.materialsConversation + zh.materialsConversationDescription,
+    zh.materialsAtomic + zh.materialsAtomicDescription,
+    zh.materialsBusiness + zh.materialsBusinessDescription,
+  ])
+  let surfaces = await nativeEvidenceSurfaces()
+  expect(surfaces.find(surface => surface.role === 'product').bounds.x).toBe(0)
+  expect(surfaces.find(surface => surface.role === 'product').bounds.y).toBeGreaterThan(0)
+  const open = product.getByTestId('component-open-conversation-confirmation')
+  await open.hover()
+  await product.getByTestId('component-copy-conversation-confirmation').click()
+  await expect(product.getByTestId('component-copy-conversation-confirmation')).toHaveAttribute('data-copy-status', 'success')
+  const copied = () => app.evaluate(({ clipboard }) => clipboard.readText())
+  expect(await copied()).toContain('"componentId":"conversation-confirmation"')
+  await open.click()
+  await expect(product.getByTestId('component-detail')).toBeVisible()
+  await expect(product.getByRole('tab', { name: zh.materialsListMode, exact: true })).toHaveAttribute('aria-selected', 'true')
+  await product.getByRole('tab', { name: '高风险权限', exact: true }).click()
+  const usageCopy = product.getByTestId('component-copy-usage')
+  await usageCopy.focus()
+  await usageCopy.press('Enter')
+  await expect(usageCopy).toHaveAttribute('data-copy-status', 'success')
+  expect(await copied()).toContain('高风险权限')
+  await product.getByRole('tab', { name: '查看代码', exact: true }).first().click()
+  await product.getByTestId('component-copy-code').click()
+  await expect(product.getByTestId('component-copy-code')).toHaveAttribute('data-copy-status', 'success')
+  expect(await copied()).toContain('Confirmation')
+  await product.getByRole('tab', { name: '组件预览', exact: true }).first().click()
+  await controls.getByTestId('preview-navigation-toggle').click()
+  await expect(controls.getByTestId('preview-navigation')).toBeHidden()
+  await expect(controls.getByRole('button', { name: zh.navigationExpand })).toBeVisible()
+  surfaces = await nativeEvidenceSurfaces()
+  expect(surfaces.find(surface => surface.role === 'product').bounds.x).toBe(0)
+  await capture(product, 'list-navigation-collapsed.png')
+  await controls.getByTestId('preview-settings-toggle').click()
+  await expect(controls.getByRole('combobox', { name: zh.theme, exact: true })).toBeVisible()
+  await controls.keyboard.press('Escape')
+  await controls.getByTestId('preview-navigation-toggle').click()
+  await expect(categories).toBeVisible()
+  await product.getByRole('tab', { name: zh.materialsOverviewMode, exact: true }).click()
+  await expect(overview).toBeVisible()
+  await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
+  await expect(product.getByTestId('component-copy-conversation-confirmation')).toHaveCount(1)
+  for (const category of ['atomic', 'business', 'conversation']) {
+    await controls.getByTestId('preview-materials-' + category).click()
+    await expect(product.getByTestId('component-view-toolbar')).toBeVisible()
+  }
+  await product.getByRole('tab', { name: zh.materialsOverviewMode, exact: true }).click()
+  await capture(product, 'overview-light.png')
+  const native = await app.browserWindow(product)
+  await native.evaluate(window => { window.restore(); window.show() })
+  await capture(controls, 'navigation-light.png')
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  await expect(product.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await native.evaluate((window, size) => { window.restore(); window.show(); window.setSize(size.width, size.height) }, WORKSPACE_WINDOW_MINIMUM)
+  await expect(overview).toBeVisible()
+  await expect(firstCardTitle).toBeInViewport()
+  expect(await firstCardTitle.evaluate(element => {
+    const card = element.closest('.vds-card').getBoundingClientRect()
+    const title = element.getBoundingClientRect()
+    return title.top >= card.top && title.bottom <= card.bottom
+  })).toBe(true)
+  await capture(product, 'overview-dark-minimum.png')
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.language, exact: true }).click()
+  await controls.getByRole('option', { name: zh.english, exact: true }).click()
+  await expect(product.getByRole('tab', { name: en.materialsOverviewMode, exact: true })).toBeVisible()
+  await capture(controls, 'navigation-dark-english.png')
+  expect(errors).toEqual([])
+})
+
+test('native message and clarification examples share scene controls', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  await product.getByTestId('component-open-conversation-messages').click()
+  const menu = product.getByRole('navigation')
+  for (const [label, material, count] of [['文字消息', 'messages', 3], ['澄清', 'clarification', 7]]) {
+    await menu.getByRole('button', { name: label, exact: true }).click()
+    const scene = product.getByTestId('example-scene')
+    await expect(scene).toBeVisible()
+    const controls = scene.getByRole('group', { name: '示例状态', exact: true })
+    await expect(controls.getByRole('button')).toHaveCount(count)
+    await expect(product.getByTestId('component-detail').locator(':scope > .vds-card').first().getByRole('tab')).toHaveCount(0)
+    for (let index = 0; index < count; index++) {
+      const state = material === 'messages'
+        ? ['short', 'long', 'history'][index]
+        : ['pending', 'answered', 'skipped', 'submitting', 'failed', 'unknown', 'stale'][index]
+      await controls.getByRole('button').nth(index).click()
+      await scene.getByRole('tab', { name: '查看代码', exact: true }).click()
+      await expect(scene.getByTestId('scene-code')).toContainText(`material="${material}" compact={true} initialState="${state}"`)
+      await scene.getByRole('tab', { name: '组件预览', exact: true }).click()
+    }
+    await scene.getByRole('button', { name: '重置交互演示', exact: true }).focus()
+    await expect(product.getByRole('tooltip', { name: '重置交互演示', exact: true })).toBeVisible()
+    await product.keyboard.press('Enter')
+    await product.screenshot({ path: testInfo.outputPath(`${material}-scene.png`) })
+  }
+})
+
+test('native component overview has no space after its description', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  await product.getByTestId('component-open-conversation-exceptions').click()
+  // Exercise spare host height that would otherwise stretch the overview card.
+  await product.getByTestId('component-detail').evaluate(element => {
+    element.style.minHeight = '1600px'
+  })
+  const card = product.getByTestId('component-detail').locator(':scope > .vds-card').first()
+  const native = await app.browserWindow(product)
+  for (const size of [{ width: 1020, height: 752 }, { width: 1020, height: 1200 }, { width: 1600, height: 1000 }]) {
+    await native.evaluate((window, size) => window.setSize(size.width, size.height), size)
+    for (const scene of ['提示类', '警示类', '错误类']) {
+      await product.locator('#conversation-exceptions').getByRole('button', { name: scene, exact: true }).click()
+      const measured = await card.evaluate(element => ({
+        gap: element.getBoundingClientRect().bottom - element.querySelector('.vds-card__description').parentElement.getBoundingClientRect().bottom,
+        height: element.getBoundingClientRect().height,
+      }))
+      expect(measured.gap).toBeLessThanOrEqual(1)
+    }
+  }
+  const geometry = await card.evaluate(element => {
+    const description = element.querySelector('.vds-card__description').parentElement
+    const rect = element.getBoundingClientRect()
+    return {
+      gap: rect.bottom - description.getBoundingClientRect().bottom,
+    }
+  })
+  await product.screenshot({ path: testInfo.outputPath('component-description-spacing.png') })
+  expect(geometry.gap).toBeLessThanOrEqual(1)
+})
+
+test('native research examples retain representative conversation and sidebar scenes', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(120_000)
+  await product.getByTestId('component-open-conversation-results').click()
+  const directory = product.getByRole('group', { name: '工作台', exact: true })
+  for (const [kind, label] of [['results', '科研结果'], ['review', '科研综述']]) {
+    await directory.getByRole('button', { name: label, exact: true }).click()
+    const example = product.locator(`#conversation-${kind}`)
+    const scenes = example.getByRole('group', { name: '科研场景', exact: true })
+    await expect(scenes.getByRole('button')).toHaveText(['对话展示', '侧窗展示'])
+    await expect(example.getByRole('tab')).toHaveCount(2)
+    const sample = example.getByTestId('research-sample')
+    await expect(sample).toHaveAttribute('data-surface', 'conversation')
+    await expect(example.locator('[data-preview], [data-sample]')).toHaveCount(0)
+    if (kind === 'results') {
+      await expect(sample).toContainText('检索到 40 篇文献')
+      await expect(sample.getByRole('listitem')).toHaveCount(40)
+    } else {
+      await expect(sample).toContainText('大语言模型智能体与多智能体系统')
+      await expect(sample.getByTestId('review-document')).toHaveCount(0)
+    }
+    await example.getByTestId('research-scene').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`research-${kind}-conversation.png`) })
+    await sample.getByRole('button', { name: '查看', exact: true }).click()
+    await expect(scenes.getByRole('button', { name: '侧窗展示', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(sample).toHaveAttribute('data-surface', 'sidebar')
+    if (kind === 'results') {
+      await expect(sample.getByTestId('search-paper-sample-paper-1')).toBeVisible()
+      await expect(sample.locator('[data-testid^="search-paper-sample-paper-"]')).toHaveCount(40)
+    } else {
+      await expect(sample.getByTestId('review-document')).toContainText('ReAct')
+      await expect(sample.getByTestId('review-document')).toContainText('未检查')
+      await expect(sample.getByTestId('review-document')).toContainText('共引用 6 篇论文')
+    }
+    await example.getByTestId('research-scene').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`research-${kind}-sidebar.png`) })
+    await example.getByRole('tab', { name: '查看代码', exact: true }).click()
+    await expect(example.getByTestId('scene-code')).toContainText(`kind="${kind}" surface="sidebar"`)
+    await example.getByTestId('component-copy-code').focus()
+    await product.keyboard.press('Enter')
+    await expect(example.getByTestId('component-copy-code')).toHaveAccessibleName('已复制')
+    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toContain(`kind="${kind}" surface="sidebar"`)
+    await example.getByRole('tab', { name: '组件预览', exact: true }).focus()
+    await product.keyboard.press('Enter')
+    await example.getByRole('button', { name: '重置交互演示', exact: true }).focus()
+    await expect(product.getByRole('tooltip', { name: '重置交互演示', exact: true })).toBeVisible()
+    await product.keyboard.press('Enter')
+    await expect(sample).toHaveAttribute('data-surface', 'sidebar')
+  }
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  for (const [kind, label] of [['results', '科研结果'], ['review', '科研综述']]) {
+    await directory.getByRole('button', { name: label, exact: true }).click()
+    const example = product.locator(`#conversation-${kind}`)
+    for (const surface of ['对话展示', '侧窗展示']) {
+      await example.getByRole('button', { name: surface, exact: true }).click()
+      await example.getByTestId('research-scene').scrollIntoViewIfNeeded()
+      await product.screenshot({ path: testInfo.outputPath(`research-${kind}-${surface}-dark-minimum.png`) })
+    }
+  }
+})
+
+test('native Markdown directory renders scenarios without duplicate body and chart entries', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(240_000)
+  await product.getByTestId('component-open-markdown-text').click()
+  const directory = product.getByRole('group', { name: 'Markdown', exact: true })
+  await expect(directory.getByRole('button')).toHaveCount(12)
+  const label = key => key.split('.').reduce((value, part) => value[part], examplesZh)
+  for (const definition of markdownTypes) {
+    await directory.getByRole('button', { name: label(definition.labelKey), exact: true }).click()
+    const example = product.locator(`#markdown-${definition.id}`)
+    await expect(example.getByRole('tablist', { name: '组件预览', exact: true }).getByRole('tab')).toHaveCount(2)
+    for (const scene of definition.scenes) {
+      if (definition.scenes.length > 1) {
+        await example.getByRole('group', { name: 'Markdown 场景', exact: true }).getByRole('button', { name: label(scene.labelKey), exact: true }).click()
+      }
+      const sample = example.getByTestId('markdown-scene')
+      await expect(sample).toBeVisible()
+      if (definition.id === 'text' && scene.id === 'headings') await expect(sample.locator('h1,h2,h3,h4,h5,h6')).toHaveCount(6)
+      if (definition.id === 'text' && scene.id === 'emphasis') await expect(sample.locator('del')).toHaveCount(1)
+      if (definition.id === 'lists') await expect(sample.locator('li').first()).toBeVisible()
+      if (definition.id === 'quotes') await expect(sample.locator('blockquote').first()).toBeVisible()
+      if (definition.id === 'links') await expect(sample.locator(scene.id === 'file' ? 'button' : 'a').first()).toBeVisible()
+      if (definition.id === 'images') {
+        await expect(sample.locator('img')).toHaveCount(scene.id === 'single' ? 1 : 2)
+        expect(await sample.locator('img').evaluateAll(images => images.every(image => image.complete && image.naturalWidth > 0))).toBe(true)
+      }
+      if (definition.id === 'formulas' && scene.id !== 'fallback') await expect(sample.locator('.katex').first()).toBeVisible()
+      if (definition.id === 'formulas' && scene.id === 'fallback') {
+        await expect(sample.getByRole('status')).toHaveText('公式有误，已显示原文')
+        await expect(sample.locator('pre')).toContainText('\\right \\times')
+        await sample.scrollIntoViewIfNeeded()
+        await product.screenshot({ path: testInfo.outputPath('markdown-formulas-fallback.png') })
+      }
+      if (definition.id === 'tables') await expect(sample.locator('table')).toBeVisible()
+      if (definition.id === 'tables') {
+        await expect(sample.locator('[data-answer-source-list]')).toHaveCount(scene.id === 'citations' ? 1 : 0)
+        if (scene.id === 'citations') {
+          await expect(sample.locator('[data-testid="conversation-table"] [role="note"]')).toContainText('不表示 0')
+          await sample.getByRole('button', { name: '1 个来源', exact: true }).click()
+          await expect(product.locator('[data-citation-source-panel] [data-citation-source-entry]')).toHaveCount(1)
+          await product.keyboard.press('Escape')
+          await sample.scrollIntoViewIfNeeded()
+          await product.screenshot({ path: testInfo.outputPath('markdown-table-citations.png') })
+        }
+      }
+      if (definition.id === 'charts') await expect(sample.getByTestId('markdown-chart').locator('[role="img"],svg.recharts-surface').first()).toBeVisible()
+      if (definition.id === 'citations') await expect(sample.locator('button').first()).toBeVisible()
+      if (definition.id === 'citations' && scene.id === 'long') {
+        const geometry = await sample.getByTestId('markdown-citation').evaluate(element => ({
+          wrapper: element.getBoundingClientRect().width,
+          marker: element.querySelector('button').getBoundingClientRect().width,
+        }))
+        expect(Math.abs(geometry.wrapper - geometry.marker)).toBeLessThan(2)
+        await sample.scrollIntoViewIfNeeded()
+        await product.screenshot({ path: testInfo.outputPath('markdown-citations-long.png') })
+      }
+      if (definition.id === 'code') await expect(sample.locator('code').first()).toBeVisible()
+      if (definition.id === 'mermaid' && scene.id !== 'fallback') await expect(sample.locator('img').first()).toBeVisible()
+      if (definition.id === 'mermaid' && scene.id === 'fallback') await expect(sample.locator('pre:visible').first()).toBeVisible()
+      if (definition.id === 'divider') await expect(sample.locator('hr')).toHaveCount(1)
+      if (scene === definition.scenes[0] || scene.id === 'area') {
+        await sample.scrollIntoViewIfNeeded()
+        await product.screenshot({ path: testInfo.outputPath(`markdown-${definition.id}-${scene.id}.png`) })
+      }
+      await example.getByRole('tab', { name: '查看代码', exact: true }).click()
+      await expect(example.getByTestId('scene-code')).toContainText(`kind="${definition.id}" scene="${scene.id}"`)
+      await example.getByRole('tab', { name: '组件预览', exact: true }).focus()
+      await product.keyboard.press('Enter')
+    }
+  }
+  const divider = product.locator('#markdown-divider')
+  await divider.getByRole('tab', { name: '查看代码', exact: true }).click()
+  await divider.getByTestId('component-copy-code').focus()
+  await product.keyboard.press('Enter')
+  await expect(divider.getByTestId('component-copy-code')).toHaveAccessibleName('已复制')
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toContain('kind="divider" scene="default"')
+  await expect(product.getByRole('group', { name: '对话组件', exact: true }).getByRole('button', { name: '正文', exact: true })).toHaveCount(0)
+  await expect(product.getByRole('group', { name: '图表', exact: true })).toHaveCount(0)
+  await expect(product.getByTestId('component-open-conversation-body')).toHaveCount(0)
+  await expect(product.getByTestId('component-open-conversation-chart')).toHaveCount(0)
+  await product.screenshot({ path: testInfo.outputPath('markdown-directory-without-duplicates.png') })
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  for (const kind of ['text', 'tables', 'code']) {
+    await directory.getByRole('button', { name: examplesZh.markdownExamples.types[kind], exact: true }).click()
+    await product.locator(`#markdown-${kind}`).getByTestId('markdown-scene').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`markdown-${kind}-dark-minimum.png`) })
+  }
+})
+
+test('native processing group separates tools plans and classified exceptions', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(120_000)
+  await product.getByTestId('component-open-conversation-tools').click()
+  const processing = product.getByRole('group', { name: '处理过程', exact: true })
+  await expect(processing.getByRole('button')).toHaveText(['23工具执行', '24执行计划', '25异常与中断'])
+  await expect(product.getByRole('group', { name: '对话组件', exact: true }).getByRole('button', { name: '处理过程', exact: true })).toHaveCount(0)
+  const tools = product.locator('#conversation-tools')
+  await expect(tools.getByRole('tab')).toHaveCount(2)
+  await expect(tools.getByTestId('conversation-material')).toBeVisible()
+  await expect(tools.getByRole('group', { name: '处理过程场景', exact: true }).getByRole('button')).toHaveText(['进行中', '回答输出中', '已完成', '含失败', '已暂停', '网页检索'])
+  await tools.getByTestId('processing-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('processing-tools-light.png') })
+  for (const [label, state] of [['进行中', 'running'], ['回答输出中', 'streaming'], ['已完成', 'completed'], ['含失败', 'failed'], ['已暂停', 'paused'], ['网页检索', 'search']]) {
+    const button = tools.getByRole('group', { name: '处理过程场景', exact: true }).getByRole('button', { name: label, exact: true })
+    await button.click()
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    await expect(tools.getByTestId('conversation-preview')).toBeVisible()
+    if (state === 'streaming') await expect(tools.getByTestId('conversation-content')).toContainText('工具已完成，回答仍在输出')
+    if (state === 'search') {
+      await tools.getByTestId('turn-process-trigger').click()
+      await tools.getByTestId('turn-activity-trigger').last().click()
+      await expect(tools.getByTestId('web-search-step')).toBeVisible()
+    }
+    await tools.getByTestId('conversation-preview').screenshot({ path: testInfo.outputPath(`processing-tools-${state}.png`) })
+    await tools.getByRole('tab', { name: '查看代码', exact: true }).click()
+    await expect(tools.locator('pre')).toContainText(`initialState="${state}"`)
+    await tools.getByRole('tab', { name: '组件预览', exact: true }).focus()
+    await product.keyboard.press('Enter')
+  }
+  await processing.getByRole('button', { name: '执行计划', exact: true }).click()
+  const plan = product.locator('#conversation-plan')
+  await expect(plan.getByTestId('todo-panel')).toBeVisible()
+  await expect(plan.getByTestId('todo-toggle')).toHaveAttribute('aria-expanded', 'true')
+  await expect(plan.getByTestId('todo-step')).toHaveCount(3)
+  await plan.getByTestId('processing-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('processing-plan-light.png') })
+  await plan.getByRole('button', { name: '失败', exact: true }).click()
+  await expect(plan.getByTestId('todo-step').getByTestId('todo-mark-failed')).toHaveCount(1)
+  await processing.getByRole('button', { name: '异常与中断', exact: true }).click()
+  const exceptions = product.locator('#conversation-exceptions')
+  for (const [label, tone] of [['提示类', 'info'], ['警示类', 'warning'], ['错误类', 'error']]) {
+    await exceptions.getByRole('button', { name: label, exact: true }).click()
+    const alerts = exceptions.getByTestId('processing-scene').locator('.vds-alert')
+    await expect(alerts).toHaveCount(tone === 'warning' ? 2 : 1)
+    await expect(alerts.first()).toHaveClass(new RegExp(`vds-alert--${tone}`))
+    if (tone === 'warning') {
+      await expect(exceptions.getByTestId('conversation-alert-interrupted')).toBeVisible()
+      await expect(exceptions.getByTestId('conversation-alert-retry')).toBeVisible()
+    }
+    await exceptions.getByTestId('processing-scene').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`processing-alert-${tone}-light.png`) })
+  }
+  await exceptions.getByRole('button', { name: '重试', exact: true }).click()
+  await expect(exceptions.getByTestId('processing-alert').getByRole('button')).toBeDisabled()
+  await exceptions.getByRole('button', { name: '重置交互演示', exact: true }).focus()
+  await product.keyboard.press('Enter')
+  await expect(exceptions.getByRole('button', { name: '重试', exact: true })).toBeEnabled()
+  await exceptions.getByRole('tab', { name: '查看代码', exact: true }).click()
+  await expect(exceptions.locator('pre')).toContainText('kind="exceptions" scene="error"')
+  await exceptions.getByTestId('component-copy-code').focus()
+  await product.keyboard.press('Enter')
+  await expect(exceptions.getByTestId('component-copy-code')).toHaveAttribute('data-copy-status', 'success')
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toContain('scene="error"')
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  for (const [label, id] of [['工具执行', 'tools'], ['执行计划', 'plan'], ['异常与中断', 'exceptions']]) {
+    await processing.getByRole('button', { name: label, exact: true }).click()
+    await product.locator(`#conversation-${id}`).getByTestId('processing-scene').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`processing-${id}-dark-minimum.png`) })
+  }
+})
+
+test('native scene controls show selected instance code and bottom reset tooltips', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(120_000)
+  await product.getByTestId('component-open-conversation-images').click()
+  const entries = [
+    ['conversation-images', '图片', '发送后', 'scene="after"'],
+    ['conversation-files', '文件', '发送后', 'scene="after"'],
+    ['conversation-context', '引用与上下文', '发送后', 'scene="after"'],
+    ['conversation-artifact-files', '文件产物', '文件分组', 'scene="group"'],
+    ['conversation-artifact-images', '图片产物', '横向滚动', 'scene="scroll"'],
+    ['conversation-citation-sources', '引用来源', '同源多处引用', 'sourceScene="repeated"'],
+    ['conversation-citation-markers', '引用标记', '长文件名', 'scene="long"'],
+  ]
+  for (const [id, label, scenario, code] of entries) {
+    await product.getByRole('group', { name: /用户输入|对话组件/ }).getByRole('button', { name: label, exact: true }).click()
+    const detail = product.getByTestId('component-detail')
+    await expect(detail.locator(':scope > .vds-card').first().getByRole('tab')).toHaveCount(0)
+    const example = product.locator(`#${id}`)
+    await example.getByRole('button', { name: scenario, exact: true }).click()
+    await example.getByRole('tab', { name: '查看代码', exact: true }).click()
+    await expect(example.locator('pre')).toContainText(code)
+    await expect(example.locator('pre')).not.toContainText('?raw')
+    await expect(example.getByTestId('component-copy-code').locator('..')).toHaveCSS('position', 'absolute')
+    await expect(example.getByTestId('component-copy-code').locator('..')).toHaveCSS('top', '16px')
+    await example.getByRole('tablist').hover()
+    await expect(example.getByTestId('component-copy-code').locator('..')).toHaveCSS('opacity', '0')
+    await example.getByTestId('scene-code').hover()
+    await expect(example.getByTestId('component-copy-code').locator('..')).toHaveCSS('opacity', '1')
+    await expect(example.getByTestId('component-copy-code')).toHaveAccessibleName('复制代码')
+    const copyTop = await example.getByTestId('component-copy-code').evaluate(element => element.getBoundingClientRect().top - element.closest('[data-testid="example-stage"]').getBoundingClientRect().top)
+    expect(copyTop).toBe(17)
+    await example.getByTestId('component-copy-code').click()
+    await expect(example.getByTestId('component-copy-code')).toHaveAttribute('data-copy-status', 'success')
+    await expect(example.getByTestId('component-copy-code')).toHaveAccessibleName('已复制')
+    await expect(example.getByTestId('component-copy-code').locator('.lucide-check')).toBeVisible()
+    await expect(example.getByTestId('component-copy-code').locator('.lucide-copy')).toHaveCount(0)
+    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(await example.locator('pre').innerText())
+    await example.getByRole('group').getByRole('button').first().click()
+    await expect(example.locator('pre')).not.toContainText(code)
+    await example.getByRole('button', { name: scenario, exact: true }).click()
+    await expect(example.locator('pre')).toContainText(code)
+    await example.getByTestId('scene-code').hover()
+    await example.getByTestId('component-copy-code').click()
+    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(await example.locator('pre').innerText())
+    if (id === 'conversation-citation-markers') await product.screenshot({ path: testInfo.outputPath('scene-code-light.png') })
+    await example.getByRole('tab', { name: '组件预览', exact: true }).focus()
+    await product.keyboard.press('Enter')
+    await expect(example.getByRole('tab', { name: '组件预览', exact: true })).toHaveAttribute('aria-selected', 'true')
+    const reset = example.getByRole('button', { name: '重置交互演示', exact: true })
+    await reset.scrollIntoViewIfNeeded()
+    if (id === 'conversation-citation-markers') {
+      await example.getByTestId('example-stage').hover({ position: { x: 8, y: 8 } })
+      await reset.hover()
+      await expect(product.getByRole('tooltip')).toHaveText('重置交互演示')
+    }
+    const resetBox = await reset.boundingBox()
+    const controlsBox = await example.getByRole('tablist').boundingBox()
+    expect(resetBox.y).toBeGreaterThan(controlsBox.y + controlsBox.height)
+    await reset.focus()
+    await product.keyboard.press('Enter')
+    await expect(example.getByRole('button', { name: scenario, exact: true })).toHaveAttribute('aria-pressed', 'true')
+    if (id === 'conversation-citation-markers') await product.screenshot({ path: testInfo.outputPath('scene-controls-light.png') })
+  }
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  const markers = product.locator('#conversation-citation-markers')
+  await markers.getByRole('tab', { name: '查看代码', exact: true }).click()
+  await markers.getByTestId('example-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('scene-code-dark-minimum.png') })
+  await markers.getByRole('tab', { name: '组件预览', exact: true }).click()
+  await markers.getByRole('button', { name: '重置交互演示', exact: true }).focus()
+  await expect(product.getByRole('tooltip')).toHaveText('重置交互演示')
+  await product.screenshot({ path: testInfo.outputPath('scene-controls-dark-minimum.png') })
+  await product.getByRole('group', { name: '对话组件', exact: true }).getByRole('button', { name: '确认卡片', exact: true }).click()
+  await product.getByRole('button', { name: '高风险权限', exact: true }).click()
+  await product.getByRole('tab', { name: '查看代码', exact: true }).click()
+  await product.getByTestId('scene-code').hover()
+  await product.getByTestId('component-copy-code').click()
+  await expect(product.getByTestId('component-copy-code')).toHaveAttribute('data-copy-status', 'success')
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toContain('ConfirmationCard')
+  await product.getByRole('tab', { name: '组件预览', exact: true }).click()
+  const confirmationReset = product.getByRole('button', { name: '重置交互演示', exact: true })
+  await confirmationReset.scrollIntoViewIfNeeded()
+  await confirmationReset.focus()
+  await expect(product.getByRole('tooltip')).toHaveText('重置交互演示')
+  await product.screenshot({ path: testInfo.outputPath('confirmation-tooltip-dark-minimum.png') })
+})
+
+test('native citation examples separate source summaries and marker scenes', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(120_000)
+  await product.getByTestId('component-open-conversation-citation-sources').click()
+  const dialogue = product.getByRole('group', { name: '对话组件', exact: true })
+  await expect(dialogue.getByRole('button', { name: '引用', exact: true })).toHaveCount(0)
+  const sources = product.locator('#conversation-citation-sources')
+  await expect(sources.getByRole('tab')).toHaveCount(2)
+  await expect(sources.getByRole('group', { name: '引用场景', exact: true }).getByRole('button')).toHaveText(['多类型来源', '同源多处引用'])
+  await sources.getByTestId('citation-scene').scrollIntoViewIfNeeded()
+  await sources.getByRole('button', { name: '3 个来源', exact: true }).click()
+  const panel = product.locator('[data-citation-source-panel]')
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('[data-citation-source-entry]')).toHaveCount(3)
+  await expect(panel).toContainText('研究笔记.md')
+  await product.screenshot({ path: testInfo.outputPath('citation-sources-light.png') })
+  await product.keyboard.press('Escape')
+  await sources.getByRole('button', { name: '同源多处引用', exact: true }).click()
+  await sources.getByRole('button', { name: '1 个来源', exact: true }).click()
+  await expect(panel.locator('[data-citation-source-entry]')).toHaveCount(1)
+  await expect(panel.locator('[data-citation-excerpt]')).toHaveCount(2)
+  await product.screenshot({ path: testInfo.outputPath('citation-source-excerpts-light.png') })
+  await product.keyboard.press('Escape')
+  await dialogue.getByRole('button', { name: '引用标记', exact: true }).click()
+  const markers = product.locator('#conversation-citation-markers')
+  const scenes = markers.getByRole('group', { name: '引用场景', exact: true })
+  await expect(scenes.getByRole('button')).toHaveText(['网页标记', '文献标记', '文件标记', '分组标记', '长文件名'])
+  const bottomGap = await product.getByTestId('component-detail').locator(':scope > .vds-card').first().evaluate(card => {
+    const description = card.querySelector('.vds-card__description').parentElement
+    return {
+      gap: card.getBoundingClientRect().bottom - description.getBoundingClientRect().bottom,
+      padding: getComputedStyle(card).paddingBottom,
+      display: getComputedStyle(card.firstElementChild).display,
+      tabsGap: getComputedStyle(card.firstElementChild).gap,
+    }
+  })
+  expect(bottomGap, 'Description should end at the preview card border').toMatchObject({ gap: 1 })
+  const stage = markers.getByTestId('citation-scene')
+  const expectIntrinsicWidth = async (marker) => {
+    const sizes = await marker.evaluate(element => {
+      const style = getComputedStyle(element)
+      return {
+        width: element.getBoundingClientRect().width,
+        content: element.querySelector('[data-citation-label]').getBoundingClientRect().width +
+          parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) +
+          parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth),
+      }
+    })
+    expect(Math.abs(sizes.width - sizes.content)).toBeLessThanOrEqual(1)
+  }
+  await expect(stage).toContainText('example')
+  await expectIntrinsicWidth(stage.getByRole('button'))
+  await expectIntrinsicWidth(product.getByTestId('component-core').getByRole('button'))
+  await scenes.getByRole('button', { name: '文献标记', exact: true }).click()
+  await expect(stage).toContainText('2026')
+  await expectIntrinsicWidth(stage.getByRole('button'))
+  await scenes.getByRole('button', { name: '文件标记', exact: true }).click()
+  await expect(stage).toContainText('研究笔记.md')
+  await expectIntrinsicWidth(stage.getByRole('button'))
+  await expect(markers).toContainText('资料库、会话附件、选区及受管全文复用此样式')
+  await stage.scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('citation-marker-light.png') })
+  await scenes.getByRole('button', { name: '分组标记', exact: true }).focus()
+  await product.keyboard.press('Enter')
+  await expect(stage).toContainText('+1')
+  await expectIntrinsicWidth(stage.getByRole('button'))
+  await stage.getByRole('button', { name: /研究笔记/ }).hover()
+  const preview = product.getByLabel('引用预览', { exact: true })
+  await expect(preview).toBeVisible()
+  await preview.getByRole('button', { name: '下一个来源', exact: true }).click()
+  await expect(preview).toContainText('实验记录.md')
+  await preview.hover()
+  await expect(preview).toHaveCSS('opacity', '1')
+  await product.screenshot({ path: testInfo.outputPath('citation-group-preview.png') })
+  await product.keyboard.press('Escape')
+  await scenes.getByRole('button', { name: '长文件名', exact: true }).click()
+  const longMarker = stage.getByRole('button', { name: /长文件名/ })
+  await expectIntrinsicWidth(longMarker)
+  await expect.poll(() => longMarker.locator('.truncate').evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true)
+  await expect(longMarker.getByText('.md', { exact: true })).toBeVisible()
+  await longMarker.hover()
+  await expect(preview).toContainText('用于验证长文件名截断与扩展名保留的研究阅读笔记及实验对比汇总.md')
+  await expect(preview).toHaveCSS('opacity', '1')
+  await product.screenshot({ path: testInfo.outputPath('citation-long-name-light.png') })
+  await product.keyboard.press('Escape')
+  await expect(markers.getByText('编辑 JSON', { exact: true })).toHaveCount(0)
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  await markers.getByRole('button', { name: '文件标记', exact: true }).click()
+  await markers.getByTestId('citation-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('citation-marker-dark-minimum.png') })
+  await dialogue.getByRole('button', { name: '引用来源', exact: true }).click()
+  await sources.getByTestId('citation-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('citation-sources-dark-minimum.png') })
+})
+
+test('native artifact examples separate file and image scenes without preview editors', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(120_000)
+  await product.getByTestId('component-open-conversation-artifact-files').click()
+  const dialogue = product.getByRole('group', { name: '对话组件', exact: true })
+  await expect(dialogue.getByRole('button', { name: '文件产物', exact: true })).toBeVisible()
+  await expect(dialogue.getByRole('button', { name: '图片产物', exact: true })).toBeVisible()
+  await expect(dialogue.getByRole('button', { name: '产物', exact: true })).toHaveCount(0)
+  const files = product.locator('#conversation-artifact-files')
+  await expect(files.locator('[data-artifact-card]')).toHaveCount(1)
+  await expect(files.getByRole('tab')).toHaveCount(2)
+  await files.getByRole('button', { name: '文件分组', exact: true }).click()
+  await expect(files.locator('[data-artifact-card]')).toHaveCount(3)
+  await expect(files.locator('[data-artifact-kind=directory]')).toHaveCount(1)
+  await files.getByTestId('artifact-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('artifact-files-light.png') })
+  await dialogue.getByRole('button', { name: '图片产物', exact: true }).click()
+  const images = product.locator('#conversation-artifact-images')
+  const group = images.getByTestId('artifact-image-group')
+  await expect(group.locator('img')).toHaveCount(1)
+  await expect(group.locator('img')).toHaveAttribute('src', /banner2/)
+  await group.getByRole('button', { name: '图片产物 1', exact: true }).click()
+  await expect(product.getByRole('dialog', { name: '图片产物 1', exact: true })).toBeVisible()
+  await product.keyboard.press('Escape')
+  await images.getByRole('button', { name: '多张图片', exact: true }).click()
+  await expect(group.locator('img')).toHaveCount(3)
+  await images.getByTestId('artifact-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('artifact-images-light.png') })
+  await images.getByRole('button', { name: '横向滚动', exact: true }).focus()
+  await product.keyboard.press('Enter')
+  await expect(group.locator('img')).toHaveCount(10)
+  await expect.poll(() => group.locator('[data-slot=conversation-images-viewport]').evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true)
+  await expect(images.getByRole('button', { name: '组合示例', exact: true })).toHaveCount(0)
+  await expect(images.getByText('编辑 JSON', { exact: true })).toHaveCount(0)
+  await expect(images.getByTestId('artifact-scene').getByRole('heading')).toHaveCount(0)
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  await images.getByTestId('artifact-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('artifact-images-dark-minimum.png') })
+  await dialogue.getByRole('button', { name: '文件产物', exact: true }).click()
+  await files.getByRole('button', { name: '文件分组', exact: true }).click()
+  await files.getByTestId('artifact-scene').scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('artifact-files-dark-minimum.png') })
+})
+
+test('native attachment categories expose independent before and after scenes', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  test.setTimeout(120_000)
+  const errors = []
+  product.on('pageerror', error => errors.push(error.message))
+  await product.getByTestId('component-open-conversation-images').click()
+  const input = product.getByRole('group', { name: '用户输入', exact: true })
+  await expect(input.getByRole('button')).toHaveText(['01文字消息', '02图片', '03文件', '04引用与上下文'])
+  for (const [label, id] of [['图片', 'images'], ['文件', 'files'], ['引用与上下文', 'context']]) {
+    await input.getByRole('button', { name: label, exact: true }).click()
+    const example = product.locator(`#conversation-${id}`)
+    const scenes = example.getByRole('group', { name: '使用场景', exact: true })
+    await expect(example.getByRole('tab')).toHaveCount(2)
+    await expect(example.locator('[data-attachment-scene] h3')).toHaveCount(0)
+    await expect(example.locator('[data-attachment-scene]')).not.toContainText('模拟打开')
+    await expect(example.locator('[data-attachment-scene]')).not.toContainText('重置')
+    await expect(scenes.getByRole('button', { name: '发送前', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(example.locator('[data-attachment-scene=before]')).toBeVisible()
+    await expect(example.getByRole('heading', { name: '发送后', exact: true })).toHaveCount(0)
+    await product.screenshot({ path: testInfo.outputPath(`${id}-before-light.png`) })
+    await scenes.getByRole('button', { name: '发送后', exact: true }).click()
+    await expect(scenes.getByRole('button', { name: '发送后', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(example.getByRole('heading', { name: '发送前', exact: true })).toHaveCount(0)
+    await expect(example.locator('[data-attachment-scene=after]')).toBeVisible()
+    await expect(example).toContainText('发送后')
+    await product.screenshot({ path: testInfo.outputPath(`${id}-after-light.png`) })
+    await scenes.getByRole('button', { name: '发送前', exact: true }).focus()
+    await product.keyboard.press('Enter')
+    await expect(scenes.getByRole('button', { name: '发送前', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    if (id === 'context') {
+      const selection = example.getByTestId('reference-attachment-example-selection')
+      await selection.getByRole('button', { name: /移除/ }).focus()
+      await product.keyboard.press('Enter')
+      await expect(selection).toHaveCount(0)
+      await example.getByTestId('example-scene').hover()
+      await example.getByRole('button', { name: '重置交互演示', exact: true }).click()
+      await expect(selection).toBeVisible()
+    }
+  }
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  await expect(product.locator('html')).toHaveAttribute('data-theme', 'dark')
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  for (const [label, id] of [['图片', 'images'], ['文件', 'files'], ['引用与上下文', 'context']]) {
+    await input.getByRole('button', { name: label, exact: true }).click()
+    const example = product.locator(`#conversation-${id}`)
+    await expect(example.getByRole('group', { name: '使用场景', exact: true })).toBeVisible()
+    await example.locator('[data-attachment-scene]').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`${id}-dark-minimum.png`) })
+  }
+  expect(errors).toEqual([])
+})
 
 test('native message revision edits inline and opens an independent branch', {
   annotation: { type: INITIAL_TARGET_ANNOTATION, description: JSON.stringify({ pageId: 'page-conversation', sceneId: 'conversation-editing' }) },
@@ -570,7 +1243,7 @@ test('native API calls load automatically and follow the active Mock scene', asy
   await expect(writes).toHaveCount(0)
 })
 
-test('native global settings stay square beside the tabs on every workbench section', async ({}, testInfo) => {
+test('native global settings stay square in the header on every workbench section', async ({}, testInfo) => {
   const settings = controls.getByTestId('preview-settings-toggle')
   const navigation = controls.getByRole('tablist', { name: zh.workbenchSections })
   const location = product.url()
@@ -581,16 +1254,48 @@ test('native global settings stay square beside the tabs on every workbench sect
     const tabs = await navigation.boundingBox()
     expect(button.width).toBe(button.height)
     expect(button.x).toBeGreaterThanOrEqual(tabs.x + tabs.width)
-    expect(button.y + button.height / 2).toBeGreaterThanOrEqual(tabs.y)
-    expect(button.y + button.height / 2).toBeLessThanOrEqual(tabs.y + tabs.height)
+    expect(button.y + button.height).toBeLessThanOrEqual(tabs.y)
     await settings.click()
     await expect(controls.getByRole('combobox', { name: zh.theme, exact: true })).toBeVisible()
+    const menu = controls.getByTestId('preview-settings-menu')
+    const bubble = await menu.boundingBox()
+    expect(bubble.y).toBeGreaterThanOrEqual(button.y + button.height)
+    expect(Math.abs(bubble.x + bubble.width - button.x - button.width)).toBeLessThanOrEqual(1)
+    expect(bubble.height).toBeLessThan((await controls.evaluate(() => innerHeight)) / 2)
+    await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+    await expect(controls.getByRole('listbox')).toBeVisible()
+    await controls.keyboard.press('Escape')
+    await expect(controls.getByRole('listbox')).toBeHidden()
+    await expect(menu).toBeVisible()
+    await controls.getByTestId('preview-navigation').click({ position: { x: 20, y: 10 } })
+    await expect(menu).toBeHidden()
+    await settings.click()
+    await expect(menu).toBeVisible()
     await controls.keyboard.press('Escape')
     await expect(settings).toBeFocused()
     if (label !== zh.componentsEntry) expect(product.url()).toBe(location)
   }
-  await expect(controls.getByRole('navigation', { name: zh.componentsEntry }).getByRole('button')).toHaveCount(3)
+  await expect(controls.getByRole('navigation', { name: zh.componentsEntry }).getByRole('button')).toHaveCount(5)
   await controls.screenshot({ path: testInfo.outputPath('global-settings-and-filled-cards.png') })
+})
+
+test('native header actions exclude the entire toolbar from window dragging', async () => {
+  const actions = controls.getByRole('group', { name: zh.workbenchActions })
+  const settings = controls.getByTestId('preview-settings-toggle')
+  for (const dock of ['docked', 'detached']) {
+    if (dock === 'detached') await controls.getByTestId('preview-dock').click()
+    await expect.poll(() => actions.evaluate(element =>
+      [element, ...element.querySelectorAll('*')].every(node =>
+        getComputedStyle(node).getPropertyValue('-webkit-app-region') === 'no-drag')
+    )).toBe(true)
+    const bounds = await settings.boundingBox()
+    for (const offset of [2, bounds.height / 2, bounds.height - 2]) {
+      await settings.click({ position: { x: bounds.width / 2, y: offset } })
+      await expect(controls.getByTestId('preview-settings-menu')).toBeVisible()
+      await controls.keyboard.press('Escape')
+      await expect(controls.getByTestId('preview-settings-menu')).toBeHidden()
+    }
+  }
 })
 
 test('native scene navigation reveals the selected row after reload', async ({}, testInfo) => {
@@ -637,14 +1342,14 @@ test('native compact scene toolbar and location hierarchy', async ({}, testInfo)
   await expect(controls.getByRole('button', { name: zh.navigationScheduleClarification, exact: true })).toBeVisible()
   await controls.screenshot({ path: testInfo.outputPath('compact-scenes.png') })
   await controls.getByTestId('preview-settings-toggle').click()
-  const dialog = controls.getByRole('dialog', { name: zh.previewSettings, exact: true })
-  await expect(dialog.getByRole('heading', { name: zh.previewSettings })).toBeVisible()
-  await expect(dialog.getByLabel(zh.theme, { exact: true })).toBeVisible()
-  await expect(dialog.getByLabel(zh.language, { exact: true })).toBeVisible()
-  await expect(dialog.getByLabel(zh.loginState, { exact: true })).toBeVisible()
-  await controls.screenshot({ path: testInfo.outputPath('preview-settings-dialog.png') })
+  const menu = controls.getByTestId('preview-settings-menu')
+  await expect(menu.getByRole('heading', { name: zh.previewSettings })).toBeVisible()
+  await expect(menu.getByLabel(zh.theme, { exact: true })).toBeVisible()
+  await expect(menu.getByLabel(zh.language, { exact: true })).toBeVisible()
+  await expect(menu.getByLabel(zh.loginState, { exact: true })).toBeVisible()
+  await controls.screenshot({ path: testInfo.outputPath('preview-settings-menu.png') })
   await controls.keyboard.press('Escape')
-  await expect(dialog).toHaveCount(0)
+  await expect(menu).toHaveCount(0)
   await expect(controls.getByTestId('preview-settings-toggle')).toBeFocused()
 })
 
@@ -726,11 +1431,11 @@ test('native iteration filter distinguishes the released baseline from the proto
   const filter = controls.getByRole('region', { name: zh.iterationFilter })
   const iteration = filter.getByLabel(zh.iteration, { exact: true })
   const scope = filter.getByLabel(zh.iterationScope, { exact: true })
-  const released = 'v0.3 · ' + zh.iterationReleased
-  const prototype = 'v0.4 · ' + zh.iterationPrototype
+  const released = 'v0.3'
+  const prototype = 'v0.4'
   const feature = controls.getByTestId('preview-version-page-home-home-browse')
 
-  await expect(filter.getByText(zh.iterationCurrent + ': ' + prototype)).toHaveCount(0)
+  await expect(filter.getByText(zh.iterationCurrent + ': ' + prototype, { exact: false })).toHaveCount(0)
   await expect(scope).toBeDisabled()
   await iteration.press('Enter')
   await expect(controls.getByRole('option', { name: prototype })).toBeVisible()
@@ -754,6 +1459,7 @@ test('native iteration filter distinguishes the released baseline from the proto
   await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
   await controls.getByRole('option', { name: zh.dark, exact: true }).click()
   await expect(controls.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await controls.getByTestId('preview-settings-toggle').click()
   await controls.getByRole('combobox', { name: zh.language, exact: true }).click()
   await controls.getByRole('option', { name: zh.english, exact: true }).click()
   const native = await app.browserWindow(product)
@@ -762,7 +1468,7 @@ test('native iteration filter distinguishes the released baseline from the proto
   await expect(englishFilter.getByText(en.iterationCurrent + ': v0.4 · ' + en.iterationPrototype)).toHaveCount(0)
   const englishIteration = englishFilter.getByLabel(en.iteration, { exact: true })
   await englishIteration.press('Enter')
-  await expect(controls.getByRole('option', { name: 'v0.3 · ' + en.iterationReleased })).toBeVisible()
+  await expect(controls.getByRole('option', { name: released, exact: true })).toBeVisible()
   await controls.keyboard.press('Escape')
   await expect(controls.getByRole('listbox')).toHaveCount(0)
   await controls.screenshot({ path: testInfo.outputPath('iteration-dark-english-minimum.png'), animations: 'disabled' })
@@ -1054,6 +1760,75 @@ test('native failure evidence captures rendered surfaces without showing hidden 
   expect((await nativeEvidenceSurfaces()).find(surface => surface.role === 'controls').viewVisible).toBe(false)
 })
 
+test('native color management compares both themes independently and gives principles cards an overlay surface', {
+  annotation: [MATERIALS_INITIAL_TARGET],
+}, async ({}, testInfo) => {
+  const entry = controls.getByTestId('preview-materials-colors')
+  const conversation = controls.getByTestId('preview-materials-conversation')
+  expect((await entry.boundingBox()).y).toBeLessThan((await conversation.boundingBox()).y)
+  await entry.focus()
+  await controls.keyboard.press('Enter')
+  await expect(product.getByTestId('color-management')).toBeVisible()
+  await expect(controls.getByTestId('preview-materials-colors')).toHaveAttribute('aria-current', 'page')
+  const row = product.getByTestId('color---vds-text-primary')
+  const value = row.locator('[data-color-theme=light] [data-color-value]')
+  const darkValue = row.locator('[data-color-theme=dark] [data-color-value]')
+  await expect(product.getByTestId('colors-text').getByRole('columnheader')).toHaveText([zh.colorsVariable, `${zh.light} · ${zh.colorsValue}`, `${zh.dark} · ${zh.colorsValue}`])
+  await expect(row.getByRole('cell').nth(1)).toContainText('--vds-text-9')
+  await expect(product.getByTestId('colors-palette')).toHaveCount(0)
+  const light = await value.innerText()
+  const dark = await darkValue.innerText()
+  expect(dark).not.toBe(light)
+  expect(light).toBe(await product.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--vds-text-primary').trim()))
+  await product.screenshot({ path: testInfo.outputPath('colors-light.png') })
+  await controls.screenshot({ path: testInfo.outputPath('colors-navigation-light.png') })
+  const search = product.getByRole('searchbox', { name: zh.colorsSearch })
+  await search.fill('--vds-text-primary')
+  await expect(product.getByRole('table')).toHaveCount(1)
+  await expect(product.getByRole('row')).toHaveCount(2)
+  await search.fill(dark)
+  await expect(row).toBeVisible()
+  await search.fill('--vds-text-9')
+  await expect(row).toBeVisible()
+  await expect(product.getByTestId('color---vds-text-9')).toHaveCount(0)
+  await search.fill('no-such-color-variable')
+  await expect(product.getByText(zh.colorsEmpty, { exact: true })).toBeVisible()
+  await search.fill('')
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await Promise.all([
+    product.waitForEvent('framenavigated', frame => frame === product.mainFrame()),
+    controls.waitForEvent('framenavigated', frame => frame === controls.mainFrame()),
+    controls.getByRole('option', { name: zh.dark, exact: true }).click(),
+  ])
+  await expect(product.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(value).toHaveText(light)
+  await expect(darkValue).toHaveText(dark)
+  expect(await darkValue.innerText()).toBe(await product.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--vds-text-primary').trim()))
+  await product.screenshot({ path: testInfo.outputPath('colors-dark.png') })
+  await controls.screenshot({ path: testInfo.outputPath('colors-navigation-dark.png') })
+  await controls.getByTestId('preview-materials-principles').click()
+  const cards = product.getByTestId('design-principles').locator('.vds-card')
+  await expect(cards).toHaveCount(2)
+  for (const card of await cards.all()) expect(await card.evaluate(node => getComputedStyle(node).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
+  await product.screenshot({ path: testInfo.outputPath('principles-overlay-dark.png') })
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.language, exact: true }).click()
+  await Promise.all([
+    product.waitForEvent('framenavigated', frame => frame === product.mainFrame()),
+    controls.waitForEvent('framenavigated', frame => frame === controls.mainFrame()),
+    controls.getByRole('option', { name: zh.english, exact: true }).click(),
+  ])
+  await controls.getByTestId('preview-materials-colors').click()
+  await expect(product.getByRole('heading', { name: en.materialsColors, exact: true })).toBeVisible()
+  await expect(product.getByRole('searchbox', { name: en.colorsSearch })).toBeVisible()
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, minimum) => window.setSize(minimum.width, minimum.height), WORKSPACE_WINDOW_MINIMUM)
+  await expect(product.getByTestId('color-management')).toBeVisible()
+  expect(await product.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await product.screenshot({ path: testInfo.outputPath('colors-dark-english-minimum.png') })
+})
+
 test('native design system keeps category entries in the workbench and component directories on the left', {
   annotation: [MATERIALS_INITIAL_TARGET],
 }, async ({}, testInfo) => {
@@ -1061,11 +1836,13 @@ test('native design system keeps category entries in the workbench and component
   product.on('pageerror', error => errors.push(error.message))
   controls.on('pageerror', error => errors.push(error.message))
   const categories = controls.getByRole('navigation', { name: zh.componentsEntry })
-  await expect(categories.getByRole('button')).toHaveCount(3)
+  await expect(categories.getByRole('button')).toHaveCount(5)
+  await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
   await expect(product.getByTestId('conversation-directory')).toBeVisible()
   await expect(controls.getByTestId('conversation-directory')).toHaveCount(0)
   await controls.screenshot({ path: testInfo.outputPath('design-system-categories.png') })
   await categories.getByTestId('preview-materials-atomic').click()
+  await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
   const directory = product.getByRole('complementary')
   await expect(directory.getByRole('heading', { name: zh.materialsGeneral, exact: true })).toBeVisible()
   await expect(directory.getByRole('heading', { name: zh.materialsNavigation, exact: true })).toBeVisible()
@@ -1079,6 +1856,7 @@ test('native design system keeps category entries in the workbench and component
   await search.fill('')
   await product.screenshot({ path: testInfo.outputPath('design-system-atomic-light.png') })
   await categories.getByTestId('preview-materials-business').click()
+  await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
   await expect(product.locator('#account-panel')).toBeVisible()
   await categories.getByTestId('preview-materials-atomic').focus()
   await controls.keyboard.press('Enter')
@@ -1093,8 +1871,8 @@ test('native design system keeps category entries in the workbench and component
     ])
     await expect(controls.getByTestId('preview-settings-toggle')).toHaveAttribute('aria-expanded', 'false')
   }
-  await expect(product.getByRole('heading', { name: en.componentsEntry, exact: true })).toBeVisible()
-  await expect(controls.getByTestId('preview-materials-atomic')).toHaveAttribute('aria-pressed', 'true')
+  await expect(product.getByRole('tab', { name: en.materialsListMode, exact: true })).toBeVisible()
+  await expect(controls.getByTestId('preview-materials-atomic')).toHaveAttribute('aria-current', 'page')
   await expect(product.locator('html')).toHaveAttribute('data-theme', 'dark')
   const native = await app.browserWindow(product)
   await native.evaluate((window, minimum) => window.setSize(minimum.width, minimum.height), WORKSPACE_WINDOW_MINIMUM)
@@ -1106,7 +1884,7 @@ test('native design system keeps category entries in the workbench and component
 
 test('native conversation directory follows prototype categories and marks unbuilt entries', async ({}, testInfo) => {
   await scenario('development-components', 'components-states')
-  await product.getByRole('button', { name: /会话组件/ }).click()
+  await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
   const directory = product.getByTestId('conversation-directory')
   const official = directory.getByTestId('official-directory')
   const prototypeEntries = directory.locator('[data-construction]')
@@ -1187,7 +1965,7 @@ test('native tool execution materials cover adopted states and shared search int
     if (request.method() !== 'GET' && /\/api\//.test(request.url())) writes.push(request.url())
   })
   await scenario('development-components', 'components-states')
-  await product.getByRole('button', { name: /会话组件/ }).click()
+  await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
   await product.getByRole('button', { name: '工具执行', exact: true }).click()
   const sample = product.getByTestId('conversation-material')
   const states = sample.getByRole('group', { name: '示例状态' })
@@ -1429,7 +2207,7 @@ test('native draft shared attachment deletion preserves unselected sources and d
 
 test('native attachment material includes reusable reference attachments with shared removal', async ({}, testInfo) => {
   await scenario('development-components', 'components-states')
-  await product.getByRole('button', { name: /会话组件/ }).click()
+  await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
   await product.getByRole('button', { name: '引用与上下文', exact: true }).click()
   const sample = product.getByTestId('context-reference-examples')
   const reference = sample.getByTestId('reference-attachment-example-annotation')
@@ -1822,11 +2600,23 @@ test('native task starter templates allow empty topics and preserve the framewor
     await product.getByTestId('project-new-task').click()
     const field = product.getByTestId('composer-template-field')
     const send = product.getByTestId('composer-send')
-    for (const taskType of ['precise_search', 'literature_review', 'research_idea']) {
+    for (const [taskType, promptText] of Object.entries({
+      precise_search: '请检索、筛选并推荐高相关论文',
+      literature_review: '用一张综述总览图',
+      research_idea: '探索有价值的科研想法',
+    })) {
       await product.getByTestId(`ai-task-starter-${taskType}`).click()
       await expect(field).toBeVisible()
       await expect(field).toBeFocused()
-      await expect(field).toHaveValue('')
+      await expect(field).toHaveText('')
+      await product.keyboard.insertText('测')
+      await expect(field).toHaveText('测')
+      await product.keyboard.press('Backspace')
+      await product.keyboard.press('Tab')
+      await expect(field).not.toBeFocused()
+      await field.click()
+      await product.keyboard.insertText('试')
+      await expect(field).toHaveText('试')
       await expect(send).toBeEnabled()
       await field.fill('   ')
       await expect(send).toBeEnabled()
@@ -1835,14 +2625,25 @@ test('native task starter templates allow empty topics and preserve the framewor
       await expect(send).toBeEnabled()
       if (taskType === 'literature_review') {
         await product.screenshot({ path: testInfo.outputPath('review-template-filled.png') })
+        await field.fill('土壤碳循环与长期干旱'.repeat(16))
+        const { lineStart, prefixEnd, fragments } = await field.evaluate((element) => ({
+          lineStart: element.parentElement.getBoundingClientRect().left,
+          prefixEnd: element.previousElementSibling.getBoundingClientRect().right,
+          fragments: Array.from(element.getClientRects(), (rect) => rect.left),
+        }))
+        expect(fragments.length).toBeGreaterThan(1)
+        expect(Math.abs(fragments[0] - prefixEnd)).toBeLessThan(1)
+        for (const start of fragments.slice(1)) {
+          expect(Math.abs(start - lineStart)).toBeLessThan(1)
+        }
       }
       await expect(product.getByRole('button', { name: '编辑全文', exact: true })).toHaveCount(0)
       await expect(product.getByRole('button', { name: '清除模板', exact: true })).toHaveCount(0)
       await expect(product.getByText('请先补充研究问题或方向，再发送。', { exact: true })).toHaveCount(0)
-      await expect(product.getByTestId('composer-template')).toContainText(/引用|文献|实验/)
+      await expect(product.getByTestId('composer-template')).toContainText(promptText)
     }
     await product.getByTestId('ai-task-starter-literature_review').click()
-    await expect(field).toHaveValue('')
+    await expect(field).toHaveText('')
     await product.screenshot({ path: testInfo.outputPath('review-template-empty.png') })
     const native = await app.browserWindow(product)
     await native.evaluate((window, minimum) => window.setSize(minimum.width, minimum.height), WORKSPACE_WINDOW_MINIMUM)
@@ -1853,9 +2654,9 @@ test('native task starter templates allow empty topics and preserve the framewor
       field.press('Enter'),
     ])
     expect(receipt.ok()).toBe(true)
-    const message = product.getByTestId('user-message-text').filter({ hasText: '帮我调研这个方向' })
-    await expect(message).toContainText('附完整的引用文献清单')
-    await expect(message).not.toContainText('小样本下的材料性质预测')
+    const message = product.getByTestId('user-message-text').filter({ hasText: '帮我用标准模式' })
+    await expect(message).toContainText('哪些开放性问题仍未解决')
+    await expect(message).toContainText('检索增强生成与模型微调在专业问答中的应用')
     await expect(message).not.toContainText('[[topic]]')
     await product.screenshot({ path: testInfo.outputPath('empty-template-sent.png') })
     await expect(product.getByTestId('composer-template')).toHaveCount(0)
@@ -1934,7 +2735,7 @@ test('native PDFE schedules use the shared task editor and isolated run history'
   const page = product.getByTestId('schedules-page')
   await expect(page.getByText('暂无定时任务', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '新建定时任务', exact: true }).click()
-  await product.getByRole('menuitem', { name: /^手动创建/ }).click()
+  await product.getByRole('menuitem', { name: new RegExp(`^${schedulesZh.manualCreate}`) }).click()
   const editor = product.getByTestId('schedule-editor')
   await editor.getByLabel('任务名称', { exact: true }).fill('PDFE 原型计划')
   await editor.getByLabel('任务内容', { exact: true }).fill('仅用于模拟预览')
@@ -1951,51 +2752,28 @@ test('native PDFE schedules use the shared task editor and isolated run history'
   await card.hover()
   await card.getByRole('button', { name: '立即执行', exact: true }).click()
   await expect(product.getByText('模拟执行已完成，未运行真实模型、工具或后台调度。', { exact: true })).toBeVisible()
-  await expect(product.getByTestId('schedule-run-selector')).toBeVisible()
+  await expect(product.getByTestId('schedule-run-selector')).toHaveCount(0)
   await product.screenshot({ path: testInfo.outputPath('pdfe-schedule-run.png'), animations: 'disabled' })
 })
 
-for (const [sceneId, expectedTotal] of [
-  ['schedules-new-project', 3],
-  ['schedules-conversations', 9],
-  ['schedules-materials', 9],
-]) {
-  test(`native PDFE schedule recommendations ${sceneId} preserve templates and cap totals`, async ({}, testInfo) => {
+for (const sceneId of ['schedules-new-project', 'schedules-conversations', 'schedules-materials']) {
+  test(`native PDFE schedule recommendations ${sceneId} show only three defaults`, async ({}, testInfo) => {
     await scenario('page-schedules', sceneId)
     const cards = product.getByTestId('schedule-recommendation')
-    await expect(cards.first()).toBeVisible()
-    const identities = []
-    const refresh = product.getByRole('button', { name: schedulesZh.recommendations.refresh, exact: true })
-    const next = product.getByRole('button', { name: '下一组推荐', exact: true })
+    await expect(cards).toHaveCount(3)
+    expect(await cards.evaluateAll(elements => elements.map(element => element.getAttribute('data-recommendation-id')))).toEqual(['papers', 'report', 'files'])
+    await expect(product.getByRole('button', { name: schedulesZh.recommendations.refresh, exact: true })).toHaveCount(0)
+    await expect(product.getByRole('button', { name: '上一组推荐', exact: true })).toHaveCount(0)
+    await expect(product.getByRole('button', { name: '下一组推荐', exact: true })).toHaveCount(0)
     const card = cards.first()
     const create = card.getByRole('button', { name: /^创建 · / })
-    await refresh.hover()
+    await product.getByRole('heading', { name: '定时任务', exact: true }).last().hover()
     await expect(create).toHaveCSS('opacity', '0')
-    const cardBounds = await card.boundingBox()
-    const refreshBounds = await refresh.boundingBox()
-    const nextBounds = await next.boundingBox()
-    expect(refreshBounds.y).toBeGreaterThanOrEqual(cardBounds.y + cardBounds.height)
-    expect(nextBounds.x).toBeGreaterThan(refreshBounds.x + refreshBounds.width)
-    expect(nextBounds.y).toBeLessThan(refreshBounds.y + refreshBounds.height)
     await card.hover()
     await expect(create).toHaveCSS('opacity', '1')
-    await product.screenshot({ path: testInfo.outputPath('recommendation-hover.png'), animations: 'disabled' })
-    await refresh.hover()
     await create.focus()
     await expect(create).toHaveCSS('opacity', '1')
-    await refresh.focus()
-    for (let pageIndex = 0; pageIndex < expectedTotal; pageIndex += 1) {
-      identities.push(...await cards.evaluateAll(elements => elements.map(element => element.getAttribute('data-recommendation-id'))))
-      await product.screenshot({ path: testInfo.outputPath(`recommendations-${pageIndex + 1}.png`), animations: 'disabled' })
-      if (!(await next.count()) || await next.isDisabled()) break
-      const previous = await cards.first().getAttribute('data-recommendation-id')
-      await next.click()
-      await expect(cards.first()).not.toHaveAttribute('data-recommendation-id', previous)
-    }
-    expect(identities).toHaveLength(expectedTotal)
-    expect(new Set(identities).size).toBe(expectedTotal)
-    expect(identities.slice(-3)).toEqual(['papers', 'report', 'files'])
-    if (await next.count()) await expect(next).toBeDisabled()
+    await product.screenshot({ path: testInfo.outputPath('recommendations-defaults.png'), animations: 'disabled' })
     await cards.last().getByRole('button').click()
     const editor = product.getByTestId('schedule-editor')
     await expect(editor.getByLabel('任务名称', { exact: true })).toHaveValue('资料整理')
@@ -2036,7 +2814,7 @@ test('native PDFE fixed schedule examples prefill detailed bilingual instruction
 test('native PDFE schedule composer shares selection menus and keeps saved references', async ({}, testInfo) => {
   await scenario('page-schedules', 'schedules-empty')
   await product.getByRole('button', { name: '新建定时任务', exact: true }).click()
-  await product.getByRole('menuitem', { name: /^手动创建/ }).click()
+  await product.getByRole('menuitem', { name: new RegExp(`^${schedulesZh.manualCreate}`) }).click()
   const editor = product.getByTestId('schedule-editor')
   const input = editor.getByTestId('schedule-composer-input')
   await expect(input).toHaveAttribute('placeholder', '描述希望书深定期完成的事情…')
@@ -2120,7 +2898,7 @@ test('native PDFE clarified schedule creation retains a separate execution conve
 test('native PDFE schedule discard closes editor popups and keeps the draft on return', async () => {
   await scenario('page-schedules', 'schedules-empty')
   await product.getByRole('button', { name: '新建定时任务', exact: true }).click()
-  await product.getByRole('menuitem', { name: /^手动创建/ }).click()
+  await product.getByRole('menuitem', { name: new RegExp(`^${schedulesZh.manualCreate}`) }).click()
   const editor = product.getByTestId('schedule-editor')
   const input = editor.getByTestId('schedule-composer-input')
   const close = editor.getByRole('button', { name: '关闭', exact: true })
@@ -2146,7 +2924,7 @@ test('native PDFE schedule discard closes editor popups and keeps the draft on r
 test('native PDFE schedule conversation starts with a generic task template', async ({}, testInfo) => {
   await scenario('page-schedules', 'schedules-empty')
   await product.getByRole('button', { name: '新建定时任务', exact: true }).click()
-  await product.getByRole('menuitem', { name: /^通过对话创建/ }).click()
+  await product.getByRole('menuitem', { name: new RegExp(`^${schedulesZh.throughChat}`) }).click()
   await expect(product.getByRole('textbox').filter({ visible: true }).last()).toHaveValue('帮我创建一个定时任务：每【时间间隔】执行【具体任务】')
   await product.screenshot({ path: testInfo.outputPath('schedule-chat-template.png'), animations: 'disabled' })
 })
@@ -2235,19 +3013,15 @@ for (const entry of ['receipt', 'management']) {
         card.getByRole('button', { name: entry === 'receipt' ? '立即运行' : '立即执行', exact: true }).click(),
       ])
       expect(response.ok()).toBe(true)
-      const submitted = await response.json()
       await expect(product.getByText('模拟执行已完成，未运行真实模型、工具或后台调度。', { exact: true })).toBeVisible()
       await expect(navigation.getByRole('button', { name: taskName, exact: true })).toHaveCount(1)
       await expect(navigation.getByRole('button', { name: PREVIEW_CREATED_SCHEDULE.title, exact: true })).toHaveCount(1)
-      const selector = product.getByTestId('schedule-run-selector').getByRole('combobox')
-      await selector.click()
-      const options = product.getByRole('option')
-      await expect(options).toHaveCount(batch)
-      await expect(options.first()).toHaveAttribute('aria-selected', 'true')
-      await expect(options.first()).toHaveAttribute('data-value', submitted.run_id)
-      await expect(options.first()).toContainText('最新')
+      await expect(product.getByTestId('schedule-run-selector')).toHaveCount(0)
+      const history = product.getByTestId('schedule-overview-history')
+      await expect(history.locator('[aria-current="true"]')).toHaveCount(1)
+      await expect(history.locator('[aria-current="true"]')).toBeVisible()
+      await expect(history.getByRole('button', { name: /^批次操作/ })).toHaveCount(batch)
       await product.screenshot({ path: testInfo.outputPath(`run-${entry}-${batch}.png`), animations: 'disabled' })
-      await product.keyboard.press('Escape')
     }
   })
 }
@@ -2387,6 +3161,11 @@ test('native PDFE schedule boundaries stop and retry a single execution', async 
   const running = runs.filter({ hasText: '运行中' })
   const failed = runs.filter({ hasText: '失败' }).filter({ has: product.getByRole('button', { name: '重新运行', exact: true }) }).first()
   await running.getByRole('button', { name: '终止任务', exact: true }).click()
+  const confirm = product.getByRole('alertdialog')
+  await confirm.getByRole('button', { name: schedulesZh.cancel, exact: true }).click()
+  await expect(running).toHaveCount(1)
+  await running.getByRole('button', { name: '终止任务', exact: true }).click()
+  await confirm.getByRole('button', { name: schedulesZh.stopRun, exact: true }).click()
   await expect(running).toHaveCount(0)
   const count = await runs.count()
   await failed.getByRole('button', { name: '重新运行', exact: true }).click()
@@ -2456,7 +3235,9 @@ test('native PDFE personalized discovery hides discipline filters and keeps popu
     animations: 'disabled',
   })
   await discovery.getByRole('tab', { name: '热门推荐', exact: true }).click()
-  await expect(discovery.getByRole('tab', { name: /^本周/ })).toBeVisible()
+  await expect(discovery.getByRole('tab', { name: /^本周/ })).toHaveCount(0)
+  await expect(discovery.getByRole('tab', { name: /^本月/ })).toHaveCount(0)
+  await expect(discovery.getByRole('button', { name: '筛选', exact: true })).toBeVisible()
   expect((await discovery.getByRole('tab').allTextContents()).slice(0, 2)).toEqual(['为你推荐', '热门推荐'])
   await product.screenshot({ path: testInfo.outputPath('pdfe-feed-tab-order.png'), animations: 'disabled' })
   await expect(discovery.getByRole('tab', { name: /^今天/ })).toHaveCount(0)
@@ -2476,10 +3257,32 @@ test('native PDFE personalized discovery hides discipline filters and keeps popu
   await product.screenshot({ path: testInfo.outputPath('pdfe-personalized-narrow-en.png'), animations: 'disabled' })
 })
 
+for (const sceneId of ['paper-fulltext-success', 'paper-fulltext-retry']) {
+  test(`native PDFE ${sceneId} reaches AI reading through fulltext acquisition`, async ({}, testInfo) => {
+    await scenario('page-discovery', sceneId)
+    await product.getByRole('button', { name: '速读 Magic-state cultivation on a superconducting quantum processor', exact: true }).click()
+    const guide = product.getByTestId('discovery-reading-guide')
+    await guide.getByRole('button', { name: '获取全文', exact: true }).click()
+    await expect(guide.getByRole('button', { name: /获取中/ })).toBeDisabled()
+    await product.screenshot({ path: testInfo.outputPath('fulltext-loading.png'), animations: 'disabled' })
+    if (sceneId === 'paper-fulltext-retry') {
+      await expect(guide.getByText('下载超时，请稍后重试', { exact: true })).toBeVisible()
+      await product.screenshot({ path: testInfo.outputPath('fulltext-failed.png'), animations: 'disabled' })
+      await guide.getByRole('button', { name: '重试', exact: true }).click()
+    }
+    await expect(guide.getByText('全文已就绪', { exact: true })).toBeVisible()
+    await product.screenshot({ path: testInfo.outputPath('fulltext-ready.png'), animations: 'disabled' })
+    await guide.getByRole('button', { name: '在文献库中继续阅读', exact: true }).click()
+    await expect(product.getByRole('tab', { name: 'AI 解读', exact: true })).toHaveAttribute('aria-selected', 'true')
+    await expect(product.getByTestId('paper-reading')).toBeVisible()
+    await product.screenshot({ path: testInfo.outputPath('fulltext-reading.png'), animations: 'disabled' })
+  })
+}
+
 test('native PDFE paper discovery uses the shared recommendation and reading views', async ({}, testInfo) => {
   await scenario('page-discovery', 'paper-discovery-curated')
   const discovery = product.getByTestId('literature-discovery-page')
-  await expect(discovery.getByRole('tab', { name: '为你推荐', exact: true })).toHaveCount(0)
+  await expect(discovery.getByRole('tab', { name: '为你推荐', exact: true })).toBeVisible()
   await expect(discovery.getByRole('tab', { name: /^今天/ })).toHaveCount(0)
   const paper = discovery.getByTestId('discovery-paper-psydepth')
   await expect(paper).toBeVisible()
@@ -3416,16 +4219,14 @@ test('native fulltext authorization scenes show pending authorized rejected and 
   await product.screenshot({ path: testInfo.outputPath('authorization-results.png') })
 })
 
-test('native product uses top-level shared renderer, real OS fonts and isolated secure windows', async ({}, testInfo) => {
+test('native product uses top-level shared renderer and isolated secure windows without the Office font bridge', async ({}, testInfo) => {
   const available = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().workAreaSize.width)
   const width = pdfeWindowWidth(available)
-  const observed = await product.evaluate(async () => {
-    const fonts = await window.scholarseed.listOfficeFonts()
-    return { platform: window.scholarseed.platform, kind: window.pdfe.kind, dock: window.pdfe.dock, topLevel: window.top === window, legacyViewport: Boolean(document.getElementById('scholarseed-preview-viewport')), width: innerWidth, height: innerHeight, faceCount: fonts.faceCount, fontFiles: fonts.fonts.length }
+  const observed = await product.evaluate(() => {
+    return { platform: window.scholarseed.platform, kind: window.pdfe.kind, dock: window.pdfe.dock, topLevel: window.top === window, legacyViewport: Boolean(document.getElementById('scholarseed-preview-viewport')), width: innerWidth, height: innerHeight, officeFontBridge: 'listOfficeFonts' in window.scholarseed }
   })
+  expect(observed.officeFontBridge).toBe(false)
   expect(observed).toMatchObject({ platform: process.platform, kind: 'product', dock: 'docked', topLevel: true, legacyViewport: false, width: width - pdfeDockWidth(width, PDFE_CONTROL_SIZE.width), height: WORKSPACE_WINDOW_SIZE.height })
-  expect(observed.faceCount).toBeGreaterThan(1)
-  expect(observed.fontFiles).toBeGreaterThan(1)
   expect(await app.evaluate(() => process.env.OPENAI_API_KEY)).toBeUndefined()
   const systemVersion = await app.evaluate(() => process.getSystemVersion())
   expect(await product.evaluate(() => window.scholarseed.systemVersion)).toContain(systemVersion)
@@ -3559,12 +4360,17 @@ test('native docked resizing preserves project form and workbench search without
   const productDocument = await product.locator('html').elementHandle()
   const controlsDocument = await controls.locator('html').elementHandle()
   const workspace = await app.browserWindow(product)
+  const navigationWidth = () => controls.getByTestId('preview-navigation').evaluate(element => element.getBoundingClientRect().width)
   const width = await product.evaluate(() => innerWidth)
   const total = await workspace.evaluate(window => window.getContentSize()[0])
   const divider = controls.getByRole('separator', { name: zh.resizeWorkbench, exact: true })
+  const panel = await controls.getByTestId('preview-navigation').boundingBox()
+  expect(panel.x + panel.width).toBe(total)
+  expect(panel.x).toBe(width)
+  expect((await divider.boundingBox()).x).toBeCloseTo(panel.x + 1, 0)
   await divider.press('ArrowLeft')
   await expect.poll(() => product.evaluate(() => innerWidth)).toBe(width - PDFE_DOCK_STEP)
-  expect(await product.evaluate(() => innerWidth) + await controls.evaluate(() => innerWidth)).toBe(total)
+  expect(await product.evaluate(() => innerWidth) + await navigationWidth()).toBe(total)
   await expect(name).toHaveValue('停靠调宽保留输入')
   await expect(search).toHaveValue('home')
   expect(await name.evaluate((node, original) => node === original, originalName)).toBe(true)
@@ -3578,10 +4384,10 @@ test('native docked resizing preserves project form and workbench search without
     size: window.getContentSize(),
     views: window.contentView.children.map(view => ({ bounds: view.getBounds(), url: view.webContents.getURL() }))
   }))
-  expect(layout.views.map(view => view.bounds)).toEqual([
-    { x: 0, y: 0, width: width - PDFE_DOCK_STEP, height: layout.size[1] },
-    { x: width - PDFE_DOCK_STEP, y: 0, width: total - width + PDFE_DOCK_STEP, height: layout.size[1] }
-  ])
+  expect(layout.views.find(view => new URL(view.url).searchParams.get('pdfe') === 'product').bounds).toEqual(
+    { x: 0, y: 48, width: width - PDFE_DOCK_STEP, height: layout.size[1] - 48 }
+  )
+  expect(layout.views.find(view => new URL(view.url).searchParams.get('pdfe') === 'controls').bounds).toEqual({ x: 0, y: 0, width: total, height: layout.size[1] })
   writeFileSync(testInfo.outputPath('native-resize-layout.json'), JSON.stringify(layout, null, 2))
   await divider.press('ArrowRight')
   await expect.poll(() => product.evaluate(() => innerWidth)).toBe(width)
@@ -3591,7 +4397,7 @@ test('native docked resizing preserves project form and workbench search without
   await controls.exposeFunction('observeDockPointer', event => pointerEvents.push(event))
   await divider.evaluate(node => {
     for (const type of ['pointerdown', 'pointerup']) node.addEventListener(type, event => {
-      void window.observeDockPointer({ type, screenX: event.screenX, width: innerWidth })
+      void window.observeDockPointer({ type, screenX: event.screenX, width: node.parentElement.getBoundingClientRect().width })
     }, { capture: true })
   })
   const handle = await divider.boundingBox()
@@ -3604,14 +4410,14 @@ test('native docked resizing preserves project form and workbench search without
   const resizedWidth = pdfeDockWidth(total, pointerEvents[0].width + pointerEvents[0].screenX - pointerEvents[1].screenX)
   expect(resizedWidth).toBeGreaterThan(total - width)
   await expect.poll(() => product.evaluate(() => innerWidth)).toBe(total - resizedWidth)
-  await expect.poll(() => controls.evaluate(() => innerWidth)).toBe(resizedWidth)
+  await expect.poll(() => navigationWidth()).toBe(resizedWidth)
   writeFileSync(testInfo.outputPath('native-resize-pointer.json'), JSON.stringify({ pointerEvents, resizedWidth, total }, null, 2))
   await workspaceShortcut('F8')
   await expect.poll(() => product.evaluate(() => innerWidth)).toBe(total)
   await expect(cancel).toBeFocused()
   await workspaceShortcut('F8')
   await expect.poll(() => product.evaluate(() => innerWidth)).toBe(total - resizedWidth)
-  await expect.poll(() => controls.evaluate(() => innerWidth)).toBe(resizedWidth)
+  await expect.poll(() => navigationWidth()).toBe(resizedWidth)
   await expect(name).toHaveValue('停靠调宽保留输入')
   expect(await name.evaluate((node, original) => node === original, originalName)).toBe(true)
   for (const { target, clamped } of [
@@ -3619,15 +4425,15 @@ test('native docked resizing preserves project form and workbench search without
     { target: pdfeDockWidth(total, 0), clamped: true },
     { target: total - width, clamped: false }
   ]) {
-    const current = await controls.evaluate(() => innerWidth)
+    const current = await navigationWidth()
     const direction = target > current ? 'ArrowLeft' : 'ArrowRight'
     const steps = Math.ceil(Math.abs(target - current) / PDFE_DOCK_STEP) + Number(clamped)
     for (let index = 0; index < steps; index += 1) {
-      const previous = await controls.evaluate(() => innerWidth)
+      const previous = await navigationWidth()
       const expected = pdfeDockWidth(total, previous + (direction === 'ArrowLeft' ? PDFE_DOCK_STEP : -PDFE_DOCK_STEP))
       await divider.press(direction)
       try {
-        await expect.poll(() => controls.evaluate(() => innerWidth)).toBe(expected)
+        await expect.poll(() => navigationWidth()).toBe(expected)
       } catch (error) {
         writeFileSync(testInfo.outputPath('native-resize-failure.json'), JSON.stringify({
           target, previous, expected, direction, total,
@@ -3638,7 +4444,7 @@ test('native docked resizing preserves project form and workbench search without
         throw error
       }
     }
-    await expect.poll(() => controls.evaluate(() => innerWidth)).toBe(target)
+    await expect.poll(() => navigationWidth()).toBe(target)
     await expect(name).toHaveValue('停靠调宽保留输入')
     await expect(search).toHaveValue('home')
     expect(await product.locator('html').evaluate((node, original) => node === original, productDocument)).toBe(true)
@@ -3729,14 +4535,14 @@ test('native dock and detach preserve both renderer documents, draft and workben
     const describe = view => ({ type: view.constructor.name, bounds: view.getBounds(), ...(view.webContents ? { url: view.webContents.getURL() } : {}), children: view.children.map(describe) })
     return describe(window.contentView)
   }), null, 2))
-  expect(dockedWidth + await controls.evaluate(() => innerWidth)).toBe(totalWidth)
+  expect(dockedWidth + await controls.getByTestId('preview-navigation').evaluate(element => element.getBoundingClientRect().width)).toBe(totalWidth)
   await expect(composer).toHaveValue('停靠与独立弹出时保持草稿')
   expect(await composer.evaluate((node, prior) => node === prior, original)).toBe(true)
   await expect(search).toHaveValue('conversation')
   expect(await search.evaluate((node, prior) => node === prior, originalSearch)).toBe(true)
   const divider = controls.getByRole('separator', { name: '调整工作台宽度', exact: true })
   await divider.focus()
-  await divider.press('ArrowLeft')
+  await divider.press('ArrowRight')
   await expect.poll(() => product.evaluate(() => innerWidth)).toBe(dockedWidth - 20)
   await workspaceShortcut('F8')
   await expect.poll(() => product.evaluate(() => innerWidth)).toBe(totalWidth)
@@ -4826,7 +5632,8 @@ for (const feedback of [
       const submit = product.getByTestId('feedback-submit')
       await expect(dialog).toBeVisible()
       await expect(submit).toBeDisabled()
-      await expect(product.getByTestId('feedback-auto-screenshot')).toHaveCount(0)
+      await expect(product.getByTestId('feedback-auto-screenshot-thumb')).toBeVisible()
+      await expect(dialog.getByTestId('feedback-record')).toBeVisible()
       if (feedback.status === 200) {
         await product.keyboard.press('Escape')
         await expect(dialog).not.toBeVisible()
@@ -4834,6 +5641,7 @@ for (const feedback of [
         await entry.click()
         await expect(dialog).toBeVisible()
       }
+      await dialog.getByTestId('feedback-auto-screenshot-remove').click()
       await product.getByTestId('feedback-include-logs').uncheck()
       await expect(product.getByTestId('feedback-include-logs')).not.toBeChecked()
       await expect(product.getByTestId('feedback-include-trace')).not.toBeChecked()
@@ -4897,6 +5705,29 @@ for (const feedback of [
     }, feedback.status === 200 ? [] : [{ path: FEEDBACK_SUBMISSION_PATH, method: 'POST', status: feedback.status }])
   })
 }
+
+test('native feedback captures and records from the real-submission entry', { annotation: { type: REAL_FEEDBACK_ANNOTATION } }, async ({}, testInfo) => {
+  await normalUi(testInfo, async () => {
+    await product.getByTestId('feedback-recorder-entry').click()
+    const dialog = product.getByTestId('feedback-dialog')
+    await expect(dialog.getByTestId('feedback-auto-screenshot-thumb')).toBeVisible()
+    await expect(dialog.getByTestId('feedback-include-logs')).toBeHidden()
+    const formScreenshot = testInfo.outputPath('feedback-form.png')
+    await product.screenshot({ path: formScreenshot, animations: 'disabled' })
+    await dialog.getByTestId('feedback-images').setInputFiles(formScreenshot)
+    await expect(dialog.getByTestId('feedback-image-preview')).toBeVisible()
+    await dialog.getByTestId('feedback-record').click()
+    await expect(dialog).toBeHidden()
+    await expect(product.getByTestId('feedback-recorder-controls')).toBeVisible()
+    await product.getByPlaceholder('搜索项目', { exact: true }).fill('设计协作')
+    await product.getByTestId('feedback-recorder-stop').click()
+    const review = product.getByTestId('feedback-recorder-review')
+    await expect(review.getByTestId('feedback-review-screenshot').first()).toBeVisible()
+    await expect(review.getByTestId('feedback-review-step-title').nth(1)).toBeVisible()
+    await expect(review.getByTestId('feedback-recorder-diagnostics-notice')).toHaveCount(0)
+    await product.screenshot({ path: testInfo.outputPath('feedback-recording-review.png'), animations: 'disabled' })
+  })
+})
 
 test('native embedded render failure recovers locally without changing project or session state', { annotation: previewConsumption('surface-error', 'surface-error-states', ['closed', 'open', 'error']) }, async ({}, testInfo) => {
   const observations = { failures: [], externalOrigins: [], productErrors: [], controlErrors: [], caughtErrors: [] }
@@ -5407,78 +6238,15 @@ test('native version comparison preserves one file and both immutable Monaco rev
   })
 })
 
-test('native legacy XLS uses its bounded Office child runtime and dedicated compilation policy', async ({}, testInfo) => {
+test('native legacy XLS exposes its external-open fallback without an Office engine', async ({}, testInfo) => {
   await normalUi(testInfo, async () => {
     await scenario('page-resource', 'resource-browse')
     await product.getByTestId('project-library').click()
     await selectNativeLibraryCategory(layoutZh.materials)
-    const sample = PREVIEW_DOCUMENTS.find(document => document.path === 'sample.xls')
-    const opening = product.waitForResponse(response => new URL(response.url()).pathname === '/api/workbench/open' && new URL(response.url()).searchParams.get('path') === sample.path && response.request().method() === 'GET')
-    await product.getByTestId('material-' + sample.path).getByRole('button', { name: sample.path, exact: true }).click()
-    const opened = await opening
-    expect(opened.status()).toBe(200)
-    const projection = await opened.json()
-    expect(projection.viewer).toBe('office')
-    expect(projection.processor).toBe('xls')
-    expect(projection.revision).toBe('sha256:' + sample.sha256)
-    const document = product.locator('iframe[data-testid="office-editor"][title="sample.xls"]')
-    await expect(document).toHaveAttribute('data-runtime-ready', 'true')
-    await expect(document).toHaveAttribute('data-document-ready', 'true')
-    await expect(document).toBeVisible()
-    const child = document.contentFrame()
-    await expect(child.locator('#qtcanvas')).toBeVisible()
-    const bounds = await document.evaluate(element => {
-      const rectangle = element.getBoundingClientRect()
-      return { left: rectangle.left, top: rectangle.top, right: rectangle.right, bottom: rectangle.bottom, width: rectangle.width, height: rectangle.height, viewportWidth: innerWidth, viewportHeight: innerHeight }
-    })
-    expect(bounds.width).toBeGreaterThan(0)
-    expect(bounds.height).toBeGreaterThan(0)
-    expect(bounds.left).toBeGreaterThanOrEqual(-FRAME_GEOMETRY_ROUNDING_PX)
-    expect(bounds.top).toBeGreaterThanOrEqual(-FRAME_GEOMETRY_ROUNDING_PX)
-    expect(bounds.right).toBeLessThanOrEqual(bounds.viewportWidth + FRAME_GEOMETRY_ROUNDING_PX)
-    expect(bounds.bottom).toBeLessThanOrEqual(bounds.viewportHeight + FRAME_GEOMETRY_ROUNDING_PX)
-    const childUrl = new URL(await document.getAttribute('src'))
-    expect(childUrl.origin).toBe(manifest.origin)
-    expect(childUrl.pathname).toBe(PREVIEW_OFFICE_FRAME_PATH)
-    expect(previewOfficeFrameParameters(childUrl).locale).toBe('zh')
-    const childResponse = await product.request.get(childUrl.href)
-    expect(childResponse.status()).toBe(200)
-    const policy = childResponse.headers()['content-security-policy']
-    expect(policy).toContain("'unsafe-eval'")
-    await child.locator('html').evaluate(element => {
-      element.dataset.pdfeOfficeViolations = '[]'
-      const violations = []
-      document.addEventListener('securitypolicyviolation', event => {
-        violations.push({ directive: event.effectiveDirective, blockedURI: event.blockedURI, policy: event.originalPolicy })
-        element.dataset.pdfeOfficeViolations = JSON.stringify(violations)
-      })
-      document.addEventListener('click', () => {
-        const script = document.createElement('script')
-        script.textContent = "try { document.documentElement.dataset.pdfeOfficeCompilation = String(Function('return 7')()) } catch (error) { document.documentElement.dataset.pdfeOfficeCompilation = error.name }"
-        document.body.appendChild(script)
-        script.remove()
-      }, { once: true, capture: true })
-    })
-    await child.locator('#qtcanvas').click()
-    await expect(child.locator('html')).toHaveAttribute('data-pdfe-office-compilation', '7')
-    await expect(child.locator('html')).toHaveAttribute('data-pdfe-office-violations', '[]')
-    await child.locator('html').evaluate(() => {
-      document.addEventListener('click', () => {
-        const object = document.createElement('object')
-        object.id = 'pdfe-office-csp-object'
-        object.data = 'data:text/html,<p>PDFE blocked object probe</p>'
-        document.body.appendChild(object)
-      }, { once: true, capture: true })
-    })
-    await child.locator('#qtcanvas').click()
-    await expect.poll(() => child.locator('html').getAttribute('data-pdfe-office-violations').then(value => JSON.parse(value).some(violation => violation.directive === 'object-src'))).toBe(true)
-    const violations = JSON.parse(await child.locator('html').getAttribute('data-pdfe-office-violations'))
-    expect(violations).toHaveLength(1)
-    expect(violations[0]).toEqual({ directive: 'object-src', blockedURI: 'data', policy })
-    await child.locator('#pdfe-office-csp-object').evaluate(element => element.remove())
-    await expect(product.getByText('无法解析文件路径。', { exact: false })).toHaveCount(0)
-    writeFileSync(testInfo.outputPath('office-child-policy.json'), JSON.stringify({ projection, bounds, childUrl: childUrl.href, policy, compilation: '7', violations }, null, 2))
-    await product.screenshot({ path: testInfo.outputPath('xls-child-runtime.png'), animations: 'disabled' })
+    await product.getByTestId('material-sample.xls').getByRole('button', { name: 'sample.xls', exact: true }).click()
+    await expect(product.getByTestId('office-unavailable')).toBeVisible()
+    await expect(product.locator('iframe[data-testid="office-editor"]')).toHaveCount(0)
+    await product.screenshot({ path: testInfo.outputPath('xls-external-open.png') })
   })
 })
 
@@ -7792,6 +8560,7 @@ test('native project center distinguishes task loading, read failure and success
   await expect(product.getByTestId('home-tasks-empty')).toHaveCount(0)
   await expect(tasks).toHaveCount(0)
   await product.screenshot({ path: testInfo.outputPath('native-task-read-failed.png') })
+  await controls.getByTestId('preview-home-tasks-recover').click()
   await center.getByRole('button', { name: '重试', exact: true }).click()
   await expect(tasks).toHaveCount(1)
   await expect(center.getByRole('status').filter({ hasText: '无法读取任务，请重试' })).toHaveCount(0)
@@ -9031,7 +9800,7 @@ test('native suggestion materials retain failed actions and consume only accepte
   })
   product.on('pageerror', error => errors.push(error.message))
   await scenario('development-components', 'components-states')
-  await product.getByRole('button', { name: /会话组件/ }).click()
+  await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
   await product.getByRole('button', { name: '下一步建议', exact: true }).click()
   const states = product.getByRole('group', { name: '示例状态', exact: true })
   const next = product.getByTestId('next-steps-card')
@@ -9077,7 +9846,7 @@ test('native suggestion materials retain failed actions and consume only accepte
 
 test('native context materials show only before and after references', async ({}, testInfo) => {
   await scenario('development-components', 'components-states')
-  await product.getByRole('button', { name: /会话组件/ }).click()
+  await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
   await product.getByRole('button', { name: '引用与上下文', exact: true }).click()
   const sample = product.getByTestId('context-reference-examples')
   await expect(product.getByTestId('context-material')).toHaveCount(0)
@@ -9090,9 +9859,44 @@ test('native context materials show only before and after references', async ({}
   await product.screenshot({ path: testInfo.outputPath('context-reference-only.png') })
 })
 
+test('native confirmation uses compact stable stages and overlay scrollbars', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
+  await product.getByRole('button', { name: '确认卡片', exact: true }).click()
+  const types = product.getByRole('group', { name: '确认卡片类型', exact: true })
+  const sample = types.locator('..')
+  const stage = sample.locator(':scope > div').last()
+  const viewport = sample.getByTestId('confirmation-example-scroll')
+  const before = await stage.boundingBox()
+  expect(before.height).toBe(384)
+  const description = await sample.locator(':scope > p').boundingBox()
+  expect(before.y - description.y - description.height).toBe(16)
+  await types.getByRole('button', { name: '带勾选功能', exact: true }).click()
+  await sample.getByTestId('hil-question-toggle').click()
+  await expect(sample.getByRole('checkbox').first()).toBeVisible()
+  await sample.getByRole('button', { name: '重置交互演示', exact: true }).focus()
+  await stage.scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('confirmation-compact-preview.png'), animations: 'disabled' })
+  await sample.getByRole('tab', { name: '查看代码', exact: true }).click()
+  const after = await stage.boundingBox()
+  expect(after.width).toBe(before.width)
+  expect(after.height).toBe(before.height)
+  const viewportBounds = await viewport.boundingBox()
+  expect(viewportBounds.y).toBeGreaterThanOrEqual(after.y)
+  expect(viewportBounds.y + viewportBounds.height).toBeLessThanOrEqual(after.y + after.height)
+  expect(await stage.evaluate(element => getComputedStyle(element).overflow)).toBe('hidden')
+  expect(await viewport.evaluate(element => ({ gutter: element.offsetWidth - element.clientWidth, canScroll: element.scrollHeight > element.clientHeight }))).toEqual({ gutter: 0, canScroll: true })
+  const outer = product.locator('[data-orientation="vertical"][aria-label="组件预览"]').first()
+  expect(await outer.locator(':scope > div[tabindex]').first().evaluate(element => element.offsetWidth - element.clientWidth)).toBe(0)
+  await stage.scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('confirmation-overlay-code.png'), animations: 'disabled' })
+  await viewport.focus()
+  await product.keyboard.press('End')
+  await expect.poll(() => viewport.evaluate(element => element.scrollTop)).toBeGreaterThan(0)
+})
+
 test('native confirmation materials show four shared variants with collapsed selection', async ({}, testInfo) => {
   await scenario('development-components', 'components-states')
-  await product.getByRole('button', { name: /会话组件/ }).click()
+  await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
   await product.getByRole('button', { name: '确认卡片', exact: true }).click()
   const sample = product.locator('section#conversation-approval')
   const types = sample.getByRole('group', { name: '确认卡片类型', exact: true })
@@ -9128,7 +9932,7 @@ test('native conversation interaction materials keep approval and clarification 
   })
   product.on('pageerror', error => errors.push(error.message))
   await scenario('development-components', 'components-states')
-  await product.getByRole('button', { name: /会话组件/ }).click()
+  await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
   await product.getByRole('button', { name: '确认卡片', exact: true }).click()
   const confirmation = product.locator('section#conversation-approval')
   await confirmation.getByRole('button', { name: '确认授权', exact: true }).click()
@@ -9208,7 +10012,7 @@ test('native conversation materials reuse existing views and switch isolated sta
     if (request.method() !== 'GET' && /\/api\//.test(request.url())) writes.push(request.url())
   })
   await scenario('development-components', 'components-states')
-  await product.getByRole('button', { name: /会话组件/ }).click()
+  await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
   for (const label of ['文字消息', '执行计划', '澄清卡片']) {
     await product.getByRole('button', { name: label, exact: true }).click()
     const sample = product.getByTestId('conversation-material')
@@ -9659,11 +10463,13 @@ test('native dialog navigation preserves original entries, drafts and bilingual 
   await controls.screenshot({ path: testInfo.outputPath('dialog-collections-zh.png') })
   await product.screenshot({ path: testInfo.outputPath('dialog-project-zh.png') })
   await product.keyboard.press('Escape')
-  await controls.getByRole('combobox', { name: '主题', exact: true }).click()
-  await controls.getByRole('option', { name: '深色', exact: true }).click()
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
   await expect(product.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await controls.getByRole('combobox', { name: '界面语言', exact: true }).click()
-  await controls.getByRole('option', { name: 'English', exact: true }).click()
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.language, exact: true }).click()
+  await controls.getByRole('option', { name: zh.english, exact: true }).click()
   await expect(controls.getByRole('heading', { name: 'PDFE Workbench', exact: true })).toBeVisible()
   const nativeWindow = await app.browserWindow(product)
   await nativeWindow.evaluate((window, minimum) => window.setSize(minimum.width, minimum.height), WORKSPACE_WINDOW_MINIMUM)

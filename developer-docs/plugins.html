@@ -387,7 +387,7 @@ version: &quot;0.1.0&quot;
 }
 </code></pre>
 <h2 id="create--request-the-card">Request the Card</h2>
-<p>After installation and enabling, the AI requests the card with these <code>scholarseed_bridge</code> arguments:</p>
+<p>After installation and enabling, the AI requests the card with <code>scholarseed-cli component request</code>, passing the inner <code>request</code> object below with <code>--json</code>.</p>
 <pre><code class="language-json">{
   &quot;capability&quot;: &quot;component&quot;,
   &quot;operation&quot;: &quot;request&quot;,
@@ -682,18 +682,18 @@ python -m service.cli.plugins pack ./paper-reading-notes --name paper-reading-no
 <article id="api" data-page="api" aria-label="Available APIs"><a class="source" href="plugins/api.md">View Markdown source</a><h1 id="api--available-apis">Available APIs</h1>
 <p><strong>English</strong> · <a href="plugins.zh.html#api">简体中文</a> · <a href="plugins.html#api">Read offline</a></p>
 <p><a href="#guide">Plugin Overview</a></p>
-<p><code>scholarseed-bridge</code> is ScholarSeed's backend CLI for agents to inspect resources, manage literature, and display conversation cards. Skills use this CLI; card interfaces use the <a href="#api--frontend-sdk">frontend SDK</a>.</p>
+<p><code>scholarseed-cli</code> is ScholarSeed's backend CLI for agents to inspect resources, manage literature, and display conversation cards. Skills use this CLI; card interfaces use the <a href="#api--frontend-sdk">frontend SDK</a>.</p>
 <h2 id="api--use-the-cli">Use the CLI</h2>
-<p>Inside ScholarSeed's agent execution environment, use <code>scholarseed-bridge &lt;capability&gt; &lt;operation&gt; --json '&lt;request&gt;'</code>:</p>
-<pre><code class="language-sh">scholarseed-bridge history list --json '{&quot;limit&quot;:5}'
-scholarseed-bridge component catalog --json '{&quot;include_ui&quot;:true}'
-scholarseed-bridge component preflight --json '{&quot;slots&quot;:[&quot;reading.focus&quot;]}'
+<p>Inside ScholarSeed's agent execution environment, use <code>scholarseed-cli &lt;capability&gt; &lt;operation&gt; --json '&lt;request&gt;'</code>:</p>
+<pre><code class="language-sh">scholarseed-cli history list --json '{&quot;limit&quot;:5}'
+scholarseed-cli component catalog --json '{&quot;include_ui&quot;:true}'
+scholarseed-cli component preflight --json '{&quot;slots&quot;:[&quot;reading.focus&quot;]}'
 </code></pre>
 <p>The CLI uses the current session's project and authorization. Inspect parameters with:</p>
-<pre><code class="language-sh">scholarseed-bridge --help
-scholarseed-bridge component request --help
+<pre><code class="language-sh">scholarseed-cli --help
+scholarseed-cli component request --help
 </code></pre>
-<p>AI can also call the <code>scholarseed_bridge</code> model tool using <code>{capability, operation, request}</code>. JSON examples below use that envelope; the CLI's <code>--json</code> accepts only its inner <code>request</code>.</p>
+<p>The JSON examples below describe operations as <code>{capability, operation, request}</code>. Pass <code>capability</code> and <code>operation</code> as CLI positional arguments and pass the inner <code>request</code> object with <code>--json</code>.</p>
 <h2 id="api--inspect-the-actual-contract">Inspect the Actual Contract</h2>
 <p>In a Python environment with the matching backend installed, run:</p>
 <pre><code class="language-sh">python -m service.cli.plugins describe
@@ -794,7 +794,7 @@ mount(state =&gt; React.createElement(Notes, { state }));
 <pre><code class="language-json">{&quot;capability&quot;:&quot;contract&quot;,&quot;operation&quot;:&quot;describe&quot;,&quot;request&quot;:{&quot;target_capability&quot;:&quot;literature&quot;,&quot;target_operation&quot;:&quot;read&quot;}}
 </code></pre>
 <h3 id="api--current-cli-operations">Current CLI Operations</h3>
-<p>Names in this table follow <code>scholarseed-bridge</code>.</p>
+<p>Names in this table follow <code>scholarseed-cli</code>.</p>
 <table>
 <thead>
 <tr>
@@ -1070,7 +1070,7 @@ mount(state =&gt; React.createElement(Notes, { state }));
 </tr>
 </tbody>
 </table>
-</article><footer>Generated from repository Markdown. After editing the sources, run <code>python doc/plugins/build.py</code> to update both languages.</footer></main>
+</article><footer>Generated from repository Markdown. After editing the sources, run <code>python developer-docs/plugins/build.py</code> to update both languages.</footer></main>
     <aside class="outline" aria-label="On this page"><h2>On this page</h2><div id="outline"></div></aside>
   </div>
   <script>

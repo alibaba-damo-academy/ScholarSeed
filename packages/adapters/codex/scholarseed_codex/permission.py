@@ -85,6 +85,7 @@ DARWIN_PLATFORM = "darwin"
 WINDOWS_PLATFORM = "win32"
 WINDOWS_NETWORK_PROXY_CONFIG = ("features.network_proxy.enable_socks5_udp=false",)
 FILESYSTEM_DENY = "deny"
+FILESYSTEM_READ = "read"
 NETWORK_DOMAIN_PATTERN = re.compile(
     r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+"
 )
@@ -97,14 +98,18 @@ def local_socket_permissions(
     network_access: bool = False,
     network_domains: tuple[str, ...] = (),
     deny_read_roots: tuple[Path, ...] = (),
+    read_only_roots: tuple[Path, ...] = (),
 ) -> tuple[str, tuple[CodexRuntimeLaunchArgument, ...]]:
     """Project local sockets, exact domains and read denials into a native profile."""
 
-    # Denials ride on the sandboxed profile, so they exist only where the sandbox does:
-    # danger-full-access runs unsandboxed, and on platforms whose sandbox refuses a
-    # filesystem table (Windows fails closed) the roots are dropped rather than faked —
-    # and a profile holding nothing but unenforceable denials is not created at all.
-    enforced_denials = deny_read_roots if sys.platform == DARWIN_PLATFORM else ()
+    # The pinned official executor accepts exact Windows read denials. Keep them
+    # even without a nested read exception; sharing one product context directory
+    # must not silently remove unrelated protected paths. Full access stays explicit.
+    enforced_denials = (
+        deny_read_roots
+        if sys.platform in {DARWIN_PLATFORM, WINDOWS_PLATFORM} or read_only_roots
+        else ()
+    )
     if (not sockets and not network_domains and not enforced_denials) or sandbox == (
         DANGER_FULL_ACCESS_SANDBOX
     ):
@@ -116,6 +121,15 @@ def local_socket_permissions(
         raise ValueError("network domain grants require exact lowercase hostnames")
     if any(not path.is_absolute() for path in deny_read_roots):
         raise ValueError("read denials require absolute paths")
+    if any(
+        not path.is_absolute()
+        or not any(
+            path.resolve() != root.resolve() and path.resolve().is_relative_to(root.resolve())
+            for root in deny_read_roots
+        )
+        for path in read_only_roots
+    ):
+        raise ValueError("read exceptions require a strict descendant of a denied root")
     allowed = ", ".join(f'{json.dumps(str(path.resolve()))} = "allow"' for path in sockets)
     profile = LOCAL_PERMISSION_PROFILE
     domains = ("*",) if network_access else tuple(sorted(set(network_domains)))
@@ -130,9 +144,12 @@ def local_socket_permissions(
     )
     # A denial is keyed by path and evaluated on access, so roots that do not exist yet
     # (a fresh database, its WAL sidecar, an empty managed store) are still enforced.
+    filesystem = {
+        **{str(path.resolve()): FILESYSTEM_DENY for path in enforced_denials},
+        **{str(path.resolve()): FILESYSTEM_READ for path in read_only_roots},
+    }
     denied = ", ".join(
-        f'{json.dumps(str(path.resolve()))} = "{FILESYSTEM_DENY}"'
-        for path in sorted(set(enforced_denials))
+        f'{json.dumps(path)} = "{mode}"' for path, mode in sorted(filesystem.items())
     )
     filesystem_values = (f"permissions.{profile}.filesystem={{ {denied} }}",) if denied else ()
     values = (
@@ -161,6 +178,7 @@ def thread_permission_config(
     network_access: bool = False,
     network_domains: tuple[str, ...] = (),
     deny_read_roots: tuple[Path, ...] = (),
+    read_only_roots: tuple[Path, ...] = (),
 ) -> tuple[str, dict[str, RuntimeValue]]:
     profile, arguments = local_socket_permissions(
         sandbox,
@@ -168,6 +186,7 @@ def thread_permission_config(
         network_access=network_access,
         network_domains=network_domains,
         deny_read_roots=deny_read_roots,
+        read_only_roots=read_only_roots,
     )
     values: dict[str, RuntimeValue] = {}
     definition: dict[str, Any] = {}

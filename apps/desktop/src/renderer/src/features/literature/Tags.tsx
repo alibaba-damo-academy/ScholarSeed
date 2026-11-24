@@ -93,7 +93,7 @@ export function TagFilter(): React.JSX.Element {
           size="md"
           aria-label={t('tagFilter.label')}
           data-active={selected.length > 0}
-          className={`${LIBRARY_HEADER_ACTION_CLASS} !mx-[var(--vds-space-2)] max-w-[calc(100%-var(--vds-space-2)-var(--vds-space-2))] data-[active=true]:!text-[var(--vds-brand-text-primary)]`}
+          className={`${LIBRARY_HEADER_ACTION_CLASS} !mx-[var(--vds-space-2)] max-w-[calc(100%-var(--vds-space-2)-var(--vds-space-2))] text-left data-[active=true]:!text-[var(--vds-brand-text-primary)]`}
         >
           {t('columns.tags')}
           <Filter className="size-[var(--vds-icon-7)] shrink-0" />
@@ -231,7 +231,7 @@ export function TagPicker({
             </small>
           )}
         </div>
-        <div className="mt-[var(--vds-space-2)] border-t border-[var(--vds-border-default)] pt-[var(--vds-space-2)]">
+        <div className="mt-[var(--vds-space-2)] border-t border-[var(--vds-divider-menu)] pt-[var(--vds-space-2)]">
           {creating ? (
             <div className="relative">
               <Input
@@ -408,7 +408,7 @@ export function RowTags({
   )
   return (
     <span
-      className="flex min-w-0 items-center gap-[var(--vds-space-1)] !px-[var(--vds-space-half)]"
+      className="flex min-w-0 items-center gap-[var(--vds-space-1)]"
       data-testid="literature-row-tags"
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}

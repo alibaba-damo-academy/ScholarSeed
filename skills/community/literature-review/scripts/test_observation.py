@@ -48,7 +48,7 @@ class ObservationTest(unittest.TestCase):
         with patch('observation.subprocess.run', return_value=result) as run:
             value = observation.observe(self.ws, REFERENCE, timeout=1)
         argv = run.call_args.args[0]
-        self.assertEqual(argv[1:7], ['-X', 'utf8', '-m', 'service.cli.bridge', 'task', 'observe'])
+        self.assertEqual(argv[:4], ['scholarseed-cli', 'task', 'observe', '--json'])
         self.assertEqual(json.loads(argv[-1]), {'context': CONTEXT, 'key': 'literature-review.figures', 'execution_ref': REFERENCE})
         self.assertNotIn('env', run.call_args.kwargs)
         self.assertEqual(value['subtask']['attempt_id'], 'attempt')

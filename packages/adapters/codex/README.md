@@ -9,8 +9,30 @@ An independent adapter for the official Codex App Server. It converts unified Ru
 - **Does not** depend on the `scholarseed` product backend (`apps/serve`) or Desktop;
 - Does not own product authentication, product sessions, or UI logic — those belong to Serve.
 
+### Native planning / 原生计划
+
+Ordinary conversations keep the pinned Codex version's native `update_plan` enabled,
+including after work has started. Its native schema and description are unchanged;
+the model decides whether planning helps the task. Product base instructions do not
+add plan creation or state-maintenance requirements. A same-name service tool disables
+the native tool only for the existing opt-in structured-plan flow; generation-only
+requests continue to disable planning. Native plan snapshots do not activate that
+product flow or its `operation=get` continuation prompt.
+
+普通对话持续启用固定 Codex 版本的原生 `update_plan`，执行途中也可开始使用。
+沿用原生参数和说明，由模型判断计划是否有助于完成任务；产品基础提示不额外要求
+建计划或维护计划状态。仅已有的显式结构化计划流程通过同名服务工具替代原生工具；
+generation-only 仍禁用计划。原生计划快照不会激活产品计划流程或其 `operation=get` 续聊提示。
+
 <a id="提供什么"></a>
 ## What It Provides
+
+Session capabilities use the runtime version observed at successful open, before
+publishing the binding. Their read-only projection remains available during native
+detach and after close; it does not dereference an unloaded Thread's Host. This
+prevents concurrent product status/list reads from failing during suspend/resume.
+The retained declaration grants no authority to execute on a detached session;
+command admission and native resource gates still determine actual availability.
 
 `ModelCapabilities.native_agent_messages=False` constrains `multi_agent_version` on the corresponding frozen catalog row to official V1 and disables the V2 override in that model's Thread config.
 Other native metadata (including Lite, tool mode, instruction templates, and unknown extension fields) remains unchanged; unknown or supported connections do not change backend selection. V1's `fork_context=true` inherits context through native FullHistory; local spawn, send_input, and wait do not depend on managed AgentMessage. Existing V2 Threads retain their historical version; this projection does not migrate, delete, or textualize their encrypted history. When unsupported, the product capability terminal state still rejects explicitly.
@@ -144,6 +166,7 @@ Preparing runtime and discovery-isolation directories assigns private creation p
 - `environment.py`: runtime-directory and environment isolation. `runtime_home(environ=None)` only resolves the App Server storage path for pre-write directory protection and does not create directories. `prepare_codex_runtime_home` reuses that resolution to perform preparation; session recovery does not read or copy rollouts from Codex's private database.
 - `isolation.py`: the discovery Home and highest-priority configuration for managed App Servers. It prevents inheritance of instructions, Skills, Plugins, Hooks, and MCP from the user Home or project cwd; the user Home is passed back only to child shells. Managed startup sets `features.plugins=false` at highest priority; clearing only `plugins` / `marketplaces` does not disable synchronization of the official built-in marketplace. This switch prevents background Git network requests from non-product Plugins from delaying Windows process-tree cleanup after the main process exits; explicit product Skill roots remain. ScholarSeed does not provide ChatGPT Remote Control; managed processes disable it at startup to avoid repeatedly reloading authentication in the background when ChatGPT is not logged in. The host explicitly supplies model connections and authentication.
 - `permission.py`: maps unified permission intent, approval policy, and local-service authorization to native Codex configuration.
+  Exact read denials remain in restricted macOS and Windows profiles even when no nested read exception is requested. The pinned Windows executor accepts these rules; an older executor rejecting them is an execution blocker, not permission to silently discard protected paths. Explicit full access remains unsandboxed. Filesystem projection tests do not prove native ACL enforcement.
   The restricted local permission profile on Windows explicitly sets `features.network_proxy.enable_socks5_udp=false` and provides no SOCKS5 UDP forwarding; HTTP/HTTPS and SOCKS5 TCP configuration, domain, and Unix socket policies remain unchanged.
   macOS/Linux do not override the native UDP default, and this profile is not created in full-permission mode. This transport restriction affects every Windows session using this profile, not only precise search; passing configuration contracts does not mean real product acceptance of firewall prompts, search, or full-text retrieval has passed.
 - `sandbox.py`: official readiness/setup startup gates for restricted Windows execution. Acceptance of an initialization request does not mean the environment is ready; the completion notification must match the current generation, followed by a readiness query after success.

@@ -30,7 +30,7 @@ All output is JSON. `describe` returns the actual Pydantic JSON Schema; `pack` r
 
 `describe --identity` returns the contract `version` and the SHA-256 of normalized content. Full `describe` includes the descriptor schema, component-request schema, SDK state shape, and message-size limit. Static contract exploration may be skipped when both exactly match the author's snapshots; this is not a Desktop version and does not waive checks for the current slot, permissions, dependencies, or installation. `validate` checks the complete request and that slot's input schema. It does not create an interaction, reserve a slot, or grant permission. Errors for required fields return the field path and missing field name without echoing user input; fix that field rather than deleting other materials or populated values to pass validation.
 
-A running Agent can call `component/preflight` through `scholarseed_bridge`, passing `{"slots":["research.my-selection"]}`. The result reports whether each slot is available and any occupied/reserved reason. It includes occupied slots that are not currently visible, without exposing other plugin contents. If the registry is unavailable, the call fails explicitly; unknown is not treated as free. The check does not reserve resources, so installation and enablement must check for races again.
+A running Agent can call `component/preflight` through `scholarseed-cli`, passing `{"slots":["research.my-selection"]}`. The result reports whether each slot is available and any occupied/reserved reason. It includes occupied slots that are not currently visible, without exposing other plugin contents. If the registry is unavailable, the call fails explicitly; unknown is not treated as free. The check does not reserve resources, so installation and enablement must check for races again.
 
 <a id="创建方式"></a>
 ## Creation Workflow
@@ -50,7 +50,31 @@ Component authors should use the [Interaction Guide](../../../../skills/communit
 `pack` accepts directories only, and output must be outside the source directory. Dependency declarations in an existing `.scholarseed-package.json` are retained by default; they may also be specified explicitly with `--dependencies <JSON文件>` (`JSON文件` means a JSON file). The dependency format reuses the existing reviewed-dependency declaration rules, but the tool does not install dependencies, run probes, or claim that the declared dependencies are actually usable. If the source has no dependency manifest, it is treated as an empty declaration; authors must explicitly add any required dependencies.
 
 <a id="最小声明"></a>
-## Minimal Descriptor
+## Fixed OpenUI packages / 固定 OpenUI 包契约
+
+New fixed display plugins use schema 3. The root `.scholarseed-plugin.json` lists
+`components/<id>/component.json` references. Each registration points to its
+local `layout.openui`, `input.schema.json`, preview and optional requests, and
+maps literal Lang placeholders to required schema fields with `bindings`.
+Source and ZIP use the same structure. The new host can read schema 2 packages;
+older hosts do not support schema 3.
+
+Pack, check, request validation and installation share a resolver and read only
+package members. The pinned parser and production registry ship in official
+`ui.zip`; an unavailable compiler is an error. `package_schema` reports the
+on-disk format; `descriptor` is the resolved runtime view, not a file in the ZIP.
+Display calls take business JSON only.
+
+新固定展示插件使用 schema 3：根描述文件引用组件目录中的 `component.json`，组件登记
+本目录内的 `layout.openui`、`input.schema.json`、预览和可选请求示例，并通过 `bindings`
+将 Lang 字面量占位绑定到 Schema 必填字段。源码与 ZIP 保留同一结构；新宿主可读取旧的
+schema 2 包，旧宿主不支持 schema 3。
+
+打包、检查、请求校验和安装共用解析入口，只读取包成员。锁定版解析器与生产注册表随官方
+`ui.zip` 分发，编译器不可用时返回错误。`package_schema` 表示包格式，`descriptor` 是解析后的
+运行时视图，不是 ZIP 中的文件；展示调用只提交业务 JSON。
+
+## Minimal Descriptor (schema 2) / 最小内联声明
 
 ```json
 {
@@ -154,7 +178,7 @@ The [installation journal](service/install.py) records candidate and old-directo
 <a id="通用调用和预览"></a>
 ### General Calls and Preview
 
-Use `component.catalog` through `scholarseed_bridge` to query available contracts, `component.request` to initiate a custom interaction that waits for the user, and `component.display` to publish a custom card that does not wait for an answer. See [bridge.py](../platform/bridge.py) for call structure. `request`/`display` carry `request_id`, slot, data, title, and optional prompt; retries with the same `request_id` in the same turn must use identical parameters. Adding a custom slot does not require a new core type branch; new host permissions still require formal implementation and are not automatically granted by a plugin declaration.
+Use `component.catalog` through `scholarseed-cli` to query available contracts, `component.request` to initiate a custom interaction that waits for the user, and `component.display` to publish a custom card that does not wait for an answer. See [bridge.py](../platform/bridge.py) for call structure. `request`/`display` carry `request_id`, slot, data, title, and optional prompt; retries with the same `request_id` in the same turn must use identical parameters. Adding a custom slot does not require a new core type branch; new host permissions still require formal implementation and are not automatically granted by a plugin declaration.
 
 Public domain cards must be published through their corresponding domain entry point. The generic entry rejects attempts to use a public slot to fabricate literature authorization or import. User actions are returned to the business logic or waiting AI only after declaration, schema, binding, and permission validation; cancelled, failed, or unknown receipts must not be treated as success. Successful creation of a display card does not mean the related business operation is complete.
 
@@ -174,7 +198,7 @@ Configuration persistence, complete snapshots of task-execution code, automatic 
 <a id="原生能力发现与调用"></a>
 ### Native Capability Discovery and Calls
 
-In an actual Agent turn, the Skill uses the controlled `scholarseed_bridge` model tool. Use `contract/list` to discover registered capabilities and operations; for a missing or stale operation contract, call `contract/describe` with `{"target_capability":"literature","target_operation":"read"}`. The returned request schema, result schema, and confirmation requirements are authoritative; there is no fixed capability set in which “all plugins are authorized.” The `scholarseed-bridge` compatibility CLI is available only when the host has provided an authenticated scope. It supplies no model callback identity and cannot replace operations that require that identity. Neither discovery nor the CLI grants permission. Do not copy session credentials into a plugin or directly call internal HTTP routes.
+Use `scholarseed-cli --help` and `scholarseed-cli <capability> --help` to find operations. For the request schema, prerequisites, confirmation and example, use the operation's help, such as `scholarseed-cli literature read --help`. Execute it in the current Agent turn and inspect its receipt. Serve derives the execution and turn from the live host-issued grant and checks the requested operation and resources. Keep session credentials out of plugin packages and use the CLI for product calls.
 
 | Capability group | Common operations and use | Boundary |
 | --- | --- | --- |

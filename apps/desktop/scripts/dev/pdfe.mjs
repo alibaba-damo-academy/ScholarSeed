@@ -13,7 +13,7 @@ import zh from '../../preview/locales/zh.json' with { type: 'json' }
 import en from '../../preview/locales/en.json' with { type: 'json' }
 import { PREVIEW_ORIGIN } from '../../preview/constants.ts'
 import { createPreviewDiagnosticAccess, PREVIEW_DIAGNOSTIC_ACCESS_PLUGIN } from '../../preview/access.ts'
-import { PDFE_DIAGNOSTIC_ENV, PDFE_RESTART_ENV, PDFE_RESTART_EXIT } from '../../src/pdfe.ts'
+import { PDFE_DIAGNOSTIC_ENV, PDFE_REAL_FEEDBACK_ENV, PDFE_RESTART_ENV, PDFE_RESTART_EXIT } from '../../src/pdfe.ts'
 import { PDFE_ITERATION_EDIT_ENV, PDFE_ITERATION_WORKTREE_ENV } from '../../src/iterations.ts'
 
 const require = createRequire(import.meta.url)
@@ -97,7 +97,7 @@ export async function buildPdfe(origin = PREVIEW_ORIGIN) {
     ])))
   ]))
   fs.writeFileSync(path.join(application, 'pdfe-clipboard.json'), JSON.stringify(clipboard), { mode: 0o600, flag: 'wx' })
-  await build({ entryPoints: [path.join(desktop, 'src/main/pdfe.ts')], outfile: path.join(application, 'main.cjs'), bundle: true, platform: 'node', format: 'cjs', external: ['electron', './lease.node', './fonts.node'], sourcemap: true })
+  await build({ entryPoints: [path.join(desktop, 'src/main/pdfe.ts')], outfile: path.join(application, 'main.cjs'), bundle: true, platform: 'node', format: 'cjs', external: ['electron', './lease.node'], sourcemap: true })
   await build({ entryPoints: [path.join(desktop, 'src/preload/pdfe.ts')], outfile: path.join(application, 'preload.cjs'), bundle: true, platform: 'node', format: 'cjs', external: ['electron'], sourcemap: true })
   const nativeDirectory = path.join(output, 'native')
   const frozen = await prepareNative({ directory: nativeDirectory, signing: { mode: process.platform === 'darwin' ? 'ad-hoc-local-only' : 'unsigned-dev' }, runContract: false, artifacts })
@@ -130,7 +130,7 @@ export async function main(args = process.argv.slice(2)) {
       try {
         const result = await launchLong(executable, [application], {
           cwd: desktop,
-          env: { ...pdfeLaunchEnvironment(diagnosticGrant, process.env, args[0] === '--edit-iterations'), [PDFE_RESTART_ENV]: '1' },
+          env: { ...pdfeLaunchEnvironment(diagnosticGrant, process.env, args[0] === '--edit-iterations'), [PDFE_RESTART_ENV]: '1', [PDFE_REAL_FEEDBACK_ENV]: '1' },
         })
         releaseAllowed = result.shutdownConfirmed
         break

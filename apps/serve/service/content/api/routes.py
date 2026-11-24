@@ -129,9 +129,9 @@ def register_content_routes(app: FastAPI) -> None:
     ) -> dict[str, Any]:
         """项目列表 + 当前项目 id。
 
-        默认只回未归档项目: 归档的产品语义就是「从各处的默认列表里收起来」,
-        在服务端过滤才能让所有既有列表表面一致生效。`includeArchived=true`
-        回全量, 供归档视图列出与恢复。过滤放在路由层: 服务内部的 GC、观察、
+        The default list contains active user projects. `includeArchived=true`
+        includes archived user projects. Built-in session owners are returned separately.
+        过滤放在路由层: 服务内部的 GC、观察、
         投递这些消费方仍需要看到全部项目。
 
         顺序同理放在这里: 新建的项目排在最前 (创建时间倒序), 各处列表表面
@@ -153,9 +153,15 @@ def register_content_routes(app: FastAPI) -> None:
         refs = tuple(
             sorted(refs, key=lambda entry: (entry.created_at or 0.0, entry.id), reverse=True)
         )
+        roles = content.builtin_project_roles()
         return {
-            "projects": [_project_payload(entry) for entry in refs],
-            "current": current,
+            "projects": [_project_payload(entry) for entry in refs if entry.id not in roles],
+            "sessionProjects": [
+                {**_project_payload(entry), "role": roles[entry.id]}
+                for entry in refs
+                if entry.id in roles
+            ],
+            "current": "" if current in roles else current,
             "workspaceRoot": str(getattr(request.app.state, "workspace", "")),
         }
 

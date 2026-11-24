@@ -10,7 +10,6 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from scholarseed_runtime.contract import DeliveryClass, RuntimeEvent, RuntimeEventKind
-from scholarseed_runtime.contract.secret import LaunchSecretScope
 from scholarseed_runtime.gateway.driver import RuntimeDriver, RuntimeDriverError
 from service.chat.constants import (
     PRODUCT_EVENT_NATIVE_ACTIVITY_COMPLETED,
@@ -18,12 +17,13 @@ from service.chat.constants import (
 )
 from service.chat.persistence.events import ProductEventStore
 from service.chat.runtime import secrets as runtime_secrets
-from service.chat.runtime.tools import execute_service_tool, service_tool_schema
+from service.chat.runtime.tools import SESSION_SERVICE_TOOLS, invoke_bridge_operation
 from service.chat.service.contracts import describe_contract
 from service.chat.service.subtasks import observe_subtask, record_subtask_spawn, task_scope
-from service.cli import bridge
-from service.platform import channel
+from service.cli.catalog import catalog_bytes
 from service.platform.bridge import TaskObserve
+from service.platform.grants import BridgeGrant, read_context
+from service.platform.vocabulary import OBSERVATION_CONTEXT_ENV, OBSERVATION_TOKEN_HEADER
 
 from . import contract_task_lease as leases
 
@@ -35,7 +35,17 @@ class ObservationContract(unittest.TestCase):
         fixture.setUp()
         self.fixture = fixture
         self.live = fixture.live
-        self.live.observation_token = "observe-only-secret"
+        self.live.observation_context = BridgeGrant.create(
+            "request",
+            self.live.id,
+            "",
+            fixture.root / "api.sock",
+            root=fixture.root,
+            workdir=fixture.root,
+            context_env=OBSERVATION_CONTEXT_ENV,
+        )
+        self.addCleanup(self.live.observation_context.close)
+        self.live.observation_token = self.live.observation_context.token
         self.live.observation_owner_id = self.live.user_id
         self.live.attachment_generation = 1
         self.live._events = ProductEventStore(fixture.catalog.database.resolve())
@@ -85,6 +95,9 @@ class ObservationContract(unittest.TestCase):
         )
         self.live.runtime_driver.session = self.live.runtime_session
         self.live.ledger.active_turn_id = "native-turn-1"
+        self.live.bridge_activity = self.live.turn_activity
+        self.live.publication_turn_id = "native-turn-1"
+        self.live.observation_context.activate(self.live)
         self.route = "/api/internal/bridge/task/observe"
         self.headers = {
             "X-ScholarSeed-Session": self.live.id,
@@ -468,46 +481,20 @@ class ObservationContract(unittest.TestCase):
         asyncio.run(scenario())
 
     def test_status_cli_routes_only_to_purpose_transport(self):
-        payload = {
-            "context": {"turn_id": "turn", "generation": 1, "lease_revision": 1, "scope": "scope"},
-            "key": "review.figures",
-            "execution_ref": "execution-one",
-        }
-        with (
-            patch("service.cli.bridge.request_observation", return_value={"ok": True}) as observe,
-            patch("service.cli.bridge.request") as generic,
-        ):
-            self.assertEqual(bridge.execute("task", "observe", json.dumps(payload)), {"ok": True})
-        observe.assert_called_once_with(payload)
-        generic.assert_not_called()
-
-    def test_observation_transport_rejects_nonlocal_capability_destinations(self):
-        with patch.dict(
-            os.environ,
-            {
-                "SCHOLARSEED_OBSERVATION_TOKEN": "tool-only-secret",
-                "SCHOLARSEED_OBSERVATION_SESSION": "session",
-                "SCHOLARSEED_OBSERVATION_BASE_URL": "https://example.invalid",
-            },
-            clear=True,
-        ):
-            with patch("service.platform.channel.httpx.Client") as client:
-                with self.assertRaisesRegex(
-                    ValueError, "task_observation_local_transport_required"
-                ):
-                    channel.request_observation({})
-                client.assert_not_called()
+        operation = next(
+            entry
+            for entry in json.loads(catalog_bytes())["operations"]
+            if (entry["capability"], entry["operation"]) == ("task", "observe")
+        )
+        self.assertEqual(operation["context_env"], OBSERVATION_CONTEXT_ENV)
+        self.assertEqual(operation["token_header"], OBSERVATION_TOKEN_HEADER)
+        self.assertEqual(operation["route"], self.route)
 
     def test_cli_only_observation_is_not_advertised_or_dispatched_as_a_model_tool(self):
-        task_schema = next(
-            branch
-            for branch in service_tool_schema()["oneOf"]
-            if branch["properties"]["capability"].get("const") == "task"
-        )
-        self.assertNotIn("observe", task_schema["properties"]["operation"]["enum"])
+        self.assertNotIn("scholarseed_bridge", {tool.name for tool in SESSION_SERVICE_TOOLS})
         self.assertTrue(describe_contract("task", "observe")["cli_only"])
         result = asyncio.run(
-            execute_service_tool(
+            invoke_bridge_operation(
                 {"capability": "task", "operation": "observe", "request": {}},
                 session_id="session",
                 token="generic-secret",
@@ -516,95 +503,35 @@ class ObservationContract(unittest.TestCase):
         )
         self.assertEqual(result["error"], "bridge_operation_cli_only")
 
-    def test_dedicated_tool_transport_reads_status_without_any_bridge_credential(self):
-        context = self.activate()
-        self.spawn()
-        payload = {"context": context, "key": "review.figures", "execution_ref": "execution-one"}
-        with (
-            patch.dict(
-                os.environ,
-                {
-                    "SCHOLARSEED_OBSERVATION_TOKEN": self.live.observation_token,
-                    "SCHOLARSEED_OBSERVATION_SESSION": self.live.id,
-                    "SCHOLARSEED_OBSERVATION_SOCKET": str(self.fixture.root / "api.sock"),
-                },
-                clear=True,
-            ),
-            patch("service.platform.channel.httpx.Client") as client,
-        ):
-            client.return_value.__enter__.return_value = self.fixture.client
-            with patch.object(
-                self.fixture.client, "stream", wraps=self.fixture.client.stream
-            ) as stream:
-                result = bridge.execute("task", "observe", json.dumps(payload))
-            headers = stream.call_args.kwargs["headers"]
-            self.assertNotIn("X-ScholarSeed-Bridge-Token", headers)
-            self.assertEqual(
-                headers["X-ScholarSeed-Observation-Token"], self.live.observation_token
-            )
-            self.assertFalse(client.call_args.kwargs["trust_env"])
-        self.assertTrue(result["observation"]["active"])
+    def test_dedicated_context_file_contains_only_the_observation_grant(self):
+        grant = self.live.observation_context
+        self.assertEqual(grant.environment, {OBSERVATION_CONTEXT_ENV: str(grant.path)})
+        document = read_context(grant.path)
+        self.assertEqual(document["context_env"], OBSERVATION_CONTEXT_ENV)
+        self.assertEqual(document["token"], self.live.observation_token)
+        self.assertNotEqual(document["token"], self.live.bridge_token)
+        grant.close()
+        self.assertFalse(grant.authenticates(self.live, document["token"]))
+        self.assertFalse(grant.path.exists())
 
-    def test_cli_observation_uses_purpose_auth_without_generic_bridge(self):
-        with patch.dict(os.environ, {}, clear=True):
-            result = bridge.main(
-                [
-                    "task",
-                    "observe",
-                    "--json",
-                    json.dumps(
-                        {
-                            "context": {
-                                "turn_id": "turn",
-                                "generation": 1,
-                                "lease_revision": 1,
-                                "scope": "scope",
-                            },
-                            "key": "review.figures",
-                            "execution_ref": "execution-one",
-                        }
-                    ),
-                ]
-            )
-        self.assertEqual(result, 1)
-
-    def test_observation_credentials_are_explicit_tool_secrets_and_never_inherited(self):
-        environment = getattr(runtime_secrets, "observation_environment", None)
-        self.assertIsNotNone(environment, "observation requires a dedicated tool environment")
+    def test_observation_credentials_are_never_inherited(self):
         with patch.dict(
-            os.environ, {"SCHOLARSEED_OBSERVATION_TOKEN": "foreign-inherited-token"}, clear=True
+            os.environ,
+            {
+                "SCHOLARSEED_OBSERVATION_TOKEN": "foreign-inherited-token",
+                OBSERVATION_CONTEXT_ENV: "foreign-context",
+            },
+            clear=True,
         ):
-            tools = environment(
-                "session", "tool-only-secret", local_socket=self.fixture.root / "api.sock"
-            )
-            intent, port = runtime_secrets._launch_secret_contract(
-                {}, tool_environment=tools, cwd=self.fixture.root
-            )
-            projected = {
-                (binding.scope, binding.name): asyncio.run(port.resolve(binding.secret_ref)).value
-                for binding in intent.bindings
-            }
-            self.assertEqual(
-                projected[(LaunchSecretScope.TOOL, "SCHOLARSEED_OBSERVATION_TOKEN")],
-                "tool-only-secret",
-            )
-            self.assertFalse(
-                any(
-                    scope is LaunchSecretScope.PROCESS
-                    for scope, name in projected
-                    if name.startswith("SCHOLARSEED_OBSERVATION_")
-                )
-            )
-            self.assertNotIn("tool-only-secret", repr(intent))
-            self.assertNotIn("SCHOLARSEED_BRIDGE_TOKEN", [name for scope, name in projected])
-            warmup, _ = runtime_secrets._launch_secret_contract({})
+            intent, _ = runtime_secrets._launch_secret_contract({}, cwd=self.fixture.root)
             self.assertFalse(
                 any(
                     binding.name.startswith("SCHOLARSEED_OBSERVATION_")
-                    for binding in warmup.bindings
+                    for binding in intent.bindings
                 )
             )
-            self.assertIn("SCHOLARSEED_OBSERVATION_TOKEN", warmup.remove_environment)
+            self.assertIn(OBSERVATION_CONTEXT_ENV, intent.remove_environment)
+            self.assertIn("SCHOLARSEED_OBSERVATION_TOKEN", intent.remove_environment)
 
 
 if __name__ == "__main__":

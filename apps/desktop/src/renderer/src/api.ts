@@ -1,10 +1,17 @@
 import type { PluginReference, PluginReport } from '../../plugins'
-import { resolveContentResponse } from './app/api/content.ts'
+import {
+  queryContentOperation,
+  readContentReceipt,
+  resolveContentResponse,
+} from './app/api/content.ts'
 import { feedback, type FeedbackDescriptor } from './contracts/feedback.ts'
 import { apiBase, apiFetch, getJson, postJson, LIVE_CATALOG_REQUEST } from './app/api/client.ts'
+import { registeredProjects } from './project.ts'
 import { flushApiDiagnostics, reportApiFailure } from './app/api/diagnostics.ts'
 import { readApiJson, reportCatalogReady, reportCatalogFailure } from './app/api/timing.ts'
 import {
+  API_DIAGNOSTIC_HEADER,
+  PROJECT_CREATION_DIAGNOSTIC_PREFIX,
   MODEL_PROFILES_PATH,
   MODEL_PROVIDERS_PATH,
   SESSION_CATALOG_PATH,
@@ -12,6 +19,7 @@ import {
   REQUEST_ABORT_ERROR_NAME,
 } from '../../requests.ts'
 import { sessionTitleFallback } from './session.ts'
+import { bindWorkbenchTurn, type WorkbenchTurnBinding } from './workbench-turn.ts'
 import { ATTENTION_PATH } from '../../attention.ts'
 import { modelSelectionBlocked, modelSelectionGuard } from './modelselection.ts'
 import { FEEDBACK_LIMITS, type FeedbackSubmissionResult } from '../../feedback.ts'
@@ -229,6 +237,7 @@ export interface OpenResp {
   recovery_incident_id?: string | null
   recovery_source_seq?: number | null
   recovery_pending?: boolean
+  resource_finalizing?: boolean
   interrupting?: boolean
   last_interrupt_succeeded?: boolean | null
   todos?: TodoItemUI[]
@@ -524,6 +533,8 @@ export function parseOpenSessionResponse(value: unknown): OpenResp | OpenErrorRe
         value.recovery_source_seq < 0)) ||
     (value.recovery_pending !== undefined && typeof value.recovery_pending !== 'boolean') ||
     (value.recovery_blocked === true && (value.recovery_pending !== true || value.running)) ||
+    (value.resource_finalizing !== undefined && typeof value.resource_finalizing !== 'boolean') ||
+    (value.resource_finalizing === true && value.recovery_pending !== true) ||
     (value.active_turn_id !== null &&
       (typeof value.active_turn_id !== 'string' || !value.active_turn_id)) ||
     (typeof value.active_turn_id === 'string' && !value.running) ||
@@ -682,7 +693,9 @@ export async function getSessionContinuation(
 }
 
 export interface SessionOpenOptions {
+  memory?: { global_enabled: boolean; project_enabled: boolean }
   projectPath?: string | null
+  projectRole?: BuiltinProjectRole
   resumeSessionId?: string
   forkSessionId?: string
   forkTurnId?: string
@@ -699,11 +712,14 @@ export interface SessionOpenOptions {
 /** Project the frozen product-owned session-open contract at one boundary. */
 export function buildSessionOpenRequest(opts: SessionOpenOptions = {}): Record<string, unknown> {
   const request: Record<string, unknown> = {}
-  if (Object.prototype.hasOwnProperty.call(opts, 'projectPath'))
+  if (opts.projectRole && !opts.projectPath && !opts.resumeSessionId && !opts.forkSessionId)
+    request.project_role = opts.projectRole
+  else if (Object.prototype.hasOwnProperty.call(opts, 'projectPath'))
     request.project_path = opts.projectPath ?? null
   if (opts.resumeSessionId) request.resume_session_id = opts.resumeSessionId
   if (opts.forkSessionId) request.fork_session_id = opts.forkSessionId
   if (opts.forkTurnId) request.fork_turn_id = opts.forkTurnId
+  if (opts.memory && !opts.resumeSessionId && !opts.forkSessionId) request.memory = opts.memory
   if (opts.requireNativeFork) request.require_native_fork = true
   if (opts.modelId) request.model_id = opts.modelId
   if (opts.prepareRuntime) {
@@ -880,8 +896,11 @@ export interface ServeSession {
   recovery_incident_id?: string | null
   recovery_source_seq?: number | null
   recovery_pending?: boolean
+  resource_finalizing?: boolean
   /** A live run is blocked on a user question or permission decision. */
   waiting?: boolean
+  display_child_count?: number
+  display_group_pinned?: boolean
   pinned?: boolean
   kind?: string
   match?: {
@@ -975,7 +994,8 @@ export interface SessionCatalogFailure {
 export type SessionCatalogLoadResult =
   { ok: true; catalog: ServeSessionCatalog } | { ok: false; failure: SessionCatalogFailure }
 
-export type SessionListScope = 'all' | 'project' | 'unassigned'
+export type BuiltinProjectRole = 'literature-overview' | 'paper-discovery'
+export type SessionListScope = 'all' | 'project' | 'unassigned' | BuiltinProjectRole
 
 export interface SessionListOptions {
   archived?: boolean
@@ -1109,18 +1129,18 @@ export async function loadSessionCatalog(
   return requestSessionCatalog(options, true)
 }
 
-export async function listAllSessions(
+export async function* sessionCatalogPages(
   options: SessionListOptions = {},
   active: () => boolean = () => true,
   behavior: { synchronizeRoots?: boolean } = {}
-): Promise<ServeSession[] | null> {
+): AsyncGenerator<{ rows: ReadonlyMap<string, ServeSession>; hasMore: boolean }, void> {
   const sessions = new Map<string, ServeSession>()
   const cursors = new Set<string>()
   let cursor = options.cursor
   let restarted = false
   for (;;) {
     const result = await requestSessionCatalog({ ...options, cursor })
-    if (!active()) return null
+    if (!active()) return
     if (!result.ok) {
       if (result.failure.code === SESSION_CATALOG_CURSOR_INVALID_CODE && cursor && !restarted) {
         restarted = true
@@ -1129,23 +1149,33 @@ export async function listAllSessions(
         cursor = undefined
         continue
       }
-      return null
+      throw new Error('Session catalog request failed')
     }
     for (const session of result.catalog.sessions) {
       if (!sessions.has(session.session_id)) sessions.set(session.session_id, session)
     }
     cursor = result.catalog.next_cursor || undefined
-    if (!cursor) break
-    if (cursor && cursors.has(cursor)) return null
+    if (cursor && cursors.has(cursor)) throw new Error('Repeated session catalog cursor')
     if (cursor) cursors.add(cursor)
+    else if (behavior.synchronizeRoots !== false) syncSessionRoots([...sessions.values()])
+    yield { rows: sessions, hasMore: Boolean(cursor) }
+    if (!cursor) return
   }
-  const rows = [...sessions.values()]
+}
+
+export async function listAllSessions(
+  options: SessionListOptions = {},
+  active: () => boolean = () => true,
+  behavior: { synchronizeRoots?: boolean } = {}
+): Promise<ServeSession[] | null> {
   try {
-    if (behavior.synchronizeRoots !== false) syncSessionRoots(rows)
-    return rows
+    for await (const page of sessionCatalogPages(options, active, behavior)) {
+      if (!page.hasMore) return [...page.rows.values()]
+    }
   } catch {
     return null
   }
+  return null
 }
 
 export async function listSessionCatalog(
@@ -1255,6 +1285,7 @@ export interface HistoryResult {
   recovery_incident_id?: string | null
   recovery_source_seq?: number | null
   recovery_pending?: boolean
+  resource_finalizing?: boolean
   /** Persisted complete plan snapshot. */
   todos: TodoItemUI[]
   /** Turn that owns the persisted complete plan snapshot. */
@@ -1289,6 +1320,7 @@ export async function getHistoryWithTodos(sid: string): Promise<HistoryResult | 
       recovery_incident_id?: string | null
       recovery_source_seq?: number | null
       recovery_pending?: boolean
+      resource_finalizing?: boolean
       todos?: TodoItemUI[]
       todo_turn_id?: string | null
       artifacts?: SessionArtifact[]
@@ -1301,6 +1333,7 @@ export async function getHistoryWithTodos(sid: string): Promise<HistoryResult | 
       recovery_incident_id: data.recovery_incident_id ?? null,
       recovery_source_seq: data.recovery_source_seq ?? null,
       recovery_pending: data.recovery_pending === true,
+      resource_finalizing: data.resource_finalizing === true,
       todos: Array.isArray(data.todos) ? data.todos : [],
       todo_turn_id: data.todo_turn_id ?? null,
       artifacts: Array.isArray(data.artifacts) ? data.artifacts : [],
@@ -1498,6 +1531,7 @@ export type ProductTaskType =
 
 export interface TurnContextAdmission {
   clientUserMessageId: string
+  workbenchBinding?: WorkbenchTurnBinding
   continueTurnId?: string
   assistantContextRevision?: number
   taskType?: ProductTaskType
@@ -1527,6 +1561,11 @@ export async function postTurn(
       submissionOutcome: 'rejected',
     }
   try {
+    if (admission?.clientUserMessageId)
+      await bindWorkbenchTurn(
+        { sessionId: sid, productTurnId: admission.clientUserMessageId },
+        admission.workbenchBinding
+      )
     const r = await apiFetch(`/api/serve/sessions/${sid}/turns`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -1994,7 +2033,12 @@ export interface RuntimePreparation {
 
 async function runtimePreparationRequest(
   requestId: string,
-  options: { modelId: string; serviceInstanceId: string; persistDefault: boolean } | null,
+  options: {
+    modelId: string
+    serviceInstanceId: string
+    persistDefault: boolean
+    warmupOnly?: boolean
+  } | null,
   signal?: AbortSignal
 ): Promise<RuntimePreparation> {
   const response = await apiFetch(
@@ -2014,6 +2058,7 @@ async function runtimePreparationRequest(
               model_id: options.modelId,
               service_instance_id: options.serviceInstanceId,
               persist_default: options.persistDefault,
+              ...(options.warmupOnly ? { warmup_only: true } : {}),
             }),
           }
         : {}),
@@ -2048,6 +2093,7 @@ export function prepareRuntime(
     modelId: string
     serviceInstanceId: string
     persistDefault: boolean
+    warmupOnly?: boolean
   },
   signal?: AbortSignal
 ): Promise<RuntimePreparation> {
@@ -2702,6 +2748,7 @@ export type ProductEvent =
         recovery_blocked?: boolean
         incident_id?: string | null
         recovery_pending?: boolean
+        resource_finalizing?: boolean
       }
     >
   | ProductEventBase<
@@ -2890,10 +2937,11 @@ export type ProductEvent =
       'context_compacted',
       { phase: 'started' | 'completed' | 'failed'; message?: string }
     >
-  | ProductEventBase<'turn_completed', { stop_reason?: string }>
+  | ProductEventBase<'turn_completed', { stop_reason?: string; resource_finalizing?: boolean }>
   | ProductEventBase<
       'turn_failed',
       {
+        incident_id?: string
         code?: string
         provider_error_code?: string
         message: string
@@ -3158,6 +3206,8 @@ export function streamEvents(
 // ── ScholarSeed projects ────────────────────────────────────────────────────────
 
 export interface Project {
+  role?: BuiltinProjectRole
+  layout?: string
   description?: string
   pinned?: boolean
   /**
@@ -3183,6 +3233,7 @@ export interface Project {
 export interface ProjectsResp {
   default: string
   projects: Project[]
+  sessionProjects?: Project[]
 }
 async function deleteJson<T>(path: string, timeoutMs?: number): Promise<T | null> {
   const ctl = timeoutMs ? new AbortController() : null
@@ -3211,43 +3262,59 @@ async function deleteJson<T>(path: string, timeoutMs?: number): Promise<T | null
  *
  * 顺序由服务端给出（创建时间倒序），这里保持不动。
  */
-export async function listProjects(includeArchived = false): Promise<ProjectsResp | null> {
+export async function listProjects(
+  includeArchived = false,
+  confirmation?: { attemptId: string; onStatus: (status: number) => void }
+): Promise<ProjectsResp | null> {
   const query = includeArchived ? '?includeArchived=true' : ''
+  type ProjectRow = {
+    id: string
+    name: string
+    root: string
+    layout: string
+    available: boolean
+    created_at?: number | null
+    directory_created_at?: number | null
+    archived_at?: number | null
+    description?: string
+    pinned?: boolean
+    role?: BuiltinProjectRole
+  }
   const payload = await getJson<{
-    projects: {
-      id: string
-      name: string
-      root: string
-      layout: string
-      available: boolean
-      created_at?: number | null
-      directory_created_at?: number | null
-      archived_at?: number | null
-      description?: string
-      pinned?: boolean
-    }[]
+    projects: ProjectRow[]
+    sessionProjects?: ProjectRow[]
     current: string
     workspaceRoot: string
-  }>(`/api/content/projects${query}`, undefined, LIVE_CATALOG_REQUEST)
+  }>(
+    `/api/content/projects${query}`,
+    undefined,
+    confirmation
+      ? { ...LIVE_CATALOG_REQUEST, headers: { [API_DIAGNOSTIC_HEADER]: confirmation.attemptId } }
+      : LIVE_CATALOG_REQUEST,
+    confirmation?.onStatus
+  )
   if (!payload) return null
+  const toProject = (project: ProjectRow): Project => ({
+    id: project.id,
+    name: project.name,
+    path: project.root,
+    added_at: project.created_at ?? 0,
+    directory_created_at: project.directory_created_at ?? null,
+    layout: project.layout,
+    available: project.available,
+    archived_at: project.archived_at ?? null,
+    description: project.description ?? '',
+    pinned: project.pinned ?? false,
+    ...(project.role ? { role: project.role } : {}),
+  })
   const result: ProjectsResp = {
     default: payload.workspaceRoot,
-    projects: payload.projects.map((project) => ({
-      id: project.id,
-      name: project.name,
-      path: project.root,
-      added_at: project.created_at ?? 0,
-      directory_created_at: project.directory_created_at ?? null,
-      layout: project.layout,
-      available: project.available,
-      archived_at: project.archived_at ?? null,
-      description: project.description ?? '',
-      pinned: project.pinned ?? false,
-    })),
+    projects: payload.projects.map(toProject),
+    sessionProjects: (payload.sessionProjects ?? []).map(toProject),
   }
   void window.scholarseed.syncAuthorizedRoots(
     'workspace',
-    [result.default, ...result.projects.map((project) => project.path)].filter(Boolean)
+    [result.default, ...registeredProjects(result).map((project) => project.path)].filter(Boolean)
   )
   return result
 }
@@ -3257,44 +3324,200 @@ export async function listProjects(includeArchived = false): Promise<ProjectsRes
  * 后端在工作区容器根下生成 `<日期-短id-slug>/{资料库,文献库,.scholarseed}` 的 MANAGED
  * 目录，身份键与目录名都由后端生成——前端不提交任何本机路径。
  */
-export async function createManagedProject(name: string): Promise<Project | null> {
-  return submitProject('/api/content/projects', { name })
+export type ProjectCreationResult =
+  | { kind: 'created'; project: Project }
+  | { kind: 'rejected'; maintenance: boolean; code?: string }
+  | { kind: 'unknown'; operation?: string }
+
+export function reportProjectCreation(event: {
+  attemptId: string
+  stage: 'preflight' | 'submit' | 'operation' | 'metadata' | 'list_confirmation' | 'completion'
+  result: string
+  operation?: string
+  projectId?: string
+  status?: number
+  code?: string
+}): void {
+  const { projectId, ...diagnostic } = event
+  console.info(
+    PROJECT_CREATION_DIAGNOSTIC_PREFIX,
+    JSON.stringify({
+      ...diagnostic,
+      ...(projectId && /^[0-9a-hjkmnp-tv-z]{26}$/.test(projectId) ? { projectId } : {}),
+    })
+  )
 }
 
-export async function adoptProject(path: string, name: string): Promise<Project | null> {
-  return submitProject('/api/content/projects/adopt', { path, name })
+const PROJECT_CREATION_ERROR_CODES = new Set([
+  'update_maintenance',
+  'content_operation_unknown',
+  'content_operation_interrupted',
+  'content_operations_closed',
+  'project_creation_recovery_required',
+  'project_directory_not_found',
+  'project_directory_exists',
+  'project_create_failed',
+  'name_required',
+  'name_too_long',
+  'ERR_LEASE_BUSY',
+])
+const PROJECT_MAINTENANCE_RETRY_DELAY_MS = 1000
+const PROJECT_MAINTENANCE_RETRIES = 3
+
+async function projectCreationCode(response: Response): Promise<string | undefined> {
+  const detail: unknown = (await response.json().catch(() => null))?.detail
+  return typeof detail === 'string' && PROJECT_CREATION_ERROR_CODES.has(detail) ? detail : undefined
 }
 
-async function submitProject(
-  endpoint: string,
-  payload: { name: string; path?: string }
-): Promise<Project | null> {
+export async function submitProjectCreation(
+  payload: { name: string; path?: string },
+  attemptId: string,
+  operation?: string
+): Promise<ProjectCreationResult> {
+  let stage: 'submit' | 'operation' = operation ? 'operation' : 'submit'
+  let status: number | undefined
   try {
-    const response = await resolveContentResponse(
-      await apiFetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+    let response: Response | undefined
+    if (!operation) {
+      reportProjectCreation({
+        attemptId,
+        stage,
+        result: payload.path ? 'adopt_started' : 'create_started',
       })
-    )
-    if (response.status === 401) window.dispatchEvent(new CustomEvent('scholarseed:auth-required'))
-    if (!response.ok) return null
+      let maintenance = false
+      let code: string | undefined
+      for (let retry = 0; ; retry += 1) {
+        response = await apiFetch(
+          payload.path ? '/api/content/projects/adopt' : '/api/content/projects',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', [API_DIAGNOSTIC_HEADER]: attemptId },
+            body: JSON.stringify(payload),
+          }
+        )
+        status = response.status
+        code = response.ok ? undefined : await projectCreationCode(response)
+        maintenance = status === 503 && code === 'update_maintenance'
+        if (!maintenance || retry === PROJECT_MAINTENANCE_RETRIES) break
+        reportProjectCreation({ attemptId, stage, result: 'not_submitted_retrying', status, code })
+        await new Promise<void>((resolve) =>
+          setTimeout(resolve, PROJECT_MAINTENANCE_RETRY_DELAY_MS)
+        )
+      }
+      if (status === 202) {
+        operation = (await readContentReceipt(response)) ?? undefined
+        if (!operation) {
+          reportProjectCreation({
+            attemptId,
+            stage,
+            result: 'unknown',
+            status,
+            code: 'invalid_receipt',
+          })
+          return { kind: 'unknown' }
+        }
+        reportProjectCreation({ attemptId, stage, result: 'accepted', status, operation })
+      } else if (!response.ok) {
+        if (status === 401) window.dispatchEvent(new CustomEvent('scholarseed:auth-required'))
+        const rejected = maintenance || (status >= 400 && status < 500 && status !== 408)
+        reportProjectCreation({
+          attemptId,
+          stage,
+          result: rejected ? 'not_submitted' : 'unknown',
+          status,
+          code,
+        })
+        return rejected ? { kind: 'rejected', maintenance, code } : { kind: 'unknown' }
+      }
+    } else {
+      reportProjectCreation({ attemptId, stage, result: 'reuse_operation', operation })
+    }
+    if (operation) {
+      stage = 'operation'
+      status = undefined
+      const result = await queryContentOperation(operation, attemptId)
+      status = result.status
+      response = result.response
+      if (!response.ok) {
+        const code = await projectCreationCode(response)
+        const canRetry =
+          result.terminal === 'failed' &&
+          code !== undefined &&
+          [
+            'project_directory_not_found',
+            'project_directory_exists',
+            'name_required',
+            'name_too_long',
+            'ERR_LEASE_BUSY',
+          ].includes(code)
+        reportProjectCreation({
+          attemptId,
+          stage,
+          result: result.terminal === 'failed' ? 'failed' : 'unknown',
+          operation,
+          status,
+          code,
+        })
+        return canRetry
+          ? { kind: 'rejected', maintenance: false, code }
+          : { kind: 'unknown', operation }
+      }
+    }
+    if (!response) return { kind: 'unknown' }
     const created = (await response.json()) as {
       id: string
       name: string
       root: string
+      available?: boolean
       created_at?: number | null
       directory_created_at?: number | null
     }
+    if (
+      !created ||
+      typeof created.id !== 'string' ||
+      !created.id ||
+      typeof created.root !== 'string' ||
+      typeof created.name !== 'string'
+    ) {
+      reportProjectCreation({
+        attemptId,
+        stage,
+        result: 'unknown',
+        operation,
+        status,
+        code: 'invalid_project',
+      })
+      return { kind: 'unknown', operation }
+    }
+    reportProjectCreation({
+      attemptId,
+      stage,
+      result: 'created',
+      operation,
+      status,
+      projectId: created.id,
+    })
     return {
-      id: created.id,
-      name: created.name,
-      path: created.root,
-      added_at: created.created_at ?? Math.floor(Date.now() / 1000),
-      directory_created_at: created.directory_created_at ?? null,
+      kind: 'created',
+      project: {
+        id: created.id,
+        name: created.name,
+        path: created.root,
+        available: created.available,
+        added_at: created.created_at ?? Math.floor(Date.now() / 1000),
+        directory_created_at: created.directory_created_at ?? null,
+      },
     }
   } catch {
-    return null
+    reportProjectCreation({
+      attemptId,
+      stage,
+      result: 'unknown',
+      operation,
+      status,
+      code: 'request_or_decode_failed',
+    })
+    return { kind: 'unknown', operation }
   }
 }
 
@@ -3724,6 +3947,8 @@ export interface SkillLabel {
 }
 
 export interface MarketplaceSkill extends SkillAttributionInfo {
+  attributionDeferred?: boolean
+  nativeSlug?: string
   labels?: SkillLabel[] | null
   labelsStatus?: 'ready' | 'unavailable'
   namespace?: string
@@ -3759,6 +3984,7 @@ interface MarketplaceCacheEntry<Value> {
 }
 const marketplacePages = new Map<string, MarketplaceCacheEntry<MarketplacePage>>()
 const marketplaceLabels = new Map<string, MarketplaceCacheEntry<SkillLabel[]>>()
+const marketplaceAttributions = new Map<string, MarketplaceCacheEntry<SkillAttributionInfo>>()
 
 function cachedMarketplace<Value>(
   cache: Map<string, MarketplaceCacheEntry<Value>>,
@@ -3795,6 +4021,7 @@ function cachedMarketplace<Value>(
 export function clearMarketplaceCache(): void {
   marketplacePages.clear()
   marketplaceLabels.clear()
+  marketplaceAttributions.clear()
 }
 
 export async function getMarketplace(
@@ -3827,6 +4054,27 @@ export async function getMarketplaceLabels(locale: string): Promise<SkillLabel[]
     const data = (await response.json()) as { labels: SkillLabel[] }
     return data.labels
   })
+}
+
+export async function getMarketplaceAttribution(
+  namespace: string,
+  slug: string,
+  version: string
+): Promise<SkillAttributionInfo> {
+  return cachedMarketplace(
+    marketplaceAttributions,
+    JSON.stringify([namespace, slug, version]),
+    async () => {
+      const response = await deviceSkillFetch({
+        operation: 'marketplace-attribution',
+        namespace,
+        slug,
+        version,
+      })
+      if (!response.ok) throw new Error('marketplace_attribution_unavailable')
+      return response.json() as Promise<SkillAttributionInfo>
+    }
+  )
 }
 
 export async function getMarketplaceDetail(

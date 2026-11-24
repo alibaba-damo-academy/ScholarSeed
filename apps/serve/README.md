@@ -3,6 +3,35 @@
 
 FastAPI backend and product composition root. The distribution is `scholarseed`, and the namespace is `service`.
 
+## On-demand product plans / 按需产品计划
+
+Ordinary sessions retain the native lightweight plan tool and artifact delivery;
+they do not register the structured product `update_plan`. The optional
+`plan/enable` Bridge operation requires a declared user or workflow need. It
+persists selection without creating steps, authorizing work or starting clocks.
+Until enabled, execution and contract discovery reject the other plan operations;
+discovery exposes only the activation contract. Activation is not a security grant.
+The enabling turn uses Bridge; the next turn refreshes a changed tool profile
+through the existing history-preserving native-thread replacement path.
+
+Existing structured trees retain their service, revisions and timing rules.
+`release` preserves history and opts out; native-only steps never opt in. The
+selection is stored in `plan_enablement` events alongside existing plan snapshots,
+without a new database or schema migration. Product retrieval, PDF and artifact
+operations remain independent. The literature-review execution workflow enables
+its tracker through the shared product plan guide, not by merely loading a Skill.
+
+普通会话保留原生轻量计划和产物交付，不默认注册结构化产品 `update_plan`。
+只有明确的用户或工作流需求才通过 `plan/enable` 启用；该操作只持久保存选择，
+不创建步骤、不授权工作、不开始计时。未启用时，其他计划操作及其完整契约发现均被拒绝，
+发现只提供启用契约。启用本身不是安全授权。本轮通过 Bridge 使用，下一回合才通过
+既有的保留历史机制更换原生线程和工具配置，不在执行中热切换。
+
+已有产品树保留原服务、版本和计时规则；`release` 保留历史并退出。原生轻量步骤不自动
+启用产品计划。选择通过 `plan_enablement` 事件与既有快照共同恢复，不新增数据库或迁移。
+检索、PDF 和产物功能独立可用。文献综述的执行流程按统一计划指南启用阶段跟踪，
+仅加载 Skill 或讨论写作方案不启用。
+
 <a id="职责与边界"></a>
 ## Responsibilities and Boundaries
 
@@ -31,9 +60,104 @@ Cross-domain protocols live in `platform/`, and implementations are injected by 
 
 Serve owns project-scoped scheduled tasks under `/api/serve/projects/{project_id}/schedules`. The API lists, saves, deletes, and manually runs schedules, and exposes their conversation groups and history. Requests are scoped to the authenticated owner and an available, non-archived project. Schedule revisions prevent stale updates; a task cannot be deleted while it is running.
 
-Schedules support one-time, interval, hourly, daily, weekly, monthly, and custom cron frequencies in an explicit IANA time zone. The lifespan-owned scheduler persists task and run state, prevents overlapping runs of the same task, and records completed, failed, interrupted, or missed runs. Each run opens a product session and submits the configured prompt through the normal session and turn services; the conversation endpoint can reopen a task's existing session or create one when none remains. Scheduled execution does not bypass normal model, credential, or turn admission.
+The session Bridge uses the same store and scheduler for `schedule list`,
+`history`, `update`, `enable`, `disable`, `delete`, and `run`. It resolves the
+project and owner from the active turn. Deletion and manual execution wait for
+the Desktop confirmation. Manual execution returns a run ID that can be
+retrieved through history.
+
+Schedules support one-time, interval, hourly, daily, weekly, monthly, and custom cron frequencies in an explicit IANA time zone. The lifespan-owned scheduler persists task and run state, allows overlapping automatic batches while atomically claiming each scheduled deadline once, and records completed, failed, interrupted, or missed runs. Each run opens a product session and submits the configured prompt through the normal session and turn services; the conversation endpoint only reopens an available execution session and never creates one. Scheduled execution does not bypass normal model, credential, or turn admission. Manual runs remain blocked while another batch of that task is running. Existing databases drop the former single-running-batch index without removing history.
+
+At scheduler startup, an overdue deadline less than 300 seconds before the fixed startup boundary is replayed once through the normal execution flow. Deadlines at least 300 seconds overdue are recorded as missed without creating sessions. Recovery duration does not change this admission decision. Scheduled execution waits for the existing toolchain readiness gate before opening a session; failed preparation fails the batch, and shutdown can cancel the wait. The next deadline retains the original cadence; a deadline at the startup boundary remains eligible. Recording the batch and advancing the plan are atomic, and recovery runs once per project per scheduler instance. Missed records expose their reason in the execution history. The existing online lateness allowance remains unchanged.
 
 <a id="thread-completion-accounting--线程完成计数"></a>
+## Editable Memory and Daily Reflection
+
+Memory uses the existing personalization database. The latest Markdown files live in
+`<ScholarSeed Home>/memory/` for personal background and `<project>/memory/` for the
+other four dimensions, alongside the project's `sessions/` directory. New sessions
+from Paper Discovery use its registered project (论文发现). Other new sessions
+without an explicit project use Literature Overview (文献全览). Both roles survive
+display-name changes. Project lists and pickers hide these registered roles. A user-created
+project with the same display name remains visible. Each page searches its own project's session history. Literature
+Overview also lists unassigned historical sessions. Resuming or branching one attaches
+it to Literature Overview while preserving its working and output directories.
+
+The first question pins one global and one project file index. Resuming a session,
+switching tabs, five-turn synchronization and explicit remember requests keep those
+indexes. New sessions use the latest synchronized files. Local Markdown edits take
+precedence over automatic changes; confirmed deletions leave the current index, while
+unreadable files retain their last readable revision and show an unreadable preview.
+Settings and conversation previews show current files, independently of session pins.
+The task overview ends with a separate Memory card for the current conversation's
+committed additions and text modifications. Its session-authorized changes endpoint
+reads immutable consolidation snapshots, including the exact before/after content;
+it does not reconstruct history from the latest file or the last contributing session.
+Repeated edits remain separate changes under one dimension file. Evidence-only
+updates are omitted, and clearing a library also removes its historical changes.
+Settings continue to preview current documents; the task card previews saved changes.
+Structured entry headings preserve per-entry edits and deletions; free-form Markdown
+is retained as user-authored content. Automatic independent additions can still append.
+
+Serve checks registered memory sessions every 30 seconds. Each session becomes
+eligible after 30 minutes without conversation activity and submits its unprocessed
+completed turns, even below five turns. The idle clock uses durable user-message,
+turn-terminal (including failure/interruption), and confirmation-response events.
+Sending another message or finishing a turn restarts that session's clock; viewing
+history, renaming a session and switching tabs do not. Running, queued,
+confirmation-blocked, recovering, read-only and unauthorized sessions are skipped.
+The five-turn and explicit-remember triggers remain enabled. All triggers deduplicate
+completed, queued and running work per memory scope; enabling project memory does
+not repeat already processed global turns. Restart and restored authentication use
+the same persisted activity clock and job receipts, so eligible work catches up
+without resetting the 30-minute wait or duplicating processed turns. Idle updates
+preserve session pins and do not wait for model completion. Failed attempts are not
+resubmitted by idle polling until at least 30 minutes after their recorded finish.
+The retired fixed-window checkpoints are no longer read or written.
+
+Each extraction receives the same session's completed conversation history through
+the trigger, with `new_message_ids` identifying the unprocessed messages for that
+batch. The prompt uses earlier messages as context and extracts new information
+from the marked messages. Processing progress records only the batch's new turns.
+
+When global memory is enabled, every batch also checks Personal Background with a
+separate maintenance prompt, even without new background entries. Existing background
+queries the current batch's other extracted dimensions using lexical BM25. Matched raw
+evidence can revise existing background, but cannot independently create background
+entries or import project details. Only evidence cited by the maintenance result and its
+full source messages are retained in the global library for independent provenance;
+project maintenance still follows its own switch. In both libraries, unchanged consolidated
+results complete the batch without increasing the library revision. Overview reuse continues
+to follow the existing generation-input comparison. Global and project overviews
+remain separate. After extraction, the enabled global and project maintenance/overview
+chains run concurrently under their existing per-library writer locks. All child work
+settles before the batch returns; successful scopes are reused on retry. Database
+transactions and file publication retain their existing serialization. The other
+dimensions retain their existing maintenance behavior.
+
+At local 02:00, Serve flushes completed conversations below the five-turn threshold,
+consolidates each enabled library through the session's selected model and existing
+usage-accounting path, then releases idle session pins. Active tasks keep their old
+indexes and release after completion, before their next question. Startup catches up
+with the latest missed daily boundary; conversation records are retained. The scheduler
+joins actual background work during shutdown.
+
+File bodies are immutable, content-addressed revisions. Current indexes and session
+pins share them; garbage collection keeps current and referenced file revisions.
+Raw extraction evidence and its provenance remain in their existing tables. No database
+merge or historical-data migration is performed.
+
+| File operation | macOS | Windows |
+| --- | --- | --- |
+| Read and publish | Existing native private-directory handles; reject symlink redirection | Existing native private-directory handles; reject reparse redirection |
+| Local edits | UTF-8 Markdown; LF and CRLF accepted; compare observed text before replacement | Same text and conflict semantics; native sharing rules remain authoritative |
+| Missing/unreadable file | Confirmed absence removes the current entry; other read failures retain it | Same distinction, including access/sharing failures |
+| Clock | Local calendar boundary at 02:00, persisted completion date | Same local calendar and startup catch-up semantics |
+
+Deterministic coverage lives in `contract_memory_versions`, `contract_builtin_projects`
+and the existing memory, session and content suites. Native platform and real-model
+product acceptance remain separate from these contracts.
+
 ## Thread Completion Accounting
 
 `Activities.observe_thread` and `Activities.to_thread` release their reservations
@@ -47,6 +171,36 @@ a completion receipt.
 `Activities.observe_thread` and `Activities.to_thread` release the count in the worker's `finally`, completing cleanup before publishing its result or exception. Completion callbacks remain an idempotent cleanup fallback for work that never starts and retrieve unobserved exceptions. Cancelling the awaiting coroutine does not release the count for a worker that is still running. An observation barrier grants no new execution admission during maintenance; callback scheduling or waiting for another event-loop tick is not proof that the actual work has completed.
 
 <a id="task-archive-consent--任务归档确认"></a>
+## Session restoration I/O / 会话恢复 I/O
+
+`Activities.finish_thread` composes the existing tracked worker and completion
+barrier. Session restoration uses it for catalog access, project validation,
+writable-root admission, model persistence, recovery writes, fork-history
+transactions and durable snapshot reads. Repeated cancellation is delivered only
+after the worker completes, so the caller retains its open/lifecycle locks and
+activity ownership until actual I/O cleanup. Maintenance still rejects new roots
+and waits for admitted work; this is not permission to skip resource draining.
+
+Runtime calls, asynchronous locks, live session state and final memory projections
+remain on the event loop. Durable fork replay is loaded in a worker before local
+input references are applied on the loop; the existing worker-owned constructor
+still hydrates its initial history. SQLite notification initialization and commit
+delivery, ownership checks, directory qualification and permission failures are
+unchanged. The same mechanism applies on macOS and Windows without changing HTTP
+deadlines or retry policy. Windows cold-entry and restart acceptance require the
+corresponding installed package; local contracts are not that evidence.
+
+`Activities.finish_thread` 组合既有受管工作线程与完成屏障。会话恢复中的目录读取、
+项目校验、可写根准入、模型持久化、恢复写入、分支历史事务和持久快照读取复用该
+机制。重复取消也须等工作线程完成才向调用方交付，因此打开锁、生命周期锁和活动
+归属持续到实际 I/O 清理完成。维护仍拒绝新 root 并等待已准入工作，不跳过资源排空。
+
+Runtime 调用、异步锁、会话内存状态和最终内存投影仍由事件循环持有。分支历史先在
+工作线程读取，再在循环内恢复本地输入引用；既有工作线程构造路径仍完成首次历史
+加载。SQLite 通知初始化及提交派发、归属校验、目录资格和权限失败语义保持不变。
+macOS 与 Windows 使用同一机制，不改变 HTTP 截止或重试策略。Windows 冷进入及
+重启验收须使用对应安装包，本地契约测试不能替代该证据。
+
 ## Task Archive Consent
 
 The archive request accepts `stop_running`. When false, the session owner uses its
@@ -116,11 +270,28 @@ Request sampling starts only if DEBUG or WARNING is enabled when the request is 
 | --- | --- |
 | `scholarseed` / `scholarseed-desktop` | Launch the Electron desktop product |
 | `scholarseed-serve` | Launch the backend, bound to the local loopback address by default |
-| `scholarseed-bridge` | Controlled compatibility CLI for a host-provided authenticated scope; ordinary Agents use the `scholarseed_bridge` model tool |
+| `scholarseed-cli` | Stateless CLI for product operations in the current host-authorized turn |
 
-The wheel retains this CLI. Desktop bundles place its relocatable launcher in `backend/compat/`, outside the Agent PATH; other launchers remain in `backend/bin/`. Compatibility callers must have a valid host-provided scope. The CLI does not provide model callback identity and cannot replace operations that require it. Do not copy credentials.
+Desktop places its relocatable launcher in `backend/bin/` on the Agent PATH. Each admitted turn receives only a private context-file locator through its Thread execution environment. The CLI reads that immutable file for each invocation, sends one request, and exits. It does not read tokens from environment variables or accept credentials as command arguments. Serve binds authorization to the live session, turn, attachment and permissions; completion or cancellation revokes the grant. The dedicated native `update_plan` and `publish_artifacts` tools remain available.
 
 Desktop always starts with `auth-mode=off` and `ownership-axis=machine`; standalone Serve supports an explicitly configured authentication mode. Model connection credentials are independent of the local HTTP access mode.
+
+<a id="native-responses-routing"></a>
+## Native Responses Routing / 原生 Responses 路由
+
+The model bridge forwards only `session-id`, `thread-id`, and `x-codex-turn-state`
+from native Responses requests, and returns `x-codex-turn-state` from successful
+Responses replies. The native client owns the opaque state: it replays it within
+one turn and starts fresh on the next turn. The bridge never stores it in a
+registration, credential, or pooled HTTP client. Chat Completions conversion does
+not inherit these headers; product authentication and revocation remain authoritative.
+This preserves the upstream routing contract; it does not guarantee prompt-cache hits.
+
+模型桥接仅向原生 Responses 上游透传请求中的 `session-id`、`thread-id` 与
+`x-codex-turn-state`，并从成功的 Responses 响应回传 `x-codex-turn-state`。
+原生客户端负责该不透明状态的生命周期：同一轮内回传，下一轮重新获取。
+桥接不将它保存在注册项、凭据或共享 HTTP 客户端中，Chat Completions 转换路径
+不继承这些头；产品认证与撤销仍由既有机制控制。该行为修复路由协议，不保证缓存命中。
 
 <a id="responses-summary-dialects--responses-摘要方言"></a>
 ## Responses Summary Dialects
@@ -149,7 +320,7 @@ Downloads retain the anonymous Cookie issued by the service; after same-origin r
 Installation reuses the user skill installer and rejects cross-platform path traversal, symlinks, and overwriting an existing name. It stores the marketplace URL, slug, and version in `.origin.json` at the user skill root, then refreshes discovery through the existing native inventory configuration chain.
 Installation channel and the package's upstream source are independent. The upload, marketplace-install, creation, and GitHub-import entry points record `installationSources` in product skill state; listings return `installationSource`. An old `.origin.json` inside an uploaded ZIP does not change the channel of that upload. If no trusted history exists, return `unknown`; do not infer that an item was uploaded because its source record is missing. Deleting a user skill also removes its channel record. System-provided cards always display “官方” (“Official”).
 Installed items belong under “我添加的” (“Added by me”), are not mixed with bundled skills, and do not bypass later dependency or third-party authorization requirements. “我添加的” reads metadata from mapped SkillHub sources in the UI language and reuses their `displayName` as the title, keeping it consistent with the marketplace. If the remote title is missing or unavailable, retain the local name; do not change the skill identity or installation record.
-The built-in `find-skill` is based on the deployed `skillhub-registry`, retains upstream sources, and uses the `scholarseed_bridge` model tool's `skill/search`, `detail`, `list`, and `document` operations to read marketplace and local skills. `install`, `enable`, `disable`, `update`, and `delete` reuse the same capabilities management service. No external CLI installation is required, and the model cannot choose a registry or installation directory or publish remotely.
+The built-in `find-skill` is based on the deployed `skillhub-registry`, retains upstream sources, and uses the `scholarseed-cli skill` CLI's `search`, `detail`, `list`, and `document` operations to read marketplace and local skills. `install`, `enable`, `disable`, `update`, and `delete` reuse the same capabilities management service. The CLI is bundled, and the model cannot choose a registry or installation directory or publish remotely.
 Write operations must pass through a real confirmation card in the current turn and recheck permissions and context before execution. Retrying the same `client_op_id` in the same turn reuses the completed receipt; a different target or parameters require a new ID. Installation uses a fixed version. Updates check the original source and expected previous version. The constraints that preinstalled skills cannot be deleted and required skills cannot be disabled remain unchanged.
 After writing, verify local state through `skill/list`; do not conflate installed, enabled, currently available, and loaded in the current turn. An item is shown as installed only when both source URL and slug match. Serve provides `registryAliases` for the supported default registry addresses, ignoring trailing slashes to prevent duplicate installations after an address change. Other environment-overridden addresses and different subpaths on the same origin remain distinct; do not merge by hostname or skill name. Existing source records are not rewritten; new installation records store the normalized full base URL. Source equivalence does not expand download-origin or allowlist trust.
 
@@ -297,7 +468,18 @@ The packaged default configuration source for a Windows per-user installation us
 <a id="windows-会话目录属性权限"></a>
 ## Windows Session Directory Attribute Permissions
 
-Default sessions continue to use Home/service/sessions/session-ID; neither old nor new sessions are migrated. The composition root passes only the three product directories Home, service, and sessions to sandbox permission preparation, adding non-inheritable read-attributes permission to each directory itself. It does not grant permissions recursively, expose directory listing or private file contents, or change UAC. Private-directory validation accepts this exact metadata permission; file permissions and inherited/content permissions remain strictly rejected. Home/projects remains in use for Trace ledger lookup and is not repurposed as the session workspace.
+Historical unassigned sessions continue to use Home/service/sessions/session-ID after acquiring Literature Overview project membership. Their branches receive independent session directories in the project. New unassigned sessions use the registered Literature Overview project. The composition root passes only the three product directories Home, service, and sessions to sandbox permission preparation, adding non-inheritable read-attributes permission to each directory itself. It does not grant permissions recursively, expose directory listing or private file contents, or change UAC. Private-directory validation accepts this exact metadata permission; file permissions and inherited/content permissions remain strictly rejected. Home/projects remains in use for Trace ledger lookup and is not repurposed as the session workspace.
+
+Bridge execution contexts use the OS-resolved ProgramData account/profile namespace
+on Windows. Resource preparation grants the verified sandbox group shared read
+access to live contexts and traversal within the product-owned namespace; it does
+not repair ProgramData or user-profile permissions. Only trusted host authorities
+may write these files, and the server still enforces live-turn authority and
+revocation. This policy does not provide peer-session credential confidentiality.
+macOS retains its private Home store and per-execution read scope. See the
+[Bridge authorization contract](../../docs/architecture/serve.md#product-tool-contract-discovery-and-bounded-correction)
+for the platform boundaries and required real-runtime verification.
+
 <a id="启动健康与能力"></a>
 ## Startup Health and Capabilities
 

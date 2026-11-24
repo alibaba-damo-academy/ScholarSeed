@@ -117,12 +117,12 @@ test('project, review and AI search tabs redraw while preserving canonical title
   const before = structuredClone(tabs)
   assert.deepEqual(
     tabs.map((tab) => workbenchTabTitle(tab, literature, workbench)),
-    ['项目', '审阅修改 · 3', 'AI检索：量子计算 / AI']
+    ['项目', '审阅修改 · 3', '检索：量子计算 / AI']
   )
   await locale.changeLanguage('en')
   assert.deepEqual(
     tabs.map((tab) => workbenchTabTitle(tab, literature, workbench)),
-    ['Projects', 'Review changes · 3', 'AI search: 量子计算 / AI']
+    ['Projects', 'Review changes · 3', 'Search: 量子计算 / AI']
   )
   assert.deepEqual(tabs, before)
   assert.equal(review.id, 'review:project%20%2F%20%E7%94%B2:batch%3A1')
@@ -137,7 +137,7 @@ test('project, review and AI search tabs redraw while preserving canonical title
   )
   assert.equal(
     workbenchTabTitle(literatureSearchTab('empty', ''), literature, workbench),
-    'AI search: '
+    'Search: '
   )
 })
 

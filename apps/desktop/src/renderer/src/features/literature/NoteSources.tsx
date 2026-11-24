@@ -365,7 +365,7 @@ export function NoteSources({
               </div>
             </ScrollArea>
             <DialogFooter className="pb-[var(--vds-space-2)]">
-              <Button variant="outline" onClick={() => setInsert(null)}>
+              <Button variant="ghost" onClick={() => setInsert(null)}>
                 {t('noteSources.cancel')}
               </Button>
               <Button

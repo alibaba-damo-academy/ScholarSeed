@@ -48,5 +48,5 @@ Review the final diff and summarize the change, verification and remaining gaps.
 For source locations, name the actual project-relative file and put any line
 number in the label when using a clickable session-file link, not its target.
 Do not fabricate clickable files or apply CLI line-suffix syntax to product links.
-User-facing file deliverables follow the [file-artifacts guide](scholarseed-bridge/guides/artifacts.md);
+User-facing file deliverables follow the [file-artifacts guide](scholarseed-cli/guides/artifacts.md);
 an incidental source edit is not automatically a published deliverable.

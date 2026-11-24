@@ -27,6 +27,7 @@ const { ensureRipgrep } = require('../../../../scripts/shared/ripgrep.cjs')
 const { checkToolchain, ensureNodeDependencies } = require('../../../../scripts/pre/toolchain.cjs')
 const { stageNotices } = require('./notices.cjs')
 const { prepareNative, readNative, productSigning } = require('./seal.cjs')
+const { APPLICATION_LAYOUT } = require('./layout.cjs')
 const { LIBRARIES, libraries } = require('../../native/libraries.cjs')
 const velopack = require('./velopack.cjs')
 const { finalResult } = require('./acceptance.cjs')
@@ -35,6 +36,7 @@ const { buildShipIt } = require('./shipit.cjs')
 const { buildSquirrel } = require('./squirrel.cjs')
 const engine = require('./engine.cjs')
 const { prepareHandoff, policyFor } = require('./handoff.cjs')
+const { prepareCLI } = require('./cli.cjs')
 const VERIFICATION_DIRECTORY = 'velopack-install'
 let dependencies
 
@@ -50,6 +52,7 @@ const APPLE_TEAM_ID = /^[A-Z0-9]{10}$/
 const STAGES = new Set(['backend', 'dir', 'installer'])
 const PUBLIC_TYPES = new Set(['preview', 'release'])
 const CANDIDATE_FLAG = '--candidate'
+const UPDATE_BRIDGE_FLAG = '--macos-update-bridge'
 const BUILD_OPTION_KEYS = new Set([
   'stage', 'type', 'version', 'build-number', 'platform', 'arch', 'result',
   'update-base-url', 'team-id', 'windows-publisher', 'activation-public-keys',
@@ -70,6 +73,8 @@ const CREDENTIAL_ENV_PREFIXES = [
 // The published version is a plain three-part SemVer; the build stamp lives in its
 // own field, so a version string never carries a timestamp or a commit suffix.
 const SEMVER_VERSION = /^\d+\.\d+\.\d+$/
+const VERSION_BRANCH = /^(?:preview|release)\/(\d+\.\d+\.\d+)$/
+const UNKNOWN_BRANCH = 'unknown'
 const BUILD_NUMBER = /^\d{12}$/
 // Beijing 恒为 UTC+8（中国无夏令时），构建号直接加该固定秒数偏移。
 const BUILD_NUMBER_OFFSET_SECONDS = 8 * 3600
@@ -88,61 +93,13 @@ const BUILD_TYPES = {
 }
 const OBSOLETE_ENV_PREFIX = 'VEDA_'
 const OBSOLETE_ENV_ALLOWED = new Set(['VEDA_DESKTOP_DEFAULT_CONFIG'])
-// P1 实验开关（proposal 108 §6）：=1 时生成 ZIP 直解压候选包（useZip + differentialPackage:false
-// 成对写入）。默认（未设/为空）保持 package.json 现状。实验对照与生产启用由门槛决定，
-// 不由这个开关单方面翻转。
-const NSIS_ZIP_ENV = 'SCHOLARSEED_NSIS_USE_ZIP'
 
-/**
- * NSIS 配置解析 + 配对不变量守卫。
- *
- * 26.15.7 NsisTarget 的归档格式是 `!isBuildDifferentialAware && useZip ? "zip" : "7z"`，
- * 而模板 defines（COMPRESSION_METHOD/ZIP_COMPRESSION）只看 useZip：单独启用 useZip 会把
- * 7z 字节以 app-64.zip 之名嵌进安装器，运行期 nsisunz 解压必失败（不可安装产物）。
- * 因此 useZip 为 true 时 differentialPackage 必须显式为 false，缺一即拒绝构建。
- */
-function resolveNsisConfiguration(base, env = process.env) {
-  const nsis = { ...(base.nsis || {}) }
-  const requested = String(env[NSIS_ZIP_ENV] || '').trim()
-  if (requested === '1') {
-    nsis.useZip = true
-    nsis.differentialPackage = false
-  } else if (requested !== '') {
-    throw new Error(`${NSIS_ZIP_ENV} accepts only "1" (ZIP candidate) or unset/empty (default)`)
-  }
-  if (nsis.useZip === true && nsis.differentialPackage !== false) {
-    throw new Error(
-      'nsis.useZip=true requires nsis.differentialPackage=false: electron-builder would otherwise embed a 7z archive named app-64.zip, producing an uninstallable installer'
-    )
-  }
-  return nsis
-}
-
-/**
- * 构建证据（proposal 108 §3/§12「模板漂移」）：manifest 声明版本、实际解析版本与
- * NSIS 解压模板摘要一起进 result.json。升级 electron-builder 后模板摘要变化即提示
- * 重跑路径/日志/故障矩阵，不以注释里的旧版本作证据。
- */
-async function builderEvidence(nsisConfiguration) {
-  const { verify } = loadDependencies()
+function builderEvidence() {
   const builderManifest = require.resolve('electron-builder/package.json', { paths: [DESKTOP] })
   const libraryManifest = createRequire(builderManifest).resolve('app-builder-lib/package.json')
-  const declared =
-    (PACKAGE.devDependencies && PACKAGE.devDependencies['electron-builder']) ||
-    (PACKAGE.dependencies && PACKAGE.dependencies['electron-builder']) ||
-    ''
-  const template = path.join(
-    path.dirname(libraryManifest),
-    'templates',
-    'nsis',
-    'include',
-    'extractAppPackage.nsh'
-  )
   return {
-    declaredVersion: declared,
+    declaredVersion: PACKAGE.devDependencies['electron-builder'],
     resolvedVersion: JSON.parse(fs.readFileSync(libraryManifest, 'utf8')).version,
-    extractTemplateSha256: fs.existsSync(template) ? await verify.sha256(template) : null,
-    nsis: nsisConfiguration,
   }
 }
 
@@ -179,7 +136,6 @@ function loadDependencies() {
     brandLauncher: require('./branding.cjs').brandLauncher,
     normalizeTexliveTree: require('./texlive.cjs').normalizeTexliveTree,
     verify: require('./verify.cjs'),
-    verifyOfficeAssets: require('../pre/office-assets.cjs').verifyOfficeAssets,
     bundle: require('./bundle.cjs').bundle,
     packWindowsComponents: require('./bundle.cjs').packWindowsComponents,
     targets: require('../shared/target.cjs'),
@@ -240,7 +196,7 @@ function installedDmgbuild(context) {
 function buildArguments(argv) {
   const result = {}
   for (let index = 0; index < argv.length; index += 1) {
-    if (argv[index] === CANDIDATE_FLAG || argv[index] === '--install') {
+    if (argv[index] === CANDIDATE_FLAG || argv[index] === '--install' || argv[index] === UPDATE_BRIDGE_FLAG) {
       result[argv[index].slice(2)] = true
       continue
     }
@@ -307,6 +263,10 @@ function options(argv) {
   if (result.candidate && !PUBLIC_TYPES.has(result.type)) {
     throw new Error('--candidate is only valid with preview or release')
   }
+  const bridge = result[UPDATE_BRIDGE_FLAG.slice(2)]
+  if (bridge && (result.platform !== 'darwin' || result.stage === 'backend'))
+    throw new Error(`${UPDATE_BRIDGE_FLAG} requires a macOS application or installer stage`)
+  result.applicationLayout = bridge ? APPLICATION_LAYOUT.directory : APPLICATION_LAYOUT.asar
   Object.assign(result, policy, { target: selected })
   if (result.candidate) result.signed = false
   if (result.stage === 'installer') result.stage = selected.installer
@@ -423,6 +383,7 @@ function help() {
   --version X.Y.Z
   --build-number YYYYMMDDHHMM   (default: HEAD commit time, Beijing)
   --candidate
+  --macos-update-bridge   (macOS app/installer with a physical Electron app directory)
   --install
   --result NEW_PATH
   --verification-root ABSOLUTE_PATH   (Windows private verification leaf parent)
@@ -438,17 +399,46 @@ Windows installer requires vpk 1.2.161 (--vpk); --velopack-base selects a prior 
 function provenance(snapshot = sourceSnapshot(REPO), repo = REPO) {
   const commit = snapshot.commit
   const currentBranch = command('git', ['branch', '--show-current'], { cwd: repo })
-  const branch = currentBranch || 'unknown'
+  const branch = currentBranch || UNKNOWN_BRANCH
   const remote = DEFAULT_REMOTE
   return { branch, commit, remote, clean: snapshot.clean, snapshot }
 }
 
-function sourceInputs(args, repo = REPO) {
+function versionBranches(source, repo, environment) {
+  if (source.branch !== UNKNOWN_BRANCH) return [source.branch]
+  if (environment.CI_COMMIT_REF_NAME) {
+    if (environment.CI_COMMIT_SHA !== source.commit) {
+      throw new Error('CI source ref must be bound to the checked-out commit')
+    }
+    return [environment.CI_COMMIT_REF_NAME]
+  }
+  const remotePrefix = `${DEFAULT_REMOTE}/`
+  const branches = command('git', ['for-each-ref', '--points-at', source.commit,
+    '--format=%(refname:lstrip=2)', 'refs/heads', `refs/remotes/${DEFAULT_REMOTE}`], { cwd: repo })
+    .split(/\r?\n/).map(ref => ref.startsWith(remotePrefix) ? ref.slice(remotePrefix.length) : ref)
+    .filter(ref => VERSION_BRANCH.test(ref))
+  if (new Set(branches.map(ref => VERSION_BRANCH.exec(ref)[1])).size > 1) {
+    throw new Error('source commit has conflicting version branches; check out the intended branch or supply a commit-bound CI ref')
+  }
+  return branches
+}
+
+function sourceInputs(args, repo = REPO, environment = process.env) {
   const snapshot = sourceSnapshot(repo)
   if ((args.type !== 'dev' || args.candidate) && !snapshot.clean) {
     throw new Error('package requires a clean worktree')
   }
-  return provenance(snapshot, repo)
+  const source = provenance(snapshot, repo)
+  if (args.type !== 'dev' || args.candidate) {
+    const version = args.version || environment.SCHOLARSEED_DESKTOP_VERSION || PACKAGE.version
+    for (const branch of versionBranches(source, repo, environment)) {
+      const expected = VERSION_BRANCH.exec(branch)?.[1]
+      if (expected && expected !== version) {
+        throw new Error(`source branch ${branch} does not match build version ${version}`)
+      }
+    }
+  }
+  return source
 }
 
 /**
@@ -677,10 +667,10 @@ function writeBuilderConfiguration(context, args) {
       ? { ...entry, from: path.join(context.resourceRoot, path.basename(entry.from)) }
       : entry
   )
+  extraResources.find(entry => entry.to === 'renderer').filter = ['**/*', '!office{,/**/*}']
   if (selected.platform === 'win32') {
     const backend = extraResources.find(entry => entry.to === 'backend')
-    backend.filter = ['**/*', ...[...Object.values(WINDOWS_BUNDLED_RUNTIME_DIRS), 'components'].map(name => `!${name}{,/**/*}`)]
-    extraResources.find(entry => entry.to === 'renderer').filter = ['**/*', '!office{,/**/*}']
+    backend.filter = ['**/*', ...[...Object.values(WINDOWS_BUNDLED_RUNTIME_DIRS), 'office', 'components'].map(name => `!${name}{,/**/*}`)]
     extraResources.push({ from: path.join(context.resourceRoot, 'components'), to: 'components' })
     extraResources.push({ from: path.join(context.resourceRoot, 'handoff'), to: 'handoff' })
   }
@@ -688,7 +678,6 @@ function writeBuilderConfiguration(context, args) {
   if (selected.platform === 'darwin')
     extraResources.push({ from: path.join(context.resourceRoot, 'desktop'), to: 'desktop' })
   const filename = path.join(context.runDirectory, 'electron-builder.json')
-  const nsisConfiguration = resolveNsisConfiguration(PACKAGE.build)
   const protectedGeneration = context.closure?.protected?.generation
   if (typeof protectedGeneration !== 'string' || !/^[a-f0-9]{64}$/.test(protectedGeneration)) {
     throw new Error('verified protected generation is required before packaging')
@@ -696,7 +685,6 @@ function writeBuilderConfiguration(context, args) {
   const config = {
     ...PACKAGE.build,
     files: [...PACKAGE.build.files, `out/protected/${protectedGeneration}/**/*`],
-    nsis: nsisConfiguration,
     electronDist:
       cachedElectronDistribution(context, args) ||
       path.join(DESKTOP, 'node_modules', 'electron', 'dist'),
@@ -704,7 +692,9 @@ function writeBuilderConfiguration(context, args) {
     directories: { ...PACKAGE.build.directories, output: context.output },
     extraMetadata: { version: args.version, author: PACKAGE.author },
     extraResources,
-    asarUnpack: libraries(args.platform).map(name => `out/main/${name}`),
+    ...(context.applicationLayout === APPLICATION_LAYOUT.directory
+      ? { asar: false }
+      : { asarUnpack: libraries(args.platform).map(name => `out/main/${name}`) }),
     artifactName: `${ARTIFACT_BASENAME}-${args.version}-${selected.archType}.\${ext}`,
     afterPack: path.join(__dirname, 'sign.cjs'),
     afterAllArtifactBuild: path.join(__dirname, 'verify.cjs'),
@@ -728,7 +718,6 @@ function writeBuilderConfiguration(context, args) {
   }
   fs.accessSync(path.join(DESKTOP, selected.icon), fs.constants.R_OK)
   verify.atomicJSON(filename, config)
-  context.nsis = nsisConfiguration
   return filename
 }
 
@@ -755,7 +744,8 @@ function acquireMutex() {
 }
 
 function buildRunDirectory(releaseRoot, args) {
-  return path.join(releaseRoot, `${args.type}-${args.platform}-${args.arch}`)
+  const suffix = args.applicationLayout === APPLICATION_LAYOUT.directory ? '-update-bridge' : ''
+  return path.join(releaseRoot, `${args.type}-${args.platform}-${args.arch}${suffix}`)
 }
 
 function resultBase(context, args, source, runtime, builder) {
@@ -792,6 +782,7 @@ function resultBase(context, args, source, runtime, builder) {
         platform: args.platform,
         arch: args.arch,
         arch_type: args.target.archType,
+        ...(context.applicationLayout === APPLICATION_LAYOUT.directory ? { application_layout: context.applicationLayout } : {}),
       },
       publishable: !args['skip-check'] && !args.candidate && args.type !== 'dev',
       verification_skipped: args['skip-check'] === true,
@@ -830,7 +821,7 @@ async function main(argv = process.argv.slice(2)) {
     return null
   }
   const parsed = buildArguments(argv)
-  const source = sourceInputs({ type: buildType(argv, parsed), candidate: parsed.candidate })
+  const source = sourceInputs({ type: buildType(argv, parsed), candidate: parsed.candidate, version: parsed.version })
   const mutex = acquireMutex()
   try {
     // Locked npm dependencies are installed before any third-party module is loaded,
@@ -846,7 +837,6 @@ async function main(argv = process.argv.slice(2)) {
       targets,
       verify,
       verifyBuiltClosure,
-      verifyOfficeAssets,
     } = loadDependencies()
     const { hostArch } = targets
     const args = options(argv)
@@ -902,9 +892,9 @@ async function main(argv = process.argv.slice(2)) {
       platform: args.platform,
       arch: args.arch,
       archType: args.target.archType,
+      applicationLayout: args.applicationLayout,
       installer: args.target.installer,
       appId: args.platform === 'win32' ? product.product_id : PACKAGE.build.appId,
-      nsisGuid: PACKAGE.build.nsis?.guid,
       productName: PACKAGE.build.productName,
       icon: path.join(DESKTOP, args.target.icon),
       runtime,
@@ -959,10 +949,18 @@ async function main(argv = process.argv.slice(2)) {
     // 其它平台保持 -I 不变。
     const productLibs = path.join(backend, PYLIBS_DIRNAME)
     const productFlags = args.platform === 'win32' ? ['-s', '-B'] : ['-I', '-B']
-    // 技能依赖门禁（prebundle --provision/verify）用 shutil.which 解析产品 console script
-    // （如 scholarseed-bridge）。P2a 组件化后这些 launcher 在 backend/bin，不在宿主 PATH
-    // （CI 不激活仓库 venv），故把产品自有 launcher 目录前置进门禁 PATH，不依赖宿主环境。
     const productBinDir = path.join(backend, 'bin')
+    const productCLI = await timedAsync('cli.build', () => prepareCLI({
+      repo: REPO, bin: productBinDir, runDirectory, goArchive: args['go-archive'], environment,
+    }))
+    if (args.platform === 'win32' && args.signed) {
+      const signing = require('./windows-sign.cjs')
+      await signing.signFile(productCLI)
+      signing.verify(productCLI, context.product.config.expected_windows_publisher)
+    }
+    context.cli = {sha256: await verify.sha256(productCLI)}
+    if (args.platform === 'darwin')
+      context.cli.executableSha256 = await executableDigest(productCLI)
     // Codex ships separately from the Python console scripts; skill checks must
     // discover the staged executable without relying on a host installation.
     const codexBinDir = path.join(backend, 'codex-runtime', 'bin')
@@ -990,6 +988,8 @@ async function main(argv = process.argv.slice(2)) {
           '-m',
           'service.cli.prebundle',
           '--build',
+          '--cli-catalog',
+          path.join(REPO, 'apps', 'cli', 'internal', 'catalog', 'operations.json'),
           '--source',
           context.skillSource,
           '--lock',
@@ -1126,7 +1126,6 @@ async function main(argv = process.argv.slice(2)) {
         )
       }
       verify.atomicJSON(context.file, context)
-      await verifyOfficeAssets(DESKTOP)
       const vite = path.join(
         DESKTOP,
         'node_modules',
@@ -1134,7 +1133,7 @@ async function main(argv = process.argv.slice(2)) {
         process.platform === 'win32' ? 'electron-vite.cmd' : 'electron-vite'
       )
       timed('frontend.build', () => run(vite, ['build'], { env: environment }))
-      context.closure = verifyBuiltClosure(DESKTOP, context.native)
+      context.closure = verifyBuiltClosure(DESKTOP, context.native, context.applicationLayout)
       process.env[CONTEXT_ENV] = context.file
       context.builderConfig = writeBuilderConfiguration(context, args)
       if (args.platform === 'win32') context.buildPhase = 'application'
@@ -1173,7 +1172,7 @@ async function main(argv = process.argv.slice(2)) {
       verify.atomicJSON(path.join(runDirectory, 'installer.json'), installer)
     }
     source.snapshotAfter = assertSource(source)
-    builder ||= args.platform === 'win32' ? { engine: 'velopack', version: velopack.VERSION } : await builderEvidence(context.nsis || resolveNsisConfiguration(PACKAGE.build))
+    builder ||= args.platform === 'win32' ? { engine: 'velopack', version: velopack.VERSION } : builderEvidence()
     const base = context.resultBase || resultBase(context, args, source, runtime, builder)
     base.source = source
     verify.atomicJSON(context.file, context)
@@ -1209,7 +1208,6 @@ module.exports = {
   localDmgbuild,
   installedDmgbuild,
   logDmgCopy,
-  resolveNsisConfiguration,
   payloadStatistics,
   resultBase,
 }

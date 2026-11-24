@@ -621,6 +621,13 @@ test('figure explanation omits page navigation while other reading outputs retai
   assert.match(source, /showEvidence &&\s*evidencePages\(content.evidence\)/)
 })
 
+test('PDF AI reading renders math in streaming and completed explanations', () => {
+  const source = readFileSync(new URL('./pdf/Reading.tsx', import.meta.url), 'utf8')
+  assert.match(source, /<Markdown text=\{floatingPreview\} pending=\{busy\} math \/>/)
+  assert.match(source, /<Markdown text=\{floatingResult\?\.text \?\? figureText\} math \/>/)
+  assert.match(source, /<Markdown text=\{content\.text \?\? ''\} math \/>/)
+})
+
 test('PDF owns its toolbar so the Dock does not reserve an empty row', () => {
   const feature = readFileSync(new URL('./feature.tsx', import.meta.url), 'utf8')
   assert.match(feature, /kind: 'pdf',[\s\S]*toolbar: 'viewer'/)
@@ -742,9 +749,9 @@ test('figure explanation keeps a stable toolbar button and replaces in-flight st
   )
   assert.match(reading, /<rect x="160" y="36" width="24" height="96"/)
   assert.match(reading, /M178 168L190 224L202 207L220 223L230 212L212 196L230 184/)
-  assert.match(reading, /border-l border-\[var\(--vds-border-default\)\]/)
+  assert.match(reading, /border-l border-\[var\(--vds-divider-default\)\]/)
   assert.match(reading, /strokeDasharray="7 7"/)
-  assert.doesNotMatch(reading, /border-r border-\[var\(--vds-border-default\)\]/)
+  assert.doesNotMatch(reading, /border-r border-\[var\(--vds-divider-default\)\]/)
   assert.doesNotMatch(reading, /selectFigure: \([^)]*\) => \{ setFigure\(false\)/)
   assert.match(viewer, /event\.key !== 'Escape'/)
   assert.match(viewer, /cropBox\.width >= MIN_FIGURE_SELECTION_PX/)
@@ -831,7 +838,7 @@ test('PDF surfaces exit figure selection through one transition', () => {
   )
   assert.match(
     reading,
-    /toggleInterpretation[\s\S]*exitFigureSelection\(\)[\s\S]*onExclusiveSurfaceOpen\(\)/
+    /changeInterpretation[\s\S]*exitFigureSelection\(\)[\s\S]*onExclusiveSurfaceOpen\(\)/
   )
   assert.match(
     reading,
@@ -1035,7 +1042,7 @@ test('document translation pairs every PDF page with a same-scale translation pa
     translation,
     /compact \? 'text-\[length:var\(--vds-pdf-translation-body-font-size\)\] font-\[var\(--vds-fw-regular\)\] leading-\[var\(--vds-pdf-translation-line-height\)\]' : 'text-sm leading-\[var\(--vds-pdf-reading-content-line-height\)\]'/
   )
-  assert.match(translation, /sentence\.heading \? 'font-\[var\(--vds-fw-semibold\)\]' : ''/)
+  assert.match(translation, /sentence\.heading \? 'font-\[var\(--vds-fw-medium\)\]' : ''/)
   assert.match(translation, /data-translation-paragraph=\{node\.id\}/)
   const menu = source.slice(source.indexOf('<Popover open={translationMenuOpen}'))
   assert.match(menu, /aria-pressed=\{panel === 'document_translation'\}/)
@@ -1075,7 +1082,7 @@ test('document translation pairs every PDF page with a same-scale translation pa
   )
   assert.match(
     documentSource,
-    /before:left-\[var\(--pdf-source-page-width\)\][\s\S]*before:bg-\[var\(--vds-border-default\)\]/
+    /before:left-\[var\(--pdf-source-page-width\)\][\s\S]*before:bg-\[var\(--vds-divider-default\)\]/
   )
   assert.match(
     documentSource,
@@ -1956,9 +1963,10 @@ test('literature PDF opening preserves attachment identity and record ownership'
   )
 
   assert.match(
-    store,
-    /openLiteratureAttachment: \(\s*id: string,\s*attachmentId\?: string,\s*page\?: number,\s*options\?: \{\s*projectId\?: string \| null;?\s*citation\?: Omit<CitationFocus, 'sequence'>;?\s*annotation\?: Omit<AnnotationFocus, 'sequence'>;?\s*selection\?: SelectionReveal\s*\}\s*\) => Promise<boolean>/
+    detail,
+    /openLiteratureAttachment\(item\.id, readingAttachment\.id, undefined, \{\s*openReading: true/
   )
+  assert.match(store, /options\?\.openReading \? \{ openReading: true \}/)
   assert.match(
     store,
     /detail\.attachments\.find\(\(candidate\) => candidate\.id === attachmentId\)/

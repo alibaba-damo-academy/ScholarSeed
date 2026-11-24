@@ -126,7 +126,7 @@ for (const skill of skills) {
     try {
       const receipt = frame.getByTestId('artifact-open')
       await expect(frame.getByTestId('receipt-toggle')).toHaveCount(0)
-      await expect(frame.getByTestId('receipt-preview')).toHaveCount(0)
+      await expect(frame.getByTestId('receipt-preview')).toBeVisible()
       await expect(frame.getByRole('button', { name: /打开文献：/ })).toHaveCount(0)
       await context.evaluate(() => { window.fixture.rejectNext = true })
       await receipt.click()
@@ -356,7 +356,7 @@ test('review composition keeps outline display and artifact operations without q
     await expect(receipt.getByRole('button')).toHaveCount(2)
     await expect(outline.frame.getByTestId('receipt-preview')).toHaveCount(0)
     await expect(outline.frame.getByTestId('artifact-more-actions')).toHaveCount(0)
-    await receipt.getByRole('button', { name: '打开', exact: true }).press('Enter')
+    await receipt.getByTestId('artifact-open-default').press('Enter')
     assert.deepEqual(await outline.context.evaluate(() => window.fixture.calls), [{ action: 'open-results', values: {} }])
     assert.equal(outline.component.actions.find(action => action.id === 'open-results')?.capability, 'navigation.open')
     await expect(outline.frame.getByRole('alert')).toHaveCount(0)

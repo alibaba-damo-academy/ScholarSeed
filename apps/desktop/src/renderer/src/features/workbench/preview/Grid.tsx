@@ -889,7 +889,7 @@ export function Grid(props: GridProps): React.JSX.Element {
                   column.index + 1 >= selected.left &&
                   column.index + 1 <= selected.right
                 )}
-                className="absolute top-0 flex items-center justify-center border-b border-r border-[var(--vds-spreadsheet-header-border)] bg-[var(--vds-spreadsheet-header-background)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-primary)] data-[highlighted=true]:bg-[var(--vds-spreadsheet-header-selected)] data-[highlighted=true]:[font-weight:var(--vds-fw-semibold)] data-[highlighted=true]:text-[var(--vds-spreadsheet-header-foreground)]"
+                className="absolute top-0 flex items-center justify-center border-b border-r border-[var(--vds-spreadsheet-header-border)] bg-[var(--vds-spreadsheet-header-background)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-primary)] data-[highlighted=true]:bg-[var(--vds-spreadsheet-header-selected)] data-[highlighted=true]:[font-weight:var(--vds-fw-medium)] data-[highlighted=true]:text-[var(--vds-spreadsheet-header-foreground)]"
                 style={{
                   left: positions.columns[column.index] + ROW_HEADER_WIDTH,
                   width: columnSize(column.index),
@@ -927,7 +927,7 @@ export function Grid(props: GridProps): React.JSX.Element {
                   data-highlighted={Boolean(
                     selected && row.index + 1 >= selected.top && row.index + 1 <= selected.bottom
                   )}
-                  className="absolute left-0 flex items-center justify-center border-b border-r border-[var(--vds-spreadsheet-header-border)] bg-[var(--vds-spreadsheet-header-background)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-primary)] data-[highlighted=true]:bg-[var(--vds-spreadsheet-header-selected)] data-[highlighted=true]:[font-weight:var(--vds-fw-semibold)] data-[highlighted=true]:text-[var(--vds-spreadsheet-header-foreground)]"
+                  className="absolute left-0 flex items-center justify-center border-b border-r border-[var(--vds-spreadsheet-header-border)] bg-[var(--vds-spreadsheet-header-background)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-primary)] data-[highlighted=true]:bg-[var(--vds-spreadsheet-header-selected)] data-[highlighted=true]:[font-weight:var(--vds-fw-medium)] data-[highlighted=true]:text-[var(--vds-spreadsheet-header-foreground)]"
                   style={{ top: row.start, width: ROW_HEADER_WIDTH, height: row.size }}
                   onClick={(event) => {
                     scroll.current?.focus()

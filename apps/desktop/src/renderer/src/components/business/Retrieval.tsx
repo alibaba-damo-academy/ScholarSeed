@@ -86,15 +86,17 @@ export function WebSearchRecord({
           unstyled
           disabled={!hasDetails}
           tabIndex={groupOpen ? 0 : -1}
-          className={`${TOOL_RUN_STEP_TRIGGER_CLASS} ${
+          className={`${TOOL_RUN_STEP_TRIGGER_CLASS} ${TOOL_ACTIVITY_LABEL_CLASS} ${
             showKeywordCount
               ? '!min-h-[var(--vds-control-height-sm)] !py-[0px]'
-              : `${TOOL_ACTIVITY_LABEL_CLASS} !py-[var(--vds-space-half)]`
+              : '!py-[var(--vds-space-half)]'
           }`}
           data-testid="web-search-node"
         >
           {statusIcon}
-          <span className="min-w-0 flex-1 break-words">{title}</span>
+          <span className="min-w-0 flex-1 break-words text-[length:var(--vds-font-body-lv1)]">
+            {title}
+          </span>
           {statusLabel ? <span className="sr-only">{statusLabel}</span> : null}
           {hasDetails ? (
             <span className={TOOL_RUN_STEP_CARET_CLASS}>

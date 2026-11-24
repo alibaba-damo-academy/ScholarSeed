@@ -288,7 +288,7 @@ function EvidenceContent({
           loading="lazy"
           onError={() => setImageFailed(true)}
           alt={citationText('citations.evidenceImageAlt', { page: previewPage })}
-          className="max-h-[var(--vds-assistant-citation-expanded-max-height)] w-full rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] object-contain"
+          className="max-h-[var(--vds-assistant-citation-expanded-max-height)] w-full rounded-[var(--vds-radius-3)] border border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)] object-contain"
         />
         <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
           <Badge size="sm" tone="warning">
@@ -871,7 +871,7 @@ function WebSourcePreview({
       </span>
       <span
         data-citation-source-title
-        className="text-[length:var(--vds-font-body-lv2)] [font-weight:var(--vds-fw-semibold)] leading-[var(--vds-assistant-source-title-line-height)] text-[var(--vds-text-primary)] [overflow-wrap:anywhere] group-hover:text-[var(--vds-brand-text-primary)]"
+        className="text-[length:var(--vds-font-body-lv2)] [font-weight:var(--vds-fw-medium)] leading-[var(--vds-assistant-source-title-line-height)] text-[var(--vds-text-primary)] [overflow-wrap:anywhere] group-hover:text-[var(--vds-brand-text-primary)]"
       >
         {preview?.title || citationDisplay(source).title}
       </span>
@@ -956,7 +956,7 @@ export function WebCitationLink({
       <HoverCardContent
         hosted
         aria-label={citationText('citations.webPreview')}
-        className="!w-[var(--vds-assistant-source-list-width)] !max-w-[var(--vds-popover-available-width)] rounded-[var(--vds-radius-6)] border-0 bg-[var(--vds-surface-raised)] p-[var(--vds-space-3)] !shadow-[var(--vds-shadow-2-center)] [font-weight:var(--vds-fw-regular)]"
+        className="!w-[var(--vds-assistant-source-list-width)] !max-w-[var(--vds-popover-available-width)] rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-pophover-default)] bg-[var(--vds-surface-raised)] p-[var(--vds-space-3)] !shadow-[var(--vds-shadow-2-center)] [font-weight:var(--vds-fw-regular)]"
       >
         <ScrollArea viewportClassName="max-h-[var(--vds-assistant-citation-expanded-max-height)]">
           {[source, ...additionalSources].map((item) => (
@@ -1223,7 +1223,7 @@ export function CitationSources({
             onScrollCapture={scrollbar.scroll}
             onPointerLeave={scrollbar.hide}
             className={[
-              'flex! max-h-[var(--vds-assistant-source-list-height)] !w-[var(--vds-assistant-source-list-width)] max-w-[var(--vds-popover-available-width)] flex-col overflow-hidden rounded-[var(--vds-radius-6)] border-0 bg-[var(--vds-surface-raised)] p-[var(--vds-space-2)] shadow-[var(--vds-shadow-2-center)]',
+              'flex! max-h-[var(--vds-assistant-source-list-height)] !w-[var(--vds-assistant-source-list-width)] max-w-[var(--vds-popover-available-width)] flex-col overflow-hidden rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-pophover-default)] bg-[var(--vds-surface-raised)] p-[var(--vds-space-2)] shadow-[var(--vds-shadow-2-center)]',
               !scrollbarVisible && '[&_[data-scroll-thumb]]:opacity-0',
             ].join(' ')}
           >

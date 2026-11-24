@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import { apiBase, DesktopSession, waitForFinishedTurn } from './fixtures/electron'
 import { createRuntime, seedLiveConfig } from './fixtures/runtime'
 
-const BROWSER_LIST_PROMPT = '请只调用一次 scholarseed_bridge 工具，capability 为 browser，operation 为 list，request 为空对象 {}，列出我在产品内打开的浏览器标签。不要用 shell、外部浏览器或其他工具代替。然后简短回复标签的站点。'
+const BROWSER_LIST_PROMPT = '请在当前会话 Shell 中只运行一次 scholarseed-cli browser list，列出我在产品内打开的浏览器标签，然后简短回复标签的站点。'
 const PUBLIC_PAGE = 'https://www.iana.org/'
 
 test('real Agent lists a page hosted inside the Desktop browser', async ({}, testInfo) => {
@@ -31,17 +31,19 @@ test('real Agent lists a page hosted inside the Desktop browser', async ({}, tes
       const result = await page.evaluate(() => window.scholarseed.browser.snapshot())
       return result.ok && result.snapshot.tabs.some(tab => tab.url.startsWith(PUBLIC_PAGE))
     }, { timeout: 45_000 }).toBe(true)
-    await openAccountSettings(page)
-    await page.getByTestId('account-settings-nav-browser').click()
-    await page.getByRole('button', { name: '高级设置', exact: true }).click()
-    const agentUse = page.getByTestId('browser-settings-agent-sites').getByRole('switch', { name: 'Agent Browser Use' })
-    await expect(agentUse).not.toBeChecked()
-    await agentUse.click()
+    const settings = await openAccountSettings(page)
+    await settings.getByTestId('account-settings-nav-browser').click()
+    await settings.getByRole('button', { name: '高级设置', exact: true }).click()
+    const agentUse = settings.getByTestId('browser-settings-agent-sites').getByRole('switch', { name: 'Agent Browser Use' })
+    if (!await agentUse.isChecked()) await agentUse.click()
     await expect(agentUse).toBeChecked()
-    await page.getByRole('dialog', { name: '设置' }).getByRole('button', { name: '关闭', exact: true }).click()
-    await page.getByTestId('composer-input').fill(BROWSER_LIST_PROMPT)
-    await expect(page.getByTestId('composer-send')).toBeEnabled({ timeout: 45_000 })
-    await page.getByTestId('composer-send').click()
+    await settings.getByRole('button', { name: '关闭', exact: true }).click()
+    const panel = page.getByTestId('ai-panel')
+    if (!await panel.isVisible()) await page.getByTestId('topbar-ai').click()
+    await panel.getByTestId('composer-input').fill(BROWSER_LIST_PROMPT)
+    const send = panel.getByTestId('composer-send')
+    await expect(send).toBeEnabled({ timeout: 45_000 })
+    await send.click()
     const turn = await waitForFinishedTurn(page)
     expect(turn.activeSession).toBeTruthy()
     const python = process.platform === 'win32'

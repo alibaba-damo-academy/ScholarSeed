@@ -175,7 +175,7 @@ export function Receipt({
           'flex min-w-0 flex-1 shrink items-center self-stretch justify-start gap-[var(--vds-space-2)] overflow-hidden !rounded-none !bg-transparent !py-0 text-left',
           compact
             ? '!border-0 !pl-[calc(var(--vds-space-4)-var(--vds-border-width-1))] !pr-[var(--vds-space-3)]'
-            : 'px-[var(--vds-space-3)]'
+            : 'px-[var(--vds-space-4)]'
         )}
       >
         <span
@@ -185,6 +185,7 @@ export function Receipt({
               ? 'flex size-[var(--vds-control-height-standard)] shrink-0 items-center justify-center'
               : ARTIFACT_ICON_CLASS,
             iconAppearance === 'bordered' && ARTIFACT_BORDERED_ICON_CLASS,
+            compact && iconAppearance === 'bordered' && '!rounded-[var(--vds-radius-4)]',
             iconAppearance === 'outline' &&
               (compact
                 ? `rounded-[var(--vds-radius-4)] [&_svg]:size-[var(--vds-icon-8)] ${ARTIFACT_ICON_COLOR_CLASS}`
@@ -213,9 +214,27 @@ export function Receipt({
             {count && ` ${count}`}
           </EllipsisText>
           {description && (
-            <EllipsisText className={ARTIFACT_DESCRIPTION_CLASS} tooltipPortalled>
-              {description}
-            </EllipsisText>
+            <span className="grid min-w-0">
+              <EllipsisText
+                className={ARTIFACT_DESCRIPTION_CLASS}
+                wrapperClassName={cx(
+                  'col-start-1 row-start-1',
+                  !busy && 'group-hover/receipt:invisible group-focus-within/receipt:invisible'
+                )}
+                tooltipPortalled
+              >
+                {description}
+              </EllipsisText>
+              {!busy && (
+                <EllipsisText
+                  className={ARTIFACT_DESCRIPTION_CLASS}
+                  wrapperClassName="invisible col-start-1 row-start-1 group-hover/receipt:visible group-focus-within/receipt:visible"
+                  tooltipPortalled
+                >
+                  {defaultOpenLabel ?? t('artifactEntry.viewDetails')}
+                </EllipsisText>
+              )}
+            </span>
           )}
         </span>
       </Button>
@@ -224,7 +243,7 @@ export function Receipt({
           'relative ml-auto flex shrink-0 items-center gap-[var(--vds-space-1)] py-[var(--vds-space-2)]',
           compact
             ? 'pr-[calc(var(--vds-space-4)-var(--vds-border-width-1))]'
-            : 'pr-[var(--vds-space-3)]'
+            : 'pr-[var(--vds-space-4)]'
         )}
       >
         {actionRevealOnHover && action ? (
@@ -308,7 +327,7 @@ export function Receipt({
       padding="none"
       data-artifact-receipt
       className={cx(
-        'group/receipt relative box-border w-full min-w-0 overflow-hidden [--vds-card-radius:var(--vds-radius-6)] [--receipt-background:var(--vds-artifact-card-bg)] !bg-[var(--receipt-background)] transition-shadow duration-[var(--vds-duration-fast)] motion-reduce:transition-none hover:!shadow-[var(--vds-shadow-1-center)] active:[--receipt-background:var(--vds-artifact-card-pressed)] [&:has([aria-expanded=true])]:[--receipt-background:var(--vds-artifact-card-pressed)] !shadow-none',
+        'group/receipt relative box-border w-full min-w-0 overflow-hidden [--vds-card-radius:var(--vds-radius-6)] [--receipt-background:var(--vds-artifact-card-bg)] !bg-[var(--receipt-background)] active:[--receipt-background:var(--vds-artifact-card-pressed)] [&:has([aria-expanded=true])]:[--receipt-background:var(--vds-artifact-card-pressed)] !shadow-none',
         stacked ? 'flex flex-col' : headerLayout,
         previewInside && expanded && 'pb-[var(--vds-space-3)]',
         compact && '!border-[var(--vds-divider-default)]',

@@ -13,7 +13,8 @@ import {
   streamingReferenceStart,
   type MarkdownCitationReference,
 } from './citations.ts'
-import { encodedBoundaries, sourceLeaf, type SourceLeaf } from './source.ts'
+import { encodedBoundaries, RADICAL_VISUAL, sourceLeaf, type SourceLeaf } from './source.ts'
+import { INLINE_FORMULA_SOURCE, NUMERIC_RADICAL } from '../../../../markdown/math.ts'
 
 const CITATION_PARENTHESES = new Map([
   ['(', ')'],
@@ -37,6 +38,7 @@ const SOURCE_PATH_PUNCTUATION = /[.,;!?]+$/
 const SOURCE_START = 'dataMdSourceStart'
 const SOURCE_END = 'dataMdSourceEnd'
 const SOURCE_BOUNDARIES = 'dataMdSourceBoundaries'
+const RADICAL_EXCLUDED_TAGS = new Set(['a', 'code', 'pre', 'math'])
 const EVIDENCE_ID = 'data-scholarseed-evidence-id'
 const EVIDENCE_TERMINAL = 'data-scholarseed-evidence-terminal'
 const ANSWER_MARKER = 'data-scholarseed-answer-marker'
@@ -59,6 +61,7 @@ export interface MarkdownCitationOccurrence {
 interface DecorationOptions {
   source: string
   sourceMapped: boolean
+  math?: boolean
   citationUrls?: ReadonlySet<string>
   citationReferences?: readonly MarkdownCitationReference[]
   citationOccurrences?: readonly MarkdownCitationOccurrence[]
@@ -596,7 +599,7 @@ function unwrapCitationParentheses(
 
 function element(
   tagName: string,
-  properties: Record<string, string | number>,
+  properties: Element['properties'],
   children: ElementContent[]
 ): Element {
   return { type: 'element', tagName, properties, children }
@@ -607,6 +610,64 @@ function activeRanges<T extends Range>(ranges: T[], start: number, end: number):
 }
 
 function decorateLeaf(node: Text, leaf: SourceLeaf, options: DecorationOptions): ElementContent[] {
+  const radicals = options.math ? [...node.value.matchAll(NUMERIC_RADICAL)] : []
+  if (radicals.length) {
+    const slice = (start: number, end: number): ElementContent[] => {
+      const boundaries = leaf.boundaries.slice(start, end + 1)
+      const first = boundaries[0]
+      const last = boundaries.at(-1)
+      if (first == null || last == null) return []
+      const value = node.value.slice(start, end)
+      return decorateLeaf(
+        { type: 'text', value },
+        { value, startUtf16: first, endUtf16: last, boundaries },
+        { ...options, math: false }
+      )
+    }
+    const result: ElementContent[] = []
+    let cursor = 0
+    for (const match of radicals) {
+      const start = match.index
+      const end = start + match[0].length
+      if (start > cursor) result.push(...slice(cursor, start))
+      // Keep selectable source leaves separate from the existing KaTeX projection.
+      result.push(
+        element('span', { className: ['inline-grid', 'align-baseline', 'items-baseline'] }, [
+          element(
+            'span',
+            {
+              className: [
+                'col-start-1',
+                'row-start-1',
+                'text-transparent',
+                'selection:text-transparent',
+              ],
+            },
+            slice(start, end)
+          ),
+          element(
+            'span',
+            {
+              [RADICAL_VISUAL]: true,
+              ariaHidden: 'true',
+              className: [
+                'col-start-1',
+                'row-start-1',
+                'pointer-events-none',
+                'select-none',
+                '[&_.katex]:![font-size:inherit]',
+              ],
+            },
+            [element('span', { [INLINE_FORMULA_SOURCE]: `\\sqrt{${match[1]}}` }, [])]
+          ),
+        ])
+      )
+      cursor = end
+    }
+    if (cursor < node.value.length) result.push(...slice(cursor, node.value.length))
+    return result
+  }
+  if (!options.sourceMapped && !options.evidence.length && !options.answers.length) return [node]
   const ranges: Range[] = [
     ...options.evidence.map((annotation) => ({
       id: annotation.claim_ref,
@@ -691,7 +752,7 @@ function decorateLeaf(node: Text, leaf: SourceLeaf, options: DecorationOptions):
       child = element(
         'mark',
         {
-          className: 'md-answer-annotation',
+          className: ['md-answer-annotation'],
           [ANSWER_ANNOTATION_ID]: annotation.id,
           ...(annotation.focused ? { [ANSWER_ANNOTATION_FOCUSED]: 'true' } : {}),
         },
@@ -788,11 +849,18 @@ function transformChildren(
       continue
     }
     const leaf = mappedLeaf(options.source, child, parents, cache)
-    if (!leaf || (!options.sourceMapped && !options.evidence.length && !options.answers.length)) {
+    const math =
+      options.math &&
+      child.value.includes('√') &&
+      !parents.some((parent) => RADICAL_EXCLUDED_TAGS.has(parent.tagName))
+    if (
+      !leaf ||
+      (!math && !options.sourceMapped && !options.evidence.length && !options.answers.length)
+    ) {
       next.push(child)
       continue
     }
-    next.push(...decorateLeaf(child, leaf, options))
+    next.push(...decorateLeaf(child, leaf, { ...options, math }))
   }
   parent.children = next
 }

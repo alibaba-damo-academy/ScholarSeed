@@ -10,9 +10,11 @@ import type { EventEmitter } from 'node:events'
 import { readRecord, writeJson } from './journal.ts'
 import type { QualifiedRecordConsumer } from './journal.ts'
 import { commitWithActivation, type HandoffAuthorization } from './update-authorization.ts'
+import { assertSquirrelArchiveSize, MAX_SQUIRREL_ARCHIVE_BYTES } from './archive.ts'
 
 const LOOPBACK = '127.0.0.1'
 const HANDOFF_TIMEOUT_MS = 10 * 60_000
+const INTERACTION_HEADER = 'X-ScholarSeed-Update-Interaction'
 const RECORD_MAX_BYTES = 4096
 export const UPDATE_STATE_DIRECTORY = 'updates'
 const HANDOFF_FILE = 'squirrel.json'
@@ -31,15 +33,6 @@ export function consumeSquirrelHandoff(
   consumer.consume(squirrelHandoffRecordPath(home), expected, device, inode)
 }
 
-// The pinned Squirrel version buffers downloads in NSData. CFData can round a
-// download above 1 GiB up to a 2 GiB allocation, which Electron rejects fatally.
-// Reject before native handoff instead of relying on recoverable native errors.
-export const MAX_SQUIRREL_ARCHIVE_BYTES = 1024 ** 3 - 1
-export function assertSquirrelArchiveSize(size: number): void {
-  if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_SQUIRREL_ARCHIVE_BYTES)
-    throw new Error('Squirrel archive must be smaller than 1 GiB')
-}
-
 export interface SquirrelArchive {
   path: string
   sha512: string
@@ -51,8 +44,12 @@ export interface SquirrelHandoff {
   candidate: string
   at: number
   state: 'requested' | 'downloaded' | 'installing' | 'failed'
+  sourcePid?: number
   nativeRequest?: SquirrelNativeRequest
   binding?: SquirrelBinding
+  // While native preparation is pending, remember which terminal native request
+  // may still occupy ShipItState after an interruption.
+  previousFailure?: SquirrelNativeRequest
 }
 export interface SquirrelBinding {
   schema: 1
@@ -96,6 +93,7 @@ export interface SquirrelNativeCapture {
 export interface SquirrelNativeRequest {
   source: SquirrelNativeCapture
   target: SquirrelNativeCapture
+  prepared?: SquirrelNativeCapture
   binding?: SquirrelBinding
 }
 export function validSquirrelNativeRequest(value: unknown): value is SquirrelNativeRequest {
@@ -105,7 +103,9 @@ export function validSquirrelNativeRequest(value: unknown): value is SquirrelNat
     !validSquirrelBinding((value as SquirrelNativeRequest).binding)
   )
     return false
-  return ['source', 'target'].every((key) => {
+  const keys = ['source', 'target']
+  if ((value as SquirrelNativeRequest).prepared !== undefined) keys.push('prepared')
+  return keys.every((key) => {
     const capture = (value as Record<string, SquirrelNativeCapture>)[key]
     return (
       capture &&
@@ -126,7 +126,7 @@ export function validSquirrelNativeRequest(value: unknown): value is SquirrelNat
   })
 }
 export interface SquirrelUpdater extends Pick<EventEmitter, 'on' | 'once' | 'removeListener'> {
-  setFeedURL(options: { url: string }): void
+  setFeedURL(options: { url: string; headers?: Record<string, string> }): void
   checkForUpdates(): void
   quitAndInstall(): void
 }
@@ -160,7 +160,14 @@ export function decodeSquirrelHandoff(bytes: Buffer): SquirrelHandoff {
     !Number.isSafeInteger(value.at) ||
     value.at < 0 ||
     !['requested', 'downloaded', 'installing', 'failed'].includes(value.state) ||
+    (value.sourcePid !== undefined &&
+      (!Number.isSafeInteger(value.sourcePid) || value.sourcePid <= 0)) ||
     (value.nativeRequest !== undefined && !validSquirrelNativeRequest(value.nativeRequest)) ||
+    (value.previousFailure !== undefined &&
+      (!['requested', 'failed'].includes(value.state) ||
+        value.nativeRequest !== undefined ||
+        !validSquirrelNativeRequest(value.previousFailure) ||
+        !validSquirrelBinding(value.previousFailure.binding))) ||
     (value.binding !== undefined &&
       (!validSquirrelBinding(value.binding) || value.binding.candidate !== value.candidate)) ||
     (value.binding !== undefined &&
@@ -178,6 +185,33 @@ export function readSquirrelHandoff(path: string): SquirrelHandoff | null {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
     // An unreadable record is not proof that no installation is pending.
     throw error
+  }
+}
+
+function unstartedSquirrelRequest(handoff: SquirrelHandoff): boolean {
+  return (
+    handoff.state === 'requested' &&
+    !handoff.nativeRequest &&
+    validSquirrelBinding(handoff.binding) &&
+    handoff.binding.candidate === handoff.candidate
+  )
+}
+
+export function abandonedSquirrelRequest(
+  handoff: SquirrelHandoff,
+  legacyPublisherAbsent?: () => boolean
+): boolean {
+  if (!unstartedSquirrelRequest(handoff)) return false
+  if (!handoff.sourcePid) return legacyPublisherAbsent?.() === true
+  return squirrelPublisherExited(handoff.sourcePid)
+}
+
+export function squirrelPublisherExited(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return false
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ESRCH'
   }
 }
 
@@ -295,6 +329,7 @@ export class SquirrelInstallation {
   private handedOff = false
   private downloaded = false
   private nativeFailed = false
+  private installRequested = false
   private binding: SquirrelBinding | undefined
   private running: Promise<void> | null = null
   private readonly nativeError = (error: unknown): void => {
@@ -312,13 +347,17 @@ export class SquirrelInstallation {
   private recordFailure(): boolean {
     this.nativeFailed = true
     try {
-      const handoff = readSquirrelHandoff(this.recordPath)
-      if (!handoff) throw new Error('Squirrel handoff missing')
-      if (!sameSquirrelBinding(handoff.binding, this.binding))
-        throw new Error('Squirrel handoff changed')
-      if (handoff.state === 'installing') return false
-      writeJson(this.recordPath, { ...handoff, state: 'failed' })
-      return true
+      let recorded = false
+      this.mutateRecord((write) => {
+        const handoff = readSquirrelHandoff(this.recordPath)
+        if (!handoff) throw new Error('Squirrel handoff missing')
+        if (!sameSquirrelBinding(handoff.binding, this.binding))
+          throw new Error('Squirrel handoff changed')
+        if (handoff.state === 'installing') return
+        write({ ...handoff, state: 'failed' })
+        recorded = true
+      })
+      return recorded
     } catch {
       // Keep the in-memory gate closed even if persistence fails.
       this.diagnostic('handoff-failure-write-failed')
@@ -332,7 +371,11 @@ export class SquirrelInstallation {
     private readonly timeoutMs = HANDOFF_TIMEOUT_MS,
     private readonly bindNativeRequest?: (
       identity: SquirrelHandoff
-    ) => Promise<SquirrelNativeRequest>
+    ) => Promise<SquirrelNativeRequest>,
+    private readonly mutateRecord: (
+      operation: (write: (handoff: SquirrelHandoff) => void) => void
+    ) => void = (operation) => operation((handoff) => writeJson(recordPath, handoff)),
+    private readonly mayReplaceHandoff?: (prior: SquirrelHandoff) => boolean | SquirrelNativeRequest
   ) {
     // A late error revokes readiness without restoring candidate replacement.
     // The durable handoff remains consumed until startup reconciles the installed build.
@@ -343,6 +386,33 @@ export class SquirrelInstallation {
   }
   get ready(): boolean {
     return this.downloaded && !this.nativeFailed
+  }
+
+  get failedPreparation(): boolean {
+    return this.handedOff && this.nativeFailed && !this.running && !this.installRequested
+  }
+
+  get installationRequested(): boolean {
+    return this.installRequested
+  }
+
+  releaseFailedPreparation(handoff: SquirrelHandoff): boolean {
+    if (
+      !this.failedPreparation ||
+      handoff.state !== 'failed' ||
+      !sameSquirrelBinding(handoff.binding, this.binding)
+    )
+      return false
+    this.updater.removeListener('error', this.nativeError)
+    return true
+  }
+
+  preparedCandidate(): SquirrelNativeCapture | undefined {
+    if (!this.ready) return undefined
+    const request = readSquirrelHandoff(this.recordPath)?.nativeRequest
+    return request && sameSquirrelBinding(request.binding, this.binding)
+      ? request.prepared
+      : undefined
   }
 
   matches(
@@ -368,14 +438,15 @@ export class SquirrelInstallation {
   prepare(
     archive: SquirrelArchive,
     identity: SquirrelHandoff,
-    authorize: HandoffAuthorization
+    authorize: HandoffAuthorization,
+    allowInteraction = false
   ): Promise<void> {
     if (this.running) return this.running
     if (this.handedOff)
       return this.matches(archive, identity)
         ? Promise.resolve()
         : Promise.reject(new Error('Squirrel handoff already consumed'))
-    this.running = this.start(archive, identity, authorize)
+    this.running = this.start(archive, identity, authorize, allowInteraction)
       .catch((error) => {
         if (this.handedOff) this.nativeFailed = true
         throw error
@@ -388,7 +459,8 @@ export class SquirrelInstallation {
   private async start(
     archive: SquirrelArchive,
     identity: SquirrelHandoff,
-    authorize: HandoffAuthorization
+    authorize: HandoffAuthorization,
+    allowInteraction: boolean
   ): Promise<void> {
     this.nativeFailed = false
     identity = {
@@ -410,7 +482,11 @@ export class SquirrelInstallation {
       }
       this.updater.on('error', failedInitialization)
       try {
-        this.updater.setFeedURL({ url: feed.url })
+        this.updater.setFeedURL(
+          allowInteraction
+            ? { url: feed.url, headers: { [INTERACTION_HEADER]: '1' } }
+            : { url: feed.url }
+        )
       } finally {
         this.updater.removeListener('error', failedInitialization)
       }
@@ -418,8 +494,35 @@ export class SquirrelInstallation {
       let completion: Promise<void> | undefined
       await commitWithActivation(authorize, (guard) => {
         if (this.nativeFailed) throw new Error('Squirrel initialization failed')
-        guard()
-        writeJson(this.recordPath, { ...identity, state: 'requested' })
+        this.mutateRecord((write) => {
+          const prior = readSquirrelHandoff(this.recordPath)
+          let replacement: boolean | SquirrelNativeRequest | undefined
+          if (prior) {
+            const replaceable =
+              prior.state === 'failed' ||
+              (prior.state === 'installing' &&
+                !!prior.nativeRequest &&
+                sameSquirrelBinding(prior.binding, prior.nativeRequest.binding)) ||
+              (prior.state === 'downloaded' &&
+                !!prior.sourcePid &&
+                squirrelPublisherExited(prior.sourcePid)) ||
+              (unstartedSquirrelRequest(prior) &&
+                (!prior.sourcePid || abandonedSquirrelRequest(prior)))
+            replacement = replaceable && this.mayReplaceHandoff?.(prior)
+            if (!replacement || (prior.state === 'installing' && replacement === true))
+              throw new Error('Squirrel handoff already exists')
+          }
+          guard()
+          const requested: SquirrelHandoff = {
+            ...identity,
+            state: 'requested',
+            sourcePid: process.pid,
+          }
+          if (typeof replacement === 'object') requested.previousFailure = replacement
+          if (Buffer.byteLength(JSON.stringify(requested)) + 1 > RECORD_MAX_BYTES)
+            throw new Error('Squirrel handoff exceeds its record limit')
+          write(requested)
+        })
         this.handedOff = true
         this.diagnostic('handoff-requested')
         completion = new Promise<void>((resolve, reject) => {
@@ -454,13 +557,21 @@ export class SquirrelInstallation {
               )
                 throw new Error('Squirrel request binding unavailable')
               if (this.nativeFailed) throw new Error('Squirrel native readiness revoked')
-              const pending = readSquirrelHandoff(this.recordPath)
-              if (
-                pending?.state !== 'requested' ||
-                !sameSquirrelBinding(pending.binding, identity.binding)
-              )
-                throw new Error('Squirrel handoff changed during request binding')
-              writeJson(this.recordPath, { ...identity, nativeRequest, state: 'downloaded' })
+              this.mutateRecord((write) => {
+                const pending = readSquirrelHandoff(this.recordPath)
+                if (
+                  pending?.state !== 'requested' ||
+                  pending.sourcePid !== process.pid ||
+                  !sameSquirrelBinding(pending.binding, identity.binding)
+                )
+                  throw new Error('Squirrel handoff changed during request binding')
+                write({
+                  ...identity,
+                  sourcePid: pending.sourcePid,
+                  nativeRequest,
+                  state: 'downloaded',
+                })
+              })
               this.downloaded = true
               this.diagnostic('handoff-downloaded')
               cleanup()
@@ -504,17 +615,20 @@ export class SquirrelInstallation {
   quitAndInstall(): void {
     if (!this.ready) throw new Error('Squirrel installation is not ready')
     try {
-      const handoff = readSquirrelHandoff(this.recordPath)
-      if (!handoff || handoff.state !== 'downloaded')
-        throw new Error('Squirrel handoff is not downloaded')
-      if (!validSquirrelBinding(handoff.binding)) throw new Error('Squirrel binding missing')
-      if (
-        !sameSquirrelBinding(handoff.binding, this.binding) ||
-        !sameSquirrelBinding(handoff.nativeRequest?.binding, this.binding)
-      )
-        throw new Error('Squirrel request binding changed')
-      writeJson(this.recordPath, { ...handoff, state: 'installing', at: Date.now() })
+      this.mutateRecord((write) => {
+        const handoff = readSquirrelHandoff(this.recordPath)
+        if (!handoff || handoff.state !== 'downloaded')
+          throw new Error('Squirrel handoff is not downloaded')
+        if (!validSquirrelBinding(handoff.binding)) throw new Error('Squirrel binding missing')
+        if (
+          !sameSquirrelBinding(handoff.binding, this.binding) ||
+          !sameSquirrelBinding(handoff.nativeRequest?.binding, this.binding)
+        )
+          throw new Error('Squirrel request binding changed')
+        write({ ...handoff, state: 'installing', at: Date.now() })
+      })
       this.diagnostic('quit-and-install')
+      this.installRequested = true
       this.updater.quitAndInstall()
     } catch (error) {
       this.recordFailure()

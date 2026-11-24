@@ -7,37 +7,38 @@ Main owns the host tracker. Return observed progress through the assignment chan
 Use the exact nonsecret execution_ref supplied in the initial assignment. Keep it for command retries
 within this actor; a fresh actor receives a new reference from main. Do not guess a native actor ID.
 
-Each packet contains the confirmed figure purpose, content_plan, qualifications,
-section intent, visual_guidance, task, prompt_guidance and caption_guidance.
+Read the shared task, rendering_contract, prompt_guidance and caption_guidance
+from the brief once. Each packet contains only its confirmed figure purpose,
+content_plan, qualifications, section intent, visual_guidance and local language.
 Read the complete records named by evidence.cite_keys from the evidence file's
 papers dictionary. Citation keys are the model-facing identities. Select relevant
 records from a corpus-scoped pool; keep the confirmed evidence boundary.
 
 ## Context and authoring
 
-Call `figures context --ids F1 --wait-seconds 120` before authoring each plan.
-The command owns bounded waiting and returns READY with the actual prerequisite
-prose, or WAITING with the still-missing chapters. Run it in the foreground and
-wait on the same tool session if the tool yields. Read its returned JSON directly.
-On WAITING, work on independent figures and report the dependency to main; resume
-this same assignment when the producer is ready. Use the prose for shared definitions
-and notation. Essential missing
-evidence or absent required figure slots is an exception to report to main.
+Author independently of chapter generation, using the confirmed section intent,
+figure plan and permitted complete records. Resolve scientific terms and notation
+from those materials, not from an assumed future chapter. Do not wait for generated
+prose or create an execution graph. Missing actual evidence or required figure slots
+is an exception to report to main, not permission to invent facts or drop the figure.
 
 Author a matched visual specification and reader-facing caption:
 - _prompt specifies visible objects, labels, layout, relationships, legend and style.
   Include relevant user decisions. The raster API receives only this field.
-- _caption explains the supported visual in concise prose. Preserve qualifications.
+- _caption introduces the subject and explains one scientific relationship
+  that helps the reader interpret it. Keep detailed discussion in the chapter.
   Caption language is independent of an explicit in-image language exception.
 - Use plain Unicode caption text. The publisher owns escaping, numbering, wrappers
   and watermarking. Keep caption prose separate from image instructions.
 
-Preserve preparation_id, figure IDs, ownership, purpose and scientific content.
-Choose the visual realization within that plan and the deliverable's available
-page width. Preserve legible labels at the final embedded size: wrap labels and
-reflow broad hierarchies rather than shrinking the complete diagram to fit.
-Keep every required node, relationship and qualification during layout changes.
-A changed scientific scope goes back to main for an outline decision.
+Before submitting, read the proposed drawing at the deliverable's intended width:
+can readers scan the groups in order and find each label near its object?
+Balance dense and sparse areas. Keep peer alternatives visually distinct
+and allow simple connections wherever useful. Check the actual _prompt for
+the user's figure-specific style and label language. Reflow crowded panels and
+leave incidental examples for the chapter. Preserve
+the preparation_id, figure IDs, ownership and every explicitly required element
+and scientific qualification. Refer changes of scientific scope to main.
 
 ## Rendering request
 
@@ -69,10 +70,9 @@ Example image request:
 Submit using the supplied bound launcher, then run `figures plan-generate --execution-ref <assigned reference>`.
 The CLI owns the internal worklist, bounded transport retries, generation and wrappers.
 Finish planning and start this command promptly once every figure's required context is ready.
-Main's manuscript command first completes the prerequisite chapter closure, then waits for the
-current preparation's validated renderer to launch before starting the remaining unfinished chapters.
-With independent figures, this handoff comes before all chapters. If no chapters remain, main joins
-completed figures directly. The actual renderer holds the current preparation/reference/nonce lease
+Main's manuscript command waits for the current preparation's validated renderer before starting
+unfinished chapters. Figure planning does not wait for generated prose. If no chapters remain, main
+joins completed figures directly. The actual renderer holds the current preparation/reference/nonce lease
 through execution and cleanup and records its dispatch; spawning
 this assignment or validating a plan alone is insufficient. Do not write a status file yourself.
 Retain the context checks above. The current renderer validates the complete batch, so submit all

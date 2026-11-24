@@ -15,22 +15,21 @@ from scholarseed_runtime.contract import (
     RuntimeSecret,
     RuntimeSecretPort,
 )
-from service.identity.service.skill_credentials import PLATFORM_ENVIRONMENT_KEYS
+from service.identity.service.skill_credentials import ACCOUNT_TOKEN_ENV, PLATFORM_ENVIRONMENT_KEYS
 from service.identity.utils import HOST_PROCESS_KEY_ENV
+from service.platform.memory import MEMORY_CREDENTIAL_ENV
 from service.platform.python import task_environment
 from service.platform.vocabulary import (
+    BRIDGE_CONTEXT_ENV,
     BRIDGE_SESSION_ENV,
     BRIDGE_SOCKET_ENV,
     BRIDGE_TOKEN_ENV,
     INTERNAL_BASE_URL_ENV,
-    OBSERVATION_BASE_URL_ENV,
     OBSERVATION_ENVIRONMENT_KEYS,
-    OBSERVATION_SESSION_ENV,
-    OBSERVATION_SOCKET_ENV,
-    OBSERVATION_TOKEN_ENV,
 )
 
 BRIDGE_ENVIRONMENT_KEYS = (
+    BRIDGE_CONTEXT_ENV,
     BRIDGE_SESSION_ENV,
     BRIDGE_SOCKET_ENV,
     BRIDGE_TOKEN_ENV,
@@ -40,18 +39,11 @@ BRIDGE_ENVIRONMENT_KEYS = (
 )
 
 
-def observation_environment(
-    session_id: str, token: str, *, local_socket: Path | None
-) -> dict[str, str]:
-    """Project only the dedicated read capability using the existing local endpoint."""
-    environment = {OBSERVATION_SESSION_ENV: session_id, OBSERVATION_TOKEN_ENV: token}
-    if local_socket is not None:
-        environment[OBSERVATION_SOCKET_ENV] = str(local_socket)
-    else:
-        # This preserves the existing Windows transport and network permission policy.
-        # A missing endpoint remains unavailable; it never enables general networking.
-        environment[OBSERVATION_BASE_URL_ENV] = os.environ.get(INTERNAL_BASE_URL_ENV, "")
-    return environment
+INHERITED_ENVIRONMENT_TO_REMOVE = (
+    *PLATFORM_ENVIRONMENT_KEYS,
+    *BRIDGE_ENVIRONMENT_KEYS,
+    MEMORY_CREDENTIAL_ENV,
+)
 
 
 class SessionRuntimeSecretPort(RuntimeSecretPort):
@@ -76,7 +68,7 @@ def _launch_secret_contract(
     cwd: Path | None = None,
 ) -> tuple[LaunchSecretIntent, RuntimeSecretPort | None]:
     if cwd is not None:
-        removed = {name.upper() for name in (*PLATFORM_ENVIRONMENT_KEYS, *BRIDGE_ENVIRONMENT_KEYS)}
+        removed = {name.upper() for name in INHERITED_ENVIRONMENT_TO_REMOVE}
         tool_environment = task_environment(
             cwd,
             {
@@ -103,19 +95,26 @@ def _launch_secret_contract(
             if include_skill_credentials and name in PLATFORM_ENVIRONMENT_KEYS
         }
     )
+    # A renewed account token belongs to the task's tools, not to the shared host.
+    # generate by onesec-code-guardian skill
+    process_environment = {
+        name: value
+        for name, value in (environment or {}).items()
+        if name.upper() != ACCOUNT_TOKEN_ENV
+    }
     for scope, source in (
-        (LaunchSecretScope.PROCESS, environment),
+        (LaunchSecretScope.PROCESS, process_environment),
         (LaunchSecretScope.TOOL, skill_environment),
     ):
         for name, value in sorted(dict(source or {}).items()):
+            if name.upper() == MEMORY_CREDENTIAL_ENV:
+                continue
             secret_ref = uuid.uuid4().hex
             bindings.append(LaunchSecret(name=str(name), secret_ref=secret_ref, scope=scope))
             values[secret_ref] = RuntimeSecret(str(value))
     if not bindings:
         return (
-            LaunchSecretIntent(
-                remove_environment=(*PLATFORM_ENVIRONMENT_KEYS, *BRIDGE_ENVIRONMENT_KEYS)
-            ),
+            LaunchSecretIntent(remove_environment=INHERITED_ENVIRONMENT_TO_REMOVE),
             None,
         )
     names = ",".join(f"{binding.scope.value}:{binding.name}" for binding in bindings)
@@ -123,5 +122,5 @@ def _launch_secret_contract(
     return LaunchSecretIntent(
         bindings=tuple(bindings),
         revision=revision,
-        remove_environment=(*PLATFORM_ENVIRONMENT_KEYS, *BRIDGE_ENVIRONMENT_KEYS),
+        remove_environment=INHERITED_ENVIRONMENT_TO_REMOVE,
     ), SessionRuntimeSecretPort(values)

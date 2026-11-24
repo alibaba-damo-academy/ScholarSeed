@@ -5,6 +5,12 @@ const os = require('node:os')
 const path = require('node:path')
 const crypto = require('node:crypto')
 const { execFileSync, spawnSync } = require('node:child_process')
+const { readMachArchitectures } = require('../../src/main/macho.ts')
+const { notarizationHash } = require('../../src/main/notarization.ts')
+const {
+  archiveApplicationArguments, assertSquirrelArchiveSize, MACOS_ARCHIVE_TIMEOUT_MS,
+  MACOS_DITTO, preflightApplicationArchive, verifyApplicationArchive,
+} = require('../../src/main/archive.ts')
 
 const { removeTemporary, TIMEOUT_MS: TEMP_CLEANUP_TIMEOUT_MS } = require('../shared/temporary-cleanup.cjs')
 const { target } = require('../shared/target.cjs')
@@ -13,12 +19,13 @@ const { executableDigest } = require('../shared/digest.cjs')
 const { verify: verifyWindowsSignature } = require('./windows-sign.cjs')
 const acceptance = require('./acceptance.cjs')
 const { verifyImage } = require('./dmg.cjs')
-const { assertCleanInstallation } = require('./registration.cjs')
+const { assertCleanInstallation, completeCiInstallation, recordCiInstallation } = require('./registration.cjs')
 const { runInstaller, engineEvidence, recordInstallerFailure } = require('./installation.cjs')
 const { inspectBrowser, verifyBrowser } = require('./browser.cjs')
 const { verifyMacOSTree } = require('../shared/macos.cjs')
 const { verifyExecution } = require('./execution.cjs')
-const { verifyAsarClosure } = require('./closure.cjs')
+const { verifyAsarClosure, verifyDirectoryClosure } = require('./closure.cjs')
+const { APPLICATION_LAYOUT, applicationLayout, assertBridgeApplication } = require('./layout.cjs')
 const { verifyNotices } = require('./notices.cjs')
 const { readNative } = require('./seal.cjs')
 const shipit = require('../../native/shipit/artifact.cjs')
@@ -33,6 +40,7 @@ const {
 } = require('../../runtime/components.cjs')
 const { verifyPython } = require('../../../../scripts/shared/python.cjs')
 const { skillPythonLauncherPath } = require('../../runtime/python.cjs')
+const { cliExecutablePath } = require('../../runtime/cli.cjs')
 const { probe: probeTexlive, stagedEngines } = require('../../runtime/texlive.cjs')
 const { probe: probePowerShell } = require('../../runtime/powershell.cjs')
 const buildState = require('../shared/build-state.cjs')
@@ -272,6 +280,7 @@ function layout(application, frozen) {
     resources,
     python: frozen.platform === 'win32' ? bundledWindowsRuntime(application).python : resourcePath(path.join(resources, 'backend'), selected.pythonRelative),
     skillPython: skillPythonLauncherPath(path.join(resources, 'backend', 'bin'), frozen.platform),
+    cli: cliExecutablePath(path.join(resources, 'backend', 'bin'), frozen.platform),
     codex: frozen.platform === 'win32' ? bundledWindowsRuntime(application).codex : resourcePath(path.join(resources, 'backend'), selected.codexRelative),
     rg: path.join(resources, 'backend', 'bin', selected.ripgrepName),
     executable:
@@ -335,8 +344,20 @@ function verifySignedRuntime(filename, teamId) {
 async function verifyContent(application, frozen, signed = false, execute = true) {
   await shipit.verify(application, frozen, signed)
   const current = layout(application, frozen)
+  await verifyCLI(current.cli, frozen, signed)
+  const directoryLayout = frozen.applicationLayout === APPLICATION_LAYOUT.directory
+  if (directoryLayout) {
+    if (frozen.platform !== 'darwin') throw new Error('update bridge application layout requires macOS')
+    assertBridgeApplication(application)
+  }
+  if (fs.existsSync(path.join(current.resources, 'renderer', 'office')) ||
+      fs.existsSync(path.join(current.resources, 'backend', 'office'))) {
+    throw new Error('retired Office runtime must not be packaged')
+  }
   verifyNotices(current.resources, frozen.notices)
-  const closure = verifyAsarClosure(current.resources, frozen.native)
+  const closure = directoryLayout
+    ? verifyDirectoryClosure(current.resources, frozen.native)
+    : verifyAsarClosure(current.resources, frozen.native)
   const { asar_bytes, ...compiledClosure } = closure
   if (JSON.stringify(compiledClosure) !== JSON.stringify(frozen.closure)) {
     throw new Error('artifact JavaScript differs from frozen compiled entries')
@@ -345,7 +366,7 @@ async function verifyContent(application, frozen, signed = false, execute = true
   readNative(
     path.join(current.resources, 'native'),
     frozen.native,
-    path.join(current.resources, 'app.asar.unpacked', 'out', 'main')
+    applicationLayout(current.resources, frozen.applicationLayout).nativeDirectory
   )
   if (frozen.components) {
     readHandoff(path.join(current.resources, 'handoff'), frozen.handoff)
@@ -405,6 +426,7 @@ async function verifyContent(application, frozen, signed = false, execute = true
   const browser = frozen.platform === 'darwin'
     ? await verifyBrowser(current.resources, frozen.arch, frozen.browser, signed)
     : null
+  if (frozen.platform === 'darwin') probeCLI(current.cli)
   const reportedEngines = await probeTexlive(
     path.dirname(engines[0]),
     frozen.texlive.executables,
@@ -438,13 +460,28 @@ async function verifyContent(application, frozen, signed = false, execute = true
   return { current, imports, browser, closure }
 }
 
+async function verifyCLI(executable, frozen, signed) {
+  if (!frozen.cli) throw new Error('frozen build lacks the ScholarSeed CLI receipt')
+  const signedMac = frozen.platform === 'darwin' && signed
+  const expected = signedMac ? frozen.cli.executableSha256 : frozen.cli.sha256
+  const actual = signedMac ? await executableDigest(executable) : await sha256(executable)
+  if (actual !== expected) throw new Error('packaged ScholarSeed CLI differs from the frozen executable')
+  if (frozen.platform === 'win32' && frozen.signingRequired)
+    verifyWindowsSignature(executable, frozen.product.config.expected_windows_publisher)
+}
+
+function probeCLI(executable) {
+  const help = command(executable, ['help', 'history', 'list'])
+  if (!help.includes('scholarseed-cli history list') || !help.includes('Request JSON Schema'))
+    throw new Error('packaged ScholarSeed CLI did not return operation help')
+}
+
 /** Static checks must run before Electron prepares any persistent runtime. */
 async function verifyComponentArchives(application, frozen, current, closure) {
   const backend = path.join(current.resources, 'backend')
   for (const tree of Object.values(WINDOWS_BUNDLED_RUNTIME_DIRS)) {
     if (fs.existsSync(path.join(backend, tree))) throw new Error(`duplicate bundled runtime tree: ${tree}`)
   }
-  if (fs.existsSync(path.join(current.resources, 'renderer', 'office'))) throw new Error('duplicate bundled Office runtime')
   const directory = path.join(current.resources, COMPONENTS_DIRNAME)
   const manifestFile = path.join(directory, RUNTIME_MANIFEST_FILENAME)
   if (await sha256(manifestFile) !== frozen.runtime.manifestSha256) throw new Error('runtime envelope differs from frozen build')
@@ -549,6 +586,8 @@ function verifyNativeExports(application, frozen, modules) {
 
 /** Product probes run only after real first-start preparation. */
 async function verifyComponentContent(application, frozen, current, closure) {
+  await verifyCLI(current.cli, frozen, false)
+  probeCLI(current.cli)
   const backend = path.join(current.resources, 'backend')
   const runtime = bundledWindowsRuntime(application)
   const manifest = readRuntimeManifest(application)
@@ -614,11 +653,23 @@ function trustCommand(stage, executable, args) {
   }
 }
 
-function macTrust(application, frozen) {
-  const result = spawnSync('codesign', ['-d', '--verbose=4', application], { encoding: 'utf8' })
+async function macTrust(application, frozen) {
+  const codesign = '/usr/bin/codesign'
+  const result = spawnSync(codesign, ['-d', '--verbose=4', application], {
+    encoding: 'utf8', timeout: MAC_TRUST_TIMEOUT_MS,
+  })
+  if (result.status !== 0) throw result.error || new Error('Could not read macOS signature metadata')
   const output = `${result.stdout || ''}\n${result.stderr || ''}`
-  trustCommand('seal', 'codesign', ['--verify', '--deep', '--strict', application])
+  trustCommand('seal', codesign, ['--verify', '--deep', '--strict', application])
   if (!frozen.signingRequired) return { signature: 'ad-hoc' }
+  const architectures = await readMachArchitectures(layout(application, frozen).executable)
+  for (const arch of architectures) {
+    const slice = spawnSync(codesign, ['-d', '--verbose=4', '--arch', arch, application], {
+      encoding: 'utf8', timeout: MAC_TRUST_TIMEOUT_MS,
+    })
+    if (slice.status !== 0) throw slice.error || new Error(`Could not read ${arch} signature metadata`)
+    notarizationHash(`${slice.stdout || ''}\n${slice.stderr || ''}`)
+  }
   trustCommand('staple', 'xcrun', ['stapler', 'validate', application])
   trustCommand('gatekeeper', 'spctl', ['--assess', '--type', 'execute', '--verbose=4', application])
   const teamId = output.match(/^TeamIdentifier=(.+)$/m)?.[1]?.trim() || ''
@@ -788,7 +839,7 @@ async function verifyApplication(application, frozen, runtimeCheck) {
   const signed = !unsignedPackageCheck(frozen)
   // Assess the whole signed bundle before a short probe triggers first-launch
   // scanning, then wait out the kernel first-exec scan before the runtime probes.
-  let trust = frozen.platform === 'darwin' && signed ? macTrust(application, frozen) : null
+  let trust = frozen.platform === 'darwin' && signed ? await macTrust(application, frozen) : null
   // Ad-hoc lanes sign without a Developer ID but still pay the kernel first-exec
   // scan, so the handshake must cover every signed macOS application.
   if (frozen.platform === 'darwin' && signed) {
@@ -917,15 +968,17 @@ async function retireVelopack(installed, frozen, environment, directory) {
 async function verifyVelopackInstaller(installer, frozen) {
   return acceptance.withVerificationMutex(async () => {
     if (frozen.platform !== 'win32' || frozen.updateEngine !== 'velopack') throw new Error('Velopack acceptance requires Windows')
-    assertCleanInstallation(frozen.appId)
+    assertCleanInstallation(frozen.appId, process.env, frozen.signingRequired)
     const directory = createPackageCheckDirectory(frozen)
     const installed = path.join(directory, 'app')
     const runtimeDirectory = createPackageCheckDirectory(frozen)
     let installedSuccessfully = false
+    let acceptanceFailed = false
     let evidence
     try {
       const environment = packageCheckEnvironment(runtimeDirectory)
       for (const name of ['APPDATA', 'LOCALAPPDATA']) fs.mkdirSync(environment[name], { recursive: true })
+      if (frozen.signingRequired) recordCiInstallation(frozen, directory)
       runInstaller(installer, ['--silent', '--installto', installed],
         { timeout: CHECK_TIMEOUT_MS, env: environment }, path.join(frozen.runDirectory, 'velopack-install.json'), 'Velopack', { nativeLog: true })
       installedSuccessfully = true
@@ -947,13 +1000,34 @@ async function verifyVelopackInstaller(installer, frozen) {
         size: fs.statSync(installer).size, package_check: second, installed_check: evidence,
         signature_valid: frozen.signingRequired ? Boolean(verifyWindowsSignature(installer, frozen.product.config.expected_windows_publisher)) : false,
       }
+    } catch (error) {
+      acceptanceFailed = true
+      throw error
     } finally {
-      if (installedSuccessfully || fs.existsSync(path.join(installed, 'Update.exe'))) {
-        const retirement = await retireVelopack(installed, frozen, packageCheckEnvironment(runtimeDirectory), directory)
-        if (evidence) evidence.retirement = retirement
+      let retirementFailure
+      let installationRetired = false
+      try {
+        if (installedSuccessfully || fs.existsSync(path.join(installed, 'Update.exe'))) {
+          const retirement = await retireVelopack(installed, frozen, packageCheckEnvironment(runtimeDirectory), directory)
+          installationRetired = true
+          if (frozen.signingRequired) completeCiInstallation(frozen.appId)
+          if (evidence) evidence.retirement = retirement
+        }
+      } catch (error) {
+        if (!frozen.signingRequired) throw error
+        retirementFailure = error
+        const phase = installationRetired ? 'CI registration receipt completion' : 'Velopack retirement'
+        console.error(`[package] ${phase} failed: ${error.message}`)
       }
-      removeTemporary(runtimeDirectory)
-      removeTemporary(directory)
+      // Preserve an installation whose retirement failed. Once retired, the
+      // temporary directories can still be cleaned after a receipt failure.
+      if (!retirementFailure || installationRetired) {
+        const clean = frozen.signingRequired && (acceptanceFailed || retirementFailure)
+          ? bestEffortRemoveTemporary : removeTemporary
+        clean(runtimeDirectory)
+        clean(directory)
+      }
+      if (retirementFailure && !acceptanceFailed) throw retirementFailure
     }
   })
 }
@@ -1002,8 +1076,25 @@ async function verify(builderContext) {
     verifyWindowsSignature(installer, frozen.product.config.expected_windows_publisher)
   }
   const application = JSON.parse(fs.readFileSync(path.join(frozen.runDirectory, 'app.json')))
+  let archiveBudget = null
   const image = frozen.platform === 'darwin'
-    ? await verifyImage(installer, application.path, frozen, verifyApplication)
+    ? await verifyImage(installer, application.path, frozen, async (mounted, context, runtimeCheck) => {
+        const validated = await verifyApplication(mounted, context, runtimeCheck)
+        if (context.signingRequired) {
+          await preflightApplicationArchive({ path: mounted, fs: fs.promises })
+          const directory = fs.mkdtempSync(path.join(context.runDirectory, 'update-archive-'))
+          const archive = path.join(directory, 'application.zip')
+          try {
+            command(MACOS_DITTO, archiveApplicationArguments(mounted, archive), {timeout: MACOS_ARCHIVE_TIMEOUT_MS})
+            const size = fs.statSync(archive).size
+            assertSquirrelArchiveSize(size)
+            archiveBudget = { size, ...await verifyApplicationArchive(archive) }
+          } finally {
+            bestEffortRemoveTemporary(directory)
+          }
+        }
+        return validated
+      })
     : null
   const checked = image ? image.checked : await verifyApplication(application.path, frozen, true)
   // sha512 is unconditional: the update service imports a build from this digest and
@@ -1020,6 +1111,7 @@ async function verify(builderContext) {
     trust: checked.trust,
   }
   if (image) evidence.installed_check.sha256 = evidence.sha256
+  if (archiveBudget) evidence.installed_check.update_archive = archiveBudget
   atomicJSON(path.join(frozen.runDirectory, 'app.json'), image
     ? await verifyApplication(application.path, frozen, false)
     : checked)

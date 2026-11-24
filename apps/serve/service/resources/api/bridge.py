@@ -17,7 +17,7 @@ from starlette.status import (
     HTTP_403_FORBIDDEN,
 )
 
-from service.chat.api.bridge import bridge_caller, session_bridge_admission
+from service.chat.api.bridge import bridge_caller, invalid_bridge_request, session_bridge_admission
 from service.chat.runtime.live import LiveSession
 from service.chat.service.sessions import SessionService
 from service.content.domain.model import ContentError
@@ -173,10 +173,8 @@ def register_resource_bridge(
         project_id, turn_id = live.project_id, live.ledger.active_turn_id
         try:
             query = ResourceExternalRead.model_validate(json.loads(await _request_body(request)))
-        except (ValueError, ValidationError):
-            return JSONResponse(
-                {"ok": False, "error": "bridge_invalid_parameters"}, HTTP_400_BAD_REQUEST
-            )
+        except (ValueError, ValidationError) as error:
+            return invalid_bridge_request(request, error)
         try:
             result = await read_external(
                 live,
@@ -216,10 +214,8 @@ def register_resource_bridge(
 
         try:
             query = ResourceTextRead.model_validate(json.loads(await _request_body(request)))
-        except (ValueError, ValidationError):
-            return JSONResponse(
-                {"ok": False, "error": "bridge_invalid_parameters"}, HTTP_400_BAD_REQUEST
-            )
+        except (ValueError, ValidationError) as error:
+            return invalid_bridge_request(request, error)
         if context_provider is None:
             return JSONResponse(
                 {"ok": False, "error": "resource_text_unavailable"}, HTTP_400_BAD_REQUEST
@@ -297,10 +293,8 @@ def register_resource_bridge(
         try:
             raw = await _request_body(request)
             query = ResourceList.model_validate(json.loads(raw))
-        except (ValueError, ValidationError):
-            return JSONResponse(
-                {"ok": False, "error": "bridge_invalid_parameters"}, HTTP_400_BAD_REQUEST
-            )
+        except (ValueError, ValidationError) as error:
+            return invalid_bridge_request(request, error)
         if not _active_scope(sessions, live, project_id, turn_id):
             return JSONResponse({"ok": False, "error": "bridge_access_denied"}, HTTP_403_FORBIDDEN)
         try:
@@ -340,10 +334,8 @@ def register_resource_bridge(
         try:
             raw = await _request_body(request)
             query = ResourceRead.model_validate(json.loads(raw))
-        except (ValueError, ValidationError):
-            return JSONResponse(
-                {"ok": False, "error": "bridge_invalid_parameters"}, HTTP_400_BAD_REQUEST
-            )
+        except (ValueError, ValidationError) as error:
+            return invalid_bridge_request(request, error)
         project_id = query.project_id or bound_project_id
         if not project_id:
             return JSONResponse(

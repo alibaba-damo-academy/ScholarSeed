@@ -2,7 +2,7 @@ import { Fragment, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { sections } from '../../../../../../../packages/ui/preview/inventory.js'
 import { Preview } from '../../../../../../../packages/ui/preview/page.jsx'
-import { Button, Tabs, TabsContent, TabsList, TabsTrigger, cx } from '../ui'
+import { Button, cx } from '../ui'
 import { useOpenWebSource } from '../../features/assistant/Citations'
 import { LABEL_KEYS } from './labels'
 import { OpenUIDirectory } from './OpenUI'
@@ -102,94 +102,7 @@ export function OfficialPreview({
   return <Preview sample={name} example={example} onOpenWebSource={openWebSource} />
 }
 
-const conversationPreviews = {
-  artifacts: {
-    titleKey: 'artifactPreview.title',
-    tabs: [
-      { value: 'file', labelKey: 'artifactPreview.file', name: 'Artifact', example: 'md' },
-      {
-        value: 'images',
-        labelKey: 'artifactPreview.images',
-        name: 'ArtifactGroup',
-        example: 'images-4',
-      },
-      { value: 'combined', labelKey: 'artifactPreview.combined', name: 'ArtifactGroup' },
-    ],
-  },
-  citations: {
-    titleKey: 'citationPreview.title',
-    tabs: [
-      { value: 'sources', labelKey: 'citationPreview.sources', name: 'CitationSources' },
-      { value: 'markers', labelKey: 'citationPreview.markers', name: 'CitationLink' },
-    ],
-  },
-  body: {
-    titleKey: 'bodyPreview.title',
-    tabs: [
-      { value: 'formula', labelKey: 'bodyPreview.formula', name: 'Formula' },
-      { value: 'table', labelKey: 'bodyPreview.table', name: 'Tabulation' },
-      { value: 'markdown', labelKey: 'bodyPreview.markdown', name: 'Markdown' },
-    ],
-  },
-} as const
-
 export const officialCoreData = coreData
 export function OfficialCore({ name }: { name: string }): JSX.Element {
   return <CorePreview name={name} />
-}
-export function conversationCoreName(id: string): string | undefined {
-  return id === 'conversation-artifacts'
-    ? 'Artifact'
-    : id === 'conversation-citations'
-      ? 'CitationSources'
-      : id === 'conversation-body'
-        ? 'Markdown'
-        : undefined
-}
-
-export function conversationPreviewKind(id: string): keyof typeof conversationPreviews | undefined {
-  return (Object.keys(conversationPreviews) as (keyof typeof conversationPreviews)[]).find(
-    (kind) => id === `conversation-${kind}`
-  )
-}
-
-export function ConversationPreview({
-  kind,
-}: {
-  kind: keyof typeof conversationPreviews
-}): JSX.Element {
-  const { t } = useTranslation('examples')
-  const preview = conversationPreviews[kind]
-  return (
-    <section
-      id={`conversation-${kind}`}
-      className="flex h-full min-h-0 flex-col gap-[var(--vds-space-4)]"
-    >
-      <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
-        {t(preview.titleKey)}
-      </h2>
-      <Tabs
-        key={kind}
-        defaultValue={preview.tabs[0].value}
-        className="min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)]"
-      >
-        <TabsList aria-label={t(preview.titleKey)}>
-          {preview.tabs.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value}>
-              {t(tab.labelKey)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        {preview.tabs.map((tab) => (
-          <TabsContent
-            key={tab.value}
-            value={tab.value}
-            className="mt-[var(--vds-space-4)] min-h-0 flex-1 overflow-hidden"
-          >
-            <OfficialPreview name={tab.name} example={'example' in tab ? tab.example : undefined} />
-          </TabsContent>
-        ))}
-      </Tabs>
-    </section>
-  )
 }

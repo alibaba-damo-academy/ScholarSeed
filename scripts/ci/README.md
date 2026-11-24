@@ -3,7 +3,7 @@
 
 This directory connects existing automated test and packaging entry points into a traceable quality workflow. It **does not fill test-coverage gaps or implement business functionality**. Each macOS / Windows runner executes and determines results independently; no cross-platform summary report is required.
 
-See [Development and Delivery Entry Points](../../docs/runbooks/development.md#ci-模式临时隔离与质量结论) for the current quality-determination boundaries. This document describes current code behavior; the actual execution plan is defined by `planStages()` in `test.cjs`. It does not mean every platform has completed on-device acceptance.
+See [Development and Delivery Entry Points](../../docs/runbooks/development.md#ci-modes-temporary-quarantine-and-quality-conclusions) for the current quality-determination boundaries. This document describes current code behavior; the actual execution plan is defined by `planStages()` in `test.cjs`. It does not mean every platform has completed on-device acceptance.
 
 <a id="从哪里开始"></a>
 ## Getting Started

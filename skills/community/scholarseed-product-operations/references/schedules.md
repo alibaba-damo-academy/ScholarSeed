@@ -1,5 +1,16 @@
 # Scheduled tasks
 
+For current-project tasks, start with `scholarseed-cli schedule list` to get
+task IDs and revisions. Use `schedule history` for the selected task and its
+execution history. Use `schedule update`, `schedule enable` and
+`schedule disable` only on an explicit user request with the observed revision.
+After a revision conflict, read the latest task before deciding how to proceed.
+
+`schedule delete` and `schedule run` wait for the user's Desktop confirmation.
+Use a stable `request_id` for retries of the same manual run. A run receipt
+means the scheduler accepted the run. Match its `run_id` to the run entry's
+`id` in `schedule history` before reporting that the run succeeded.
+
 Create schedules only when the user explicitly delegates future one-time or recurring work.
 Do not execute the requested future work while setting up its schedule. Use the
 current conversation's project; without a project, ask the user to select one.
@@ -11,30 +22,33 @@ weekly schedules confirm the weekdays. Monthly schedules support days 1–31;
 months without the chosen day are skipped. Do not silently change dates. Preserve the user's exact scope and
 permissions. Default to a concise task name if none is given.
 
-Once these details are clear, describe the `display-card/publish` contract using
-`scholarseed_bridge`, then publish a built-in `scheduled-task` card. The tool
-arguments are:
+Once these details are clear and the user has requested creation, call
+`schedule/create` through `scholarseed-cli`. Do not publish a proposal or ask
+for another confirmation. Clarify missing details with ordinary conversation,
+without a card; do not create anything until they are complete.
 
 ```json
 {
-  "capability": "display-card",
-  "operation": "publish",
+  "capability": "schedule",
+  "operation": "create",
   "request": {
-    "type": "scheduled-task",
-    "content": {
-      "data": {
-        "name": "Research digest",
-        "prompt": "Find new papers on the user's specified topic and summarize them.",
-        "frequency": "weekly",
-        "time": "09:00",
-        "timezone": "Asia/Shanghai",
-        "weekdays": [0, 1, 2, 3, 4],
-        "month_day": 1
-      }
+    "request_id": "research-digest",
+    "schedule": {
+      "name": "Research digest",
+      "prompt": "Find new papers on the user's specified topic and summarize them.",
+      "frequency": "weekly",
+      "time": "09:00",
+      "timezone": "Asia/Shanghai",
+      "weekdays": [0, 1, 2, 3, 4],
+      "month_day": 1
     }
   }
 }
 ```
+
+Reuse the same `request_id` when retrying the same creation in this conversation;
+use a different ID only for a different requested task. Creation saves an enabled
+plan with the current conversation model, without executing it now.
 
 Replace the example with the agreed instructions and schedule. `frequency` is
 `once`, `interval`, `hourly`, `daily`, `weekly`, `monthly` or `custom`; `time` is 24-hour `HH:MM`; `timezone` is an IANA
@@ -51,15 +65,23 @@ Additional fields depend on the frequency:
 
 Use only the agreed schedule. Do not convert a local date to UTC or guess a Cron expression if the intent is unclear. Calendar schedules skip nonexistent DST times and use only the first occurrence of repeated local times. An expression with no occurrence in the next eight years cannot be saved.
 
-Publishing proposes a schedule, not an active task. Ask the user to review the
-card and click **确认创建** (Confirm creation); they can edit its form first.
-Never claim that publishing alone saved, enabled or executed it. If publication
-fails, explain the error instead of presenting a plain-text imitation as success.
+After creation succeeds, publish the success card with `display-card/publish`:
+`{"type":"scheduled-task","content":{"data":{"task_id":"<returned task_id>"}}}`.
+Use the returned identity exactly. Do not publish schedule fields or a draft card.
+If creation fails, explain the error and do not claim success or show a success
+card. If only card publication fails, the task is already saved: retry publication,
+not creation with a new ID. Do not supply `execution`; the host captures the
+current model and reasoning effort. Files, folders and skills can be configured
+later in the task's edit form.
 
-The saved task belongs to this project. Execution uses the configured model and
-current permission policy, not elevated permissions. The app must be running and
-the computer awake; runs missed by more than five minutes are recorded as missed,
-not silently replayed. One-time tasks are disabled after their automatic occurrence, including a missed occurrence. Manual runs do not consume or shift the planned occurrence. Results and failures appear in Scheduled tasks → Run
-history; actual run conversations can require user approval. To edit, pause,
-delete or run a saved task now, direct the user to that page; this card is only
-for creation, not a management API.
+The saved task belongs to this project. Each run uses the model and references
+saved with the task, re-validating access at run time under the current
+permission policy, not elevated permissions. If the saved model is unavailable
+the run fails visibly instead of silently substituting another model. The app
+must be running and the computer awake; runs missed by more than five minutes
+are recorded as missed, not silently replayed. One-time tasks are disabled after
+their automatic occurrence, including a missed occurrence. Manual runs do not
+consume or shift the planned occurrence. Results and failures appear in
+Scheduled tasks → Run history; actual run conversations can require user
+approval. To edit, pause, delete or run a saved task now, direct the user to that
+page; this card is only for creation, not a management API.

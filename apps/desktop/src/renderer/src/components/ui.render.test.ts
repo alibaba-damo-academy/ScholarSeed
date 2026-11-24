@@ -12,6 +12,81 @@ const FIXTURE_URL = '/components/ui.render.fixture.html'
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 const MOTION_OBSERVATION_MS = 350
+test('copy buttons replace the leading icon and retain the success label', async () => {
+  await withFixture(async (page) => {
+    const button = page.getByTestId('render-copy-leading')
+    await expect(button).toHaveAccessibleName('复制代码')
+    await expect(button.locator('.lucide-copy')).toBeVisible()
+    await button.click()
+    await expect(button).toHaveAccessibleName('已复制')
+    await expect(button.locator('span.grid > span').last()).toHaveText('已复制')
+    await expect(button.locator('span.grid > span').last()).toBeVisible()
+    await expect(button.locator('.lucide-check')).toBeVisible()
+    await expect(button.locator('.lucide-copy')).toHaveCount(0)
+  })
+})
+
+test('input start content allows removable tags without changing the editable value or label', async () => {
+  await withFixture(async (page) => {
+    const input = page.getByRole('textbox', { name: 'Keyword tags' })
+    await input.fill('Draft')
+    await page.getByRole('button', { name: 'Remove AI', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Remove AI', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Remove Robotics', exact: true })).toBeVisible()
+    await expect(input).toHaveValue('Draft')
+    await page.getByText('Keyword tags', { exact: true }).click()
+    await expect(input).toBeFocused()
+    const helperId = await page.getByTestId('render-input-helper').getAttribute('aria-describedby')
+    const errorId = await page.getByTestId('render-input').getAttribute('aria-describedby')
+    const helperColor = await page
+      .locator(`[id="${helperId}"]`)
+      .evaluate((element) => getComputedStyle(element).color)
+    const errorColor = await page
+      .locator(`[id="${errorId}"]`)
+      .evaluate((element) => getComputedStyle(element).color)
+    assert.notEqual(helperColor, errorColor, 'Normal guidance must not use the error color')
+  })
+})
+
+test('off switches retain their track outline in explicit and system dark themes', async () => {
+  await withFixture(async (page) => {
+    const control = page.getByTestId('render-switch')
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+    for (const theme of ['light', 'dark', 'system']) {
+      await page.locator('html').evaluate((element, value) => {
+        if (value === 'system') delete element.dataset.theme
+        else element.dataset.theme = value
+      }, theme)
+      await page.mouse.click(0, 0)
+      const outline = await control.evaluate((element) => getComputedStyle(element).boxShadow)
+      assert.match(outline, /inset/)
+      assert.equal(outline.includes('rgba(255, 255, 255, 0)'), theme === 'light')
+      const popoverBorder = await control.evaluate((element) =>
+        getComputedStyle(element).getPropertyValue('--vds-pophover-default').trim()
+      )
+      assert.ok(outline.startsWith(popoverBorder))
+      const bounds = await control.boundingBox()
+      assert.equal(bounds?.width, 32)
+      assert.equal(bounds?.height, 18)
+      await control.evaluate((element: HTMLButtonElement) => {
+        element.disabled = true
+      })
+      await expect(control).toBeDisabled()
+      await expect(control).toHaveCSS('box-shadow', outline)
+      await control.evaluate((element: HTMLButtonElement) => {
+        element.disabled = false
+      })
+      await control.click()
+      await expect(control).toHaveAttribute('aria-checked', 'true')
+      await expect(control).toHaveCSS('box-shadow', 'none')
+      await control.click()
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Shift+Tab')
+      await expect(control).toBeFocused()
+      await expect(control).not.toHaveCSS('box-shadow', outline)
+    }
+  })
+})
 test('danger buttons retain white foreground when disabled or loading in both themes', async () => {
   await withFixture(async (page) => {
     for (const theme of ['light', 'dark']) {
@@ -62,6 +137,14 @@ test('ScrollArea horizontal controls follow overflow and scroll in both directio
       })
     const defaultFade = await gradientStart(next)
     expect(defaultFade).not.toBe('')
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = 'dark'
+    })
+    expect(await gradientStart(next)).not.toBe(defaultFade)
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = 'light'
+    })
+    expect(await gradientStart(next)).toBe(defaultFade)
     await page.mouse.move(0, 0)
     await expect(next.locator('..')).toBeVisible()
     await expect(next).toHaveCSS('opacity', '0')
@@ -108,6 +191,13 @@ test('ScrollArea overlay keeps both axes outside layout and synchronizes keyboar
     await expect(root.getByRole('scrollbar')).toHaveCount(2)
     await expect(root).toHaveAttribute('data-fade-top', 'false')
     await expect(root).toHaveAttribute('data-fade-bottom', 'true')
+    const down = root.getByRole('button', { name: 'Overlay down' })
+    await expect(down).toHaveCSS('width', '24px')
+    await expect(down).toHaveCSS('height', '24px')
+    await down.click()
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+    await root.getByRole('button', { name: 'Overlay up' }).click()
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(0)
     assert.deepEqual(
       await viewport.evaluate((element) => [element.clientWidth, element.clientHeight]),
       [160, 80]
@@ -461,7 +551,7 @@ test('navigation button preserves its label, keyboard activation and disabled se
     await expect(trigger).toHaveAccessibleName('一个很长的项目名称用于验证省略与完整名称')
     await expect(trigger).toHaveAttribute('title', '一个很长的项目名称用于验证省略与完整名称')
     await expect(trigger.locator('.icon-a-line-switch-arrow-left-s')).toBeVisible()
-    await expect(trigger.locator('.icon-a-line-switch-arrow-down-s')).toBeVisible()
+    await expect(trigger.locator('.lucide-chevron-down')).toHaveCSS('stroke-width', '1.1px')
     const geometry = await trigger.evaluate((element) => {
       const style = getComputedStyle(element)
       return {
@@ -897,6 +987,90 @@ test('update application shell has no automatic announcement mount', async () =>
   assert.doesNotMatch(source, /<UpdateAnnouncement\b/)
 })
 
+test('a verified update opens its receipt and removes the rocket when dismissed', async () => {
+  for (const dismiss of ['update-panel-close', 'update-panel-dismiss']) {
+    await withFixture(async (page) => {
+      await page.evaluate(() => {
+        ;(
+          window as unknown as { updateFixture: { publish(next: Record<string, unknown>): void } }
+        ).updateFixture.publish({
+          phase: 'up-to-date',
+          candidate: undefined,
+          startupVerification: 'verified',
+        })
+      })
+
+      const panel = page.getByTestId('update-panel')
+      await expect(panel.getByTestId('update-panel-title')).toHaveText('更新已完成并验证')
+      await expect(panel.getByTestId('update-panel-dismiss')).toHaveText('关闭')
+      await panel.getByTestId(dismiss).click()
+      await expect(panel).toHaveCount(0)
+      await expect(page.getByTestId('activity-update')).toHaveCount(0)
+      await page.evaluate(() => {
+        ;(
+          window as unknown as { updateFixture: { publish(next: Record<string, unknown>): void } }
+        ).updateFixture.publish({ phase: 'idle' })
+      })
+      await expect(panel).toHaveCount(0)
+      await expect(page.getByTestId('activity-update')).toHaveCount(0)
+    }, '/components/update.render.fixture.html')
+  }
+})
+
+test('an automatic update receipt preserves focus and gives way to a new version', async () => {
+  await withFixture(async (page) => {
+    const entry = page.getByTestId('activity-update')
+    const panel = page.getByTestId('update-panel')
+    const title = panel.getByTestId('update-panel-title')
+    await expect(entry).toBeVisible()
+    const settings = page.getByRole('button', { name: 'Settings', exact: true })
+    await settings.focus()
+
+    const candidate = await page.evaluate(async () => {
+      const { candidate } = await window.scholarseed.getUpdateState()
+      ;(
+        window as unknown as { updateFixture: { publish(next: Record<string, unknown>): void } }
+      ).updateFixture.publish({
+        phase: 'up-to-date',
+        candidate: undefined,
+        startupVerification: 'verified',
+      })
+      return candidate
+    })
+    await expect(title).toHaveText('更新已完成并验证')
+    await expect(panel.getByTestId('update-panel-dismiss')).toBeVisible()
+    await expect(settings).toBeFocused()
+
+    await page.evaluate((candidate) => {
+      ;(
+        window as unknown as { updateFixture: { publish(next: Record<string, unknown>): void } }
+      ).updateFixture.publish({ phase: 'available', candidate, startupVerification: undefined })
+    }, candidate)
+    await expect(title).toHaveText('发现新版本')
+    await expect(settings).toBeFocused()
+    await expect(page.getByTestId('update-entry-unread')).toBeVisible()
+
+    await page.evaluate(() => {
+      ;(
+        window as unknown as { updateFixture: { publish(next: Record<string, unknown>): void } }
+      ).updateFixture.publish({ phase: 'up-to-date', candidate: undefined })
+    })
+    await expect(panel).toHaveCount(0)
+    await expect(entry).toHaveCount(0)
+
+    await page.evaluate((candidate) => {
+      ;(
+        window as unknown as { updateFixture: { publish(next: Record<string, unknown>): void } }
+      ).updateFixture.publish({ phase: 'available', candidate })
+    }, candidate)
+    await expect(entry).toBeVisible()
+    await expect(panel).toHaveCount(0)
+    await entry.click()
+    await expect(title).toHaveText('发现新版本')
+    await expect(panel.getByTestId('update-panel-close')).toBeFocused()
+  }, '/components/update.render.fixture.html')
+})
+
 test('update readiness never interrupts the focused settings control', async () => {
   await withFixture(async (page) => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
@@ -1203,7 +1377,7 @@ test('toasts center on the application viewport outside transformed panels', asy
   })
 })
 
-test('persistent alerts wrap actions and closable alerts align a 16px close icon with the title', async () => {
+test('persistent alerts stack actions below the text in narrow cards and closable alerts align their icons', async () => {
   await withFixture(async (page) => {
     const closable = page.getByTestId('render-alert-close-alignment')
     await expect(closable.locator('.vds-alert__description')).toHaveCSS('font-weight', '400')
@@ -1232,7 +1406,18 @@ test('persistent alerts wrap actions and closable alerts align a 16px close icon
         element.style.width = `${value}px`
       }, width)
       assert.ok(await persistent.evaluate((element) => element.scrollWidth <= element.clientWidth))
-      await expect(persistent.getByRole('button', { name: '切换模型' })).toBeVisible()
+      const description = await persistent.locator('.vds-alert__description').boundingBox()
+      const retry = await persistent.getByRole('button', { name: '重试' }).boundingBox()
+      const switchModel = await persistent.getByRole('button', { name: '切换模型' }).boundingBox()
+      assert.ok(description && retry && switchModel)
+      if (width === 320) {
+        assert.ok(retry.y >= description.y + description.height)
+        assert.ok(switchModel.y >= retry.y + retry.height)
+        assert.equal(switchModel.width, retry.width)
+      } else {
+        assert.equal(retry.y, switchModel.y)
+        assert.ok(retry.x >= description.x + description.width)
+      }
     }
   })
 })
@@ -2149,6 +2334,33 @@ test('checkbox renders option content and keeps selection interactive', async ()
   })
 })
 
+test('small checkbox preserves mixed, disabled, and keyboard selection with a 12px box', async () => {
+  await withFixture(async (page) => {
+    const small = page.getByTestId('render-checkbox-small')
+    const medium = page.getByTestId('render-checkbox')
+    await expect(small.locator('.vds-checkbox__box')).toHaveCSS('width', '12px')
+    await expect(small.locator('.vds-checkbox__box')).toHaveCSS('height', '12px')
+    await expect(medium.locator('.vds-checkbox__box')).toHaveCSS('width', '16px')
+    await small.focus()
+    await small.press('Space')
+    await expect(small).toHaveAttribute('aria-checked', 'true')
+    const marks = await small.evaluate((element) => {
+      const box = element.querySelector('.vds-checkbox__box')!.getBoundingClientRect()
+      const mark = element.querySelector('.vds-checkbox__mark')!.getBoundingClientRect()
+      return { box: box.toJSON(), mark: mark.toJSON() }
+    })
+    assert.ok(marks.mark.width < marks.box.width)
+    assert.ok(marks.mark.height < marks.box.height)
+    await small.press('Enter')
+    await expect(small).toHaveAttribute('aria-checked', 'false')
+    await expect(page.getByTestId('render-checkbox-small-mixed')).toHaveAttribute(
+      'aria-checked',
+      'mixed'
+    )
+    await expect(page.getByTestId('render-checkbox-small-disabled')).toBeDisabled()
+  })
+})
+
 test('multiline question options align radio and checkbox with first text line', async () => {
   await withFixture(async (page) => {
     const options = page.getByTestId('render-question-options')
@@ -2295,7 +2507,24 @@ test('alert descriptions can show full instructions without changing default cla
   })
 })
 
-test('NavigationTabs preserves allocated widths while active labels use four pixels tighter padding', async () => {
+test('NavigationTabs keeps content tabs stable while search tabs resize', async () => {
+  await withFixture(async (page) => {
+    const navigation = page.getByTestId('render-navigation-tabs-content')
+    const measure = () =>
+      navigation
+        .getByRole('tab')
+        .evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().width))
+    await page.setViewportSize({ width: 1024, height: 768 })
+    const narrow = await measure()
+    await page.setViewportSize({ width: 1400, height: 900 })
+    const wide = await measure()
+    assert.ok(Math.abs(narrow[0] - wide[0]) < 1)
+    assert.ok(wide[1] > narrow[1])
+    await expect(navigation.getByRole('tab', { name: 'Discover', exact: true })).toBeVisible()
+  })
+})
+
+test('NavigationTabs reserves close-button width only for active tabs and keeps hover widths stable', async () => {
   await withFixture(async (page) => {
     for (const fixture of ['render-navigation-tabs', 'render-navigation-tabs-scroll']) {
       const navigation = page.getByTestId(fixture)
@@ -2308,8 +2537,12 @@ test('NavigationTabs preserves allocated widths while active labels use four pix
           })
         )
       await navigation.scrollIntoViewIfNeeded()
+      await page.mouse.move(0, 0)
       const before = await geometry()
-      await navigation.getByRole('tab').nth(1).click()
+      const tab = navigation.getByRole('tab').nth(2)
+      await expect(tab).toHaveAttribute('aria-selected', 'false')
+      await expect(tab.locator('[data-slot="ellipsis-text"]')).toHaveCSS('padding-right', '0px')
+      await tab.hover()
       const after = await geometry()
       after.forEach((position, index) => {
         assert.ok(
@@ -2351,21 +2584,22 @@ test('NavigationTabs joins active curved feet to the bottom seam without clippin
   })
 })
 
-test('NavigationTabs trailing action leaves clearance beyond the curved tab foot', async () => {
+test('NavigationTabs trailing action clears the curved foot and aligns with the tab label', async () => {
   await withFixture(async (page) => {
     const navigation = page.getByTestId('render-navigation-tabs-trailing')
     const distances = await navigation.evaluate((element) => {
       const action = element.parentElement!.querySelector('button[aria-label="New tab"]')!
       const tabs = element.lastElementChild!.querySelectorAll('[role="tab"]')
-      const tab = tabs[tabs.length - 1].getBoundingClientRect()
+      const tab = tabs[tabs.length - 1]
+      const label = tab.querySelector('[data-slot="ellipsis-text"]')!.getBoundingClientRect()
       const button = action.getBoundingClientRect()
       return {
-        left: button.left - tab.right,
-        bottom: element.getBoundingClientRect().bottom - button.bottom,
+        left: button.left - tab.getBoundingClientRect().right,
+        centerOffset: button.top + button.height / 2 - (label.top + label.height / 2),
       }
     })
     assert.equal(distances.left, 12)
-    assert.equal(distances.bottom, 6)
+    assert.equal(distances.centerOffset, 0)
   })
 })
 
@@ -4462,7 +4696,11 @@ test('modal dialog contains keyboard focus, dismisses only the nested layer and 
     const trigger = page.getByTestId('render-dialog-open')
     const outer = page.getByTestId('render-dialog-content')
     await trigger.click()
-    await expect(outer.getByTestId('render-dialog-cancel')).toHaveClass(/vds-button--outline/)
+    await expect(outer.getByTestId('render-dialog-cancel')).toHaveClass(/vds-button--ghost/)
+    await expect(outer.getByTestId('render-dialog-cancel')).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)'
+    )
     await outer.getByTestId('render-dialog-cancel').click()
     await trigger.click()
     assert.equal(await outer.evaluate((el) => el.contains(document.activeElement)), true)
@@ -4567,6 +4805,32 @@ test('popover focuses content after positioning, restores on Escape and permits 
   })
 })
 
+test('popover arrow follows its trigger when the panel flips vertically', async () => {
+  await withFixture(async (page) => {
+    await page.setViewportSize({ width: 1000, height: 720 })
+    const trigger = page.getByTestId('focus-popover-trigger')
+    const content = page.getByTestId('focus-popover-content')
+    for (const [top, side] of [
+      [16, 'bottom'],
+      [660, 'top'],
+    ] as const) {
+      await trigger.evaluate(
+        (element, top) =>
+          Object.assign(element.style, { position: 'fixed', left: '250px', top: `${top}px` }),
+        top
+      )
+      await trigger.click()
+      const arrow = content.locator('[data-slot="popover-arrow"]')
+      await expect(arrow).toHaveAttribute('data-side', side)
+      const target = (await trigger.boundingBox())!
+      const tip = (await arrow.boundingBox())!
+      assert.ok(Math.abs(tip.x + tip.width / 2 - target.x - target.width / 2) < 1)
+      await page.keyboard.press('Escape')
+      await expect(content).toHaveCount(0)
+    }
+  })
+})
+
 test('controlled popover restores its trigger after early content focus', async () => {
   await withFixture(async (page) => {
     const trigger = page.getByTestId('controlled-popover-trigger')
@@ -4644,24 +4908,26 @@ test('NavigationTabs sizes default tabs to their labels and progressively compre
     const initial = await widths()
     const alpha = tabs.getByRole('tab', { name: 'Alpha.md' })
     const beta = tabs.getByRole('tab', { name: 'Beta.md' })
-    await expect(alpha.getByRole('button')).toBeVisible()
+    await expect(alpha.getByRole('button')).toHaveCount(0)
+    await expect(beta.getByRole('button')).toHaveCount(0)
+    await beta.hover()
     await expect(beta.getByRole('button')).toBeVisible()
+    await alpha.hover()
+    await expect(alpha.getByRole('button')).toBeVisible()
+    await expect(beta.getByRole('button')).toHaveCount(0)
     assert.ok((await alpha.boundingBox())!.width < 200)
     assert.ok((await alpha.boundingBox())!.width > 60)
     assert.ok(
       (await tabs.getByRole('tab', { name: 'Gamma.md' }).boundingBox())!.width >
         (await alpha.boundingBox())!.width
     )
-    const textRight = await alpha.locator('[data-slot="ellipsis-text"]').evaluate((element) => {
-      const range = element.ownerDocument.createRange()
-      range.selectNodeContents(element)
-      return range.getBoundingClientRect().right
-    })
-    assert.ok(textRight < (await alpha.getByRole('button').boundingBox())!.x)
+    await expect(alpha.locator('[data-slot="ellipsis-text"]')).toHaveCSS('padding-right', '0px')
     await expect(tabs.locator('..').getByTestId('navigation-tabs-overflow')).toHaveCount(0)
     await alpha.click()
     await expect(alpha.getByRole('button')).toBeVisible()
-    assert.deepEqual(await widths(), initial)
+    const activated = await widths()
+    assert.ok(activated[1] > initial[1])
+    assert.equal(activated[2], initial[2])
     const label = await alpha.locator('[data-slot="ellipsis-text"]').boundingBox()
     const close = await alpha.getByRole('button').boundingBox()
     assert.ok(label!.x + label!.width > close!.x)
@@ -4680,7 +4946,7 @@ test('NavigationTabs sizes default tabs to their labels and progressively compre
     await expect(beta.getByRole('button')).toHaveCount(0)
     await expect(tabs.locator('..').getByTestId('navigation-tabs-overflow')).toHaveCount(0)
     await beta.hover()
-    await expect(beta.getByRole('button')).toHaveCount(0)
+    await expect(beta.getByRole('button')).toBeVisible()
     await beta.click()
     await expect(alpha.getByRole('button')).toHaveCount(0)
     await expect(beta.getByRole('button')).toBeVisible()

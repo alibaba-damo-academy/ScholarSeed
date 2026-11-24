@@ -262,7 +262,10 @@ class LiteratureSearchContract(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(self.activities.seal(generation))
 
     async def test_create_persists_stream_and_strict_result(self) -> None:
-        task = await self.service.create(" agent systems ", owner_id=OWNER_ID, user_id=USER_ID)
+        task = await self.service.create(
+            " agent systems ", owner_id=OWNER_ID, user_id=USER_ID, origin="discovery"
+        )
+        self.assertEqual(task["origin"], "discovery")
         await asyncio.wait_for(self.service._live[task["id"]].task, timeout=2)
 
         workspace = self.root / task["id"]
@@ -276,6 +279,7 @@ class LiteratureSearchContract(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(command.prompt.endswith("**Search Keywords:** `agent systems`\n"))
         restored = self.service.list(owner_id=OWNER_ID)
         self.assertEqual(restored[0]["status"], "completed")
+        self.assertEqual(restored[0]["origin"], "discovery")
         self.assertGreaterEqual(restored[0]["completed_at"], restored[0]["created_at"])
         self.assertEqual(restored[0]["output"], "searching")
         self.assertEqual(restored[0]["result_status"], "ready")
@@ -290,6 +294,7 @@ class LiteratureSearchContract(unittest.IsolatedAsyncioTestCase):
         )
         persisted = json.loads((workspace / "search.json").read_text("utf-8"))
         self.assertEqual(persisted["status"], "completed")
+        self.assertEqual(persisted["origin"], "discovery")
         self.assertEqual(persisted["invocation_id"], "invocation-1")
         await self.service.delete(task["id"], owner_id=OWNER_ID)
         self.assertFalse(workspace.exists())
@@ -511,9 +516,14 @@ class LiteratureSearchRouteContract(unittest.TestCase):
                 return await call_next(request)
 
             client = TestClient(app)
-            created = client.post("/api/literature/searches", json={"query": "agent systems"})
+            created = client.post(
+                "/api/literature/searches", json={"query": "agent systems", "origin": "discovery"}
+            )
             self.assertEqual(created.status_code, 202)
             task_id = created.json()["task"]["id"]
+            self.assertEqual(created.json()["task"]["origin"], "discovery")
+            listed = client.get("/api/literature/searches").json()["items"]
+            self.assertEqual(listed[0]["origin"], "discovery")
 
             # 目录删不掉(Windows 上子进程仍持有 cwd)不能变成 500, 否则前端关不掉标签页。
             with mock.patch(

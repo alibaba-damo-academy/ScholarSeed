@@ -6,6 +6,7 @@ import rocketGlyph from '../../assets/update-rocket.png'
 import { updateCandidateKey, type UpdateSnapshot } from '../../../../updates'
 import {
   hasMoreReleaseNotes,
+  isUpdateCompletionVisible,
   releaseNoteLines,
   releaseNotesOf,
   updateActionOf,
@@ -13,6 +14,7 @@ import {
   updateFailureText,
   updateFailureTitle,
   updatePanelStageOf,
+  updateRestartLabelKey,
   useUpdateState,
   visibleReleaseNotes,
 } from '../../features/updates/state'
@@ -159,7 +161,7 @@ const DIALOG_BODY_CLASS_NAME =
 const DIALOG_FOOTER_CLASS_NAME =
   '!justify-start gap-[var(--vds-space-3)] px-[var(--vds-space-6)] py-[var(--vds-space-4)]'
 const DIALOG_VERSION_CLASS_NAME =
-  'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-brand-text-primary)]'
+  'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-brand-text-primary)]'
 const DIALOG_DIVIDER_CLASS_NAME = '[--vds-divider-margin-horizontal:0]'
 const DIALOG_ITEM_CLASS_NAME =
   '!text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)]'
@@ -210,6 +212,7 @@ export function UpdatePanel({
   // 版式必须由结果驱动，否则用户点完「重启客户端」看到的还是一切正常（bug 86968393）。
   const failure = updateFailureOf(state)
   const failed = failure !== null
+  const completed = isUpdateCompletionVisible(state)
   const notes = releaseNoteLines(releaseNotesOf(candidate, i18n.resolvedLanguage || i18n.language))
   const showAllNotes = presentation === 'dialog' || expanded
   const showMore = hasMoreReleaseNotes(notes) && !showAllNotes
@@ -218,24 +221,26 @@ export function UpdatePanel({
 
   let title: string = t('update.titleAvailable')
   if (view === 'notes') title = t('update.notesTitle')
-  else if (state?.startupVerification === 'verified' && !failure && !state.candidate)
-    title = accountUpdateText('update.verified')
+  else if (completed) title = accountUpdateText('update.verified')
   else if (failure) title = updateFailureTitle(failure, t)
   else if (phase === 'preparing') title = t('update.preparingApp')
   else if (downloading) title = t('update.titleDownloading')
   else if (stage === 'ready') title = t('update.titleReady')
 
   // 「稍后更新」只在 summary 版式且还没开始下载时说全；其余场合动作就只是收起浮窗。
-  const secondaryLabel =
-    view === 'summary' && stage === 'available' ? t('update.laterUpdate') : t('update.later')
+  const secondaryLabel = completed
+    ? uiText('close')
+    : view === 'summary' && stage === 'available'
+      ? t('update.laterUpdate')
+      : t('update.later')
 
   // 主按钮文案一律由**实际会执行的那个动作**决定，不由相位/版式推：rolled-back 归在失败
   // 态里，但 updateActionOf 给的是 check 而不是 download，按 failed 取文案就会摆一个写着
   // 「重试下载」、点了却去做检查更新的按钮。文案与行为共用 action 这一个真源，才不会分叉。
   let primaryLabel: string = t('update.check')
   if (downloading) primaryLabel = t('update.updating')
-  else if (action === 'repair') primaryLabel = accountUpdateText('update.repair')
-  else if (action === 'install') primaryLabel = t('update.restartClient')
+  else if (action === 'install')
+    primaryLabel = t(updateRestartLabelKey(window.scholarseed?.platform, 'update.restartClient'))
   else if (action === 'download')
     primaryLabel = failed
       ? failure?.origin === 'preparation'
@@ -253,7 +258,9 @@ export function UpdatePanel({
     status =
       state?.installation?.step === 'helper'
         ? accountUpdateText('update.helper')
-        : t('update.backgroundPreparing')
+        : state?.restartPreparing
+          ? t('update.restartPreparing')
+          : t('update.backgroundPreparing')
   else if (phase === 'verifying') status = t('update.verifying')
   else if (phase === 'manual') status = t('update.manualHint')
   else if (presentation === 'dialog' && stage === 'ready' && !failed)
@@ -318,11 +325,14 @@ export function UpdatePanel({
       <span className={PANEL_ERROR_TEXT_CLASS_NAME} data-testid="update-panel-error">
         {updateFailureText(failure, t, accountUpdateText)}
       </span>
-      {candidate && phase === 'failed' && failure?.origin === 'download' && (
-        <span data-testid="update-panel-resumable">
-          {state?.resumable === false ? t('update.failedDiscarded') : t('update.failedRetained')}
-        </span>
-      )}
+      {candidate &&
+        phase === 'failed' &&
+        failure?.origin === 'download' &&
+        state?.resumable !== undefined && (
+          <span data-testid="update-panel-resumable">
+            {state.resumable ? t('update.failedRetained') : t('update.failedDiscarded')}
+          </span>
+        )}
       {stage === 'ready' && (
         <span data-testid="update-panel-retry-hint">{t('update.installRetryHint')}</span>
       )}

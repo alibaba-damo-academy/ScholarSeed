@@ -526,7 +526,7 @@ export function ReferencePicker({
         className={
           modal
             ? 'grid flex-none gap-[var(--vds-space-2)] pb-[var(--vds-space-4)]'
-            : 'grid flex-none gap-[var(--vds-space-2)] border-b border-[var(--border-soft)] bg-[var(--bg-2)] px-[var(--vds-space-2)] pb-[var(--vds-space-3)] pt-[var(--vds-space-2)]'
+            : 'grid flex-none gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-menu)] bg-[var(--bg-2)] px-[var(--vds-space-2)] pb-[var(--vds-space-3)] pt-[var(--vds-space-2)]'
         }
       >
         <div
@@ -658,7 +658,7 @@ export function ReferencePicker({
           : {})}
         className={
           modal
-            ? 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] [&_[role=scrollbar]]:!top-[var(--vds-library-header-height)]'
+            ? 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] [&_[role=scrollbar]]:!top-[var(--vds-library-header-height)]'
             : immediate
               ? 'flex min-h-0 flex-col gap-[var(--vds-space-1)] overflow-x-hidden overflow-y-auto p-[var(--vds-space-1)]'
               : 'flex min-h-0 basis-[var(--vds-reference-picker-list-height)] flex-col gap-[var(--vds-space-1)] overflow-x-hidden overflow-y-auto px-[var(--vds-space-1)] pb-[var(--vds-space-1)] pt-[var(--vds-space-1)]'
@@ -1026,7 +1026,7 @@ export function ReferencePicker({
           className={
             modal
               ? 'flex flex-none items-center justify-between gap-[var(--vds-space-2)] pt-[var(--vds-space-4)]'
-              : 'flex flex-none items-center justify-between gap-[var(--vds-space-2)] border-t border-[var(--border-soft)] bg-[var(--bg-2)] px-[var(--vds-space-3)] py-[var(--vds-space-2)]'
+              : 'flex flex-none items-center justify-between gap-[var(--vds-space-2)] border-t border-[var(--vds-divider-menu)] bg-[var(--bg-2)] px-[var(--vds-space-3)] py-[var(--vds-space-2)]'
           }
         >
           <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--text-3)]">
@@ -1034,7 +1034,11 @@ export function ReferencePicker({
           </span>
           <div className="flex items-center gap-[var(--vds-space-2)]">
             {onCancel && (
-              <Button variant="outline" disabled={submitting} onClick={onCancel}>
+              <Button
+                variant={modal ? 'ghost' : 'outline'}
+                disabled={submitting}
+                onClick={onCancel}
+              >
                 {assistantText('referencePicker.cancel')}
               </Button>
             )}

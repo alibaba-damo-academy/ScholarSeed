@@ -58,7 +58,7 @@ install dependencies from the root and Desktop pnpm lockfiles; use `npm ci` or
 `yarn install` for compatible npm/Yarn installs, respectively. Worktree initialization
 also defaults to pnpm and shares the store, but not the entire `node_modules` directory.
 If a tool is missing or its version does not match, stop first. The [toolchain and
-authorized installation procedure](development.md#worktree-初始化与-pnpm-前提) explains
+authorized installation procedure](development.md#worktree-initialization-and-pnpm-prerequisites) explains
 how AI can install exact versions after user approval; initialization does not silently
 install global tools.
 All npm packaging commands prepare the Python archive and `.venv` build-time dependencies
@@ -134,7 +134,6 @@ The same-named nupkg archives from NuGet and GitHub have different digests and c
 interchanged as mirrors of the same digest. Tool preparation failure stops immediately;
 signing, the complete inventory check, and installer acceptance cannot be skipped.
 
-<a id="构建类型"></a>
 ## Build Types
 
 Local `pnpm ops cd` / `pnpm ops cd build local` (`type=dev`) allows uncommitted changes,
@@ -144,6 +143,28 @@ source identity: uncommitted code is not represented as HEAD alone and does not 
 gain release eligibility. `preview`/`release` (including candidates) and full installer
 acceptance workflows still require a clean worktree. The local relaxation does not waive
 inventory, native-platform, protected-resource, or required macOS ad-hoc-signing checks.
+
+For `preview`/`release`, including unsigned candidates, a source branch named
+`preview/<x.y.z>` or `release/<x.y.z>` must match the effective build version
+(`--version`, then `SCHOLARSEED_DESKTOP_VERSION`, then Desktop `package.json`).
+This check runs before dependency preparation, signing, and packaging. For detached
+CI checkouts, `CI_COMMIT_REF_NAME` is checked only when `CI_COMMIT_SHA` matches the
+captured source commit; a supplied but unbound CI ref is rejected. Without a CI ref,
+detached checkouts use versioned local/origin refs that point exactly at the source
+commit; conflicting version lines are rejected until the intended branch is selected.
+Ordinary task branches and detached commits without a versioned ref keep their existing
+source contract; the builder does not infer a version branch from a timestamp. Local `dev` builds
+remain available for work on a different version line. These checks do not replace
+verification of the exact commit and installed package payload.
+
+`preview`/`release`（包括未签名候选包）的源码分支若命名为 `preview/<x.y.z>` 或
+`release/<x.y.z>`，必须与实际构建版本一致；版本依次取 `--version`、
+`SCHOLARSEED_DESKTOP_VERSION`、Desktop `package.json`。检查发生在依赖准备、签名和
+打包之前。CI 分离检出只有在 `CI_COMMIT_SHA` 与已捕获的源码提交一致时，才采用
+`CI_COMMIT_REF_NAME` 进行检查；传入但未绑定提交的 CI ref 会被拒绝。没有 CI ref 时，
+分离检出检查精确指向源码提交的本地和 origin 版本 ref；版本线冲突时，须先选定实际分支。
+普通任务分支和没有版本 ref 的分离提交沿用既有源码契约，不从时间戳推断版本分支。本地 `dev` 构建仍可
+用于其他版本线的开发。这些检查不替代精确提交和已安装包内容的验证。
 
 | Type | Purpose | Signing |
 |---|---|---|
@@ -155,7 +176,6 @@ inventory, native-platform, protected-resource, or required macOS ad-hoc-signing
 `--candidate` explicitly to produce `preview-candidate` or `release-candidate`. A
 candidate runs the full functional self-check, but the uploader rejects it for release.
 
-<a id="mvp-v01-本地包限定"></a>
 ### MVP v0.1 Local Package Restrictions
 
 Before preparing an MVP local package or signed package, uploading through CI/CD, or
@@ -190,7 +210,6 @@ clean state, and initial/final source fingerprints. It does not implement the MV
 branch, remote parity, or integration-order checks above. These remain required
 prerequisites even though the source does not check them.
 
-<a id="平台"></a>
 ## Platforms
 
 | Platform | Arch | Release `arch_type` | Installer | Build environment |
@@ -206,10 +225,8 @@ the lookup key in `target.cjs` remains `win32-x86_64`.
 
 Cross-platform and cross-architecture builds are not supported.
 
-<a id="常用命令"></a>
 ## Common Commands
 
-<a id="统一开发入口"></a>
 ## Unified Development Entry Point
 
 | Command | Purpose | Signing/credentials |
@@ -234,7 +251,6 @@ Configure these variables as protected/masked secrets in GitLab/GitHub CI. The o
 repository commits only variable names, examples, and documentation—not certificates,
 profiles, private keys, or internal upload addresses.
 
-<a id="平台与参数示例"></a>
 ## Platform and Parameter Examples
 
 macOS dev:
@@ -310,7 +326,38 @@ rejected. `--build-number` must be 12 digits in `YYYYMMDDHHMM` format.
 builds also require `--team-id`, and signed Windows `preview`/`release` builds also
 require `--windows-publisher`.
 
-<a id="cicd-渠道与发布职责"></a>
+### macOS Update Bridge Package
+
+For legacy macOS clients that cannot scan an ASAR file in a mounted update, use
+`pnpm ops cd build release --workflow distribution --macos-update-bridge` on the
+native signing runner. The bridge uses a physical `Contents/Resources/app`
+directory. Its App and mounted DMG must contain no ASAR paths. The packaging
+checks still verify the frozen JavaScript, protected entrypoints, native
+libraries, Developer ID signature, notarization, and mounted installer.
+The release result identifies the bridge as `application_layout: directory` and
+its build output has the `-update-bridge` suffix. Ordinary macOS and Windows
+packages keep the ASAR layout.
+
+For the `202611181656` release client, assign the bridge a build newer than
+`202611191815`, since the legacy client retains the newest candidate it has
+seen. Assign the subsequent ordinary release a newer build than the bridge.
+Before making that release available, verify that the release service still
+offers the bridge to the affected source build, serves its download, and
+grants its online installation authorization. The bridge build itself must
+receive the ordinary release. Test both signed upgrades on each affected macOS
+architecture, including a client with the previous failed attempt and existing
+user data. The build option selects the package layout. The release service
+controls candidate selection and release availability.
+
+macOS 过渡包使用 `--macos-update-bridge` 构建，应用代码放在
+`Contents/Resources/app`。构建和挂载后都检查整棵 App 树没有 ASAR 路径，并继续核验
+冻结的 JavaScript、受保护的入口、原生库、正式签名与公证。`release` 渠道的 `202611181656`
+客户端会保留已看到的最新候选，因此过渡包构建号必须高于 `202611191815`，后续普通版还要高于
+过渡包。开放普通新版前，应验证发布服务仍会向受影响的来源构建提供过渡包，支持下载和在线
+安装授权，并向过渡版提供普通新版。在各受影响的 macOS 架构上保留旧失败现场和现有用户
+数据，用签名包实测两次升级和数据保留。该构建参数只选择应用布局，发布服务负责候选选取
+和版本的发布状态。
+
 ### CI/CD Channels and Release Responsibilities
 
 Public source owns local build, package verification, channel behavior and artifact contracts.
@@ -324,7 +371,6 @@ platform, channel and real acceptance results. Routine development does not requ
 No hosted pipeline, signing, upload or release has been validated merely by checking a local command
 plan. Preserve existing native package and installed-product acceptance requirements below.
 
-<a id="构建结构"></a>
 ## Build Structure
 
 ```text
@@ -349,7 +395,6 @@ apps/desktop/out/renderer
 Electron Builder writes main/preload into `app.asar` and places renderer, backend,
 defaults, and `product.json` in the platform resources directory.
 
-<a id="electron-入口闭包与浏览器驱动-node"></a>
 ### Electron Entry Closure and Browser Driver Node
 
 [closure.cjs](../../apps/desktop/scripts/cd/closure.cjs) requires Electron entry points to
@@ -381,7 +426,6 @@ final signed installer, driver invocation, and real product acceptance are separ
 evidence; passing an unsigned check does not mean a release or all-platform acceptance
 has passed.
 
-<a id="第三方声明与对应源码"></a>
 ## Third-Party Notices and Corresponding Source
 
 The [notices](../../apps/desktop/resources/notices/README.md) published with the source
@@ -419,7 +463,6 @@ addresses or the moving `main` branch. After changing third-party source, distri
 must also provide the corresponding source with the actual modifications; an unmodified
 upstream archive is no longer sufficient.
 
-<a id="内置制品"></a>
 ## Bundled Artifacts
 
 | Artifact | Purpose |
@@ -428,7 +471,6 @@ upstream archive is no longer sufficient.
 | Official Codex Runtime | Agent sessions and tool execution |
 | ripgrep | Search file contents |
 | PowerShell 7 portable | Isolated Windows component payload; do not add it to the Agent `PATH` before real encoding acceptance |
-| Office WASM | Preview and edit Office documents |
 | `skills/community` | Skills delivered with the product |
 
 The Codex version and platform source are defined by `scripts/vendor/codex/manifest.json`;
@@ -487,44 +529,30 @@ LFS. `scripts/shared/artifacts.cjs` downloads them from the manifest into a user
 cache, verifies file size and SHA-256, and then atomically restores them to the worktree.
 The default cache paths are `~/.cache/scholarseed/artifacts` on macOS/Linux and
 `%LOCALAPPDATA%\ScholarSeed\cache\artifacts` on Windows; override them with
-`SCHOLARSEED_ARTIFACT_CACHE`. Python, Codex, ripgrep, PowerShell, TeX Live, Go SDK, and
-Office WASM/data use publicly readable OSS artifacts and require no download credentials:
+`SCHOLARSEED_ARTIFACT_CACHE`. Python, Codex, ripgrep, PowerShell, TeX Live and Go SDK
+archives use publicly readable OSS artifacts and require no download credentials:
 `https://deep-rd.oss-cn-hangzhou.aliyuncs.com/scholarseed-vendor/vendor`。
-The five vendor manifests, Office manifest, and `url` in
-`apps/desktop/updater/toolchain.json` are the sole sources of default download URLs.
-Upload and verify artifacts before updating a manifest. Office artifacts are under
-`vendor/office/zeta-20250513/`; the existing Office resource verification entry point
-downloads and verifies them.
-On Windows, Office is delivered separately with the other runtimes; the complete app
-package carries only the signed component manifest and reuses expanded files for
-unchanged components. Windows Office packaging uses a separate staging tree. Only the
-line endings of `THIRD_PARTY_NOTICES.md` are normalized to the CRLF audited for the
-component; all other vendor files remain byte-for-byte unchanged, and the source
-worktree is not rewritten. Git attributes also pin the checkout line endings for that
-notice file. The staging step handles existing LF worktrees and source exports, so the
-host platform or `core.autocrlf` cannot change the component tree or its bound ZIP digest.
-Office component identity covers the complete file tree, including the notices and
-manifest; even changing a build command in the notices changes component content. For
-such changes, compare the complete member lists of the old and new ZIPs, increment the
-Office revision in `apps/desktop/runtime/versions.json`, and bind the measured tree and
-ZIP digests. Do not overwrite an old revision or skip version-binding checks. The nearby
-Office test checks offline that source notices, the manifest, and the pinned vendor
-digest agree with the tree binding; the real ZIP and native Windows build still require
-separate verification. OSS is only a source for build inputs. After installation,
-Office requests are still served from the local Serve origin, not loaded online from OSS.
+The vendor manifests and `url` in `apps/desktop/updater/toolchain.json` own default download URLs.
+The same verified Go SDK builds the native ScholarSeed CLI for each Desktop
+target. The binary is staged in `backend/bin/` before Skill verification and
+included in the normal App or Velopack payload. The frozen build checks the
+executable at its packaged path and probes offline help. On signed Windows
+builds the CLI receives and verifies the product publisher's signature.
+The Linux SDK archive from Go's release service supports source and headless CI
+checks. Desktop installers still build on the target macOS or Windows host.
+macOS and Windows no longer deliver or download Office WASM. DOCX, PPTX and XLSX use local read-only previews; CSV retains its local editor. Legacy DOC, XLS and PPT use external applications or exported copies. New Windows component manifests exclude Office. Existing signed manifests, archives and caches remain intact for older versions.
 
-Desktop native modules are `lease.node` and `fonts.node`; Windows additionally freezes the
-official `velopack.node`. Their manifest is at `apps/desktop/native/libraries.cjs`. They
+Desktop native modules are declared in `apps/desktop/native/libraries.cjs`. They
 are compiled separately and use the existing toolchain, signing, and frozen evidence;
 the build and signing manifests record each module's SHA256 separately. ASAR may unpack
 only the platform's main modules listed in its manifest. Preload and standalone
-inspection entry points must not load them directly or indirectly. Both Windows
+inspection entry points must not load them directly or indirectly. Windows
 libraries retain the current executable's delay-load hook; font enumeration uses
 DirectWrite and does not infer paths from the registry. Do not overwrite artifacts
 referenced by a manifest. If content changes, use a new object path and re-audit size and
 digest.
 Windows retains its component registry, canonical ZIP, and frozen-inventory controls.
-Signed CI publishes the Python, TeX Live, PowerShell, Codex, Office, and Electron ZIPs
+Signed CI publishes the Python, TeX Live, PowerShell, Codex and Electron ZIPs
 separately; only the signed manifest enters `current/resources/components`. Component
 versions are bound to content digests. On first use or when content changes, components
 are downloaded and expanded to `<安装根>/runtime/<kind>/<component-version>` (the installation root);
@@ -578,7 +606,6 @@ pnpm ops pre install python
 npm --prefix apps/desktop run build
 ```
 
-<a id="python-发行依赖来源"></a>
 ## Python Distribution Dependency Sources
 
 Build tools use the exact versions declared by `.node-version`, Desktop's
@@ -621,6 +648,16 @@ tree. Windows continues to use the existing component freeze, normalization, and
 ordering; dependency-version checks do not replace bytecode inventory or signature
 verification.
 
+Before writing each cache, the compiler keeps a preparation compilation alive through
+the final pass. This stabilizes CPython's constant interning and marshal reference
+encoding across different import/compilation histories (CPython #129724). Regressions
+compare independent interpreter histories; source hashes alone do not prove identical
+cache bytes. Component version and archive-digest checks remain mandatory.
+
+每个缓存写入前，编译器保留一次准备编译的代码对象直至最终编译完成，稳定不同导入和编译历史下的
+CPython 常量驻留与 marshal 引用编码（CPython #129724）。回归需比较独立解释器历史；源码哈希相同
+不代表缓存字节相同。组件版本绑定和归档摘要校验仍为必需检查。
+
 When changing dependencies, update the relevant pyproject/registry, run `uv lock`, and
 commit the lockfile. A stale lock fails before installation. This constraint pins runtime
 dependencies; PEP 517 isolated build tools are still declared by each package's
@@ -644,7 +681,6 @@ acceptance.
 | Execution and paths | Argument arrays, system path separator | Argument arrays, `.exe`, CRLF, and drive paths |
 | Required verification | Native build, App package-check, real turn | Native build, isolated Velopack install, package-check, real turn |
 
-<a id="产品-skill-冻结与制品核验"></a>
 ### Product Skill Freezing and Artifact Verification
 
 Before changing product Skill source, prebundling, dependencies, pack, installation, or
@@ -677,7 +713,6 @@ mounted DMG; Windows verifies artifacts after a native Velopack install. Python 
 signature, and image checks do not replace standalone installed-state Skill verification
 or prove that a real product invocation succeeds.
 
-<a id="跨平台实现注意事项"></a>
 ## Cross-Platform Implementation Notes
 
 Changes involving paths, permissions, processes, file locks, archives, or executable
@@ -734,7 +769,6 @@ changing input methods, terminating host processes, weakening ACLs, extending cl
 deadlines, or ignoring cleanup failures. An independent native comparison does not
 replace the final result for the complete package.
 
-<a id="签名"></a>
 ## Signing
 
 The final macOS DMG uses the controlled `dmgbuild` entry point; a nonzero `ditto` exit
@@ -816,7 +850,6 @@ Do not apply an update if signing, path, or exit checks fail. Automatic rollback
 health-check failure and migration of old directories have been removed; macOS is
 unchanged.
 
-<a id="构建结果"></a>
 ## Build Results
 
 Each build target uses a fixed directory, `apps/desktop/release/<type>-<platform>-<arch>/`.
@@ -947,7 +980,6 @@ alias in Bundle metadata. npm/Python package names, commands, protocols, and int
 continue to use lowercase `scholarseed`; the interface display name remains controlled
 by `product.json`'s `product_name` and may display 「书深」.
 
-<a id="验证"></a>
 ## Verification
 
 The electron-builder `afterPack` intermediate check inspects only frozen inputs, file
@@ -991,16 +1023,15 @@ pnpm ops ci check docs workspace
 Final Windows acceptance must build the Velopack Setup EXE on a Windows x64 Runner, run
 the installer, and launch the installed real app to execute package-check.
 
-<a id="windows-组件缓存与验收续跑"></a>
 ## Windows Component Cache and Acceptance Reruns
 
 `pnpm ops cd build release --channel preview --component-cache <absolute-directory>`
-Explicitly enable the build-side stable Python/TeXLive/PowerShell/Codex/Office ZIP cache
+Explicitly enable the build-side stable Python/TeXLive/PowerShell/Codex ZIP cache
 with this command. The cache root belongs to the current CI user and uses a private ACL,
 exact inputs, and a recipe key; every cache hit still fully scans the archive and runs
 this round's product gates. A corrupt cache fails rather than being treated as a hit;
 without the cache option, the full assembly runs each time.
-Codex/Office cache keys bind the actual input tree, entry point, archive recipe, target,
+Codex cache keys bind the actual input tree, entry point, archive recipe, target,
 and packaging-Python archive digest. A hit skips only compression; it still checks the
 complete ZIP inventory and final runtime-version binding. The Python recipe is owned by
 `assembly.cjs` for dependency sync, normalization, bytecode, and archive steps; it is no
@@ -1084,7 +1115,6 @@ and rerun the full build. Before a formal release, real-machine acceptance must 
 cover per-user install updates, delta, full fallback, different builds of the same
 version, runtime exit and full update, and signing/path rejection.
 
-<a id="ci-阶段耗时与缓存"></a>
 ### CI Stage Timing and Caches
 
 Packaging logs record stage start, end, status, and monotonic-clock seconds in `[stage]`
@@ -1209,7 +1239,6 @@ Windows Velopack acceptance does not start Go sessions or retirement for the old
 store/launcher. Clean only the installation directory and isolated HOME owned by this
 acceptance run; if uninstall fails, preserve the state and fail acceptance.
 
-<a id="启动诊断与存储维护资格"></a>
 ## Startup Diagnostics and Storage-Maintenance Eligibility
 
 Desktop continues to stream captured backend startup output to console/IPC in real time.
@@ -1237,7 +1266,6 @@ macOS does not generate this entry. The merged CI must still verify the formally
 package and complete install/update/uninstall results.
 
 
-<a id="安装失败诊断与留存"></a>
 ### Installer Failure Diagnostics and Retention
 
 Windows Velopack installer acceptance explicitly passes a separate `--log` path; use a
@@ -1281,7 +1309,6 @@ The real subprocess contract covers exit, timeout, log retention, redaction, tru
 and archive failure; this does not replace Windows signed-installer/product acceptance.
 
 
-<a id="windows-安装验收注册表预检查"></a>
 ### Windows Installer-Acceptance Registry Preflight
 
 Within the machine-level verification lock, installer acceptance runs
@@ -1290,6 +1317,11 @@ running Setup. It queries 32/64-bit views of HKCU/HKLM and checks current Velopa
 uninstall entries and historical NSIS GUID install/uninstall entries. It is read-only by
 default; any entry blocks isolated installation. Access failures and invalid query
 results also fail.
+
+Windows signed distribution skips existing artifacts and claims before running
+`npm run package:preflight`. This command precedes any new claim, takes the same
+verification lock, and requires neither Desktop
+dependencies nor signing inputs. The check before Setup still runs under its own lock.
 
 CI may explicitly set `SCHOLARSEED_CI_REGISTRATION_ROOT` to allow automatic cleanup of
 complete historical NSIS registration pairs left by acceptance installs beneath that
@@ -1302,11 +1334,31 @@ empty setting disables automatic cleanup. Drive roots, UNC paths, relative paths
 inaccessible directories are not accepted. The distribution repository is responsible
 for providing a private CI root.
 
-`[installer-preflight]` outputs the cleanup status and hive/view/kind. Existing
-installations, Velopack registrations, and incomplete or unowned remnants continue to
-block acceptance and require separate handling. The code does not run an uninstaller or
-delete installation files, and does not bypass original-user/elevation migration
-protection. macOS does not run the Windows registry preflight.
+Signed distribution CI sets `SCHOLARSEED_CI_VELOPACK_ROOT` to the same private root as
+`--verification-root`. Before launching Setup, acceptance records its exact temporary
+sandbox and version in the ACL-protected `.installer-registration/<appId>.json` in that
+root. It removes the receipt after successful uninstall and a clean registry readback.
+On a later preflight, only an HKCU registration whose install location, uninstall
+command, and display version match the receipt is eligible. The install directory must
+be absent, its ancestors must be non-redirected, and no process may run from it.
+The script compares the complete entry again before non-recursive deletion and verifies
+the deletion afterward. An existing installation or a registration without a matching
+receipt blocks the build. The preflight never invokes the uninstaller or deletes app files.
+`[installer-preflight]` reports the cleanup status and hive/view/kind.
+For a matching receipt whose install directory or process remains, it also reports
+the exact sandbox path and why remediation was blocked. Have the runner owner
+inspect that sandbox and retire the CI installation under the original account
+before retrying.
+
+Windows 正式签名包先跳过已有产物或占位的任务，其余任务在申请新占位前执行
+`npm run package:preflight`，并在运行 Setup
+前持安装验收锁复查。只有显式配置 `SCHOLARSEED_CI_VELOPACK_ROOT` 的 CI 才会在
+私有验收根下写入 `.installer-registration/<appId>.json`。正常卸载且注册表回读干净后
+删除凭据。异常中断时，下次预检只清理安装路径、卸载命令及版本均与凭据匹配，
+且安装目录和相关进程均已消失的 HKCU 登记。普通安装、来源不明的登记和旧版 CI
+留下的无凭据登记继续触发阻断。预检不会启动卸载程序或删除应用文件。
+凭据匹配但目录或进程尚在时会报告对应沙箱路径与阻断原因，由 Runner 管理者核查后
+以原构建账号处理该 CI 安装，再重试。
 
 Focused check: `node --test apps/desktop/scripts/cd/__tests__/registration.test.cjs`, also
 registered in the build-contract aggregate entry point. Native Windows integration tests

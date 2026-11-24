@@ -12,6 +12,7 @@ from scholarseed_runtime.contract import CommandState, DeliveryClass, RuntimeEve
 from scholarseed_runtime.contract.command import ThreadReplacementProof
 from scholarseed_runtime.contract.history import TurnStatus
 from scholarseed_runtime.contract.incident import (
+    INCIDENT_ID_KEY,
     RuntimeIncident,
     RuntimeIncidentKind,
     RuntimeIncidentScope,
@@ -868,6 +869,7 @@ class SessionLedger:
         *,
         fallback_submission_id: str,
         finish_messages: Callable[[str], None],
+        resource_finalizing: bool = False,
     ) -> bool:
         incident = event_incident(event)
         event = replace(
@@ -929,6 +931,18 @@ class SessionLedger:
                     "status": str(payload.get("status") or outcome),
                     "message": self._terminal_safe_error(event),
                     "resolved_incident_ids": list(resolved),
+                    **(
+                        {"resource_finalizing": True}
+                        if resource_finalizing and outcome == PRODUCT_TURN_OUTCOME_COMPLETED
+                        else {}
+                    ),
+                    **(
+                        {INCIDENT_ID_KEY: payload[INCIDENT_ID_KEY]}
+                        if outcome == PRODUCT_TURN_OUTCOME_FAILED
+                        and isinstance(payload.get(INCIDENT_ID_KEY), str)
+                        and payload[INCIDENT_ID_KEY]
+                        else {}
+                    ),
                     **(
                         {"reason": RuntimeIncidentKind.PROCESS_EXIT.value}
                         if outcome == PRODUCT_TURN_OUTCOME_INTERRUPTED

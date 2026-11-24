@@ -96,7 +96,7 @@ export function LanguageSwitchDialog(): React.JSX.Element {
             <AlertDialogDescription>{description}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending?.saving}>
+            <AlertDialogCancel variant="ghost" disabled={pending?.saving}>
               {t('languageSwitch.cancel')}
             </AlertDialogCancel>
             <AlertDialogAction

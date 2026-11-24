@@ -24,11 +24,12 @@ export const NOTIFICATION_MAX_RETRY_MS = 30_000
 export const NOTIFICATION_IDLE_MS = 45_000
 export const NOTIFICATION_REQUEST_MS = 10_000
 const MAX_FRAME_BYTES = 1_048_576
+const SUPERSEDED_REFRESH = new DOMException('Snapshot refresh superseded', 'AbortError')
 export type NotificationTopic = (typeof NOTIFICATION_TOPICS)[number]
 export interface NotificationFrame {
   instanceId: string
   reset: boolean
-  changes: Array<{ topic: NotificationTopic; subject: string }>
+  changes: Array<{ topic: NotificationTopic; subject: string; fileEvent?: true }>
 }
 export interface NotificationBridge {
   onChange(callback: (frame: NotificationFrame) => void): () => void
@@ -47,14 +48,18 @@ export function notificationFrame(event: string, value: unknown): NotificationFr
   )
     throw new Error('Invalid notification frame')
   const changes = data.changes.map((entry: unknown) => {
-    const item = entry as { topic?: NotificationTopic; subject?: unknown }
+    const item = entry as { topic?: NotificationTopic; subject?: unknown; file_event?: unknown }
     if (
       !item ||
       !NOTIFICATION_TOPICS.includes(item.topic as NotificationTopic) ||
       typeof item.subject !== 'string'
     )
       throw new Error('Invalid notification change')
-    return { topic: item.topic as NotificationTopic, subject: item.subject }
+    return {
+      topic: item.topic as NotificationTopic,
+      subject: item.subject,
+      ...(item.file_event === true ? { fileEvent: true as const } : {}),
+    }
   })
   return { instanceId: data.instance_id, reset: event === 'ready', changes }
 }
@@ -75,7 +80,7 @@ export class DirtyRefresh<Value> {
 
   invalidate(reset = false): void {
     if (this.stopped) return
-    if (reset) this.request?.abort()
+    if (reset) this.request?.abort(SUPERSEDED_REFRESH)
     this.generation++
     this.schedule(0)
   }
@@ -108,7 +113,7 @@ export class DirtyRefresh<Value> {
       this.applied = generation
       this.attempt = 0
     } catch (error) {
-      if (!this.stopped) {
+      if (!this.stopped && request.signal.reason !== SUPERSEDED_REFRESH) {
         this.attempt++
         this.failure(error)
       }

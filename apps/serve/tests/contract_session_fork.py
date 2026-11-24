@@ -10,17 +10,20 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from scholarseed_runtime.contract import CapabilitySet, RuntimeBinding, RuntimePermissionMode
 from service.assistant.persistence.citations import CitationStore
 from service.assistant.persistence.store import AssistantStore
 from service.chat import utils as chat_utils
 from service.chat.constants import (
+    PRODUCT_EVENT_DISPLAY_CARD,
     PRODUCT_EVENT_FILE_CHANGED,
+    PRODUCT_EVENT_HIL_REQUESTED,
     PRODUCT_EVENT_MESSAGE_DELTA,
     PRODUCT_EVENT_MESSAGE_QUEUED,
     PRODUCT_EVENT_TURN_COMPLETED,
+    PRODUCT_EVENT_TURN_FAILED,
     PRODUCT_EVENT_USER_MESSAGE,
 )
 from service.chat.persistence.artifacts import (
@@ -38,6 +41,7 @@ from service.chat.persistence.catalog import (
 )
 from service.chat.persistence.events import (
     SESSION_FORK_EVENT,
+    SESSION_FORK_FAILED_TURNS_FIELD,
     SESSION_FORK_IMPORTED_KEY,
     SESSION_FORK_KEY,
     ProductEventStore,
@@ -53,6 +57,7 @@ from service.chat.service.sessions import (
     SessionService,
 )
 from service.content.domain.model import PROJECT_STATE_DIRNAME
+from service.literature.service.result import SEARCH_CARD
 from service.paths import (
     SESSION_ATTACHMENT_DIRNAME,
     SESSION_OUTPUT_DIRNAME,
@@ -129,7 +134,9 @@ class ForkTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 asyncio.run(
                     self.service._restore_fork_history(
-                        SimpleNamespace(id="rollback", restore_local_input_paths=lambda: None)
+                        SimpleNamespace(
+                            id="rollback", restore_local_input_paths=lambda _history: None
+                        )
                     )
                 )
         self.assertIsNone(snapshots.snapshot_for_turn("rollback", "client"))
@@ -147,7 +154,7 @@ class ForkTests(unittest.TestCase):
                 payload={"source_session_id": source_id, "source_product_seq": through_seq},
                 idempotency_key=SESSION_FORK_KEY,
             )
-            live = SimpleNamespace(id=target_id, restore_local_input_paths=lambda: None)
+            live = SimpleNamespace(id=target_id, restore_local_input_paths=lambda _history: None)
             asyncio.run(self.service._restore_fork_history(live))
             context = ProductEventStore(self.catalog.database).turn_context(target_id, "one")
             inherited_id = context.get("assistant_snapshot_id")
@@ -180,7 +187,7 @@ class ForkTests(unittest.TestCase):
         before = self.events.replay("legacy")
         asyncio.run(
             self.service._restore_fork_history(
-                SimpleNamespace(id="legacy", restore_local_input_paths=lambda: None)
+                SimpleNamespace(id="legacy", restore_local_input_paths=lambda _history: None)
             )
         )
         self.assertEqual(self.events.replay("legacy"), before)
@@ -224,7 +231,8 @@ class ForkTests(unittest.TestCase):
                                 cast(
                                     LiveSession,
                                     SimpleNamespace(
-                                        id=target_id, restore_local_input_paths=lambda: None
+                                        id=target_id,
+                                        restore_local_input_paths=lambda _history: None,
                                     ),
                                 )
                             )
@@ -273,14 +281,39 @@ class ForkTests(unittest.TestCase):
         self.assertEqual((grandchild / "outputs" / "报告.md").read_text(encoding="utf-8"), "branch")
 
     def test_sequential_non_project_forks_keep_independent_outputs(self) -> None:
+        self.check_sequential_forks(project=None)
+
+    def test_legacy_forks_attach_to_literature_and_keep_source_files(self) -> None:
+        project = self.root / "renamed-literature"
+        project.mkdir()
+        marker = project / "existing.txt"
+        marker.write_text("keep", encoding="utf-8")
+        self.service.bind_builtin_projects(AsyncMock(return_value=project), lambda _: project)
+        self.service._runtime.recover_publications = Mock()
+        self.service._workspaces = SimpleNamespace(
+            is_project=lambda path: path == project, allows=lambda **_: True
+        )
+        self.service.bind_session_directory(lambda scope, child: scope / "sessions" / child)
+        self.check_sequential_forks(project=project)
+        self.assertEqual(marker.read_text(encoding="utf-8"), "keep")
+
+    def check_sequential_forks(self, project: Path | None) -> None:
         source_id = "fork-source"
         source = self.root / source_id
         outputs = source / SESSION_OUTPUT_DIRNAME
         outputs.mkdir(parents=True)
         source_report = outputs / "report.md"
         source_report.write_text("original", encoding="utf-8")
+        attachment = source / SESSION_ATTACHMENT_DIRNAME / "paper.pdf"
+        attachment.parent.mkdir()
+        attachment.write_bytes(b"original attachment")
         self.register(source_id, source, output_root=outputs)
-        self.append("done", PRODUCT_EVENT_USER_MESSAGE, {"text": "question"}, source_id=source_id)
+        self.append(
+            "done",
+            PRODUCT_EVENT_USER_MESSAGE,
+            {"text": "question", "refs": [{"type": "file", "id": "paper", "path": str(attachment)}]},
+            source_id=source_id,
+        )
         self.append(
             "done", PRODUCT_EVENT_TURN_COMPLETED, {"status": "completed"}, source_id=source_id
         )
@@ -311,7 +344,7 @@ class ForkTests(unittest.TestCase):
                 model_id=kwargs["model_id"],
                 activate=AsyncMock(),
                 aclose=AsyncMock(),
-                restore_local_input_paths=lambda: None,
+                restore_local_input_paths=lambda _history: None,
             )
         )
         self.service._runtime.ensure_active = bind_child
@@ -334,7 +367,18 @@ class ForkTests(unittest.TestCase):
                 )
                 child = self.catalog.get(child_id)
                 self.assertEqual(child.title, f"{source_id}({number})")
-                report = Path(child.output_root) / source_report.name
+                expected_project = str(project) if project else None
+                self.assertEqual(child.project_path, expected_project)
+                if project:
+                    self.assertEqual(Path(child.runtime_workdir), project / "sessions" / child_id)
+                report = Path(child.runtime_workdir) / source_report.relative_to(source)
+                child_attachment = AttachmentService(self.catalog, self.events).source_path(
+                    child_id, "paper"
+                )
+                self.assertEqual(
+                    Path(child_attachment), Path(child.runtime_workdir) / attachment.relative_to(source)
+                )
+                self.assertEqual(Path(child_attachment).read_bytes(), b"original attachment")
                 self.assertEqual(report.read_text(encoding="utf-8"), "original")
                 report.write_text(content, encoding="utf-8")
                 reports.append(report)
@@ -344,6 +388,14 @@ class ForkTests(unittest.TestCase):
         self.assertEqual(reports[1].read_text(encoding="utf-8"), "second branch")
         self.assertEqual(source_report.read_text(encoding="utf-8"), "original")
         self.assertEqual(self.events.portable_history(source_id), source_history)
+        parent = self.catalog.get(source_id)
+        self.assertEqual(parent.project_path, str(project) if project else None)
+        self.assertEqual(parent.runtime_workdir, str(source))
+        self.assertEqual(parent.output_root, str(outputs))
+        self.assertEqual(
+            AttachmentService(self.catalog, self.events).source_path(source_id, "paper"),
+            str(attachment),
+        )
 
     def test_workspace_copy_rejects_links_and_removes_partial_target(self) -> None:
         source = self.root / "workspace"
@@ -521,7 +573,7 @@ class ForkTests(unittest.TestCase):
             self.catalog.set_archived("source", self.owner, True)
 
         self.service._runtime.ensure_active = activate
-        live = SimpleNamespace(id="child", restore_local_input_paths=lambda: None)
+        live = SimpleNamespace(id="child", restore_local_input_paths=lambda _history: None)
         with self.assertRaises(ValueError):
             asyncio.run(self.service._restore_fork_history(live, expected_origin=expected))
         self.assertIsNone(self.events.by_key("child", SESSION_FORK_IMPORTED_KEY))
@@ -638,6 +690,7 @@ class ForkTests(unittest.TestCase):
             id="child",
             _events=ProductEventStore(self.catalog.database),
             writable_roots=(self.root, self.root / "source", other),
+            cli_context=None,
             local_socket=None,
             network_domains=(),
         )
@@ -736,11 +789,7 @@ class ForkTests(unittest.TestCase):
             self.catalog,
             artifacts,
             self.events,
-            SimpleNamespace(
-                project=lambda *_args: SimpleNamespace(
-                    can_edit=True, can_save=True, can_edit_artifact=True
-                )
-            ),
+            SimpleNamespace(project=lambda *_args: SimpleNamespace(can_edit=True, can_save=True)),
         )
         self.assertEqual(
             service.read_text("child", artifact_identity(copied))["content"], "branch report"
@@ -1008,6 +1057,46 @@ class ForkTests(unittest.TestCase):
         self.assertEqual(deleted["inherited_messages"], initial["inherited_messages"])
         self.assertEqual(self.events.portable_history("branch"), history)
 
+    def test_origin_preserves_inherited_failure_as_passive_history(self) -> None:
+        self.append("failed", PRODUCT_EVENT_USER_MESSAGE, {"text": "unfinished question"})
+        self.append("failed", PRODUCT_EVENT_TURN_FAILED, {"message": "private diagnostic"})
+        self.append("completed", PRODUCT_EVENT_USER_MESSAGE, {"text": "next question"})
+        self.append("completed", PRODUCT_EVENT_MESSAGE_DELTA, {"delta": "answer"})
+        self.append("completed", PRODUCT_EVENT_TURN_COMPLETED, {"status": "completed"})
+        origin = self.create_origin(turn_id="completed")[0]["origin"]
+        self.assertEqual(origin["inherited_failed_turn_ids"], ["failed"])
+        self.assertNotIn("private diagnostic", str(origin))
+        self.assertFalse(
+            any(event.kind == PRODUCT_EVENT_TURN_FAILED for event in self.events.replay("branch"))
+        )
+        self.append("later", PRODUCT_EVENT_TURN_FAILED, {"message": "later failure"})
+        self.catalog.release("source", self.owner)
+        refreshed = self.service.fork_origin("branch", self.owner)[0]["origin"]
+        self.assertEqual(refreshed["inherited_failed_turn_ids"], ["failed"])
+
+    def test_legacy_origin_projects_only_accessible_failures_before_the_cutoff(self) -> None:
+        self.append("failed", PRODUCT_EVENT_USER_MESSAGE, {"text": "unfinished question"})
+        self.append("failed", PRODUCT_EVENT_TURN_FAILED, {})
+        self.append("later", PRODUCT_EVENT_USER_MESSAGE, {"text": "pending at the cutoff"})
+        self.create_origin()
+        self.append("later", PRODUCT_EVENT_TURN_FAILED, {})
+        by_key = self.events.by_key
+
+        def legacy_import(session_id, key, **kwargs):
+            event = by_key(session_id, key, **kwargs)
+            if session_id == "branch" and key == SESSION_FORK_IMPORTED_KEY:
+                payload = dict(event.payload)
+                del payload[SESSION_FORK_FAILED_TURNS_FIELD]
+                return replace(event, payload=payload)
+            return event
+
+        with patch.object(self.events, "by_key", side_effect=legacy_import):
+            origin = self.service.fork_origin("branch", self.owner)[0]["origin"]
+            self.assertEqual(origin["inherited_failed_turn_ids"], ["failed"])
+            self.catalog.release("source", self.owner)
+            origin = self.service.fork_origin("branch", self.owner)[0]["origin"]
+            self.assertEqual(origin["inherited_failed_turn_ids"], [])
+
     def test_origin_permissions_do_not_disclose_source_metadata(self) -> None:
         self.append("one", PRODUCT_EVENT_MESSAGE_DELTA, {"delta": "inherited"})
         self.create_origin()
@@ -1178,6 +1267,58 @@ class ForkTests(unittest.TestCase):
                 self.open({"fork_session_id": "source", "fork_turn_id": "done"})[1], 200
             )
 
+    def test_fork_keeps_search_cards_at_the_cut_without_inheriting_interactions(self) -> None:
+        early = self.append("early", PRODUCT_EVENT_TURN_COMPLETED, {"status": "completed"})
+        card = {
+            "type": SEARCH_CARD,
+            "card_id": "search-card",
+            "content": {"session_id": "source", "metadata": {"artifact_id": "metadata"}},
+        }
+        source_card = self.append(
+            "search", PRODUCT_EVENT_DISPLAY_CARD, {**card, "component": {"component": "source"}}
+        )
+        self.append("search", PRODUCT_EVENT_HIL_REQUESTED, {"request_id": "authorization"})
+        self.append(
+            "other",
+            PRODUCT_EVENT_DISPLAY_CARD,
+            {"type": "other", "card_id": "other-card"},
+        )
+        cut = self.append("search", PRODUCT_EVENT_TURN_COMPLETED, {"status": "completed"})
+        self.append("later", PRODUCT_EVENT_DISPLAY_CARD, {**card, "card_id": "later-card"})
+
+        self.service.bind_fork_display_cards(SEARCH_CARD)
+        for child, through_seq in (
+            ("early-child", early.product_seq),
+            ("search-child", cut.product_seq),
+        ):
+            target = self.register(child)
+            origin = self.events.append(
+                session_id=child,
+                runtime_id="codex",
+                vendor_thread_id=target.vendor_thread_id,
+                vendor_turn_id=None,
+                vendor_item_id=None,
+                kind=SESSION_FORK_EVENT,
+                payload={"source_session_id": "source", "source_product_seq": through_seq},
+                idempotency_key=SESSION_FORK_KEY,
+            )
+            self.service._inherit_fork_history(
+                child, origin, target, copied_workdir=None, imported=False
+            )
+            self.service._inherit_fork_history(
+                child, origin, target, copied_workdir=None, imported=True
+            )
+
+        reopened = ProductEventStore(self.catalog.database)
+        kinds = {PRODUCT_EVENT_DISPLAY_CARD, PRODUCT_EVENT_HIL_REQUESTED}
+        self.assertEqual([row for row in reopened.replay("early-child") if row.kind in kinds], [])
+        inherited = [row for row in reopened.replay("search-child") if row.kind in kinds]
+        self.assertEqual(
+            [(row.kind, row.vendor_turn_id, row.payload) for row in inherited],
+            [(PRODUCT_EVENT_DISPLAY_CARD, "search", card)],
+        )
+        self.assertEqual(reopened.by_key("source", source_card.idempotency_key), source_card)
+
     def test_artifacts_keep_original_identity_and_do_not_copy_files(self) -> None:
         source = self.append("one", PRODUCT_EVENT_FILE_CHANGED, {"path": "report.md"})
         path = self.root / "report.md"
@@ -1335,7 +1476,7 @@ class ForkTests(unittest.TestCase):
             payload={"source_session_id": "source", "source_product_seq": terminal.product_seq},
             idempotency_key=SESSION_FORK_KEY,
         )
-        live = SimpleNamespace(id="child", restore_local_input_paths=lambda: None)
+        live = SimpleNamespace(id="child", restore_local_input_paths=lambda _history: None)
         self.service._runtime.ensure_active = AsyncMock()
         with patch.object(self.events, "inherit_history", side_effect=OSError("write failed")):
             with self.assertRaises(OSError):

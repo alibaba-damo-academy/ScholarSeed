@@ -2,6 +2,7 @@ import React from 'react'
 import { FileText, FolderOpen, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  EmptyState,
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -21,12 +22,13 @@ import {
   BreadcrumbSeparator,
   PageSection,
   Switch,
+  Tooltip,
 } from '../../components/ui'
-import { openSystemPath } from '../../api'
 import { SettingsField, SettingsGroup, SettingsPage } from '../../components/business/Settings'
 import { useMemory, type MemoryGroup } from './context'
 import { memoryFiles } from './files'
 import { MemoryPreview } from './Preview'
+import { openMemoryPath } from './memories'
 
 export function MemorySettings(): React.JSX.Element | null {
   const { t, i18n } = useTranslation('memory')
@@ -37,6 +39,16 @@ export function MemorySettings(): React.JSX.Element | null {
   const [opening, setOpening] = React.useState(false)
   const [selectedPath, setSelectedPath] = React.useState<string | null>(null)
   if (!memory) return null
+  if (memory.authenticated === false)
+    return (
+      <SettingsPage title={t('title')} description={t('modelDescription')}>
+        <EmptyState
+          data-testid="memory-login-required"
+          title={t('loginRequired')}
+          description={t('loginHint')}
+        />
+      </SettingsPage>
+    )
   const title = (group: MemoryGroup): string =>
     group.scope === 'global' ? t('global') : group.name
   const clearGroup = memory.groups.find((group) => group.id === clearId)
@@ -51,7 +63,7 @@ export function MemorySettings(): React.JSX.Element | null {
     setOpenError(null)
     setOpening(true)
     try {
-      const result = await openSystemPath(path)
+      const result = await openMemoryPath(path)
       if (!result.ok)
         setOpenError(
           t(
@@ -83,7 +95,7 @@ export function MemorySettings(): React.JSX.Element | null {
         <div className="grid min-w-0 flex-1 justify-items-start gap-[var(--vds-space-1)]">
           <Button
             unstyled
-            className="max-w-full truncate text-left text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)] hover:underline"
+            className="max-w-full cursor-pointer truncate text-left text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)]"
             data-testid={`memory-directory-${group.id}`}
             onClick={() => {
               setOpenError(null)
@@ -106,24 +118,39 @@ export function MemorySettings(): React.JSX.Element | null {
           </time>
         )}
         <div className="flex shrink-0 items-center gap-[var(--vds-space-1)]">
-          <IconButton
-            icon={<FolderOpen />}
-            size="sm"
-            variant="ghost"
-            label={t('openDirectory', { name: title(group) })}
-            disabled={opening}
-            data-testid={`memory-local-directory-${group.id}`}
-            onClick={() => void openLocal(group.path)}
-          />
-          <IconButton
-            icon={<Trash2 className="text-[var(--vds-error-text-primary)]" />}
-            size="sm"
-            variant="ghost"
-            label={t('clear', { name: title(group) })}
-            disabled={!group.entries.length}
-            data-testid={`memory-clear-${group.id}`}
-            onClick={() => setClearId(group.id)}
-          />
+          <Tooltip
+            content={t('openDirectory', { name: title(group) })}
+            contentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+          >
+            <IconButton
+              icon={<FolderOpen />}
+              size="sm"
+              variant="ghost"
+              label={t('openDirectory', { name: title(group) })}
+              title={undefined}
+              disabled={opening || !group.path}
+              data-testid={`memory-local-directory-${group.id}`}
+              onClick={() => void openLocal(group.path)}
+            />
+          </Tooltip>
+          <Tooltip
+            content={t('clear', { name: title(group) })}
+            contentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+          >
+            <span className="inline-flex has-[:disabled]:cursor-not-allowed">
+              <IconButton
+                icon={<Trash2 className="text-[var(--vds-error-text-primary)]" />}
+                size="sm"
+                variant="ghost"
+                label={t('clear', { name: title(group) })}
+                title={undefined}
+                className="disabled:pointer-events-none"
+                disabled={!group.entries.length || memory.busy}
+                data-testid={`memory-clear-${group.id}`}
+                onClick={() => setClearId(group.id)}
+              />
+            </span>
+          </Tooltip>
         </div>
       </div>
     )
@@ -168,14 +195,16 @@ export function MemorySettings(): React.JSX.Element | null {
                   className="flex min-w-0 items-center gap-[var(--vds-space-3)] p-[var(--vds-space-3)]"
                   data-testid={`memory-file-row-${file.name}`}
                 >
-                  <FileText
-                    aria-hidden
-                    className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-text-tertiary)]"
-                  />
+                  <span className="flex h-[var(--vds-lh-body-lv2)] shrink-0 self-start items-center">
+                    <FileText
+                      aria-hidden
+                      className="size-[var(--vds-icon-8)] text-[var(--vds-text-tertiary)]"
+                    />
+                  </span>
                   <div className="grid min-w-0 flex-1 justify-items-start gap-[var(--vds-space-1)]">
                     <Button
                       unstyled
-                      className="max-w-full truncate text-left text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)] hover:underline"
+                      className="max-w-full cursor-pointer truncate text-left text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]"
                       data-testid={`memory-file-${file.name}`}
                       onClick={() => setSelectedPath(file.path)}
                     >
@@ -194,15 +223,21 @@ export function MemorySettings(): React.JSX.Element | null {
                   >
                     {formatDate(file.updatedAt)}
                   </time>
-                  <IconButton
-                    icon={<FolderOpen />}
-                    size="sm"
-                    variant="ghost"
-                    label={t('openFile', { path: file.path })}
-                    data-testid={`memory-local-file-${file.name}`}
-                    disabled={opening}
-                    onClick={() => void openLocal(file.path)}
-                  />
+                  <Tooltip
+                    content={t('openFile', { path: file.path })}
+                    contentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+                  >
+                    <IconButton
+                      icon={<FolderOpen />}
+                      size="sm"
+                      variant="ghost"
+                      label={t('openFile', { path: file.path })}
+                      title={undefined}
+                      data-testid={`memory-local-file-${file.name}`}
+                      disabled={opening}
+                      onClick={() => void openLocal(file.path)}
+                    />
+                  </Tooltip>
                 </div>
               ))}
             </SettingsGroup>
@@ -218,15 +253,39 @@ export function MemorySettings(): React.JSX.Element | null {
       </SettingsPage>
     )
   return (
-    <SettingsPage title={t('title')} description={t('description')} data-testid="memory-settings">
+    <SettingsPage
+      title={t('title')}
+      description={`${t('description')} ${t('modelDescription')}`}
+      data-testid="memory-settings"
+    >
       {errorNotice}
       <PageSection title={t('behavior')}>
         <SettingsGroup>
+          {memory.setCaptureEnabled && (
+            <SettingsField title={t('capture')} description={t('captureDescription')}>
+              <Switch
+                label={t('capture')}
+                checked={memory.captureEnabled}
+                disabled={memory.busy}
+                onCheckedChange={(value) => {
+                  void Promise.resolve(memory.setCaptureEnabled?.(value)).catch(() =>
+                    setOpenError(t('requestFailed'))
+                  )
+                }}
+                data-testid="memory-capture-switch"
+              />
+            </SettingsField>
+          )}
           <SettingsField title={t('global')} description={t('globalDescription')}>
             <Switch
               label={t('global')}
               checked={memory.enabled.global}
-              onCheckedChange={(value) => memory.setEnabled('global', value)}
+              disabled={memory.busy || memory.error}
+              onCheckedChange={(value) => {
+                void Promise.resolve(memory.setEnabled('global', value)).catch(() =>
+                  setOpenError(t('requestFailed'))
+                )
+              }}
               data-testid="memory-global-switch"
             />
           </SettingsField>
@@ -234,7 +293,12 @@ export function MemorySettings(): React.JSX.Element | null {
             <Switch
               label={t('project')}
               checked={memory.enabled.project}
-              onCheckedChange={(value) => memory.setEnabled('project', value)}
+              disabled={memory.busy || memory.error}
+              onCheckedChange={(value) => {
+                void Promise.resolve(memory.setEnabled('project', value)).catch(() =>
+                  setOpenError(t('requestFailed'))
+                )
+              }}
               data-testid="memory-project-switch"
             />
           </SettingsField>
@@ -262,6 +326,7 @@ export function MemorySettings(): React.JSX.Element | null {
       >
         <AlertDialogPortal>
           <AlertDialogContent
+            tone="danger"
             className="!z-[var(--vds-z-modal-nested)]"
             overlayClassName="!z-[var(--vds-z-modal-nested-overlay)]"
           >
@@ -271,13 +336,19 @@ export function MemorySettings(): React.JSX.Element | null {
               </AlertDialogTitle>
               <AlertDialogDescription>{t('clearDescription')}</AlertDialogDescription>
             </AlertDialogHeader>
+            {errorNotice}
             <AlertDialogFooter>
-              <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
+              <AlertDialogCancel variant="ghost">{t('cancel')}</AlertDialogCancel>
               <AlertDialogAction
+                variant="danger"
+                disabled={memory.busy}
                 data-testid="memory-clear-confirm"
-                onClick={() => {
-                  if (clearGroup) memory.clear(clearGroup.id)
-                  setClearId(null)
+                onClick={(event) => {
+                  event.preventDefault()
+                  if (clearGroup)
+                    void Promise.resolve(memory.clear(clearGroup.id))
+                      .then(() => setClearId(null))
+                      .catch(() => setOpenError(t('requestFailed')))
                 }}
               >
                 {t('clearConfirm')}

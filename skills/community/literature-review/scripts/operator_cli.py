@@ -24,7 +24,6 @@ from task_contract import validate_template_value
 from manuscript import check_contract
 from validate_figures_meta import _shape_errors
 from figure_caption import caption_text
-from figure_dependencies import context
 from materials import import_materials
 from budget import search_started, timing
 from planning import require_plan, completed_outline_amendment, resume_outline_amendment, begin_outline_amendment, complete_outline_amendment
@@ -112,13 +111,13 @@ def _review_packet(ws):
     elif confirmation_state=='approved':
         action='The current outline/task/publication snapshot already has a real approval; continue with manuscript prepare without another question.'
     elif timed:
-        action=('Display the publication settings, then call scholarseed_bridge literature.review checkpoint=outline. '
+        action=('Display the publication settings, then call scholarseed-cli literature.review checkpoint=outline. '
                 'The product confirmation card owns the five-minute wait. Call writing review-complete --receipt REF using its saved receipt_ref. '
                 'Do not run review-start/review-wait alongside the bridge. Deliver a timeout notice before manuscript prepare; do not fabricate user approval.')
     else:
         action=('Retain publication choices explicitly stated by the user; do not ask the user to choose them again. '
                 'The current review still needs a real confirmation: ask once for missing choices or confirmation of the current settings, offering only usable options, '
-                'Use scholarseed_bridge literature.review checkpoint=outline and consume its receipt_ref with writing review-complete --receipt REF. '
+                'Use scholarseed-cli literature.review checkpoint=outline and consume its receipt_ref with writing review-complete --receipt REF. '
                 'Then record actual confirmation with writing approve --receipt REF. Configured defaults alone are not user approval.')
     result={'status':'SUCCESS','packet_id':packet_id or uuid.uuid4().hex,'snapshot':snapshot,'outline':outline,
         'outline_markdown':rendered,'display_instructions':display+' '+action,
@@ -216,9 +215,6 @@ def figure_plan(ws,value):
         if mode=='image' and candidate.get('_image_size') not in ('wide','square','tall'): raise ValueError(loc+'/_image_size: expected wide, square or tall')
         problems=_shape_errors(candidate,candidate)
         if problems: raise ValueError(loc+': '+'; '.join(problems))
-        if read_request(ws)['writing_strategy']=='chapter_delta':
-            dependency=context(ws,fid)
-            if dependency['status']!='READY':raise ValueError('figure awaits prerequisite chapters: '+', '.join(dependency['missing_sections']))
         items[fid].update({**patch,'_caption':caption_text(candidate['_caption'])})
     atomic_json(path,current)
     return {'status':'SUCCESS','preparation_id':current['preparation_id'],'updated_ids':sorted(seen),'next_action':'figures plan-generate'}

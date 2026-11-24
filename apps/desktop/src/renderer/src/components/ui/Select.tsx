@@ -47,6 +47,7 @@ import {
 } from './classes'
 import { cx } from './utils'
 import { useFocusScope, visibleContent } from './focus'
+import { ScrollArea } from './ScrollArea'
 import type { LocalizationMetadata } from './metadata'
 import type { LabelVariant } from './Label'
 
@@ -311,7 +312,7 @@ SelectValue.displayName = 'SelectValue'
 
 export type SelectTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   hideIndicator?: boolean
-  variant?: 'outline' | 'ghost'
+  variant?: 'outline' | 'ghost' | 'toolbar'
 }
 
 export const SelectTrigger = forwardRef<HTMLButtonElement, SelectTriggerProps>(
@@ -391,12 +392,26 @@ SelectTrigger.displayName = 'SelectTrigger'
 
 export interface SelectContentProps extends HTMLAttributes<HTMLDivElement> {
   align?: 'start' | 'end'
+  sizing?: 'trigger' | 'content'
   minWidth?: number
+  maxWidth?: number
+  overlayScroll?: boolean
 }
 
 export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
   (
-    { align = 'start', className, minWidth = SELECT_CONTENT_MIN_WIDTH, style, onKeyDown, ...props },
+    {
+      align = 'start',
+      sizing = 'trigger',
+      className,
+      minWidth = SELECT_CONTENT_MIN_WIDTH,
+      maxWidth = Infinity,
+      overlayScroll = false,
+      children,
+      style,
+      onKeyDown,
+      ...props
+    },
     ref
   ) => {
     const document = usePortalDocument()
@@ -405,7 +420,18 @@ export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
     const fallbackRef = useRef<HTMLDivElement>(null)
     const contentRef = context?.contentRef ?? fallbackRef
     const [contentHeight, setContentHeight] = useState(0)
+    const [contentWidth, setContentWidth] = useState(0)
     useImperativeHandle(ref, () => contentRef?.current as HTMLDivElement)
+
+    useLayoutEffect(() => {
+      const content = contentRef.current
+      if (!context?.open || sizing !== 'content' || !content) return
+      const measure = () => setContentWidth(content.getBoundingClientRect().width)
+      measure()
+      const observer = new window.ResizeObserver(measure)
+      observer.observe(content)
+      return () => observer.disconnect()
+    }, [contentRef, context?.open, sizing, window])
 
     useEffect(() => {
       if (!context?.open || !contentRef?.current) return
@@ -430,7 +456,11 @@ export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
     const fitsAbove = aboveTop >= SELECT_VIEWPORT_PADDING
     const top = fitsBelow || !fitsAbove ? belowTop : aboveTop
     const availableWidth = Math.max(0, window.innerWidth - SELECT_VIEWPORT_PADDING * 2)
-    const width = Math.min(Math.max(context.triggerRect.width, minWidth), availableWidth)
+    const width = Math.min(
+      Math.max(sizing === 'content' ? contentWidth : context.triggerRect.width, minWidth),
+      maxWidth,
+      availableWidth
+    )
     const left =
       context.triggerRect.left + (align === 'end' ? context.triggerRect.width - width : 0)
     const positionedStyle: CSSProperties = {
@@ -438,20 +468,25 @@ export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
         SELECT_VIEWPORT_PADDING,
         Math.min(left, window.innerWidth - SELECT_VIEWPORT_PADDING - width)
       ),
-      minWidth: width,
+      minWidth: sizing === 'content' ? Math.min(minWidth, availableWidth) : width,
+      maxWidth: Math.min(maxWidth, availableWidth),
       position: 'fixed',
       top: Math.max(
         SELECT_VIEWPORT_PADDING,
         Math.min(top, viewportHeight - SELECT_VIEWPORT_PADDING)
       ),
-      width,
+      width: sizing === 'content' ? 'max-content' : width,
       ...style,
     }
 
     return (
       <Portal>
         <div
-          className={cx(selectContentClassName, className)}
+          className={cx(
+            selectContentClassName,
+            overlayScroll && '!overflow-hidden !p-0',
+            className
+          )}
           ref={contentRef}
           role="listbox"
           id={context.contentId}
@@ -490,7 +525,20 @@ export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
                     : (index - 1 + items.length) % items.length
             items[next].focus()
           }}
-        />
+        >
+          {overlayScroll ? (
+            <ScrollArea
+              overlay
+              overlayScrollOnly
+              className="max-h-[inherit] [&:not(:hover)>[role=scrollbar]:not(:focus-within)]:invisible"
+              viewportProps={{ 'aria-label': props['aria-label'], tabIndex: -1 }}
+            >
+              <div className="grid gap-[var(--vds-space-1)] p-[var(--vds-space-1)]">{children}</div>
+            </ScrollArea>
+          ) : (
+            children
+          )}
+        </div>
       </Portal>
     )
   }
@@ -510,11 +558,12 @@ SelectLabel.displayName = 'SelectLabel'
 
 export interface SelectItemProps extends HTMLAttributes<HTMLDivElement> {
   disabled?: boolean
+  indicator?: ReactNode
   value: string
 }
 
 export const SelectItem = forwardRef<HTMLDivElement, SelectItemProps>(
-  ({ children, className, disabled = false, onClick, value, ...props }, ref) => {
+  ({ children, className, disabled = false, indicator, onClick, value, ...props }, ref) => {
     const context = useContext(SelectContext)
     const selected = context?.value === value
 
@@ -543,13 +592,18 @@ export const SelectItem = forwardRef<HTMLDivElement, SelectItemProps>(
         {...props}
       >
         <span className={selectItemLabelClassName}>{children}</span>
-        {selected ? (
-          <IconFont
-            aria-hidden="true"
-            className={selectItemIndicatorClassName}
-            type="line-operation-select"
-          />
-        ) : null}
+        {selected &&
+          (indicator === undefined ? (
+            <IconFont
+              aria-hidden="true"
+              className={selectItemIndicatorClassName}
+              type="line-operation-select"
+            />
+          ) : (
+            <span aria-hidden="true" className={selectItemIndicatorClassName}>
+              {indicator}
+            </span>
+          ))}
       </div>
     )
   }

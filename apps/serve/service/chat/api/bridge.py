@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import secrets
 from collections.abc import AsyncIterator, Callable
-from typing import TypeVar, cast
+from typing import Any, TypeVar, cast
 
 from fastapi import HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+from starlette.status import HTTP_400_BAD_REQUEST
 
 from service.chat.runtime.live import LiveSession
 from service.chat.service.sessions import SessionService
@@ -16,13 +19,36 @@ from service.platform.activity import (
     MaintenanceActive,
     MaintenanceStale,
 )
-from service.platform.bridge import BridgeCaller
+from service.platform.bridge import (
+    BRIDGE_CALLBACK_REQUEST_CHARS,
+    BRIDGE_CALLBACK_REQUEST_HEADER,
+    BRIDGE_CALLBACK_REQUEST_PATTERN,
+    BRIDGE_CALLBACK_TURN_HEADER,
+    BridgeCaller,
+)
+from service.platform.grants import BridgeGrant
 from service.platform.vocabulary import (
+    BRIDGE_CONTEXT_ENV,
+    BRIDGE_INVOCATION_HEADER,
     BRIDGE_SESSION_HEADER,
     BRIDGE_TOKEN_HEADER,
 )
 
 BridgeCallerT = TypeVar("BridgeCallerT", bound=BridgeCaller)
+PARAMETER_ERROR = "bridge_invalid_parameters"
+VALIDATION_DETAIL_LIMIT = 32
+
+
+def invalid_bridge_request(request: Request, error: ValueError) -> JSONResponse:
+    payload: dict[str, Any] = {"ok": False, "error": PARAMETER_ERROR}
+    if getattr(request.state, "bridge_cli_grant", None) and isinstance(error, ValidationError):
+        payload["validation_errors"] = [
+            {"path": list(item["loc"]), "type": item["type"]}
+            for item in error.errors(include_input=False, include_context=False, include_url=False)[
+                :VALIDATION_DETAIL_LIMIT
+            ]
+        ]
+    return JSONResponse(payload, HTTP_400_BAD_REQUEST)
 
 
 def scoped_bridge_caller(
@@ -34,14 +60,43 @@ def scoped_bridge_caller(
     scope_id = request.headers.get(BRIDGE_SESSION_HEADER, "")
     token = request.headers.get(BRIDGE_TOKEN_HEADER, "")
     caller = resolver(scope_id)
+    if caller is None or not token:
+        return None
+    invocation_id = request.headers.get(BRIDGE_INVOCATION_HEADER, "")
+    if invocation_id and (
+        len(invocation_id) > BRIDGE_CALLBACK_REQUEST_CHARS
+        or not BRIDGE_CALLBACK_REQUEST_PATTERN.fullmatch(invocation_id)
+    ):
+        return None
+    owner = getattr(caller, "identity", caller)
+    grant = getattr(owner, "cli_context", None)
     if (
-        caller is None
-        or not token
-        or not caller.bridge_token
-        or not secrets.compare_digest(token.encode(), caller.bridge_token.encode())
+        isinstance(grant, BridgeGrant)
+        and grant.context_env == BRIDGE_CONTEXT_ENV
+        and grant.session_id == caller.id
+        and grant.authenticates(owner, token)
+    ):
+        request.state.bridge_cli_grant = grant
+        return caller
+    if request.headers.get(BRIDGE_INVOCATION_HEADER):
+        return None
+    if not caller.bridge_token or not secrets.compare_digest(
+        token.encode(), caller.bridge_token.encode()
     ):
         return None
     return caller
+
+
+def callback_headers(request: Request):
+    """Project host-verified CLI scope instead of trusting claimed callback turns."""
+    grant = getattr(request.state, "bridge_cli_grant", None)
+    if grant is None:
+        return request.headers
+    return {
+        **dict(request.headers),
+        BRIDGE_CALLBACK_REQUEST_HEADER: request.headers.get(BRIDGE_INVOCATION_HEADER, ""),
+        BRIDGE_CALLBACK_TURN_HEADER: grant.native_turn,
+    }
 
 
 def bridge_caller(request: Request, sessions: SessionService) -> LiveSession | None:

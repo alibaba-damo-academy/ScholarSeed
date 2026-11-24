@@ -14,17 +14,26 @@ from starlette.status import (
     HTTP_503_SERVICE_UNAVAILABLE,
 )
 
-from service.chat.api.bridge import scoped_bridge_admission, scoped_bridge_caller
+from service.chat.api.bridge import (
+    invalid_bridge_request,
+    scoped_bridge_admission,
+    scoped_bridge_caller,
+)
 from service.chat.runtime.projection import (
     ARTIFACT_PUBLISH_ACCESS_DENIED,
     ARTIFACT_PUBLISH_IO_FAILED,
 )
 from service.platform.activity import Activities, ActivityDomain
 from service.platform.bridge import (
+    ARTIFACT_BATCH_COMPLETED,
+    ARTIFACT_BATCH_FAILED,
+    ARTIFACT_BATCH_PARTIAL,
+    ARTIFACT_BATCH_ROUTE,
     ARTIFACT_PUBLISH_ROUTE,
     ArtifactPublish,
     ArtifactPublisher,
     ArtifactPublishFailure,
+    ArtifactsPublish,
 )
 from service.platform.content import ArtifactSnapshotFailure
 from service.platform.vocabulary import (
@@ -61,10 +70,8 @@ def register_artifact_routes(
         raw = await request.body()
         try:
             command = ArtifactPublish.model_validate(json.loads(raw))
-        except (ValueError, ValidationError):
-            return JSONResponse(
-                {"ok": False, "error": "bridge_invalid_parameters"}, HTTP_400_BAD_REQUEST
-            )
+        except (ValueError, ValidationError) as error:
+            return invalid_bridge_request(request, error)
         if (
             resolve_caller(scope_id) is not caller
             or caller.publication_turn_id != turn_id
@@ -94,6 +101,68 @@ def register_artifact_routes(
                 status_by_code.get(error.code, HTTP_400_BAD_REQUEST),
             )
         return JSONResponse({"ok": True, "artifact": artifact})
+
+    @router.post(ARTIFACT_BATCH_ROUTE)
+    async def publish_artifacts(request: Request) -> JSONResponse:
+        caller = scoped_bridge_caller(request, resolve_caller)
+        if caller is None or not caller.publication_turn_id:
+            return JSONResponse({"ok": False, "error": "bridge_access_denied"}, HTTP_403_FORBIDDEN)
+        scope_id = request.headers.get(BRIDGE_SESSION_HEADER, "")
+        activity = caller.bridge_activity
+        turn_id = caller.publication_turn_id
+        try:
+            command = ArtifactsPublish.model_validate(json.loads(await request.body()))
+        except (ValueError, ValidationError) as error:
+            return invalid_bridge_request(request, error)
+
+        def current_scope() -> bool:
+            return (
+                scoped_bridge_caller(request, resolve_caller) is caller
+                and resolve_caller(scope_id) is caller
+                and caller.publication_turn_id == turn_id
+                and caller.bridge_activity is activity
+            )
+
+        if not current_scope():
+            return JSONResponse({"ok": False, "error": "bridge_access_denied"}, HTTP_403_FORBIDDEN)
+        items: list[dict] = []
+        retry_files: list[dict] = []
+        for index, file in enumerate(command.files):
+            item = {"index": index, "path": file.path, "role": file.role}
+            try:
+                if not current_scope():
+                    raise ArtifactPublishFailure("bridge_access_denied")
+                artifact = await activities.finish(
+                    ActivityDomain.BRIDGE,
+                    lambda: caller.publish_artifact(file.path, file.role, turn_id=turn_id),
+                )
+                item.update(status=ARTIFACT_BATCH_COMPLETED)
+                item.update(
+                    {
+                        key: artifact[key]
+                        for key in ("publication_id", "artifact_id", "sha256")
+                        if key in artifact
+                    }
+                )
+            except ArtifactPublishFailure as error:
+                item.update(status=ARTIFACT_BATCH_FAILED, error=error.code)
+                if error.code in ARTIFACT_FAILURE_MESSAGES:
+                    item["message"] = ARTIFACT_FAILURE_MESSAGES[error.code]
+                retry_files.append(file.model_dump())
+            items.append(item)
+        status = (
+            ARTIFACT_BATCH_COMPLETED
+            if not retry_files
+            else ARTIFACT_BATCH_FAILED if len(retry_files) == len(items) else ARTIFACT_BATCH_PARTIAL
+        )
+        return JSONResponse(
+            {
+                "ok": status == ARTIFACT_BATCH_COMPLETED,
+                "status": status,
+                "items": items,
+                "retry_files": retry_files,
+            }
+        )
 
     app.include_router(router)
     return router

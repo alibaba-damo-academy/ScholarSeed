@@ -159,7 +159,7 @@ function ImageResource({
       <TabsContent
         value={displayMode}
         ref={viewportRef}
-        className="relative flex min-h-0 min-w-0 flex-1 cursor-grab items-center justify-center overflow-hidden !bg-[var(--vds-fill-3)] [touch-action:none] [user-select:none] data-[dragging=true]:cursor-grabbing [&>img]:pointer-events-none [&>img]:absolute [&>img]:left-1/2 [&>img]:top-1/2 [&>img]:max-h-none [&>img]:max-w-none [&>img]:[transform-origin:center]"
+        className="relative flex min-h-0 min-w-0 flex-1 cursor-grab items-center justify-center overflow-hidden !bg-[var(--vds-bg-gray-default)] [touch-action:none] [user-select:none] data-[dragging=true]:cursor-grabbing [&>img]:pointer-events-none [&>img]:absolute [&>img]:left-1/2 [&>img]:top-1/2 [&>img]:max-h-none [&>img]:max-w-none [&>img]:[transform-origin:center]"
         data-testid="image-viewport"
         data-scale={view.scale}
         data-pan-x={view.x}

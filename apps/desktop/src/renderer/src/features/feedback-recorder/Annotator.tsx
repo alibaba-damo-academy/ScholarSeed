@@ -192,7 +192,7 @@ export function drawAnnotation(context: CanvasRenderingContext2D, annotation: An
     )
     context.stroke()
   } else {
-    context.font = `600 ${annotation.fontSize ?? ANNOTATION_FONT_SIZE}px sans-serif`
+    context.font = `500 ${annotation.fontSize ?? ANNOTATION_FONT_SIZE}px sans-serif`
     context.textBaseline = 'top'
     context.fillText(annotation.text, annotation.x, annotation.y)
   }
@@ -882,7 +882,7 @@ export function Annotator({
           )}
           {!copyOnly && (
             <DialogFooter>
-              <Button variant="outline" disabled={saving} onClick={onCancel}>
+              <Button variant="ghost" disabled={saving} onClick={onCancel}>
                 {t('feedbackRecorder.cancel')}
               </Button>
               <Button loading={saving} onClick={() => void save()}>

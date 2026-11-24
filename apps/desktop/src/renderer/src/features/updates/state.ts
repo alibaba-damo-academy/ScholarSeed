@@ -15,7 +15,7 @@
  */
 
 import type { TFunction } from 'i18next'
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 
 import { primaryLanguageSubtag } from '../../../../locale.ts'
 import {
@@ -72,7 +72,7 @@ export function useUpdateState(): UpdateSnapshot | null {
 }
 
 /** 当前相位下用户能发起的那一个动作。 */
-export type UpdateAction = 'check' | 'download' | 'install' | 'repair' | 'none'
+export type UpdateAction = 'check' | 'download' | 'install' | 'none'
 
 /**
  * 两个表面共用同一份动作判定，才不会一个给「重试下载」另一个给「检查更新」。
@@ -84,13 +84,20 @@ export type UpdateAction = 'check' | 'download' | 'install' | 'repair' | 'none'
 export function updateActionOf(state: UpdateSnapshot | null): UpdateAction {
   if (!state) return 'check'
   if (state.restartPending) return 'none'
-  if (state.errorFallback === 'activation_recovery_required')
-    return state.repairAvailable ? 'repair' : 'none'
+  if (state.errorFallback === 'activation_recovery_required') return 'none'
   switch (state.phase) {
     case 'ready':
       return 'install'
     case 'available':
+      return state.candidate ? 'download' : 'check'
     case 'failed':
+      if (
+        state.errorOrigin === 'preparation' &&
+        (state.errorFallback === 'install_signature_untrusted' ||
+          state.errorFallback === 'install_verify_unavailable' ||
+          state.errorFallback === 'install_archive_limit')
+      )
+        return 'check'
       return state.candidate ? 'download' : 'check'
     case 'checking':
     case 'downloading':
@@ -108,6 +115,13 @@ export function updateActionOf(state: UpdateSnapshot | null): UpdateAction {
   }
 }
 
+export function updateRestartLabelKey(
+  platform: string | undefined,
+  nonMacLabelKey: 'update.restartClient' | 'update.restartInstall'
+): 'update.restartUpdate' | 'update.restartClient' | 'update.restartInstall' {
+  return platform === 'darwin' ? 'update.restartUpdate' : nonMacLabelKey
+}
+
 /**
  * 发起当前相位对应的那一个动作。
  *
@@ -119,10 +133,7 @@ export async function runUpdateAction(
 ): Promise<void> {
   const action = updateActionOf(state)
   const id = state?.candidate?.id
-  if (action === 'repair') {
-    const result = await window.scholarseed.repairUpdate()
-    if (!result.ok && !result.cancelled) throw new Error('Update repair could not start')
-  } else if (action === 'download' && id) await window.scholarseed.startUpdate(id)
+  if (action === 'download' && id) await window.scholarseed.startUpdate(id)
   else if (action === 'install') {
     if (!confirmedCandidateKey || confirmedCandidateKey !== updateCandidateKey(state?.candidate))
       return
@@ -162,11 +173,41 @@ export const UPDATE_ENTRY_PHASES: ReadonlySet<UpdateSnapshot['phase']> = new Set
   'rolled-back',
 ])
 
+export function isUpdateCompletionVisible(state: UpdateSnapshot | null): boolean {
+  return state?.startupVerification === 'verified' && !state.candidate && !updateFailureOf(state)
+}
+
 export function isUpdateEntryVisible(state: UpdateSnapshot | null): boolean {
   return (
-    state !== null &&
-    (state.startupVerification === 'verified' || UPDATE_ENTRY_PHASES.has(state.phase))
+    state !== null && (isUpdateCompletionVisible(state) || UPDATE_ENTRY_PHASES.has(state.phase))
   )
+}
+
+export function useUpdateEntryPopup(state: UpdateSnapshot | null) {
+  const [manuallyOpened, setManuallyOpened] = useState(false)
+  const [openedForCompletion, setOpenedForCompletion] = useState(false)
+  const completionVisible = isUpdateCompletionVisible(state)
+  const hasCandidate = Boolean(state?.candidate)
+
+  useEffect(() => {
+    if (completionVisible) setOpenedForCompletion(true)
+    else if (!hasCandidate) setOpenedForCompletion(false)
+  }, [completionVisible, hasCandidate])
+
+  return {
+    open: manuallyOpened || completionVisible || (openedForCompletion && hasCandidate),
+    autoFocus: manuallyOpened,
+    setManuallyOpened,
+    setOpen(open: boolean): void {
+      setManuallyOpened(open)
+      if (!open) {
+        setOpenedForCompletion(false)
+        if (completionVisible) {
+          void window.scholarseed.acknowledgeUpdateAnnouncement('completion')
+        }
+      }
+    },
+  }
 }
 
 export type UpdateEntryBadge = 'none' | 'unread' | 'warning' | 'ready'
@@ -331,6 +372,8 @@ export function updateFailureText(
   if (failure.fallback === 'preparation_connection_closed')
     return accountText('update.preparationConnectionClosed')
   if (failure.fallback === 'preparation_failed') return accountText('update.preparationFailed')
+  if (failure.fallback === 'download_failed') return t('update.downloadFailed')
+  if (failure.fallback === 'storage_exhausted') return t('update.insufficientSpace')
   if (failure.fallback === 'activation_recovery_required')
     return accountText('update.activationRecoveryRequired')
   if (failure.fallback === 'activation_candidate_changed')
@@ -342,16 +385,16 @@ export function updateFailureText(
   if (failure.fallback === 'activation_authorization_required')
     return accountText('update.activationAuthorizationRequired')
   if (failure.fallback === 'install_verify_unavailable') return t('update.installVerifyUnavailable')
+  if (failure.fallback === 'install_verification_failed')
+    return t('update.installVerificationFailed')
+  if (failure.fallback === 'install_archive_limit') return t('update.installArchiveLimit')
+  if (failure.fallback === 'install_disk_space') return t('update.insufficientSpace')
   if (failure.fallback === 'install_signature_untrusted')
     return t('update.installSignatureUntrusted')
-  if (failure.fallback === 'install_signature_indeterminate')
-    return t('update.installSignatureIndeterminate')
   if (failure.fallback === 'install_notarization_indeterminate')
     return t('update.installNotarizationIndeterminate')
-  // 上一轮安装器还活着：重试只会被安装器互斥量 Abort，文案说明在等什么而不是报失败。
   if (failure.fallback === 'install_in_use') return t('update.installInUse')
   if (failure.fallback === 'install_occupancy_unknown') return t('update.installOccupancyUnknown')
-  if (failure.fallback === 'install_already_running') return t('update.installAlreadyRunning')
   // 笼统 fallback 或拿不到诊断原文时退回通用说法：安装类走 account 命名空间那句既有文案，其余按检查失败报。
   if (failure.fallback || !failure.message) {
     if (failure.origin === 'preparation') return accountText('update.preparationFailed')

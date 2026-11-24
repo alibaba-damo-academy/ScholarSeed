@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 from dataclasses import replace
 from pathlib import PurePath
 from urllib.parse import quote
@@ -17,6 +18,7 @@ from service.content.service.spreadsheet import (
     SpreadsheetRangeTooLarge,
     read_spreadsheet_range,
 )
+from service.identity.utils import request_owner_id
 from service.literature.api.importer import register_attachment_import
 from service.literature.domain.model import MAX_IMPORT_BYTES
 from service.literature.persistence.reading import (
@@ -107,7 +109,7 @@ def _attachment_projection(
     """CSV editing belongs to project files; literature copies retain their readonly contract."""
     projection = formats.project(name, payload)
     if PurePath(name).suffix.lower() == CSV_SUFFIX:
-        return replace(projection, can_edit=False, can_save=False, can_edit_artifact=False)
+        return replace(projection, can_edit=False, can_save=False)
     return projection
 
 
@@ -450,16 +452,41 @@ def register_reading_routes(
         expected = request.headers.get("if-match", "").strip('"')
         if not expected:
             raise HTTPException(428, "revision_required")
+        perception_project = payload.get("project_id", "")
+        if not isinstance(perception_project, str):
+            raise HTTPException(422, "invalid_perception_project")
+        if perception_project:
+            content = getattr(request.app.state, "content", None)
+            if content is None:
+                raise HTTPException(503, "content_unavailable")
+            try:
+                ref = content.project(perception_project)
+            except ContentError as error:
+                raise HTTPException(404, "unknown_project") from error
+            if ref.archived_at is not None:
+                raise HTTPException(404, "unknown_project")
         try:
             _data, _media_type, source_revision = pdf.read_attachment(literature_id, attachment_id)
             if source_revision != payload["expected_source_revision"]:
                 raise HTTPException(409, "source_revision_conflict")
-            return catalog.commit(
+            previous = catalog.peek(_target(literature_id, attachment_id), source_revision)
+            saved = catalog.commit(
                 _target(literature_id, attachment_id),
                 source_revision,
                 payload["records"],
                 expected,
-            ).response()
+            )
+            if sink := getattr(request.app.state, "perception", None):
+                sink.capture_records(
+                    owner=request_owner_id(request),
+                    object_id=literature_id,
+                    project_id=perception_project,
+                    source=attachment_id,
+                    before=previous.records if previous else {},
+                    after=saved.records,
+                    event_id=uuid.uuid4().hex,
+                )
+            return saved.response()
         except AttachmentOwnerMismatch as error:
             raise HTTPException(404, "literature_attachment_not_found") from error
         except AttachmentRecordConflict as error:

@@ -154,7 +154,6 @@ declare module 'i18next' {
             }
         },
         "update": {
-            "repair": "修复更新",
             "helper": "正在准备原生安装助手",
             "saving": "正在保存状态，准备退出",
             "savingDetail": "原生助手已就绪。书深正在保存状态并停止自身后台任务，随后交接安装。",
@@ -175,6 +174,7 @@ declare module 'i18next' {
         },
         "loginFailure": {
             "account_base_unavailable": "账号服务地址暂不可用，请稍后重试。",
+            "lease_navigation_failed": "未能将本次登录交给测试设备的受管浏览器。请确认设备租约和浏览器状态后重新登录。",
             "open_browser_failed": "无法打开系统浏览器，请重试。",
             "bad_callback": "登录回调无效，请重新发起登录。",
             "state_mismatch": "本次登录无法与当前客户端匹配，请重新发起登录。",
@@ -249,7 +249,7 @@ declare module 'i18next' {
             "shortcut": "对话内搜索（{{shortcut}}）",
             "placeholder": "搜索当前对话",
             "count": "{{current}} / {{total}}",
-            "empty": "无匹配",
+            "empty": "无结果",
             "previous": "上一个（Shift+Enter）",
             "next": "下一个（Enter）",
             "close": "关闭搜索（Esc）"
@@ -375,21 +375,24 @@ declare module 'i18next' {
             "selected": "选中内容",
             "searchTitle": "精确检索文献",
             "searchDescription": "围绕具体研究问题，检索并精读关键文献，交付有全文证据和引用支持的回答。",
-            "searchPrompt": "帮我研究这个问题：[[topic]]。请检索相关论文，筛选并精读关键全文，结合研究方法、实验结果和局限回答，附可核查的来源与引用。",
+            "searchPrompt": "帮我研究这个问题：[[topic]]。请检索、筛选并推荐高相关论文，阅读与问题相关的原文证据，具体回答。",
             "searchField": "研究问题",
             "directionField": "研究方向",
-            "searchExample": "填写研究问题，例如：长期干旱如何影响土壤碳循环？",
-            "reviewExample": "填写研究方向，例如：小样本下的材料性质预测",
-            "ideasExample": "填写研究方向，例如：城市绿地与生物多样性",
+            "searchExample": "填写研究问题，例如：大模型读文档时，关键信息位置对回答准确率有什么影响？这种影响是否随模型和文档长度变化？",
+            "searchDefault": "大模型读文档时，关键信息位置对回答准确率有什么影响？这种影响是否随模型和文档长度变化？",
+            "reviewDefault": "检索增强生成与模型微调在专业问答中的应用",
+            "ideasDefault": "大语言模型的长期记忆",
+            "reviewExample": "填写研究问题，例如：检索增强生成与模型微调在专业问答中的应用",
+            "ideasExample": "填写研究方向，例如：大语言模型的长期记忆",
             "analysisTitle": "跨文献分析",
             "analysisDescription": "基于原文对齐方法、条件和结论",
             "analysisPrompt": "对比项目中两篇低仰角测量论文的方法、适用范围和限制。",
             "reviewTitle": "撰写文献综述",
             "reviewDescription": "筛选重要论文，逐篇精读，交付一篇引用完整的文献综述。",
-            "reviewPrompt": "帮我调研这个方向：[[topic]]，写一篇文献综述：检索近三年的重要论文并筛选精读，按研究方向归类梳理脉络，产出一篇结构化综述（含代表工作对比表与开放问题），附完整的引用文献清单。",
+            "reviewPrompt": "帮我用标准模式，围绕[[topic]]写一篇中文文献综述。请检索代表性论文，结合原文梳理研究背景和关键进展，用一张综述总览图呈现关键概念、主要研究方法以及它们之间的联系。从中选取少数代表性工作，围绕两三个与主题相关的核心维度，用简表呈现差异。最后，结合已有发现和研究局限，指出哪些开放性问题仍未解决，以及为什么值得继续研究。",
             "ideasTitle": "生成科研想法",
             "ideasDescription": "从研究方向出发，生成有据可查的科研想法与基础研究计划。",
-            "ideasPrompt": "围绕这个研究方向：[[topic]]，生成有文献依据的科研想法，说明核心假设与已有工作的差异，并形成包含关键实验和主要风险的基础研究计划。",
+            "ideasPrompt": "我想围绕[[topic]]探索有价值的科研想法。请帮我梳理值得研究的问题，提出有潜力的方向，说明核心思路与可能的贡献，并和我一起继续深化我感兴趣的想法。",
             "userRole": "我的提问",
             "assistantRole": "Agent 回答",
             "nameRequired": "任务名称不能为空。",
@@ -456,6 +459,7 @@ declare module 'i18next' {
             "actionFailed": "文件操作失败，请检查源文件是否存在、可读，以及系统权限。原引用仍然保留。"
         },
         "artifactEntry": {
+            "viewDetails": "查看详情",
             "directorySnapshot": "发布时的只读目录快照；源目录后续修改或删除不会改变此版本。点击文件在工作台查看。",
             "directoryLabel": "只读目录快照",
             "directoryReadOnly": "只读快照",
@@ -1195,6 +1199,8 @@ declare module 'i18next' {
             "sourceWeb": "网页",
             "title": "任务概览",
             "panel": "任务概览面板",
+            "scrollUp": "向上滚动",
+            "scrollDown": "向下滚动",
             "artifacts": "产物",
             "outputs": "输出产物",
             "process": "过程产物",
@@ -1206,7 +1212,7 @@ declare module 'i18next' {
             "sourceUnavailable": "无法打开来源，来源可能已删除或不可用。",
             "empty": "暂无",
             "directory": "在文件夹中打开",
-            "directoryMac": "访达中打开",
+            "directoryMac": "在访达打开",
             "directoryFailed": "无法打开产物工作目录，请重试。"
         },
         "loginPrompt": {
@@ -1251,6 +1257,7 @@ declare module 'i18next' {
             "builtin": "内置",
             "empty": "后端未返回模型。",
             "unavailable": "{{model}}（不可用）",
+            "restoredUnavailable": "此会话原用的模型当前不可用。请在输入框底部的模型菜单中选择一个可用模型。",
             "switchingTo": "正在切换至 {{model}}",
             "deferred": "模型与思考深度将在下一轮生效。",
             "defaultEffort": "模型默认",
@@ -1262,6 +1269,7 @@ declare module 'i18next' {
         "project": {
             "required": "请填写项目名",
             "createFailed": "无法创建项目，请重试。",
+            "folderBusy": "所选文件夹或其上级、下级目录可能已被其他项目占用。请选择其他文件夹，或移除占用目录的项目后重试。",
             "saveFailed": "保存失败",
             "removeFailed": "移除失败",
             "created": "已创建项目 {{name}}",
@@ -1782,7 +1790,6 @@ declare module 'i18next' {
             "autoPermission": "帮我批准",
             "autoHint": "仅对检测到的风险操作请求批准",
             "fullPermission": "完全访问",
-            "modeMenuTitle": "应如何批准 AI 执行",
             "modeDeferred": "{{active}} · 下一轮：{{selected}}",
             "modeNextTurnShort": "下一轮生效",
             "modeLiveBoundary": "切换不改变已挂起的审批、已开始的步骤或子会话。",
@@ -1983,6 +1990,7 @@ declare module 'i18next' {
             "predictionsDescription": "每轮回复后生成灰色建议，按 Tab 或右方向键接受为草稿，不自动发送。会产生额外模型用量。"
         },
         "stream": {
+            "history": "会话内容",
             "navigation": {
                 "label": "对话轮次导航",
                 "turn": "跳转到第 {{number}} 轮",
@@ -2029,6 +2037,10 @@ declare module 'i18next' {
             "copyReply": "复制消息",
             "forkTask": "创建分支",
             "editMessage": "在新分支中编辑",
+            "editDiscardTitle": "放弃当前修改？",
+            "editDiscardDescription": "切换会话将丢弃尚未提交的消息修改。原对话不会改变。",
+            "editDiscardCancel": "继续编辑",
+            "editDiscardConfirm": "放弃并切换",
             "editBranchHint": "修改内容将在新分支直接发送。原对话保留，文件和外部操作不会回滚。",
             "editBranchSend": "在新分支发送",
             "forkFailed": "创建分支失败，原会话未改变。请检查运行时状态后重试。",
@@ -2834,6 +2846,7 @@ declare module 'i18next' {
             "verifying": "正在校验安装包…",
             "readySub": "{{version}} 已下载完成，重启后生效",
             "failedSub": "下载失败：{{error}}",
+            "downloadFailed": "下载更新失败，请重试。",
             "failedRetained": "已下载的部分已保留，恢复后从断点继续",
             "failedDiscarded": "已下载的内容未能保留，重试将重新开始",
             "installing": "正在安装更新",
@@ -2843,6 +2856,7 @@ declare module 'i18next' {
             "manualHint": "请将书深拖入「应用程序」完成更新。",
             "rolledBack": "更新未成功，已恢复旧版本",
             "unsupported": "开发构建不检查更新（local lane）",
+            "unsupportedArchitecture": "当前处理器架构不支持自动更新。",
             "upToDate": "无需更新",
             "idle": "尚未检查。启动后会自动静默检查。",
             "checkFailed": "检查更新失败",
@@ -2855,6 +2869,7 @@ declare module 'i18next' {
             "retryPreparation": "重试准备",
             "retryDownload": "重试下载",
             "restartInstall": "重启完成更新",
+            "restartUpdate": "重启更新",
             "later": "稍后",
             "diagnose": "诊断更新链路",
             "notesEmpty": "优化用户使用体验",
@@ -2875,10 +2890,10 @@ declare module 'i18next' {
             "titleFailed": "更新失败",
             "titleInstallFailed": "更新安装失败",
             "installFailedSub": "安装失败：{{error}}",
+            "installVerificationFailed": "无法验证更新所需的文件，安装已停止。请从官网下载最新安装包。",
             "installVerifyUnavailable": "无法在此设备上完成更新校验，请前往官网手动下载最新版本安装。",
+            "installArchiveLimit": "该安装包超出应用内更新支持的容量，请前往官网手动下载安装。",
             "installSignatureUntrusted": "更新包签名校验未通过，为安全起见已阻止安装；请从官方渠道重新获取安装包。",
-            "installSignatureIndeterminate": "本机无法判定更新包签名是否可信（证书链或吊销信息不可用），已阻止自动安装；签名者与官方发布一致、包字节未被改动，重新下载不会改变该结果。请恢复网络或根证书可用后重试安装，或联系网络管理员。",
-            "installAlreadyRunning": "上一轮更新的安装程序仍在运行，请先等待它完成，或关闭该安装窗口后重试；安装包已就绪，不需要重新下载。",
             "installInUse": "其他 Windows 登录会话正在使用此安装目录中的书深。请让对应用户正常退出书深后重试安装；安装包已就绪，无需重新下载。",
             "installOccupancyUnknown": "暂时无法确认此安装目录是否被其他 Windows 登录会话使用，已暂停安装以保护正在运行的应用。请让其他会话中的书深正常退出后重试；若仍失败，请提交问题反馈。安装包已保留，无需重新下载。",
             "checkFailedSub": "检查更新失败：{{error}}",
@@ -2899,6 +2914,7 @@ declare module 'i18next' {
             "stepCleanup": "正在卸载安装镜像…",
             "stagedStep": "复验已复制的应用：{{step}}",
             "backgroundPreparing": "正在后台准备更新，你可以继续使用。准备完成后可选择重启。",
+            "restartPreparing": "正在为已确认的重启准备更新。进入安装阶段前，你可以继续使用。",
             "preparingDescription": "正在准备更新，应用尚未退出。安全检查和复制可能需要几分钟，准备完成后将自动退出并重启。",
             "cancelling": "正在取消安装…",
             "cancellingDescription": "正在停止当前步骤并清理安装镜像。清理完成后可重新安装，当前应用不会退出。",
@@ -3335,6 +3351,7 @@ declare module 'i18next' {
             "retrying": "Agent 连接中断，正在恢复",
             "retryingCount": "Agent 连接中断，正在恢复（{{attempt}}/{{maximum}}）",
             "providerRetrying": "模型服务正在重试",
+            "providerRecovered": "模型服务已恢复响应",
             "recovered": "Agent 连接已恢复",
             "recoveryFailed": "Agent 恢复失败。请检查运行时登录、版本与网络后重试。",
             "failed": "Agent 运行时事件需要处理。请检查当前操作与运行时状态。",
@@ -3613,6 +3630,61 @@ declare module 'i18next' {
             "timeout": "生成超时，预览未保存",
             "unverified": "以下是未校验的草稿，正式内容以最终文件为准。",
             "waiting": "正在等待正文段落。"
+        },
+        "memory": {
+            "useHint": "回答时使用当前项目的记忆；点“生成记忆”时更新当前项目库。",
+            "generate": "生成记忆",
+            "generateHint": "从当前会话提取五个维度的记忆，只更新已开启的记忆库。",
+            "loading": "正在加载记忆设置…",
+            "loadFailed": "无法加载记忆状态。",
+            "requestFailed": "未能确认操作结果，请先刷新状态再尝试。",
+            "refresh": "刷新状态",
+            "failed": "记忆更新未完成，上一份已发布记忆仍然可用。",
+            "completed": "上次记忆生成已完成",
+            "inputTokens": "输入 token：{{tokens}}",
+            "outputTokens": "输出 token：{{tokens}}",
+            "reportedInputTokens": "已报告输入 token：{{tokens}}",
+            "reportedOutputTokens": "已报告输出 token：{{tokens}}",
+            "elapsedSeconds": "耗时：{{seconds}} 秒",
+            "elapsedUnavailable": "耗时：未提供",
+            "metricUnavailable": "未提供",
+            "usageIncomplete": "用量不完整",
+            "extracting": "正在提取记忆…",
+            "consolidating": "正在整合记忆…",
+            "overview": "正在生成概览…",
+            "queued": "记忆更新已排队…",
+            "unconfigured": "尚未配置记忆模型连接。",
+            "waitForReply": "请等待当前回答结束。",
+            "noScope": "开启全局记忆或项目记忆后即可生成。",
+            "noHistory": "发送消息后即可生成记忆。",
+            "viewOverview": "查看概览",
+            "clearGlobalLibrary": "清空全局记忆库",
+            "globalClearTitle": "清空全局个人背景？",
+            "globalClearDescription": "这会删除当前用户在所有项目中共享的个人背景记忆。各项目的记忆和聊天记录会保留。",
+            "globalCleared": "全局个人背景记忆已清空",
+            "globalLibraryBusy": "请等待正在使用全局记忆的会话和记忆生成任务结束。",
+            "clearLibrary": "清空项目记忆库",
+            "overviewTitle": "记忆概览",
+            "dimensions": {
+                "personal_context": "个人背景",
+                "collaboration_process": "协作方式",
+                "research_question": "研究关注",
+                "research_implementation": "研究安排与进展",
+                "output_requirements": "内容与表达要求"
+            },
+            "overviewLoading": "正在加载概览…",
+            "overviewEmpty": "暂无可展示的记忆概览。",
+            "clearTitle": "清空当前项目的记忆库？",
+            "clearDescription": "此操作会清空当前项目的记忆库，不会删除聊天历史。",
+            "clearConfirm": "清空记忆库",
+            "cleared": "项目记忆库已清空",
+            "libraryBusy": "请等待当前项目的会话和记忆生成任务结束。",
+            "noProject": "选择项目后可生成记忆或使用项目记忆。",
+            "useGlobal": "使用全局记忆",
+            "useProject": "使用项目记忆",
+            "useGlobalHint": "回答时使用跨项目共享的个人背景；点“生成记忆”时更新全局库。",
+            "globalOverview": "全局个人背景",
+            "projectOverview": "当前项目"
         }
     },
     "examples": {
@@ -3621,14 +3693,12 @@ declare module 'i18next' {
         "openuiCoreDescription": "展示会话生成的结构化界面，组合表单、图表与内容组件。",
         "designDescriptions": {
             "conversation-messages": "呈现用户输入与助手回复，保持消息层级和阅读顺序清晰。",
-            "conversation-context": "在发送前展示文件、图片和引用上下文。",
+            "conversation-context": "在发送前管理注释、划词、技能与对话引用，在发送后查看引用详情。",
             "conversation-artifacts": "展示生成的文件与成果，并提供打开入口。",
             "conversation-citations": "关联回答与证据来源，便于查看和核对引用。",
-            "conversation-body": "呈现回答正文、公式、表格和 Markdown 内容。",
             "conversation-confirmation": "在执行需要授权的操作前，说明请求内容并由用户确认。",
             "conversation-clarify": "通过问题和选项澄清用户意图，保留补充输入。",
             "conversation-processing": "展示工具执行、任务计划和异常反馈。",
-            "conversation-chart": "用图表呈现数据关系与趋势。",
             "conversation-results": "组织检索结果，帮助用户比较和继续查看。",
             "conversation-review": "呈现文献综述与研究材料。",
             "button": "触发明确操作，区分主要动作与次要动作。",
@@ -3703,7 +3773,16 @@ declare module 'i18next' {
             "stream": "按顺序展示会话消息与执行过程。",
             "task-monitor": "跟踪后台任务的运行情况。",
             "todo-panel": "查看任务计划与各步骤状态。",
-            "workspace-files": "浏览工作区内的文件。"
+            "workspace-files": "浏览工作区内的文件。",
+            "conversation-images": "在发送前管理图片附件，在发送后查看图片与来源。",
+            "conversation-files": "在发送前管理文件附件，在发送后查看文件与文件夹。",
+            "conversation-artifact-files": "展示生成的文件与文件夹，提供打开与导入入口。",
+            "conversation-artifact-images": "展示生成的图片，支持分组浏览与大图预览。",
+            "conversation-citation-sources": "汇总回答引用的网页、文献与文件，展开查看来源详情。",
+            "conversation-citation-markers": "在正文中关联证据来源，悬停查看引用内容。",
+            "conversation-tools": "展示工具执行状态，支持展开处理过程、工具组与输入输出。",
+            "conversation-plan": "展示执行计划的步骤、进度和完成状态。",
+            "conversation-exceptions": "按警示、提示和错误分类展示异常与中断状态。"
         },
         "confirmation": {
             "details": "权限详情",
@@ -3712,7 +3791,13 @@ declare module 'i18next' {
             "normal": "普通权限",
             "high": "高风险权限",
             "custom": "自定义内容",
-            "description": "按使用场景查看普通请求、高风险请求、权限详情、文献勾选和文件访问确认。",
+            "usage": {
+                "normal": "适用于请求内容简短、授权范围明确，用户可直接选择允许或拒绝的普通权限确认场景。",
+                "high": "适用于操作涉及较高风险，需要突出风险提示，并由用户明确确认后再继续执行的场景。",
+                "details": "适用于用户需要核对具体路径、操作内容和授权范围后，再决定是否允许的权限确认场景。",
+                "selection": "适用于批量文献授权等需要逐项勾选或取消，由用户调整本次授权范围后再确认的场景。",
+                "custom": "适用于文件访问等需要自定义标题、说明、操作文案和详情，明确本次任务及指定路径授权范围的确认场景。"
+            },
             "paper": "研究文献 {{index}}.pdf",
             "fileTitle": "请求文件访问权限",
             "fileDescription": "当前文件操作已暂停。允许后，仅在本次任务执行中授权访问下方路径，并继续当前文件操作。",
@@ -3738,7 +3823,28 @@ declare module 'i18next' {
             "title": "产物",
             "file": "文件产物",
             "images": "图片产物",
-            "combined": "组合示例"
+            "combined": "组合示例",
+            "singleFile": "单个文件",
+            "fileGroup": "文件分组",
+            "singleImage": "单张图片",
+            "imageGroup": "多张图片",
+            "scrolling": "横向滚动",
+            "scenes": "产物场景",
+            "imageName": "图片产物 {{index}}",
+            "report": "研究简报.md",
+            "data": "实验数据.csv",
+            "folder": "研究资料",
+            "reportMeta": "1.2 KB · Markdown",
+            "dataMeta": "4 行 · CSV",
+            "folderMeta": "文件夹",
+            "reveal": "显示文件位置",
+            "usage": {
+                "file": "展示单个文件的名称、格式及打开、导入入口。示例不读写真实文件。",
+                "files": "分组展示文件与文件夹，支持打开和文件导入入口。示例不读写真实文件。",
+                "image": "展示单张图片，点击可预览、缩放和拖动。",
+                "images": "分组展示多张图片，点击可打开预览并切换图片。",
+                "scroll": "图片较多时横向滚动浏览，点击可打开同组预览。"
+            }
         },
         "a2uiPreview": {
             "title": "A2UI",
@@ -3750,24 +3856,86 @@ declare module 'i18next' {
             "results": "科研结果",
             "review": "科研综述"
         },
-        "chartPreview": {
-            "title": "图表",
-            "general": "通用图表"
-        },
         "processingPreview": {
             "title": "处理过程",
-            "exceptions": "异常与中断"
-        },
-        "bodyPreview": {
-            "title": "正文",
-            "formula": "公式",
-            "table": "简表",
-            "markdown": "Markdown"
+            "exceptions": "异常与中断",
+            "scenes": "处理过程场景",
+            "labels": {
+                "running": "进行中",
+                "completed": "已完成",
+                "failed": "失败",
+                "paused": "已暂停",
+                "info": "提示类",
+                "warning": "警示类",
+                "error": "错误类",
+                "streaming": "回答输出中",
+                "search": "网页检索"
+            },
+            "planSummary": {
+                "running": "正在检索相关研究",
+                "done": "研究计划已完成",
+                "failed": "检索步骤失败"
+            },
+            "usage": {
+                "tools": {
+                    "running": "工具执行中，可展开工具组与参数查看执行内容；示例不运行真实命令。",
+                    "completed": "工具已完成，可展开处理过程、工具组及输入输出；同类工具复用此样式。",
+                    "failed": "工具执行失败，展开查看错误说明与排查信息。",
+                    "paused": "工具被主动中断，保留已执行内容并显示取消状态。",
+                    "streaming": "工具完成后继续输出回答，可展开查看已完成工具的执行详情。",
+                    "search": "保留原网页检索分镜，可展开处理过程与检索工具组，查看其他结果、收起结果或展开工具详情；查询与结果均为本地示例。"
+                },
+                "plan": {
+                    "running": "按最新执行计划样式展示当前步骤与整体进度，展开查看步骤详情。",
+                    "completed": "所有步骤完成，展开查看各步骤的完成状态。",
+                    "failed": "计划含失败步骤，展开定位失败位置与尚未执行的步骤。"
+                },
+                "exceptions": {
+                    "info": "蓝色提示用于告知可恢复内容或需要注意的状态，可选择恢复；操作仅作用于本地示例。",
+                    "warning": "橙色警示用于任务中断、暂停或重试等需用户关注的状态，可模拟继续。",
+                    "error": "红色错误用于执行失败或无法继续的状态，说明原因并提供重试入口；点击仅演示重试中状态。"
+                }
+            },
+            "alerts": {
+                "error": {
+                    "title": "任务执行失败",
+                    "description": "执行过程中发生错误，请检查输入与连接后重试。",
+                    "action": "重试"
+                }
+            }
         },
         "citationPreview": {
             "title": "引用",
             "sources": "引用来源",
-            "markers": "引用标记"
+            "markers": "引用标记",
+            "web": "网页标记",
+            "paper": "文献标记",
+            "file": "文件标记",
+            "group": "分组标记",
+            "scenes": "引用场景",
+            "sample": {
+                "file": "研究笔记.md",
+                "secondFile": "实验记录.md",
+                "paper": "研究综述.pdf",
+                "author": "示例作者",
+                "publication": "示例期刊",
+                "web": "研究资料网页",
+                "quote": "本段为引用展示示例，用于查看原文摘录与来源信息。",
+                "pageQuote": "第 {{page}} 页摘录：本段为引用样式示例。",
+                "longFile": "用于验证长文件名截断与扩展名保留的研究阅读笔记及实验对比汇总.md"
+            },
+            "usage": {
+                "sources": "汇总网页、文献与文件等独立来源，点击展开各自的信息与摘录；不同来源名称复用同一样式。",
+                "web": "展示网站标识与名称，悬停查看网页信息；不同网站复用同一样式。",
+                "paper": "展示作者与年份，悬停查看文献信息与摘录；不同论文和页码复用同一样式。",
+                "file": "展示文件图标与名称，悬停查看摘录。不同文件格式、资料库、会话附件、选区及受管全文复用此样式。",
+                "group": "多个同类型来源合并为一个标记并显示数量，悬停可逐一查看；网页与文献分组复用对应的标记样式。",
+                "repeated": "同一文献的多处引用合并为一个来源，展开后按页展示摘录；不同文献及页码复用同样结构。",
+                "long": "长文件名按原组件最大宽度省略，保留扩展名；悬停可查看完整名称与摘录。"
+            },
+            "mixed": "多类型来源",
+            "repeated": "同源多处引用",
+            "long": "长文件名"
         },
         "prototype": {
             "overview": "总览与通用约定",
@@ -3894,6 +4062,18 @@ declare module 'i18next' {
         },
         "conversation": {
             "clarificationPending": "待填写",
+            "sceneDescriptions": {
+                "short": "展示简短的用户消息及对话回复。",
+                "long": "展示长文本消息的换行与阅读布局。",
+                "history": "展示包含多轮历史消息的对话。",
+                "pending": "展示待填写的澄清问题，可选择或填写答案后提交。",
+                "answered": "展示已回答的澄清问题及保留的答案。",
+                "skipped": "展示用户跳过澄清后的状态。",
+                "submitting": "展示澄清答案提交中的状态。",
+                "failed": "展示澄清答案提交失败后的提示与重试入口。",
+                "unknown": "展示澄清结果尚未确认的状态。",
+                "stale": "展示已过期的澄清问题。"
+            },
             "messages": "文字消息",
             "tools": "工具执行",
             "plan": "执行计划",
@@ -4078,6 +4258,7 @@ declare module 'i18next' {
             }
         },
         "shell": {
+            "copyCode": "复制代码",
             "menu": "组件菜单",
             "preview": "组件预览",
             "code": "查看代码"
@@ -4537,7 +4718,22 @@ declare module 'i18next' {
             "context": "右键预览",
             "add": "添加附件",
             "filter": "筛选",
-            "settings": "设置"
+            "settings": "设置",
+            "scenes": "使用场景",
+            "usage": {
+                "images": {
+                    "before": "发送前查看图片，悬停可移除，点击可预览、切换、缩放和拖动。移除与重置仅影响本地示例。",
+                    "after": "发送后查看图片及来源，点击可预览、切换、缩放和拖动。"
+                },
+                "files": {
+                    "before": "发送前检查或移除文件附件，点击可模拟打开。操作仅影响本地示例。",
+                    "after": "发送后展示文件与文件夹，支持横向滚动和键盘浏览；点击仅模拟打开。"
+                },
+                "context": {
+                    "before": "发送前检查引用与上下文，支持预览、编辑和移除注释或划词。操作仅影响本地示例。",
+                    "after": "发送后回看引用内容，展开原文与注释详情。"
+                }
+            }
         },
         "transition": {
             "connecting": "连接本地服务并同步项目状态...",
@@ -4631,6 +4827,273 @@ declare module 'i18next' {
             "title": "图片预览",
             "description": "全屏遮罩、图片切换、滚轮缩放、双击与拖拽；第三张展示加载失败。文件操作由使用方接入。",
             "open": "打开图片预览"
+        },
+        "markdownExamples": {
+            "title": "Markdown",
+            "sceneLabel": "Markdown 场景",
+            "types": {
+                "text": "文本（标题 / 正文）",
+                "lists": "列表",
+                "quotes": "引用段落",
+                "links": "链接",
+                "images": "图片",
+                "formulas": "公式",
+                "tables": "表格",
+                "charts": "图表",
+                "citations": "来源引用",
+                "code": "代码",
+                "mermaid": "Mermaid",
+                "divider": "分隔线"
+            },
+            "descriptions": {
+                "text": "展示标题层级、正文段落与行内强调样式。",
+                "lists": "展示无序、有序、嵌套和任务列表。",
+                "quotes": "展示带左侧引导线的引用段落，区别于来源引用标记。",
+                "links": "展示文字链接、直接网址和文件路径链接。",
+                "images": "展示 Markdown 图片语法、替代文字与多图排版。",
+                "formulas": "展示行内、独立、矩阵及长公式。",
+                "tables": "展示普通表格、宽表、缺失值与表格内引用。",
+                "charts": "复用现有图表组件，展示正文配套的数据图表；图表不是 Markdown 原生语法。",
+                "citations": "展示正文内来源标记及分组，区别于引用段落。",
+                "code": "展示行内代码、代码块、长代码、终端命令和输出文本。",
+                "mermaid": "展示 Mermaid 流程图、时序图、状态图及原文兜底。",
+                "divider": "在正文内容之间显示分隔线。"
+            },
+            "scenes": {
+                "text": {
+                    "headings": "标题层级",
+                    "paragraphs": "正文段落",
+                    "emphasis": "强调样式"
+                },
+                "lists": {
+                    "unordered": "无序列表",
+                    "ordered": "有序列表",
+                    "nested": "嵌套列表",
+                    "tasks": "任务列表"
+                },
+                "quotes": {
+                    "single": "普通引用",
+                    "nested": "嵌套引用"
+                },
+                "links": {
+                    "text": "文字链接",
+                    "url": "直接网址",
+                    "file": "文件路径"
+                },
+                "images": {
+                    "single": "单张图片",
+                    "multiple": "多张图片"
+                },
+                "formulas": {
+                    "inline": "行内公式",
+                    "block": "独立公式",
+                    "matrix": "矩阵 / 多行",
+                    "long": "长公式",
+                    "fallback": "公式解析失败"
+                },
+                "tables": {
+                    "basic": "普通表格",
+                    "wide": "宽表",
+                    "citations": "引用与缺失值"
+                },
+                "charts": {
+                    "bar": "柱状图",
+                    "grouped": "分组柱状图",
+                    "stacked": "堆叠柱状图",
+                    "line": "折线图",
+                    "area": "面积图",
+                    "scatter": "散点图",
+                    "pie": "饼图",
+                    "donut": "环图",
+                    "histogram": "直方图",
+                    "box": "箱线图",
+                    "heatmap": "热力图"
+                },
+                "citations": {
+                    "web": "网页引用",
+                    "paper": "文献引用",
+                    "file": "文件引用",
+                    "group": "分组引用",
+                    "long": "长文件名"
+                },
+                "code": {
+                    "inline": "行内代码",
+                    "block": "代码块",
+                    "long": "长代码",
+                    "command": "终端命令",
+                    "output": "输出文本"
+                },
+                "mermaid": {
+                    "flow": "流程图",
+                    "sequence": "时序图",
+                    "state": "状态图",
+                    "fallback": "解析失败兜底"
+                },
+                "divider": {
+                    "default": "段落分隔"
+                }
+            },
+            "usage": {
+                "text": {
+                    "headings": "对照 H1～H6 的真实字号、字重与层级。",
+                    "paragraphs": "展示普通正文、段落间距、中英文混排与长文本换行。",
+                    "emphasis": "展示加粗、斜体、加粗斜体和删除线，可与普通文字对照。"
+                },
+                "lists": {
+                    "unordered": "用于并列信息，各条目支持多行内容。",
+                    "ordered": "用于有先后顺序的步骤与编号条目。",
+                    "nested": "展示多层级列表与有序、无序条目的混合。",
+                    "tasks": "展示已完成与未完成的只读任务复选框。"
+                },
+                "quotes": {
+                    "single": "用于从正文中区分引用段落。",
+                    "nested": "用于多层引用，保留嵌套引导线与段落关系。"
+                },
+                "links": {
+                    "text": "用可读名称展示网页链接；本地示例不打开外部网站。",
+                    "url": "展示自动识别的网址与中英文标点边界。",
+                    "file": "展示会话文件路径链接；只展示入口，不读取真实文件。"
+                },
+                "images": {
+                    "single": "使用原有示例图片展示正文内图片，点击可预览。",
+                    "multiple": "按正文顺序展示多张图片，保留各自替代文字。"
+                },
+                "formulas": {
+                    "inline": "公式与正文同行，包含上下标、单位和化学式。",
+                    "block": "公式独立成块展示，保留公式组件的原有交互。",
+                    "matrix": "展示矩阵与多行对齐公式的布局。",
+                    "long": "公式超出容器宽度时使用原组件的横向阅读方式。",
+                    "fallback": "公式无法解析时，保留原文并显示警示，便于检查和修正。"
+                },
+                "tables": {
+                    "basic": "展示表头、文字列与数值列。",
+                    "wide": "列较多时保留宽表的横向阅读行为。",
+                    "citations": "展示单元格引用与缺失值，表格底部保留说明；有引用时显示来源汇总。"
+                },
+                "charts": {
+                    "bar": "比较不同类别的数值。",
+                    "grouped": "比较同一类别下的多组数值。",
+                    "stacked": "展示各类别的组成与总量。",
+                    "line": "展示数值随序列变化的趋势。",
+                    "area": "复用现有面积图展示趋势与量级。",
+                    "scatter": "展示两组数值的对应关系。",
+                    "pie": "展示类别占比。",
+                    "donut": "展示环形布局中的类别占比。",
+                    "histogram": "展示数值分布与分箱。",
+                    "box": "展示中位数、四分位数与范围。",
+                    "heatmap": "用颜色展示矩阵数值。"
+                },
+                "citations": {
+                    "web": "展示正文内网页来源标记，悬停查看来源信息。",
+                    "paper": "展示正文内文献作者与年份标记。",
+                    "file": "展示正文内文件来源标记。",
+                    "group": "同类型来源分组为一个标记，保留来源切换。",
+                    "long": "长文件名保留原有截断、扩展名与完整名称悬停预览。"
+                },
+                "code": {
+                    "inline": "用于正文中的变量、命令或路径短片段。",
+                    "block": "保留代码语言标识与原有复制操作。",
+                    "long": "保留长代码的展开、收起与滚动行为。",
+                    "command": "展示命令文本，示例不会执行命令。",
+                    "output": "展示纯文本输出与换行。"
+                },
+                "mermaid": {
+                    "flow": "以节点和连线展示流程关系。",
+                    "sequence": "展示参与者之间按时间顺序发生的交互。",
+                    "state": "展示状态与状态间的转换关系。",
+                    "fallback": "语法无效时保留原图表组件的错误提示与原文入口。"
+                },
+                "divider": {
+                    "default": "使用分隔线区分前后两段内容。"
+                }
+            },
+            "samples": {
+                "text": {
+                    "headings": "# 一级标题\n\n## 二级标题\n\n### 三级标题\n\n#### 四级标题\n\n##### 五级标题\n\n###### 六级标题",
+                    "paragraphs": "这是第一段正文，用于观察默认字号、行高与段落间距。\n\n第二段包含 Markdown、AI 与 2026 等混排内容。较长的句子会随容器宽度自动换行，保持完整可读。\n下一行展示正文中的换行。",
+                    "emphasis": "普通文字，**加粗文字**，*斜体文字*，***加粗斜体***，~~删除线文字~~。"
+                },
+                "lists": {
+                    "unordered": "- 第一项内容\n- 第二项内容，较长文字会在条目内换行\n- 第三项内容",
+                    "ordered": "1. 确认研究范围\n2. 整理资料\n3. 汇总结果",
+                    "nested": "1. 第一阶段\n    - 收集材料\n    - 检查内容\n        - 标记待确认项\n2. 第二阶段\n    - 汇总结果",
+                    "tasks": "- [x] 已完成：整理资料\n- [ ] 未完成：检查结果\n- [ ] 未完成：汇总说明"
+                },
+                "quotes": {
+                    "single": "> 这是一段引用内容。\n>\n> 引用中的第二段，保留段落层级。",
+                    "nested": "> 外层引用内容。\n>\n> > 内层引用内容。\n> >\n> > 内层第二段。"
+                },
+                "links": {
+                    "text": "查看[示例资料](https://example.org/research)，继续阅读正文。",
+                    "url": "资料地址：https://example.org/research。另一个地址：https://example.org/notes",
+                    "file": "阅读[研究笔记](preview/notes.md)，或查看[资料目录](preview/research/)。"
+                },
+                "images": {
+                    "single": "![研究示意图](preview/banner2.webp)",
+                    "multiple": "![第一张示意图](preview/banner2.webp)\n\n![第二张示意图](preview/banner3.webp)"
+                },
+                "formulas": {
+                    "inline": "模型拟合为 $R^2 = 0.62$；面积单位为 $\\mathrm{m}^2$；化学式为 $\\mathrm{CO}_2$。",
+                    "block": "$$\n\\int_0^1 x^2\\,dx = \\frac{1}{3}\n$$",
+                    "matrix": "$$\n\\begin{aligned}\n\\mathbf{X} &= \\begin{bmatrix}1 & x_1 \\\\ 1 & x_2\\end{bmatrix} \\\\\n\\hat\\beta &= (\\mathbf{X}^{\\top}\\mathbf{X})^{-1}\\mathbf{X}^{\\top}\\mathbf{y}\n\\end{aligned}\n$$",
+                    "long": "$$\n\\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y}\n$$",
+                    "fallback": "\\%\\Delta = \\left(e^{\\hat{\\beta}} - 1\\right \\times 100\\%"
+                },
+                "tables": {
+                    "basic": "| 项目 | 数量 | 状态 |\n| --- | ---: | --- |\n| 资料整理 | 12 | 已完成 |\n| 结果检查 | 8 | 进行中 |",
+                    "wide": "| 项目 | 第一季度 | 第二季度 | 第三季度 | 第四季度 | 合计 | 备注 |\n| --- | ---: | ---: | ---: | ---: | ---: | --- |\n| 示例 A | 12 | 18 | 15 | 20 | 65 | 仅为展示数据 |\n| 示例 B | 10 | 16 | 19 | 22 | 67 | 仅为展示数据 |"
+                },
+                "charts": {},
+                "citations": {
+                    "web": "这条说明有相应资料作为依据 [1](https://example.org/research)，可悬停查看来源。",
+                    "paper": "这条说明有相应资料作为依据 [1](https://example.org/research)，可悬停查看来源。",
+                    "file": "这条说明有相应资料作为依据 [1](https://example.org/research)，可悬停查看来源。",
+                    "group": "这条说明有相应资料作为依据 [1](https://example.org/research)，可悬停查看来源。",
+                    "long": "这条说明有相应资料作为依据 [1](https://example.org/research)，可悬停查看来源。"
+                },
+                "code": {
+                    "inline": "使用 `npm run typecheck` 检查类型，配置文件位于 `preview/settings.json`。",
+                    "block": "```python\ndef summarize(values):\n    return sum(values) / len(values)\n```",
+                    "long": "```python\nvalue_1 = 1\nvalue_2 = 2\nvalue_3 = 3\nvalue_4 = 4\nvalue_5 = 5\nvalue_6 = 6\nvalue_7 = 7\nvalue_8 = 8\nvalue_9 = 9\nvalue_10 = 10\nvalue_11 = 11\nvalue_12 = 12\nvalue_13 = 13\nvalue_14 = 14\nvalue_15 = 15\nvalue_16 = 16\nvalue_17 = 17\nvalue_18 = 18\nvalue_19 = 19\nvalue_20 = 20\nvalue_21 = 21\nvalue_22 = 22\nvalue_23 = 23\nvalue_24 = 24\n```",
+                    "command": "```bash\npython analyze.py --input sample.csv\n```",
+                    "output": "```text\nRows: 24\nStatus: completed\nOutput: summary.md\n```"
+                },
+                "mermaid": {
+                    "flow": "```mermaid\nflowchart LR\n  A[开始] --> B[检查资料]\n  B --> C[汇总结果]\n```",
+                    "sequence": "```mermaid\nsequenceDiagram\n  participant U as 用户\n  participant A as 助手\n  U->>A: 提出问题\n  A-->>U: 返回结果\n```",
+                    "state": "```mermaid\nstateDiagram-v2\n  [*] --> Pending\n  Pending --> Running\n  Running --> Completed\n  Completed --> [*]\n```",
+                    "fallback": "```mermaid\nflowchart LR\n A[unfinished\n```"
+                },
+                "divider": {
+                    "default": "第一部分正文。\n\n---\n\n第二部分正文。"
+                }
+            },
+            "formulaCaption": "百分比换算",
+            "tableExample": {
+                "notes": "— 表示材料未提供该项数据，不表示 0；空白项仍待补充。",
+                "item": "项目",
+                "value": "数值",
+                "source": "来源",
+                "first": "示例 A",
+                "second": "示例 B",
+                "third": "示例 C",
+                "pending": "待补充"
+            }
+        },
+        "researchPreview": {
+            "conversation": "对话展示",
+            "sidebar": "侧窗展示",
+            "scenes": "科研场景",
+            "usage": {
+                "results": {
+                    "conversation": "展示 40 篇文献的检索结果卡片与滚动预览，点击“查看”进入侧窗结果。",
+                    "sidebar": "展示同一组 40 篇文献的结果列表，支持勾选文献与批量加入。"
+                },
+                "review": {
+                    "conversation": "展示六篇公开文献综述的入口卡片，点击“查看”进入侧窗详情。",
+                    "sidebar": "展示同一份综述的大纲、文献引用和核对问题，保留原有未检查状态。"
+                }
+            }
         }
     },
     "foundation": {
@@ -4671,6 +5134,7 @@ declare module 'i18next' {
     "layout": {
         "justNow": "刚刚",
         "conversationActions": "任务操作",
+        "searchConversation": "对话内搜索",
         "moreActions": "更多操作",
         "enterFloating": "进入悬浮模式",
         "exitFloating": "退出悬浮模式",
@@ -4874,13 +5338,89 @@ declare module 'i18next' {
     },
     "literature": {
         "discovery": {
+            "reader": {
+                "navigation": "论文内容导航",
+                "overviewSummary": "概览与摘要",
+                "feedback": "本论文的推荐是否满意？",
+                "summaryTabs": "论文概览",
+                "paperAbstract": "论文摘要",
+                "coreOverview": "核心概览",
+                "originalAbstract": "摘要原文",
+                "background": "背景与动机",
+                "method": "方法与创新机制",
+                "findings": "核心发现",
+                "limitations": "局限与展望",
+                "similar": "推荐论文"
+            },
+            "subjects": {
+                "allDisciplines": "全部学科",
+                "choose": "筛选",
+                "title": "学科",
+                "groups": {
+                    "computing": "人工智能与计算机",
+                    "math": "数学与统计",
+                    "physics": "物理",
+                    "chemistry": "化学与材料",
+                    "life": "生命科学与医学",
+                    "engineering": "工程与能源",
+                    "earth": "地球与环境",
+                    "agriculture": "农业",
+                    "humanities": "人文社科",
+                    "economics": "经济管理"
+                },
+                "search": "搜索学科…",
+                "back": "返回全部学科",
+                "allIn": "全部{{topic}}",
+                "noMatches": "未找到匹配的学科",
+                "empty": "「{{topic}}」暂无推荐论文",
+                "emptyHint": "可以选择其他学科，或查看全部论文。"
+            },
+            "hot": {
+                "filter": "筛选类目",
+                "allCategories": "全部学科",
+                "allSubcategories": "全部",
+                "search": "搜索类目…",
+                "noMatches": "未找到匹配的类目",
+                "openPaper": "打开《{{name}}》",
+                "abstract": "论文摘要",
+                "related": "相关论文",
+                "relatedLoading": "正在加载相关论文…",
+                "relatedEmpty": "暂无相关论文",
+                "citations": "引用 {{count}} 处",
+                "original": "原文",
+                "loadFailed": "热门论文加载失败",
+                "retry": "重试",
+                "empty": "暂无热门论文",
+                "emptyHint": "换个类目试试，或查看全部类目。",
+                "discussPrompt": "请结合下面这篇论文，帮我理解它的核心方法、关键发现与局限，并标明依据；若无法获取全文，请明确说明。\n\n论文：{{title}}\n作者：{{authors}}\n原文：{{url}}"
+            },
+            "guide": {
+                "emptyHint": "可加入文献库，开启书深 AI 解读",
+                "hint": "加入文献库，开启书深 AI 解读",
+                "fulltextReady": "全文已就绪",
+                "joinContinue": "加入文献库并继续",
+                "continue": "在文献库中继续阅读",
+                "retry": "重试并继续阅读",
+                "failed": "暂时无法打开这篇文献，请重试。"
+            },
             "feed": {
+                "attach": "添加搜索附件（暂不可用）",
                 "interests": "感兴趣的研究主题",
-                "coldStart": "填写感兴趣的研究领域或关键词，用于完善推荐偏好，不会筛选当前论文。",
+                "coldStart": "添加感兴趣的研究领域或关键词，用于完善推荐偏好，不会筛选论文。",
+                "preferencesTitle": "论文推荐偏好",
+                "addKeywordTitle": "论文推荐偏好",
+                "keywordName": "输入关键词",
+                "keywordHint": "输入后按 Enter 生成标签，可连续输入多个关键词。",
+                "keywordInvalid": "每个关键词请输入 1–{{count}} 个字符。",
+                "dismiss": "我知道了",
+                "addNow": "立即添加",
+                "cancel": "取消",
                 "customInterest": "自填研究领域",
-                "customPlaceholder": "输入研究领域或关键词，如：土壤微生物",
+                "customPlaceholder": "填入研究领域或关键词，如：深度强化学习",
                 "addInterest": "添加",
                 "removeInterest": "移除{{topic}}",
+                "moreKeywords": "更多",
+                "collapseKeywords": "收起",
                 "interestEmptyHint": "当前样本中没有匹配的论文，可以调整兴趣或看看热门推荐。",
                 "selectedReason": "根据你选择的{{topics}}",
                 "refresh": "换一换",
@@ -4888,7 +5428,7 @@ declare module 'i18next' {
                 "empty": "暂时没有新的个性化推荐",
                 "emptyHint": "可以先看看热门论文。",
                 "label": "推荐方式",
-                "hot": "热门推荐",
+                "hot": "热门主题",
                 "personal": "为你推荐",
                 "description": "从你关注的研究方向出发，也发现值得探索的新领域。",
                 "preferenceSaved": "已记录你的偏好"
@@ -4897,7 +5437,7 @@ declare module 'i18next' {
             "searchPlaceholder": "搜索相关论文，输入研究问题、方向或关键词",
             "searchHint": "仅搜索文献；查看结果后，可选择论文在书深 AI 中继续。",
             "continueAI": "在书深 AI 中继续",
-            "discussPaper": "与书深 AI 对话",
+            "discussPaper": "与书深对话",
             "discussPrompt": "请结合下面这篇论文，帮我理解这个问题：{{question}}\n请说明核心方法、关键发现与局限，并标明依据；若无法获取全文，请明确说明。\n\n论文：{{title}}\n作者：{{authors}}\n原文：{{url}}",
             "continuePrompt": "请围绕「{{query}}」继续分析；如有附上的论文，请优先参考，并说明信息来源与局限。",
             "figureAlt": "《{{title}}》原论文图 1",
@@ -4920,7 +5460,7 @@ declare module 'i18next' {
                 "subtitle": "从 AI 到生命与气候，发现值得读懂的研究。",
                 "all": "跨领域精选",
                 "read": "查看要点",
-                "back": "返回论文推荐",
+                "back": "返回论文发现",
                 "question": "01 · 它在解决什么问题？",
                 "method": "02 · 方法，一眼看懂",
                 "diagram": "编辑整理的方法示意，非论文原图",
@@ -5037,6 +5577,8 @@ declare module 'i18next' {
                 "pdfHint": "全文在内嵌浏览器打开；如需访问权限，请在出版方网站自行登录。",
                 "overview": "书深解读",
                 "abstract": "摘要",
+                "paperSummary": "论文总结",
+                "abstractOriginal": "摘要",
                 "abstractLanguage": "摘要语言",
                 "references": "参考文献",
                 "related": "相关推荐",
@@ -5071,11 +5613,11 @@ declare module 'i18next' {
                 "schedulePrompt": "定期检索我感兴趣的研究主题的新论文，整理主要发现、推荐理由和原文链接。请先填写具体关注的主题与关键词；不要自动加入文献库。",
                 "closeHint": "关闭推荐提示",
                 "more": "更多操作",
-                "similar": "推荐",
+                "similar": "喜欢",
                 "similarFeedback": "已切换到「{{topic}}」，看看同领域的新论文",
                 "copyLink": "复制原文链接",
                 "copied": "原文链接已复制",
-                "hide": "不感兴趣",
+                "hide": "不感兴趣，减少展示",
                 "restore": "恢复隐藏的论文",
                 "subtitle": "探索感兴趣的研究方向，发现值得阅读的论文。",
                 "edition": "更新于 {{date}}",
@@ -5084,12 +5626,13 @@ declare module 'i18next' {
                 "openAccess": "开放获取",
                 "source": "出处",
                 "unsynced": "尚未同步",
-                "abstractUnavailable": "暂未取得原文摘要。",
+                "abstractUnavailable": "暂无原文摘要",
                 "translationUnavailable": "暂未提供系统语言的摘要概述。",
                 "localizedSummary": "概述",
                 "originalAbstract": "原文",
                 "joinLibrary": "加入文献库",
-                "hidden": "已隐藏这篇推荐",
+                "joinedLibrary": "已加入文献库",
+                "hidden": "感谢你的反馈，将为你减少此类论文的展示",
                 "undo": "撤销",
                 "completeReferences": "共 {{count}} 条参考文献，已全部列出。",
                 "disclaimer": "演示数据：沿用所提供 HTML 的 18 篇论文及推荐顺序，非实时热度榜。要点为编辑整理；推荐不会自动加入文献库。"
@@ -5515,6 +6058,8 @@ declare module 'i18next' {
             "incomplete": "AI 检索未完成",
             "actionFailed": "结果操作失败",
             "output": "检索与筛选过程",
+            "searching": "正在为你检索与筛选中",
+            "completed": "检索完成",
             "starting": "正在启动检索…",
             "noOutput": "暂无可显示的检索与筛选过程。",
             "noResults": "无结果",
@@ -5547,7 +6092,7 @@ declare module 'i18next' {
             "reason": "推荐理由",
             "projectDescription": "文献将自动关联当前项目；可以选择一个项目内分类。",
             "projectCollection": "加入项目内的分类",
-            "elapsed": "· 运行 {{elapsed}}",
+            "elapsed": "运行 {{elapsed}}",
             "results": "{{shown}} / {{total}} 条结果",
             "addProject": "添加到文献库",
             "addOverview": "添加到文献中心",
@@ -5628,7 +6173,7 @@ declare module 'i18next' {
             "pending_other": "本次待授权使用 {{count}} 篇文献",
             "tabTitle": "检索：{{title}}",
             "untitledSearch": "文献检索",
-            "aiSearchTitle": "文献搜索：{{query}}",
+            "aiSearchTitle": "检索：{{query}}",
             "statusUnavailable": "检索结果已保留；部分文献是否已入库暂无法确认，请稍后重新打开重试。",
             "libraryAmbiguous": "文献库中存在多个匹配",
             "libraryUnavailable": "入库状态暂不可查",
@@ -6316,13 +6861,14 @@ declare module 'i18next' {
         "projectTag": "项目",
         "globalDescription": "在所有项目中读取和更新个人背景。关闭后停止使用和更新，保留已有记忆。",
         "projectDescription": "按项目读取和更新协作方式、内容与表达要求、研究关注、研究安排与进展。关闭后停止使用和更新所有项目记忆，保留已有记忆。",
+        "requestFailed": "记忆操作未完成，请刷新查看当前状态。",
         "fileSummary": "{{count}} 个记忆文件 · 更新于 {{date}}",
         "empty": "暂无记忆",
         "noProjects": "创建项目后，可在这里查看对应的项目记忆。",
         "openDirectory": "打开{{name}}目录",
         "clear": "清空{{name}}",
         "clearTitle": "清空{{name}}？",
-        "clearDescription": "删除该范围内的记忆，其他记忆、原始会话和研究资料保留。若记忆开关仍开启，后续交流可生成新记忆。",
+        "clearDescription": "清空此范围的记忆正文和会话引用，已清空的文件记忆条目不会被自动恢复。原始会话和研究资料保留。",
         "clearConfirm": "清空记忆",
         "cancel": "取消",
         "filesTitle": "{{name}} · 记忆文件",
@@ -6346,31 +6892,20 @@ declare module 'i18next' {
         "openUnavailable": "当前模拟环境无法打开本地文件。",
         "openFailed": "无法打开文件，请确认文件存在且已设置默认打开应用。",
         "fileCount": "{{count}} 个记忆文件",
-        "previousContent": "修改前"
+        "previousContent": "修改前",
+        "currentContent": "保存后",
+        "previousUnavailable": "修改前的内容不可用。",
+        "changesFailed": "无法刷新本次会话的记忆变更。",
+        "retry": "重试",
+        "capture": "感知记录",
+        "captureDescription": "在本地记录文件修改和阅读交互。关闭后停止新增感知，保留已有记忆。",
+        "syncFailed": "记忆读取或保存失败，已有数据保留。重新打开此页面可重试。",
+        "fileUnreadable": "文件暂时无法读取",
+        "loginRequired": "登录后使用记忆",
+        "modelDescription": "记忆提取、整理与反思统一使用书深提供的 Qwen 3.8 Max（中等推理强度）。",
+        "loginHint": "请通过账号菜单登录。已有记忆和开关设置会保留，登录后可继续使用。"
     },
     "native": {
-        "repair": {
-            "helper": "选择支持修复的新版官方书深应用",
-            "target": "选择需要修复的已安装书深应用",
-            "home": "选择原有的书深数据目录",
-            "userData": "选择原有的书深桌面配置目录",
-            "workspace": "选择原有的研究工作区",
-            "confirm": "修复当前安装的更新能力？",
-            "confirmDetail": "已检查独立修复应用的签名与现有更新事务。书深将保存并退出，再由独立应用重新校验和修复中断事务。此操作本身不会安装更新。",
-            "continue": "继续",
-            "cancel": "取消",
-            "retry": "重新检查",
-            "quitTarget": "请先正常退出已安装的书深，再继续",
-            "selectionDetail": "以上依次为原有数据、桌面配置和工作区目录。修复保留现有数据。请勿删除更新记录或强制终止进程。",
-            "complete": "更新恢复已完成",
-            "completeDetail": "中断事务已安全退役，将使用原有数据与工作区重新打开旧应用。请在旧应用中检查更新并安装新版；恢复成功不代表更新已经安装。",
-            "failed": "暂时无法安全继续修复",
-            "failedDetail": "没有绕过任何安全检查。请使用支持更新修复的官方签名应用，并选择原有目录。保留应用及更新记录；若仍失败，请携带更新诊断联系支持。",
-            "busy": "安装仍在使用中",
-            "busyDetail": "请正常退出已安装的书深，等待其后台任务结束后重新检查。请勿强制终止安装助手或删除文件。",
-            "startup": "上次更新需要独立修复",
-            "startupDetail": "当前应用尚未打开你的数据。继续后请选择旧的已安装应用及其原有数据、配置和工作区目录。修复需要支持此功能的官方签名应用。"
-        },
         "plugin": {
             "preview": "隔离预览",
             "installed": "已安装插件"
@@ -6930,6 +7465,7 @@ declare module 'i18next' {
             "figureResultPending": "选区 · 正在解释…",
             "continueSelecting": "继续框选",
             "currentModel": "当前模型",
+            "viewInPdf": "在 PDF 中查看",
             "regenerate": "重新生成",
             "generateSummary": "立即生成",
             "close": "关闭阅读面板",
@@ -7325,6 +7861,7 @@ declare module 'i18next' {
         },
         "notices": {
             "removeFailed": "未能移除项目（{{code}}），请确认原因后重试。",
+            "removeBusy": "书深正在处理任务或文件，请等待完成后重试移除。",
             "archivesReadFailed": "无法读取已归档的项目，请重试。",
             "renamed": "已改名（本地目录名不变）",
             "archived": "已归档，项目从默认列表收起，可随时在归档区恢复",
@@ -8098,6 +8635,23 @@ declare module 'i18next' {
         }
     },
     "schedules": {
+        "overviewTitle": "定时任务：{{name}}",
+        "enabled": "已启用",
+        "noNextRun": "暂无下一次执行",
+        "notExecuted": "尚无可查看的执行批次，可编辑计划或立即执行。",
+        "resultsHint": "首次执行后，可在“定时任务 → 执行记录”查看进度和结果，也可从项目对话列表进入执行批次。",
+        "failureReasons": {
+            "offline": "应用未运行期间错过计划时间，本次未补执行。",
+            "unknown": "执行失败：{{reason}}",
+            "unavailable": "执行失败，暂无详细原因。",
+            "missed": "已错过计划执行时间，本次未补跑。",
+            "interrupted": "本次执行已停止，已有内容保留。",
+            "session": "无法创建执行会话，请检查服务状态后重试。",
+            "model": "保存的模型当前不可用，请编辑任务选择可用模型。",
+            "turn": "任务未能提交执行，请检查模型和服务状态后重试。",
+            "reference": "引用的文件或目录不可用，请检查任务引用后重试。",
+            "execution": "本次执行未完成；有执行会话时可打开查看详细原因，否则请检查模型和服务状态后重试。"
+        },
         "confirmOperation": "确认",
         "groupActions": "{{name}} 的会话操作",
         "archiveConversation": "归档会话",
@@ -8108,7 +8662,7 @@ declare module 'i18next' {
         "runNavigationFailed": "执行已提交，暂时无法打开本次对话，请从执行记录查看。请勿重复提交。",
         "openTask": "打开",
         "runRequested": "已提交执行，可在执行记录中查看进度。",
-        "runImmediately": "立即运行",
+        "runImmediately": "运行",
         "taskUnavailable": "该定时任务已不存在，请到定时任务页面查看。",
         "creation": {
             "title": "配置论文推荐",
@@ -8126,7 +8680,7 @@ declare module 'i18next' {
             "chatPrompt": "我想创建一个论文推荐定时任务。{{prompt}} 请先和我确认兴趣方向、关键词与推荐时间，再创建任务。"
         },
         "recommendations": {
-            "refresh": "根据记忆刷新推荐",
+            "refresh": "根据项目资料刷新推荐",
             "title": "为当前项目推荐",
             "loading": "正在整理项目推荐…",
             "failed": "暂时无法读取项目推荐依据，请重试。",
@@ -8174,6 +8728,7 @@ declare module 'i18next' {
         "selectBatch": "选择批次：{{name}}",
         "selectAllBatches": "全选可归档批次",
         "selectedBatches": "已选择 {{count}} 个",
+        "cancelSelection": "取消选择",
         "archiveSelected": "归档所选 {{count}} 条执行记录",
         "archiveBatchesDescription": "运行中的批次会先立即终止，终止失败则不归档。归档后，记录统一移入项目内的「已归档」，可在那里查看和恢复。定时计划和后续自动执行不受影响。",
         "archivePartialFailure": "部分批次未能归档，已保留选择，可重试。已成功归档的批次不会重复操作。",
@@ -8187,26 +8742,28 @@ declare module 'i18next' {
         "showDescription": "展开描述",
         "hideDescription": "收起描述",
         "taskDeleted": "此定时任务已删除，历史执行记录仍可查看。",
-        "throughChat": "通过对话创建",
-        "throughChatDescription": "在对话中描述要定期执行的任务",
-        "manualCreate": "手动创建",
+        "throughChat": "通过书深新建",
+        "throughChatDescription": "在任务中描述要定期执行的任务",
+        "manualCreate": "手动新建",
         "manualCreateDescription": "填写任务内容并设置执行时间",
-        "create": "新建定时任务",
+        "create": "创建定时任务",
+        "createTooltip": "创建定时任务",
         "createTask": "创建任务",
         "edit": "编辑任务",
         "save": "保存",
         "saving": "保存中…",
         "name": "任务名称",
         "namePlaceholder": "请输入任务名称",
-        "plan": "计划时间",
+        "plan": "任务时间",
         "frequency": "执行频率",
+        "repeatValue": "重复：{{value}}",
+        "timeValue": "时间：{{time}}",
         "time": "执行时间",
         "timeHours": "时",
         "removeReference": "移除 {{name}}",
         "noSkills": "暂无可用技能",
         "configurationFailed": "无法加载配置选项，请重新打开菜单重试。",
         "timeMinutes": "分",
-        "chooseStandardFrequency": "此任务使用旧版自定义计划，请选择执行频率后保存。",
         "weekdays": "执行日期",
         "frequencyLabels": {
             "once": "不重复",
@@ -8229,6 +8786,8 @@ declare module 'i18next' {
         "chooseDay": "请至少选择一天。",
         "monthDay": "每月执行日期",
         "date": "执行日期",
+        "dateFormat": "YYYY-MM-DD",
+        "chooseDate": "选择执行日期",
         "interval": "间隔分钟数",
         "minutes": "分",
         "hourMinute": "每小时执行分钟",
@@ -8278,13 +8837,22 @@ declare module 'i18next' {
         "sections": "定时任务视图",
         "myTasks": "我的定时任务",
         "history": "执行记录",
+        "overviewDescriptions": {
+            "running": "任务执行中，结果生成后将在此显示。",
+            "completed": "任务执行完成，可进入对话查看结果。",
+            "failed": "任务执行失败，可进入对话查看详情。",
+            "interrupted": "任务执行中断，可进入对话查看已生成的内容。",
+            "missed": "错过执行，本次未生成结果。"
+        },
         "search": "搜索定时任务",
         "loadFailed": "任务加载失败。请重试，不会影响已保存的任务。",
         "retry": "重试",
         "actionFailed": "操作未完成，请刷新后重试。任务正在运行时不能重复运行或删除。",
         "pauseTask": "暂停{{name}}",
-        "turnOffTask": "关闭定时任务",
-        "turnOnTask": "打开定时任务",
+        "turnOffTask": "停用定时任务",
+        "turnOnTask": "启用定时任务",
+        "taskEnabled": "定时任务已启用",
+        "taskDisabled": "定时任务已停用",
         "enableTask": "启用{{name}}",
         "next": "下次执行：{{time}}",
         "paused": "已暂停",
@@ -8293,6 +8861,7 @@ declare module 'i18next' {
         "empty": "暂无定时任务",
         "emptyDescription": "选择一个推荐案例，或创建自己的定时任务。",
         "noRuns": "暂无执行记录",
+        "noRunsDescription": "定时任务开始执行后，记录将显示在这里。",
         "allTasks": "全部任务",
         "filterTask": "筛选任务",
         "allStatuses": "全部状态",
@@ -8317,6 +8886,8 @@ declare module 'i18next' {
         "viewResult": "查看结果",
         "viewProgress": "查看进度",
         "stopRun": "终止任务",
+        "stopRunTitle": "确认终止本次执行？",
+        "stopRunDescription": "终止后，本次执行将中断，后续仍会按原计划自动执行。",
         "retryRun": "重新运行",
         "viewDetails": "查看详情",
         "missedDescription": "应用未在计划时间运行，本次未补跑。",
@@ -8335,7 +8906,18 @@ declare module 'i18next' {
         "invalidCard": "任务信息不完整，请在对话中补充执行时间和任务内容。"
     },
     "shell": {
+        "accountMenu": {
+            "systemAppearance": "系统（{{appearance}}）"
+        },
         "navigation": {
+            "collapse": "缩小导航",
+            "expand": "展开导航",
+            "activity": {
+                "home": "项目中心",
+                "discovery": "论文发现",
+                "literature": "文献中心",
+                "skills": "扩展"
+            },
             "projects": "首页",
             "returnHome": "返回项目中心",
             "skipToContent": "跳转到主要内容"
@@ -8423,7 +9005,7 @@ declare module 'i18next' {
                 "title": "最近打开",
                 "openedAt": "打开于 {{time}}",
                 "path": "{{project}}/资料库/{{path}}",
-                "empty": "暂无最近打开的文件。"
+                "empty": "暂无最近打开的文件"
             },
             "noHits": "暂无搜索结果",
             "more": "查看更多",
@@ -9017,6 +9599,16 @@ declare module 'i18next' {
             "noDocument": "该版本未提供可读的技能说明。"
         },
         "classification": {
+            "categories": {
+                "evidence": "信息发现与证据综合",
+                "design": "研究设计与方法审查",
+                "analysis": "数据处理与实证分析",
+                "modeling": "建模、仿真与计算发现",
+                "laboratory": "实验执行与实验室",
+                "writing": "学术写作与研究传播",
+                "infrastructure": "研究工程与计算基础设施",
+                "workflows": "研究项目与工作流编排"
+            },
             "more": "更多",
             "collapse": "收起",
             "label": "科研分类",
@@ -9339,7 +9931,17 @@ declare module 'i18next' {
             "close": "关闭标签"
         },
         "calendar": {
-            "caption": "2026 年 9 月"
+            "caption": "2026 年 9 月",
+            "previousMonth": "上个月",
+            "nextMonth": "下个月",
+            "year": "年份",
+            "month": "月份",
+            "clear": "清除",
+            "today": "今天",
+            "previousYear": "上一年",
+            "nextYear": "下一年",
+            "previousYears": "上一组年份",
+            "nextYears": "下一组年份"
         },
         "otp": {
             "slot": "验证码第 {{position}} 位"
@@ -9831,46 +10433,8 @@ declare module 'i18next' {
             "preferencesFailed": "语言偏好未能保存。请检查后重试。"
         },
         "officeDocument": {
-            "searching": "查找中…",
-            "searchFailed": "查找失败",
-            "notFound": "未找到",
-            "search": "Office 查找",
-            "searchContent": "查找文档内容",
-            "fullSearch": "全文搜索",
-            "previous": "上一处",
-            "next": "下一处",
-            "slideNavigation": "幻灯片翻页",
-            "previousSlide": "上一页",
-            "nextSlide": "下一页",
-            "closeSearch": "关闭查找",
-            "allocating": "正在分配 Office 编辑器…",
-            "spare": "Office 备用运行时",
-            "close": "关闭",
-            "languagePending": "保存文档后将自动应用 Office 语言。",
-            "undoPolish": "AI 润色",
-            "undoInsertImage": "插入图片"
-        },
-        "officeWarmup": {
-            "title": "正在准备 Office",
-            "permission": "正在申请系统字体访问权限…",
-            "catalog": "正在索引系统字体…",
-            "reading": "已读取 {{done}}/{{total}} 个字体（{{size}} MiB）",
-            "runtime": "字体已就绪，正在初始化 Office…",
-            "slow": "当前设备初始化时间较长，Office 仍在后台继续准备。",
-            "recoveringTitle": "正在恢复 Office 预热",
-            "recovering": "运行资源加载中断，正在进行第 {{attempt}} 次自动重试。",
-            "retryCountdown": "{{seconds}} 秒后进行第 {{attempt}} 次自动重试。",
-            "errorTitle": "Office 预热未完成",
-            "failures": {
-                "fontPermission": "无法获得系统字体访问权限，请检查系统设置后重试。",
-                "fontCatalog": "无法读取系统字体目录，请检查字体访问设置后重试。",
-                "fontRead": "系统字体读取未完成，请重试。",
-                "runtimeAssets": "Office 运行资源未能完整加载，请重试。",
-                "runtimeInitialization": "Office 引擎初始化失败，请重试。",
-                "runtimeExecution": "Office 运行时发生错误，请重试。",
-                "warmupTimeout": "Office 后台预热超过 10 分钟仍未完成，请重试。"
-            },
-            "retry": "立即重试"
+            "unavailableTitle": "请使用其他应用打开",
+            "unavailableDetail": "此格式暂不支持应用内预览，可保存副本或使用系统应用打开。"
         },
         "markdown": {
             "saved": "已保存",
@@ -9954,26 +10518,6 @@ declare module 'i18next' {
             "pasteLink": "粘贴链接…",
             "returnToSource": "返回引用位置"
         },
-        "officeFrame": {
-            "starting": "正在启动 ZetaOffice…",
-            "reload": "重新加载",
-            "runtimeError": "ZetaOffice 运行错误",
-            "startFailed": "ZetaOffice 启动失败",
-            "prepareFonts": "正在准备系统字体…",
-            "fontsUnsupported": "当前环境不支持读取系统字体",
-            "fontsEmpty": "未读取到可用的系统字体",
-            "loading": "正在加载本地 Office 运行组件…",
-            "assetsFailed": "ZetaOffice 运行资产加载失败",
-            "initializing": "正在初始化 ZetaOffice 运行时…",
-            "editable": "Office 文档可编辑",
-            "readonly": "Office 文档只读预览",
-            "pasteFailed": "粘贴失败，未能保留剪贴板内容。",
-            "permission": "需要系统字体权限才能打开 Office 文件",
-            "isolation": "Office 编辑需要跨源隔离",
-            "readingFonts": "正在读取系统字体：{{done}}/{{total}}…",
-            "loadingFonts": "正在载入 ZetaOffice（系统字体 {{fontTotal}} 个，{{size}} MiB）…",
-            "imageFailed": "图片传输失败："
-        },
         "selection": {
             "changed": "文件或选区已变化，请重新生成。",
             "timeout": "编辑器尚未确认结果，请检查原文，不要重复替换。",
@@ -9995,27 +10539,7 @@ declare module 'i18next' {
             "unknown": "图片操作失败：{{detail}}"
         },
         "officeError": {
-            "cells_protected": "此工作表具有不同的单元格保护设置，无法启用轻量编辑。",
-            "workbook_protected": "此工作簿包含受保护内容或公式，无法启用轻量编辑。",
-            "formula_rejected": "当前仅支持普通单元格值编辑，已撤销公式输入。",
-            "structure_rejected": "当前仅支持修改已有对象内容，已撤销幻灯片或对象结构变更。",
-            "finish_editing": "请先结束当前编辑，再保存文件。",
-            "undo_failed": "无法撤销不支持的操作，请先撤销此次修改。",
-            "protection_failed": "内容保护校验失败，未写入原文件。请重新打开文件。",
-            "image_invalid": "图片尺寸无效",
-            "image_failed": "图片插入失败，请重试。",
-            "editing_unavailable": "此文件无法启用安全的内容编辑，请使用外部应用打开。",
-            "document_unavailable": "无法加载此 Office 文件，请确认文件内容完整后重试。",
-            "policy_failed": "无法应用 Office 原生命令限制，请使用外部应用打开。",
-            "formula_policy_failed": "公式编辑权限配置失败，请关闭文档后重试。",
-            "image_pending": "请先完成图片插入再保存",
-            "image_permission": "图片导入需要桌面端的本地图片权限",
-            "reveal_changed": "文件已更新，原命中已不存在。",
-            "reveal_missing": "当前文档中未找到该搜索内容。",
-            "reveal_timeout": "文档定位超时，请重试。",
-            "paste_failed": "粘贴失败，请重试。",
-            "unknown": "Office 操作失败：{{detail}}",
-            "operationFailed": "Office 操作失败。"
+            "reveal_missing": "当前文档中未找到该搜索内容。"
         },
         "imageAcquisition": {
             "pixelLimit": "图片尺寸超过 {{maxPixels}} 像素限制。",

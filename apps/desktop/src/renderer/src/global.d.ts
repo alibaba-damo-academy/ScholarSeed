@@ -1,5 +1,6 @@
 import type { SubscriptionRequest, SubscriptionReply } from '../../subscriptions'
 import type { BrowserBridge } from '../../browser'
+import type { WorkbenchToolBridge } from '../../workbenchtools'
 import type { PortalBridge, FloatingPortalBridge, ResizePortalBridge } from '../../portal'
 import type { VaultBridge, VaultViewBridge } from '../../vault'
 import type { MenuBridge, MenuViewBridge } from '../../menu'
@@ -18,9 +19,7 @@ import type { PreferenceSubmission } from '../../preference-diagnostics'
 import type { PreferenceShutdownRequest, PreferenceShutdownReply } from '../../quiescence'
 import type { SystemPermissionTarget, SystemPermissionsSnapshot } from '../../permissions'
 import type { CommitDataHomeResult, StorageConfig } from '../../storage'
-import type { OfficeImageResult, OfficeImageSource, RemoteImageResult } from '../../images'
-import type { OfficeClipboardResult } from '../../main/clipboard'
-import type { OfficeFontCatalog, OfficeFontCache } from '../../fonts'
+import type { RemoteImageResult } from '../../images'
 import type { ClipboardContentPayload, ClipboardContentResult } from '../../clipboard'
 import type { ImportPickerTarget, ImportPreview } from '../../picker'
 import type { DeviceSkillRequest, DeviceSkillResponse } from '../../skills'
@@ -80,6 +79,7 @@ declare global {
     browserOverlay?: BrowserOverlayBridge
     browserTooltip?: BrowserOverlayBridge
     browser: BrowserBridge
+    workbenchTools?: WorkbenchToolBridge
     respondBrowserApproval?: (
       request: BrowserApprovalResponseRequest
     ) => Promise<BrowserApprovalResponseReply>
@@ -160,13 +160,11 @@ declare global {
     ) => Promise<{ ok: boolean; error?: string }>
     pickDir: () => Promise<string | null>
     /** 写系统剪贴板。不走 navigator.clipboard（要求文档聚焦，桌面端易失焦被拒）。 */
-    acquireOfficeImage: (source: OfficeImageSource) => Promise<OfficeImageResult>
     readRemoteImage: (url: string) => Promise<RemoteImageResult>
     writeClipboard: (text: string) => Promise<{ ok: boolean; error?: string }>
     writeClipboardContent: (payload: ClipboardContentPayload) => Promise<ClipboardContentResult>
     pasteClipboard: () => Promise<boolean>
     writeClipboardImage: (bytes: Uint8Array) => Promise<FeedbackClipboardImageResult>
-    readOfficeClipboard: () => Promise<OfficeClipboardResult>
     /** 资料导入：按指定范围多选本地资料，取消返回空数组。 */
     pickImport: (target: ImportPickerTarget) => Promise<string[]>
     pickImportPreview: (target: ImportPickerTarget) => Promise<ImportPreview[]>
@@ -182,11 +180,6 @@ declare global {
             sourcePath: string
           }
     ) => Promise<{ ok: boolean; canceled?: boolean; path?: string; error?: string }>
-    requestOfficeFontAccess: () => Promise<boolean>
-    listOfficeFonts: () => Promise<OfficeFontCatalog>
-    readOfficeFont: (id: string) => Promise<Uint8Array>
-    readOfficeFontCache: (fingerprint: string) => Promise<OfficeFontCache | null>
-    writeOfficeFontCache: (fingerprint: string, cache: OfficeFontCache) => Promise<void>
     syncUpdateDiagnostics: () => Promise<void>
     submitFeedback: (request: FeedbackSubmissionRequest) => Promise<FeedbackSubmissionResult>
     captureFeedbackScreenshot: () => Promise<FeedbackScreenshotResult>
@@ -236,10 +229,9 @@ declare global {
     commitDataHome: (parent: string) => Promise<CommitDataHomeResult>
     startUpdate: (id: string) => Promise<StartUpdateResult>
     installUpdate: (expectedId: string) => Promise<StartUpdateResult>
-    repairUpdate: () => Promise<StartUpdateResult>
     cancelUpdate: () => Promise<StartUpdateResult>
     /** 收起「发现新版本」弹窗；确认由主进程落盘，跨客户端重启有效。false = 当前没有候选包。 */
-    acknowledgeUpdateAnnouncement: () => Promise<boolean>
+    acknowledgeUpdateAnnouncement: (kind?: 'completion') => Promise<boolean>
     onUpdateState: (cb: (state: UpdateSnapshot) => void) => () => void
   }
   interface Window {

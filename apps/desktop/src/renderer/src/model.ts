@@ -9,6 +9,7 @@ import type { ForegroundMessage } from './contracts/feedback'
 import type { PreferenceLanguage, PreferenceTheme } from '../../preferences'
 import type { LiteratureDocumentSource, SessionFileSource } from './contracts/workbench'
 import type { ProjectDocumentSource } from './features/workbench/api'
+import type { MemoryDocumentSource } from './features/memory/memories'
 import type { ActiveDocument, GenerationPreviewData, SubmissionMode, TurnInputItem } from './api'
 
 /**
@@ -179,7 +180,8 @@ export interface FilePreviewTarget {
   renderKind?: 'markdown' | 'html' | 'text' | 'json' | 'code' | 'image'
   size?: number
   content?: string
-  source?: LiteratureDocumentSource | SessionFileSource | ProjectDocumentSource
+  source?:
+    LiteratureDocumentSource | SessionFileSource | ProjectDocumentSource | MemoryDocumentSource
 }
 
 export interface RuntimeReadiness {
@@ -582,6 +584,7 @@ export type RuntimeStatusMessage = (
         | 'resume.modelSelectionUnknown'
         | 'runtime.retrying'
         | 'runtime.providerRetrying'
+        | 'runtime.providerRecovered'
         | 'runtime.recovered'
         | 'runtime.recoveryFailed'
         | 'runtime.failed'
@@ -989,6 +992,7 @@ export interface Thread {
   recoveryIncidentId?: string | null
   recoverySourceSeq?: number
   recoveryPending?: boolean
+  resourceFinalizing?: boolean
   resumeMessage?:
     | { key: 'resume.codex' | 'resume.agent' | 'resume.reconnect' | 'resume.runtimeSwitchBlocked' }
     | { key: 'resume.runtimeSwitch'; serviceInstanceId: string | null }

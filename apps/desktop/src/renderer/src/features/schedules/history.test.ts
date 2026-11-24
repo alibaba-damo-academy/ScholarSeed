@@ -9,12 +9,13 @@ import {
   runSeconds,
   previewRuns,
   runDate,
+  overviewRunDate,
+  overviewRunTitle,
   projectRuns,
   archivableRuns,
   RUN_STATUSES,
   runStatus,
   remainingSession,
-  replacementSession,
 } from './history.ts'
 import type { ScheduledRun } from './model.ts'
 
@@ -81,16 +82,6 @@ const completed: ScheduledRun = {
 }
 const failed: ScheduledRun = { ...completed, id: 'run-two', task_id: 'task-two', status: 'failed' }
 
-test('empty entry yields to an available execution without replacing a selected real batch', () => {
-  assert.equal(replacementSession([completed], 'empty', 'empty'), completed.session_id)
-  assert.equal(replacementSession([], 'empty', 'empty'), null)
-  assert.equal(replacementSession([{ ...completed, archived: true }], 'empty', 'empty'), null)
-  assert.equal(replacementSession([completed], completed.session_id, 'empty'), null)
-  assert.equal(replacementSession([completed], completed.session_id, completed.session_id), null)
-  assert.equal(replacementSession([completed], 'unrelated', 'empty'), null)
-  assert.equal(replacementSession([completed], null, null), null)
-})
-
 test('removing executions selects a remaining live batch or leaves the conversation', () => {
   const runs = [completed, { ...completed, id: 'old', session_id: 'old', archived: true }]
   assert.equal(remainingSession(runs, []), completed.session_id)
@@ -122,19 +113,46 @@ test('all archived or deleted batches leave no destination until restored or exe
   assert.equal(runs[0], completed)
 })
 
-test('history preview keeps six records and retains an older selected batch', () => {
+test('history preview keeps five records and retains an older selected batch', () => {
   const runs = Array.from({ length: 8 }, (_, index) => ({
     ...completed,
     id: `run-${index}`,
     session_id: `session-${index}`,
   }))
-  assert.deepEqual(previewRuns(runs, null, false), runs.slice(0, 6))
-  assert.deepEqual(previewRuns(runs, 'session-7', false), [...runs.slice(0, 5), runs[7]])
+  assert.deepEqual(previewRuns(runs, null, false), runs.slice(0, 5))
+  assert.deepEqual(previewRuns(runs, 'session-7', false), [...runs.slice(0, 4), runs[7]])
   assert.deepEqual(previewRuns(runs, 'session-7', true), runs)
   assert.deepEqual(previewRuns([], null, false), [])
   assert.equal(runs.length, 8)
   const missed = [...runs.slice(0, 7), { ...runs[7], session_id: null }]
-  assert.deepEqual(previewRuns(missed, null, false), missed.slice(0, 6))
+  assert.deepEqual(previewRuns(missed, null, false), missed.slice(0, 5))
+})
+
+test('overview dates show local calendar context', () => {
+  const now = new Date(2026, 10, 19, 0, 5)
+  const format = (date: Date, locale = 'zh-CN') =>
+    overviewRunDate(date.getTime() / 1000, locale, now)
+  assert.equal(format(new Date(2026, 10, 19, 19, 0)), '今天 11 月 19 日 19:00')
+  assert.match(format(new Date(2026, 10, 18, 23, 59)), /^昨天 .*23:59$/)
+  assert.match(format(new Date(2026, 10, 17, 19, 0)), /^前天 /)
+  assert.doesNotMatch(format(new Date(2026, 10, 16, 19, 0)), /今天|昨天|前天/)
+  assert.match(format(new Date(2025, 10, 18, 19, 0)), /2025/)
+  assert.match(format(new Date(2026, 10, 19, 19, 0), 'en-US'), /^today /i)
+})
+
+test('overview names share the date fallback and preserve renamed executions in every status', () => {
+  for (const status of ['completed', 'running', 'failed', 'interrupted', 'missed'] as const) {
+    const run = { ...completed, status }
+    assert.equal(overviewRunTitle(run, 'zh-CN'), overviewRunDate(run.started_at, 'zh-CN'))
+    assert.equal(
+      overviewRunTitle({ ...run, title: '   ' }, 'zh-CN'),
+      overviewRunTitle(run, 'zh-CN')
+    )
+    assert.equal(
+      overviewRunTitle({ ...run, title: 'Renamed execution' }, 'zh-CN'),
+      'Renamed execution'
+    )
+  }
 })
 
 test('batch labels have minute precision without merging runs in the same minute', () => {
@@ -206,4 +224,13 @@ test('duration uses recorded seconds, keeps zero, and does not invent a terminal
   assert.equal(runSeconds({ ...completed, finished_at: null }, 200), null)
   assert.equal(runSeconds({ ...completed, status: 'running', finished_at: null }, 200.9), 100)
   assert.equal(runSeconds({ ...completed, finished_at: 99 }, 200), 0)
+})
+import { taskFilterLabel } from './history.ts'
+
+test('task filter labels preserve twenty graphemes and truncate only longer names', () => {
+  for (const length of [19, 20])
+    assert.equal(taskFilterLabel('研'.repeat(length)), '研'.repeat(length))
+  assert.equal(taskFilterLabel('研'.repeat(21)), `${'研'.repeat(20)}…`)
+  assert.equal(taskFilterLabel('👩‍🔬'.repeat(21)), `${'👩‍🔬'.repeat(20)}…`)
+  assert.equal(taskFilterLabel('e\u0301'.repeat(20)), 'e\u0301'.repeat(20))
 })

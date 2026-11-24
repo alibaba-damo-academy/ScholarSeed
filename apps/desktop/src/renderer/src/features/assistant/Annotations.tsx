@@ -1,3 +1,4 @@
+import { registeredProjects } from '../../project'
 import { assistantFailureDetail } from './failure'
 import { sessionFileRawUrl } from '../../api'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -11,7 +12,7 @@ import type { AnswerCoverage, AnswerSource } from '../../model'
 import { activeThread, useApp } from '../../store'
 import { Markdown } from '../../components/primitive/Markdown'
 import { writeClipboard } from '../../components/primitive/clipboard'
-import { mappedSourceBoundary } from '../../components/markdown/source'
+import { mappedSourceBoundary, selectedRadicalSource } from '../../components/markdown/source'
 import { Button, Divider, FloatingToolbar, Portal, useToast } from '../../components/ui'
 import { expandedResourceAncestors } from '../../contracts/resources'
 import { citationSources, fetchResourceDirectoryTree, saveAnswerSelectionToResource } from './api'
@@ -356,12 +357,13 @@ export function AnnotatedAnswer({
   const [targetProjectId, setTargetProjectId] = useState('')
   const thread = activeThread(state)
   const sessionProject =
-    state.projects.find((project) => project.path === thread.projectPath) ?? null
+    registeredProjects(state).find((project) => project.path === thread.projectPath) ?? null
   const observedSources = useMemo(
     () => (sessionProject ? sharedTaskSources(thread.conversation, sessionProject.id) : []),
     [thread.conversation, sessionProject]
   )
-  const targetProject = state.projects.find((project) => project.id === targetProjectId) ?? null
+  const targetProject =
+    registeredProjects(state).find((project) => project.id === targetProjectId) ?? null
   const answerId = answerIdentifier(messageId, eventSeq)
   const resolvedCitationSources = useAnswerCitationSources(
     thread.sessionId,
@@ -436,7 +438,7 @@ export function AnnotatedAnswer({
       return
     const range = selection.getRangeAt(0)
     if (!root.contains(range.commonAncestorContainer)) return
-    const clipboardText = selection.toString()
+    const clipboardText = selectedRadicalSource(root, range, text) ?? selection.toString()
     const previewText = clipboardText.trim()
     if (!previewText) return
     let start = sourceBoundary(range.startContainer, range.startOffset, root, 'start')
@@ -727,7 +729,9 @@ export function AnnotatedAnswer({
         className={markdownClassName ?? 'md-agent'}
         evidence={evidence}
         renderSourceLink={(href, children) => {
-          const project = state.projects.find((candidate) => candidate.path === thread.projectPath)
+          const project = registeredProjects(state).find(
+            (candidate) => candidate.path === thread.projectPath
+          )
           const source = project && answerProjectSource(href, project, observedSources)
           if (!source || !project) return undefined
           const name = projectSourceName(source, observedSources)
@@ -926,7 +930,7 @@ export function AnnotatedAnswer({
                   <Button
                     className={SELECTION_ACTION_CLASS}
                     icon={<Plus size={14} />}
-                    disabled={state.projects.length === 0}
+                    disabled={!sessionProject && state.projects.length === 0}
                     onClick={openSaveDialog}
                     size="sm"
                     variant="ghost"

@@ -158,7 +158,7 @@ export function ResourceSaveDialog({
           portalClassName={nested ? '!z-[var(--vds-z-modal-nested-flyout)]' : undefined}
           className={`w-[min(720px,calc(100vw-48px))] max-h-[calc(100dvh-var(--vds-space-8))] max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 ${nested ? '!z-[var(--vds-z-modal-nested)]' : ''}`}
         >
-          <DialogHeader className="border-b border-[var(--vds-border-default)] px-6 py-5">
+          <DialogHeader className="border-b border-[var(--vds-divider-menu)] px-6 py-5">
             <DialogTitle className="text-2xl">{title}</DialogTitle>
             <DialogDescription className="sr-only">{description}</DialogDescription>
           </DialogHeader>
@@ -210,7 +210,7 @@ export function ResourceSaveDialog({
                 value={destination}
                 onValueChange={(value) => onDestinationChange(value as 'resources' | 'literature')}
               >
-                <TabsList className="w-full !justify-start !gap-[var(--vds-space-3)] !rounded-none !bg-transparent !p-0 border-b border-[var(--vds-divider-default)] [&>span]:hidden [&>button]:!rounded-none [&>button]:!bg-transparent [&>button]:!shadow-none [&>button]:border-b-[length:var(--vds-border-width-2)] [&>button]:border-transparent [&>button[aria-selected=true]]:!border-[var(--vds-brand-text-primary)] [&>button[aria-selected=true]]:!text-[var(--vds-brand-text-primary)]">
+                <TabsList className="w-full !justify-start !gap-[var(--vds-space-3)] !rounded-none !bg-transparent !p-0 border-b border-[var(--vds-divider-menu)] [&>span]:hidden [&>button]:!rounded-none [&>button]:!bg-transparent [&>button]:!shadow-none [&>button]:border-b-[length:var(--vds-border-width-2)] [&>button]:border-transparent [&>button[aria-selected=true]]:!border-[var(--vds-brand-text-primary)] [&>button[aria-selected=true]]:!text-[var(--vds-brand-text-primary)]">
                   <TabsTrigger value="resources" disabled={saving}>
                     <Icon name="folder" />
                     {assistantText('save.materials')}
@@ -244,7 +244,7 @@ export function ResourceSaveDialog({
                 </div>
 
                 {creatingFolder ? (
-                  <div className="grid gap-2 rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-hover)] p-3">
+                  <div className="grid gap-2 rounded-[var(--vds-radius-3)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-white-hover)] p-3">
                     <span className="text-xs text-[var(--vds-text-secondary)]">
                       {assistantText('remaining.createIn', {
                         name: location.parent || projectName,
@@ -303,9 +303,9 @@ export function ResourceSaveDialog({
               <p className="m-0 text-sm text-[var(--vds-text-secondary)]">{summary}</p>
             ) : null}
           </div>
-          <DialogFooter className="border-t border-[var(--vds-border-default)] px-6 py-4">
+          <DialogFooter className="border-t border-[var(--vds-divider-menu)] px-6 py-4">
             <DialogClose asChild>
-              <Button disabled={saving} variant="outline">
+              <Button disabled={saving} variant="ghost">
                 {assistantText('remaining.cancel')}
               </Button>
             </DialogClose>

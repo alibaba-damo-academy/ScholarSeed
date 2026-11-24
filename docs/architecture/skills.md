@@ -1,13 +1,11 @@
 # Skill ownership, product packaging and discovery
 
-Development workflow Skills are maintained only in the private documentation repository.
-They are not shipped in this checkout and are not prerequisites for public development, review,
-CI or packaging. Read the applicable `AGENTS.md`, public Owner contracts and executable tool help.
-Do not recreate a host-Skill link or require a private parent to run public engineering commands.
+An independent ScholarSeed checkout is the workspace for public development. Read the
+applicable `AGENTS.md`, project contracts, and executable tool help.
 
 | Surface | Maintained owner | Verification |
 | --- | --- | --- |
-| Developer workflow Skills | Private supplements and their coding host | Private link checks and actual host invocation |
+| Developer workflow Skills | Source repository under `.agents/skills/` | Standalone coding-host discovery and invocation |
 | Bundled product Skills | `skills/community/`, registry and Serve capabilities | Source and installed artifact contracts and the real product flow |
 | User-installed Skills | Serve paths and capabilities | Isolated user lifecycle; never bundle user assets |
 | Runtime discovery | Serve explicit roots and Codex adapter isolation | Runtime contracts; not coding-host discovery |
@@ -20,23 +18,31 @@ pnpm ops ci check docs workspace
 node --experimental-transform-types apps/desktop/scripts/ci/find.mjs --list
 ```
 
-<a id="中文边界"></a>
 ## Development workflow boundary
 
-Development workflow Skills have moved to the private documentation repository. Their bodies,
-discovery links, and host gates are not retained in the source repository. The source repository
-continues to maintain its `AGENTS.md` files, public engineering tools, and product Skills
-independently; internal helper workflows are not prerequisites for public development. Product
-Skill source, user-installed Skills, and coding-host Skills must remain isolated. Moving development
-Skills does not change product packaging or discovery rules.
+1. **Standalone development.** A coding host launched from the repository root must be able to
+   discover and run project development Skills in an independent checkout without a separate plugin
+   or a parent workspace.
+2. **Separate discovery and packaging.** The coding host discovers development Skills under
+   `.agents/skills/`. The product bundles its own Skills from `skills/community/` and manages
+   user-installed Skills through its runtime.
+3. **One maintained source.** Keep each project development Skill and its resources in one
+   authoritative directory. Other entry points link to the maintained source.
+   Project documentation and Skill instructions use repository-relative links for project rules,
+   procedures, and resources. These references must resolve within the distributed source tree.
+4. **Verify discovery and distribution.** Check that the distributed source includes the reviewed
+   development Skills and the resources they reference. Verify actual load paths and invocation
+   from an independent checkout of that source.
 
-<a id="产品源码与-pack"></a>
 ## Product source and pack
 
 Before updating or integrating an external Skill, compare its capabilities and authorization scope
 against the [adaptation guide](../../skills/ADAPTATION.md). The [registry](../../skills/registry.json)
 owns product dependency policy. Review the Skill source, dependency declarations, and packaging rules.
 Builds generate the per-file inventory; do not commit it to Git or edit generated packs by hand.
+Pack validation rejects invalid plugin descriptors and any mismatch between the plugin ID/version
+and the compiled Skill identity before replacing the previous pack. Runtime admission remains
+independent: an incompatible plugin is unavailable, never silently enabled to repair discovery.
 Versions, inventories, dependencies, and actual script capabilities must agree. Do not describe a
 capability required by documentation as already implemented, or remove product-supported metadata
 to satisfy a generic check.
@@ -48,6 +54,14 @@ lock file. Product installation state and runtime resources do not belong in the
 Pack validation, distribution contents, and real product invocation provide separate evidence; a
 successful installation alone does not prove discovery, loading, and model decisions all work.
 
+Fixed OpenUI plugins keep registration, Lang layout, input schema and examples in
+the component directory. Generated Skills pass business data to an installed slot;
+the [Serve plugin contract](../../apps/serve/service/capabilities/README.md#fixed-openui-packages--固定-openui-包契约)
+owns the package format and [UI Owner](../../packages/ui/README.md) owns layout bindings.
+
+固定 OpenUI 插件将组件登记、Lang 布局、输入约束和样例保留在组件目录；生成的 Skill 向已安装的
+slot 传递业务数据。包格式由 [Serve 插件契约](../../apps/serve/service/capabilities/README.md#fixed-openui-packages--固定-openui-包契约)维护，布局绑定由 [UI Owner](../../packages/ui/README.md)维护。
+
 The source-code compilation Owner is [source.py](../../apps/serve/service/capabilities/service/source.py):
 `prebundle --build` compiles offline into `SERVICE_BUNDLED_SKILLS_DIR` and generates
 `.scholarseed-package.json` from the copied payload and dependency declarations. Desktop uses
@@ -58,7 +72,6 @@ copying user Skills, incomplete scans, and empty packs are prohibited. See [BUIL
 for build and installation acceptance boundaries. A failed or incomplete scan must not be reported
 as SAFE.
 
-<a id="原生依赖三种声明与随包工具链"></a>
 ### Three native dependency declarations and the bundled toolchain
 
 [`dependencies.py`](../../apps/serve/service/capabilities/service/dependencies.py)
@@ -79,7 +92,6 @@ Owner. Do not build a separate downloader for one Skill. Verify versions and lic
 integrity, runtime PATH, and real compilation separately; optional probes and prior test runs are
 not evidence of distribution capability.
 
-<a id="surfaceenablement-与-inventory-不是一件事"></a>
 ## Surface, enablement, and inventory are separate
 
 Skill display names and descriptions may be declared in `SKILL.md` frontmatter as
@@ -168,10 +180,8 @@ derived shell's user Home must not be conflated with the Agent discovery Home. D
 and host-model connection mechanisms are maintained in the [Codex README](../../packages/adapters/codex/README.md);
 do not duplicate a table of flag constants here.
 
-<a id="产品-skill-的受控桥调用"></a>
 ## Controlled Bridge Calls for Product Skills
 
-<a id="启用偏好登录条件与执行准入"></a>
 ### Enablement Preferences, Login Conditions, and Execution Admission
 
 “Enable in tasks” in marketplace details has two states: a pre-install draft and the local installed
@@ -235,10 +245,12 @@ preserve user drafts, attachments, and selections. Real verification is required
 entry point, new invocations after login/pause/exit in the same old session, and the actual model
 configuration. This knowledge handoff did not perform that acceptance.
 
-When product Skills need history, artifacts, business cards, or task-identity capabilities, they send
-`capability`, `operation`, and `request` through the model tool `scholarseed_bridge`. The registered
-[contract](../../apps/serve/service/platform/bridge.py) and [tool Owner](../../apps/serve/service/chat/runtime/tools.py)
-define payloads and return shapes; do not duplicate the full command table in this document.
+When product Skills need history, artifacts, business cards, or task-identity capabilities, they use
+the stateless `scholarseed-cli <capability> <operation>` CLI with a business request supplied by
+`--json`, `--request-file` or `--stdin`. The registered [contract](../../apps/serve/service/platform/bridge.py)
+and [CLI Owner](../../apps/serve/service/cli/bridge.py) define payloads and return shapes. The CLI reads
+its private context locator afresh; it does not read a Token from environment variables or recover
+credentials from another session. Do not duplicate the full command table in this document.
 
 The built-in `find-skill` adapts the deployed SkillHub Registry guide into product bridge calls; its
 source and adaptation scope are recorded in its package registration and NOTICE. Marketplace HTTP
@@ -254,9 +266,9 @@ the [Serve Owner](../../apps/serve/README.md#匿名技能广场).
 The [composition root](../../apps/serve/service/chat/runtime/composition.py) filters session-level
 bridge identity. The [secrets contract](../../apps/serve/service/chat/runtime/secrets.py) declares
 that these environment keys are removed: a shared App Server cannot carry per-session credentials.
-The normal product sandbox has no bridge context. Do not require the model to run `scholarseed-bridge`
-in a shell or declare it as a Skill executable; when identity is missing, the [internal CLI](../../apps/serve/service/cli/bridge.py)
-explicitly rejects the request. Do not copy credentials just to make a Skill work. If a Skill script
+The admitted Thread receives `SCHOLARSEED_BRIDGE_CONTEXT`, a locator for its private, turn-scoped context.
+Run `scholarseed-cli` from that Thread's shell. The [CLI](../../apps/serve/service/cli/bridge.py)
+rejects operation requests when the context is missing. If a Skill script
 consumes a bridge response saved verbatim by the model, it must still validate it as untrusted input
 and only narrow the scope. Serve provides the actual authorization; script validation, `ok: true`,
 content quality, and business acceptance are distinct guarantees.
@@ -275,7 +287,6 @@ not replace user authorization for the candidate set. Do not store session crede
 ask users to configure the internal bridge. Validate the real model tool, script handoff, and business
 recovery separately; passing a CLI or fixture does not replace a normal product tool invocation.
 
-<a id="skillhub-目录分类与标签"></a>
 ## SkillHub Categories and Tags
 
 Marketplace categories and tags are read anonymously by Serve capabilities through the public
@@ -300,7 +311,6 @@ invalidates old marketplace requests. If the selected category has been removed 
 return all results and show a notice. Real Desktop and API acceptance must still be performed
 separately; deterministic fixtures do not establish product acceptance.
 
-<a id="综述提取内核依赖"></a>
 ## Literature Review Extraction Engine Dependency
 
 `literature-review` declares an import of `knowledge_layer.comprehend` and consumes `deep-rnd-l1`
@@ -315,7 +325,6 @@ citation keys. This dependency, together with the candidate input for `agentic-s
 through source metadata, the frozen lockfile, and the compiled inventory; business authorization
 belongs to the literature domain.
 
-<a id="验证和回写"></a>
 ## Verification and Write-back
 
 - Workflow instructions: use applicable structure/script tests plus a real coding-host invocation;

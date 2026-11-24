@@ -29,7 +29,12 @@ from service.platform.bridge import (
     TaskObserve,
 )
 from service.platform.context import ProductTaskType
-from service.platform.vocabulary import BRIDGE_SESSION_HEADER, OBSERVATION_TOKEN_HEADER
+from service.platform.grants import BridgeGrant
+from service.platform.vocabulary import (
+    BRIDGE_SESSION_HEADER,
+    OBSERVATION_CONTEXT_ENV,
+    OBSERVATION_TOKEN_HEADER,
+)
 
 
 def _failure(reason: str, action: str, status: int = HTTP_400_BAD_REQUEST) -> JSONResponse:
@@ -150,10 +155,15 @@ def register_task_routes(
         live = sessions.bridge_caller(session_id)
         expected = getattr(live, "observation_token", "")
         capability_owner = getattr(live, "observation_owner_id", None)
+        grant = getattr(live, "observation_context", None)
         if (
             live is None
             or not token
             or not expected
+            or not isinstance(grant, BridgeGrant)
+            or grant.context_env != OBSERVATION_CONTEXT_ENV
+            or grant.session_id != session_id
+            or not grant.authenticates(live, token)
             or capability_owner != live.user_id
             or not secrets.compare_digest(token.encode(), expected.encode())
         ):
@@ -163,14 +173,19 @@ def register_task_routes(
         try:
             command = TaskObserve.model_validate(json.loads(await request.body()))
             if (
-                live.observation_token != expected
+                not grant.authenticates(live, token)
+                or live.observation_token != expected
                 or live.user_id != capability_owner
                 or sessions.bridge_caller(session_id) is not live
             ):
                 raise ValueError("task_observation_context_stale")
             with activities.continue_from(live.turn_activity, ActivityDomain.BRIDGE):
                 result = await observe_subtask(live, command, caller=sessions.bridge_caller)
-            if live.observation_token != expected or live.user_id != capability_owner:
+            if (
+                not grant.authenticates(live, token)
+                or live.observation_token != expected
+                or live.user_id != capability_owner
+            ):
                 raise ValueError("task_observation_context_stale")
         except (ValueError, json.JSONDecodeError, MaintenanceActive, MaintenanceStale) as error:
             reason = str(error) if isinstance(error, ValueError) else "task_observation_invalid"

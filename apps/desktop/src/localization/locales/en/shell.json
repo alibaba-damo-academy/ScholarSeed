@@ -1,5 +1,16 @@
 {
+  "accountMenu": {
+    "systemAppearance": "System ({{appearance}})"
+  },
   "navigation": {
+    "collapse": "Collapse navigation",
+    "expand": "Expand navigation",
+    "activity": {
+      "home": "Project",
+      "discovery": "Paper",
+      "literature": "Literature",
+      "skills": "Extensions"
+    },
     "projects": "Home",
     "returnHome": "Back to Project Center",
     "skipToContent": "Skip to main content"
@@ -87,7 +98,7 @@
       "title": "Recently opened",
       "openedAt": "Opened {{time}}",
       "path": "{{project}}/Resources/{{path}}",
-      "empty": "No recently opened files."
+      "empty": "No recently opened files"
     },
     "noHits": "No results",
     "more": "Show more",
