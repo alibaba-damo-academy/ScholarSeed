@@ -47,7 +47,7 @@ function BrowserNavigation(): null {
         if (
           tab.kind === 'browser' &&
           tab.browserPageId &&
-          observedPages.current.has(tab.browserPageId) &&
+          (tab.downloadWorkbench || observedPages.current.has(tab.browserPageId)) &&
           !available.has(tab.browserPageId)
         ) {
           browserPages().forget(tab.id)
@@ -71,6 +71,8 @@ function BrowserNavigation(): null {
           preserveLayout: true,
           browserPageId: activePage.tabId,
           browserPageOwned: true,
+          downloadPage: Boolean(activePage.downloadControl),
+          keepVisibleWhenNarrow: Boolean(activePage.downloadControl),
         })
       }
       set((current) => {
@@ -93,8 +95,14 @@ function BrowserNavigation(): null {
       subscribeBrowserReveal(
         window.scholarseed.browser,
         () => current.current.state.aiPanel.sessionId,
-        (browserPageId) =>
-          current.current.act.openWorkbenchView('browser', { preserveProject: true, browserPageId })
+        (browserPageId, downloadPage) =>
+          current.current.act.openWorkbenchView('browser', {
+            preserveProject: true,
+            browserPageId,
+            browserPageOwned: downloadPage,
+            downloadPage,
+            keepVisibleWhenNarrow: downloadPage,
+          })
       ),
     []
   )

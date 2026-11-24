@@ -4,20 +4,22 @@
 from __future__ import annotations
 
 import argparse
-from platform_support import lock_file
 import json
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from io_utils import atomic_write_json
 from filesystem import canonical_path, filesystem_path
-
+from io_utils import atomic_write_json
+from platform_support import lock_file
 
 PROGRESS_FILENAME = "progress.json"
 DEFAULT_HEARTBEAT_SECONDS = 20.0
 TERMINAL_STATUSES = {"completed", "failed", "cancelled"}
+BROWSER_RELEASED = "released"
+BROWSER_RELEASE_UNCONFIRMED = "unconfirmed"
+BROWSER_RELEASE_STATES = {BROWSER_RELEASED, BROWSER_RELEASE_UNCONFIRMED}
 
 
 def _utc_now() -> datetime:
@@ -74,6 +76,8 @@ def format_progress(progress: dict[str, Any]) -> str:
     action = progress.get("action")
     if status == "action_required" and isinstance(action, str) and action.strip():
         parts.append(action.strip())
+    if stage == "download" and progress.get("browser_release") in BROWSER_RELEASE_STATES:
+        parts.append(f"browser_release={progress['browser_release']}")
     return f"[{prefix}] " + " | ".join(parts)
 
 
@@ -88,6 +92,7 @@ def update_progress(
     completed: int | None = None,
     needs_user_action: bool = False,
     action: str | None = None,
+    browser_release: str | None = None,
     now: datetime | None = None,
     emit: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
@@ -99,7 +104,9 @@ def update_progress(
     with _progress_lock(run_dir):
         previous = read_progress(run_dir) or {}
         previous_started = _parse_timestamp(previous.get("started_at"))
-        started = previous_started if previous.get("stage") == stage and previous_started else moment
+        started = (
+            previous_started if previous.get("stage") == stage and previous_started else moment
+        )
         sequence = int(previous.get("sequence", 0)) + 1
         progress = {
             "schema_version": "1.0",
@@ -116,6 +123,8 @@ def update_progress(
             "updated_at": _format_timestamp(moment),
             "elapsed_seconds": max(0, int((moment - started).total_seconds())),
         }
+        if browser_release is not None:
+            progress["browser_release"] = browser_release
         atomic_write_json(run_dir / PROGRESS_FILENAME, progress)
     if emit:
         emit(format_progress(progress))

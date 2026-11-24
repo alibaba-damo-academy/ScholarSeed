@@ -5,6 +5,8 @@
   "required": ["schema_version", "run_id", "search_round", "manifest_sha256", "papers"],
   "properties": {
     "schema_version": {"const": "1.0"},
+    "evidence_mode": {"const": "structured"},
+    "language": {"enum": ["en", "zh"]},
     "run_id": {"type": "string", "minLength": 1},
     "search_round": {"type": "integer", "minimum": 1},
     "manifest_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
@@ -17,14 +19,93 @@
           "paper_id": {"type": "string", "minLength": 1},
           "file_path": {"type": ["string", "null"]},
           "storage": {"enum": ["managed", "run", null]},
+          "ref": {"type": ["string", "null"], "pattern": "^paper:.+$"},
           "revision": {"type": ["string", "null"]},
           "status": {"enum": ["readable", "unreadable"]},
-          "reason": {"type": ["string", "null"]}
+          "reason": {"type": ["string", "null"]},
+          "title": {"type": "string", "minLength": 1},
+          "coverage": {"enum": ["none", "selected_excerpts"]},
+          "l1_status": {"enum": ["ready", "fallback"]},
+          "evidence_version": {"const": "l1-context-v1"},
+          "l1_fields": {"type": "array", "items": {"$ref": "#/$defs/note"}},
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["text", "pages", "truncated", "l1_mapped"],
+              "properties": {
+                "text": {"type": "string", "minLength": 1},
+                "pages": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 1}},
+                "truncated": {"type": "boolean"},
+                "l1_mapped": {"type": "boolean"}
+              },
+              "if": {"required": ["evidence_id"]},
+              "then": {"$ref": "#/$defs/contextual_evidence"}
+            }
+          }
         },
         "allOf": [{"if": {"properties": {"status": {"const": "unreadable"}}},
                    "then": {"properties": {"reason": {"type": "string", "minLength": 1}}}},
-                  {"if": {"properties": {"status": {"const": "readable"}}},
-                   "then": {"properties": {"file_path": {"type": "string", "minLength": 1}}}}]
+                  {"if": {"required": ["storage"], "properties": {"storage": {"const": "managed"}}},
+                   "then": {"required": ["ref"], "properties": {"ref": {"type": "string"}, "file_path": {"type": "null"}}},
+                   "else": {"if": {"properties": {"status": {"const": "readable"}}},
+                            "then": {"properties": {"file_path": {"type": "string", "minLength": 1}}}}},
+                  {"if": {"required": ["evidence_version"]},
+                   "then": {
+                     "required": ["l1_fields", "selection"],
+                     "properties": {"evidence": {"items": {"$ref": "#/$defs/contextual_evidence"}}}
+                   }}]
+      }
+    }
+  },
+  "if": {"required": ["evidence_mode"]},
+  "then": {
+    "required": ["language"],
+    "properties": {
+      "papers": {
+        "items": {
+          "required": ["title", "revision", "coverage", "l1_status", "evidence"],
+          "properties": {"revision": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}},
+          "if": {"properties": {"status": {"const": "readable"}}},
+          "then": {"properties": {"coverage": {"const": "selected_excerpts"}, "evidence": {"minItems": 1}}},
+          "else": {"properties": {"coverage": {"const": "none"}, "evidence": {"maxItems": 0}}}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "note": {
+      "type": "object",
+      "required": ["group", "path", "value", "evidence_ids", "unresolved_source_ids"],
+      "properties": {
+        "group": {"enum": ["overview", "method", "results", "limitations"]},
+        "path": {"type": "string", "minLength": 1},
+        "evidence_ids": {"type": "array", "items": {"type": "string", "pattern": "^e_[0-9a-f]{24}$"}},
+        "unresolved_source_ids": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "contextual_evidence": {
+      "type": "object",
+      "required": ["evidence_id", "source_id", "attribution", "section_hint", "context"],
+      "properties": {
+        "evidence_id": {"type": "string", "pattern": "^e_[0-9a-f]{24}$"},
+        "source_id": {"type": "string", "minLength": 1},
+        "attribution": {"enum": ["own_work", "related_work", "unresolved"]},
+        "section_hint": {"type": "string"},
+        "context": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["source_id", "text", "pages", "relation", "truncated"],
+            "properties": {
+              "source_id": {"type": "string"},
+              "text": {"type": "string", "minLength": 1},
+              "pages": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 1}},
+              "relation": {"enum": ["before", "after"]},
+              "truncated": {"type": "boolean"}
+            }
+          }
+        }
       }
     }
   }

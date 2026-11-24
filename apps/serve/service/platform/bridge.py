@@ -1344,6 +1344,9 @@ LITERATURE_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "literature/"
 LITERATURE_RESULT_ROUTE = LITERATURE_ROUTE_PREFIX + "result"
 LITERATURE_REVIEW_ROUTE = LITERATURE_ROUTE_PREFIX + "review"
 LITERATURE_ACQUIRE_ROUTE = LITERATURE_ROUTE_PREFIX + "acquire"
+LITERATURE_L1_OPERATION = "l1"
+LITERATURE_L1_ROUTE = LITERATURE_ROUTE_PREFIX + LITERATURE_L1_OPERATION
+BLOCKING_OPERATIONS = BLOCKING_OPERATIONS | {("literature", LITERATURE_L1_OPERATION)}
 LITERATURE_RECEIPT_ROUTE = LITERATURE_ROUTE_PREFIX + "receipt"
 ACQUIRE_MAX_PAPERS = 5
 ACQUIRE_PAPER_ID_CHARS = 128
@@ -1398,6 +1401,26 @@ class LiteratureAcquire(BaseModel):
 
     run: str = Field(min_length=1, max_length=ARTIFACT_PATH_CHARS)
     papers: list[LiteratureAcquirePaper] = Field(min_length=1, max_length=ACQUIRE_MAX_PAPERS)
+
+
+class LiteratureL1(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        json_schema_extra={
+            CONTRACT_GUIDANCE_KEY: (
+                "Prepare full-text L1 for one downloaded paper in the active precise-search run. "
+                "Requires the exact download revision and this task's full-text authorization. "
+                "Returns a run-relative evidence bundle with a SHA-256 digest; it does not "
+                "export a managed PDF or add it to the library."
+            )
+        },
+    )
+
+    run: str = Field(min_length=1, max_length=ARTIFACT_PATH_CHARS)
+    paper_id: str = Field(min_length=1, max_length=ACQUIRE_PAPER_ID_CHARS)
+    revision: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
+    language: Literal["en", "zh"] = "en"
 
 
 class LiteratureReceipt(BaseModel):
@@ -1536,6 +1559,7 @@ LITERATURE_REQUESTS: dict[str, type[BaseModel]] = {
     "result": LiteratureResultPublish,
     "review": LiteratureReviewPublish,
     "acquire": LiteratureAcquire,
+    LITERATURE_L1_OPERATION: LiteratureL1,
     "receipt": LiteratureReceipt,
 }
 LITERATURE_ROUTES = {
@@ -1548,6 +1572,7 @@ LITERATURE_ROUTES = {
     "result": LITERATURE_RESULT_ROUTE,
     "review": LITERATURE_REVIEW_ROUTE,
     "acquire": LITERATURE_ACQUIRE_ROUTE,
+    LITERATURE_L1_OPERATION: LITERATURE_L1_ROUTE,
     "receipt": LITERATURE_RECEIPT_ROUTE,
 }
 BRIDGE_REQUESTS.update(
@@ -1564,6 +1589,12 @@ BRIDGE_REQUESTS[("literature", LITERATURE_IMPORT_OPERATION)] = BridgeOperation(
     effect=PUBLICATION_IMPORT_EFFECT,
     approval=NO_APPROVAL,
     response_type=LiteratureImportResult,
+)
+BRIDGE_REQUESTS[("literature", LITERATURE_L1_OPERATION)] = BridgeOperation(
+    LiteratureL1,
+    LITERATURE_L1_ROUTE,
+    summary="Prepare revision-bound L1 evidence for a downloaded precise-search paper.",
+    requires_turn_context=True,
 )
 
 TAXONOMY_GLOBAL_SCOPE = "global_literature_tags"

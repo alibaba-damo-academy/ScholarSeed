@@ -53,6 +53,52 @@ class ReviewMaterials:
         # Bound simultaneous PDF decoding and model calls across review workspaces.
         self.slots = asyncio.Semaphore(4)
 
+    async def precise_asset(self, live, paper_id, language, title, payload, require_current):
+        async with self.slots:
+            require_current()
+            source = await self.activities.to_thread(
+                ActivityDomain.BRIDGE,
+                prepare_pdf,
+                payload,
+                title,
+                language=language,
+                database=self.database,
+            )
+            revision = source.snapshot["source_revision"]
+            action_id = uuid4().hex
+
+            async def invoke(compiled, number):
+                require_current()
+                settings = json.loads(MODEL_CONFIG.read_text(encoding="utf-8"))
+                model_key = settings.get("stages", {}).get("processing", {}).get("model")
+                if not isinstance(model_key, str) or not model_key:
+                    raise ValueError("review_processing_model_missing")
+                attempt = f"{action_id}-{number}"
+                record = await self.actions.invoke_compiled(
+                    owner_id=live.user_id,
+                    client_action_id=attempt,
+                    client_attempt_id=attempt,
+                    retry_of_attempt_id=None,
+                    project_id=live.project_id or "",
+                    source_id=paper_id,
+                    source_revision=revision,
+                    evidence_hash=sha256(compiled.input_text.encode()).hexdigest(),
+                    compiled=compiled,
+                    model_key=model_key,
+                )
+                require_current()
+                return record
+
+            lock = self.extractions.setdefault(revision, asyncio.Lock())
+            async with lock:
+                require_current()
+                return await material_asset(
+                    source,
+                    ReadingClient(source, invoke),
+                    database=self.database,
+                    require_current=require_current,
+                )
+
     async def prepare(self, live, workspace, require_current, authorize, context):
         require_current()
         requests = json.loads(

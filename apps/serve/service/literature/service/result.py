@@ -42,6 +42,7 @@ SEARCH_SELECTION_FILE = "selection.json"
 SELECTION_NOT_PREPARED = "literature_result_selection_not_prepared"
 SEARCH_WORK = "work"
 FINAL_DELIVERY_STATUS = "COMPLETED"
+STRUCTURED_READING_OUTCOME = "reading-outcome.json"
 FinalArtifactRole = Literal["final", "supporting"]
 FINAL_ARTIFACT_ROLE: FinalArtifactRole = "final"
 SUPPORTING_ARTIFACT_ROLE: FinalArtifactRole = "supporting"
@@ -379,6 +380,7 @@ def prepare_final_delivery(
         raise ValueError("literature_result_paths_missing")
     artifacts = []
     seen_paths = set()
+    private_evidence = paths.get("report") == STRUCTURED_READING_OUTCOME
     for key, role in FINAL_DELIVERY_PATHS:
         path = scoped_relative(root, _relative(paths.get(key)))
         if path in seen_paths:
@@ -386,7 +388,8 @@ def prepare_final_delivery(
         payload = read_scoped_file(workdir, path, SEARCH_FILE_BYTES)
         if not payload.strip():
             raise ValueError("literature_result_artifact_empty")
-        artifacts.append(PreparedDeliveryArtifact(path, sha256(payload).hexdigest(), role))
+        if not private_evidence or role == FINAL_ARTIFACT_ROLE:
+            artifacts.append(PreparedDeliveryArtifact(path, sha256(payload).hexdigest(), role))
         seen_paths.add(path)
     return PreparedFinalDelivery(tuple(artifacts))
 

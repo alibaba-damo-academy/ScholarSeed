@@ -107,6 +107,67 @@ test('startup removes only the legacy coordination path', (t) => {
   assert.deepEqual(fs.readdirSync(account), [REGISTRY_DIRECTORY])
 })
 
+test('file handoff streams large files through admitted roots without overwriting destinations', (context) => {
+  const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ss-handoff-'))
+  context.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const source = path.join(root, 'source')
+  const destination = path.join(root, 'destination')
+  fs.mkdirSync(source)
+  fs.mkdirSync(destination)
+  const bytes = crypto.randomBytes(4 * 1024 * 1024 + 1)
+  fs.writeFileSync(path.join(source, 'paper'), bytes, { mode: 0o600 })
+  fs.mkdirSync(path.join(root, 'coordination'))
+  const domains = beginDomains(api, path.join(root, 'coordination'), [source, destination])
+  assert.throws(() => domains.copy(source, destination, 'paper', bytes.length), /admitted/)
+  domains.occupy()
+  domains.admit()
+  try {
+    domains.copy(source, destination, 'paper', bytes.length)
+    assert.deepEqual(fs.readFileSync(path.join(destination, 'paper')), bytes)
+    assert.throws(() => domains.copy(source, destination, 'paper', bytes.length), {
+      code: 'ERR_LEASE_EXISTS',
+    })
+    assert.deepEqual(fs.readFileSync(path.join(destination, 'paper')), bytes)
+  } finally {
+    domains.close()
+  }
+})
+
+test('file handoff refuses excessive files, linked sources and changed destination roots', (context) => {
+  const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ss-handoff-'))
+  context.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  fs.mkdirSync(path.join(root, 'coordination'))
+  for (const scenario of ['oversize', 'link', 'replacement']) {
+    const source = path.join(root, `${scenario}-source`)
+    const destination = path.join(root, `${scenario}-destination`)
+    fs.mkdirSync(source)
+    fs.mkdirSync(destination)
+    const original = path.join(source, 'original')
+    fs.writeFileSync(original, 'original', { mode: 0o600 })
+    if (scenario === 'link') fs.linkSync(original, path.join(source, 'paper'))
+    else fs.renameSync(original, path.join(source, 'paper'))
+    const domains = beginDomains(api, path.join(root, 'coordination'), [source, destination])
+    domains.occupy()
+    domains.admit()
+    try {
+      if (scenario === 'replacement') {
+        if (process.platform === 'win32') {
+          assert.throws(() => fs.renameSync(destination, `${destination}-moved`))
+          continue
+        }
+        fs.renameSync(destination, `${destination}-moved`)
+        fs.mkdirSync(destination)
+      }
+      assert.throws(() =>
+        domains.copy(source, destination, 'paper', scenario === 'oversize' ? 1 : 100)
+      )
+      assert.equal(fs.existsSync(path.join(destination, 'paper')), false)
+    } finally {
+      domains.close()
+    }
+  }
+})
+
 test('macOS registry holds independent slot locks in this process and across processes', {
   skip: process.platform !== 'darwin',
 }, (t) => {

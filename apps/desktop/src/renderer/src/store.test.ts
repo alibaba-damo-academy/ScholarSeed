@@ -35,7 +35,7 @@ import {
   documentNavigationView,
   type DocumentLoader,
 } from './features/workbench/workspace.ts'
-import { resolveDocumentWorkspaceProject } from './features/workbench/scope.ts'
+import { pageProjectRole, resolveDocumentWorkspaceProject } from './features/workbench/scope.ts'
 import { LITERATURE_EXCERPT_VIEW_STATE_KEY } from './contracts/resources.ts'
 import { documentIdFor, isDocumentLoadFailure } from './features/workbench/api.ts'
 import { expandedResourceAncestors } from './features/resources/lifecycle.ts'
@@ -515,6 +515,40 @@ test('project literature entry preserves conversation and opens the files litera
   assert.deepEqual(state.tabs, literatureNavigation([], 'project').tabs)
 })
 
+test('background browser registration preserves the current view, project, layout and draft', () => {
+  const action = block(storeSource, 'openWorkbenchView: (view, options) =>', 'toggleModulePanel:')
+  const compiled = transformSync(
+    `const actions = {${action}}; actions.openWorkbenchView('browser', { browserPageId: 'download-page', browserPageOwned: true, keepVisibleWhenNarrow: true, background: true })`,
+    { loader: 'ts', format: 'cjs' }
+  ).code
+  const original = {
+    mainView: 'resource',
+    homeSelectedProjectId: 'other-project',
+    activeSession: 'other-session',
+    composerText: 'unsent draft',
+    tabs: [] as WorkbenchTab[],
+    activeTab: 'conversation',
+    workbenchLayout: { ...DEFAULT_PROJECT_LAYOUT, full: true, conversationFull: true },
+  }
+  let state = original
+  const context = {
+    availabilityPolicy: { routeAvailable: () => true },
+    rememberSessionDraft: () => assert.fail('Background registration must not touch the draft'),
+    fixedTabForView: () => ({ id: 'browser', kind: 'browser', title: 'Browser' }),
+    openFixedTab,
+    setState: (update: (current: typeof state) => typeof state) => {
+      state = update(state)
+    },
+  }
+  runInNewContext(compiled, { ...context })
+  runInNewContext(compiled, { ...context })
+  assert.equal(state.tabs.length, 1)
+  assert.equal(state.tabs[0].browserPageId, 'download-page')
+  assert.equal(state.tabs[0].browserPageOwned, true)
+  assert.equal(state.tabs[0].keepVisibleWhenNarrow, true)
+  assert.deepEqual({ ...state, tabs: [] }, original)
+})
+
 test('browser navigation preserves layout for in-page links and reveals split layout for web sources', () => {
   const action = block(storeSource, 'openWorkbenchView: (view, options) =>', 'toggleModulePanel:')
   for (const [preserveLayout, swapped] of [
@@ -573,6 +607,54 @@ test('browser navigation preserves layout for in-page links and reveals split la
       assert.equal(state.activeTab, 'browser')
       assert.equal(state.tabs[0].browserPageId, 'source-page')
     }
+  }
+})
+
+test('downloads keep the sidebar state from before the first download page was revealed', () => {
+  const action = block(storeSource, 'openWorkbenchView: (view, options) =>', 'toggleModulePanel:')
+  const compiled = transformSync(
+    `const actions = {${action}};
+     for (const browserPageId of ['download-page', 'login-popup', 'download-page'])
+       actions.openWorkbenchView('browser', { preserveProject: true, browserPageId, downloadPage: true });`,
+    { loader: 'ts', format: 'cjs' }
+  ).code
+  for (const layout of [
+    DEFAULT_PROJECT_LAYOUT,
+    { ...DEFAULT_PROJECT_LAYOUT, open: true },
+    { ...DEFAULT_PROJECT_LAYOUT, open: true, conversationFull: true },
+  ]) {
+    let state = {
+      mainView: 'resource',
+      homeSelectedProjectId: 'project',
+      tabs: [] as WorkbenchTab[],
+      workbenchLayout: layout,
+    }
+    runInNewContext(compiled, {
+      availabilityPolicy: { routeAvailable: () => true },
+      rememberSessionDraft: () => {},
+      fixedTabForView: () => ({ id: 'browser', kind: 'browser', title: 'Browser' }),
+      openFixedTab,
+      documentWorkspaces: { forProject: () => ({ getSnapshot: () => ({ tabs: {} }) }) },
+      assistantProject: () => ({ projectId: 'project' }),
+      pageProjectRole,
+      SURFACE_RESET: {},
+      LITERATURE_SCOPE_KEY: 'literature',
+      crypto: globalThis.crypto,
+      setState: (update: (current: typeof state) => typeof state) => {
+        state = update(state)
+      },
+    })
+    assert.equal(state.workbenchLayout.open, true)
+    assert.equal(state.tabs.length, 2)
+    const marker = state.tabs[0].downloadWorkbench
+    assert.ok(marker)
+    assert.equal(marker, state.tabs[1].downloadWorkbench)
+    const temporarilyOpened = !layout.open || layout.conversationFull
+    assert.equal(marker.restore?.open, temporarilyOpened ? layout.open : undefined)
+    assert.equal(
+      marker.restore?.conversationFull,
+      temporarilyOpened ? layout.conversationFull : undefined
+    )
   }
 })
 
@@ -1187,6 +1269,7 @@ interface ClosingWorkbenchState {
   activeSession: string | null
   activeTab: string
   tabs: WorkbenchTab[]
+  workbenchLayout: typeof DEFAULT_PROJECT_LAYOUT
   resource: { webSearches: Record<string, unknown> }
 }
 
@@ -1245,6 +1328,7 @@ function browserClosingState(
     activeSession: null,
     activeTab: closingBrowser.id,
     tabs,
+    workbenchLayout: { ...DEFAULT_PROJECT_LAYOUT, open: true },
     resource: { webSearches: {} },
   }
 }
@@ -1306,6 +1390,72 @@ test('closing the last browser without a document opens a scoped new tab instead
       false
     )
   }
+})
+
+test('closing an automatically opened download side panel removes its tabs without opening a blank tab', () => {
+  const workspace = new DocumentWorkspace(documentLoader)
+  const downloadWorkbench = {
+    restore: { open: false, full: false, taskTab: false, conversationFull: false },
+  }
+  const first = { ...closingBrowser, downloadWorkbench }
+  const second = { ...first, id: 'second-download-page' }
+  const existing: WorkbenchTab = {
+    id: 'existing',
+    kind: 'new_tab',
+    title: '',
+    closable: true,
+    projectId: 'project',
+  }
+  for (const retained of [[], [existing]]) {
+    const initial = browserClosingState([OVERVIEW_TAB, ...retained, first, second])
+    const workspaces = new Map([['project', workspace]])
+    const intermediate = closeWorkbenchForTest(workspaces, initial, first.id)
+    assert.equal(intermediate.activeTab, second.id)
+    assert.equal(intermediate.workbenchLayout.open, true)
+    const state = closeWorkbenchForTest(workspaces, intermediate, second.id)
+    assert.equal(state.workbenchLayout.open, false)
+    assert.equal(state.activeTab, OVERVIEW_TAB.id)
+    assert.deepEqual([...state.tabs], [OVERVIEW_TAB, ...retained])
+  }
+})
+
+test('closing a download preserves a sidebar and browser tab the user already had open', () => {
+  const existing: WorkbenchTab = {
+    ...closingBrowser,
+    id: 'existing-browser',
+    browserPageId: 'manual-page',
+  }
+  const download = { ...closingBrowser, downloadWorkbench: {} }
+  const initial = browserClosingState([OVERVIEW_TAB, existing, download])
+  const workspace = new DocumentWorkspace(documentLoader)
+  workspace.openPageTab(existing.id)
+  workspace.openPageTab(download.id)
+  const state = closeWorkbenchForTest(new Map([['project', workspace]]), initial, download.id)
+  assert.equal(state.workbenchLayout, initial.workbenchLayout)
+  assert.equal(state.activeTab, existing.id)
+  assert.deepEqual([...state.tabs], [OVERVIEW_TAB, existing])
+})
+
+test('closing an inactive temporary download does not hide a tab the user switched to', () => {
+  const existing: WorkbenchTab = { ...closingBrowser, id: 'user-browser' }
+  const download = {
+    ...closingBrowser,
+    downloadWorkbench: {
+      restore: { open: false, full: false, taskTab: false, conversationFull: false },
+    },
+  }
+  const initial = {
+    ...browserClosingState([OVERVIEW_TAB, existing, download]),
+    activeTab: existing.id,
+  }
+  const state = closeWorkbenchForTest(
+    new Map([['project', new DocumentWorkspace(documentLoader)]]),
+    initial,
+    download.id
+  )
+  assert.equal(state.workbenchLayout, initial.workbenchLayout)
+  assert.equal(state.activeTab, existing.id)
+  assert.deepEqual([...state.tabs], [OVERVIEW_TAB, existing])
 })
 
 test('browser closing does not recover another project document', async () => {

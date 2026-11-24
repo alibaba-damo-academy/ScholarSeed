@@ -1,0 +1,75 @@
+# 下载运行时维护
+
+[English](download-runtime-maintenance.md)
+
+## 下载与浏览器边界
+
+非 arXiv 论文仍由 paper-dl 解析、下载、报告和验证，不改用 Serve 下载链路。
+Desktop 只提供内置浏览器租约、限定范围的 CDP 连接和浏览器下载文件交接。
+交互与 `autodev` 模式均不启动外部 Chrome、Edge 或无头 Chromium；
+Desktop 不可用时报告环境错误，不回退到外部浏览器。
+
+产品使用 `SCHOLARSEED_PYTHON` 指定的解释器运行 `-m paper_dl`。
+显式 `PAPER_DL_EXECUTABLE` / `PAPER_DL_ROOT` 只覆盖下载器。
+不得在运行中安装依赖或换环境。`PAPER_DL_CONFIG`、`PAPER_DL_EMAIL`、
+`PAPER_DL_PAPER_TIMEOUT`、`PAPER_DL_BATCH_TIMEOUT` 保持原有语义；
+单篇上限为 120 秒，Zotero 必须为 `off`。
+
+## Profile 与资源归属
+
+下载器独占复用一个专用 Electron 持久 profile，和普通浏览器隔离。Desktop 的认证通道
+提供独立的私有临时目录，用于进程记录和 paper-dl 缓存，不与其他 Desktop 实例共享。
+Skill 不写入 `~/.paper-dl`，也不请求扩大权限。同一实例内占用时最多等待 30 秒，
+不切换 profile 或接管其他批次。
+
+适配器在申请租约前向 Serve 自动取得签名范围。Serve 校验当前任务与已记录的全文授权。
+签名范围将侧边浏览器绑定到发起会话；CDP 启动时显示控制状态，出现实时登录或验证码提示时更新状态栏。
+签名范围和会话的私有客户端凭证都不写入日志或产物。
+
+不要设置 `PAPER_DL_CDP_ENDPOINT`、`PAPER_DL_CDP_PROFILE`、`PAPER_DL_PROFILE`、
+`PAPER_DL_CHROME_EXECUTABLE`、`PAPER_DL_PROFILE_TEMPLATE`、
+`PAPER_DL_AUTO_LAUNCH_CHROME`；适配器会拒绝外部浏览器选择。
+`SCHOLARSEED_DOWNLOAD_BROWSER` 是宿主继承的私有能力，禁止复制、打印或写入产物。
+
+活动适配器续租，并持有原 paper-dl 进程的私有输入管道。仅当前机构登录提示可以转发一次重试或跳过。
+每组最多等待 3 分钟，累计最多 10 分钟，与下载执行时间分开计算。未解决条目保留文章 URL；
+登录超时不记为机构无权限。
+完成、取消和显式放弃仅清理已登记进程、租约页面、连接及临时文件，保留登录态、书深窗口
+及普通标签页。清理不确定时保留占用，不强制释放。
+
+下载页面及 cookie 不暴露给普通 Agent 或公共 CDP。浏览器下载先写私有暂存，
+再经固定目录句柄、禁止覆盖的文件交接提供给 paper-dl，单文件上限为 512 MiB；
+不替代 paper-dl 的下载、缓存或 PDF 验证。输出和暂存报告发布前移除连接能力信息。
+
+| 行为 | macOS | Windows |
+| --- | --- | --- |
+| 浏览器/profile | 内置 Electron 持久 partition | 相同归属及隔离 |
+| 下载器取消 | 登记的进程组 | 登记的 Job/进程归属 |
+| 登录与结束确认 | 继承私有 stdin 管道，不需 TTY | 继承私有 stdin 管道，不需控制台 |
+| 文件交接 | 相对目录描述符，不跟随链接 | 相对目录句柄，不穿透重解析点 |
+| 恢复 | 同槽位，必要时重建连接 | 同槽位，必要时重建连接 |
+
+Windows 必须单独完成原生构建、真实下载、登录及取消验证，macOS 结果不能替代。
+
+## 检查与恢复
+
+在相同 Desktop 环境中使用：
+
+```bash
+scholarseed-skill-python "$SKILL_DIR/scripts/embedded.py" status
+scholarseed-skill-python "$SKILL_DIR/scripts/embedded.py" abandon --run-dir "$RUN_DIR"
+```
+
+仅在用户明确要求且活动适配器停止后放弃任务，不得删除锁、profile 或私有状态抢占槽位。
+手工 PDF 验证、失败重试、跳过剩余论文使用 `download_recovery.py`，它使用相同内置租约。
+连接失败仍保留成功 PDF 和逐篇恢复信息。
+
+旧 `browser_pool.py` CLI 仅供明确维护历史外部浏览器租约，不用于内置任务启动浏览器
+或创建登录模板。旧数据保持不动，迁移须另行决定。
+
+## 可选翻译器
+
+随包 paper-dl 不含 Zotero translator 源码或生成适配器，常规下载不启用。
+只有明确选择、审阅过且位于仓库/技能/运行目录外的目录，才可通过
+`PAPER_DL_CONFIG` 的 `browser.translators_dir` 使用。代码在浏览器内执行并保留上游许可，
+禁止启用未经审阅的代码。

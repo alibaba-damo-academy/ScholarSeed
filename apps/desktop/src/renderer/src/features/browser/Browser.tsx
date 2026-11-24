@@ -22,6 +22,7 @@ import { reportBrowserFailure } from '../../../../browserdiagnostics'
 import { BrowserToolbar } from '../../components/business/BrowserToolbar'
 import {
   Alert,
+  Button,
   EmptyState,
   IconButton,
   Input,
@@ -951,9 +952,17 @@ export function Browser({
     if (failure === BROWSER_ERROR.operationFailed || menuFailure)
       toast({ tone: 'error', title: t('errors.operation_failed') })
   }, [failure, menuFailure, t, toast])
+  const login = active?.downloadLogin
   const feedback = [
     failure && failure !== BROWSER_ERROR.operationFailed ? t(ERROR_MESSAGES[failure]) : null,
-    active?.cdpStatus === BROWSER_CDP_STATUS.connected ? t('connected') : null,
+    active?.downloadControl || active?.cdpStatus === BROWSER_CDP_STATUS.connected
+      ? t('connected')
+      : null,
+    login
+      ? t('download.login_group', { papers: login.papers })
+      : active?.downloadControl === 'interaction'
+        ? t('download.interaction_required')
+        : null,
     active?.cdpStatus === BROWSER_CDP_STATUS.conflict ? t('errors.devtools_conflict') : null,
   ].filter(Boolean)
   const feedbackText = [...new Set(feedback)].join(' ')
@@ -1193,12 +1202,50 @@ export function Browser({
           />
         </Tooltip>
       </BrowserToolbar>
-      {feedbackText && !pageFailure && (
+      {feedbackText && (!pageFailure || login) && (
         <Alert
           id={feedbackId}
           aria-atomic="true"
           tone={failure || menuFailure ? 'error' : 'info'}
+          layout={login ? 'stacked' : 'inline'}
           className="shrink-0"
+          action={
+            active &&
+            login && (
+              <div className="flex flex-wrap gap-[var(--vds-space-2)]">
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={pending}
+                  onClick={() =>
+                    void dispatch({
+                      kind: 'download-login',
+                      tabId: active.tabId,
+                      promptId: login.id,
+                      choice: 'retry',
+                    })
+                  }
+                >
+                  {t('download.login_retry')}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={pending}
+                  onClick={() =>
+                    void dispatch({
+                      kind: 'download-login',
+                      tabId: active.tabId,
+                      promptId: login.id,
+                      choice: 'skip',
+                    })
+                  }
+                >
+                  {t('download.login_skip')}
+                </Button>
+              </div>
+            )
+          }
         >
           {feedbackText}
         </Alert>

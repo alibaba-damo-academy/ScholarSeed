@@ -20,9 +20,16 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from scholarseed_runtime.contract.input import InputItem, InputKind, TurnInput
+from service.assistant.service.authorization import (
+    PRECISE_SEARCH_FULLTEXT,
+    FulltextAuthorizer,
+    authorization_policy,
+)
 from service.chat.api.tasks import register_task_routes
+from service.chat.constants import PRODUCT_DECISION_SOURCE, PRODUCT_DECISION_USER
 from service.chat.persistence.catalog import SessionCatalogStore, SessionPrincipal, SessionStatus
 from service.chat.runtime.live import LiveSession
+from service.chat.runtime.secrets import _launch_secret_contract
 from service.chat.service.tasks import (
     TASK_ACTIVATION_POLICIES,
     ProductTaskLease,
@@ -40,10 +47,20 @@ from service.platform.bridge import (
     TaskActivate,
 )
 from service.platform.context import ProductTaskType
+from service.platform.download import (
+    DownloadScopeSigner,
+    download_client_environment,
+    download_client_key,
+)
 from service.platform.storage import filesystem_path
 from service.platform.vocabulary import (
     BRIDGE_SESSION_HEADER,
     BRIDGE_TOKEN_HEADER,
+    DOWNLOAD_BROWSER_ENV,
+    DOWNLOAD_CLIENT_ENV,
+    DOWNLOAD_SCOPE_KEY_ENV,
+    DOWNLOAD_SCOPE_ROUTE,
+    INTERNAL_BASE_URL_ENV,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -860,6 +877,7 @@ class PreciseSearchTaskLeaseContract(unittest.TestCase):
             runtime_workdir=self.root,
             publication_turn_id="turn-1",
             active_product_turn_id="turn-1",
+            active_assistant_snapshot_id="precise-snapshot",
             product_turn_generation=1,
             current_task=SimpleNamespace(done=lambda: False),
             interrupting=False,
@@ -900,7 +918,16 @@ class PreciseSearchTaskLeaseContract(unittest.TestCase):
         self.activities = activities
         live.turn_activity = activities.enter(ActivityDomain.TURN)
         self.addCleanup(live.turn_activity.close)
-        register_task_routes(app, sessions, activities=activities)
+        self.authorizer = FulltextAuthorizer(self.root / "sessions.sqlite3", live.catalog)
+        with patch.dict(os.environ, {DOWNLOAD_SCOPE_KEY_ENV: "ab" * 32}):
+            signer = DownloadScopeSigner()
+        register_task_routes(
+            app,
+            sessions,
+            activities=activities,
+            download_scopes=signer,
+            download_authorizer=self.authorizer,
+        )
         register_acquire_routes(app, sessions, None, activities=activities)
         register_receipt_routes(app, sessions, None, activities=activities)
         self.client = TestClient(app)
@@ -936,6 +963,92 @@ class PreciseSearchTaskLeaseContract(unittest.TestCase):
         self.assertEqual(context.owner_id, self.live.user_id)
         self.assertEqual(context.session_id, self.live.id)
         self.assertEqual(context.run_id, self.run.name)
+
+    def test_download_browser_requires_a_durable_grant_for_its_exact_context(self) -> None:
+        scope_headers = {
+            **self.headers,
+            BRIDGE_TOKEN_HEADER: download_client_key(self.live.bridge_token),
+        }
+
+        def scope(path=self.run, *, headers=scope_headers):
+            return self.client.post(DOWNLOAD_SCOPE_ROUTE, json={"run": str(path)}, headers=headers)
+
+        response = self.client.post(
+            TASK_ACTIVATE_ROUTE, json=self.activation["request"], headers=self.headers
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("download_scope", response.json())
+        self.assertEqual(scope().status_code, 403)
+        context = verified_authorization_context(self.live, ProductTaskType.PRECISE_SEARCH)
+        challenge = self.authorizer.prepare(
+            session_id=self.live.id,
+            snapshot_id=self.live.active_assistant_snapshot_id,
+            turn_id=self.live.publication_turn_id,
+            authorization_type=PRECISE_SEARCH_FULLTEXT,
+            refs=("paper:p1",),
+            task_context=context,
+        )
+        self.live.catalog.record_hil(
+            product_request_id=challenge.question_id,
+            session_id=self.live.id,
+            vendor_request_id="precise-approval",
+            vendor_turn_id=self.live.publication_turn_id,
+            vendor_item_id="selection",
+            method="item/tool/requestUserInput",
+            payload={"questions": [{"id": challenge.question_id}]},
+        )
+        self.assertEqual(scope().status_code, 403)
+        self.live.catalog.resolve_hil(
+            challenge.question_id,
+            {
+                PRODUCT_DECISION_SOURCE: PRODUCT_DECISION_USER,
+                "answers": {
+                    challenge.question_id: authorization_policy(PRECISE_SEARCH_FULLTEXT).authorize
+                },
+            },
+        )
+        revision = self.live.task_lease_revision
+        response = scope()
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response.json().get("download_scope"), str)
+        self.assertEqual(self.live.task_lease_revision, revision)
+        self.assertEqual(scope(self.run.with_name("different-run")).status_code, 403)
+        self.assertEqual(scope(headers=self.headers).status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                TASK_ACTIVATE_ROUTE, json=self.activation["request"], headers=scope_headers
+            ).status_code,
+            403,
+        )
+        self.live.project_id = "other-project"
+        self.assertEqual(scope().status_code, 403)
+
+    def test_download_client_is_projected_only_into_the_desktop_tool_environment(self) -> None:
+        client_key = download_client_key(self.live.bridge_token)
+        with patch.dict(
+            os.environ,
+            {
+                DOWNLOAD_BROWSER_ENV: "desktop",
+                INTERNAL_BASE_URL_ENV: "http://127.0.0.1:43210",
+                DOWNLOAD_CLIENT_ENV: "inherited",
+            },
+        ):
+            tool_environment = download_client_environment(self.live.id, client_key)
+            intent, resolver = _launch_secret_contract(
+                {}, tool_environment=tool_environment, cwd=self.root
+            )
+            bindings = [entry for entry in intent.bindings if entry.name == DOWNLOAD_CLIENT_ENV]
+            self.assertEqual([entry.scope.value for entry in bindings], ["tool"])
+            context = asyncio.run(resolver.resolve(bindings[0].secret_ref)).value
+            self.assertEqual(
+                json.loads(context), {"port": 43210, "session": self.live.id, "key": client_key}
+            )
+            self.assertNotIn(client_key, repr(intent))
+        with patch.dict(
+            os.environ,
+            {DOWNLOAD_BROWSER_ENV: "desktop", INTERNAL_BASE_URL_ENV: "http://192.0.2.1:43210"},
+        ):
+            self.assertEqual(download_client_environment(self.live.id, client_key), {})
 
     def test_another_run_or_skill_cannot_claim_the_lease(self) -> None:
         accepted = self.client.post(

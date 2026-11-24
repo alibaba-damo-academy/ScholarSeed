@@ -57,7 +57,11 @@ import { hasSplitPanes } from '../features/workbench/layout'
 import { archivedTaskForProject } from '../session'
 import { activeThread, selectedProject, useApp } from '../store'
 import { findSessionNode } from '../tree'
-import { changeProjectLayout, projectConversationMode } from '../../../layout'
+import {
+  changeProjectLayout,
+  projectConversationMode,
+  projectWorkspacePresentation,
+} from '../../../layout'
 import { TabBar } from './TabBar'
 import { Motion } from './Motion'
 import { HomeHeader } from './Header'
@@ -98,10 +102,22 @@ export function Workspace({
   const { t: shellText } = useTranslation('shell')
   const [tabOverflowTarget, setTabOverflowTarget] = useState<HTMLSpanElement | null>(null)
   const [findActionTarget, setFindActionTarget] = useState<HTMLSpanElement | null>(null)
-  const activeViewer = featureRegistry.viewers.get(
-    state.tabs.find((tab) => tab.id === state.activeTab)?.kind ?? ''
+  const activeTab = state.tabs.find((tab) => tab.id === state.activeTab)
+  const activeViewer = featureRegistry.viewers.get(activeTab?.kind ?? '')
+  const [canSplit, setCanSplit] = useState(true)
+  const [openingSplit, setOpeningSplit] = useState<{
+    projectId: typeof state.homeSelectedProjectId
+    navigationWidth: number
+  } | null>(null)
+  const openingNavigationWidth =
+    openingSplit && openingSplit.projectId === state.homeSelectedProjectId
+      ? openingSplit.navigationWidth
+      : null
+  const splitAvailable = canSplit || openingNavigationWidth !== null
+  const layout = projectWorkspacePresentation(
+    state.workbenchLayout,
+    !splitAvailable && activeTab?.keepVisibleWhenNarrow === true
   )
-  const layout = state.workbenchLayout
   const conversationMode = projectConversationMode(
     layout,
     activeViewer?.conversationLayout === 'native-floating'
@@ -181,16 +197,6 @@ export function Workspace({
   )
   const conversationFull = !projectPage && layout.conversationFull
   const fullSurface = layout.full || conversationFull
-  const [canSplit, setCanSplit] = useState(true)
-  const [openingSplit, setOpeningSplit] = useState<{
-    projectId: typeof state.homeSelectedProjectId
-    navigationWidth: number
-  } | null>(null)
-  const openingNavigationWidth =
-    openingSplit && openingSplit.projectId === state.homeSelectedProjectId
-      ? openingSplit.navigationWidth
-      : null
-  const splitAvailable = canSplit || openingNavigationWidth !== null
   const workspaceOpen = layout.open && (fullSurface || splitAvailable)
   const workspaceVisible = workspaceOpen && !conversationFull
   const showConversationDivider = workspaceOpen && !fullSurface

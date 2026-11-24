@@ -1406,6 +1406,119 @@ done:
 #endif
 
 
+#define COPY_BUFFER_BYTES (64 * 1024)
+
+bool directory_copy(struct directory *source, struct directory *destination, const char *name,
+                    uint64_t limit, struct directory_error *error) {
+  if (!leaf_name(name) || !limit || source->role != DIRECTORY_PRIVATE ||
+      destination->role != DIRECTORY_PRIVATE) {
+    failure(error, "ERR_LEASE_ARGUMENT", 0); return false;
+  }
+  file_handle input = INVALID_FILE, output = INVALID_FILE;
+  unsigned char buffer[COPY_BUFFER_BYTES];
+  uint64_t total = 0;
+  bool valid = false;
+#ifdef _WIN32
+  input = open_relative_file(source, name, RECORD_READ, error);
+  if (input == INVALID_FILE) return false;
+  FILE_BASIC_INFO before, after;
+  FILE_STANDARD_INFO size_before, size_after;
+  if (!GetFileInformationByHandleEx(input, FileBasicInfo, &before, sizeof(before)) ||
+      !GetFileInformationByHandleEx(input, FileStandardInfo, &size_before, sizeof(size_before))) {
+    failure(error, "ERR_LEASE_NATIVE", GetLastError()); goto done;
+  }
+  if (size_before.EndOfFile.QuadPart < 0 || (uint64_t)size_before.EndOfFile.QuadPart > limit) {
+    failure(error, "ERR_LEASE_SIZE", 0); goto done;
+  }
+  output = open_relative_file(destination, name, RECORD_CREATE, error);
+  if (output == INVALID_FILE) goto done;
+  for (;;) {
+    DWORD count = 0;
+    if (!ReadFile(input, buffer, sizeof(buffer), &count, NULL)) {
+      failure(error, "ERR_LEASE_NATIVE", GetLastError()); goto done;
+    }
+    if (!count) break;
+    if (count > limit - total) { failure(error, "ERR_LEASE_SIZE", 0); goto done; }
+    total += count;
+    DWORD offset = 0;
+    while (offset < count) {
+      DWORD written = 0;
+      if (!WriteFile(output, buffer + offset, count - offset, &written, NULL) || !written) {
+        failure(error, "ERR_LEASE_NATIVE", GetLastError()); goto done;
+      }
+      offset += written;
+    }
+  }
+  if (!GetFileInformationByHandleEx(input, FileBasicInfo, &after, sizeof(after)) ||
+      !GetFileInformationByHandleEx(input, FileStandardInfo, &size_after, sizeof(size_after))) {
+    failure(error, "ERR_LEASE_NATIVE", GetLastError()); goto done;
+  }
+  if (size_before.EndOfFile.QuadPart != size_after.EndOfFile.QuadPart ||
+      (uint64_t)size_after.EndOfFile.QuadPart != total || size_after.DeletePending ||
+      before.LastWriteTime.QuadPart != after.LastWriteTime.QuadPart ||
+      before.ChangeTime.QuadPart != after.ChangeTime.QuadPart ||
+      before.CreationTime.QuadPart != after.CreationTime.QuadPart ||
+      before.FileAttributes != after.FileAttributes) {
+    failure(error, "ERR_LEASE_CHANGED", 0); goto done;
+  }
+  if (!check_object(input, false, error) || !check_object(output, false, error) ||
+      !record_permissions(destination, output, error)) goto done;
+  if (!FlushFileBuffers(output)) { failure(error, "ERR_LEASE_SYNC", GetLastError()); goto done; }
+#else
+  input = openat(source->handles[source->count - 1], name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+  if (input < 0) { failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); return false; }
+  struct stat before, after, target;
+  if (fstat(input, &before)) { failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); goto done; }
+  if (!S_ISREG(before.st_mode) || before.st_nlink != 1) { failure(error, "ERR_LEASE_FILE", 0); goto done; }
+  if (!role_permissions(input, false, source->role, error)) goto done;
+  if (before.st_size < 0 || (uint64_t)before.st_size > limit) { failure(error, "ERR_LEASE_SIZE", 0); goto done; }
+  int parent = destination->handles[destination->count - 1];
+  output = openat(parent, name, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
+  if (output < 0) {
+    failure(error, errno == EEXIST ? "ERR_LEASE_EXISTS" : "ERR_LEASE_NATIVE", (uint32_t)errno); goto done;
+  }
+  for (;;) {
+    ssize_t count = read(input, buffer, sizeof(buffer));
+    if (count < 0) {
+      if (errno == EINTR) continue;
+      failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); goto done;
+    }
+    if (!count) break;
+    if ((uint64_t)count > limit - total) { failure(error, "ERR_LEASE_SIZE", 0); goto done; }
+    total += (uint64_t)count;
+    size_t offset = 0;
+    while (offset < (size_t)count) {
+      ssize_t written = write(output, buffer + offset, (size_t)count - offset);
+      if (written < 0 && errno == EINTR) continue;
+      if (written <= 0) { failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); goto done; }
+      offset += (size_t)written;
+    }
+  }
+  if (fstat(input, &after) || fstat(output, &target)) { failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); goto done; }
+  if (before.st_dev != after.st_dev || before.st_ino != after.st_ino || before.st_size != after.st_size ||
+      (uint64_t)after.st_size != total || before.st_mode != after.st_mode || before.st_uid != after.st_uid ||
+      before.st_gid != after.st_gid || after.st_nlink != 1 ||
+      before.st_mtimespec.tv_sec != after.st_mtimespec.tv_sec || before.st_mtimespec.tv_nsec != after.st_mtimespec.tv_nsec ||
+      before.st_ctimespec.tv_sec != after.st_ctimespec.tv_sec || before.st_ctimespec.tv_nsec != after.st_ctimespec.tv_nsec ||
+      !S_ISREG(target.st_mode) || target.st_nlink != 1 || (uint64_t)target.st_size != total) {
+    failure(error, "ERR_LEASE_CHANGED", 0); goto done;
+  }
+  if (!role_permissions(input, false, source->role, error) || !permissions(output, false, error)) goto done;
+  if (fsync(output) || fsync(parent)) { failure(error, "ERR_LEASE_SYNC", (uint32_t)errno); goto done; }
+#endif
+  valid = true;
+done:
+  if (output != INVALID_FILE) {
+    uint32_t closed = close_handle(output);
+    if (closed) { failure(error, "ERR_LEASE_RELEASE", closed); valid = false; }
+  }
+  {
+    uint32_t closed = close_handle(input);
+    if (closed) { failure(error, "ERR_LEASE_RELEASE", closed); valid = false; }
+  }
+  return valid;
+}
+
 #ifdef __APPLE__
 static bool bound_namespace(struct directory *directory, struct directory_error *error) {
   struct directory *current = open_directory(directory->path, false, true, directory->role, error);

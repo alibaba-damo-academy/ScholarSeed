@@ -16,6 +16,24 @@ ADAPTER_SPEC.loader.exec_module(adapter)
 
 
 class DownloaderResolutionTests(unittest.TestCase):
+    def test_paper_timeout_is_capped_at_two_minutes(self):
+        for configured, expected in ((None, 120), ("600", 120), ("180", 120), ("30", 30)):
+            environment = {} if configured is None else {"PAPER_DL_PAPER_TIMEOUT": configured}
+            with (
+                self.subTest(configured=configured),
+                mock.patch.dict(os.environ, environment, clear=True),
+            ):
+                self.assertEqual(adapter.paper_timeout_seconds(), expected)
+
+    def test_invalid_paper_timeout_is_rejected(self):
+        for configured in ("0", "-1", "nan", "inf", "invalid"):
+            with (
+                self.subTest(configured=configured),
+                mock.patch.dict(os.environ, {"PAPER_DL_PAPER_TIMEOUT": configured}),
+            ):
+                with self.assertRaisesRegex(ValueError, "positive number"):
+                    adapter.paper_timeout_seconds()
+
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory(prefix="paper-dl contract ")
         self.addCleanup(self.directory.cleanup)

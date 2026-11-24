@@ -161,6 +161,7 @@ from service.platform.activity import (
 )
 from service.platform.bridge import SkillCaller
 from service.platform.citations import CitationAnswerFilter
+from service.platform.download import download_client_environment, download_client_key
 from service.platform.grants import BridgeGrant
 from service.platform.python import prepare_commands
 from service.platform.resources import AgentResourceChangeSink
@@ -1885,6 +1886,10 @@ class LiveSessionService:
         model_intent, credential_port = model.runtime_model(effort, thinking)
         live._trace.add_secrets(tuple((model.process_environment or {}).values()))
         launch_environment = self._launch_environment(live)
+        download_key = download_client_key(live.bridge_token)
+        download_environment = download_client_environment(live.id, download_key)
+        if download_environment:
+            live._trace.add_secrets((download_key, *download_environment.values()))
         compiler = self.toolchain.resources or self._compiler_resources
         execution_environment = (
             compiler.prepare_environment(live.runtime_workdir) if compiler else {}
@@ -1896,6 +1901,7 @@ class LiveSessionService:
             execution_environment.update(live.cli_context.environment)
         launch_secrets, secret_port = _launch_secret_contract(
             launch_environment,
+            tool_environment=download_environment,
             execution_environment=execution_environment,
             include_skill_credentials=True,
             cwd=live.runtime_workdir,
@@ -2818,7 +2824,9 @@ class LiveSessionService:
             BRIDGE_CONTEXT_ENV,
         }
         return {
-            name: value for name, value in live.process_environment.items() if name not in blocked
+            name: value
+            for name, value in live.process_environment.items()
+            if name.upper() not in blocked
         }
 
     def _session_options(

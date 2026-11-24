@@ -450,6 +450,25 @@ function beginDomains(native, coordinatorPath, roots, maintenance = false, roles
           cleanup(native, [], error)
         }
       },
+      copy(source, destination, name, maxBytes) {
+        if (state !== 'admitted') throw new Error('file handoff requires an admitted writer')
+        let published = false
+        try {
+          if (!readers.has(source) || !readers.has(destination))
+            throw new Error('file handoff requires selected roots')
+          revalidate(native, bindings)
+          native.copyAt(readers.get(source), readers.get(destination), name, maxBytes)
+          published = true
+          revalidate(native, bindings)
+        } catch (error) {
+          state =
+            published ||
+            ['ERR_LEASE_RELEASE', 'ERR_DOMAIN_RELEASE', 'ERR_LEASE_SYNC'].includes(error.code)
+              ? 'uncertain'
+              : 'failed'
+          cleanup(native, [], error)
+        }
+      },
       replace(root, name, bytes) {
         if (state !== 'admitted') throw new Error('record replacement requires an admitted writer')
         let published = false

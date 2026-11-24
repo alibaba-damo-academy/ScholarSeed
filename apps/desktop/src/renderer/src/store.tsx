@@ -430,10 +430,21 @@ function closeTabContext(current: AppState): CloseTabContext {
 function closedWorkbenchTabState(
   current: AppState,
   id: string
-): Pick<AppState, 'tabs' | 'activeTab' | 'mainView'> {
+): Pick<AppState, 'tabs' | 'activeTab' | 'mainView'> & Partial<Pick<AppState, 'workbenchLayout'>> {
   const next = closeTab(current.tabs, current.activeTab, id, closeTabContext(current))
   const retained = { tabs: next.tabs, activeTab: next.activeId, mainView: current.mainView }
   if (next.activeId === current.activeTab) return retained
+  const downloadWorkbench = current.tabs.find((tab) => tab.id === id)?.downloadWorkbench
+  if (downloadWorkbench?.restore) {
+    const remaining = next.tabs.find((tab) => tab.downloadWorkbench === downloadWorkbench)
+    if (remaining) return { ...retained, activeTab: remaining.id }
+    return {
+      tabs: next.tabs,
+      activeTab: OVERVIEW_TAB.id,
+      mainView: 'resource',
+      workbenchLayout: { ...current.workbenchLayout, ...downloadWorkbench.restore },
+    }
+  }
   const projectId = current.homeSelectedProjectId ?? assistantProject(current).projectId
   const documents = documentWorkspaces.forProject(projectId).getSnapshot()
   const document = documents.tabs[next.activeId]
@@ -442,6 +453,7 @@ function closedWorkbenchTabState(
     return { ...retained, mainView: documentNavigationView(document, session) }
   }
   if (current.mainView === 'browser' && next.activeId === OVERVIEW_TAB.id) {
+    if (downloadWorkbench) return { ...retained, mainView: 'resource' }
     const tab = newProjectTab(current.homeSelectedProjectId)
     return {
       tabs: openFixedTab(next.tabs, tab),
@@ -1449,6 +1461,9 @@ export interface Actions extends AssistantIngress {
       browserPageOwned?: boolean
       navigationView?: 'resource' | 'literature' | 'discovery'
       preserveLayout?: boolean
+      background?: boolean
+      downloadPage?: boolean
+      keepVisibleWhenNarrow?: boolean
     }
   ) => void
   /** 打开指定回合的文本变更审阅，并保留右侧当前会话。 */
@@ -3782,13 +3797,16 @@ export function StoreProvider({
       },
       openWorkbenchView: (view, options) => {
         if (!availabilityPolicy.routeAvailable(view)) return
-        if (sessionDeparture.current!.defer(() => actRef.current.openWorkbenchView(view, options)))
+        if (
+          !options?.background &&
+          sessionDeparture.current!.defer(() => actRef.current.openWorkbenchView(view, options))
+        )
           return
         const leavesProjectScope =
           view === 'home' ||
           ((view === 'skills' || view === 'literature' || view === 'discovery') &&
             !options?.preserveProject)
-        rememberSessionDraft(true)
+        if (!options?.background) rememberSessionDraft(true)
         setState(
           (current) => {
             if (
@@ -3813,6 +3831,20 @@ export function StoreProvider({
                   (tab) => tab.kind === 'browser' && tab.browserPageId === options.browserPageId
                 )
               : undefined
+            const layout = current.workbenchLayout
+            const downloadWorkbench = options?.downloadPage
+              ? (current.tabs.find((tab) => tab.downloadWorkbench)?.downloadWorkbench ?? {
+                  restore:
+                    !layout.open || layout.conversationFull
+                      ? {
+                          open: layout.open,
+                          full: layout.full,
+                          taskTab: layout.taskTab,
+                          conversationFull: layout.conversationFull,
+                        }
+                      : undefined,
+                })
+              : undefined
             const fixed =
               template?.kind === 'browser'
                 ? {
@@ -3824,6 +3856,9 @@ export function StoreProvider({
                         : template.id),
                     browserPageId: options?.browserPageId,
                     browserPageOwned: options?.browserPageOwned,
+                    downloadWorkbench: downloadWorkbench ?? existingBrowser?.downloadWorkbench,
+                    keepVisibleWhenNarrow:
+                      options?.keepVisibleWhenNarrow ?? existingBrowser?.keepVisibleWhenNarrow,
                     navigationView:
                       options?.navigationView ??
                       existingBrowser?.navigationView ??
@@ -3837,6 +3872,7 @@ export function StoreProvider({
                   }
                 : template
             const tabs = fixed ? openFixedTab(current.tabs, fixed) : current.tabs
+            if (options?.background) return { ...current, tabs }
             const activeTab =
               view === 'resource' && current.homeSelectedProjectId
                 ? restoreProjectWorkbenchTab(
