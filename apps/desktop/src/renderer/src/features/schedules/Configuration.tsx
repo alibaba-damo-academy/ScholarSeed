@@ -376,8 +376,9 @@ export function Configuration({
                     })
               return {
                 key: `skill:${entry.id}`,
-                content: <ComposerSkillRefs refs={[entry]} onRemove={remove} />,
+                content: <ComposerSkillRefs refs={[entry]} variant="default" onRemove={remove} />,
                 onRemove: remove,
+                removeOnBackspace: true,
               }
             }),
           ...value.contexts
