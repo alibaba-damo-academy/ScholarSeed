@@ -376,8 +376,9 @@ export function Configuration({
                     })
               return {
                 key: `skill:${entry.id}`,
-                content: <ComposerSkillRefs refs={[entry]} onRemove={remove} />,
+                content: <ComposerSkillRefs refs={[entry]} variant="default" onRemove={remove} />,
                 onRemove: remove,
+                removeOnBackspace: true,
               }
             }),
           ...value.contexts
@@ -553,7 +554,7 @@ export function Configuration({
           <DialogPortal>
             <DialogContent
               aria-describedby={undefined}
-              className="!max-w-[var(--vds-layout-reading-width)] !z-[var(--vds-z-dialog-nested)]"
+              className="!flex max-h-[var(--vds-feedback-dialog-height)] !max-w-[var(--vds-layout-reading-width)] flex-col !z-[var(--vds-z-dialog-nested)]"
               overlayClassName="!z-[var(--vds-z-dialog-nested-overlay)]"
             >
               <DialogHeader>
