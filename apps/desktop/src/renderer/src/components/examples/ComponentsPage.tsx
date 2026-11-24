@@ -2845,7 +2845,7 @@ function BusinessMaterialScenes({
   kind,
   reference,
 }: {
-  kind: (typeof businessMenuItems)[number]['id']
+  kind: (typeof businessMenuItems)[number]['id'] | 'session-artifacts' | 'stream'
   reference?: SceneReference
 }): React.JSX.Element {
   const variants = {
@@ -3547,6 +3547,7 @@ export function ComponentsPage({
       activeExample
     ) ||
     businessMenuItems.some((item) => item.id === activeExample) ||
+    ['session-artifacts', 'stream'].includes(activeExample) ||
     Boolean(researchKind) ||
     activeExample.startsWith('markdown-') ||
     [

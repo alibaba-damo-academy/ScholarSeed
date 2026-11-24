@@ -3752,7 +3752,7 @@ declare module 'i18next' {
             },
             "session-artifacts": {
                 "files": {
-                    "label": "会话产物",
+                    "label": "任务概览",
                     "description": "查看会话产物分组及原有文件操作。"
                 }
             },
@@ -4874,9 +4874,9 @@ declare module 'i18next' {
             "review": "科研综述"
         },
         "processingPreview": {
-            "title": "处理过程",
+            "title": "过程与产物",
             "exceptions": "异常与中断",
-            "scenes": "处理过程场景",
+            "scenes": "过程与产物场景",
             "labels": {
                 "running": "进行中",
                 "completed": "已完成",
@@ -5058,7 +5058,7 @@ declare module 'i18next' {
             "model-menu": "模型菜单 ModelMenu",
             "project-form": "项目表单 ProjectForm",
             "research-context": "研究上下文 ResearchContext",
-            "session-artifacts": "会话产物 SessionArtifacts",
+            "session-artifacts": "任务概览 SessionArtifacts",
             "session-context-menu": "会话菜单 SessionContextMenu",
             "session-title": "会话标题 SessionTitle",
             "sidebar": "侧边栏 Sidebar",

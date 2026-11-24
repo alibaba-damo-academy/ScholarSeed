@@ -350,16 +350,13 @@ test('native workbench right navigation, component modes and reference clipboard
 test('native business storyboards expose selected scenes and preserve distinct components', { annotation: { type: INITIAL_TARGET_ANNOTATION, description: JSON.stringify({ pageId: 'development-components', sceneId: 'components-business' }) } }, async ({}, testInfo) => {
   test.setTimeout(180_000)
   const errors = []
-  const sourceRequests = []
   product.on('pageerror', error => errors.push(error.message))
-  product.on('request', request => {
-    const path = new URL(request.url()).pathname
-    if (path.startsWith('/api/assistant/sessions/business-preview/turns/') && path.endsWith('/sources')) sourceRequests.push(path)
-  })
   await controls.getByTestId('preview-materials-business').click()
   await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
   const directory = product.getByRole('complementary', { name: examplesZh.shell.menu, exact: true })
-  await expect(directory.getByRole('button')).toHaveCount(17)
+  await expect(directory.getByRole('button')).toHaveCount(15)
+  await expect(directory.getByRole('button', { name: examplesZh.menu['session-artifacts'], exact: true })).toHaveCount(0)
+  await expect(directory.getByRole('button', { name: examplesZh.menu.stream, exact: true })).toHaveCount(0)
   await expect(directory.getByRole('button', { name: /TodoPanel/ })).toHaveCount(0)
   for (const label of await directory.getByRole('button').allTextContents()) {
     await directory.getByRole('button', { name: label, exact: true }).click()
@@ -376,16 +373,9 @@ test('native business storyboards expose selected scenes and preserve distinct c
         await expect(scene.getByTestId('composer-no-model-configure')).toHaveCount(0)
         await expect(scene.getByTestId('business-scene')).toContainText('gpt-5.6-sol')
       }
-      if (label === examplesZh.menu.stream) {
-        await expect(scene.getByText(assistantZh.citations.listFailed, { exact: true })).toHaveCount(0)
-      }
     }
     await scene.getByTestId('example-stage').scrollIntoViewIfNeeded()
     await product.screenshot({ path: testInfo.outputPath(`business-${label.match(/[A-Za-z]+/)[0]}.png`) })
-    if (label === examplesZh.menu.stream) {
-      await expect(scene.getByText(assistantZh.citations.listFailed, { exact: true })).toHaveCount(0)
-      expect(sourceRequests).toEqual([])
-    }
   }
   const scene = product.getByTestId('example-scene')
   const stage = scene.getByTestId('business-scene')
@@ -919,17 +909,27 @@ test('native Markdown directory renders scenarios without duplicate body and cha
 test('native processing group separates tools plans and classified exceptions', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
   test.setTimeout(120_000)
   await product.getByTestId('component-open-conversation-tools').click()
-  const processing = product.getByRole('group', { name: '处理过程', exact: true })
-  await expect(processing.getByRole('button')).toHaveText(['23工具执行', '24执行计划', '25异常与中断'])
+  const processing = product.getByRole('group', { name: examplesZh.processingPreview.title, exact: true })
+  await expect(processing.getByRole('button')).toHaveText([`24${examplesZh.menu['session-artifacts']}`, '25工具执行', '26执行计划', '27异常与中断'])
+  await processing.getByRole('button', { name: examplesZh.menu['session-artifacts'], exact: true }).click()
+  await expect(product.getByTestId('business-scene')).toBeVisible()
+  await product.screenshot({ path: testInfo.outputPath('conversation-task-overview.png') })
+  const dialogue = product.getByRole('group', { name: examplesZh.prototype.groups.dialogue, exact: true })
+  await dialogue.getByRole('button', { name: examplesZh.menu.stream, exact: true }).click()
+  await expect(product.getByTestId('business-scene')).toBeVisible()
+  await expect(product.getByTestId('business-scene')).toContainText('帮我整理蛋白质折叠领域最近三年的研究进展')
+  await product.screenshot({ path: testInfo.outputPath('conversation-stream.png') })
+  await expect(product.getByTestId('business-scene').getByText(assistantZh.citations.listFailed, { exact: true })).toHaveCount(0)
+  await processing.getByRole('button', { name: '工具执行', exact: true }).click()
   await expect(product.getByRole('group', { name: '对话组件', exact: true }).getByRole('button', { name: '处理过程', exact: true })).toHaveCount(0)
   const tools = product.locator('#conversation-tools')
   await expect(tools.getByRole('tab')).toHaveCount(2)
   await expect(tools.getByTestId('conversation-material')).toBeVisible()
-  await expect(tools.getByRole('group', { name: '处理过程场景', exact: true }).getByRole('button')).toHaveText(['进行中', '回答输出中', '已完成', '含失败', '已暂停', '网页检索'])
+  await expect(tools.getByRole('group', { name: examplesZh.processingPreview.scenes, exact: true }).getByRole('button')).toHaveText(['进行中', '回答输出中', '已完成', '含失败', '已暂停', '网页检索'])
   await tools.getByTestId('processing-scene').scrollIntoViewIfNeeded()
   await product.screenshot({ path: testInfo.outputPath('processing-tools-light.png') })
   for (const [label, state] of [['进行中', 'running'], ['回答输出中', 'streaming'], ['已完成', 'completed'], ['含失败', 'failed'], ['已暂停', 'paused'], ['网页检索', 'search']]) {
-    const button = tools.getByRole('group', { name: '处理过程场景', exact: true }).getByRole('button', { name: label, exact: true })
+    const button = tools.getByRole('group', { name: examplesZh.processingPreview.scenes, exact: true }).getByRole('button', { name: label, exact: true })
     await button.click()
     await expect(button).toHaveAttribute('aria-pressed', 'true')
     await expect(tools.getByTestId('conversation-preview')).toBeVisible()

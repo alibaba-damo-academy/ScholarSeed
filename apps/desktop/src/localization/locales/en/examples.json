@@ -73,7 +73,7 @@
     },
     "session-artifacts": {
       "files": {
-        "label": "Session artifacts",
+        "label": "Task overview",
         "description": "Inspect artifact groups and their existing file actions."
       }
     },
@@ -1184,9 +1184,9 @@
     "review": "Research review"
   },
   "processingPreview": {
-    "title": "Processing",
+    "title": "Process and artifacts",
     "exceptions": "Errors and interruptions",
-    "scenes": "Processing scenarios",
+    "scenes": "Process and artifact scenarios",
     "labels": {
       "running": "Running",
       "completed": "Completed",
@@ -1368,7 +1368,7 @@
     "model-menu": "ModelMenu",
     "project-form": "ProjectForm",
     "research-context": "ResearchContext",
-    "session-artifacts": "SessionArtifacts",
+    "session-artifacts": "Task overview SessionArtifacts",
     "session-context-menu": "SessionContextMenu",
     "session-title": "SessionTitle",
     "sidebar": "Sidebar",
