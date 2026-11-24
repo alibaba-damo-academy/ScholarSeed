@@ -200,7 +200,7 @@ export function createPluginHost(pluginSession = session.defaultSession): {
       },
     })
   })
-  session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
+  pluginSession.webRequest.onBeforeRequest((details, callback) => {
     const fromPlugin =
       pluginFrame(details.frame) || details.referrer.startsWith(`${PLUGIN_SCHEME}:`)
     if (!details.url.startsWith(`${PLUGIN_SCHEME}:`)) {
