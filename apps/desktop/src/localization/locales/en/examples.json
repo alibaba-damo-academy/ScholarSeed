@@ -1,4 +1,150 @@
 {
+  "businessPreview": {
+    "account-panel": {
+      "account": {
+        "label": "Account profile",
+        "description": "Inspect account details and existing account actions."
+      },
+      "developer": {
+        "label": "Developer keys",
+        "description": "Inspect developer keys and their management actions."
+      }
+    },
+    "chrome": {
+      "navigation": {
+        "label": "Account and version",
+        "description": "Inspect the existing account and version update entries at the bottom of the sidebar."
+      }
+    },
+    "composer": {
+      "draft": {
+        "label": "Draft with attachments",
+        "description": "Inspect a draft containing text and attachments."
+      },
+      "empty": {
+        "label": "Empty input",
+        "description": "Inspect the composer without a draft or attachments."
+      },
+      "draftText": "Summarize the research questions, methods, and main findings from these attachments."
+    },
+    "feedback": {
+      "form": {
+        "label": "Feedback form",
+        "description": "Inspect the feedback form inside the preview area with its existing interactions."
+      }
+    },
+    "file-context-menu": {
+      "fileName": "protein-folding-summary.md",
+      "directoryName": "outputs",
+      "file": {
+        "label": "File menu",
+        "description": "Right-click the file to inspect its existing actions."
+      },
+      "directory": {
+        "label": "Folder menu",
+        "description": "Right-click the folder to inspect its available actions."
+      }
+    },
+    "model-menu": {
+      "subscriptionModel": "gpt-5.6-sol",
+      "apiModel": "gpt-5.6-luna",
+      "provider": "Codex",
+      "selection": {
+        "label": "Model selection",
+        "description": "Open the model menu to inspect models and reasoning options."
+      }
+    },
+    "project-form": {
+      "edit": {
+        "label": "Edit project",
+        "description": "Inspect the form for editing an existing project."
+      },
+      "create": {
+        "label": "Create project",
+        "description": "Inspect the name, description, and directory fields for a new project."
+      }
+    },
+    "research-context": {
+      "directions": {
+        "label": "Research directions",
+        "description": "Expand or collapse the session research directions."
+      },
+      "directionsText": "## Research context\n\n**Session research directions:**\n- Sources of error in structure prediction\n- Comparing diffusion and weak-MSA methods\n- Limits of complex prediction in drug discovery"
+    },
+    "session-artifacts": {
+      "files": {
+        "label": "Task overview",
+        "description": "Inspect artifact groups and their existing file actions."
+      }
+    },
+    "session-context-menu": {
+      "recent": {
+        "label": "Recent session",
+        "description": "Right-click a recent session to inspect available actions."
+      },
+      "project": {
+        "label": "Project session",
+        "description": "Right-click a project session to inspect its contextual actions."
+      }
+    },
+    "session-title": {
+      "standard": {
+        "label": "Standard title",
+        "description": "Inspect the session title and its editing interaction."
+      },
+      "long": {
+        "label": "Long title",
+        "description": "Inspect and edit a long session title within a constrained area."
+      },
+      "longText": "A comprehensive comparison of recent protein-folding research, representative papers, and prediction methods"
+    },
+    "sidebar": {
+      "navigation": {
+        "label": "Projects and sessions",
+        "description": "Inspect projects, sessions, and existing sidebar navigation."
+      }
+    },
+    "skill-refs": {
+      "text": {
+        "label": "Text reference",
+        "description": "Inspect the existing read-only text skill reference."
+      },
+      "card": {
+        "label": "Card reference",
+        "description": "Inspect the existing card variant; remove and restore it."
+      },
+      "restore": "Restore skill"
+    },
+    "status-strip": {
+      "running": {
+        "label": "Running task",
+        "description": "Inspect a running background task and expand its details."
+      },
+      "completed": {
+        "label": "Completed task",
+        "description": "Inspect a completed background task."
+      }
+    },
+    "stream": {
+      "history": {
+        "label": "Conversation stream",
+        "description": "Inspect a conversation containing messages, reasoning, and tool calls."
+      }
+    },
+    "task-monitor": {
+      "panel": {
+        "label": "Task monitor panel",
+        "description": "Inspect tasks in the standalone panel; hide and reopen it."
+      },
+      "restore": "Reopen task monitor"
+    },
+    "workspace-files": {
+      "files": {
+        "label": "Project files",
+        "description": "Inspect project files and their existing navigation actions."
+      }
+    }
+  },
   "atomicPreview": {
     "dimensions": {
       "small": "Small",
@@ -1038,9 +1184,9 @@
     "review": "Research review"
   },
   "processingPreview": {
-    "title": "Processing",
+    "title": "Process and artifacts",
     "exceptions": "Errors and interruptions",
-    "scenes": "Processing scenarios",
+    "scenes": "Process and artifact scenarios",
     "labels": {
       "running": "Running",
       "completed": "Completed",
@@ -1222,7 +1368,7 @@
     "model-menu": "ModelMenu",
     "project-form": "ProjectForm",
     "research-context": "ResearchContext",
-    "session-artifacts": "SessionArtifacts",
+    "session-artifacts": "Task overview SessionArtifacts",
     "session-context-menu": "SessionContextMenu",
     "session-title": "SessionTitle",
     "sidebar": "Sidebar",
