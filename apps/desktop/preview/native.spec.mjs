@@ -347,6 +347,99 @@ test('native workbench right navigation, component modes and reference clipboard
   expect(errors).toEqual([])
 })
 
+test('native business storyboards expose selected scenes and preserve distinct components', { annotation: { type: INITIAL_TARGET_ANNOTATION, description: JSON.stringify({ pageId: 'development-components', sceneId: 'components-business' }) } }, async ({}, testInfo) => {
+  test.setTimeout(180_000)
+  const errors = []
+  const sourceRequests = []
+  product.on('pageerror', error => errors.push(error.message))
+  product.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/api/assistant/sessions/business-preview/turns/') && path.endsWith('/sources')) sourceRequests.push(path)
+  })
+  await controls.getByTestId('preview-materials-business').click()
+  await product.getByRole('tab', { name: zh.materialsListMode, exact: true }).click()
+  const directory = product.getByRole('complementary', { name: examplesZh.shell.menu, exact: true })
+  await expect(directory.getByRole('button')).toHaveCount(17)
+  await expect(directory.getByRole('button', { name: /TodoPanel/ })).toHaveCount(0)
+  for (const label of await directory.getByRole('button').allTextContents()) {
+    await directory.getByRole('button', { name: label, exact: true }).click()
+    const scene = product.getByTestId('example-scene')
+    await expect(scene.getByTestId('business-scene')).toBeVisible()
+    const variants = scene.getByRole('group', { name: examplesZh.generalPreview.variants, exact: true })
+    for (const variant of await variants.getByRole('button').all()) {
+      await variant.click()
+      await expect(variant).toHaveAttribute('aria-pressed', 'true')
+      await product.getByTestId('scene-header-controls').getByRole('tab', { name: examplesZh.shell.code, exact: true }).click()
+      await expect(scene.getByTestId('scene-code')).toContainText('Example')
+      await product.getByTestId('scene-header-controls').getByRole('tab', { name: examplesZh.shell.preview, exact: true }).click()
+      if (label === examplesZh.menu.composer) {
+        await expect(scene.getByTestId('composer-no-model-configure')).toHaveCount(0)
+        await expect(scene.getByTestId('business-scene')).toContainText('gpt-5.6-sol')
+      }
+      if (label === examplesZh.menu.stream) {
+        await expect(scene.getByText(assistantZh.citations.listFailed, { exact: true })).toHaveCount(0)
+      }
+    }
+    await scene.getByTestId('example-stage').scrollIntoViewIfNeeded()
+    await product.screenshot({ path: testInfo.outputPath(`business-${label.match(/[A-Za-z]+/)[0]}.png`) })
+    if (label === examplesZh.menu.stream) {
+      await expect(scene.getByText(assistantZh.citations.listFailed, { exact: true })).toHaveCount(0)
+      expect(sourceRequests).toEqual([])
+    }
+  }
+  const scene = product.getByTestId('example-scene')
+  const stage = scene.getByTestId('business-scene')
+  await directory.getByRole('button', { name: examplesZh.menu['file-context-menu'], exact: true }).click()
+  await stage.getByText('protein-folding-summary.md', { exact: true }).click({ button: 'right' })
+  await expect(product.getByRole('menu').last()).toBeVisible()
+  await product.keyboard.press('Escape')
+  await directory.getByRole('button', { name: examplesZh.menu['skill-refs'], exact: true }).click()
+  await scene.getByRole('button', { name: examplesZh.businessPreview['skill-refs'].card.label, exact: true }).click()
+  await stage.getByText('literature-review', { exact: true }).hover()
+  await stage.getByRole('button', { name: '移除技能 literature-review', exact: true }).focus()
+  await product.keyboard.press('Enter')
+  await expect(stage.getByText('literature-review', { exact: true })).toHaveCount(0)
+  await stage.getByRole('button', { name: examplesZh.businessPreview['skill-refs'].restore, exact: true }).click()
+  await expect(stage.getByText('literature-review', { exact: true })).toBeVisible()
+  await directory.getByRole('button', { name: examplesZh.menu['task-monitor'], exact: true }).click()
+  await stage.getByTestId('task-monitor-toggle').click()
+  await expect(stage.getByTestId('task-monitor')).toHaveCount(0)
+  await stage.getByRole('button', { name: examplesZh.businessPreview['task-monitor'].restore, exact: true }).click()
+  await expect(stage.getByTestId('task-monitor')).toBeVisible()
+  await directory.getByRole('button', { name: examplesZh.menu['research-context'], exact: true }).click()
+  await stage.getByTestId('research-context').getByRole('button').click()
+  await expect(stage.getByTestId('research-context')).toContainText('结构预测模型的误差来源')
+  await directory.getByRole('button', { name: examplesZh.menu['project-form'], exact: true }).click()
+  await expect(stage.frameLocator('iframe').getByRole('dialog')).toBeVisible()
+  await expect(product.getByRole('dialog')).toHaveCount(0)
+  await stage.frameLocator('iframe').getByRole('textbox').first().fill('Preview project')
+  for (const [label, option] of [[zh.theme, zh.dark], [zh.language, zh.english]]) {
+    await controls.getByTestId('preview-settings-toggle').click()
+    await controls.getByRole('combobox', { name: label, exact: true }).click()
+    await Promise.all([
+      product.waitForEvent('framenavigated', frame => frame === product.mainFrame()),
+      controls.waitForEvent('framenavigated', frame => frame === controls.mainFrame()),
+      controls.getByRole('option', { name: option, exact: true }).click(),
+    ])
+  }
+  const englishDirectory = product.getByRole('complementary', { name: examplesEn.shell.menu, exact: true })
+  await englishDirectory.getByRole('button', { name: examplesEn.menu['project-form'], exact: true }).click()
+  await expect(stage.frameLocator('iframe').locator('html')).toHaveAttribute('data-theme', 'dark')
+  await stage.scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('business-project-dark-en.png') })
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  await englishDirectory.getByRole('button', { name: examplesEn.menu['skill-refs'], exact: true }).click()
+  const card = scene.getByRole('button', { name: examplesEn.businessPreview['skill-refs'].card.label, exact: true })
+  await card.focus()
+  await product.keyboard.press('Enter')
+  await expect(card).toHaveAttribute('aria-pressed', 'true')
+  await stage.scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('business-skills-dark-en-minimum.png') })
+  expect(await stage.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  expect(errors).toEqual([])
+})
+
 test('native atomic storyboards keep variants isolated and show overlays inside their stages', { annotation: { type: INITIAL_TARGET_ANNOTATION, description: JSON.stringify({ pageId: 'development-components', sceneId: 'components-atomic' }) } }, async ({}, testInfo) => {
   test.setTimeout(240_000)
   const errors = []

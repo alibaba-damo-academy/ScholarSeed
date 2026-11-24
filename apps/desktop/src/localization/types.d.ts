@@ -3678,6 +3678,152 @@ declare module 'i18next' {
         }
     },
     "examples": {
+        "businessPreview": {
+            "account-panel": {
+                "account": {
+                    "label": "账号资料",
+                    "description": "查看账号资料与现有账号操作。"
+                },
+                "developer": {
+                    "label": "开发者密钥",
+                    "description": "查看开发者密钥列表及现有管理操作。"
+                }
+            },
+            "chrome": {
+                "navigation": {
+                    "label": "账号与版本入口",
+                    "description": "查看侧栏底部原有的账号和版本更新入口。"
+                }
+            },
+            "composer": {
+                "draft": {
+                    "label": "带附件草稿",
+                    "description": "展示包含文本和附件的输入草稿。"
+                },
+                "empty": {
+                    "label": "空白输入",
+                    "description": "展示没有草稿和附件时的输入框。"
+                },
+                "draftText": "请基于这些附件总结研究问题、方法和主要结论"
+            },
+            "feedback": {
+                "form": {
+                    "label": "反馈表单",
+                    "description": "直接在预览区域查看反馈表单，提交仍遵循原有交互。"
+                }
+            },
+            "file-context-menu": {
+                "fileName": "protein-folding-summary.md",
+                "directoryName": "outputs",
+                "file": {
+                    "label": "文件菜单",
+                    "description": "右键文件查看打开、复制路径等现有操作。"
+                },
+                "directory": {
+                    "label": "文件夹菜单",
+                    "description": "右键文件夹查看目录可用的上下文操作。"
+                }
+            },
+            "model-menu": {
+                "subscriptionModel": "gpt-5.6-sol",
+                "apiModel": "gpt-5.6-luna",
+                "provider": "Codex",
+                "selection": {
+                    "label": "模型选择",
+                    "description": "打开模型菜单查看模型与推理选项。"
+                }
+            },
+            "project-form": {
+                "edit": {
+                    "label": "编辑项目",
+                    "description": "直接查看现有项目的编辑表单。"
+                },
+                "create": {
+                    "label": "新建项目",
+                    "description": "直接查看新建项目的名称、描述和目录字段。"
+                }
+            },
+            "research-context": {
+                "directions": {
+                    "label": "研究方向",
+                    "description": "展开或收起会话的研究方向信息。"
+                },
+                "directionsText": "## Research context\n\n**Session research directions:**\n- 结构预测模型的误差来源\n- 扩散模型与 MSA 弱依赖方法对比\n- 复合物预测在药物发现中的应用边界"
+            },
+            "session-artifacts": {
+                "files": {
+                    "label": "会话产物",
+                    "description": "查看会话产物分组及原有文件操作。"
+                }
+            },
+            "session-context-menu": {
+                "recent": {
+                    "label": "最近会话",
+                    "description": "右键最近会话，查看该会话可用操作。"
+                },
+                "project": {
+                    "label": "项目内会话",
+                    "description": "右键项目内会话，查看项目上下文中的操作。"
+                }
+            },
+            "session-title": {
+                "standard": {
+                    "label": "标准标题",
+                    "description": "查看会话标题及其编辑交互。"
+                },
+                "long": {
+                    "label": "长标题",
+                    "description": "查看长会话标题在受限区域内的展示和编辑。"
+                },
+                "longText": "蛋白质折叠领域近三年研究进展、代表论文与不同预测方法的完整对比分析"
+            },
+            "sidebar": {
+                "navigation": {
+                    "label": "项目与会话导航",
+                    "description": "查看侧边栏中的项目、会话和原有导航交互。"
+                }
+            },
+            "skill-refs": {
+                "text": {
+                    "label": "文本引用",
+                    "description": "查看组件原有的只读文本技能引用。"
+                },
+                "card": {
+                    "label": "卡片引用",
+                    "description": "查看组件原有卡片变体，可移除并重新添加。"
+                },
+                "restore": "重新添加技能"
+            },
+            "status-strip": {
+                "running": {
+                    "label": "任务运行中",
+                    "description": "查看运行中的后台任务状态，点击可展开详情。"
+                },
+                "completed": {
+                    "label": "任务已完成",
+                    "description": "查看后台任务完成后的状态。"
+                }
+            },
+            "stream": {
+                "history": {
+                    "label": "会话消息流",
+                    "description": "查看已有消息、思考和工具调用组成的会话消息流。"
+                }
+            },
+            "task-monitor": {
+                "panel": {
+                    "label": "任务监控侧栏",
+                    "description": "查看独立侧栏中的待办信息，可收起后重新打开。"
+                },
+                "restore": "重新打开任务监控"
+            },
+            "workspace-files": {
+                "files": {
+                    "label": "项目文件",
+                    "description": "查看项目文件列表及已有文件导航操作。"
+                }
+            }
+        },
         "atomicPreview": {
             "dimensions": {
                 "small": "小尺寸",
