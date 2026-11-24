@@ -2690,7 +2690,9 @@ export function ConversationMaterialExample({
             className={
               material === 'clarification'
                 ? '!min-h-0 [&_[data-testid=hil-dock]]:flex-none [&_[data-testid=hil-card]]:!flex-none [&_[data-testid=hil-question-scroll-area]]:!h-auto [&_[data-testid=hil-question-scroll-area]]:max-h-[var(--vds-reference-picker-max-height)]'
-                : 'h-[560px]'
+                : material === 'plan'
+                  ? '!min-h-0 !overflow-visible !border-0 !bg-transparent'
+                  : 'h-[560px]'
             }
           >
             {interactive ? (
@@ -2710,7 +2712,7 @@ export function ConversationMaterialExample({
                 </ConversationControls>
               </div>
             ) : material === 'plan' ? (
-              <TodoPanel continueDisabled />
+              <TodoPanel compact currentTurnOnly continueDisabled />
             ) : (
               <div className="flex h-full min-h-0 flex-col">
                 <Stream />
@@ -3247,7 +3249,7 @@ export function ComponentsPage({
       'image-preview': <ImagePreviewExample />,
       attachments: <AttachmentsExample filesOnly />,
       'conversation-messages': <Message text={t('conversation.sampleText')} />,
-      'conversation-plan': <ProcessingSample kind="plan" />,
+      'conversation-plan': <ConversationMaterialExample material="plan" compact />,
       'conversation-exceptions': <ProcessingSample kind="exceptions" scene="info" />,
       'conversation-citation-sources': <CitationSample kind="sources" />,
       'conversation-citation-markers': <CitationSample kind="markers" />,
