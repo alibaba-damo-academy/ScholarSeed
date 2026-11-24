@@ -1,7 +1,25 @@
 import { apiFetch } from '../../app/api/client.ts'
+import { openSystemPath, type SystemPathResult } from '../../api.ts'
 
 import type { MemoryGroup, MemoryScope } from './context'
 import { memoryFiles, type MemoryFile } from './files.ts'
+
+/** Open a path supplied by the memory library, including roots outside a project. */
+export async function openMemoryPath(path: string): Promise<SystemPathResult> {
+  if (!window.scholarseed?.addAuthorizedRoot)
+    return {
+      ok: false,
+      error: 'desktop bridge unavailable',
+      applicationFailure: { code: 'desktop_bridge_unavailable' },
+    }
+  try {
+    const authorized = await window.scholarseed.addAuthorizedRoot('external', path)
+    if (!authorized) return { ok: false, error: 'memory_path_authorization_failed' }
+    return await openSystemPath(path)
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
+}
 
 export interface MemoryDocumentSource {
   kind: 'memory'
