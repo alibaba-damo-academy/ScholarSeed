@@ -8794,6 +8794,7 @@ declare module 'i18next' {
         "cronPlaceholder": "0 9 * * 1-5",
         "cronHelp": "五段：分 时 日 月 星期。支持数字、*、逗号、范围和步长；星期 0 或 7 为周日。",
         "invalidCron": "请填写有效的五段 Cron 表达式，例如 0 9 * * 1-5。",
+        "modelRequired": "请选择可用模型。登录账号或配置自己的模型连接后即可选择。",
         "invalidPlan": "计划时间已过期、不存在或无可执行日期，请调整后重试。",
         "shortMonth": "没有该日期的月份将跳过，不会提前执行。",
         "timezoneLabel": "时区",
