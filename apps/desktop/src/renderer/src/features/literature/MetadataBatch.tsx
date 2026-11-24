@@ -143,10 +143,7 @@ function MetadataBatchView({
                   key={entry.id}
                   className="flex min-w-0 items-center gap-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)]"
                 >
-                  <span
-                    className="min-w-0 flex-1 truncate text-[var(--vds-text-primary)]"
-                    title={entry.title}
-                  >
+                  <span className="min-w-0 flex-1 truncate text-[var(--vds-text-primary)]">
                     {entry.title}
                   </span>
                   <span className="shrink-0 text-[var(--vds-text-secondary)]">

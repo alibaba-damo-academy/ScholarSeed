@@ -497,7 +497,6 @@ function Row({
         <div className={STICKY_CELLS_CLASS}>
           <span
             className={`size-[var(--vds-library-unread-indicator-size)] rounded-full${isNew ? ' is-on bg-[var(--vds-brand-bg-default)]' : ''}`}
-            title={isNew ? literature('list.newImport') : undefined}
           />
           <span
             onClick={(event) => event.stopPropagation()}
@@ -590,10 +589,7 @@ function ZoteroTreeNode({
             if (node.key === ZOTERO_LIBRARY_ROOT_KEY) onToggleUnfiled(checked)
           }}
         />
-        <span
-          className="min-w-0 flex-1 truncate text-xs text-[var(--vds-text-primary)]"
-          title={node.name}
-        >
+        <span className="min-w-0 flex-1 truncate text-xs text-[var(--vds-text-primary)]">
           {node.name}
         </span>
         <span className="flex-none text-[11px] text-[var(--vds-text-secondary)]">
@@ -1731,10 +1727,7 @@ export function LiteratureList({
                         size: 15,
                         strokeWidth: 1.8,
                       })}
-                      <strong
-                        className="block min-w-0 truncate text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]"
-                        title={record.name}
-                      >
+                      <strong className="block min-w-0 truncate text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
                         {record.name}
                       </strong>
                     </div>
@@ -1768,10 +1761,7 @@ export function LiteratureList({
                   />
                 ) : null}
                 {record.title ? (
-                  <p
-                    className="m-0 mt-[var(--vds-space-3)] truncate text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]"
-                    title={record.title}
-                  >
+                  <p className="m-0 mt-[var(--vds-space-3)] truncate text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
                     <span className="text-[var(--vds-text-secondary)]">
                       {literature('pdfImport.title')}
                     </span>

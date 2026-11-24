@@ -10545,6 +10545,7 @@ declare module 'i18next' {
             "diagnostic": "{{message}} {{detail}}"
         },
         "tabs": {
+            "newTabTooltip": "新建页签",
             "newTab": "新标签页",
             "projectFiles": "项目文件",
             "projectExplorer": "项目资源管理器",

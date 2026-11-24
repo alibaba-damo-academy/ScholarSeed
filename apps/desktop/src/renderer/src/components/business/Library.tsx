@@ -33,6 +33,7 @@ export const LIBRARY_HEADER_ACTION_CLASS =
 export const LibraryToolbarTarget = createContext<HTMLElement | null | undefined>(undefined)
 export const LibraryToolbarTrailing = createContext<React.ReactNode>(null)
 export const LibrarySelectionChange = createContext<((selected: boolean) => void) | null>(null)
+const LibraryActionsCollapsed = createContext(false)
 
 export function LibraryLoading(): React.JSX.Element {
   return (
@@ -47,45 +48,48 @@ export const LibraryAction = React.forwardRef<
   (
     { label, collapsible = true, showChevron = true, icon = <Plus />, className, ...props },
     ref
-  ) => (
-    <Tooltip content={label} disabled={!collapsible} portalled side="bottom">
-      <Button
-        {...props}
-        ref={ref}
-        aria-label={label}
-        icon={icon}
-        className={[
-          'relative overflow-hidden',
-          collapsible &&
-            'group-data-[compact=true]/library-toolbar:aspect-square group-data-[compact=true]/library-toolbar:!px-0 group-data-[search-open=true]/library-toolbar:aspect-square group-data-[search-open=true]/library-toolbar:!px-0',
-          className,
-        ]
-          .filter(Boolean)
-          .join(' ')}
-      >
-        <span
-          data-library-action-label={collapsible ? '' : undefined}
-          className={
-            collapsible
-              ? 'w-max group-data-[compact=true]/library-toolbar:absolute group-data-[compact=true]/library-toolbar:invisible group-data-[search-open=true]/library-toolbar:absolute group-data-[search-open=true]/library-toolbar:invisible'
-              : undefined
-          }
+  ) => {
+    const collapsed = useContext(LibraryActionsCollapsed)
+    return (
+      <Tooltip content={label} disabled={!collapsible || !collapsed} portalled side="bottom">
+        <Button
+          {...props}
+          ref={ref}
+          aria-label={label}
+          icon={icon}
+          className={[
+            'relative overflow-hidden',
+            collapsible &&
+              'group-data-[compact=true]/library-toolbar:aspect-square group-data-[compact=true]/library-toolbar:!px-0 group-data-[search-open=true]/library-toolbar:aspect-square group-data-[search-open=true]/library-toolbar:!px-0',
+            className,
+          ]
+            .filter(Boolean)
+            .join(' ')}
         >
-          {label}
-        </span>
-        {showChevron && (
-          <ChevronDown
-            data-library-action-chevron
+          <span
+            data-library-action-label={collapsible ? '' : undefined}
             className={
               collapsible
-                ? 'group-data-[compact=true]/library-toolbar:hidden group-data-[search-open=true]/library-toolbar:hidden'
+                ? 'w-max group-data-[compact=true]/library-toolbar:absolute group-data-[compact=true]/library-toolbar:invisible group-data-[search-open=true]/library-toolbar:absolute group-data-[search-open=true]/library-toolbar:invisible'
                 : undefined
             }
-          />
-        )}
-      </Button>
-    </Tooltip>
-  )
+          >
+            {label}
+          </span>
+          {showChevron && (
+            <ChevronDown
+              data-library-action-chevron
+              className={
+                collapsible
+                  ? 'group-data-[compact=true]/library-toolbar:hidden group-data-[search-open=true]/library-toolbar:hidden'
+                  : undefined
+              }
+            />
+          )}
+        </Button>
+      </Tooltip>
+    )
+  }
 )
 
 LibraryAction.displayName = 'LibraryAction'
@@ -226,7 +230,6 @@ export function LibraryToolbar({
       variant="outline"
       size="md"
       label={t('refreshLibrary')}
-      title={t('refreshLibrary')}
       disabled={refreshing}
       loading={refreshing}
       icon={<RefreshCcw />}
@@ -344,7 +347,12 @@ export function LibraryToolbar({
     </div>
   )
   if (target === null) return <></>
-  return target ? createPortal(toolbar, target) : toolbar
+  const actions = (
+    <LibraryActionsCollapsed.Provider value={compact || (disclosureSearch && expanded)}>
+      {toolbar}
+    </LibraryActionsCollapsed.Provider>
+  )
+  return target ? createPortal(actions, target) : actions
 }
 
 export function LibraryFilter({
@@ -373,7 +381,6 @@ export function LibraryFilter({
           size="md"
           className={`${LIBRARY_HEADER_ACTION_CLASS} max-w-full whitespace-nowrap`}
           aria-label={label}
-          title={options.find((option) => option.value === value)?.label}
         >
           <span className="min-w-0 truncate">{label}</span>
           <Funnel

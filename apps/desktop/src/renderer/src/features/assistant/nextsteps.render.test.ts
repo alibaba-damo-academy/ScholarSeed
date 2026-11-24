@@ -149,7 +149,7 @@ test('compact next-step options wrap complete labels, expose descriptions and pr
           JSON.stringify({ width, sample, geometry })
         )
         await expect(button).toHaveText(option.label)
-        await expect(button).toHaveAttribute('title', option.description)
+        await expect(button).not.toHaveAttribute('title')
         await button.focus()
         await page.keyboard.press('Enter')
         assert.deepEqual(
