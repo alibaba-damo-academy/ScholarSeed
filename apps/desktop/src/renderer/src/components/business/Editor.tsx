@@ -1,6 +1,5 @@
 import React from 'react'
 import type { ComposerDraftStore } from '../../draft'
-import { AttachmentContainer } from '../primitive'
 import { Input, Textarea, type TextareaProps } from '../ui'
 import { acceptsPrediction } from '../../prediction'
 
@@ -61,7 +60,7 @@ export interface ComposerEditorReference {
   key: string
   content: React.ReactNode
   onRemove?: () => void
-  removeLabel?: string
+  removeOnBackspace?: boolean
 }
 
 interface ComposerEditorProps extends Omit<
@@ -225,44 +224,6 @@ export const ComposerEditor = React.memo(function ComposerEditor({
   const boundaries = React.useRef<(HTMLInputElement | null)[]>([])
   const pendingBoundary = React.useRef<number | null>(null)
   const hasReferences = Boolean(references?.length)
-  const editorRoot = React.useRef<HTMLDivElement>(null)
-  const [caretPosition, setCaretPosition] = React.useState<number | 'text' | null>(null)
-  const backspaceKey =
-    allSelected || caretPosition === null
-      ? undefined
-      : caretPosition === 'text'
-        ? references?.at(-1)?.key
-        : references?.[caretPosition - 1]?.key
-  const syncCaretPosition = React.useCallback(() => {
-    const root = editorRoot.current
-    const active = root?.ownerDocument.activeElement
-    if (!root || !active || !root.contains(active)) {
-      setCaretPosition(null)
-      return
-    }
-    // Keep the caret's target visible when focus moves from that caret to its remove button.
-    if (active.matches('[data-caret-adjacent="true"] > [data-slot="attachment-remove"]')) return
-    const boundary = boundaries.current.findIndex((input) => input === active)
-    const input = inputRef.current
-    const host = templateInput.current?.parentElement
-    const selection = host?.ownerDocument.getSelection()
-    const range = selection?.rangeCount ? selection.getRangeAt(0) : null
-    const atTextStart =
-      input && active === input
-        ? input.selectionStart === 0 && input.selectionEnd === 0
-        : host &&
-          host.contains(active) &&
-          range?.collapsed &&
-          host.contains(range.startContainer) &&
-          templateRangeStart(host, range) === 0
-    setCaretPosition(boundary >= 0 ? boundary : atTextStart ? 'text' : null)
-  }, [inputRef])
-  React.useEffect(() => {
-    const document = editorRoot.current?.ownerDocument
-    if (!document || !hasReferences || props.disabled || props.readOnly) return
-    document.addEventListener('selectionchange', syncCaretPosition)
-    return () => document.removeEventListener('selectionchange', syncCaretPosition)
-  }, [hasReferences, props.disabled, props.readOnly, syncCaretPosition])
   React.useLayoutEffect(() => {
     if (pendingBoundary.current === null) return
     const boundary = boundaries.current[Math.min(pendingBoundary.current, references?.length ?? 0)]
@@ -425,32 +386,6 @@ export const ComposerEditor = React.memo(function ComposerEditor({
   const focusPlainStart = (): void => {
     inputRef.current?.focus()
     inputRef.current?.setSelectionRange(0, 0)
-    syncCaretPosition()
-  }
-  const focusTracking = {
-    ref: editorRoot,
-    onFocus: syncCaretPosition,
-    onBlur: (event: React.FocusEvent<HTMLDivElement>) => {
-      if (!event.currentTarget.contains(event.relatedTarget)) setCaretPosition(null)
-    },
-  }
-  const referenceContent = (reference: ComposerEditorReference): React.ReactNode => {
-    if (!editable || !reference.onRemove || !reference.removeLabel) return reference.content
-    return (
-      <AttachmentContainer
-        data-caret-adjacent={backspaceKey === reference.key}
-        removeLabel={reference.removeLabel}
-        removeVisibility={backspaceKey === reference.key ? 'always' : 'hover'}
-        onRemove={() => {
-          reference.onRemove?.()
-          const field = templateInput.current
-          if (field) focusTemplateField(field)
-          else focusPlainStart()
-        }}
-      >
-        {reference.content}
-      </AttachmentContainer>
-    )
   }
   const handleReferenceAtTextStart = (
     event: React.KeyboardEvent<HTMLTextAreaElement | HTMLSpanElement>
@@ -465,7 +400,7 @@ export const ComposerEditor = React.memo(function ComposerEditor({
         return true
       }
     }
-    if (event.key === 'Backspace' && unmodified && last?.removeLabel && last.onRemove) {
+    if (event.key === 'Backspace' && unmodified && last?.removeOnBackspace && last.onRemove) {
       event.preventDefault()
       last.onRemove()
       return true
@@ -602,11 +537,7 @@ export const ComposerEditor = React.memo(function ComposerEditor({
       notifyChange()
     }
     return (
-      <div
-        {...focusTracking}
-        data-testid="composer-template"
-        className={`w-full min-w-0 ${typographyClassName}`}
-      >
+      <div data-testid="composer-template" className={`w-full min-w-0 ${typographyClassName}`}>
         <div
           className="whitespace-pre-wrap pr-[var(--vds-space-2)] [overflow-wrap:anywhere] leading-[var(--vds-composer-template-field-height)]"
           onClick={(event) => {
@@ -629,7 +560,7 @@ export const ComposerEditor = React.memo(function ComposerEditor({
             >
               {editable &&
                 referenceBoundary(index, () => focusTemplateStart(templateInput.current))}
-              {referenceContent(reference)}
+              {reference.content}
             </div>
           ))}
           <span
@@ -817,11 +748,9 @@ export const ComposerEditor = React.memo(function ComposerEditor({
   )
   return (
     <div
-      {...focusTracking}
       className={`relative w-full min-w-0 ${typographyClassName}`}
       onPointerDownCapture={() => setAllSelected(false)}
       onBlur={(event) => {
-        focusTracking.onBlur(event)
         if (!event.currentTarget.contains(event.relatedTarget)) setAllSelected(false)
       }}
       onKeyDownCapture={(event) => {
@@ -859,7 +788,7 @@ export const ComposerEditor = React.memo(function ComposerEditor({
                 data-testid={allSelected ? 'composer-selected-reference' : undefined}
                 className={`flex max-w-full shrink-0 items-center ${allSelected ? 'bg-[var(--vds-brand-light-bg-default)]' : ''}`}
               >
-                {referenceContent(reference)}
+                {reference.content}
               </div>
             </React.Fragment>
           ))}
