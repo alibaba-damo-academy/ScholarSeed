@@ -1,0 +1,1 @@
+Using the Count summary in this project, how many more completions did sample A have than sample B? Give the source counts for both samples.
