@@ -177,7 +177,11 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
     case 'link':
       return <UI.Link href="https://example.com">{t('menus.support')}</UI.Link>
     case 'ellipsis-text':
-      return <UI.EllipsisText>{t('theme.description')}</UI.EllipsisText>
+      return (
+        <UI.EllipsisText tooltipPortalled wrapperClassName="w-[var(--vds-example-ellipsis-width)]">
+          {t('theme.description')}
+        </UI.EllipsisText>
+      )
     case 'label-form':
       return (
         <div className="grid w-full gap-[var(--vds-space-2)]">
