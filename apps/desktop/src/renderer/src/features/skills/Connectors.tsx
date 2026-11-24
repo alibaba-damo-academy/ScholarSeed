@@ -446,16 +446,21 @@ export function Connectors({
             </span>
           </Tooltip>
         ) : (
-          <IconButton
-            size="xs"
-            variant="tertiary"
-            label={t(installing === item.id ? 'upload.installing' : 'connectors.install')}
-            icon={<IconFont type="line-operation-add" />}
-            loading={installing === item.id}
-            disabled={busy}
-            onClick={() => void install(item)}
-            data-testid={`connector-install-${item.id}`}
-          />
+          <Tooltip
+            portalled
+            content={t(installing === item.id ? 'upload.installing' : 'connectors.install')}
+          >
+            <IconButton
+              size="xs"
+              variant="tertiary"
+              label={t(installing === item.id ? 'upload.installing' : 'connectors.install')}
+              icon={<IconFont type="line-operation-add" />}
+              loading={installing === item.id}
+              disabled={busy}
+              onClick={() => void install(item)}
+              data-testid={`connector-install-${item.id}`}
+            />
+          </Tooltip>
         )
       ) : !item.installed && part !== 'activation' ? (
         <Button size="md" variant="primary" disabled={busy} onClick={() => void install(item)}>
