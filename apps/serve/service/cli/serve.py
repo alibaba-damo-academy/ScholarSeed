@@ -434,6 +434,7 @@ def serve_main(argv: Optional[List[str]] = None) -> int:
         parent_control=(
             ParentControl(
                 app.state.activities,
+                system_resumed=app.state.system_resumed,
                 interrupt_running=app.state.session_service.interrupt_running_for_update,
                 drain_attachments=app.state.runtime_service.drain_for_update,
                 prepare_update=app.state.session_service.prepare_for_update_shutdown,

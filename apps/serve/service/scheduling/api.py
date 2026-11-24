@@ -18,6 +18,7 @@ from service.chat.persistence.catalog import SessionPrincipal
 from service.chat.runtime.live import LiveSession
 from service.chat.service.scheduling import ScheduledCreation
 from service.chat.service.sessions import SessionService
+from service.content.domain.model import ContentError
 from service.identity.utils import (
     OWNERSHIP_AXIS_DEFAULT,
     OWNERSHIP_AXIS_STATE,
@@ -66,8 +67,13 @@ class SaveSchedule(BaseModel):
 
 
 def _check_project(store: ScheduleStore, project_id: str) -> None:
-    project = next((item for item in store.content.projects() if item.id == project_id), None)
-    if project is None:
+    try:
+        project = store.content.project(project_id)
+    except ContentError as error:
+        if error.code != "unknown_project":
+            raise
+        raise HTTPException(404, "schedule_project_unavailable") from error
+    if project.id != project_id:
         raise HTTPException(404, "schedule_project_unavailable")
     if not project.available or project.archived_at is not None:
         raise HTTPException(409, "schedule_project_unavailable")

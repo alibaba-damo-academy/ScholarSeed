@@ -4755,6 +4755,8 @@ def _compose_app(
             app.state.runtime_service.toolchain,
         ),
     )
+    catalog.project_changed = scheduler.project_changed
+    app.state.system_resumed = scheduler.system_resumed
     schedule_router = mount_schedule_bridge(
         app, schedule_store, scheduler, app.state.session_service, activities
     )

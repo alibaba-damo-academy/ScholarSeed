@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -46,7 +47,10 @@ class Content:
     def __init__(self, root: Path) -> None:
         self.root = root
 
-    def resolve(self, project: str, path: str):
+    def project(self, project_id):
+        return next(item for item in self.projects() if item.id == project_id)
+
+    def resolve(self, project: str, path: str, *, read_only: bool = False):
         return str(self.root / project / "project.sqlite3")
 
 
@@ -114,7 +118,7 @@ class ConversationContract(unittest.IsolatedAsyncioTestCase):
 
 
 class SchedulingContract(unittest.IsolatedAsyncioTestCase):
-    async def test_periodic_scan_performs_io_off_the_http_loop(self):
+    async def test_deadline_dispatch_performs_io_off_the_http_loop(self):
         loop_thread = threading.get_ident()
         project = SimpleNamespace(id="project", available=True, archived_at=None)
         store = Mock()
@@ -128,6 +132,9 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
             return read
 
         store.content.projects.side_effect = observe([project])
+        store.content.project.side_effect = observe(project)
+        deadlines = iter([1.0, None])
+        store.next_deadline.side_effect = lambda _: next(deadlines)
         store.recover.side_effect = observe([])
         store.due.side_effect = observe(["task"])
         store.claim.side_effect = observe({"status": RunState.RUNNING})
@@ -143,11 +150,151 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
             await asyncio.wait_for(executed.wait(), 2)
         finally:
             await scheduler.close()
-        self.assertGreaterEqual(store.content.projects.call_count, 2)
+        store.content.projects.assert_called_once()
         store.recover.assert_called_once()
         store.due.assert_called_once()
         store.claim.assert_called_once()
         self.assertNotIn(loop_thread, io_threads)
+
+    async def test_commits_rearm_only_the_affected_project_and_resume_checks_wall_time(self):
+        a = SimpleNamespace(id="a", available=True, archived_at=None)
+        b = SimpleNamespace(id="b", available=True, archived_at=None)
+        self.store.content.projects = Mock(return_value=[a, b])
+        self.store.content.project = {"a": a, "b": b}.__getitem__
+        scheduler = Scheduler(self.store, AsyncMock())
+        original = self.store.next_deadline
+        checked = asyncio.Queue()
+        loop = asyncio.get_running_loop()
+
+        def read(project):
+            at = original(project)
+            loop.call_soon_threadsafe(checked.put_nowait, (project, at))
+            return at
+
+        async def checked_once():
+            return await asyncio.wait_for(checked.get(), 2)
+
+        async def save(identity, schedule, revision=None, enabled=True):
+            return await asyncio.to_thread(
+                self.store.save, "b", identity, "owner", "actor", schedule, revision, enabled
+            )
+
+        clock = [time.time()]
+        with (
+            patch.object(self.store, "next_deadline", side_effect=read),
+            patch("service.scheduling.service.time.time", side_effect=lambda: clock[0]),
+        ):
+            await scheduler.start()
+            try:
+                self.assertEqual(
+                    {await checked_once(), await checked_once()}, {("a", None), ("b", None)}
+                )
+                daily = self.schedule.model_copy(
+                    update={"frequency": Frequency.INTERVAL, "interval_minutes": 20}
+                )
+                late = await save("later", daily)
+                self.assertEqual(await checked_once(), ("b", late["next_at"]))
+                early = await save("earlier", daily.model_copy(update={"interval_minutes": 1}))
+                self.assertLess(early["next_at"], late["next_at"])
+                self.assertEqual(await checked_once(), ("b", early["next_at"]))
+                edited = await save("earlier", daily, early["revision"])
+                self.assertEqual(await checked_once(), ("b", late["next_at"]))
+                await asyncio.to_thread(
+                    self.store.delete, "b", "earlier", "owner", edited["revision"]
+                )
+                self.assertEqual(await checked_once(), ("b", late["next_at"]))
+                paused = await save("later", daily, late["revision"], False)
+                self.assertEqual(await checked_once(), ("b", None))
+                with self.assertRaises(ScheduleConflict):
+                    await save("later", daily, late["revision"])
+                active = await save("later", daily, paused["revision"])
+                self.assertEqual(await checked_once(), ("b", active["next_at"]))
+                async with asyncio.timeout(2):
+                    while scheduler._deadlines.get("b") != active["next_at"]:
+                        await asyncio.sleep(0)
+                clock[0] = active["next_at"] + 1
+                scheduler.system_resumed()
+                self.assertEqual(await checked_once(), ("b", active["next_at"]))
+                project, next_at = await checked_once()
+                self.assertEqual(project, "b")
+                self.assertGreater(next_at, clock[0])
+                scheduler.execute.assert_awaited_once()
+                self.store.content.projects.assert_called_once()
+                runs = self.store.list("b", "owner")["runs"]
+                self.assertEqual([r["task_id"] for r in runs], ["later"])
+            finally:
+                await scheduler.close()
+
+    async def test_edit_during_initial_read_is_not_lost_when_the_read_returns_empty(self):
+        project = SimpleNamespace(id="project", archived_at=None, available=True)
+        store = Mock()
+        store.content.projects.return_value = [project]
+        store.content.project.return_value = project
+        store.recover.return_value = []
+        store.due.return_value = ["new-task"]
+        store.claim.return_value = {"status": RunState.RUNNING}
+        loop = asyncio.get_running_loop()
+        entered = asyncio.Event()
+        release = threading.Event()
+        executed = asyncio.Event()
+        reads = iter([None, 1.0, None])
+
+        def read(project_id):
+            value = next(reads)
+            if not release.is_set():
+                loop.call_soon_threadsafe(entered.set)
+                if not release.wait(2):
+                    raise TimeoutError("initial deadline read was not released")
+            return value
+
+        async def execute(run):
+            executed.set()
+
+        store.next_deadline.side_effect = read
+        scheduler = Scheduler(store, execute)
+        await scheduler.start()
+        try:
+            await asyncio.wait_for(entered.wait(), 2)
+            await asyncio.to_thread(store.on_change, project.id)
+            release.set()
+            await asyncio.wait_for(executed.wait(), 2)
+            store.content.projects.assert_called_once()
+            store.claim.assert_called_once_with(project.id, "new-task")
+        finally:
+            release.set()
+            await scheduler.close()
+
+    async def test_timer_fires_without_a_change_or_resume_and_disarms_after_once(self):
+        project = SimpleNamespace(id="project", available=True, archived_at=None)
+        self.store.content.projects = Mock(return_value=[project])
+        self.store.content.project = Mock(return_value=project)
+        once = self.schedule.model_copy(
+            update={"frequency": Frequency.ONCE, "once_date": "2099-01-01"}
+        )
+        deadline = once.next_after(time.time())
+        origin = time.monotonic()
+
+        def wall_time():
+            return deadline - 0.35 + (time.monotonic() - origin)
+
+        executed = asyncio.Event()
+
+        async def execute(run):
+            self.store.finish("project", run["run_id"], RunState.COMPLETED)
+            executed.set()
+
+        with patch("service.scheduling.service.time.time", side_effect=wall_time):
+            self.store.save("project", "once", "owner", "actor", once, None, True)
+            scheduler = Scheduler(self.store, execute)
+            await scheduler.start()
+            try:
+                await asyncio.wait_for(executed.wait(), 3)
+                self.assertIsNone(self.store.next_deadline("project"))
+                history = self.store.list("project", "owner")["runs"]
+                self.assertEqual([r["status"] for r in history], [RunState.COMPLETED])
+                self.store.content.projects.assert_called_once()
+            finally:
+                await scheduler.close()
 
     async def test_manual_run_waits_for_inflight_recovery_of_the_same_project(self):
         loop = asyncio.get_running_loop()
@@ -184,6 +331,8 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         store.content.projects.return_value = [
             SimpleNamespace(id="project", available=True, archived_at=None)
         ]
+        store.content.project.return_value = store.content.projects.return_value[0]
+        store.next_deadline.return_value = 1.0
         store.recover.return_value = []
         store.due.return_value = ["task"]
 
