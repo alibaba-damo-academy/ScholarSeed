@@ -4,6 +4,7 @@ import { buildSessionOpenRequest } from '../../api.ts'
 import {
   getSessionMemory,
   loadMemoryDocument,
+  openMemoryPath,
   synchronizeMemoryChanges,
   memoryErrorKey,
   memoryJobRunning,
@@ -25,6 +26,61 @@ const state: SessionMemoryState = {
   can_generate: true,
   busy: false,
 }
+
+test('memory OS actions authorize the exact service path before opening on either platform', async () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  const calls: unknown[][] = []
+  let authorized = true
+  let authorizationError = false
+  let openResult = { ok: true, error: '' }
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      scholarseed: {
+        addAuthorizedRoot: async (scope: string, path: string) => {
+          calls.push(['authorize', scope, path])
+          if (authorizationError) throw new Error('authorization unavailable')
+          return authorized
+        },
+        openPath: async (path: string) => {
+          calls.push(['open', path])
+          return openResult
+        },
+      },
+    },
+  })
+  try {
+    for (const path of [
+      '/Users/researcher/.scholarseed/memory/',
+      'C:\\Users\\researcher\\.scholarseed\\memory\\MEMORY.md',
+    ]) {
+      calls.length = 0
+      assert.equal((await openMemoryPath(path)).ok, true)
+      assert.deepEqual(calls, [
+        ['authorize', 'external', path],
+        ['open', path],
+      ])
+    }
+    calls.length = 0
+    authorized = false
+    assert.equal((await openMemoryPath('/memory/')).ok, false)
+    assert.deepEqual(calls, [['authorize', 'external', '/memory/']])
+    authorizationError = true
+    assert.equal((await openMemoryPath('/memory/')).error, 'authorization unavailable')
+    authorizationError = false
+    authorized = true
+    openResult = { ok: false, error: 'file does not exist' }
+    assert.deepEqual(await openMemoryPath('/memory/missing.md'), openResult)
+    Reflect.deleteProperty(window.scholarseed, 'addAuthorizedRoot')
+    assert.equal(
+      (await openMemoryPath('/memory/')).applicationFailure?.code,
+      'desktop_bridge_unavailable'
+    )
+  } finally {
+    if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
+})
 
 test('memory document loading uses authorized library content and rejects absent or unreadable files', async () => {
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')

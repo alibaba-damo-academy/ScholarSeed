@@ -435,6 +435,17 @@ The packaged default configuration source for a Windows per-user installation us
 ## Windows Session Directory Attribute Permissions
 
 Historical unassigned sessions continue to use Home/service/sessions/session-ID after acquiring Literature Overview project membership. Their branches receive independent session directories in the project. New unassigned sessions use the registered Literature Overview project. The composition root passes only the three product directories Home, service, and sessions to sandbox permission preparation, adding non-inheritable read-attributes permission to each directory itself. It does not grant permissions recursively, expose directory listing or private file contents, or change UAC. Private-directory validation accepts this exact metadata permission; file permissions and inherited/content permissions remain strictly rejected. Home/projects remains in use for Trace ledger lookup and is not repurposed as the session workspace.
+
+Bridge execution contexts use the OS-resolved ProgramData account/profile namespace
+on Windows. Resource preparation grants the verified sandbox group shared read
+access to live contexts and traversal within the product-owned namespace; it does
+not repair ProgramData or user-profile permissions. Only trusted host authorities
+may write these files, and the server still enforces live-turn authority and
+revocation. This policy does not provide peer-session credential confidentiality.
+macOS retains its private Home store and per-execution read scope. See the
+[Bridge authorization contract](../../docs/architecture/serve.md#product-tool-contract-discovery-and-bounded-correction)
+for the platform boundaries and required real-runtime verification.
+
 <a id="启动健康与能力"></a>
 ## Startup Health and Capabilities
 
