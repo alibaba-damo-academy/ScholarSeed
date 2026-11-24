@@ -427,10 +427,11 @@ test('execution history uses list rows and exposes offline failure on keyboard f
   await withOverview(async (page) => {
     await expect(page.getByRole('columnheader')).toHaveCount(0)
     await expect(page.getByRole('list', { name: 'history' })).toBeVisible()
+    const row = page.getByTestId('schedule-run-row')
+    await expect(row.getByText(/ -$/)).toBeVisible()
     const status = page.getByTestId('schedule-run-status')
     await status.focus()
     await expect(page.getByText('failureReasons.offline')).toBeVisible()
-    const row = page.getByTestId('schedule-run-row')
     await row.click()
     assert.equal(
       await page.evaluate(() => (window as unknown as { probe: { opened?: string } }).probe.opened),
