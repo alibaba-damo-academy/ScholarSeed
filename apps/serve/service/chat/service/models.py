@@ -985,6 +985,20 @@ class ModelService:
         document = self._profiles.list(owner_id=self._owner_id(user_id))
         return self._available_key(model_key, config, document, user_id=user_id)
 
+    def is_model_selectable(self, model_key: str, user_id: str) -> bool:
+        """Check a pinned connection against current credentials without changing the default."""
+        config = self._config()
+        owner_id = self._owner_id(user_id)
+        document = self._profiles.list(owner_id=owner_id)
+        models = self._catalog_models(config, document)
+        # A scheduled run can outlive the login that supplied its stored actor ID.
+        gateway_user = (
+            user_id if self._account_tokens is None or self._account_tokens.current(user_id) else ""
+        )
+        self._mark_gateway_credential_gate(models, config, gateway_user)
+        self._mark_subscription_gate(models, owner_id)
+        return any(row["key"] == model_key and not row.get("disabled") for row in models)
+
     def title_model_key(self, model_key: str, user_id: str) -> str:
         profile_id, _model_id = parse_personal_model_key(model_key)
         if profile_id or user_id.strip() in ("", LOCAL_USER_ID):

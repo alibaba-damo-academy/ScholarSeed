@@ -101,7 +101,9 @@ export function Configuration({
     assistantSourceAvailable(source, project.id)
   )
   const source = sources.find((entry) => entry.id === sourceId)
-  const model = state.catalog.models.find((entry) => entry.key === value.model_key)
+  const model = state.catalog.models.find(
+    (entry) => entry.key === value.model_key && !entry.disabled
+  )
   const efforts = declaredEffortValues(model)
   const unifiedPicker = supportsImportPickerTarget(
     window.scholarseed?.platform,
