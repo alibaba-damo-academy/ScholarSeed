@@ -1313,14 +1313,11 @@ export function Composer({
         return {
           key: `${reference.type}:${reference.id}`,
           inline: reference.type === 'skill',
-          removeLabel:
-            reference.type === 'skill'
-              ? t('skills.removeNamed', { title: reference.title })
-              : undefined,
+          removeOnBackspace: reference.type === 'skill',
           attachment: reference,
           content:
             reference.type === 'skill' ? (
-              <ComposerSkillRefs refs={[reference]} onRemove={onRemove} />
+              <ComposerSkillRefs refs={[reference]} />
             ) : (
               <DraftAttachments
                 refs={[reference]}

@@ -13,9 +13,7 @@ import {
 } from '../ui'
 
 const REMOVE_CLASS_NAME =
-  'absolute -right-[var(--vds-space-1)] -top-[var(--vds-space-1)] z-[var(--vds-z-local-control)] !size-[var(--vds-space-4)] !min-h-0 !min-w-0 !rounded-[var(--vds-radius-circle)] !border-0 !bg-[var(--vds-attachment-remove-bg)] !p-0 !text-[var(--vds-static-white)] hover:!bg-[var(--vds-static-black)]'
-const REMOVE_AUTO_VISIBILITY =
-  'pointer-events-none opacity-0 group-hover/attachment:pointer-events-auto group-hover/attachment:opacity-[var(--vds-opacity-full)] group-focus-within/attachment:pointer-events-auto group-focus-within/attachment:opacity-[var(--vds-opacity-full)]'
+  'pointer-events-none absolute -right-[var(--vds-space-1)] -top-[var(--vds-space-1)] z-[var(--vds-z-local-control)] !size-[var(--vds-space-4)] !min-h-0 !min-w-0 !rounded-[var(--vds-radius-circle)] !border-0 !bg-[var(--vds-attachment-remove-bg)] !p-0 !text-[var(--vds-static-white)] opacity-0 hover:!bg-[var(--vds-static-black)] group-hover/attachment:pointer-events-auto group-hover/attachment:opacity-[var(--vds-opacity-full)] group-focus-within/attachment:pointer-events-auto group-focus-within/attachment:opacity-[var(--vds-opacity-full)]'
 
 const REFERENCE_PREVIEW_OFFSET = 8
 
@@ -133,12 +131,8 @@ export const AttachmentContainer = React.forwardRef<
   React.HTMLAttributes<HTMLDivElement> & {
     onRemove?: () => void
     removeLabel?: string
-    removeVisibility?: 'hover' | 'always'
   }
->(function AttachmentContainer(
-  { children, className, onRemove, removeLabel, removeVisibility, ...props },
-  ref
-) {
+>(function AttachmentContainer({ children, className, onRemove, removeLabel, ...props }, ref) {
   const { t } = useTranslation('ui')
   return (
     <div
@@ -153,11 +147,7 @@ export const AttachmentContainer = React.forwardRef<
           size="xs"
           variant="secondary"
           data-slot="attachment-remove"
-          className={cx(
-            REMOVE_CLASS_NAME,
-            removeVisibility === undefined && REMOVE_AUTO_VISIBILITY,
-            removeVisibility === 'hover' && 'invisible group-hover/attachment:visible'
-          )}
+          className={REMOVE_CLASS_NAME}
           label={removeLabel ?? t('tag.close')}
           icon={<X />}
           onKeyDown={(event) => {
