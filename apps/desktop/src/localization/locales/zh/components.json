@@ -355,7 +355,6 @@
     },
     "errors": {
       "reportTooLarge": "操作记录仍超过 2 MiB，反馈尚未提交。请减少操作步骤后重试；这不是截图大小限制。",
-      "screenshotLimit": "本次反馈最多添加 5 张截图。",
       "capture_failed": "页面截图失败，请重试。",
       "capture_empty": "页面截图为空，请重试。",
       "capture_too_large": "页面截图超过大小限制。",
