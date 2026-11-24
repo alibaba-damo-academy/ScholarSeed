@@ -51,7 +51,7 @@ const hooks = registerHooks({
       ? {
           format: 'module',
           shortCircuit: true,
-          source: `export const app = { isPackaged: false, getVersion: () => "0.3.0", getAppPath: () => ${JSON.stringify(directory)}, getPath: () => ${JSON.stringify(directory)} };`,
+          source: `export const session = {}; export class BrowserWindow {} export const app = { isPackaged: false, getVersion: () => "0.3.0", getAppPath: () => ${JSON.stringify(directory)}, getPath: () => ${JSON.stringify(directory)} };`,
         }
       : nextLoad(url, context)
   },
