@@ -414,21 +414,25 @@ static napi_value BridgeAbandonPreparation(napi_env environment, napi_callback_i
             if (!SSPreparationCloseChecked(NULL) || !SSCleanupCloseChecked(NULL))
                 return BridgeFail(environment, "ERR_TERMINAL_RELEASE", EIO);
             // An unauthorized helper may hold both locks while waiting for
-            // application exit. Fence its exact job before opening the journals.
+            // application exit. Verify the prepared journal before fencing
+            // its exact job, then recheck it after acquiring both locks.
             NSDictionary *request = nil;
+            NSDictionary *prepared = nil;
             NSError *failure = nil;
-            BOOL abandoned = SSParkRequestJob(config, NSBundle.mainBundle.bundleIdentifier, &request, &failure) &&
+            BOOL abandoned = SSParkRequestJob(config, NSBundle.mainBundle.bundleIdentifier, &request, &prepared, &failure) &&
                 SSCleanupOpenMaintenanceDirectory(config[@"cleanup"], &failure) &&
                 SSPreparationOpenMaintenanceDirectory(config[@"preparation"], &failure);
             if (abandoned) {
                 NSString *label = SSParkingLabel(request[@"bundleIdentifier"]);
                 NSURL *state = [NSURL fileURLWithPath:config[@"state"]];
-                abandoned = SSPreparationAbandon(request[@"updateBundleURL"], request[@"targetBundleURL"], config[@"binding"],
+                NSURL *source = request[@"updateBundleURL"], *target = request[@"targetBundleURL"];
+                abandoned = SSPreparationAbandon(source, target, config[@"binding"],
                     ^SSPreparationActivity { return SSParkingActivity(config, nil, nil); },
                     ^BOOL(NSError **error) {
                         NSDictionary *job = SSParkingJob(label, error);
                         return job && !job.count && SSParkingSystemAbsent(label, error) &&
-                            SSParkingPublisherExited(config) && SSVerifySuccession(request, state, label, SSSuccessionRollbackKey, error);
+                            SSParkingPublisherExited(config) && SSVerifySuccession(request, state, label, SSSuccessionRollbackKey, error) &&
+                            [prepared isEqual:SSPreparationAbandonSnapshot(config[@"preparation"], source, target, config[@"binding"], error)];
                     }, &failure);
             }
             if (!SSPreparationCloseChecked(NULL) || !SSCleanupCloseChecked(NULL))

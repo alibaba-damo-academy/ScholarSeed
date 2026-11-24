@@ -541,12 +541,15 @@ the previous-failure binding as a fallback.
 Startup and a fresh preparation can also abandon a matching old prepared
 request whose publisher has exited without granting installation. Desktop
 rechecks the handoff under its record lock. The native owner verifies the
-unauthorized request, the signed applications, and absence of rollback state.
+unauthorized request, the signed applications, absence of rollback state, and
+the ready preparation journal before stopping the job. A running helper must
+also have published bound readiness.
 It stops only the matching user launchd job, if present, before acquiring the
 Cleanup and Preparation locks. It then rechecks process absence, signed scope
-and preparation identities, and records a terminal cancellation through the
-normal journal protocol. The next request follows normal preparation and
-authorization. An existing native grant, system job, missing prepared evidence
+and the same preparation journal, and records a terminal cancellation through
+the normal journal protocol. The next request retains the cancelled binding
+until its own native request is published, so interruption can resume normally.
+An existing native grant, system job, missing prepared evidence
 or another live publisher does not qualify for this path.
 
 After a pre-grant timeout or error, ordinary update checks and preparation

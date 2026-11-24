@@ -2553,7 +2553,10 @@ export async function prepareMacUpdate(
           ])
         )
           return false
-        if (cancelled?.recheck()) return true
+        if (cancelled?.recheck()) {
+          const { source, target, binding } = cancelled.request
+          return { source, target, binding }
+        }
         if (
           unstarted &&
           recoveryCache &&
