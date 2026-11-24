@@ -2849,6 +2849,34 @@ function registerRefreshTimer(): void {
   setInterval(() => ensureFreshAuth(), REFRESH_CHECK_INTERVAL_MS)
 }
 
+async function restoreScheduleCredentials(win: BrowserWindow): Promise<void> {
+  const current = backend
+  await ensureFreshAuth(true)
+  if (backendManaged && current) void startDesktopSchedules(win, current)
+}
+
+async function startDesktopSchedules(win: BrowserWindow, current: BackendHandle): Promise<void> {
+  let attempt = 0
+  while (!appQuitting && !current.stopping && backend === current && aliveMainWindow() === win) {
+    try {
+      const response = await win.webContents.session.fetch(
+        `${current.baseUrl}/api/serve/schedules/start`,
+        {
+          method: 'POST',
+          credentials: 'include',
+          redirect: 'error',
+          headers: { [HOST_PROCESS_HEADER]: backendHostProcessKey() },
+        }
+      )
+      if (response.ok) return
+      if (!attempt) pushLog(`[schedules] startup request returned ${response.status}\n`)
+    } catch {
+      if (!attempt) pushLog('[schedules] startup request unavailable\n')
+    }
+    await new Promise((resolve) => setTimeout(resolve, restartDelayMs(attempt++)))
+  }
+}
+
 /** 登出后台腿: 通知账号服务吊销整族。永不 await —— 本地凭据已经清掉, 这一步失败
  *  只意味着服务端那条族要等 refresh 自然过期, 不该让用户为它等一次网络超时。 */
 async function revokeFamilyInBackground(refreshToken: string): Promise<void> {
@@ -4841,8 +4869,8 @@ async function initializeWindowServices(
   devUrl: string | undefined,
   storageWindowGeneration: number
 ): Promise<void> {
-  if (windowServices === browserWindow) return
   if (appQuitting || aliveMainWindow() !== browserWindow) return
+  if (windowServices === browserWindow) return restoreScheduleCredentials(browserWindow)
   const {
     browser: browserEnabled,
     browserAdvancedSettings,
@@ -5266,9 +5294,7 @@ async function initializeWindowServices(
   })
   void desktopReminders.start()
   registerRefreshTimer()
-  // Startup mounts the account UI and starts workspace requests at ready.
-  // Publish ready only after a due renewal has updated the shared session.
-  await ensureFreshAuth(true)
+  await restoreScheduleCredentials(browserWindow)
 }
 
 async function runStartupHarness(): Promise<void> {
