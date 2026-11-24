@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -21,7 +22,10 @@ import (
 	"github.com/alibaba-damo-academy/ScholarSeed/apps/cli/internal/files"
 )
 
-const name = "scholarseed-cli"
+const (
+	name            = "scholarseed-cli"
+	contextFileFlag = "context-file"
+)
 
 type input struct {
 	inline string
@@ -48,6 +52,8 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	root.SetIn(stdin)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
+	root.PersistentFlags().String(contextFileFlag, "",
+		"Absolute path to the private context file for a live turn (defaults to "+registry.Wire.ContextEnv+").")
 	root.SetHelpCommand(&cobra.Command{
 		Use:   "help [capability] [operation]",
 		Short: "Show offline help for a command.",
@@ -183,11 +189,16 @@ func readInput(command *cobra.Command, values input, grant client.Grant) ([]byte
 }
 
 func run(command *cobra.Command, wire catalog.Wire, op catalog.Operation, values input, callID string) map[string]json.RawMessage {
+	contextFile := command.Flags().Lookup(contextFileFlag)
+	contextPath := contextFile.Value.String()
+	if !contextFile.Changed {
+		contextPath = os.Getenv(wire.ContextEnv)
+	}
 	var grant client.Grant
 	var err error
 	withFile := command.Flags().Changed("request-file")
 	if withFile {
-		grant, err = client.ReadGrant(wire)
+		grant, err = client.ReadGrant(wire, contextPath)
 		if err != nil {
 			return failure(err)
 		}
@@ -201,7 +212,7 @@ func run(command *cobra.Command, wire catalog.Wire, op catalog.Operation, values
 		return failure(client.Failure{Code: "bridge_invalid_parameters", Next: "Provide one UTF-8 JSON object. See " + help(command) + "."})
 	}
 	if !withFile {
-		grant, err = client.ReadGrant(wire)
+		grant, err = client.ReadGrant(wire, contextPath)
 		if err != nil {
 			return failure(err)
 		}
