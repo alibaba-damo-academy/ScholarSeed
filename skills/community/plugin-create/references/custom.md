@@ -17,12 +17,12 @@ For an editor, reuse the [interaction scaffold](interaction.md#start-from-the-in
 Copy the template to `components/evidence-badge/` in the editable plugin source. In a build directory under `work/`, put copies of `package.json`, `view.jsx` and `layout.openui`, then run:
 
 ```sh
-npm install --ignore-scripts --no-audit
+npm install --ignore-scripts --no-audit --registry=https://registry.npmjs.org/
 npm run build
 node --check entry.js
 ```
 
-Copy `entry.js` and the generated `package-lock.json` back next to the source; rebuild from the lock with `npm ci --ignore-scripts`. When the registry is unreachable, use `npm ci --offline --ignore-scripts` if all locked dependencies are cached, or build in an authorized environment and bring back the verified entry and lock. Keep any notices required by bundled dependencies. Leave `node_modules`, dev servers and remote scripts out of the plugin.
+Use the official npm registry or choose one supported mirror for the build: `https://registry.npmmirror.com/` or `https://mirrors.cloud.tencent.com/npm/`. Pass the selected registry on the command line. Copy `entry.js` and the generated `package-lock.json` back next to the source; rebuild from the lock with `npm ci --ignore-scripts --registry=<selected-registry>`. When the registry is unreachable, use `npm ci --offline --ignore-scripts` if all locked dependencies are cached, or build in an authorized environment and bring back the verified entry and lock. Keep any notices required by bundled dependencies. Leave `node_modules`, dev servers and remote scripts out of the plugin.
 
 Use executable component registration (`schema: 2`): add the object below to the root descriptor's `components` list. Use the live authoring contract for the host range and a private slot owned by the plugin. For this display component, set the plugin's `capabilities` to `[]`.
 

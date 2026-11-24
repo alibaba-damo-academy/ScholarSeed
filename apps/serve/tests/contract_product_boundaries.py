@@ -97,9 +97,17 @@ def test_network_domain_policy() -> None:
         "allowed_network_domains"
     ]
     check(
-        "product and packaged manifests grant only the exact PaperHub host",
-        domains == packaged_domains == ["scholarseed.damo.alibaba.com"]
-        and RUNTIME_ALLOWED_NETWORK_DOMAINS == tuple(domains),
+        "product and packaged manifests grant only the approved PaperHub and npm hosts",
+        domains
+        == packaged_domains
+        == [
+            "scholarseed.damo.alibaba.com",
+            "registry.npmjs.org",
+            "registry.npmmirror.com",
+            "cdn.npmmirror.com",
+            "mirrors.cloud.tencent.com",
+        ]
+        and RUNTIME_ALLOWED_NETWORK_DOMAINS == tuple(sorted(domains)),
     )
 
 

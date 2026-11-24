@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import type { renderComponent } from './componentcheck.ts'
 import type { AgentPreparedAction, AgentReadElement, AgentReadSnapshot } from './agent.ts'
 import { agentFailureCode, OBSERVATION_READ_REQUIRED } from './agent.ts'
 import type { BrowserNavigateProof, BrowserReadProof } from './grant.ts'
@@ -33,6 +34,9 @@ const FAILURE_CODES = {
 const HOST = '127.0.0.1'
 const ROUTE = '/agent/browser'
 const WORKBENCH_ROUTE = '/agent/workbench'
+const COMPONENT_CHECK_ROUTE = '/agent/component-check'
+const COMPONENT_CHECK_LIMIT = 64 * 1024 * 1024
+const COMPONENT_CHECK_TIMEOUT_MS = 35_000
 const OPEN_ACTION = 'open'
 const CLOSE_ACTION = 'close'
 const KEY_HEADER = 'x-scholarseed-agent-key'
@@ -244,10 +248,15 @@ interface BrowserHistoryActions {
   waitForLeases(scope: AgentScope, signal: AbortSignal): Promise<void>
 }
 
-function respond(response: ServerResponse, status: number, payload: unknown): void {
+function respond(
+  response: ServerResponse,
+  status: number,
+  payload: unknown,
+  maxBytes = MAX_RESPONSE_BYTES
+): void {
   if (response.destroyed || response.writableEnded) return
   const body = JSON.stringify(payload)
-  if (Buffer.byteLength(body) > MAX_RESPONSE_BYTES) {
+  if (Buffer.byteLength(body) > maxBytes) {
     response
       .writeHead(500, { 'Content-Type': 'application/json' })
       .end('{"ok":false,"error":"response_too_large"}')
@@ -312,6 +321,7 @@ export async function createAgentTransport(
     advancedEnabled = true,
     navigationEnabled = false,
     workbench,
+    componentCheck,
   }: {
     advancedEnabled?: boolean
     navigationEnabled?: boolean
@@ -320,6 +330,7 @@ export async function createAgentTransport(
       operation: WorkbenchOperation,
       requestId: string
     ) => Promise<WorkbenchToolResult>
+    componentCheck?: typeof renderComponent
   } = {}
 ): Promise<AgentTransport> {
   const key = randomBytes(32).toString('hex')
@@ -349,6 +360,7 @@ export async function createAgentTransport(
   const listDenied = { status: 503, body: { ok: false, error: FAILURE_CODES.browserUnavailable } }
   const activeControllers = new Set<AbortController>()
   const invocations = new Set<Promise<void>>()
+  let checkingComponent = false
   const server = createServer(async (request: IncomingMessage, response: ServerResponse) => {
     request.setTimeout(REQUEST_TIMEOUT_MS, () => request.destroy())
     if (closed) {
@@ -360,7 +372,13 @@ export async function createAgentTransport(
       return
     }
     const workbenchRequest = request.url === WORKBENCH_ROUTE
-    if (request.method !== 'POST' || (request.url !== ROUTE && !(workbenchRequest && workbench))) {
+    const checkRequest = request.url === COMPONENT_CHECK_ROUTE
+    if (
+      request.method !== 'POST' ||
+      (request.url !== ROUTE &&
+        !(workbenchRequest && workbench) &&
+        !(checkRequest && componentCheck))
+    ) {
       respond(response, 404, { ok: false, error: FAILURE_CODES.notFound })
       return
     }
@@ -370,6 +388,57 @@ export async function createAgentTransport(
     const actual = Buffer.from(suppliedKey)
     if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
       respond(response, 401, { ok: false, error: FAILURE_CODES.unauthorized })
+      return
+    }
+    if (checkRequest && componentCheck) {
+      if (checkingComponent) {
+        respond(response, 503, { ok: false, error: FAILURE_CODES.requestCapacityExhausted })
+        return
+      }
+      checkingComponent = true
+      const abort = new AbortController()
+      const onClose = () => abort.abort()
+      const deadline = setTimeout(() => {
+        abort.abort()
+        if (!request.complete) request.destroy()
+      }, COMPONENT_CHECK_TIMEOUT_MS)
+      activeControllers.add(abort)
+      response.once('close', onClose)
+      request.setTimeout(COMPONENT_CHECK_TIMEOUT_MS)
+      const job = (async () => {
+        const chunks: Buffer[] = []
+        let length = 0
+        try {
+          for await (const chunk of request) {
+            length += chunk.length
+            if (length > COMPONENT_CHECK_LIMIT) {
+              respond(response, 413, { ok: false, error: FAILURE_CODES.requestTooLarge })
+              return
+            }
+            chunks.push(chunk)
+          }
+          const input: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+          const { receipt, screenshot } = await componentCheck(input, abort.signal)
+          respond(
+            response,
+            200,
+            { receipt, screenshot: screenshot.toString('base64') },
+            COMPONENT_CHECK_LIMIT
+          )
+        } catch {
+          respond(response, 502, { ok: false, error: 'component_render_failed' })
+        }
+      })()
+      invocations.add(job)
+      try {
+        await job
+      } finally {
+        clearTimeout(deadline)
+        response.removeListener('close', onClose)
+        activeControllers.delete(abort)
+        invocations.delete(job)
+        checkingComponent = false
+      }
       return
     }
     const chunks: Buffer[] = []

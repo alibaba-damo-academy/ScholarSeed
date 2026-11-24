@@ -3,6 +3,7 @@ package command
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,12 +15,20 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+
+	"github.com/alibaba-damo-academy/ScholarSeed/apps/cli/internal/catalog"
+	"github.com/alibaba-damo-academy/ScholarSeed/apps/cli/internal/client"
+	"github.com/alibaba-damo-academy/ScholarSeed/apps/cli/internal/files"
 )
 
 const (
-	renderLaunchEnv = "SCHOLARSEED_COMPONENT_CHECK_LAUNCH"
-	renderTimeout   = 30 * time.Second
-	renderMaxOutput = 64 << 20
+	renderLaunchEnv    = "SCHOLARSEED_COMPONENT_CHECK_LAUNCH"
+	renderTimeout      = 30 * time.Second
+	renderMaxOutput    = 64 << 20
+	renderArchiveLimit = 20 << 20
+	renderRequestLimit = 10 << 20
+	renderHostTimeout  = 50
+	renderHostRoute    = "/api/internal/bridge/plugin/verify_render"
 )
 
 type renderRequest struct {
@@ -38,20 +47,32 @@ type renderCandidate struct {
 	Issues   json.RawMessage `json:"issues"`
 }
 
-func renderCommand(exit *int) *cobra.Command {
+func renderCommand(wire catalog.Wire, exit *int) *cobra.Command {
 	var requestFile, outputDir string
 	cmd := &cobra.Command{
 		Use:   "verify-render",
 		Short: "Verify an executable plugin component in hidden Desktop Electron.",
 		Long: "Verify an executable plugin component in hidden Desktop Electron.\n\n" +
-			"Run in a ScholarSeed Desktop shell with component verification available. Pass a JSON " +
+			"Run in a current ScholarSeed Desktop turn. Pass a JSON " +
 			"request containing package, component, data, readySelector, and optional checks and viewport. " +
 			"Use a fresh output directory. Inspect component.png and result.json there and the receipt on stdout.\n" +
 			"Exit status 0 means the checks passed, 1 means they failed, and 2 means verification could not run.",
 		Example: "  scholarseed-cli plugin verify-render --request-file work/render.json --output-dir work/render-result",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			receipt, status, err := verifyRender(cmd.Context(), requestFile, outputDir)
+			contextFile := cmd.Flags().Lookup(contextFileFlag)
+			contextPath := contextFile.Value.String()
+			if !contextFile.Changed {
+				contextPath = os.Getenv(wire.ContextEnv)
+			}
+			var receipt map[string]json.RawMessage
+			var status int
+			var err error
+			if contextPath != "" || contextFile.Changed {
+				receipt, status, err = verifyHostedRender(cmd.Context(), wire, contextPath, requestFile, outputDir)
+			} else {
+				receipt, status, err = verifyRender(cmd.Context(), requestFile, outputDir)
+			}
 			if err != nil {
 				fmt.Fprintln(cmd.ErrOrStderr(), err)
 				*exit = 2
@@ -68,6 +89,105 @@ func renderCommand(exit *int) *cobra.Command {
 	_ = cmd.MarkFlagRequired("request-file")
 	_ = cmd.MarkFlagRequired("output-dir")
 	return cmd
+}
+
+func verifyHostedRender(
+	ctx context.Context, wire catalog.Wire, contextPath, requestFile, outputDir string,
+) (map[string]json.RawMessage, int, error) {
+	grant, err := client.ReadGrant(wire, contextPath)
+	if err != nil {
+		return nil, 2, fmt.Errorf("%w: %s", err, client.ContextUnavailable.Next)
+	}
+	body, err := files.Binary(grant.Workdir, requestFile, renderRequestLimit)
+	if err != nil {
+		return nil, 2, fmt.Errorf("read render request in the current workspace: %w", err)
+	}
+	var request renderRequest
+	if err := json.Unmarshal(body, &request); err != nil {
+		return nil, 2, fmt.Errorf("decode render request: %w", err)
+	}
+	if request.Package == "" || request.Component == "" || len(request.Data) == 0 {
+		return nil, 2, errors.New("render request requires package, component, and data")
+	}
+	archive, err := files.Binary(grant.Workdir, request.Package, renderArchiveLimit)
+	if err != nil {
+		return nil, 2, fmt.Errorf("read candidate package in the current workspace: %w", err)
+	}
+	if outputDir == "" {
+		return nil, 2, errors.New("provide a fresh render output directory")
+	}
+	directory, err := filepath.Abs(outputDir)
+	if err != nil {
+		return nil, 2, fmt.Errorf("resolve render output directory: %w", err)
+	}
+	if err := os.Mkdir(directory, 0o700); err != nil {
+		return nil, 2, fmt.Errorf("create fresh render output directory: %w", err)
+	}
+	checks := request.Checks
+	if len(checks) == 0 || bytes.Equal(checks, []byte("null")) {
+		checks = json.RawMessage("[]")
+	}
+	job := map[string]any{
+		"archive": archive, "component": request.Component, "data": request.Data,
+		"readySelector": request.ReadySelector, "checks": checks,
+	}
+	if len(request.Viewport) != 0 {
+		job["viewport"] = request.Viewport
+	}
+	payload, err := json.Marshal(job)
+	if err != nil {
+		return nil, 2, fmt.Errorf("encode render input: %w", err)
+	}
+	callID, err := invocation("", false)
+	if err != nil {
+		return nil, 2, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, renderHostTimeout*time.Second)
+	defer cancel()
+	result, err := client.Execute(ctx, wire, grant,
+		catalog.Operation{Route: renderHostRoute, Timeout: renderHostTimeout}, payload, callID, false)
+	if err != nil {
+		return nil, 2, fmt.Errorf("Desktop component verification is unavailable: %w", err)
+	}
+	if !bytes.Equal(result["ok"], []byte("true")) {
+		return nil, 2, fmt.Errorf("Desktop component verification failed: %s %s", result["error"], result["issues"])
+	}
+	var receipt map[string]json.RawMessage
+	var screenshot []byte
+	var ok bool
+	if json.Unmarshal(result["receipt"], &receipt) != nil ||
+		json.Unmarshal(receipt["ok"], &ok) != nil ||
+		!bytes.Equal(receipt["sha256"], jsonString(fmt.Sprintf("%x", sha256.Sum256(archive)))) ||
+		json.Unmarshal(result["screenshot"], &screenshot) != nil || len(screenshot) == 0 {
+		return nil, 2, errors.New("Desktop returned an invalid render result")
+	}
+	if err := checkRenderViewport(request, receipt); err != nil {
+		return nil, 2, err
+	}
+	receipt["screenshot"] = jsonString(filepath.Join(directory, "component.png"))
+	if err := writeRenderFile(filepath.Join(directory, "component.png"), screenshot); err != nil {
+		return nil, 2, fmt.Errorf("write component screenshot: %w", err)
+	}
+	encoded, err := json.Marshal(receipt)
+	if err != nil {
+		return nil, 2, fmt.Errorf("encode component receipt: %w", err)
+	}
+	if err := writeRenderFile(filepath.Join(directory, "result.json"), encoded); err != nil {
+		return nil, 2, fmt.Errorf("write component receipt: %w", err)
+	}
+	if !ok {
+		return receipt, 1, nil
+	}
+	return receipt, 0, nil
+}
+
+func writeRenderFile(path string, data []byte) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	_, writeErr := file.Write(data)
+	return errors.Join(writeErr, file.Close())
 }
 
 func verifyRender(ctx context.Context, requestFile, outputDir string) (map[string]json.RawMessage, int, error) {
@@ -120,12 +240,7 @@ func verifyRender(ctx context.Context, requestFile, outputDir string) (map[strin
 	if err != nil {
 		return nil, 2, fmt.Errorf("encode render input: %w", err)
 	}
-	file, err := os.OpenFile(filepath.Join(directory, "input.json"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return nil, 2, fmt.Errorf("open render input: %w", err)
-	}
-	_, writeErr := file.Write(jobJSON)
-	if err := errors.Join(writeErr, file.Close()); err != nil {
+	if err := writeRenderFile(filepath.Join(directory, "input.json"), jobJSON); err != nil {
 		return nil, 2, fmt.Errorf("write render input: %w", err)
 	}
 
@@ -156,16 +271,23 @@ func verifyRender(ctx context.Context, requestFile, outputDir string) (map[strin
 	if err := json.Unmarshal(body, &receipt); err != nil || receipt == nil {
 		return nil, 2, errors.New("Desktop returned an invalid render result")
 	}
-	if len(request.Viewport) != 0 {
-		var requested, actual struct{ Width float64 }
-		if json.Unmarshal(request.Viewport, &requested) != nil ||
-			json.Unmarshal(receipt["viewport"], &actual) != nil || actual.Width != requested.Width {
-			return nil, 2, fmt.Errorf("rendered viewport width %g CSS px did not match requested width %g", actual.Width, requested.Width)
-		}
+	if err := checkRenderViewport(request, receipt); err != nil {
+		return nil, 2, err
 	}
 	receipt["sha256"] = jsonString(candidate.SHA256)
 	receipt["screenshot"] = jsonString(filepath.Join(directory, "component.png"))
 	return receipt, status, nil
+}
+
+func checkRenderViewport(request renderRequest, receipt map[string]json.RawMessage) error {
+	if len(request.Viewport) != 0 {
+		var requested, actual struct{ Width float64 }
+		if json.Unmarshal(request.Viewport, &requested) != nil ||
+			json.Unmarshal(receipt["viewport"], &actual) != nil || actual.Width != requested.Width {
+			return fmt.Errorf("rendered viewport width %g CSS px did not match requested width %g", actual.Width, requested.Width)
+		}
+	}
+	return nil
 }
 
 func prepareRender(ctx context.Context, request renderRequest) (renderCandidate, error) {
