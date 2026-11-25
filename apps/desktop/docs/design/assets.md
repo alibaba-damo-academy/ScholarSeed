@@ -42,6 +42,31 @@ These are React renderer assets. The Python backend provides data through APIs; 
 
 Selection tips: use Select for choosing form values and DropdownMenu for actions; Tooltip for short explanations and Popover for interactive floating surfaces; Alert for persistent notices and Toast for transient feedback; Sheet for a details side panel and AlertDialog to confirm dangerous actions. Refer to the catalog for the full set of choices and constraints.
 
+### Component detail layout
+
+The PDFE design-system categories share the detail presentation in
+`components/examples/Showcase.tsx` and `Example.tsx`. Keep the component's own
+appearance and props intact: the example host owns titles, descriptions, controls,
+preview/code switching, and copying.
+
+- Introduce the component with its Chinese/English name, concise purpose, and an
+  interactive representative preview. Follow it with usage examples; add useful
+  compositions only when they illustrate a distinct task.
+- Show meaningful variants in separate cards. Size and supported states belong
+  in shared compact controls with a reset action. Use left-aligned underline tabs
+  for genuine categories, rather than adding a card for each size/state pair.
+- Use two columns when space permits and a single column in narrow containers.
+  Cards in the same row stretch to equal height; their preview backgrounds reach
+  the same bottom edge. Content-heavy components use a full row and natural height.
+- Keep each card's title and 28px preview/code controls vertically centered in one
+  row. Put its description on an independent full-width row, with a 12px visual
+  text gap, single-line ellipsis, and an overflow tooltip for the complete text.
+- Preview, displayed code, copied code, and PDFE scene references must identify
+  the same example and selected public props. Examples that import a local sample
+  helper must export that helper with its real dependencies; do not invent APIs.
+- Use the existing UI components and semantic tokens for light/dark themes.
+  Preserve every catalog entry and its existing interactive behavior.
+
 <a id="正反例"></a>
 ## Examples and anti-patterns
 

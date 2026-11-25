@@ -23,7 +23,8 @@ import {
   type IconButtonProps,
 } from '../ui'
 import { IconFont } from '../primitive/Iconfont'
-import { Scene, instanceCode, type SceneReference } from './Scene'
+import { instanceCode, type SceneReference } from './Scene'
+import { bilingualTitle, ExampleChoice, ExampleControls, ExampleGrid } from './Example'
 import { applyTheme } from '../../theme'
 
 export const GENERAL_SCENES = {
@@ -349,11 +350,10 @@ export function GeneralScenes({
   reference?: SceneReference
 }): ReactNode {
   const { t } = useTranslation('examples')
-  const [scene, setScene] = useState<GeneralScene>(() =>
-    kind === 'theme' && document.documentElement.dataset.theme === 'dark'
-      ? 'dark'
-      : GENERAL_SCENES[kind][0]
-  )
+  const [scene, setScene] = useState<GeneralScene>(GENERAL_SCENES[kind][0])
+  const [size, setSize] = useState<IconButtonSize>('md')
+  const [state, setState] = useState<GeneralState>('normal')
+  const [revision, setRevision] = useState(0)
   useEffect(() => {
     if (kind !== 'theme') return
     const previous = document.documentElement.dataset.theme
@@ -362,101 +362,97 @@ export function GeneralScenes({
       else document.documentElement.dataset.theme = previous
     }
   }, [kind])
-  const [size, setSize] = useState<IconButtonSize>('md')
-  const [state, setState] = useState<GeneralState>('normal')
-  const states =
-    kind === 'link' ? STATES.slice(0, 2) : scene === 'ghost' ? STATES : STATES.slice(0, 3)
+  const values = kind === 'theme' ? [scene] : GENERAL_SCENES[kind]
   return (
-    <Scene
-      tabsInHeader
-      controls={
-        <div
-          role="group"
-          aria-label={t('generalPreview.variants')}
-          className="flex flex-wrap gap-[var(--vds-space-2)]"
-        >
-          {GENERAL_SCENES[kind].map((value) => (
-            <Button
-              key={value}
-              size="sm"
-              variant={scene === value ? 'primary' : 'outline'}
-              aria-pressed={scene === value}
-              onClick={() => {
+    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+      <ExampleControls
+        onReset={() => {
+          setSize('md')
+          setState('normal')
+          setRevision((value) => value + 1)
+        }}
+      >
+        {kind === 'theme' && (
+          <ExampleChoice
+            label={t('generalPreview.variants')}
+            value={scene}
+            options={GENERAL_SCENES.theme.map((value) => ({
+              value,
+              label: t(generalVariant(value).labelKey),
+            }))}
+            onChange={(value) => {
+              if (value === 'light' || value === 'dark') {
                 setScene(value)
-                if (kind === 'theme' && (value === 'light' || value === 'dark')) {
-                  applyTheme(value)
-                }
-                if (value !== 'ghost' && state === 'selected') setState('normal')
-              }}
+                applyTheme(value)
+              }
+            }}
+          />
+        )}
+        {kind === 'icon-button' && (
+          <ExampleChoice
+            label={t('buttonPreview.controls.size')}
+            value={size}
+            options={ICON_SIZES.map((value) => ({ value, label: t(GENERAL_SIZES[value]) }))}
+            onChange={(value) => setSize(ICON_SIZES.find((item) => item === value) ?? 'md')}
+          />
+        )}
+        {(kind === 'icon-button' || kind === 'link') && (
+          <div className="flex items-center gap-[var(--vds-space-2)]">
+            <Label>{t('buttonPreview.controls.state')}</Label>
+            <Select
+              size="sm"
+              value={state}
+              onValueChange={(value) => setState(STATES.find((item) => item === value) ?? 'normal')}
             >
-              {t(generalVariant(value).labelKey)}
-            </Button>
-          ))}
-        </div>
-      }
-      description={t(generalVariant(scene).descriptionKey)}
-      options={
-        (kind === 'icon-button' || kind === 'link') && (
-          <div className="flex flex-wrap items-end gap-[var(--vds-space-4)]">
-            {kind === 'icon-button' && (
-              <div className="grid gap-[var(--vds-space-2)]">
-                <Label>{t('buttonPreview.controls.size')}</Label>
-                <Select
-                  value={size}
-                  onValueChange={(value) =>
-                    setSize(ICON_SIZES.find((item) => item === value) ?? 'md')
-                  }
-                >
-                  <SelectTrigger aria-label={t('buttonPreview.controls.size')}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ICON_SIZES.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {t(GENERAL_SIZES[value])}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-            <div className="grid gap-[var(--vds-space-2)]">
-              <Label>{t('buttonPreview.controls.state')}</Label>
-              <Select
-                value={state}
-                onValueChange={(value) =>
-                  setState(STATES.find((item) => item === value) ?? 'normal')
-                }
-              >
-                <SelectTrigger aria-label={t('buttonPreview.controls.state')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {states.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {t(GENERAL_STATES[value])}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+              <SelectTrigger aria-label={t('buttonPreview.controls.state')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(kind === 'link' ? STATES.slice(0, 2) : STATES).map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {t(GENERAL_STATES[value])}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-        )
-      }
-      label={t(generalVariant(scene).labelKey)}
-      code={instanceCode('GeneralSample', './General', {
-        kind,
-        scene,
-        ...(kind === 'icon-button' ? { size, state } : kind === 'link' ? { state } : {}),
-      })}
-      reference={reference}
-      onReset={() => {
-        setSize('md')
-        setState('normal')
-      }}
-      stageClassName="!min-h-80"
-    >
-      <GeneralSample kind={kind} scene={scene} size={size} state={state} />
-    </Scene>
+        )}
+      </ExampleControls>
+      <ExampleGrid
+        examples={values.map((value) => {
+          const effectiveState = state === 'selected' && value !== 'ghost' ? 'normal' : state
+          const title = bilingualTitle(
+            t(generalVariant(value).labelKey),
+            t(generalVariant(value).labelKey, { lng: 'en' })
+          )
+          const code = instanceCode('GeneralSample', './General', {
+            kind,
+            scene: value,
+            ...(kind === 'icon-button'
+              ? { size, state: effectiveState }
+              : kind === 'link'
+                ? { state: effectiveState }
+                : {}),
+          })
+          return {
+            id: value,
+            title,
+            description: t(generalVariant(value).descriptionKey),
+            code,
+            wide: kind === 'theme' || kind === 'token-swatches',
+            reference: reference?.(() => [title], code),
+            preview: (
+              <GeneralSample
+                key={revision}
+                kind={kind}
+                scene={value}
+                size={size}
+                state={effectiveState}
+              />
+            ),
+          }
+        })}
+      />
+    </div>
   )
 }

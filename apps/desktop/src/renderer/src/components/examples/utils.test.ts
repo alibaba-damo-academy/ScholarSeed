@@ -1,6 +1,31 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { exampleSectionCode, materialSessionRead } from './utils.ts'
+import { exampleSectionCode, installExampleFetch, materialSessionRead } from './utils.ts'
+
+test('concurrent examples release fetch interceptors in either unmount order', async () => {
+  for (const order of [
+    [0, 1],
+    [1, 0],
+  ]) {
+    const original: typeof fetch = async () => new Response('original')
+    const target = { fetch: original }
+    const release = ['account', 'business'].map((name) =>
+      installExampleFetch(
+        target,
+        (next) => async (input, init) =>
+          String(input) === name ? new Response(name) : next(input, init)
+      )
+    )
+    assert.equal(await (await target.fetch('account')).text(), 'account')
+    assert.equal(await (await target.fetch('business')).text(), 'business')
+    release[order[0]]()
+    const remaining = order[1] === 0 ? 'account' : 'business'
+    assert.equal(await (await target.fetch(remaining)).text(), remaining)
+    release[order[1]]()
+    assert.equal(target.fetch, original)
+    assert.equal(await (await target.fetch('account')).text(), 'original')
+  }
+})
 
 test('material sessions provide idle runtime and empty finalizations only inside their own read scope', async () => {
   const project = { id: 'sample', path: '/sample' }

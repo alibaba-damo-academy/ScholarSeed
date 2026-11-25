@@ -1,5 +1,51 @@
 const MATERIAL_FINALIZATIONS_ROUTE = '/api/resource/finalizations'
 
+type PreviewFetchTarget = { fetch: typeof fetch }
+type PreviewFetchLayer = { fetch: typeof fetch }
+const previewFetchTargets = new WeakMap<
+  PreviewFetchTarget,
+  {
+    original: typeof fetch
+    dispatch: typeof fetch
+    layers: PreviewFetchLayer[]
+  }
+>()
+
+/** Keep concurrent sample cleanup from restoring another sample's stale interceptor. */
+export function installExampleFetch(
+  target: PreviewFetchTarget,
+  create: (next: typeof fetch) => typeof fetch
+): () => void {
+  let state = previewFetchTargets.get(target)
+  if (!state) {
+    const original = target.fetch.bind(target)
+    const layers: PreviewFetchLayer[] = []
+    const dispatch: typeof fetch = (...args) => (layers.at(-1)?.fetch ?? original)(...args)
+    state = { original: target.fetch, dispatch, layers }
+    previewFetchTargets.set(target, state)
+    target.fetch = dispatch
+  }
+  const current = state
+  const layer: PreviewFetchLayer = {
+    fetch: (...args) => next(...args),
+  }
+  const next: typeof fetch = (...args) => {
+    const previous = current.layers[current.layers.indexOf(layer) - 1]
+    return (previous?.fetch ?? current.original.bind(target))(...args)
+  }
+  layer.fetch = create(next)
+  current.layers.push(layer)
+  return () => {
+    const index = current.layers.indexOf(layer)
+    if (index < 0) return
+    current.layers.splice(index, 1)
+    if (!current.layers.length) {
+      if (target.fetch === current.dispatch) target.fetch = current.original
+      previewFetchTargets.delete(target)
+    }
+  }
+}
+
 export function materialSessionRead(
   url: URL,
   method: string,
