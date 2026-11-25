@@ -944,7 +944,7 @@ export function WebCitationLink({
         <ScrollArea
           overlay
           overlayScrollOnly
-          className="[&>[role=scrollbar]:focus-visible]:outline-none [&>[role=scrollbar]:focus-visible>[data-scroll-thumb]]:bg-[var(--vds-text-tertiary)]"
+          className="[&>[role=scrollbar]:focus-visible]:outline-none"
           viewportClassName="max-h-[var(--vds-assistant-citation-expanded-max-height)] pr-[var(--vds-space-3)]"
           viewportProps={{ 'aria-label': citationText('citations.webPreview') }}
         >
