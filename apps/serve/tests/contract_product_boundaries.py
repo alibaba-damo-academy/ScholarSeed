@@ -97,7 +97,7 @@ def test_network_domain_policy() -> None:
         "allowed_network_domains"
     ]
     check(
-        "product and packaged manifests grant only the approved PaperHub and npm hosts",
+        "product and packaged manifests grant only approved service and download hosts",
         domains
         == packaged_domains
         == [
@@ -106,6 +106,10 @@ def test_network_domain_policy() -> None:
             "registry.npmmirror.com",
             "cdn.npmmirror.com",
             "mirrors.cloud.tencent.com",
+            "dataverse.nl",
+            "objectstore.surf.nl",
+            "journals.plos.org",
+            "corpus-prod.f505aadad1e46610c8f8563037eb3c4b.r2.cloudflarestorage.com",
         ]
         and RUNTIME_ALLOWED_NETWORK_DOMAINS == tuple(sorted(domains)),
     )

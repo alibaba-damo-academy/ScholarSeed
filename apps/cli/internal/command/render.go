@@ -29,6 +29,7 @@ const (
 	renderRequestLimit = 10 << 20
 	renderHostTimeout  = 50
 	renderHostRoute    = "/api/internal/bridge/plugin/verify_render"
+	renderMinSelectors = 2
 )
 
 type renderRequest struct {
@@ -55,6 +56,8 @@ func renderCommand(wire catalog.Wire, exit *int) *cobra.Command {
 		Long: "Verify an executable plugin component in hidden Desktop Electron.\n\n" +
 			"Run in a current ScholarSeed Desktop turn. Pass a JSON " +
 			"request containing package, component, data, readySelector, and optional checks and viewport. " +
+			"Each alignment check needs at least two CSS selectors in checks[].selectors, " +
+			"for example [\".first-stage\", \".last-stage\"]. " +
 			"Use a fresh output directory. Inspect component.png and result.json there and the receipt on stdout.\n" +
 			"Exit status 0 means the checks passed, 1 means they failed, and 2 means verification could not run.",
 		Example: "  scholarseed-cli plugin verify-render --request-file work/render.json --output-dir work/render-result",
@@ -102,12 +105,9 @@ func verifyHostedRender(
 	if err != nil {
 		return nil, 2, fmt.Errorf("read render request in the current workspace: %w", err)
 	}
-	var request renderRequest
-	if err := json.Unmarshal(body, &request); err != nil {
-		return nil, 2, fmt.Errorf("decode render request: %w", err)
-	}
-	if request.Package == "" || request.Component == "" || len(request.Data) == 0 {
-		return nil, 2, errors.New("render request requires package, component, and data")
+	request, err := decodeRenderRequest(body)
+	if err != nil {
+		return nil, 2, err
 	}
 	archive, err := files.Binary(grant.Workdir, request.Package, renderArchiveLimit)
 	if err != nil {
@@ -123,13 +123,9 @@ func verifyHostedRender(
 	if err := os.Mkdir(directory, 0o700); err != nil {
 		return nil, 2, fmt.Errorf("create fresh render output directory: %w", err)
 	}
-	checks := request.Checks
-	if len(checks) == 0 || bytes.Equal(checks, []byte("null")) {
-		checks = json.RawMessage("[]")
-	}
 	job := map[string]any{
 		"archive": archive, "component": request.Component, "data": request.Data,
-		"readySelector": request.ReadySelector, "checks": checks,
+		"readySelector": request.ReadySelector, "checks": request.Checks,
 	}
 	if len(request.Viewport) != 0 {
 		job["viewport"] = request.Viewport
@@ -204,12 +200,9 @@ func verifyRender(ctx context.Context, requestFile, outputDir string) (map[strin
 	if err != nil {
 		return nil, 2, fmt.Errorf("read render request: %w", err)
 	}
-	var request renderRequest
-	if err := json.Unmarshal(body, &request); err != nil {
-		return nil, 2, fmt.Errorf("decode render request: %w", err)
-	}
-	if request.Package == "" || request.Component == "" || len(request.Data) == 0 {
-		return nil, 2, errors.New("render request requires package, component, and data")
+	request, err := decodeRenderRequest(body)
+	if err != nil {
+		return nil, 2, err
 	}
 	request.Package, err = filepath.Abs(request.Package)
 	if err != nil {
@@ -225,9 +218,6 @@ func verifyRender(ctx context.Context, requestFile, outputDir string) (map[strin
 	}
 	if err := os.Mkdir(directory, 0o700); err != nil {
 		return nil, 2, fmt.Errorf("create fresh render output directory: %w", err)
-	}
-	if len(request.Checks) == 0 || bytes.Equal(request.Checks, []byte("null")) {
-		request.Checks = json.RawMessage("[]")
 	}
 	job := map[string]any{
 		"snapshot": candidate.Snapshot, "component": request.Component, "data": request.Data,
@@ -277,6 +267,32 @@ func verifyRender(ctx context.Context, requestFile, outputDir string) (map[strin
 	receipt["sha256"] = jsonString(candidate.SHA256)
 	receipt["screenshot"] = jsonString(filepath.Join(directory, "component.png"))
 	return receipt, status, nil
+}
+
+func decodeRenderRequest(body []byte) (renderRequest, error) {
+	var request renderRequest
+	if err := json.Unmarshal(body, &request); err != nil {
+		return renderRequest{}, fmt.Errorf("decode render request: %w", err)
+	}
+	if request.Package == "" || request.Component == "" || len(request.Data) == 0 {
+		return renderRequest{}, errors.New("render request requires package, component, and data")
+	}
+	if strings.TrimSpace(request.ReadySelector) == "" {
+		return renderRequest{}, errors.New("invalid render request: readySelector requires a non-empty CSS selector")
+	}
+	if len(request.Checks) == 0 || bytes.Equal(request.Checks, []byte("null")) {
+		request.Checks = json.RawMessage("[]")
+	}
+	var checks []struct{ Selectors []string }
+	if err := json.Unmarshal(request.Checks, &checks); err != nil {
+		return renderRequest{}, fmt.Errorf("invalid render request: checks requires an array of alignment checks with CSS selectors: %w", err)
+	}
+	for index, check := range checks {
+		if len(check.Selectors) < renderMinSelectors {
+			return renderRequest{}, fmt.Errorf("invalid render request: checks[%d].selectors requires at least two CSS selectors (got %d)", index, len(check.Selectors))
+		}
+	}
+	return request, nil
 }
 
 func checkRenderViewport(request renderRequest, receipt map[string]json.RawMessage) error {

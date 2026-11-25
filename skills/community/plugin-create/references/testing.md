@@ -30,7 +30,7 @@ Pack and inspect one candidate. Retain its digest and use the same ZIP for backg
 
 [Simplified Chinese](background_zh.md)
 
-For a private executable display component, save a verification request under the task work directory. Use the exact candidate archive, the descriptor's component ID, and representative business data. Set `readySelector` to a visible element that appears once the sample result is ready. Pass CSS selectors for any critical horizontal alignment that can be measured in the rendered DOM. Each selector must match a visible element. The check compares the horizontal centers of all matches in CSS pixels.
+For a private executable display component, save a verification request under the task work directory. Use the exact candidate archive, the descriptor's component ID, and representative business data. Set `readySelector` to a visible element that appears once the sample result is ready. For each horizontal alignment check, pass at least two CSS selectors in `checks[].selectors`. Use separate selectors for the visible elements being compared, even if they share a class. The check compares the horizontal centers of all matches in CSS pixels.
 
 ```json
 {
@@ -42,7 +42,7 @@ For a private executable display component, save a verification request under th
 }
 ```
 
-Run `scholarseed-cli plugin verify-render --request-file ./work/render.json --output-dir ./work/render-result` in the current Desktop turn. Use a fresh output directory for each run. Read the JSON receipt and inspect `component.png`. The running Desktop renders the candidate in a hidden, isolated plugin window using the supplied sample state. Host actions that would change state are unavailable in this check. Exit code 1 means a rendered check failed. Exit code 2 identifies a request failure, an unavailable renderer, or a rendering failure. Fix a candidate defect before retrying. If the renderer is unavailable, record the error and the outstanding browser checks.
+Run `scholarseed-cli plugin verify-render --request-file ./work/render.json --output-dir ./work/render-result` in the current Desktop turn. Use a fresh output directory for each run. Read the JSON receipt and inspect `component.png`. The running Desktop renders the candidate in a hidden, isolated plugin window using the supplied sample state. Host actions that would change state are unavailable in this check. Exit code 1 means a rendered check failed. Exit code 2 identifies a request failure, an unavailable renderer, or a rendering failure. If the CLI points to a request field, fix that field and retry the same ZIP. Rebuild only for a candidate defect. If the renderer is unavailable, record the error and the outstanding browser checks.
 
 For a layout with a narrow target, render the same ZIP and sample data at a typical width and at the target width. Omit `viewport` for the default 900×720, or set `viewport.width` to an integer from 1 to 4096 CSS px. For a docked Desktop Canvas, use the minimum component width in [DESIGN.md](DESIGN.md). Include the width of any previously observed layout failure when known. Check the actual `viewport` in each result and inspect the screenshots for clipped or overlapping content and for readable label-to-value associations, even when alignment checks pass.
 

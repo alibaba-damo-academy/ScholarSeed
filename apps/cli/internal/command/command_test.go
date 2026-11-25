@@ -97,6 +97,54 @@ func TestHostedRenderRequiresItsGrantEvenWhenLegacyLauncherIsConfigured(t *testi
 	}
 }
 
+func TestRenderRejectsSingleSelectorBeforeReadingPackage(t *testing.T) {
+	wire := catalog.Load().Wire
+	workspace, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(workspace, 0700); err != nil {
+		t.Fatal(err)
+	}
+	grantPath := filepath.Join(workspace, "context.json")
+	grant, err := json.Marshal(client.Grant{
+		Version: wire.ContextVersion, SessionID: "render-test", Token: "test-token", Workdir: workspace,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(grantPath, grant, 0600); err != nil {
+		t.Fatal(err)
+	}
+	request := filepath.Join(workspace, "render.json")
+	if err := os.WriteFile(request, []byte(`{
+        "package":"missing.zip","component":"card","data":{},"readySelector":"h1",
+        "checks":[{"name":"alignment","selectors":[".stage"],"tolerance":1}]
+    }`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	output := filepath.Join(workspace, "result")
+	for _, entry := range []struct{ name, context string }{
+		{"standalone", ""}, {"hosted", grantPath},
+	} {
+		t.Run(entry.name, func(t *testing.T) {
+			t.Setenv(wire.ContextEnv, entry.context)
+			launcher, err := json.Marshal([]string{filepath.Join(workspace, "unused-launcher.exe")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv(renderLaunchEnv, string(launcher))
+			exit, stdout, stderr := invoke("plugin", "verify-render", "--request-file", request, "--output-dir", output)
+			if exit != 2 || stdout != "" || !strings.Contains(stderr, "checks[0].selectors requires at least two CSS selectors (got 1)") {
+				t.Fatalf("expected an actionable request error; got exit %d, stdout %q, stderr %q", exit, stdout, stderr)
+			}
+			if _, err := os.Stat(output); !os.IsNotExist(err) {
+				t.Fatalf("invalid request should not create output: %v", err)
+			}
+		})
+	}
+}
+
 func TestContractCommandsRemoved(t *testing.T) {
 	_, root, _ := invoke("--help")
 	if strings.Contains(root, "\n  contract ") {
