@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ctypes
 import errno
-import os
 
 PROC_PIDTBSDINFO = 3
 MAXCOMLEN = 16

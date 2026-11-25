@@ -711,6 +711,9 @@ def validate_selection(data: Any) -> None:
         raise ContractError("paid_download_confirmation must be included_in_selection or separate")
 
 
+MANIFEST_PAPER_STATUSES = ("downloaded", "action_required", "failed", "skipped", "not_attempted")
+
+
 def validate_manifest(data: Any) -> None:
     obj = _object(data, "download manifest")
     _required(
@@ -728,7 +731,6 @@ def validate_manifest(data: Any) -> None:
     )
     if not isinstance(obj["papers"], list):
         raise ContractError("download manifest papers must be an array")
-    allowed = {"downloaded", "action_required", "failed", "skipped", "not_attempted"}
     for index, paper in enumerate(obj["papers"]):
         item = _object(paper, f"papers[{index}]")
         _required(
@@ -755,7 +757,7 @@ def validate_manifest(data: Any) -> None:
             or item["download_route"] not in {"open-download", "paid-download"}
         ):
             raise ContractError(f"papers[{index}].download_route is invalid")
-        if item["status"] not in allowed:
+        if item["status"] not in MANIFEST_PAPER_STATUSES:
             raise ContractError(f"papers[{index}].status is invalid: {item['status']}")
         if item["status"] == "downloaded" and item["verified_exists"] is not True:
             raise ContractError(f"papers[{index}] claims downloaded without verified_exists=true")
@@ -844,12 +846,23 @@ def validate_reading_outcome(data: Any) -> None:
             ):
                 raise ContractError("structured reading evidence requires a PDF revision SHA-256")
             has_text = p["status"] == "readable"
+            if "parse_coverage" in p:
+                coverage = _object(p["parse_coverage"], "reading parse_coverage")
+                _required(coverage, ["total_pages", "unavailable_pages", "complete"], "reading parse_coverage")
+                total, missing = coverage["total_pages"], coverage["unavailable_pages"]
+                if (
+                    (total is not None and (type(total) is not int or total < 0))
+                    or (missing is not None and (not isinstance(missing, list) or any(type(page) is not int or page < 1 for page in missing)))
+                    or (coverage["complete"] is not None and type(coverage["complete"]) is not bool)
+                ):
+                    raise ContractError("invalid reading parse_coverage")
             evidence = p.get("evidence")
             if (
                 not isinstance(evidence, list)
                 or bool(evidence) != has_text
                 or p.get("coverage") != ("selected_excerpts" if has_text else "none")
-                or p.get("l1_status") not in {"ready", "fallback"}
+                or p.get("l1_status") not in ("ready", "fallback")
+                or ("evidence_version" in p and p["l1_status"] != "ready")
             ):
                 raise ContractError("structured reading evidence must match its declared coverage")
             for excerpt in evidence:

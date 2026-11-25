@@ -76,8 +76,9 @@ def format_progress(progress: dict[str, Any]) -> str:
     action = progress.get("action")
     if status == "action_required" and isinstance(action, str) and action.strip():
         parts.append(action.strip())
-    if stage == "download" and progress.get("browser_release") in BROWSER_RELEASE_STATES:
-        parts.append(f"browser_release={progress['browser_release']}")
+    receipt = progress.get("browser_release")
+    if stage == "download" and isinstance(receipt, str) and receipt in BROWSER_RELEASE_STATES:
+        parts.append(f"browser_release={receipt}")
     return f"[{prefix}] " + " | ".join(parts)
 
 
@@ -123,8 +124,12 @@ def update_progress(
             "updated_at": _format_timestamp(moment),
             "elapsed_seconds": max(0, int((moment - started).total_seconds())),
         }
-        if browser_release is not None:
-            progress["browser_release"] = browser_release
+        if stage == "download":
+            receipt = browser_release
+            if receipt is None and previous.get("stage") == stage:
+                receipt = previous.get("browser_release")
+            if isinstance(receipt, str) and receipt in BROWSER_RELEASE_STATES:
+                progress["browser_release"] = receipt
         atomic_write_json(run_dir / PROGRESS_FILENAME, progress)
     if emit:
         emit(format_progress(progress))

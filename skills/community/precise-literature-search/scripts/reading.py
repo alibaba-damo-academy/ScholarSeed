@@ -107,6 +107,36 @@ def render_summary(outcome: dict) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
+def manifest_bindings(outcome: dict, rows: list) -> dict:
+    if not isinstance(rows, list):
+        raise ValueError("download manifest requires a papers array")
+    entries = {}
+    for entry in rows:
+        if not isinstance(entry, dict) or not isinstance(entry.get("paper_id"), str):
+            raise ValueError("invalid download manifest paper identity")
+        if entry.get("status") != "downloaded":
+            continue
+        if entry["paper_id"] in entries:
+            raise ValueError("ambiguous download manifest paper identity")
+        entries[entry["paper_id"]] = entry
+    actual = [paper["paper_id"] for paper in outcome["papers"]]
+    if len(actual) != len(entries) or set(actual) != entries.keys():
+        raise ValueError("reading outcome does not cover exactly the downloaded papers")
+    if outcome.get("evidence_mode") == STRUCTURED:
+        for paper in outcome["papers"]:
+            entry = entries[paper["paper_id"]]
+            if (
+                paper["title"] != entry.get("title")
+                or paper["file_path"] != entry.get("file_path")
+                or (paper.get("storage") or "run") != (entry.get("storage") or "run")
+                or paper.get("ref") != entry.get("ref")
+                or ((entry.get("storage") == "managed" or entry.get("revision") is not None)
+                    and paper["revision"] != entry.get("revision"))
+            ):
+                raise ValueError("structured evidence differs from its manifest identity")
+    return entries
+
+
 def citation_catalog(outcomes: list[dict]) -> dict[int, dict]:
     unique = {}
     for outcome in outcomes:
