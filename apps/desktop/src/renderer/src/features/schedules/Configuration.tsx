@@ -8,7 +8,6 @@ import { Icon } from '../../icons'
 import { useApp } from '../../store'
 import { createComposerDraftStore } from '../../draft'
 import { ComposerEditor } from '../../components/business/Editor'
-import { COMPOSER_MAX_HEIGHT_PX } from '../../components/business/Composer'
 import { ComposerSkillRefs } from '../../components/business/SkillRefs'
 import { DraftAttachments } from '../assistant/Images'
 import { ReferenceAttachment } from '../../components/primitive'
@@ -353,14 +352,14 @@ export function Configuration({
         id={promptId}
         aria-label={scheduleText('prompt')}
         data-testid="schedule-composer-input"
-        maxHeight={COMPOSER_MAX_HEIGHT_PX}
+        maxHeight={Number.POSITIVE_INFINITY}
         maxLength={maxLength}
         rows={3}
         required
         unstyled
         disabled={disabled}
         placeholder={scheduleText('promptPlaceholder')}
-        className="min-h-[var(--vds-schedule-composer-min-height)] w-full resize-none border-0 bg-transparent p-[var(--vds-space-0)] text-[var(--vds-text-primary)] outline-none"
+        className="min-h-[var(--vds-schedule-composer-min-height)] w-full resize-none !overflow-y-hidden border-0 bg-transparent p-[var(--vds-space-0)] text-[var(--vds-text-primary)] outline-none"
         typographyClassName="font-[var(--font-serif)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)]"
         onChange={changePrompt}
         references={[

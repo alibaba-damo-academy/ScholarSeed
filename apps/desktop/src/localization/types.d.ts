@@ -6648,6 +6648,7 @@ declare module 'i18next' {
                 "emptyHint": "可以选择其他学科，或查看全部论文。"
             },
             "hot": {
+                "authorSummary": "{{author}} et al.",
                 "filter": "筛选类目",
                 "allCategories": "全部学科",
                 "allSubcategories": "全部",
