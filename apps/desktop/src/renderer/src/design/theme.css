@@ -412,7 +412,7 @@
   --vds-tabs-active-shadow: 0 0 0 0 transparent;
   --vds-icon-tile-background: var(--vds-surface-muted);
   --vds-control-border-hover: #585858;
-  --vds-card-border: var(--vds-divider-default);
+  --vds-card-border: var(--vds-control-border);
   --vds-button-outline-bg-default: var(--vds-other-overlay-1);
   --vds-button-outline-bg-hover: var(--vds-other-overlay-2);
   --vds-button-outline-bg-active: var(--vds-other-overlay-3);
@@ -429,7 +429,7 @@
     --vds-icon-tile-background: var(--vds-surface-muted);
     --vds-control-border: #464646;
     --vds-control-border-hover: #585858;
-    --vds-card-border: var(--vds-divider-default);
+    --vds-card-border: var(--vds-control-border);
     --vds-button-outline-bg-default: var(--vds-other-overlay-1);
     --vds-button-outline-bg-hover: var(--vds-other-overlay-2);
     --vds-button-outline-bg-active: var(--vds-other-overlay-3);
