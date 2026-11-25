@@ -47,20 +47,6 @@ def cdp_json(endpoint, path):
         return json.loads(response.read(1024 * 1024))
 
 
-def validate_config():
-    for name in ("PAPER_DL_CDP_ENDPOINT", "PAPER_DL_CDP_PROFILE", "PAPER_DL_PROFILE"):
-        if os.getenv(name):
-            raise PoolError(
-                f"Unset {name}: both download modes use the shared three-slot browser pool; use PAPER_DL_PROFILE_TEMPLATE for login templates"
-            )
-    if os.getenv("PAPER_DL_ZOTERO_MODE", "off") != "off":
-        raise PoolError(
-            "The browser-pool requires PAPER_DL_ZOTERO_MODE=off; Zotero concurrency is not supported"
-        )
-    if os.getenv("PAPER_DL_AUTO_LAUNCH_CHROME", "yes").lower() in {"0", "no", "false"}:
-        raise PoolError("The browser pool owns browser startup; unset PAPER_DL_AUTO_LAUNCH_CHROME")
-
-
 def chrome_executable():
     """Resolve the configured browser, otherwise Chrome first and Edge second."""
     configured = os.getenv("PAPER_DL_CHROME_EXECUTABLE")

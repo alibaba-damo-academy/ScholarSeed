@@ -180,6 +180,11 @@ def authorized_scope(run_dir: Path) -> str:
 
 class EmbeddedBrowserPool(LeasePool):
     abandon_command = "embedded.py abandon"
+    other_pool_message = (
+        "This Desktop cannot confirm that the recorded download lease and its workers stopped. "
+        "If the original Desktop is still running, stop its adapter and abandon the run there. "
+        "Otherwise leave this run and its locks intact; start a new task and authorize its papers again."
+    )
 
     def __init__(self, root=None):
         super().__init__(root if root is not None else browser_work_root() / POOL_DIRECTORY)
@@ -251,17 +256,18 @@ class EmbeddedLease(ProcessLease):
         last_ping = 0.0
         with process.stdin:
             while process.poll() is None:
-                try:
-                    moment, papers = controls.get_nowait()
-                except Empty:
-                    pass
-                else:
-                    if papers is None and not finish_sent and prompt is None:
-                        process.stdin.close()
-                        finish_sent = True
-                    elif papers is not None and prompt is None and not finish_sent:
-                        budget.begin(moment)
-                        prompt = {"id": uuid.uuid4().hex, "papers": papers}
+                if prompt is None and not finish_sent:
+                    try:
+                        moment, papers = controls.get_nowait()
+                    except Empty:
+                        pass
+                    else:
+                        if papers is None:
+                            process.stdin.close()
+                            finish_sent = True
+                        else:
+                            budget.begin(moment)
+                            prompt = {"id": uuid.uuid4().hex, "papers": papers}
                 now = time.monotonic()
                 if budget.execution_expired(now):
                     raise subprocess.TimeoutExpired(process.args, timeout)

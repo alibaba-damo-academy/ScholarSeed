@@ -9,6 +9,7 @@ PROC_PIDTBSDINFO = 3
 MAXCOMLEN = 16
 SZOMB = 5
 GROUP_BUFFER_START = 16
+MICROSECONDS_PER_SECOND = 1_000_000
 
 
 class BSDInfo(ctypes.Structure):
@@ -50,6 +51,8 @@ def _read(pid: int) -> BSDInfo | None:
     ctypes.set_errno(0)
     count = _pid_info(pid, PROC_PIDTBSDINFO, 0, ctypes.byref(info), size)
     if count == size:
+        if info.pid != pid:
+            raise OSError(errno.EIO, "Unexpected PID in process information")
         return info
     error = ctypes.get_errno()
     if not count and error == errno.ESRCH:
@@ -61,6 +64,8 @@ def process_identity(pid: int) -> str | None:
     info = _read(pid)
     if info is None or info.status == SZOMB or info.group != pid:
         return None
+    if not info.start_seconds or info.start_microseconds >= MICROSECONDS_PER_SECOND:
+        raise OSError(errno.EIO, "Invalid process start time")
     return f"darwin:{info.start_seconds}:{info.start_microseconds}"
 
 

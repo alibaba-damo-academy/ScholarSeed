@@ -12,7 +12,7 @@ from unittest import mock
 import yaml
 from browser_pool_support import EmbeddedService
 from embedded import EmbeddedBrowserPool, browser_request
-from leases import PoolError
+from leases import REFERENCE, PoolError
 from redact import redact_stream, redact_text
 
 
@@ -43,6 +43,50 @@ class EmbeddedBrowserTests(unittest.TestCase):
             finally:
                 lease.close()
 
+    def test_finish_waits_for_pending_login_without_losing_eof(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            run = root / "run"
+            run.mkdir()
+            lease = EmbeddedBrowserPool(root / "pool").acquire(run)
+            worker = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-c",
+                    "import sys; sys.exit(0 if sys.stdin.read() == 's\\n' else 1)",
+                ],
+                stdout=subprocess.PIPE,
+                stdin=subprocess.PIPE,
+                text=True,
+            )
+            prompts = []
+
+            def controls(_stream, _endpoint, _run, notify):
+                notify(2)
+                notify(None)
+
+            def ping(_action, _lease, *, interaction, prompt):
+                if not prompt:
+                    return {}
+                prompts.append(prompt["id"])
+                if len(prompts) > 1:
+                    return {"decision": {"id": prompt["id"], "choice": "skip"}}
+                return {}
+
+            try:
+                with (
+                    mock.patch("embedded.embedded_output", controls),
+                    mock.patch("embedded.browser_request", ping),
+                    mock.patch("embedded.INTERACTION_POLL_SECONDS", 0.01),
+                ):
+                    self.assertEqual(lease.wait_download(worker, 1), 0)
+                self.assertEqual(len(set(prompts)), 1)
+            finally:
+                worker.kill()
+                worker.wait()
+                worker.stdout.close()
+                lease.close()
+
     def test_download_skill_and_plugin_share_version(self):
         root = Path(__file__).resolve().parents[3] / "skills/community/precise-literature-search"
         version = (root / "VERSION").read_text().strip()
@@ -50,6 +94,34 @@ class EmbeddedBrowserTests(unittest.TestCase):
         self.assertEqual(descriptor["version"], version)
         metadata = yaml.safe_load((root / "SKILL.md").read_text().split("---", 2)[1])
         self.assertEqual(metadata["version"], version)
+
+    def test_other_desktop_preserves_the_reference_even_after_original_root_disappears(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            run = root / "run"
+            run.mkdir()
+            current = EmbeddedBrowserPool(root / "current")
+            reference = run / REFERENCE
+
+            def refuse(recorded):
+                with mock.patch("embedded.browser_request") as request:
+                    for options in ({}, {"existing_only": True, "maintenance": True}):
+                        with self.assertRaisesRegex(PoolError, "original Desktop"):
+                            current.acquire(run, **options)
+                        self.assertEqual(reference.read_bytes(), recorded)
+                    request.assert_not_called()
+                self.assertFalse(any(current.status()))
+
+            with tempfile.TemporaryDirectory() as original:
+                pool = EmbeddedBrowserPool(Path(original) / "pool")
+                lease = pool.acquire(run)
+                try:
+                    recorded = reference.read_bytes()
+                    refuse(recorded)
+                    self.assertEqual(pool.state(lease.state["slot"]), lease.state)
+                finally:
+                    lease.close()
+            refuse(recorded)
 
     def test_prompt_without_newline_is_relayed_before_worker_exit(self):
         incoming, outgoing = os.pipe()
@@ -91,7 +163,11 @@ class EmbeddedBrowserTests(unittest.TestCase):
                 desktop_root.mkdir(mode=0o700)
                 environment = {
                     "SCHOLARSEED_DOWNLOAD_BROWSER": json.dumps(
-                        {"port": 8123, "key": "a" * 64, "workRoot": str(desktop_root)}
+                        {
+                            "port": 8123,
+                            "key": "a" * 64,
+                            "workRoot": str(desktop_root),
+                        }
                     ),
                     "PAPER_DL_EMBEDDED_POOL_DIR": str(legacy),
                 }
