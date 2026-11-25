@@ -2585,7 +2585,6 @@ export function PdfDocument({
                             <TabsTrigger
                               value="search"
                               aria-label={t('searchTab')}
-                              title={t('searchTab')}
                               className="ml-auto min-w-0 flex-none px-[var(--vds-space-2)]! whitespace-nowrap"
                             >
                               <Icon name="search" size={15} />

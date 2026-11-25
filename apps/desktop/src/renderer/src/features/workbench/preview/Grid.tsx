@@ -967,7 +967,6 @@ export function Grid(props: GridProps): React.JSX.Element {
                   aria-colindex={point.column}
                   aria-selected={Boolean(active)}
                   data-cell={`${columnName(point.column)}${point.row}`}
-                  title={cell.title ?? cell.text}
                   className="absolute select-none overflow-hidden"
                   data-selected={Boolean(active)}
                   style={{

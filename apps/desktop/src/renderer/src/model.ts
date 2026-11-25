@@ -168,6 +168,7 @@ export interface ModelOption {
 export interface FilePreviewTarget {
   titleFallback?: 'untitledArtifact'
   path: string
+  resolveChatLink?: boolean
   /** Canonical path used only for the Electron reveal/open boundary. */
   absolutePath?: string
   /** Present together when content belongs to a structured session artifact. */
@@ -549,6 +550,7 @@ export type RuntimeStatusMessage = (
         | 'runtime.closed'
         | 'context.compacting'
         | 'context.compacted'
+        | 'context.compactionIncomplete'
         | 'artifactFailure.missing'
         | 'artifactFailure.changed'
         | 'artifactFailure.conflict'
@@ -637,6 +639,7 @@ export type ConvItem = TurnOwned &
         actionSessionId?: string
         hideIcon?: boolean
         interruptionReason?: string
+        compactionPhase?: 'started' | 'completed' | 'failed'
         /** Terminal live-only outcome that must survive a durable history refresh. */
         retainOnHistoryRefresh?: boolean
       }
@@ -665,6 +668,7 @@ export type ConvItem = TurnOwned &
             | 'connection'
             | 'overloaded'
             | 'content_policy'
+            | 'output_limit'
             | 'unknown'
           fallback: 'frame' | 'runtime' | 'raw'
           authentication?: 'account' | 'model'

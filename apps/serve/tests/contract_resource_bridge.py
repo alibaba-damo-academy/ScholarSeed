@@ -17,7 +17,6 @@ from pydantic import ValidationError
 from service.chat.persistence.catalog import SessionCatalogStore, SessionPrincipal, SessionStatus
 from service.chat.runtime.interaction import SessionInteractions
 from service.chat.service.sessions import SessionService
-from service.cli.bridge import parser
 from service.content.persistence.catalog import ContentCatalog
 from service.content.service import external
 from service.content.service.context import ContentContextProvider
@@ -40,6 +39,8 @@ from service.platform.vocabulary import (
     BRIDGE_TOKEN_HEADER,
 )
 from service.resources.api.bridge import register_resource_bridge
+
+from .bridge_baseline import parser
 
 
 class ResourceBridgeFixture(unittest.TestCase):

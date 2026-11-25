@@ -102,6 +102,34 @@ class BridgeToolContracts(unittest.TestCase):
             )
         )
 
+    def test_search_run_requires_query_in_the_registered_cli_contract(self):
+        validator = Draft202012Validator(describe_contract("search", "run")["request_schema"])
+        for request in ({}, {"purpose": "literature evidence"}, {"query": ""}, {"query": []}):
+            with self.subTest(request=request):
+                self.assertFalse(validator.is_valid(request))
+        validator.validate({"query": "long-term memory", "limit": 3})
+
+    def test_skill_search_requires_explicit_query_and_preserves_browsing(self):
+        schema = describe_contract("skill", "search")["request_schema"]
+        validator = Draft202012Validator(schema)
+        self.assertFalse(validator.is_valid({}))
+        self.assertFalse(validator.is_valid({"cursor": "next"}))
+        for query in ("hydrogen", "", "materials"):
+            validator.validate({"query": query, "cursor": "next"})
+        self.assertIn("query", schema["properties"])
+        result = asyncio.run(
+            invoke_bridge_operation(
+                {"capability": "skill", "operation": "search", "request": {}},
+                session_id="session",
+                token="fixture",
+                local_socket=None,
+            )
+        )
+        self.assertEqual(result["error"], "bridge_invalid_parameters")
+        self.assertIn(
+            ["request", "query"], [error["path"] for error in result["validation_errors"]]
+        )
+
     def test_artifact_contract_distinguishes_explicit_stage_delivery_from_working_files(self):
         contract = describe_contract("artifact", "publish")
         schema = contract["request_schema"]
@@ -435,6 +463,7 @@ class BridgeToolContracts(unittest.TestCase):
                 self.assertNotIn("input", result["validation_errors"][0])
                 self.assertNotIn("ctx", result["validation_errors"][0])
                 self.assertNotIn("request_schema", result)
+                self.assertIn("scholarseed-cli task activate --help", result["next_action"])
                 self.assertEqual(
                     result["describe"],
                     {

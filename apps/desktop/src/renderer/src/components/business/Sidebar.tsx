@@ -173,10 +173,7 @@ function SessionRow({
               <StatusMark node={node} unseen={unseen} />
             )}
           </span>
-          <span
-            title={sessionDisplayTitle(node, assistantText)}
-            className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[13.5px] font-[var(--vds-fw-medium)] text-[var(--text-3)]"
-          >
+          <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[13.5px] font-[var(--vds-fw-medium)] text-[var(--text-3)]">
             {sessionDisplayTitle(node, assistantText)}
           </span>
           {sessionDisplayTime(node, format) && (
@@ -343,7 +340,6 @@ export function Sidebar(): React.JSX.Element {
             data-testid="sidebar-search"
             className={SIDEBAR_COLLAPSED_BUTTON_CLASS_NAME}
             onClick={() => set((current) => ({ searchHint: !current.searchHint }))}
-            title={t('sidebar.search')}
             aria-label={t('sidebar.search')}
             aria-expanded={state.searchHint}
           >
@@ -392,10 +388,7 @@ export function Sidebar(): React.JSX.Element {
                       }}
                     >
                       <Icon name="doc" size={13} />
-                      <span
-                        title={sessionDisplayTitle(node, assistantText)}
-                        className="overflow-hidden text-ellipsis whitespace-nowrap"
-                      >
+                      <span className="overflow-hidden text-ellipsis whitespace-nowrap">
                         {sessionDisplayTitle(node, assistantText)}
                       </span>
                       {sessionDisplayTime(node, format) && (
@@ -422,7 +415,6 @@ export function Sidebar(): React.JSX.Element {
           type="button"
           data-testid="sidebar-new-chat"
           onClick={() => act.startPanelDraft()}
-          title={t('sidebar.newChat')}
           aria-label={t('sidebar.newChat')}
           className={SIDEBAR_COLLAPSED_BUTTON_CLASS_NAME}
         >
@@ -457,7 +449,6 @@ export function Sidebar(): React.JSX.Element {
             data-testid="sidebar-search"
             className={SIDEBAR_WINDOW_BUTTON_CLASS_NAME}
             onClick={() => set((current) => ({ searchHint: !current.searchHint }))}
-            title={t('sidebar.search')}
             aria-label={t('sidebar.search')}
             aria-expanded={state.searchHint}
           >
@@ -506,10 +497,7 @@ export function Sidebar(): React.JSX.Element {
                       }}
                     >
                       <Icon name="doc" size={13} />
-                      <span
-                        title={sessionDisplayTitle(node, assistantText)}
-                        className="overflow-hidden text-ellipsis whitespace-nowrap"
-                      >
+                      <span className="overflow-hidden text-ellipsis whitespace-nowrap">
                         {sessionDisplayTitle(node, assistantText)}
                       </span>
                       {sessionDisplayTime(node, format) && (
@@ -616,7 +604,6 @@ export function Sidebar(): React.JSX.Element {
             className={SIDEBAR_PANEL_ACTION_CLASS_NAME}
             data-testid="sidebar-project-new"
             onClick={() => set({ projectForm: { mode: 'create' } })}
-            title={t('sidebar.newProject')}
             aria-label={t('sidebar.newProject')}
           >
             <Icon name="plus" size={13} />
@@ -628,7 +615,6 @@ export function Sidebar(): React.JSX.Element {
             className={SIDEBAR_PANEL_ACTION_CLASS_NAME}
             data-testid="sidebar-workbench"
             onClick={() => act.openWorkbenchView('resource')}
-            title={t('sidebar.workbench')}
             aria-label={t('sidebar.workbench')}
           >
             <Icon name="inbox" size={13} />
@@ -653,7 +639,6 @@ export function Sidebar(): React.JSX.Element {
                         "bg-[var(--active-bg)] font-[var(--vds-fw-medium)] text-[var(--active-text)] after:absolute after:right-[5px] after:size-[7px] after:rounded-full after:bg-[var(--brand-ink)] after:content-['']"
                     )}
                     data-testid={`sidebar-project-${project.name}`}
-                    title={project.path}
                     onDoubleClick={() => set({ projectForm: { mode: 'edit', project } })}
                     onClick={() =>
                       set((prev) => ({
@@ -680,7 +665,6 @@ export function Sidebar(): React.JSX.Element {
                     onClick={() =>
                       act.startPanelDraft({ projectId: project.id, projectLocked: true })
                     }
-                    title={t('sidebar.newInProject', { name: project.name })}
                     aria-label={t('sidebar.newInProject', { name: project.name })}
                   >
                     <Icon name="plus" size={13} />

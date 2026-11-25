@@ -1,9 +1,9 @@
 ---
 name: precise-literature-search
 display_name_zh: 精确文献检索
-description: Iteratively search a precise research question, present candidate papers for review and selection, download authorized full texts, verify PDFs, and synthesize evidence grounded in the verified files. Use when the user emphasizes finding specific papers to answer specific research questions that may need fulltext screening. It may run unattended when explicitly requested after this skill is selected. Do not use when the user primarily wants an autonomous narrative literature review, asks broad research questions, or simply wants to download specific papers. The host must be a ScholarSeed product session, where full-text acquisition and reading happen only through the host-authorized `scholarseed-bridge` CLI, so other hosts cannot download or read full texts.
-description_zh: 围绕明确的研究问题开展迭代检索，展示候选论文供审阅和筛选，下载具有访问授权的全文，核验 PDF，并基于已核验文件中的证据形成综合分析。适用于用户强调查找特定论文来回答可能需要阅读全文才能回答的具体研究问题。选定本技能后，用户明确要求时可无人值守运行。如果用户的主要需求是自主撰写叙述性文献综述，提出宽泛的研究问题，或者下载具体文章，则不应使用本技能。宿主必须是书深（ScholarSeed）产品会话：全文获取与阅读只通过服务进程内的 `scholarseed-bridge` 产品工具完成，其他宿主不能下载或阅读全文。
-version: "2026.11.23+cli.8"
+description: Iteratively search a precise research question, present candidate papers for review and selection, download authorized full texts, verify PDFs, and synthesize evidence grounded in the verified files. Use when the user emphasizes finding specific papers to answer specific research questions that may need fulltext screening. It may run unattended when explicitly requested after this skill is selected. Do not use when the user primarily wants an autonomous narrative literature review, asks broad research questions, or simply wants to download specific papers. The host must be a ScholarSeed product session, where full-text acquisition and reading happen only through the host-authorized `scholarseed-cli` CLI, so other hosts cannot download or read full texts.
+description_zh: 围绕明确的研究问题开展迭代检索，展示候选论文供审阅和筛选，下载具有访问授权的全文，核验 PDF，并基于已核验文件中的证据形成综合分析。适用于用户强调查找特定论文来回答可能需要阅读全文才能回答的具体研究问题。选定本技能后，用户明确要求时可无人值守运行。如果用户的主要需求是自主撰写叙述性文献综述，提出宽泛的研究问题，或者下载具体文章，则不应使用本技能。宿主必须是书深（ScholarSeed）产品会话：全文获取与阅读只通过服务进程内的 `scholarseed-cli` 产品工具完成，其他宿主不能下载或阅读全文。
+version: "2026.11.24+cli.1"
 ---
 
 # Precise Literature Search
@@ -113,7 +113,7 @@ For native PowerShell syntax, follow [the Windows guide](references/windows.md).
 
 serve authorizes full-text operations only for a turn whose product task identity it
 verified itself. Every `stage.py` command returns `task_activation`: the exact
-`scholarseed-bridge` request for this run. Call that tool with the request unchanged
+`scholarseed-cli` request for this run. Call that tool with the request unchanged
 once per turn, before the first `literature` or `pdf` operation of that turn. The
 lease belongs to the turn that activated it, so a resumed run activates again.
 
@@ -200,7 +200,7 @@ validates the saved inputs, results and stage token before changing run state.
 
 Before asking the user to select papers or a download scope, publish the completed
 search round in a ScholarSeed conversation. After the search `complete_command`
-succeeds, activate this turn's task lease and call the `scholarseed-bridge` CLI with
+succeeds, activate this turn's task lease and call the `scholarseed-cli` CLI with
 `{"capability":"literature","operation":"result","request":{"run":"<actual run directory relative to the session working directory>","checkpoint":"search"}}`.
 Use this checkpoint only for this active skill's run under
 `.precise-literature-search/runs`, never for an `agentic-search-results` directory
@@ -302,7 +302,7 @@ the card's decision.
 scholarseed-skill-python "$SKILL_DIR/scripts/stage.py" authorize-download \
   --run-dir "$RUN_DIR" --selection "$SELECTION_FILE" --decision-source user_explicit
 ```
-Then call the `scholarseed-bridge` CLI with `{"capability":"literature","operation":"result","request":{"run":"<actual run directory relative to the session workdir>","checkpoint":"selection"}}`. Its `authorization` carries `disposition` and `granted_refs`: the `paper:<id>` subset that serve derived from the user's persisted card decision — never guess or invent it. Only after it returns `authorization.disposition=authorized`, call the `scholarseed-bridge` CLI with `{"capability":"literature","operation":"acquire","request":{"run":"<same run directory>","papers":[{"paper_id":"<id>","identifier":"<arxiv id or doi>","identifier_kind":"arxiv","title":"<title>"}]}}` for every paper in `granted_refs` — serve acquires by arXiv id or DOI — at most 5 papers per call, batching the rest. For each paper send its arXiv id with `"identifier_kind":"arxiv"` when it has one, otherwise its DOI with `"identifier_kind":"doi"`; do not filter the granted subset by access metadata. Save the acquire response verbatim as `downloads/acquire-result.json` in the run directory — never rewrite, hand-author or fabricate it; when several batches were needed, carry every batch's reported entries into that one record unchanged. Then run `stage.py download`, which treats that record as untrusted input: it shape-checks it, asserts it never exceeds the confirmed selection, and binds the managed entries into `downloads/manifest.json`. Never fetch full-text bytes inside the sandbox. A paper the record never mentions — because it is outside the granted subset or has no arXiv/DOI identifier serve can fetch — is recorded as a terminal `skipped` entry: it is never routed to a downloader and no full text may be claimed for it. No PDF copy is written into the run directory; serve re-verifies every managed entry against its own object map at the delivery checkpoint.
+Then call the `scholarseed-cli` CLI with `{"capability":"literature","operation":"result","request":{"run":"<actual run directory relative to the session workdir>","checkpoint":"selection"}}`. Its `authorization` carries `disposition` and `granted_refs`: the `paper:<id>` subset that serve derived from the user's persisted card decision — never guess or invent it. Only after it returns `authorization.disposition=authorized`, call the `scholarseed-cli` CLI with `{"capability":"literature","operation":"acquire","request":{"run":"<same run directory>","papers":[{"paper_id":"<id>","identifier":"<arxiv id or doi>","identifier_kind":"arxiv","title":"<title>"}]}}` for every paper in `granted_refs` — serve acquires by arXiv id or DOI — at most 5 papers per call, batching the rest. For each paper send its arXiv id with `"identifier_kind":"arxiv"` when it has one, otherwise its DOI with `"identifier_kind":"doi"`; do not filter the granted subset by access metadata. Save the acquire response verbatim as `downloads/acquire-result.json` in the run directory — never rewrite, hand-author or fabricate it; when several batches were needed, carry every batch's reported entries into that one record unchanged. Then run `stage.py download`, which treats that record as untrusted input: it shape-checks it, asserts it never exceeds the confirmed selection, and binds the managed entries into `downloads/manifest.json`. Never fetch full-text bytes inside the sandbox. A paper the record never mentions — because it is outside the granted subset or has no arXiv/DOI identifier serve can fetch — is recorded as a terminal `skipped` entry: it is never routed to a downloader and no full text may be claimed for it. No PDF copy is written into the run directory; serve re-verifies every managed entry against its own object map at the delivery checkpoint.
 ```bash
 scholarseed-skill-python "$SKILL_DIR/scripts/stage.py" download --run-dir "$RUN_DIR"
 ```
@@ -355,7 +355,7 @@ Resolve or explicitly skip failures first. Activate this turn's task lease befor
 the first bridge call of the turn (see Product task identity). Use one reading
 agent following the [reader prompt](modules/pdf-reader/PDF_READER_AGENT.md) and
 shared [reading outcomes](references/reading-outcome.md) contract. Optionally call the
-`scholarseed-bridge` CLI with
+`scholarseed-cli` CLI with
 `{"capability":"literature","operation":"receipt","request":{"run":"<run directory>"}}`
 to re-confirm this turn's authorized scope (`disposition` plus granted refs);
 no separate reading-confirmation question is asked. If no verified full text exists, the script
@@ -385,7 +385,7 @@ artifacts through the product-owned checkpoint, with this turn's task lease acti
 (see Product task identity) and using the actual run path relative
 to the session working directory:
 
-Call the `scholarseed-bridge` CLI with `{"capability":"literature","operation":"result","request":{"run":"<task_activation.request.workspace>","checkpoint":"final"}}`.
+Call the `scholarseed-cli` CLI with `{"capability":"literature","operation":"result","request":{"run":"<task_activation.request.workspace>","checkpoint":"final"}}`.
 
 The checkpoint snapshots `final_report.md` as the final artifact and
 `paper_summary.md` plus `read_report.md` as supporting artifacts. Claim delivery only

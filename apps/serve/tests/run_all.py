@@ -169,6 +169,7 @@ SUITES = [
     "contract_runtime_inventory_drain",
     "contract_reconfiguration",
     "contract_bridge_transport",
+    "contract_cli",
     "contract_recall_status",
     "contract_auth",
     "contract_auth_lock",

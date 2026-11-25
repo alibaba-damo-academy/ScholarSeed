@@ -66,7 +66,6 @@ function ResourceOriginButton({ path, projectId }: OriginProps): React.JSX.Eleme
         })
       }}
       size="sm"
-      title={origin.sourceKind === 'artifact' ? t('origin.artifact') : t('origin.answer')}
       variant="secondary"
     >
       {t('origin.view')}

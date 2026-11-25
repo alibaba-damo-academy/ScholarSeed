@@ -191,7 +191,6 @@ function ModelRow({
       size="content"
       unstyled
       onClick={() => !model.disabled && onSelect(model)}
-      title={model.disabled ? modelDisabledReason(model, account) : undefined}
     >
       <EllipsisText
         wrapperClassName="flex-1"
@@ -224,7 +223,7 @@ export function ModelMenu({
   modelKey,
   onModelSelect,
   modelFilter,
-  showEffort = true,
+  showEffort: allowEffort = true,
   effortControl,
   variant = 'ghost',
 }: {
@@ -239,15 +238,7 @@ export function ModelMenu({
   effortControl?: ReturnType<typeof useEffort>
   variant?: 'ghost' | 'outline'
 }): React.JSX.Element {
-  const {
-    state,
-    set,
-    act,
-    patchThread,
-    getSnapshot,
-    runModelSelection,
-    rememberEffort,
-  } = useApp()
+  const { state, set, act, patchThread, getSnapshot, runModelSelection, rememberEffort } = useApp()
   const { t } = useTranslation('components')
   const { t: account } = useTranslation('account')
   const { models, subscriptionGroups } = state.catalog
@@ -269,6 +260,7 @@ export function ModelMenu({
   )
   const controlled = onModelSelect !== undefined
   const selectedModelKey = controlled ? (modelKey ?? '') : sessionModelKey
+  const showEffort = allowEffort && selectedModelKey !== 'auto'
   const selectedModel = models.find((model) => model.key === selectedModelKey)
   const visibleModels = React.useMemo(
     () => (modelFilter ? models.filter(modelFilter) : models),
@@ -490,7 +482,7 @@ export function ModelMenu({
             unstyled={variant !== 'outline'}
             disabled={Boolean(pendingHere)}
             aria-busy={Boolean(pendingHere) || effort.pending}
-            title={
+            aria-label={
               pendingHere
                 ? t('models.switchingTo', {
                     model: modelDisplayLabels(pendingHere.model, account).label,
@@ -508,10 +500,7 @@ export function ModelMenu({
               />
             ) : (
               <>
-                <span
-                  className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left text-[var(--text)]"
-                  title={unavailableModelId ? t('models.reenable') : undefined}
-                >
+                <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left text-[var(--text)]">
                   {pendingHere ? t('models.switching') : selectedLabel}
                 </span>
                 {showEffort ? (

@@ -27,7 +27,6 @@ const { ensureRipgrep } = require('../../../../scripts/shared/ripgrep.cjs')
 const { checkToolchain, ensureNodeDependencies } = require('../../../../scripts/pre/toolchain.cjs')
 const { stageNotices } = require('./notices.cjs')
 const { prepareNative, readNative, productSigning } = require('./seal.cjs')
-const { APPLICATION_LAYOUT } = require('./layout.cjs')
 const { LIBRARIES, libraries } = require('../../native/libraries.cjs')
 const velopack = require('./velopack.cjs')
 const { finalResult } = require('./acceptance.cjs')
@@ -36,6 +35,7 @@ const { buildShipIt } = require('./shipit.cjs')
 const { buildSquirrel } = require('./squirrel.cjs')
 const engine = require('./engine.cjs')
 const { prepareHandoff, policyFor } = require('./handoff.cjs')
+const { prepareCLI } = require('./cli.cjs')
 const VERIFICATION_DIRECTORY = 'velopack-install'
 let dependencies
 
@@ -51,7 +51,6 @@ const APPLE_TEAM_ID = /^[A-Z0-9]{10}$/
 const STAGES = new Set(['backend', 'dir', 'installer'])
 const PUBLIC_TYPES = new Set(['preview', 'release'])
 const CANDIDATE_FLAG = '--candidate'
-const UPDATE_BRIDGE_FLAG = '--macos-update-bridge'
 const BUILD_OPTION_KEYS = new Set([
   'stage', 'type', 'version', 'build-number', 'platform', 'arch', 'result',
   'update-base-url', 'team-id', 'windows-publisher', 'activation-public-keys',
@@ -195,7 +194,7 @@ function installedDmgbuild(context) {
 function buildArguments(argv) {
   const result = {}
   for (let index = 0; index < argv.length; index += 1) {
-    if (argv[index] === CANDIDATE_FLAG || argv[index] === '--install' || argv[index] === UPDATE_BRIDGE_FLAG) {
+    if (argv[index] === CANDIDATE_FLAG || argv[index] === '--install') {
       result[argv[index].slice(2)] = true
       continue
     }
@@ -262,10 +261,6 @@ function options(argv) {
   if (result.candidate && !PUBLIC_TYPES.has(result.type)) {
     throw new Error('--candidate is only valid with preview or release')
   }
-  const bridge = result[UPDATE_BRIDGE_FLAG.slice(2)]
-  if (bridge && (result.platform !== 'darwin' || result.stage === 'backend'))
-    throw new Error(`${UPDATE_BRIDGE_FLAG} requires a macOS application or installer stage`)
-  result.applicationLayout = bridge ? APPLICATION_LAYOUT.directory : APPLICATION_LAYOUT.asar
   Object.assign(result, policy, { target: selected })
   if (result.candidate) result.signed = false
   if (result.stage === 'installer') result.stage = selected.installer
@@ -382,7 +377,6 @@ function help() {
   --version X.Y.Z
   --build-number YYYYMMDDHHMM   (default: HEAD commit time, Beijing)
   --candidate
-  --macos-update-bridge   (macOS app/installer with a physical Electron app directory)
   --install
   --result NEW_PATH
   --verification-root ABSOLUTE_PATH   (Windows private verification leaf parent)
@@ -553,6 +547,8 @@ function frozenProductConfiguration(args, binaries) {
   // app.getVersion() only carries the SemVer, so the build stamp has to travel in
   // the frozen policy for the client to rank builds of the same version.
   product.build_number = args.buildNumber
+  product.client_release_channel = args.type === 'dev' ? 'dev' : args.channel
+  product.client_release_production = Boolean(args.signed && !args.candidate && !args['skip-check'])
   // Electron's data-directory name is its package name, not the localized
   // product display name. The pre-Electron planner consumes this signed value.
   product.desktop_name = PACKAGE.name
@@ -691,9 +687,7 @@ function writeBuilderConfiguration(context, args) {
     directories: { ...PACKAGE.build.directories, output: context.output },
     extraMetadata: { version: args.version, author: PACKAGE.author },
     extraResources,
-    ...(context.applicationLayout === APPLICATION_LAYOUT.directory
-      ? { asar: false }
-      : { asarUnpack: libraries(args.platform).map(name => `out/main/${name}`) }),
+    asarUnpack: libraries(args.platform).map(name => `out/main/${name}`),
     artifactName: `${ARTIFACT_BASENAME}-${args.version}-${selected.archType}.\${ext}`,
     afterPack: path.join(__dirname, 'sign.cjs'),
     afterAllArtifactBuild: path.join(__dirname, 'verify.cjs'),
@@ -743,8 +737,7 @@ function acquireMutex() {
 }
 
 function buildRunDirectory(releaseRoot, args) {
-  const suffix = args.applicationLayout === APPLICATION_LAYOUT.directory ? '-update-bridge' : ''
-  return path.join(releaseRoot, `${args.type}-${args.platform}-${args.arch}${suffix}`)
+  return path.join(releaseRoot, `${args.type}-${args.platform}-${args.arch}`)
 }
 
 function resultBase(context, args, source, runtime, builder) {
@@ -781,7 +774,6 @@ function resultBase(context, args, source, runtime, builder) {
         platform: args.platform,
         arch: args.arch,
         arch_type: args.target.archType,
-        ...(context.applicationLayout === APPLICATION_LAYOUT.directory ? { application_layout: context.applicationLayout } : {}),
       },
       publishable: !args['skip-check'] && !args.candidate && args.type !== 'dev',
       verification_skipped: args['skip-check'] === true,
@@ -891,7 +883,6 @@ async function main(argv = process.argv.slice(2)) {
       platform: args.platform,
       arch: args.arch,
       archType: args.target.archType,
-      applicationLayout: args.applicationLayout,
       installer: args.target.installer,
       appId: args.platform === 'win32' ? product.product_id : PACKAGE.build.appId,
       productName: PACKAGE.build.productName,
@@ -948,10 +939,18 @@ async function main(argv = process.argv.slice(2)) {
     // 其它平台保持 -I 不变。
     const productLibs = path.join(backend, PYLIBS_DIRNAME)
     const productFlags = args.platform === 'win32' ? ['-s', '-B'] : ['-I', '-B']
-    // 技能依赖门禁（prebundle --provision/verify）用 shutil.which 解析产品 console script
-    // （如 scholarseed-bridge）。P2a 组件化后这些 launcher 在 backend/bin，不在宿主 PATH
-    // （CI 不激活仓库 venv），故把产品自有 launcher 目录前置进门禁 PATH，不依赖宿主环境。
     const productBinDir = path.join(backend, 'bin')
+    const productCLI = await timedAsync('cli.build', () => prepareCLI({
+      repo: REPO, bin: productBinDir, runDirectory, goArchive: args['go-archive'], environment,
+    }))
+    if (args.platform === 'win32' && args.signed) {
+      const signing = require('./windows-sign.cjs')
+      await signing.signFile(productCLI)
+      signing.verify(productCLI, context.product.config.expected_windows_publisher)
+    }
+    context.cli = {sha256: await verify.sha256(productCLI)}
+    if (args.platform === 'darwin')
+      context.cli.executableSha256 = await executableDigest(productCLI)
     // Codex ships separately from the Python console scripts; skill checks must
     // discover the staged executable without relying on a host installation.
     const codexBinDir = path.join(backend, 'codex-runtime', 'bin')
@@ -979,6 +978,8 @@ async function main(argv = process.argv.slice(2)) {
           '-m',
           'service.cli.prebundle',
           '--build',
+          '--cli-catalog',
+          path.join(REPO, 'apps', 'cli', 'internal', 'catalog', 'operations.json'),
           '--source',
           context.skillSource,
           '--lock',
@@ -1122,7 +1123,7 @@ async function main(argv = process.argv.slice(2)) {
         process.platform === 'win32' ? 'electron-vite.cmd' : 'electron-vite'
       )
       timed('frontend.build', () => run(vite, ['build'], { env: environment }))
-      context.closure = verifyBuiltClosure(DESKTOP, context.native, context.applicationLayout)
+      context.closure = verifyBuiltClosure(DESKTOP, context.native)
       process.env[CONTEXT_ENV] = context.file
       context.builderConfig = writeBuilderConfiguration(context, args)
       if (args.platform === 'win32') context.buildPhase = 'application'
@@ -1165,8 +1166,11 @@ async function main(argv = process.argv.slice(2)) {
     const base = context.resultBase || resultBase(context, args, source, runtime, builder)
     base.source = source
     verify.atomicJSON(context.file, context)
+    const updateZip = base.stage === 'dmg' && base.publishable
+      ? JSON.parse(fs.readFileSync(path.join(runDirectory, 'macos-update-zip.json')))
+      : undefined
     const result = finalResult(base, app, installer, context.velopack,
-      context.components ? runtimeArtifacts(context) : undefined)
+      context.components ? runtimeArtifacts(context) : undefined, updateZip)
     verify.atomicJSON(context.result, result)
     console.log(`[package] verified installer: ${installer?.path || 'not requested'}`)
     console.log(`[package] exact build evidence: ${context.result}`)

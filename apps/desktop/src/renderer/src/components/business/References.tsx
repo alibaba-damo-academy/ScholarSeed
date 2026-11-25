@@ -109,7 +109,7 @@ export function ReferencePicker({
   const { t } = useTranslation('components')
   const { t: layoutText } = useTranslation('layout')
   const modal = Boolean(onCancel)
-  const immediate = sourceId === 'session'
+  const immediate = !modal && sourceId === 'session'
   const firstTaskRef = React.useRef<HTMLButtonElement>(null)
   const taskSearchRef = React.useRef<HTMLInputElement>(null)
   const taskFocused = React.useRef(false)
@@ -494,7 +494,6 @@ export function ReferencePicker({
           (event.target.isContentEditable || event.target.closest('input, textarea') !== null)
         if (
           modal &&
-          !immediate &&
           !editing &&
           !event.defaultPrevented &&
           (event.metaKey || event.ctrlKey) &&

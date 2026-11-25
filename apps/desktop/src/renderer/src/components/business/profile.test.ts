@@ -186,7 +186,7 @@ test('model disabled reason follows explicit provenance and language without cha
   }
   assert.equal(modelDisabledReason({}, t), undefined)
   const menu = readFileSync(new URL('./ModelMenu.tsx', import.meta.url), 'utf8')
-  assert.match(
+  assert.doesNotMatch(
     menu,
     /title=\{model\.disabled \? modelDisabledReason\(model, account\) : undefined\}/
   )

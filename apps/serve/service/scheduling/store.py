@@ -3,11 +3,13 @@ from __future__ import annotations
 import math
 import sqlite3
 import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
 from service.paths import PROJECT_DB_RELATIVE
-from service.persistence.project import transaction
+from service.persistence.project import reader, transaction
 from service.platform.content import ContentPort
 from service.scheduling.model import MISFIRE_SECONDS, NO_NEXT_RUN, RunFailure, RunState, Schedule
 
@@ -22,8 +24,15 @@ class ScheduleConflict(ValueError):
 
 
 class ScheduleStore:
-    def __init__(self, content: ContentPort) -> None:
+    def __init__(self, content: ContentPort, model_selectable: Callable[[str, str], bool]) -> None:
         self.content = content
+        self._model_selectable = model_selectable
+        self.on_change: Callable[[str], None] | None = None
+
+    def model_available(self, schedule: Schedule, actor: str) -> bool:
+        return schedule.execution is not None and self._model_selectable(
+            schedule.execution.model_key, actor
+        )
 
     def database(self, project_id: str):
         database = self.content.resolve(project_id, PROJECT_DB_RELATIVE)
@@ -41,17 +50,29 @@ class ScheduleStore:
             connection.execute(f"DROP INDEX IF EXISTS {SINGLE_RUN_INDEX}")
         return database
 
+    @contextmanager
+    def _reader(self, project_id: str) -> Iterator[sqlite3.Connection | None]:
+        database = self.content.resolve(project_id, PROJECT_DB_RELATIVE, read_only=True)
+        if not Path(database).is_file():
+            yield None
+            return
+        with reader(database) as connection:
+            table = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (TASK_TABLE,)
+            ).fetchone()
+            yield connection if table is not None else None
+
     def exists(self, project_id: str) -> bool:
-        database = self.content.resolve(project_id, PROJECT_DB_RELATIVE)
-        if not Path(database).exists():
-            return False
-        with transaction(database) as connection:
-            return (
-                connection.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (TASK_TABLE,)
-                ).fetchone()
-                is not None
-            )
+        with self._reader(project_id) as connection:
+            return connection is not None
+
+    def next_deadline(self, project_id: str) -> float | None:
+        with self._reader(project_id) as connection:
+            if connection is None:
+                return None
+            return connection.execute(
+                f"SELECT MIN(next_at) FROM {TASK_TABLE} WHERE enabled=1"
+            ).fetchone()[0]
 
     @staticmethod
     def task(row) -> dict:
@@ -121,6 +142,25 @@ class ScheduleStore:
             "session_id": session_id,
         }
 
+    def get(self, project_id: str, identity: str, owner: str) -> dict:
+        with transaction(self.database(project_id)) as connection:
+            row = connection.execute(
+                f"SELECT * FROM {TASK_TABLE} WHERE id=? AND owner=?", (identity, owner)
+            ).fetchone()
+        if row is None:
+            raise ScheduleConflict("schedule_not_found")
+        return self.task(row)
+
+    def has_run(self, project_id: str, identity: str, owner: str, run_id: str) -> bool:
+        with transaction(self.database(project_id)) as connection:
+            return (
+                connection.execute(
+                    f"SELECT 1 FROM {RUN_TABLE} WHERE id=? AND task_id=? AND owner=?",
+                    (run_id, identity, owner),
+                ).fetchone()
+                is not None
+            )
+
     def save(
         self,
         project_id: str,
@@ -140,10 +180,13 @@ class ScheduleStore:
             if row is not None:
                 if row["owner"] != owner:
                     raise ScheduleConflict("schedule_conflict")
-                if revision is None and Schedule.model_validate_json(row["body"]) == schedule:
+                unchanged = Schedule.model_validate_json(row["body"]) == schedule
+                if revision is None and unchanged:
                     return self.task(row)
                 if revision != row["revision"]:
                     raise ScheduleConflict("schedule_conflict")
+                if (enabled or not unchanged) and not self.model_available(schedule, actor):
+                    raise ValueError(RunFailure.MODEL)
                 next_at = schedule.next_after(now)
                 if enabled and next_at == NO_NEXT_RUN:
                     raise ValueError("schedule_time_unavailable")
@@ -154,6 +197,8 @@ class ScheduleStore:
             else:
                 if revision is not None:
                     raise ScheduleConflict("schedule_not_found")
+                if not self.model_available(schedule, actor):
+                    raise ValueError(RunFailure.MODEL)
                 next_at = schedule.next_after(now)
                 if next_at == NO_NEXT_RUN:
                     raise ValueError("schedule_time_unavailable")
@@ -164,7 +209,9 @@ class ScheduleStore:
             result = connection.execute(
                 f"SELECT * FROM {TASK_TABLE} WHERE id=?", (identity,)
             ).fetchone()
-            return self.task(result)
+        if changed := self.on_change:
+            changed(project_id)
+        return self.task(result)
 
     def delete(self, project_id: str, identity: str, owner: str, revision: int) -> None:
         with transaction(self.database(project_id), immediate=True) as connection:
@@ -180,16 +227,38 @@ class ScheduleStore:
             if not cursor.rowcount:
                 raise ScheduleConflict("schedule_conflict")
 
+        if changed := self.on_change:
+            changed(project_id)
+
     def claim(
-        self, project_id: str, identity: str, *, owner: str | None = None, now: float | None = None
+        self,
+        project_id: str,
+        identity: str,
+        *,
+        owner: str | None = None,
+        now: float | None = None,
+        revision: int | None = None,
+        run_id: str | None = None,
     ) -> dict | None:
         now = time.time() if now is None else now
         with transaction(self.database(project_id), immediate=True) as connection:
+            if (
+                run_id is not None
+                and connection.execute(
+                    f"SELECT 1 FROM {RUN_TABLE} WHERE id=? AND task_id=? AND owner=?",
+                    (run_id, identity, owner),
+                ).fetchone()
+            ):
+                return None
             row = connection.execute(
                 f"SELECT * FROM {TASK_TABLE} WHERE id=?", (identity,)
             ).fetchone()
+            if row is None and owner is None:
+                return None
             if row is None or (owner is not None and owner != row["owner"]):
                 raise ScheduleConflict("schedule_not_found")
+            if revision is not None and revision != row["revision"]:
+                raise ScheduleConflict("schedule_conflict")
             manual = owner is not None
             if not manual and (not row["enabled"] or row["next_at"] > now):
                 return None
@@ -201,7 +270,7 @@ class ScheduleStore:
                 ).fetchone()
             ):
                 raise ScheduleConflict("schedule_running")
-            return self._record(connection, row, project_id, manual=manual, now=now)
+            return self._record(connection, row, project_id, manual=manual, now=now, run_id=run_id)
 
     def _record(
         self,
@@ -212,6 +281,7 @@ class ScheduleStore:
         manual: bool,
         now: float,
         offline_before: float | None = None,
+        run_id: str | None = None,
     ) -> dict:
         schedule = Schedule.model_validate_json(row["body"])
         missed = (
@@ -220,7 +290,7 @@ class ScheduleStore:
             else not manual and now - row["next_at"] > MISFIRE_SECONDS
         )
         status = RunState.MISSED if missed else RunState.RUNNING
-        run_id = str(uuid4())
+        run_id = run_id or str(uuid4())
         connection.execute(
             f"INSERT INTO {RUN_TABLE} VALUES (?,?,?,?,?,?,?,?,?)",
             (
@@ -259,9 +329,9 @@ class ScheduleStore:
         }
 
     def due(self, project_id: str, now: float) -> list[str]:
-        if not self.exists(project_id):
-            return []
-        with transaction(self.database(project_id)) as connection:
+        with self._reader(project_id) as connection:
+            if connection is None:
+                return []
             return [
                 row["id"]
                 for row in connection.execute(

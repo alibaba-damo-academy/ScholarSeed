@@ -51,7 +51,7 @@ test('Generated Skill launcher refuses managed execution without a valid bridge 
   }
 })
 
-test('Bridge launcher discovers operations offline and rejects missing scope', () => {
+test('Retired Bridge launcher directs callers to Go CLI help and exits nonzero', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scholarseed-bridge-'))
   try {
     const launcher = writeBridgeLauncher(path.join(root, 'bin'), productPython())
@@ -61,8 +61,9 @@ test('Bridge launcher discovers operations offline and rejects missing scope', (
     const command = process.platform === 'win32' ? process.env.ComSpec || 'cmd.exe' : launcher
     const args = process.platform === 'win32' ? ['/d', '/s', '/c', `"${launcher}" --help`] : ['--help']
     const help = spawnSync(command, args, { encoding: 'utf8' })
-    assert.equal(help.status, 0, help.stderr)
-    assert.match(help.stdout, /resource/)
+    assert.equal(help.status, 1, help.stderr)
+    assert.equal(help.stdout, '')
+    assert.match(help.stderr, /scholarseed-cli --help/)
     const invocation = process.platform === 'win32'
       ? ['/d', '/s', '/c', `"${launcher}" resource list`]
       : ['resource', 'list']
@@ -70,7 +71,8 @@ test('Bridge launcher discovers operations offline and rejects missing scope', (
       env: { ...process.env, SCHOLARSEED_BRIDGE_CONTEXT: '' }, encoding: 'utf8'
     })
     assert.equal(denied.status, 1, denied.stderr)
-    assert.equal(JSON.parse(denied.stdout).error, 'bridge_context_unavailable')
+    assert.equal(denied.stdout, '')
+    assert.match(denied.stderr, /scholarseed-cli --help/)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }

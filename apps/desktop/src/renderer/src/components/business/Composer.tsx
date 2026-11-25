@@ -1262,23 +1262,12 @@ export function Composer({
           hasContent,
         }))
   let sendButtonLabel: string = t('composer.sendMessage')
-  let sendButtonHint: string | undefined
   if (editing) {
     sendButtonLabel = t('composer.editQueued')
   } else if (resourceFinalizing) {
     sendButtonLabel = t('composer.enqueue')
   } else if (running || interrupting) {
     sendButtonLabel = RUNNING_SEND_HINT_TITLE
-  } else if (creditBlocked) {
-    sendButtonHint = t('composer.creditsExhaustedTitle')
-  } else if (!modelAvailable) {
-    sendButtonHint = t(
-      authenticated ? 'composer.noModelAuthenticatedSendTitle' : 'composer.noModelSendTitle'
-    )
-  } else if (!runtimeReady) {
-    sendButtonHint = t('composer.runtimeNotReady')
-  } else if (launching) {
-    sendButtonHint = t('composer.creating')
   }
   const setPendingRefs = React.useCallback(
     (patch: React.SetStateAction<ComposerReference[]>) => {
@@ -3032,8 +3021,11 @@ export function Composer({
       pendingRefs.length ||
       !referenceIds.length ||
       pendingContextRefs.length !== referenceIds.length ||
-      pendingContextRefs.some((ref) => ref.kind !== 'literature' || !referenceIds.includes(ref.ref_id))
-    ) return false
+      pendingContextRefs.some(
+        (ref) => ref.kind !== 'literature' || !referenceIds.includes(ref.ref_id)
+      )
+    )
+      return false
     return submit(message, [], true)
   }
   const nextTurn = React.useRef({ sessionId: thread.sessionId, disabled: nextTurnDisabled, submit })
@@ -3604,7 +3596,6 @@ export function Composer({
                       variant="ghost"
                       size="content"
                       aria-label={modeControlLabel}
-                      title={modeControlLabel}
                       data-testid="mode-chip"
                       disabled={modeChanging}
                       aria-busy={modeChanging}
@@ -3814,7 +3805,6 @@ export function Composer({
                         aria-haspopup="listbox"
                         data-testid="collaboration-mode-select"
                         disabled={running || launching}
-                        title={t('composer.collaborationHint')}
                         variant="ghost"
                         size="content"
                         unstyled
@@ -3904,7 +3894,6 @@ export function Composer({
                     size={surface === 'assistant' ? 'md' : 'icon'}
                     unstyled
                     className={`${sendButtonClass(surface, canSend, launching || submittingMessage)}${inline ? ' order-4' : ''}`}
-                    title={sendButtonHint ?? sendButtonLabel}
                   >
                     {launching || submittingMessage ? (
                       <Spinner imageSrc={aiThinking} size="sm" aria-hidden="true" />
@@ -3926,7 +3915,7 @@ export function Composer({
                     size="icon"
                     unstyled
                     className={`${stopButtonClass(interrupting)}${inline ? ' order-4' : ''}`}
-                    title={interrupting ? t('composer.stopping') : t('composer.stop')}
+                    aria-label={interrupting ? t('composer.stopping') : t('composer.stop')}
                   >
                     <Icon name="stop" size={20} sw={2} fill="currentColor" color="currentColor" />
                   </Button>

@@ -118,6 +118,7 @@ import {
   openSession,
   readNavigationSession,
   registerLocalPaths,
+  resolveChatFileLink,
   revealSystemPath,
 } from './api'
 import type {
@@ -1497,7 +1498,10 @@ export interface Actions extends AssistantIngress {
   ) => void
   /** 打开一个由文献域持久化的 AI 检索任务。 */
   openLiteratureResult: (result: LiteratureResultReference) => void
-  openLiteratureSearch: (task: LiteratureSearchTask, options?: { preserveProject?: boolean }) => void
+  openLiteratureSearch: (
+    task: LiteratureSearchTask,
+    options?: { preserveProject?: boolean }
+  ) => void
   /** 按服务端创建时间恢复持久化 AI 检索标签。 */
   restoreLiteratureSearches: (tasks: LiteratureSearchTask[]) => void
 
@@ -3341,29 +3345,42 @@ export function StoreProvider({
         const projectId = assistantProject(current).projectId
         const workspace = documentWorkspaces.forProject(projectId)
         const navigationView = mainViewForDocumentSource(source, current.mainView)
-        void workspace
-          .open(
-            source,
-            source.kind === 'memory' ? 'preview' : undefined,
+        const open = (document: DocumentSource) =>
+          workspace.open(
+            document,
+            document.kind === 'memory' ? 'preview' : undefined,
             filePreview.title,
             undefined,
             filePreview.titleFallback
           )
-          .then((tabId) => {
-            workspace.setTabNavigationView(tabId, navigationView)
-            setState(
-              (latest) =>
-                assistantProject(latest).projectId === projectId
-                  ? {
-                      ...latest,
-                      activeTab: tabId,
-                      mainView: navigationView,
-                      aiPanel: { ...latest.aiPanel, cover: false },
-                    }
-                  : latest,
-              navigation
-            )
-          })
+        const opened =
+          source.kind === 'session-file' && filePreview.resolveChatLink
+            ? resolveChatFileLink(source.sessionId, source.path).then((path) => {
+                if (
+                  navigation.request !== navigationRequest.current ||
+                  stateRef.current.activeSession !== current.activeSession ||
+                  assistantProject(stateRef.current).projectId !== projectId
+                )
+                  return
+                return open({ ...source, path })
+              })
+            : open(source)
+        void opened.then((tabId) => {
+          if (tabId === undefined) return
+          workspace.setTabNavigationView(tabId, navigationView)
+          setState(
+            (latest) =>
+              assistantProject(latest).projectId === projectId
+                ? {
+                    ...latest,
+                    activeTab: tabId,
+                    mainView: navigationView,
+                    aiPanel: { ...latest.aiPanel, cover: false },
+                  }
+                : latest,
+            navigation
+          )
+        })
         setState((latest) => ({
           ...latest,
           foregroundError: null,
@@ -6528,7 +6545,10 @@ export function StoreProvider({
         setState(
           (current) => {
             const view = task.origin === 'discovery' ? 'discovery' : 'literature'
-            const projectId = view === 'discovery' && !options?.preserveProject ? null : current.homeSelectedProjectId
+            const projectId =
+              view === 'discovery' && !options?.preserveProject
+                ? null
+                : current.homeSelectedProjectId
             current = switchPageAssistant(current, view, projectId, composerDraft.current!)
             const tab = literatureSearchTab(task.id, task.query, projectId, task.origin)
             const tabs = openLiteratureSearchTabs(current.tabs, [{ ...task, projectId }])

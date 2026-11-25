@@ -233,7 +233,6 @@ function DocumentToolbar({
         <Breadcrumb
           className="min-w-0 max-w-[var(--vds-dock-result-max-width)] text-[14px] leading-5"
           label={t('dock.filePath')}
-          title={session.source.path}
         >
           <BreadcrumbList className="flex-nowrap gap-2 overflow-hidden">
             <BreadcrumbItem className="min-w-0 max-w-[var(--vds-dock-breadcrumb-max-width)] shrink overflow-hidden font-normal text-[var(--vds-text-placeholder)]">

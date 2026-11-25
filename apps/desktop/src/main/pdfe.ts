@@ -20,9 +20,14 @@ import {
   FEEDBACK_DEFAULT_BASE_URL,
   FEEDBACK_SCREENSHOT_MAX_BYTES,
   FEEDBACK_SCREENSHOT_MIME_TYPE,
+  FEEDBACK_SHORTCUT_CHANNEL,
   type FeedbackSubmissionResult,
 } from '../feedback'
-import { captureFeedbackScreenshot, writeFeedbackClipboardImage } from './feedback'
+import {
+  captureFeedbackScreenshot,
+  matchesFeedbackShortcut,
+  writeFeedbackClipboardImage,
+} from './feedback'
 import { FeedbackSubmissionService, feedbackSubmissionRequest } from './submission'
 import {
   PDFE_CHANNEL,
@@ -710,6 +715,15 @@ async function start(): Promise<void> {
       if (!allowedUrl(url, role)) event.preventDefault()
     })
     view.webContents.on('before-input-event', (event, input) => {
+      if (
+        role === 'product' &&
+        window.isFocused() &&
+        matchesFeedbackShortcut(input, process.platform)
+      ) {
+        event.preventDefault()
+        view.webContents.send(FEEDBACK_SHORTCUT_CHANNEL)
+        return
+      }
       if (
         input.type !== 'keyDown' ||
         input.key !== PDFE_SHORTCUT ||

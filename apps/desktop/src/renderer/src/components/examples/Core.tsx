@@ -41,26 +41,6 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
           ]}
         />
       )
-    case 'account-panel':
-      return (
-        <>
-          <UI.Button variant="secondary" onClick={() => setValue(!value)}>
-            {t('menu.account-panel')}
-          </UI.Button>
-          {value && fallback}
-        </>
-      )
-    case 'feedback':
-      return (
-        <>
-          <UI.Button variant="secondary" onClick={() => setValue(!value)}>
-            {t('menu.feedback')}
-          </UI.Button>
-          {value &&
-            isValidElement<{ onClose: () => void }>(fallback) &&
-            cloneElement(fallback, { onClose: () => setValue(false) })}
-        </>
-      )
     case 'project-form':
       return (
         <>
@@ -177,7 +157,11 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
     case 'link':
       return <UI.Link href="https://example.com">{t('menus.support')}</UI.Link>
     case 'ellipsis-text':
-      return <UI.EllipsisText>{t('theme.description')}</UI.EllipsisText>
+      return (
+        <UI.EllipsisText tooltipPortalled wrapperClassName="w-[var(--vds-example-ellipsis-width)]">
+          {t('theme.description')}
+        </UI.EllipsisText>
+      )
     case 'label-form':
       return (
         <div className="grid w-full gap-[var(--vds-space-2)]">

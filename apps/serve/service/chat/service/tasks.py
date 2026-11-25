@@ -69,7 +69,7 @@ TASK_RECOVERY_CONTEXT = (
     "is unrelated, do not continue the previous task."
 )
 TASK_ACTIVATION_REQUIRED_ACTION = (
-    "Use scholarseed-bridge task activate --json with the verified request "
+    "Use scholarseed-cli task activate --json with the verified request "
     "(capability=task, operation=activate). Read the actual skill and workspace binding "
     "for task_type, skill_name, skill_version, skill_path and the session-workdir-relative "
     "workspace; follow the operation's request schema. Do not guess fields or values. "

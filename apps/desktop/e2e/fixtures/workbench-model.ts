@@ -58,7 +58,7 @@ export async function startWorkbenchModel(
         awaitingResult = step
         const { capability, operation, request: input } = step.args
         const json = JSON.stringify(input).replaceAll("'", process.platform === 'win32' ? "''" : "'\"'\"'")
-        const cmd = `scholarseed-bridge ${capability} ${operation} --json '${json}'`
+        const cmd = `scholarseed-cli ${capability} ${operation} --json '${json}'`
         finish = 'tool_calls'
         delta = {
           tool_calls: [

@@ -356,7 +356,6 @@
     },
     "errors": {
       "reportTooLarge": "The action log still exceeds 2 MiB and feedback has not been submitted. Log fewer actions and retry. This is not the screenshot size limit.",
-      "screenshotLimit": "An action log can include up to 5 screenshots.",
       "capture_failed": "Could not capture the page. Try again.",
       "capture_empty": "The captured page was empty. Try again.",
       "capture_too_large": "The captured page exceeds the size limit.",

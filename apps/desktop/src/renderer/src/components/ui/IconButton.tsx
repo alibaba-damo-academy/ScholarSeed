@@ -32,7 +32,6 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
       unstyled
       ref={ref}
       size={size === 'mini' ? 'xs' : size}
-      title={label}
       icon={
         <span aria-hidden="true" className={iconButtonContentClassName}>
           {icon}

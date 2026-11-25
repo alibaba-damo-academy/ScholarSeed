@@ -25,7 +25,6 @@ from service.chat.runtime.tools import (
     execute_service_tool,
 )
 from service.chat.service.contracts import bundled_contracts, describe_contract, list_contracts
-from service.cli.bridge import main as bridge_main
 from service.memory.api.bridge import register_memory_bridge
 from service.memory.api.routes import register_memory_routes
 from service.memory.domain.attribution import payload_for
@@ -45,6 +44,8 @@ from service.platform.vocabulary import (
     BRIDGE_SESSION_HEADER,
     BRIDGE_TOKEN_HEADER,
 )
+
+from .bridge_baseline import main as bridge_main
 
 
 def history():

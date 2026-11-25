@@ -104,6 +104,12 @@ Align the curved selected state's visual spacing with the tab body's side and th
 <a id="tooltip-边界定位"></a>
 ## Tooltip Boundary Positioning
 
+Caller width utilities on Tooltip replace its default content width. EllipsisText
+uses the resulting constrained width to detect actual overflow: fitting text has
+no tooltip, while truncated text ends in an ellipsis and exposes its full content
+on hover. The component examples compare short and long text within the same
+fixed width and retain the full-text tooltip only while overflow exists.
+
 `consumeEscape` defaults to `true`, preserving tooltip-first dismissal. A persistent tool's hint may explicitly set it to `false`: dismiss the hint without consuming Escape, allowing the host to cancel the operation according to its own input and overlay boundaries. This does not change the dismissal priority of Popover, Menu, or Dialog.
 
 `consumeEscape` defaults to `true`, preserving tooltip-first dismissal. A continuous tool may set it to `false` to dismiss the hint without consuming Escape, leaving cancellation and editable/overlay boundaries to the host. Popover, Menu and Dialog priorities remain unchanged.
