@@ -20,6 +20,7 @@ import {
   setPerceptionAccess,
 } from './api'
 import { mergeMemoryGroups, perceptionGroups, type PerceptionLibraries } from './files'
+import { settleMemoryClear } from './errors'
 
 interface Libraries {
   enabled: Record<MemoryScope, boolean>
@@ -158,13 +159,13 @@ export function MemoryProvider({
           }),
         clear: (id) =>
           perform(() =>
-            synchronizeMemoryChanges([
+            settleMemoryClear(
               memoryRequest(`groups/${encodeURIComponent(id)}/clear`, {}),
               clearMemoryLibrary(
                 id === 'global' ? null : { projectId: id },
                 id === 'global' ? 'global' : 'project'
-              ),
-            ])
+              )
+            )
           ),
       }}
     >
