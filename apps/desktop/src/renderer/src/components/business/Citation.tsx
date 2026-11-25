@@ -661,7 +661,12 @@ export function CitationLink({
           <HoverCardTrigger asChild>{marker}</HoverCardTrigger>
           <HoverCardContent
             hosted
+            fitAvailableHeight
             aria-label={citationText('citations.preview')}
+            style={{
+              maxHeight:
+                'min(var(--vds-assistant-citation-panel-height), var(--floating-available-height, 100vh))',
+            }}
             onKeyDown={(event) => {
               if (
                 !references ||
