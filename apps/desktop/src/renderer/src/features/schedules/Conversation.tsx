@@ -288,7 +288,7 @@ export function ScheduleOverview(): React.JSX.Element | null {
                 tooltipContentClassName="[overflow-wrap:anywhere]"
                 wrapperClassName="flex-1"
                 data-testid="schedule-overview-title"
-                className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
+                className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]"
               >
                 {t('overviewTitle', { name: task.name })}
               </EllipsisText>
