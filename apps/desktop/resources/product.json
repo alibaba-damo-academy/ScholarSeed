@@ -50,7 +50,11 @@
           "registry.npmjs.org",
           "registry.npmmirror.com",
           "cdn.npmmirror.com",
-          "mirrors.cloud.tencent.com"
+          "mirrors.cloud.tencent.com",
+          "dataverse.nl",
+          "objectstore.surf.nl",
+          "journals.plos.org",
+          "corpus-prod.f505aadad1e46610c8f8563037eb3c4b.r2.cloudflarestorage.com"
         ]
       },
       "distribution": "official-vendored",

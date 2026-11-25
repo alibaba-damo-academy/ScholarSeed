@@ -27,7 +27,11 @@
           "registry.npmjs.org",
           "registry.npmmirror.com",
           "cdn.npmmirror.com",
-          "mirrors.cloud.tencent.com"
+          "mirrors.cloud.tencent.com",
+          "dataverse.nl",
+          "objectstore.surf.nl",
+          "journals.plos.org",
+          "corpus-prod.f505aadad1e46610c8f8563037eb3c4b.r2.cloudflarestorage.com"
         ]
       },
       "executable_sha256": "95a3af73d52372a6d98f288114f7bafcbc4d12711b874d51ffc277539bd6daad",
