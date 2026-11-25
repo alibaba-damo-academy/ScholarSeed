@@ -27,8 +27,10 @@ MEMORY_DOCUMENT_NAMES = (
 
 PROJECTION_START = b"<!-- MemoryProjection -->\n"
 PROJECTION_END = b"<!-- /MemoryProjection -->\n"
+_MARKER_LINE = rb"^<!-- %sMemoryProjection -->(?:\r?\n|\Z)"
+_PROJECTION_MARKER = re.compile(_MARKER_LINE % b"/?", re.MULTILINE)
 PROJECTION_BLOCK = re.compile(
-    rb"<!-- MemoryProjection -->\r?\n.*?<!-- /MemoryProjection -->\r?\n", re.DOTALL
+    (_MARKER_LINE % b"") + rb"(.*?)" + (_MARKER_LINE % b"/"), re.MULTILINE | re.DOTALL
 )
 
 
@@ -61,9 +63,7 @@ class MemoryFileConflict(ValueError):
 
 def projection_blocks(before: bytes) -> list[re.Match[bytes]]:
     blocks = list(PROJECTION_BLOCK.finditer(before))
-    if before.count(PROJECTION_START.rstrip()) != len(blocks) or before.count(
-        PROJECTION_END.rstrip()
-    ) != len(blocks):
+    if len(_PROJECTION_MARKER.findall(before)) != 2 * len(blocks):
         raise MemoryFileConflict("memory_projection_invalid")
     return blocks
 
@@ -71,8 +71,12 @@ def projection_blocks(before: bytes) -> list[re.Match[bytes]]:
 def _merge_projection(before: bytes, text: bytes) -> bytes:
     """Replace only explicit projection blocks, retaining unmarked bytes verbatim."""
     blocks = projection_blocks(before)
+    if text and not text.endswith(b"\n"):
+        text += b"\n"
     replacement = PROJECTION_START + text + PROJECTION_END if text else b""
     if not blocks:
+        if replacement and before and not before.endswith(b"\n"):
+            before += b"\n"
         return before + replacement
     for block in reversed(blocks):
         before = before[: block.start()] + replacement + before[block.end() :]
