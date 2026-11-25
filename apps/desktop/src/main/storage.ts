@@ -13,7 +13,6 @@
 // Desktop 启动目录的选择；不解析 Serve 内部的数据布局。
 
 import { Buffer } from 'node:buffer'
-import { createHash } from 'node:crypto'
 import {
   decodeStoragePointer,
   isValidAbsoluteRoot,
@@ -30,7 +29,7 @@ import { app } from 'electron'
 import type { CommitDataHomeResult } from '../storage'
 import { writeJson } from './journal.ts'
 import { desktopDirectoryWriter } from './writer'
-import { REGISTRY_DIRECTORY } from '../../native/registry.cjs'
+import { canonicalPathDigest, REGISTRY_DIRECTORY } from '../../native/registry.cjs'
 
 /** 产品家目录环境变量名（与 serve `brand.py:HOME_ENV` 同字面值）。 */
 export const SCHOLARSEED_HOME_ENV = 'SCHOLARSEED_HOME'
@@ -323,9 +322,7 @@ export function browserProfileId(home = desktopHome(), allowMissing = false): st
       ancestor = parent
     }
   }
-  return createHash('sha256')
-    .update(process.platform === 'win32' ? canonical.toLowerCase() : canonical)
-    .digest('hex')
+  return canonicalPathDigest(canonical)
 }
 
 export function downloadPoolRoot(storage = desktopStorage(), allowMissingHome = false): string {
