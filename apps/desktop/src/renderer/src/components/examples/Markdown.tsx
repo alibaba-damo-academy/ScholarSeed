@@ -4,7 +4,7 @@ import { MarkdownContent } from '../primitive/Markdown'
 import { Formula } from '../primitive/Formula'
 import { Plot } from '../primitive/Plot'
 import { Tabulation } from '../primitive/Tabulation'
-import { Button, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../ui'
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../ui'
 import previewFirst from '../../assets/banner2.webp'
 import previewSecond from '../../assets/banner3.webp'
 import {
@@ -14,7 +14,8 @@ import {
 import { chartExamples } from '../../../../../../../packages/ui/preview/samples/charts.mjs'
 import { CitationSample } from './Citations'
 import { ExampleNavigationContext } from './context'
-import { Scene, instanceCode, type SceneReference } from './Scene'
+import { instanceCode, type SceneReference } from './Scene'
+import { bilingualTitle, ExampleControls, ExampleGrid } from './Example'
 import { markdownTypes, type MarkdownKind, type MarkdownVariant } from './prose'
 
 const SAMPLE_CITATION = 'https://example.org/research'
@@ -145,42 +146,28 @@ export function MarkdownScenes({
   reference?: SceneReference
 }): JSX.Element {
   const { t } = useTranslation('examples')
-  const definition = markdownTypes.find((item) => item.id === kind) ?? markdownTypes[0]
-  const [scene, setScene] = useState<string>(definition.scenes[0].id)
   const [revision, setRevision] = useState(0)
-  const selected = definition.scenes.find((item) => item.id === scene) ?? definition.scenes[0]
-  const code = instanceCode('MarkdownSample', './Markdown', { kind, scene })
+  const scenes = (markdownTypes.find((item) => item.id === kind) ?? markdownTypes[0]).scenes
   return (
-    <Scene
-      code={code}
-      label={t(selected.labelKey)}
-      description={t(selected.descriptionKey)}
-      reference={reference}
-      onReset={() => setRevision((value) => value + 1)}
-      testId="markdown-scene"
-      controls={
-        definition.scenes.length > 1 ? (
-          <div
-            role="group"
-            aria-label={t('markdownExamples.sceneLabel')}
-            className="flex flex-wrap items-center gap-[var(--vds-space-2)]"
-          >
-            {definition.scenes.map((item) => (
-              <Button
-                key={item.id}
-                size="sm"
-                variant={scene === item.id ? 'primary' : 'outline'}
-                aria-pressed={scene === item.id}
-                onClick={() => setScene(item.id)}
-              >
-                {t(item.labelKey)}
-              </Button>
-            ))}
-          </div>
-        ) : null
-      }
-    >
-      <MarkdownSample key={`${kind}-${scene}-${revision}`} kind={kind} scene={scene} />
-    </Scene>
+    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+      <ExampleControls onReset={() => setRevision((value) => value + 1)} />
+      <ExampleGrid
+        examples={scenes.map((item) => {
+          const title = bilingualTitle(t(item.labelKey), t(item.labelKey, { lng: 'en' }))
+          const code = instanceCode('MarkdownSample', './Markdown', { kind, scene: item.id })
+          return {
+            id: item.id,
+            title,
+            description: t(item.descriptionKey),
+            code,
+            wide: true,
+            reference: reference?.(() => [title], code),
+            preview: (
+              <MarkdownSample key={`${kind}-${item.id}-${revision}`} kind={kind} scene={item.id} />
+            ),
+          }
+        })}
+      />
+    </div>
   )
 }
