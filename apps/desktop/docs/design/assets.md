@@ -77,6 +77,10 @@ preview/code switching, and copying.
   while message editing is a separate category using the real revision editor.
   Both basic previews and usage cards expose one code-copy action, without a duplicate reference-copy action.
 - Use two columns when space permits and a single column in narrow containers.
+  Conversation, atomic and business directories share a 180px menu. Menu and page
+  scrollbars sit at their regions' right edges; content padding belongs inside
+  the scrolling viewports rather than outside their scrollbar tracks.
+  The directory search field stays with its fixed header; only component entries scroll.
   Cards in the same row stretch to equal height; their preview backgrounds reach
   the same bottom edge. Content-heavy samples can explicitly use `fullWidth` to
   occupy a full row with natural height, such as multiple-image, multiple-file
