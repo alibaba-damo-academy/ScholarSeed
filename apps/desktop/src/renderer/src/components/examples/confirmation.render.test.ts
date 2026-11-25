@@ -58,7 +58,7 @@ const plugin: Plugin = {
       import {ExampleNavigationContext} from '/components/examples/context.ts'
       import {Showcase} from '/components/examples/Showcase.tsx'
       import {LiteratureAuthorizationCard} from '/features/literature/Scope.tsx'
-      import {TooltipProvider} from '/components/ui'
+      import {TooltipProvider,Card} from '/components/ui'
       import '/styles.css'
       const localization = createLocalization('zh', resources, {report: () => undefined})
       const AtomicInstance = React.lazy(async () => {
@@ -89,6 +89,7 @@ const plugin: Plugin = {
         }}
       })
       function Showroom() {
+        if (location.search.includes('card-theme')) return React.createElement('div',null,['bordered','flat','elevated'].map(variant=>React.createElement(Card,{key:variant,variant,'data-testid':'theme-'+variant},variant)))
         if (location.search.includes('atomic-instance')) return React.createElement(React.Suspense, null, React.createElement(AtomicInstance))
         if (location.search.includes('unequal')) return React.createElement(ExampleGrid, {examples: [
           {id:'tall',wide:true,title:'Tall',description:'Detailed sample',code:Array.from({length:200},(_,index)=>'// Code line ' + index).join('\\n'),preview:React.createElement('div', null, Array.from({length:12},(_,index) => React.createElement('p',{key:index},'Sample line ' + index)))},
@@ -437,6 +438,65 @@ test(
     assert.ok(
       heading && reset && Math.abs(heading.y + heading.height / 2 - reset.y - reset.height / 2) < 1
     )
+  }
+)
+
+test(
+  'card boundaries remain visible in explicit and system dark themes',
+  { timeout: 90_000 },
+  async (context) => {
+    const fixture = await renderFixture(ROOT, {
+      launch: () => chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL }),
+      create: (config) => createServer({ ...config, plugins: [...(config.plugins ?? []), plugin] }),
+    })
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    await page.goto(
+      new URL('/confirmation-example.html?showroom&atomic-instance&template=artifacts', fixture.url)
+        .href
+    )
+    for (const theme of ['light', 'dark', 'system'] as const) {
+      await page.emulateMedia({ colorScheme: theme === 'light' ? 'light' : 'dark' })
+      await page.evaluate(
+        (value) =>
+          value === 'system'
+            ? document.documentElement.removeAttribute('data-theme')
+            : document.documentElement.setAttribute('data-theme', value),
+        theme
+      )
+      for (const selector of [
+        '[data-testid="component-example-card"]',
+        '[data-artifact-receipt]',
+      ]) {
+        const colors = await page
+          .locator(selector)
+          .first()
+          .evaluate((element) => {
+            const style = getComputedStyle(element)
+            return {
+              border: style.borderTopColor,
+              background: style.backgroundColor,
+              width: style.borderTopWidth,
+              kind: style.borderTopStyle,
+            }
+          })
+        assert.equal(colors.width, '1px')
+        assert.equal(colors.kind, 'solid')
+        assert.notEqual(colors.border, colors.background)
+        assert.equal(colors.border, theme === 'light' ? 'rgb(232, 232, 232)' : 'rgb(70, 70, 70)')
+      }
+      const tabs = await page
+        .getByRole('tablist', { name: '示例分类', exact: true })
+        .evaluate((element) => getComputedStyle(element).borderBottomColor)
+      assert.notEqual(tabs, theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(48, 48, 48)')
+    }
+    await page.goto(new URL('/confirmation-example.html?showroom&card-theme', fixture.url).href)
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
+    for (const variant of ['flat', 'elevated'])
+      await expect(page.getByTestId('theme-' + variant)).toHaveCSS(
+        'border-top-color',
+        'rgba(0, 0, 0, 0)'
+      )
   }
 )
 
