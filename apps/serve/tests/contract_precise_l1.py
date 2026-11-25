@@ -17,6 +17,33 @@ from service.platform.bridge import LITERATURE_L1_ROUTE
 
 
 class PreciseL1MaterialsTests(unittest.IsolatedAsyncioTestCase):
+    async def test_concurrent_readers_share_the_first_model_lookup(self):
+        loading, release = asyncio.Event(), asyncio.Event()
+        calls = 0
+
+        async def load(domain, operation):
+            nonlocal calls
+            calls += 1
+            loading.set()
+            await release.wait()
+            return "shared-model"
+
+        actions = Mock(invoke_compiled=AsyncMock())
+        materials = ReviewMaterials(Path("."), actions, Mock(finish_thread=load))
+        source = SimpleNamespace(snapshot={"source_revision": "revision"})
+        live = SimpleNamespace(user_id="user", project_id="project")
+        client = materials._reading_client(live, "paper", source, AsyncMock())
+        compiled = SimpleNamespace(input_text="text")
+        pending = [asyncio.create_task(client.invoke(compiled, index)) for index in range(4)]
+        try:
+            await asyncio.wait_for(loading.wait(), 1)
+            await asyncio.sleep(0)
+        finally:
+            release.set()
+            await asyncio.gather(*pending)
+        self.assertEqual(calls, 1)
+        self.assertEqual(actions.invoke_compiled.await_count, 4)
+
     async def test_asset_uses_owned_worker_and_reuses_model_settings(self):
         source = SimpleNamespace(snapshot={"source_revision": "fixture-revision"})
         live = SimpleNamespace(user_id="user", project_id="project")

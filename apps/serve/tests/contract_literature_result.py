@@ -575,6 +575,14 @@ class LiteratureResultContract(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "artifact_role_invalid"):
             prepare_final_delivery(self.root, "run", authorized=AUTHORIZED)
 
+    def test_invalid_reading_evidence_does_not_fall_back_to_public_delivery(self) -> None:
+        self.write_final_delivery()
+        for payload in ("{", "[]"):
+            with self.subTest(payload=payload):
+                (self.run / "reading-outcome.json").write_text(payload, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    prepare_final_delivery(self.root, "run", authorized=AUTHORIZED)
+
     def test_final_checkpoint_rejects_incomplete_empty_or_unsafe_delivery(self) -> None:
         with self.assertRaisesRegex(ValueError, "run_incomplete"):
             prepare_final_delivery(self.root, "run", authorized=AUTHORIZED)

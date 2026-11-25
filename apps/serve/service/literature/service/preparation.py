@@ -61,6 +61,7 @@ class ReviewMaterials:
         self.extractions: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
         self.precise_admissions: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
         self._model_key: str | None = None
+        self._model_lock = asyncio.Lock()
         # Bound simultaneous PDF decoding and model calls across review workspaces.
         self.slots = asyncio.Semaphore(4)
 
@@ -70,7 +71,9 @@ class ReviewMaterials:
         async def invoke(compiled, number):
             await require_current()
             if self._model_key is None:
-                self._model_key = await self._finish_thread(processing_model)
+                async with self._model_lock:
+                    if self._model_key is None:
+                        self._model_key = await self._finish_thread(processing_model)
                 await require_current()
             attempt = f"{action_id}-{number}"
             record = await self.actions.invoke_compiled(
