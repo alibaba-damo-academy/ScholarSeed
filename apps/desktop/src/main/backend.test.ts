@@ -51,7 +51,7 @@ const hooks = registerHooks({
       ? {
           format: 'module',
           shortCircuit: true,
-          source: `export const session = {}; export class BrowserWindow {} export const app = { isPackaged: false, getVersion: () => "0.3.0", getAppPath: () => ${JSON.stringify(directory)}, getPath: () => ${JSON.stringify(directory)} };`,
+          source: `export const session = {}; export class BrowserWindow {} export const app = { isPackaged: false, getVersion: () => "0.3.0", getAppPath: () => ${JSON.stringify(directory)}, getPath: () => ${JSON.stringify(directory)} }; export default { app, session, BrowserWindow };`,
         }
       : nextLoad(url, context)
   },
@@ -479,6 +479,8 @@ test('backend stop retries after timeout and a late forced exit, preserving upda
 
 test('backend stop retries still wait for exit and propagate another timeout', async (context) => {
   const { child, kill, handle } = delayedChild(context)
+  const closeDownload = context.mock.fn(async () => {})
+  handle.downloadTransport = { environment: '', scopeKey: '', close: closeDownload }
   const first = backend.stopBackend(handle)
   await exhaustStop(context, first)
   const second = backend.stopBackend(handle)
@@ -486,12 +488,14 @@ test('backend stop retries still wait for exit and propagate another timeout', a
   assert.equal(backend.stopBackend(handle), second)
   await exhaustStop(context, second)
   assert.equal(kill.mock.callCount(), 2)
+  assert.equal(closeDownload.mock.callCount(), 0)
   assert.equal(child.exitCode, null)
   assert.equal(child.signalCode, null)
   const third = backend.stopBackend(handle)
   Object.defineProperty(child, 'exitCode', { value: 0 })
   child.emit('exit', 0, null)
   assert.equal((await third).kind, backend.BackendStopKind.Clean)
+  assert.equal(closeDownload.mock.callCount(), 1)
 })
 
 test('backend stop retries resource cleanup without treating an exited child as fully drained', async () => {
@@ -512,6 +516,32 @@ test('backend stop retries resource cleanup without treating an exited child as 
   assert.equal(result.kind, backend.BackendStopKind.Clean)
   assert.equal(await backend.stopBackend(handle), result)
   assert.equal(attempts, 3)
+})
+
+test('backend stop attempts download cleanup and preserves both independent errors', async () => {
+  const child = new childProcess.ChildProcess()
+  Object.defineProperty(child, 'pid', { value: 12345 })
+  Object.defineProperty(child, 'exitCode', { value: 0 })
+  const handle = ownedHandle(child)
+  const agentFailure = new Error('agent transport failed')
+  const downloadFailure = new Error('download transport failed')
+  handle.agentTransport = {
+    async close() {
+      throw agentFailure
+    },
+  } as NonNullable<typeof handle.agentTransport>
+  handle.downloadTransport = {
+    environment: '',
+    scopeKey: '',
+    async close() {
+      throw downloadFailure
+    },
+  }
+  await assert.rejects(backend.stopBackend(handle), (error) => {
+    assert.ok(error instanceof AggregateError)
+    assert.deepEqual(error.errors, [agentFailure, downloadFailure])
+    return true
+  })
 })
 
 test('backend preserves the default project seed and independently decodes UTF-8 fragments', async (context) => {
@@ -542,6 +572,10 @@ test('backend preserves the default project seed and independently decodes UTF-8
     [
       './storage',
       `export const desktopHome = () => ${JSON.stringify(directory)}; export const desktopStorage = () => ({ home: ${JSON.stringify(directory)}, workspace: ${JSON.stringify(directory)}, createWorkspace: false });`,
+    ],
+    [
+      './logging',
+      'export class AsyncFileLog { async write() { return true } resume() {} async end() {} }',
     ],
     ['./writer', 'export const desktopDirectoryWriter = () => ({ close() {} });'],
   ])
@@ -665,6 +699,36 @@ test('backend preserves the default project seed and independently decodes UTF-8
       handle.error && 'detail' in handle.error ? handle.error.detail : null,
       expected.trim()
     )
+    await context.test('startup cancellation drains logs when download cleanup fails', async () => {
+      assert.ok(streaming)
+      const lifecycle = streaming
+      const cleanupFailure = new Error('download cleanup failed')
+      let stopping: ReturnType<typeof lifecycle.stopBackend> | undefined
+      let diagnostic: Promise<boolean> | undefined
+      const cancelled = lifecycle.startBackend(
+        (line) => {
+          if (line.startsWith('[shell] spawning backend:') && !stopping) {
+            diagnostic = lifecycle.writeBackendDiagnostic(cancelled, 'before drain')
+            stopping = lifecycle.stopBackend(cancelled)
+            void stopping.catch(() => undefined)
+          }
+        },
+        { port: 0 }
+      )
+      cancelled.downloadTransport = {
+        environment: '',
+        scopeKey: '',
+        async close() {
+          throw cleanupFailure
+        },
+      }
+      await assert.rejects(cancelled.ready, cleanupFailure)
+      assert.equal(cancelled.proc, null)
+      assert.equal(await diagnostic, true)
+      assert.ok(stopping)
+      await assert.rejects(stopping, cleanupFailure)
+      assert.equal(await lifecycle.writeBackendDiagnostic(cancelled, 'after drain'), false)
+    })
   } finally {
     try {
       releaseHealth?.({
