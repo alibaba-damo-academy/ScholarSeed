@@ -97,18 +97,16 @@ class OverviewSchemaContract(unittest.TestCase):
 
         check(overview.schema(1, {"r1": "research_focus"}))
 
-    def test_content_evidence_belongs_to_its_dimension_and_title_evidence_can_be_shared(self):
+    def test_cross_dimension_evidence_is_preserved_for_readback(self):
         dimensions = {"r1": "research_focus", "r2": "research_focus", "r3": "collaboration_arrangements"}
         texts = {key: f"Record {key}." for key in dimensions}
         document = self.document()
         work = document["works"][0]
         work["title_support_ids"] = ["r3"]
         item = work["research_focus"][0]
-        item["support_record_ids"] = ["r2"]
-        overview.validate(document, 1, dimensions, texts)
-        item["support_record_ids"] = ["r3"]
-        with self.assertRaises(ValidationError):
-            overview.validate(document, 1, dimensions, texts)
+        item["support_record_ids"] = ["r3", "r2"]
+        published = overview.project_for_publication(document, 1, dimensions, texts)
+        self.assertEqual(published["items"][0]["support_record_ids"], ["r1", "r3", "r2"])
 
     def test_duplicate_summary_evidence_is_published_once_in_first_seen_order(self):
         document = self.document()
@@ -388,6 +386,35 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         entries = self.store.overview(self.owner, self.a, 1)
         self.assertTrue(entries)
         self.assertTrue(all(item["text"].strip() for item in entries))
+
+    async def test_cross_dimension_primary_publishes_markdown_and_resolves_to_source(self):
+        complete = self.model.complete
+
+        async def misplaced(system, payload, schema, purpose):
+            result = await complete(system, payload, schema, purpose)
+            if purpose == "overview":
+                work = result["output"]["works"][0]
+                work["output_requirements"], work["research_focus"] = work["research_focus"], []
+            return result
+
+        with patch.object(self.model, "complete", side_effect=misplaced):
+            result = await self.service.ingest(
+                self.owner, self.a, self.snapshot("A"), maintenance_scopes=("project",)
+            )
+        self.assertTrue(result["overview_published"], result["overview_error"])
+        path = self.document_directory(self.owner, self.a) / "MEMORY.md"
+        self.assertIn("Evaluate A-private baseline. [p1]", path.read_text())
+        self.assertEqual(
+            self.store.overview(self.owner, self.a, 1)[0]["dimension"], "output_requirements"
+        )
+        agent = SessionMemory(self.service, self.bindings, project_for_session=lambda *_: "A")
+        agent.set_switches(
+            "session", self.owner, MemoryBindingRequest(global_enabled=False, project_enabled=True)
+        )
+        page = agent.query("session", "read", "read", {"refs": ["p1"]})
+        self.assertEqual([m["dimension"] for m in page["memories"]], ["research_focus"])
+        source = agent.query("session", "source", "source", {"source_ids": page["source_ids"]})
+        self.assertEqual(source["sources"][0]["text"], self.snapshot("A")["messages"][0]["text"])
 
     def test_empty_groups_are_absent_from_candidates_and_references(self):
         empty = {dim: [] for dim in model.DIMENSIONS}

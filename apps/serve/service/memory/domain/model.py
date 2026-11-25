@@ -150,7 +150,7 @@ OVERVIEW_SCHEMA = {
 
 
 def overview_supports(dimension, refs, record_dimensions) -> bool:
-    """Validate a supported primary category without imposing it on every source."""
+    """Check that a published item has a known column and resolvable sources."""
     return (
         dimension in DIMENSIONS
         and isinstance(refs, list)
@@ -158,5 +158,4 @@ def overview_supports(dimension, refs, record_dimensions) -> bool:
         and all(isinstance(ref, str) for ref in refs)
         and len(set(refs)) == len(refs)
         and all(ref in record_dimensions for ref in refs)
-        and any(record_dimensions[ref] == dimension for ref in refs)
     )
