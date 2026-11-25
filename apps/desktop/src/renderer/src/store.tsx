@@ -441,16 +441,14 @@ function closedWorkbenchTabState(
   if (next.activeId === current.activeTab) return retained
   const downloadWorkbench = current.tabs.find((tab) => tab.id === id)?.downloadWorkbench
   if (downloadWorkbench) {
-    const remaining = next.tabs.find((tab) => tab.downloadWorkbench === downloadWorkbench)
+    const remaining = next.tabs.find((tab) => tab.downloadWorkbench)
     if (remaining) return { ...retained, activeTab: remaining.id }
   }
   if (downloadWorkbench?.restore) {
-    return {
-      tabs: next.tabs,
-      activeTab: OVERVIEW_TAB.id,
-      mainView: 'resource',
-      workbenchLayout: { ...current.workbenchLayout, ...downloadWorkbench.restore },
-    }
+    const workbenchLayout = { ...current.workbenchLayout, ...downloadWorkbench.restore }
+    if (!workbenchLayout.open || workbenchLayout.conversationFull)
+      return { tabs: next.tabs, activeTab: OVERVIEW_TAB.id, mainView: 'resource', workbenchLayout }
+    Object.assign(retained, { workbenchLayout })
   }
   const projectId = current.homeSelectedProjectId ?? assistantProject(current).projectId
   const documents = documentWorkspaces.forProject(projectId).getSnapshot()
@@ -3862,10 +3860,15 @@ export function StoreProvider({
               options?.preserveProject &&
               current.homeSelectedProjectId
             ) {
+              const navigation = literatureNavigation(current.tabs, current.homeSelectedProjectId)
+              if (options.background)
+                return navigation.activeTab === current.activeTab
+                  ? current
+                  : { ...current, tabs: navigation.tabs }
               return {
                 ...current,
                 ...SURFACE_RESET,
-                ...literatureNavigation(current.tabs, current.homeSelectedProjectId),
+                ...navigation,
                 homeProjectMenuOpen: false,
                 workbenchReturnProjectId: null,
                 workbenchLayout: { ...current.workbenchLayout, open: true, taskTab: false },
@@ -3879,20 +3882,19 @@ export function StoreProvider({
                   (tab) => tab.kind === 'browser' && tab.browserPageId === options.browserPageId
                 )
               : undefined
-            const layout = current.workbenchLayout
-            const downloadWorkbench = options?.downloadPage
-              ? (current.tabs.find((tab) => tab.downloadWorkbench)?.downloadWorkbench ?? {
-                  restore:
-                    !layout.open || layout.conversationFull
-                      ? {
-                          open: layout.open,
-                          full: layout.full,
-                          taskTab: layout.taskTab,
-                          conversationFull: layout.conversationFull,
-                        }
-                      : undefined,
-                })
-              : undefined
+            let downloadWorkbench: WorkbenchTab['downloadWorkbench']
+            if (options?.downloadPage) {
+              downloadWorkbench =
+                current.tabs.find((tab) => tab.downloadWorkbench)?.downloadWorkbench ?? {}
+              const { open, full, taskTab, conversationFull } = current.workbenchLayout
+              if (
+                !downloadWorkbench.restore &&
+                !options.background &&
+                !options.preserveLayout &&
+                (!open || full || taskTab || conversationFull)
+              )
+                downloadWorkbench = { restore: { open, full, taskTab, conversationFull } }
+            }
             const fixed =
               template?.kind === 'browser'
                 ? {
@@ -3919,7 +3921,24 @@ export function StoreProvider({
                           : undefined),
                   }
                 : template
-            const tabs = fixed ? openFixedTab(current.tabs, fixed) : current.tabs
+            let tabs = fixed ? openFixedTab(current.tabs, fixed) : current.tabs
+            if (fixed?.kind === 'browser' && downloadWorkbench)
+              tabs = tabs.map((tab) => {
+                if (tab.id === existingBrowser?.id)
+                  return {
+                    ...tab,
+                    downloadWorkbench,
+                    browserPageOwned: fixed.browserPageOwned ?? tab.browserPageOwned,
+                    keepVisibleWhenNarrow: fixed.keepVisibleWhenNarrow,
+                  }
+                if (
+                  tab.downloadWorkbench &&
+                  !tab.downloadWorkbench.restore &&
+                  downloadWorkbench.restore
+                )
+                  return { ...tab, downloadWorkbench }
+                return tab
+              })
             if (options?.background) return { ...current, tabs }
             const activeTab =
               view === 'resource' && current.homeSelectedProjectId

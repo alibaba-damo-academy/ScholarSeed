@@ -94,7 +94,7 @@ test('workspace actions and native title inset stay inside split tab panes', asy
           const conversationHeaderLeading = !scenario.leading
           const savedLayout = {...DEFAULT_PROJECT_LAYOUT,full:scenario.full,taskTab:scenario.full,open:true}
           const layout = projectWorkspacePresentation(savedLayout, scenario.fallback === true)
-          const singlePaneFallback = layout !== savedLayout
+          const singlePaneFallback = layout.full && !savedLayout.full
           const conversationMode = projectConversationMode(layout, false)
           const sidebarToggle = <IconButton label="Sidebar" icon={<PanelRight/>}/>
           const workspaceControls = () => <IconButton label="Workspace controls" icon={<MessageCircle/>}/>

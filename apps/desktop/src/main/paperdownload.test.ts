@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHmac, randomBytes } from 'node:crypto'
 import { EventEmitter, once } from 'node:events'
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
 import test from 'node:test'
@@ -60,6 +60,7 @@ test('a live qualified transport alone attests its pool; restart retains only st
   context.after(() => rm(root, { recursive: true, force: true }))
   let held = false
   let qualified = true
+  const diagnostics: string[] = []
   const start = () =>
     createDownloadBrowserTransport({
       claimPool() {
@@ -68,7 +69,7 @@ test('a live qualified transport alone attests its pool; restart retains only st
         return {
           root,
           check() {
-            if (!qualified) throw new Error('changed')
+            if (!qualified) throw new Error('not-for-logs')
           },
           close() {
             held = false
@@ -80,7 +81,7 @@ test('a live qualified transport alone attests its pool; restart retains only st
         throw new Error('unexpected download')
       },
       reveal() {},
-      log() {},
+      log: (line) => diagnostics.push(line),
     })
   const first = await start()
   context.after(() => first.close())
@@ -110,6 +111,7 @@ test('a live qualified transport alone attests its pool; restart retains only st
   assert.equal((await attest(original, { slot: 1 })).ok, false)
   qualified = false
   assert.equal((await attest(original, {})).ok, false)
+  assert.deepEqual(diagnostics, ['[download-browser] request failed: operation_failed'])
   qualified = true
   await writeFile(join(root, 'receipt'), 'retained')
   await assert.rejects(start(), /busy/)
@@ -146,6 +148,7 @@ test('a failed file handoff does not prevent releasing the browser slot', async 
                 get session(): never {
                   throw new Error('unexpected cookie access')
                 },
+                requireCurrent() {},
                 tabIds: () => ['download-tab'],
                 target: () =>
                   ({ getTitle: () => 'download', getURL: () => 'about:blank' }) as WebContents,
@@ -283,13 +286,44 @@ test('a failed file handoff does not prevent releasing the browser slot', async 
   assert.equal((await request({ action: 'release', id })).ok, true)
   assert.deepEqual(writers, [{ closed: true }, { closed: true }, { closed: true }])
   enabled = true
-  assert.equal((await request({ action: 'acquire', id: nextId, scope, slot: 1 })).ok, true)
-  assert.equal((await request({ action: 'release', id: nextId })).ok, true)
+  const next = await request({ action: 'acquire', id: nextId, scope, slot: 1 })
+  assert.ok(next.ok && 'scratch' in next && typeof next.scratch === 'string')
+  const afterExpiry = Date.now() + 61_000
+  context.mock.method(Date, 'now', () => afterExpiry)
+  const replacement = await request({ action: 'acquire', id, scope, slot: 1 })
+  assert.ok(replacement.ok && 'scratch' in replacement && typeof replacement.scratch === 'string')
+  await assert.rejects(stat(next.scratch), { code: 'ENOENT' })
+  if (process.platform !== 'win32' && process.getuid?.() !== 0) {
+    const directory = replacement.scratch
+    await writeFile(join(directory, 'held'), 'fixture')
+    await chmod(directory, 0o500)
+    try {
+      assert.equal((await request({ action: 'release', id })).ok, false)
+      assert.equal((await request({ action: 'ping', id })).ok, false)
+      assert.equal((await request({ action: 'acquire', id: nextId, scope, slot: 1 })).ok, false)
+      await assert.rejects(transport.close())
+    } finally {
+      await chmod(directory, 0o700)
+    }
+    await transport.close()
+    await assert.rejects(stat(directory), { code: 'ENOENT' })
+  } else assert.equal((await request({ action: 'release', id })).ok, true)
 })
 
-test('a scoped browser opens before downloading, updates intervention and releases its page', async () => {
+test('a scoped browser opens before downloading, updates intervention and releases its page', async (context) => {
+  context.mock.timers.enable({ apis: ['setInterval'] })
   const events: string[] = []
+  const logs: string[] = []
   const decisions = new Map<string, (choice: DownloadLoginChoice) => void>()
+  let current = true
+  let readingStarted!: () => void
+  let finishRead!: () => void
+  const reading = new Promise<void>((resolve) => {
+    readingStarted = resolve
+  })
+  const finished = new Promise<void>((resolve) => {
+    finishRead = resolve
+  })
   let hasPage = false
   let enabled = true
   const transport = await createDownloadBrowserTransport({
@@ -300,8 +334,19 @@ test('a scoped browser opens before downloading, updates intervention and releas
             async createDownloadContext(slot) {
               assert.equal(slot, 1)
               return {
-                get session(): never {
-                  throw new Error('Unexpected cookie access')
+                get session() {
+                  return {
+                    cookies: {
+                      get: async () => {
+                        readingStarted()
+                        await finished
+                        return [{ name: 'fixture', value: 'not-for-delivery' }]
+                      },
+                    },
+                  } as unknown as WebContents['session']
+                },
+                requireCurrent() {
+                  if (!current) throw new Error('target_closed')
                 },
                 tabIds: () => (hasPage ? ['download-tab'] : []),
                 target() {
@@ -338,7 +383,7 @@ test('a scoped browser opens before downloading, updates intervention and releas
           }
         : null,
     reveal: (tabId, sessionId) => events.push(`reveal:${sessionId}:${tabId}`),
-    log() {},
+    log: (line) => logs.push(line),
     handoff() {
       throw new Error('Unexpected file handoff')
     },
@@ -376,6 +421,18 @@ test('a scoped browser opens before downloading, updates intervention and releas
     assert.ok('endpoint' in acquired && typeof acquired.endpoint === 'string')
     const socket = new WebSocket(acquired.endpoint)
     await once(socket, 'open')
+    const sweep = async () => {
+      context.mock.timers.tick(1_000)
+      await new Promise<void>((resolve) => setImmediate(resolve))
+    }
+    await sweep()
+    await sweep()
+    assert.deepEqual(logs, ['[download-browser] target sync failed'])
+    hasPage = false
+    await sweep()
+    hasPage = true
+    await sweep()
+    assert.deepEqual(logs, Array(2).fill('[download-browser] target sync failed'))
     assert.equal(await post({ action: 'ping', interaction: true }), true)
     assert.equal(await post({ action: 'ping', interaction: true }), true)
     const first = { id: '12'.repeat(16), papers: 2 }
@@ -402,6 +459,14 @@ test('a scoped browser opens before downloading, updates intervention and releas
       decision: { id: second.id, choice: 'skip' },
     })
     assert.equal(await post({ action: 'ping', interaction: false, prompt: null }), true)
+    const inFlight = once(socket, 'message')
+    socket.send(JSON.stringify({ id: 2, method: 'Storage.getCookies' }))
+    await reading
+    current = false
+    finishRead()
+    const deniedRead = JSON.parse((await inFlight)[0].toString())
+    assert.equal(deniedRead.error.message, 'target_closed')
+    assert.ok(!('result' in deniedRead))
     enabled = false
     const denied = once(socket, 'message')
     socket.send(JSON.stringify({ id: 1, method: 'Storage.getCookies' }))

@@ -119,7 +119,7 @@ export function Workspace({
     state.workbenchLayout,
     !splitAvailable && activeTab?.keepVisibleWhenNarrow === true
   )
-  const singlePaneFallback = layout !== state.workbenchLayout
+  const singlePaneFallback = layout.full && !state.workbenchLayout.full
   const conversationMode = projectConversationMode(
     layout,
     activeViewer?.conversationLayout === 'native-floating'

@@ -687,6 +687,14 @@ test('backend preserves the default project seed and independently decodes UTF-8
         decodedErr += delivered(errBytes.subarray(index, index + 1), stderr)
     }
     // Process exit does not imply the last stderr chunk has arrived.
+    Object.defineProperty(child, 'pid', { value: 12345, configurable: true })
+    let exitSeen = false
+    void handle.exited.then(() => {
+      exitSeen = true
+    })
+    child.emit('error', new Error('control failed before exit'))
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    assert.equal(exitSeen, false)
     Object.defineProperty(child, 'exitCode', { value: 7 })
     child.emit('exit', 7, null)
     await new Promise<void>((resolve) => setImmediate(resolve))
@@ -757,9 +765,7 @@ test('backend preserves the default project seed and independently decodes UTF-8
           child.emit('exit', 7, null)
           child.emit('close', 7, null)
         }
-        // Attach identity only after this fixture has exited; no native family
-        // is opened for a synthetic process on Windows.
-        Object.defineProperty(child, 'pid', { value: 12345 })
+        if (child.pid === undefined) Object.defineProperty(child, 'pid', { value: 12345 })
         const stopped = await streaming!.stopBackend(handle)
         assert.equal(stopped.kind, streaming!.BackendStopKind.FailedExit)
         assert.equal(stopped.code, 7)
