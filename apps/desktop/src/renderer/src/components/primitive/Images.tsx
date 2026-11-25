@@ -216,7 +216,10 @@ export function ImageAttachments({
   if (!images.length) return null
   return (
     <div
-      className="group/images relative flex w-max shrink-0 gap-[var(--vds-composer-attachment-gap)] py-[var(--vds-space-1)]"
+      className={cx(
+        'group/images relative flex w-max shrink-0 gap-[var(--vds-composer-attachment-gap)] py-[var(--vds-space-1)]',
+        onRemove && 'px-[var(--vds-space-1)]'
+      )}
       data-testid="attachment-images"
     >
       {images.map((item, imageIndex) => (

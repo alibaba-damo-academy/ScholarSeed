@@ -21,6 +21,7 @@ export interface ExampleDefinition {
   preview: ReactNode
   code: string
   wide?: boolean
+  fullWidth?: boolean
   reference?: ReactNode
 }
 
@@ -98,14 +99,17 @@ export function ExampleCard({
         >
           <TabsContent
             value="preview"
-            className="min-w-0 !m-0"
+            hidden={false}
+            aria-hidden={mode !== 'preview'}
+            inert={mode !== 'preview'}
+            className={`min-w-0 !m-0 ${mode === 'code' ? 'invisible pointer-events-none' : ''}`}
             data-testid={basic ? 'component-core' : 'example-preview'}
           >
             {example.preview}
           </TabsContent>
           <TabsContent
             value="code"
-            className="min-w-0 max-h-[var(--vds-confirmation-example-height)] overflow-auto"
+            className="absolute inset-[var(--vds-space-5)] bottom-[calc(var(--vds-control-height-sm)+var(--vds-space-5))] min-w-0 !m-0 overflow-auto"
             data-testid="scene-code"
           >
             <ExampleCode code={example.code} />
@@ -136,7 +140,10 @@ export function ExampleGrid({ examples }: { examples: ExampleDefinition[] }): Re
       data-testid="component-example-grid"
     >
       {examples.map((example) => (
-        <div key={example.id} className="grid min-w-0">
+        <div
+          key={example.id}
+          className={example.fullWidth ? 'col-span-full grid min-w-0' : 'grid min-w-0'}
+        >
           <ExampleCard example={example} />
         </div>
       ))}
