@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 import progress
+from validate_json import ContractError, validate_browser_release, validate_progress
 
 
 class HeartbeatPathTests(unittest.TestCase):
@@ -19,6 +20,27 @@ class HeartbeatPathTests(unittest.TestCase):
         self.run.mkdir()
         self.now = datetime.now(timezone.utc)
         progress.update_progress(self.run, stage="reading", activity="Reading", now=self.now)
+
+    def test_live_paid_progress_can_carry_an_unconfirmed_lease(self):
+        record = progress.update_progress(
+            self.run, stage="download", activity="Downloading", browser_release="unconfirmed"
+        )
+        validate_progress(record)
+        with self.assertRaisesRegex(ContractError, "terminal"):
+            validate_browser_release(record)
+        with self.assertRaises(ContractError):
+            validate_progress({**record, "browser_release": "unknown"})
+        with self.assertRaises(ContractError):
+            validate_progress({**record, "stage": "reading"})
+        with self.assertRaisesRegex(ContractError, "terminal"):
+            validate_progress({**record, "browser_release": progress.BROWSER_RELEASED})
+        with self.assertRaisesRegex(ValueError, "terminal"):
+            progress.update_progress(
+                self.run,
+                stage="download",
+                activity="Downloading",
+                browser_release=progress.BROWSER_RELEASED,
+            )
 
     def assert_canonical_heartbeat(self, path):
         with (
@@ -43,14 +65,28 @@ class HeartbeatPathTests(unittest.TestCase):
                 self.run, stage="download", activity="Checking download", **fields
             )
 
-        update(browser_release=progress.BROWSER_RELEASED)
-        self.assertEqual(update()["browser_release"], progress.BROWSER_RELEASED)
+        update(status="completed", browser_release=progress.BROWSER_RELEASED)
+        self.assertEqual(update(status="completed")["browser_release"], progress.BROWSER_RELEASED)
+        self.assertEqual(update()["browser_release"], progress.BROWSER_RELEASE_UNCONFIRMED)
         self.assertEqual(
             update(browser_release=progress.BROWSER_RELEASE_UNCONFIRMED)["browser_release"],
             progress.BROWSER_RELEASE_UNCONFIRMED,
         )
         progress.update_progress(self.run, stage="reading", activity="Reading")
         self.assertNotIn("browser_release", update())
+
+    def test_historical_live_positive_is_not_a_release_receipt(self):
+        record = progress.update_progress(self.run, stage="download", activity="Downloading")
+        record["browser_release"] = progress.BROWSER_RELEASED
+        path = self.run / progress.PROGRESS_FILENAME
+        progress.atomic_write_json(path, record)
+        original = path.read_bytes()
+        self.assertEqual(
+            progress.read_progress(self.run)["browser_release"],
+            progress.BROWSER_RELEASE_UNCONFIRMED,
+        )
+        self.assertIn("browser_release=unconfirmed", progress.format_progress(record))
+        self.assertEqual(path.read_bytes(), original)
 
     def test_invalid_release_receipt_does_not_break_rendering(self):
         self.assertNotIn(

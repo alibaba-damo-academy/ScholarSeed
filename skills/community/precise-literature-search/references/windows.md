@@ -11,20 +11,18 @@ Translate Bash examples into PowerShell when that is the current shell:
 - Use `$env:USERPROFILE` where examples refer to the user's home directory.
 - Set `$env:PYTHONUTF8='1'` and `$env:PYTHONIOENCODING='utf-8'`. Write JSON and Markdown with `[IO.File]::WriteAllText($path, $text, [Text.UTF8Encoding]::new($false))`; PowerShell 5 `Out-File` defaults to UTF-16.
 
-Interactive defaults:
+For interactive downloads, load the [PowerShell preset](../config/paid-download.ps1) in the current shell:
 
 ```powershell
-$env:PAPER_DL_MODE = 'interactive'
-$env:PAPER_DL_ZOTERO_MODE = 'off'
-Remove-Item Env:PAPER_DL_CDP_ENDPOINT, Env:PAPER_DL_CDP_PROFILE, Env:PAPER_DL_AUTO_LAUNCH_CHROME -ErrorAction SilentlyContinue
+. "$SKILL_DIR\config\paid-download.ps1"
 ```
 
-Use `config/paid-download.ps1` when dot-sourcing local scripts is permitted by the user's existing PowerShell policy. Do not change execution policy for this workflow. Do not configure an external Chrome or Edge. The Desktop process supplies the embedded browser connection.
+If existing PowerShell policy disallows dot-sourcing, inspect the preset and apply its process-local environment settings directly, including clearing every external-browser override it lists. Do not change execution policy or configure an external Chrome or Edge. Desktop supplies the embedded browser connection.
 
-The embedded pool root stays outside run directories on local NTFS. Desktop owns independent persistent profiles; no external profile is copied. A pause retains owned pages for up to 30 minutes, while login persists after page cleanup. Resume the same run, or explicitly use `scripts/embedded.py abandon --run-dir ...` after the adapter stops. Job/process ownership failures retain the slot instead of killing guessed PIDs. See [lifecycle](download-runtime-maintenance.md) ([中文](download-runtime-maintenance_zh.md)).
+The embedded pool stays outside run directories on local NTFS. Resume a cleanly paused run in its original Desktop profile with fresh authorization. An interrupted run requires explicit cleanup after the adapter stops. Job/process ownership failures retain the slot rather than killing guessed PIDs. See [lifecycle](download-runtime-maintenance.md) ([中文](download-runtime-maintenance_zh.md)).
 
 The downloader writes its library with native Windows paths, so its cache lives
-at a short per-user root (`~/.paper-dl/library`), never inside the run
+under the temporary working root supplied by Desktop, never inside the run
 directory. Before every batch the adapter verifies that every native path it
 hands the tool — including atomic-write temp forms — fits the 259-character
 budget and fails fast with a `long_path_blocked` error naming the remedies

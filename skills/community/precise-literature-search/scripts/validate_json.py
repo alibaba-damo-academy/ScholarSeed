@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from evidence import validate_paper
-from progress import BROWSER_RELEASE_STATES, TERMINAL_STATUSES
+from progress import BROWSER_RELEASE_STATES, BROWSER_RELEASED, TERMINAL_STATUSES
 
 INTENT_SOURCE_REQUEST_CLEAR = "request_clear"
 INTENT_CONFIRMATION_SOURCES = frozenset(
@@ -972,13 +972,13 @@ def validate_report_review(data: Any) -> None:
     _object(obj["archived_artifacts"], "report review archived_artifacts")
 
 
-def validate_browser_release(obj: dict[str, Any]) -> None:
+def validate_browser_release(obj: dict[str, Any], *, terminal_only: bool = True) -> None:
     if "browser_release" not in obj:
         return
     release = obj["browser_release"]
     if not isinstance(release, str) or release not in BROWSER_RELEASE_STATES:
         raise ContractError("browser_release must be released or unconfirmed")
-    if obj.get("status") not in TERMINAL_STATUSES:
+    if (terminal_only or release == BROWSER_RELEASED) and obj.get("status") not in TERMINAL_STATUSES:
         raise ContractError("browser_release requires a terminal download result")
 
 
@@ -1023,7 +1023,7 @@ def validate_progress(data: Any) -> None:
     if not isinstance(obj["needs_user_action"], bool):
         raise ContractError("progress needs_user_action must be a boolean")
     _nullable_string(obj["action"], "progress action")
-    validate_browser_release(obj)
+    validate_browser_release(obj, terminal_only=False)
     if "browser_release" in obj and obj["stage"] != "download":
         raise ContractError("browser_release applies only to download progress")
     _nonempty_string(obj["started_at"], "progress started_at")

@@ -47,6 +47,12 @@ def _progress_lock(run_dir: Path) -> Iterator[None]:
         yield
 
 
+def _current_receipt(status: Any, receipt: Any) -> Any:
+    if receipt == BROWSER_RELEASED and (not isinstance(status, str) or status not in TERMINAL_STATUSES):
+        return BROWSER_RELEASE_UNCONFIRMED
+    return receipt
+
+
 def read_progress(run_dir: Path) -> dict[str, Any] | None:
     path = run_dir / PROGRESS_FILENAME
     try:
@@ -54,7 +60,11 @@ def read_progress(run_dir: Path) -> dict[str, Any] | None:
             value = json.load(handle)
     except (FileNotFoundError, json.JSONDecodeError):
         return None
-    return value if isinstance(value, dict) else None
+    if not isinstance(value, dict):
+        return None
+    if value.get("stage") == "download" and "browser_release" in value:
+        value["browser_release"] = _current_receipt(value.get("status"), value["browser_release"])
+    return value
 
 
 def format_progress(progress: dict[str, Any]) -> str:
@@ -76,7 +86,7 @@ def format_progress(progress: dict[str, Any]) -> str:
     action = progress.get("action")
     if status == "action_required" and isinstance(action, str) and action.strip():
         parts.append(action.strip())
-    receipt = progress.get("browser_release")
+    receipt = _current_receipt(status, progress.get("browser_release"))
     if stage == "download" and isinstance(receipt, str) and receipt in BROWSER_RELEASE_STATES:
         parts.append(f"browser_release={receipt}")
     return f"[{prefix}] " + " | ".join(parts)
@@ -98,6 +108,8 @@ def update_progress(
     emit: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """Atomically replace progress state and optionally emit its readable form."""
+    if browser_release == BROWSER_RELEASED and (stage != "download" or status not in TERMINAL_STATUSES):
+        raise ValueError("a released browser requires terminal download progress")
     run_dir = canonical_path(run_dir)
     if not filesystem_path(run_dir).is_dir():
         raise ValueError(f"run directory does not exist: {run_dir}")
@@ -127,7 +139,7 @@ def update_progress(
         if stage == "download":
             receipt = browser_release
             if receipt is None and previous.get("stage") == stage:
-                receipt = previous.get("browser_release")
+                receipt = _current_receipt(status, previous.get("browser_release"))
             if isinstance(receipt, str) and receipt in BROWSER_RELEASE_STATES:
                 progress["browser_release"] = receipt
         atomic_write_json(run_dir / PROGRESS_FILENAME, progress)

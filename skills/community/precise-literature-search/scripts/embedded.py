@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import math
 import os
 import stat
 import subprocess
@@ -13,6 +14,7 @@ import threading
 import time
 import uuid
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from queue import Empty, SimpleQueue
@@ -52,6 +54,7 @@ PROFILE_RECEIPT = "desktop-profile-v1"
 PERSISTED_FIELDS = ("version", "slot", "lease_id", "run_dir", "phase", "download", "pool_owner")
 POOL_STATE_LIMIT = 65536
 REQUEST_TIMEOUT = 10
+STARTUP_DEADLINE: ContextVar[float | None] = ContextVar("download_browser_startup_deadline", default=None)
 MAX_RESPONSE = 16_384
 ZOTERO_MODE = "off"
 
@@ -125,6 +128,16 @@ def browser_work_root() -> Path:
     return root
 
 
+def request_timeout():
+    deadline = STARTUP_DEADLINE.get()
+    if deadline is None:
+        return REQUEST_TIMEOUT
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise PoolError("Embedded browser startup timed out")
+    return remaining
+
+
 def browser_request(action, lease_id, *, configuration=None, **payload):
     config = configuration or browser_configuration()
     request = Request(
@@ -133,9 +146,10 @@ def browser_request(action, lease_id, *, configuration=None, **payload):
         headers={SERVICE_HEADER: config.key, "Content-Type": "application/json"},
         method="POST",
     )
+    timeout = request_timeout()
     try:
         with build_opener(ProxyHandler({}), NoRedirect()).open(
-            request, timeout=REQUEST_TIMEOUT
+            request, timeout=timeout
         ) as response:
             raw = response.read(MAX_RESPONSE + 1)
         if len(raw) > MAX_RESPONSE:
@@ -181,9 +195,10 @@ def authorized_scope(run_dir: Path) -> str:
         },
         method="POST",
     )
+    timeout = request_timeout()
     try:
         with build_opener(ProxyHandler({}), NoRedirect()).open(
-            request, timeout=REQUEST_TIMEOUT
+            request, timeout=timeout
         ) as response:
             raw = response.read(MAX_RESPONSE + 1)
         if len(raw) > MAX_RESPONSE:
@@ -394,6 +409,16 @@ class EmbeddedLease(ProcessLease):
         self.pool.require_owner()
 
     def ensure_browser(self, timeout=15):
+        if not math.isfinite(timeout) or timeout <= 0:
+            raise PoolError("Embedded browser startup timeout must be positive and finite")
+        token = STARTUP_DEADLINE.set(time.monotonic() + timeout)
+        try:
+            self._connect()
+            request_timeout()
+        finally:
+            STARTUP_DEADLINE.reset(token)
+
+    def _connect(self):
         self.require_current()
         scope = checked_scope(self.run_dir)
         result = self.pool.request(
