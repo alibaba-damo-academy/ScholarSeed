@@ -147,6 +147,7 @@ import {
   MENU_CHANNEL,
   MENU_ERROR,
   isAccountMenuLanguageValue,
+  isAccountMenuAppearanceValue,
   sameMenuTarget,
 } from '../menu'
 import { createMenuOwner, MenuActionRegistry, type MenuOwner } from './menuhost'
@@ -5384,7 +5385,9 @@ async function initializeWindowServices(
         execute: (event) => browserWindow.webContents.send(MENU_CHANNEL.event, event),
       })
   }
-  for (const actionId of MENU_ACCOUNT_ACTIONS.filter((action) => action !== MENU_ACTION.language))
+  for (const actionId of MENU_ACCOUNT_ACTIONS.filter(
+    (action) => action !== MENU_ACTION.language && action !== MENU_ACTION.appearance
+  ))
     menuActions.register(actionId, {
       surface: 'account-menu',
       close: actionId === MENU_ACTION.logout ? 'keep-open' : 'before',
@@ -5395,6 +5398,12 @@ async function initializeWindowServices(
     surface: 'account-menu',
     close: 'keep-open',
     validateValue: isAccountMenuLanguageValue,
+    execute: (event) => browserWindow.webContents.send(MENU_CHANNEL.event, event),
+  })
+  menuActions.register(MENU_ACTION.appearance, {
+    surface: 'account-menu',
+    close: 'keep-open',
+    validateValue: isAccountMenuAppearanceValue,
     execute: (event) => browserWindow.webContents.send(MENU_CHANNEL.event, event),
   })
   const menuPartition = `${BROWSER_MENU_PARTITION_PREFIX}${randomUUID()}`
