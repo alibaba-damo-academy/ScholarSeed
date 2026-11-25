@@ -301,6 +301,44 @@ test('revoked download context disconnects its client without throwing from nati
   assert.equal(unsubscribed, true)
 })
 
+test('an already-open download session stops forwarding native events after policy revocation', () => {
+  let enabled = true
+  let notify!: (method: string, params: Record<string, unknown>, tabId: string) => void
+  const messages: { method: string }[] = []
+  const client = Object.assign(new EventEmitter(), {
+    readyState: WebSocket.OPEN as number,
+    send(data: string) {
+      messages.push(JSON.parse(data))
+    },
+    close() {
+      this.readyState = WebSocket.CLOSED
+    },
+  })
+  const registry = {
+    externalTabIds: () => ['owned'],
+    externalTarget: () => ({ getTitle: () => '', getURL: () => 'about:blank' }),
+    onDebuggerDetach: () => () => {},
+  } as unknown as BrowserRegistry
+  acceptCdpClient(client as unknown as WebSocket, registry, () => {}, {
+    requireCurrent() {
+      if (!enabled) throw new Error('lease_closed')
+    },
+    async createTarget() {
+      return 'owned'
+    },
+    async closeTarget() {},
+    onDownload(listener) {
+      notify = listener
+      return () => {}
+    },
+  })
+  notify('Browser.downloadProgress', { state: 'inProgress' }, 'owned')
+  enabled = false
+  notify('Browser.downloadProgress', { state: 'completed' }, 'owned')
+  assert.equal(client.readyState, WebSocket.CLOSED)
+  assert.equal(messages.length, 1)
+})
+
 test('owned target creation is opt-in and rejects unregistered targets', async () => {
   const created: string[] = []
   const closed: string[] = []

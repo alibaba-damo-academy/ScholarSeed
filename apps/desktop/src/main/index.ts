@@ -2138,7 +2138,8 @@ async function startManagedBackend(
   const generation = preparedGeneration ?? startupState.begin()
   const historyOwner = {}
   const next = startBackend(pushLog, {
-    downloadBrowser: () => browserHost?.download ?? null,
+    downloadBrowser: () =>
+      browserPolicy?.agentUseEnabled() ? (browserHost?.download ?? null) : null,
     downloadReveal: (tabId, sessionId) => {
       const host = browserHost
       void host?.ui
@@ -2161,8 +2162,11 @@ async function startManagedBackend(
     lifecycleLog: logWindowLifecycle,
     browserList: () => {
       if (!browserPolicy?.agentUseEnabled()) throw new Error('browser_agent_use_disabled')
-      return (browserHost?.snapshot().tabs ?? [])
-        .filter((tab) => !browserHost?.agent.isDownloadTarget(tab.tabId))
+      const host = browserHost
+      if (!host) return []
+      return host
+        .snapshot()
+        .tabs.filter((tab) => !host.agent.isDownloadTarget(tab.tabId))
         .map((tab) => ({
           tab_id: tab.tabId,
           origin: (() => {
@@ -3236,6 +3240,7 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
     contents: () => mainWindow?.webContents ?? null,
     rendererOrigin: () => mainRendererOrigin,
     policy: () => browserPolicy,
+    revokeDownloads: () => backend?.downloadTransport?.revoke(),
     host: () => browserHost,
     saveAutomationEnabled: async (enabled) => {
       await saveBrowserAutomationPreference(enabled)
@@ -5274,7 +5279,11 @@ async function initializeWindowServices(
     })
     const grantController = browserAgentController
     browserGrantPolicySubscription =
-      grantPolicy?.onChange(() => {
+      grantPolicy?.onChange((agentUseEnabled) => {
+        if (!agentUseEnabled)
+          void backend?.downloadTransport
+            ?.revoke()
+            .catch(() => pushLog('[download-browser] revocation cleanup failed\n'))
         browserGrants?.revokeAll()
         browserHost?.historyAgent.revokeAll()
         revokeAgentBrowserLeases()

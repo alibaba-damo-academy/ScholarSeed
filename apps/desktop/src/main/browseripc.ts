@@ -38,6 +38,7 @@ interface BrowserIpcOwners {
   host(): ActiveBrowserHost | null
   rendererOrigin?(): string | null
   saveAutomationEnabled?(enabled: boolean): void | Promise<void>
+  revokeDownloads?(): Promise<void> | undefined
   policy?(): Pick<
     ReturnType<typeof createBrowserPolicy>,
     'snapshot' | 'set' | 'remove' | 'setAgentBrowserUse'
@@ -200,7 +201,12 @@ export function registerBrowserIpc(ipc: Pick<IpcMain, 'handle'>, owners: Browser
             request.types[0] === 'history')
         const deleted = await host.ui.clearData(
           request,
-          historyOnly ? undefined : () => host.automation.stop()
+          historyOnly
+            ? undefined
+            : async () => {
+                await host.automation.stop()
+                if (request.kind === 'clear-all') await owners.revokeDownloads?.()
+              }
         )
         return owners.host() === host
           ? { ok: true, deleted }
@@ -273,6 +279,7 @@ export function registerBrowserIpc(ipc: Pick<IpcMain, 'handle'>, owners: Browser
             if (!request.enabled) {
               policy.setAgentBrowserUse(false)
               host?.historyAgent.revokeAll()
+              await owners.revokeDownloads?.()
             }
             try {
               await host?.historyAgent.waitForLeases(undefined, controller.signal)

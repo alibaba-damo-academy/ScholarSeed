@@ -958,11 +958,8 @@ export function Browser({
     active?.downloadControl || active?.cdpStatus === BROWSER_CDP_STATUS.connected
       ? t('connected')
       : null,
-    login
-      ? t('download.login_group', { papers: login.papers })
-      : active?.downloadControl === 'interaction'
-        ? t('download.interaction_required')
-        : null,
+    login ? t('download.login_group', { papers: login.papers }) : null,
+    !login && active?.downloadControl === 'interaction' ? t('download.interaction_required') : null,
     active?.cdpStatus === BROWSER_CDP_STATUS.conflict ? t('errors.devtools_conflict') : null,
   ].filter(Boolean)
   const feedbackText = [...new Set(feedback)].join(' ')

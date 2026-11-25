@@ -1430,6 +1430,16 @@ test('closing a download preserves a sidebar and browser tab the user already ha
     browserPageId: 'manual-page',
   }
   const download = { ...closingBrowser, downloadWorkbench: {} }
+  const sibling = { ...download, id: 'sibling-download' }
+  const withSibling = browserClosingState([OVERVIEW_TAB, sibling, existing, download])
+  const siblingWorkspace = new DocumentWorkspace(documentLoader)
+  for (const tab of [sibling, existing, download]) siblingWorkspace.openPageTab(tab.id)
+  const focus = closeWorkbenchForTest(
+    new Map([['project', siblingWorkspace]]),
+    withSibling,
+    download.id
+  )
+  assert.equal(focus.activeTab, sibling.id)
   const initial = browserClosingState([OVERVIEW_TAB, existing, download])
   const workspace = new DocumentWorkspace(documentLoader)
   workspace.openPageTab(existing.id)

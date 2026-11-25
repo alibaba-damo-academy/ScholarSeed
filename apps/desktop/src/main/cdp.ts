@@ -93,6 +93,7 @@ export type CdpTargetPort = Pick<
 >
 
 export interface CdpOwnedContext {
+  requireCurrent?(): void
   createTarget(url: string, background: boolean): Promise<string>
   closeTarget(tabId: string): Promise<void>
   cookies?(): Promise<unknown[]>
@@ -180,8 +181,16 @@ export function acceptCdpClient(
   const send = (message: object) => {
     if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify(message))
   }
-  const event = (method: string, params: object, sessionId?: string) =>
+  const event = (method: string, params: object, sessionId?: string) => {
+    if (client.readyState !== WebSocket.OPEN) return
+    try {
+      ownedContext?.requireCurrent?.()
+    } catch {
+      client.close(REVOKED_CONTEXT_CLOSE_CODE, 'download_target_revoked')
+      return
+    }
     send({ method, params, ...(sessionId ? { sessionId } : {}) })
+  }
   const info = (targetId: string, tabId: string) => {
     const contents = registry.externalTarget(tabId)
     return {
@@ -409,6 +418,7 @@ export function acceptCdpClient(
       const params = request.params ?? {}
       log(`[browser-cdp] command ${method}`)
       try {
+        ownedContext?.requireCurrent?.()
         let result: unknown = {}
         const browserSession = sessionId && browserSessions.has(sessionId)
         if (browserSession && method !== CREATE_TARGET_METHOD)
@@ -542,12 +552,13 @@ export function acceptCdpClient(
               break
             case 'Storage.setCookies':
               if (!ownedContext?.setCookies) throw new Error('unsupported_cdp_method')
+              if (params.browserContextId !== undefined && params.browserContextId !== CONTEXT_ID)
+                throw new Error('unknown_context')
               if (
                 Object.keys(params).some((key) => !['browserContextId', 'cookies'].includes(key)) ||
-                (params.browserContextId && params.browserContextId !== CONTEXT_ID) ||
                 !Array.isArray(params.cookies)
               )
-                throw new Error('unknown_context')
+                throw new Error('invalid_target_parameters')
               await ownedContext.setCookies(params.cookies)
               break
             case 'Target.getTargetInfo': {
@@ -603,6 +614,7 @@ export function acceptCdpClient(
               throw new Error('unsupported_cdp_method')
           }
         }
+        ownedContext?.requireCurrent?.()
         log(`[browser-cdp] completed ${method}`)
         send({ id, result, ...(sessionId ? { sessionId } : {}) })
       } catch (error) {

@@ -6,8 +6,17 @@
 #include <stdbool.h>
 static bool capture_locks;
 static size_t captured_count;
+static bool zero_next_write;
 #ifdef _WIN32
 #include <windows.h>
+static BOOL WINAPI zero_write(HANDLE file, LPCVOID bytes, DWORD length, LPDWORD written, LPOVERLAPPED overlap) {
+  if (!zero_next_write) return WriteFile(file, bytes, length, written, overlap);
+  zero_next_write = false;
+  *written = 0;
+  SetLastError(ERROR_SUCCESS);
+  return TRUE;
+}
+#define WriteFile zero_write
 static HANDLE captured_locks[8];
 static BOOL WINAPI captured_lock(HANDLE file, DWORD flags, DWORD reserved, DWORD low, DWORD high, LPOVERLAPPED overlap) {
   BOOL result = LockFileEx(file, flags, reserved, low, high, overlap);
@@ -26,6 +35,13 @@ static BOOL WINAPI interrupted_close(HANDLE handle) {
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/file.h>
+static ssize_t zero_write(int file, const void *bytes, size_t length) {
+  if (!zero_next_write) return write(file, bytes, length);
+  zero_next_write = false;
+  errno = 0;
+  return 0;
+}
+#define write zero_write
 static int captured_locks[8];
 static int captured_lock(int file, int operation) {
   int result = flock(file, operation);
@@ -200,6 +216,52 @@ static bool handle_alive(file_handle handle) {
 #endif
 }
 
+static bool handoff_write_contract(struct directory *source, const char *root) {
+  const char *leaf = "handoff-paper";
+  const unsigned char content[] = "complete";
+  char child_path[PATH_UNITS], source_path[PATH_UNITS], final_path[PATH_UNITS];
+  if (snprintf(child_path, sizeof(child_path), "%s/handoff", root) >= PATH_UNITS ||
+      snprintf(source_path, sizeof(source_path), "%s/%s", root, leaf) >= PATH_UNITS ||
+      snprintf(final_path, sizeof(final_path), "%s/%s", child_path, leaf) >= PATH_UNITS) return false;
+  struct directory_error error = {0};
+  struct directory *destination = directory_open(child_path, true, &error);
+  if (!destination) return false;
+  size_t size = sizeof(content) - 1;
+  bool valid = directory_create(source, leaf, content, size, &error);
+  if (valid) {
+    zero_next_write = true;
+    valid = !directory_copy(source, destination, leaf, size, &error) && !zero_next_write &&
+      !strcmp(error.code, "ERR_LEASE_NATIVE") &&
+#ifdef _WIN32
+      error.system == ERROR_WRITE_FAULT;
+#else
+      error.system == EIO;
+#endif
+    zero_next_write = false;
+    valid = valid && directory_copy(source, destination, leaf, size, &error);
+    unsigned char observed[sizeof(content)];
+    size_t received = 0;
+    bool missing = false;
+    valid = valid && directory_read(destination, leaf, observed, size, &received, &missing, &error) &&
+      !missing && received == size && !memcmp(observed, content, size);
+  }
+  if (directory_close(destination)) valid = false;
+  if (remove(source_path) || remove(final_path)) valid = false;
+#ifdef _WIN32
+  if (!RemoveDirectoryA(child_path)) valid = false;
+#else
+  DIR *entries = opendir(child_path);
+  if (!entries) return false;
+  struct dirent *entry;
+  while ((entry = readdir(entries))) {
+    if (!strncmp(entry->d_name, ".scholarseed-copy-", sizeof(".scholarseed-copy-") - 1) &&
+        unlinkat(dirfd(entries), entry->d_name, 0)) valid = false;
+  }
+  if (closedir(entries) || rmdir(child_path)) valid = false;
+#endif
+  return valid;
+}
+
 /* Real reclaim syscalls; only close receipts are injected. The executable
    proves retention first, then explicitly closes its own captured test handles. */
 static bool reclamation_contract(size_t failed) {
@@ -235,6 +297,7 @@ static bool reclamation_contract(size_t failed) {
 #endif
       &error);
   if (!pin) return false;
+  if (!failed && !handoff_write_contract(pin, root)) return false;
   strcpy(identity, directory_identity(pin));
   for (char *cursor = identity; *cursor; cursor++) if (*cursor == ':') *cursor = '-';
   fail_at = 0;

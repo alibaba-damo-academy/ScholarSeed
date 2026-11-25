@@ -461,8 +461,13 @@ function beginDomains(native, coordinatorPath, roots, maintenance = false, roles
           published = true
           revalidate(native, bindings)
         } catch (error) {
+          if (published) {
+            state = 'uncertain'
+            throw Object.assign(new Error('published handoff could not be revalidated', { cause: error }), {
+              code: 'ERR_LEASE_SYNC',
+            })
+          }
           state =
-            published ||
             ['ERR_LEASE_RELEASE', 'ERR_DOMAIN_RELEASE', 'ERR_LEASE_SYNC'].includes(error.code)
               ? 'uncertain'
               : 'failed'

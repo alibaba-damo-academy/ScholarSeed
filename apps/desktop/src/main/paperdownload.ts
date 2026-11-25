@@ -41,6 +41,7 @@ export type DownloadBrowserPort = Pick<
 export interface DownloadBrowserTransport {
   environment: string
   scopeKey: string
+  revoke(): Promise<void>
   close(): Promise<void>
 }
 
@@ -176,29 +177,40 @@ export async function createDownloadBrowserTransport(options: {
     if (lease.closing) return lease.closing
     lease.closing = (async () => {
       await lease.ready.catch(() => undefined)
-      try {
-        await lease.broker?.stop()
-        await Promise.allSettled([...lease.operations])
-      } finally {
-        await lease.context?.dispose()
+      const failures: unknown[] = []
+      const clean = async (step: () => void | Promise<void> | undefined) => {
+        try {
+          await step()
+        } catch (error) {
+          failures.push(error)
+        }
       }
+      await clean(() => lease.broker?.stop())
+      await Promise.allSettled([...lease.operations])
+      await clean(() => lease.context?.dispose())
       await Promise.allSettled([...lease.publications])
-      for (const writer of lease.writers) writer.close()
+      for (const writer of lease.writers) await clean(() => writer.close())
+      if (failures.length) throw new AggregateError(failures, 'Download cleanup unconfirmed')
       if (lease.staging) await rm(lease.staging, { recursive: true, force: true })
       if (lease.scratch) await rm(lease.scratch, { recursive: true, force: true })
       if (leases.get(id) === lease) leases.delete(id)
     })()
     return lease.closing
   }
+  const revoke = async (): Promise<void> => {
+    const results = await Promise.allSettled([...leases.keys()].map(release))
+    const failure = results.find((result) => result.status === 'rejected')
+    if (failure?.status === 'rejected') throw failure.reason
+  }
   const allocate = async (id: string, slot: number, scope: string): Promise<Lease> => {
     const sessionId = downloadSessionScope(scope, scopeKey)
     if (slot !== DOWNLOAD_SLOT || !sessionId) throw new Error('invalid_request')
+    const registry = options.registry()
+    if (!registry || closed) throw new Error('browser_unavailable')
     let lease = leases.get(id)
     if (lease && (lease.scope !== scope || lease.expires <= Date.now()))
       throw new Error('invalid_request')
     if (!lease) {
-      const registry = options.registry()
-      if (!registry || closed) throw new Error('browser_unavailable')
       if ([...leases.values()].some((value) => value.slot === slot)) throw new Error('browser_busy')
       lease = {
         slot,
@@ -214,6 +226,9 @@ export async function createDownloadBrowserTransport(options: {
       }
       leases.set(id, lease)
       const owned = lease
+      const requireCurrent = () => {
+        if (owned.closing || closed || !options.registry()) throw new Error('lease_closed')
+      }
       owned.ready = (async () => {
         const scratch = await mkdtemp(join(tmpdir(), 'scholarseed-paper-dl-'))
         owned.scratch = scratch
@@ -228,6 +243,7 @@ export async function createDownloadBrowserTransport(options: {
           for (const listener of listeners) listener(method, params, tabId)
         }
         const handleDownload = (item: DownloadItem, tabId: string) => {
+          requireCurrent()
           if (!downloadWriter || owned.closing || closed) throw new Error('download_not_ready')
           const writer = downloadWriter
           const guid = randomUUID()
@@ -260,6 +276,7 @@ export async function createDownloadBrowserTransport(options: {
                 progress('canceled')
                 return
               }
+              requireCurrent()
               writer.copy(guid, MAX_DOWNLOAD_BYTES)
               await rm(staged)
               progress('completed')
@@ -275,11 +292,15 @@ export async function createDownloadBrowserTransport(options: {
             )
           })
         }
+        requireCurrent()
         const context = await registry.createDownloadContext(slot, handleDownload)
         owned.context = context
         const operation = <Result>(action: () => Promise<Result>): Promise<Result> => {
           if (owned.closing || closed) return Promise.reject(new Error('lease_closed'))
-          const pending = Promise.resolve().then(action)
+          const pending = Promise.resolve().then(() => {
+            requireCurrent()
+            return action()
+          })
           owned.operations.add(pending)
           void pending.then(
             () => owned.operations.delete(pending),
@@ -288,9 +309,11 @@ export async function createDownloadBrowserTransport(options: {
           return pending
         }
         const commands: CdpOwnedContext = {
+          requireCurrent,
           async createTarget(url) {
-            if (owned.closing || closed) throw new Error('lease_closed')
+            requireCurrent()
             const tabId = await context.createTarget(url, true)
+            requireCurrent()
             options.reveal(tabId, owned.sessionId)
             return tabId
           },
@@ -304,7 +327,10 @@ export async function createDownloadBrowserTransport(options: {
             operation(async () => {
               context.tabIds()
               const converted = cookies.map(nativeCookie)
-              for (const cookie of converted) await context.session.cookies.set(cookie)
+              for (const cookie of converted) {
+                requireCurrent()
+                await context.session.cookies.set(cookie)
+              }
             }),
           setDownloadBehavior: (params) =>
             operation(async () => {
@@ -318,6 +344,7 @@ export async function createDownloadBrowserTransport(options: {
               const suffix = relative(scratchRoot, directory)
               if (!suffix || suffix === '..' || suffix.startsWith(`..${sep}`) || isAbsolute(suffix))
                 throw new Error('download_path_denied')
+              requireCurrent()
               downloadWriter = options.handoff(stageRoot, directory)
               owned.writers.add(downloadWriter)
             }),
@@ -340,7 +367,9 @@ export async function createDownloadBrowserTransport(options: {
           { publish() {}, log: options.log, ownedContext: commands }
         )
         await owned.broker.start()
+        requireCurrent()
         const initialTab = await context.createTarget(BLANK_PAGE, true)
+        requireCurrent()
         options.reveal(initialTab, owned.sessionId)
       })()
     }
@@ -350,7 +379,7 @@ export async function createDownloadBrowserTransport(options: {
       await release(id)
       throw error
     }
-    if (closed || lease.closing) throw new Error('lease_closed')
+    if (closed || lease.closing || !options.registry()) throw new Error('lease_closed')
     lease.expires = Date.now() + ACTIVE_TTL
     return lease
   }
@@ -403,7 +432,8 @@ export async function createDownloadBrowserTransport(options: {
         const lease = leases.get(payload.id)
         if (!lease || lease.closing || lease.expires <= Date.now()) throw new Error('lease_closed')
         await lease.ready
-        if (lease.closing || payload.action !== 'ping') throw new Error('invalid_request')
+        if (lease.closing || !options.registry()) throw new Error('lease_closed')
+        if (payload.action !== 'ping') throw new Error('invalid_request')
         lease.expires = Date.now() + ACTIVE_TTL
         if (payload.interaction !== undefined && typeof payload.interaction !== 'boolean')
           throw new Error('invalid_request')
@@ -472,6 +502,7 @@ export async function createDownloadBrowserTransport(options: {
   return {
     environment: JSON.stringify({ port, key, workRoot }),
     scopeKey: scopeKey.toString('hex'),
+    revoke,
     close() {
       if (stopping) return stopping
       closed = true
@@ -479,9 +510,8 @@ export async function createDownloadBrowserTransport(options: {
       stopping = (async () => {
         server.closeAllConnections()
         await new Promise<void>((resolve) => server.close(() => resolve()))
-        const results = await Promise.allSettled([...leases.keys()].map(release))
-        const failure = results.find((result) => result.status === 'rejected')
-        if (failure?.status === 'rejected') throw failure.reason
+        await revoke()
+        await rm(workRoot, { recursive: true, force: true })
       })()
       return stopping
     },

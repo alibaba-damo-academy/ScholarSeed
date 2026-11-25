@@ -480,7 +480,12 @@ test('backend stop retries after timeout and a late forced exit, preserving upda
 test('backend stop retries still wait for exit and propagate another timeout', async (context) => {
   const { child, kill, handle } = delayedChild(context)
   const closeDownload = context.mock.fn(async () => {})
-  handle.downloadTransport = { environment: '', scopeKey: '', close: closeDownload }
+  handle.downloadTransport = {
+    environment: '',
+    scopeKey: '',
+    revoke: async () => {},
+    close: closeDownload,
+  }
   const first = backend.stopBackend(handle)
   await exhaustStop(context, first)
   const second = backend.stopBackend(handle)
@@ -526,13 +531,18 @@ test('backend stop attempts download cleanup and preserves both independent erro
   const agentFailure = new Error('agent transport failed')
   const downloadFailure = new Error('download transport failed')
   handle.agentTransport = {
+    port: 0,
+    key: '',
+    activeScope: () => null,
+    onScopeEnd: () => () => {},
     async close() {
       throw agentFailure
     },
-  } as NonNullable<typeof handle.agentTransport>
+  }
   handle.downloadTransport = {
     environment: '',
     scopeKey: '',
+    async revoke() {},
     async close() {
       throw downloadFailure
     },
@@ -718,6 +728,7 @@ test('backend preserves the default project seed and independently decodes UTF-8
       cancelled.downloadTransport = {
         environment: '',
         scopeKey: '',
+        async revoke() {},
         async close() {
           throw cleanupFailure
         },
