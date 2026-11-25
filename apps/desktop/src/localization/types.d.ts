@@ -3821,8 +3821,8 @@ declare module 'i18next' {
             "iconText": "图标与文本/Icon with text",
             "icon": "纯图标/Icon",
             "preview": "01 组件预览",
-            "examples": "02 使用示例",
-            "combinations": "03 组合示例",
+            "examples": "使用示例",
+            "combinations": "组合示例",
             "reset": "重置"
         },
         "businessPreview": {
