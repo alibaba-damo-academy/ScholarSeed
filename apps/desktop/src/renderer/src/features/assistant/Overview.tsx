@@ -284,7 +284,7 @@ function OverviewPanel({
           next: t('overview.scrollDown'),
           variant: 'disclosure',
         }}
-        className={reserved ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'max-h-[inherit]'}
+        className={`[--vds-scroll-area-vertical-control-inset:var(--vds-space-2)] ${reserved ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'max-h-[inherit]'}`}
         viewportClassName={reserved ? 'min-h-0 max-h-none flex-1' : undefined}
         viewportProps={{
           className: '[--vds-scroll-area-track-inset:var(--vds-space-2)]',
