@@ -10,7 +10,15 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Copy, EllipsisVertical, File, Hammer, MessageCircle, TextSelect } from 'lucide-react'
+import {
+  Copy,
+  EllipsisVertical,
+  File,
+  Hammer,
+  MessageCircle,
+  Pencil,
+  TextSelect,
+} from 'lucide-react'
 import { Icon } from '../../icons'
 
 import componentsPageSource from './ComponentsPage.tsx?raw'
@@ -48,7 +56,15 @@ import { BusinessScenes } from './Business'
 import { Specimen } from './Specimen'
 import { MarkScenes } from './Marks'
 import { selectedContent, Showcase } from './Showcase'
-import { bilingualTitle, ExampleChoice, ExampleControls, ExampleGrid } from './Example'
+import {
+  bilingualTitle,
+  ExampleCategories,
+  ExampleChoice,
+  ExampleCompositions,
+  ExampleControls,
+  ExampleGrid,
+} from './Example'
+import { MessageRevisionEditor } from '../business/Revision'
 import { Scene, instanceCode, type SceneReference } from './Scene'
 import { OfficialCore, OfficialPreview, officialEntries } from './Official'
 import { OpenUIPreview, OpenUISample, OpenUIScenes, openUITitle, openUIEntries } from './OpenUI'
@@ -87,7 +103,7 @@ import { Sidebar } from '../business/Sidebar'
 import { PluginInstallationCard } from '../business/Skills'
 import { ComposerSkillRefs } from '../business/SkillRefs'
 import { StatusStrip } from '../business/StatusStrip'
-import { ConversationControls, PendingHilDock, Stream } from '../business/Stream'
+import { ConversationControls, PendingHilDock, Stream, UserBubble } from '../business/Stream'
 import { TOOL_MATERIAL_STATES, toolMaterial } from './tools'
 import { TaskMonitor } from '../business/TaskMonitor'
 import { TodoPanel } from '../business/TodoPanel'
@@ -102,6 +118,10 @@ import {
 } from '../primitive'
 import previewFirst from '../../assets/banner2.webp'
 import previewSecond from '../../assets/banner3.webp'
+import proteinFigure from '../../assets/papers/alphafold.png'
+import forecastFigure from '../../assets/papers/graphcast.png'
+import depthFigure from '../../assets/papers/psydepth.png'
+import generationFigure from '../../assets/papers/magic.png'
 import {
   Accordion,
   AccordionContent,
@@ -641,7 +661,12 @@ const attachmentExampleRefs: ComposerReference[] = [
   },
 ]
 
-const IMAGE_SOURCE_SAMPLES = ['local', 'resource', 'resource', 'literature', 'local'] as const
+const RESEARCH_IMAGES = [
+  { name: 'protein-structure.png', src: proteinFigure },
+  { name: 'weather-forecast.png', src: forecastFigure },
+  { name: 'depth-estimation.png', src: depthFigure },
+  { name: 'generative-model.png', src: generationFigure },
+] as const
 
 export function AttachmentsExample({
   initialRefs = attachmentExampleRefs,
@@ -649,22 +674,44 @@ export function AttachmentsExample({
   filesOnly = false,
   referencesOnly = false,
   scene,
+  referenceKind,
+  count,
 }: {
   initialRefs?: ComposerReference[]
   imagesOnly?: boolean
   filesOnly?: boolean
   referencesOnly?: boolean
   scene?: 'before' | 'after'
+  referenceKind?: 'image' | 'file' | 'annotation' | 'selection' | 'skill' | 'session' | 'mixed'
+  count?: number
 }): React.JSX.Element {
-  const [refs, setRefs] = useState<ComposerReference[]>(initialRefs)
-  const initialImages = Array.from({ length: 10 }, (_, index) => ({
-    id: String(index),
-    name: `banner${(index % 2) + 2}.webp`,
-    src: index % 2 ? previewSecond : previewFirst,
-    source: IMAGE_SOURCE_SAMPLES[index % IMAGE_SOURCE_SAMPLES.length],
-  }))
+  const [refs, setRefs] = useState<ComposerReference[]>(() =>
+    referenceKind
+      ? initialRefs
+          .filter((ref) => !('mediaType' in ref && ref.mediaType?.startsWith('image/')))
+          .slice(0, count ?? initialRefs.length)
+      : initialRefs
+  )
+  const initialImages = RESEARCH_IMAGES.slice(0, count ?? RESEARCH_IMAGES.length).map(
+    (image, index) => ({
+      id: String(index),
+      ...image,
+      source: 'literature' as const,
+    })
+  )
   const [images, setImages] = useState(initialImages)
-  const referenceKinds = ['annotation', 'selection', 'skill', 'session'] as const
+  const referenceKinds = (['annotation', 'selection', 'skill', 'session'] as const).filter(
+    (kind) => !referenceKind || referenceKind === 'mixed' || referenceKind === kind
+  )
+  const showImages =
+    !filesOnly &&
+    !referencesOnly &&
+    (!referenceKind || referenceKind === 'image' || referenceKind === 'mixed')
+  const showFiles =
+    !imagesOnly &&
+    !referencesOnly &&
+    (!referenceKind || referenceKind === 'file' || referenceKind === 'mixed')
+  const showReferences = !imagesOnly && !filesOnly && referenceKinds.length > 0
   const [referenceTypes, setReferenceTypes] =
     useState<readonly (typeof referenceKinds)[number][]>(referenceKinds)
   const [selectedImage, setSelectedImage] = useState<number | null>(null)
@@ -676,8 +723,10 @@ export function AttachmentsExample({
   const [annotationComments, setAnnotationComments] = useState<Record<string, string>>({})
   const annotationSamples: AnnotationDisplay[] = [0, 1].map((index) => ({
     id: String(index),
-    previewText: t('attachments.annotationQuote'),
-    comment: t('attachments.annotationComment'),
+    previewText: t(
+      index === 0 ? 'researchSamples.annotationDesign' : 'researchSamples.annotationEvidence'
+    ),
+    comment: t(index === 0 ? 'researchSamples.commentDesign' : 'researchSamples.commentEvidence'),
   }))
   const draftAnnotations = annotationSamples
     .filter((annotation) => annotationSampleIds.includes(Number(annotation.id)))
@@ -732,20 +781,26 @@ export function AttachmentsExample({
     skill: t('attachments.referenceSamples.skill'),
     session: t('attachments.referenceSamples.session'),
   }
-  const referenceDetails = {
-    selection: t('attachments.sentDetails.selection'),
-  }
+  const selections = [
+    { label: t('researchSamples.selectionPurpose'), text: t('researchSamples.quotePurpose') },
+    { label: t('researchSamples.selectionData'), text: t('researchSamples.quoteData') },
+    { label: t('researchSamples.selectionValidation'), text: t('researchSamples.quoteValidation') },
+  ]
 
   return (
     <div
       data-attachment-scene={scene}
       className={
-        scene
-          ? 'grid min-w-0 gap-[var(--vds-space-3)]'
-          : 'grid min-w-0 gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]'
+        scene === 'after'
+          ? 'flex min-w-0 flex-col items-end gap-[var(--vds-space-3)]'
+          : scene === 'before' && referenceKind === 'mixed'
+            ? 'flex min-w-0 flex-nowrap items-center gap-[var(--vds-composer-attachment-gap)] overflow-x-auto p-[var(--vds-space-1)] [&>*]:shrink-0'
+            : scene
+              ? 'grid min-w-0 gap-[var(--vds-space-3)]'
+              : 'grid min-w-0 gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]'
       }
     >
-      {!filesOnly && !referencesOnly && (
+      {showImages && (
         <>
           {scene !== 'after' && (
             <>
@@ -778,18 +833,15 @@ export function AttachmentsExample({
                   {t(imagesOnly ? 'attachments.afterSend' : 'attachments.imagesSent')}
                 </h3>
               )}
-              <ImageStrip
-                images={images.map((image) => ({
-                  ...image,
-                  sourceLabel:
-                    image.source === 'resource'
-                      ? assistantText('queue.kinds.resource')
-                      : image.source === 'literature'
-                        ? assistantText('queue.kinds.literature')
-                        : undefined,
-                }))}
-                onOpen={setSelectedImage}
-              />
+              <div className="order-2 min-w-0 max-w-full" data-testid="context-sent-images">
+                <ImageStrip
+                  images={images.map((image) => ({
+                    ...image,
+                    sourceLabel: assistantText('queue.kinds.literature'),
+                  }))}
+                  onOpen={setSelectedImage}
+                />
+              </div>
             </>
           )}
           <ImagePreview
@@ -803,9 +855,9 @@ export function AttachmentsExample({
           />
         </>
       )}
-      {!imagesOnly && (
+      {(showFiles || showReferences) && (
         <>
-          {!referencesOnly && (
+          {showFiles && (
             <>
               {scene !== 'after' && (
                 <>
@@ -816,7 +868,7 @@ export function AttachmentsExample({
                   )}
                   <ScrollArea
                     orientation="horizontal"
-                    className="min-w-0 max-w-full"
+                    className="w-max min-w-0 max-w-full"
                     viewportClassName="![scrollbar-width:none] [&::-webkit-scrollbar]:!hidden"
                   >
                     <ComposerAttachments
@@ -841,12 +893,13 @@ export function AttachmentsExample({
                   )}
                   <ScrollArea
                     orientation="horizontal"
-                    className="min-w-0 max-w-full"
+                    className="order-3 min-w-0 max-w-full"
                     viewportClassName="![scrollbar-width:none] [&::-webkit-scrollbar]:!hidden"
                     viewportProps={{
                       'aria-label': t('attachments.filesSent'),
                       'data-testid': 'sent-attachments-preview',
                     }}
+                    data-testid="context-sent-files"
                     horizontalControls={{
                       previous: assistantText('attachments.scrollPrevious'),
                       next: assistantText('attachments.scrollNext'),
@@ -854,7 +907,7 @@ export function AttachmentsExample({
                     }}
                   >
                     <ComposerAttachments
-                      refs={sentAttachmentExampleRefs}
+                      refs={referenceKind ? refs : sentAttachmentExampleRefs}
                       presentation="card"
                       layout="row"
                       renderActions={(ref) => (
@@ -880,7 +933,7 @@ export function AttachmentsExample({
               )}
             </>
           )}
-          {!filesOnly && (
+          {showReferences && (
             <>
               {scene !== 'after' && (
                 <>
@@ -989,8 +1042,8 @@ export function AttachmentsExample({
                                 {selectionSampleIds.map((id) => (
                                   <SelectionQuote
                                     key={id}
-                                    label={t('conversation.contextPreviewSample')}
-                                    text={referenceDetails.selection}
+                                    label={selections[id].label}
+                                    text={selections[id].text}
                                     onOpen={() => setMessage({ kind: 'opened', title: label })}
                                     removeLabel={t('conversation.contextRemove', { name: label })}
                                     onRemove={() => {
@@ -1022,75 +1075,90 @@ export function AttachmentsExample({
                       {t(referencesOnly ? 'attachments.afterSend' : 'attachments.referencesSent')}
                     </h3>
                   )}
-                  <div className="flex min-w-0 flex-nowrap gap-[var(--vds-space-2)] overflow-x-auto p-[var(--vds-space-1)]">
-                    {referenceKinds.map((kind) => (
-                      <SentReferenceAttachment
-                        key={kind}
-                        variant={
-                          kind === 'annotation'
-                            ? 'annotation'
-                            : kind === 'session' || kind === 'skill'
-                              ? 'text'
-                              : 'default'
-                        }
-                        data-testid={`sent-reference-attachment-example-${kind}`}
-                        icon={
-                          kind === 'selection' ? (
-                            <TextSelect />
-                          ) : kind === 'session' ? (
-                            <MessageCircle size={12} strokeWidth={1.5} />
-                          ) : kind === 'skill' ? (
-                            <Hammer size={12} strokeWidth={1.5} />
-                          ) : (
-                            <Icon name="quote" size={12} />
-                          )
-                        }
-                        label={
-                          kind === 'selection'
-                            ? assistantText('contextGroups.selections', {
-                                count: sentSelectionSampleIds.length,
-                              })
-                            : kind === 'annotation'
-                              ? assistantText('contextGroups.annotations', {
-                                  count: annotationSamples.length,
+                  <div
+                    data-testid="context-sent-selections"
+                    className="order-1 flex min-w-0 max-w-full flex-nowrap gap-[var(--vds-space-2)] overflow-x-auto p-[var(--vds-space-1)] empty:hidden"
+                  >
+                    {(['selection', 'annotation'] as const)
+                      .filter((kind) => referenceKinds.includes(kind))
+                      .map((kind) => (
+                        <SentReferenceAttachment
+                          key={kind}
+                          variant={kind === 'annotation' ? 'annotation' : 'default'}
+                          data-testid={`sent-reference-attachment-example-${kind}`}
+                          icon={
+                            kind === 'selection' ? <TextSelect /> : <Icon name="quote" size={12} />
+                          }
+                          label={
+                            kind === 'selection'
+                              ? assistantText('contextGroups.selections', {
+                                  count: sentSelectionSampleIds.length,
                                 })
-                              : referenceLabels[kind]
-                        }
-                        description={
-                          kind === 'selection'
-                            ? selectionSample.source
-                            : kind === 'annotation'
-                              ? annotationSamples[0].previewText
+                              : kind === 'annotation'
+                                ? assistantText('contextGroups.annotations', {
+                                    count: annotationSamples.length,
+                                  })
+                                : referenceLabels[kind]
+                          }
+                          description={
+                            kind === 'selection'
+                              ? selectionSample.source
+                              : kind === 'annotation'
+                                ? annotationSamples[0].previewText
+                                : undefined
+                          }
+                          details={
+                            kind === 'selection' ? (
+                              <div
+                                data-testid="sent-reference-attachment-details-selection"
+                                className="grid gap-[var(--vds-space-1)]"
+                              >
+                                {sentSelectionSampleIds.map((id) => (
+                                  <SelectionQuote
+                                    key={id}
+                                    text={selections[id].text}
+                                    label={selections[id].label}
+                                    onOpen={() =>
+                                      setMessage({
+                                        kind: 'opened',
+                                        title: referenceLabels.selection,
+                                      })
+                                    }
+                                  />
+                                ))}
+                              </div>
+                            ) : kind === 'annotation' ? (
+                              <AnnotationDetails annotations={annotationSamples} />
+                            ) : undefined
+                          }
+                        />
+                      ))}
+                  </div>
+                  <div
+                    data-testid="context-sent-inline"
+                    className="order-4 flex min-w-0 flex-wrap justify-end gap-[var(--vds-space-1)] empty:hidden"
+                  >
+                    {referenceKinds
+                      .filter((kind) => kind === 'skill' || kind === 'session')
+                      .map((kind) => (
+                        <SentReferenceAttachment
+                          key={kind}
+                          variant="text"
+                          icon={
+                            kind === 'skill' ? (
+                              <Hammer size={12} strokeWidth={1.5} />
+                            ) : (
+                              <MessageCircle size={12} strokeWidth={1.5} />
+                            )
+                          }
+                          label={referenceLabels[kind]}
+                          onOpen={
+                            kind === 'session'
+                              ? () => setMessage({ kind: 'opened', title: referenceLabels[kind] })
                               : undefined
-                        }
-                        onOpen={
-                          kind === 'session'
-                            ? () => setMessage({ kind: 'opened', title: referenceLabels[kind] })
-                            : undefined
-                        }
-                        details={
-                          kind === 'selection' ? (
-                            <div
-                              data-testid="sent-reference-attachment-details-selection"
-                              className="grid gap-[var(--vds-space-1)]"
-                            >
-                              {sentSelectionSampleIds.map((id) => (
-                                <SelectionQuote
-                                  key={id}
-                                  text={referenceDetails.selection}
-                                  label={t('conversation.contextPreviewSample')}
-                                  onOpen={() =>
-                                    setMessage({ kind: 'opened', title: referenceLabels.selection })
-                                  }
-                                />
-                              ))}
-                            </div>
-                          ) : kind === 'annotation' ? (
-                            <AnnotationDetails annotations={annotationSamples} />
-                          ) : undefined
-                        }
-                      />
-                    ))}
+                          }
+                        />
+                      ))}
                   </div>
                 </>
               )}
@@ -1125,6 +1193,79 @@ export function AttachmentsExample({
   )
 }
 
+export function ContextScenes(): React.JSX.Element {
+  const { t } = useTranslation('examples')
+  const [category, setCategory] = useState('types')
+  const [scene, setScene] = useState<'before' | 'after'>('before')
+  const [revision, setRevision] = useState(0)
+  const types = ['image', 'file', 'annotation', 'selection', 'skill', 'session'] as const
+  const compositions = ['images', 'files', 'mixed'] as const
+  const labels = {
+    image: 'contextExamples.items.image',
+    file: 'contextExamples.items.file',
+    annotation: 'contextExamples.items.annotation',
+    selection: 'contextExamples.items.selection',
+    skill: 'contextExamples.items.skill',
+    session: 'contextExamples.items.session',
+    images: 'contextExamples.items.images',
+    files: 'contextExamples.items.files',
+    mixed: 'contextExamples.items.mixed',
+  } as const
+  const sample = (kind: (typeof types)[number] | (typeof compositions)[number]) => {
+    const referenceKind = kind === 'images' ? 'image' : kind === 'files' ? 'file' : kind
+    const count = kind === 'images' || kind === 'files' || kind === 'mixed' ? 3 : 1
+    const title = t(labels[kind])
+    return {
+      id: kind,
+      title,
+      description: t('contextExamples.description', {
+        type: title,
+        state: t(scene === 'before' ? 'attachments.beforeSend' : 'attachments.afterSend'),
+      }),
+      code: instanceCode('AttachmentsExample', './ComponentsPage', { referenceKind, scene, count }),
+      preview: (
+        <AttachmentsExample
+          key={`${kind}-${scene}-${revision}`}
+          referenceKind={referenceKind}
+          scene={scene}
+          count={count}
+        />
+      ),
+    }
+  }
+  return (
+    <div className="grid min-w-0 gap-[var(--vds-space-8)]">
+      <ExampleCategories
+        label={t('contextExamples.categories')}
+        value={category}
+        options={[{ value: 'types', label: t('contextExamples.types') }]}
+        onChange={setCategory}
+      >
+        <ExampleControls
+          onReset={() => {
+            setScene('before')
+            setRevision((value) => value + 1)
+          }}
+        >
+          <ExampleChoice
+            label={t('contextExamples.states')}
+            value={scene}
+            options={(['before', 'after'] as const).map((value) => ({
+              value,
+              label: t(value === 'before' ? 'attachments.beforeSend' : 'attachments.afterSend'),
+            }))}
+            onChange={(value) => setScene(value === 'after' ? 'after' : 'before')}
+          />
+        </ExampleControls>
+        <ExampleGrid examples={types.map(sample)} />
+      </ExampleCategories>
+      <ExampleCompositions
+        examples={compositions.map((kind) => ({ ...sample(kind), fullWidth: true }))}
+      />
+    </div>
+  )
+}
+
 function AttachmentScenes({
   kind,
   reference,
@@ -1155,6 +1296,7 @@ function AttachmentScenes({
     referencesOnly: kind === 'context',
     scene,
   })
+  if (kind === 'context') return <ContextScenes />
   return (
     <Scene
       controls={
@@ -1178,7 +1320,6 @@ function AttachmentScenes({
         key={`${kind}-${scene}-${revision}`}
         imagesOnly={kind === 'images'}
         filesOnly={kind === 'files'}
-        referencesOnly={kind === 'context'}
         scene={scene}
       />
     </Scene>
@@ -2311,7 +2452,7 @@ export function StreamExample(): React.JSX.Element {
 }
 
 const conversationStates = {
-  messages: ['short', 'long', 'history'],
+  messages: ['long', 'short', 'history'],
   tools: TOOL_MATERIAL_STATES,
   plan: ['running', 'completed', 'failed'],
   clarification: ['pending', 'answered', 'skipped', 'submitting', 'failed', 'unknown', 'stale'],
@@ -2355,7 +2496,20 @@ const conversationStateLabels = {
   expired: 'conversation.statesLabel.expired',
 } as const
 const CONVERSATION_SAMPLE_TURN = 'preview-turn-1'
-const CONVERSATION_LONG_PARAGRAPHS = 12
+const RESEARCH_MESSAGE_KEYS = [
+  'researchSamples.question',
+  'researchSamples.scope',
+  'researchSamples.methods',
+  'researchSamples.data',
+  'researchSamples.metrics',
+  'researchSamples.controls',
+  'researchSamples.uncertainty',
+  'researchSamples.evidence',
+  'researchSamples.limitations',
+  'researchSamples.reproducibility',
+  'researchSamples.output',
+  'researchSamples.nextStep',
+] as const
 const CONVERSATION_SAMPLE_SENT_AT = Date.parse('2026-10-30T06:30:00Z')
 
 function NextStepsMaterialContent({
@@ -2450,17 +2604,160 @@ function NextStepsMaterialExample({
   )
 }
 
-function ConversationMaterialScenes({
+export function TextMessageExample({
+  initialEditing = false,
+  length = 'long',
+  editable = true,
+}: {
+  initialEditing?: boolean
+  length?: 'long' | 'short'
+  editable?: boolean
+}): React.JSX.Element {
+  const { t } = useTranslation('examples')
+  const { t: conversationText } = useTranslation('conversation')
+  const [editedText, setText] = useState<string | null>(null)
+  const text =
+    editedText ??
+    (length === 'short'
+      ? t('conversation.messageText')
+      : RESEARCH_MESSAGE_KEYS.map((key) => t(key)).join('\n\n'))
+  const [editing, setEditing] = useState(initialEditing && editable)
+  return (
+    <div className="grid min-w-0 gap-[var(--vds-space-3)]" data-testid="editable-message-example">
+      {editing ? (
+        <MessageRevisionEditor
+          text={text}
+          onCancel={() => setEditing(false)}
+          onSubmit={async (value) => {
+            setText(value)
+            setEditing(false)
+          }}
+        />
+      ) : (
+        <>
+          <BusinessPreviewFrame className="!min-h-0 !overflow-visible !border-0 !bg-transparent">
+            <UserBubble
+              item={{
+                kind: 'user',
+                itemId: 'editable-message',
+                turnId: CONVERSATION_SAMPLE_TURN,
+                text,
+              }}
+              messageEditing={{ activeId: null, setActive: () => undefined }}
+              skillNames={{ names: new Map(), pending: false }}
+              running={false}
+              onRewind={async () => null}
+              sentAt={CONVERSATION_SAMPLE_SENT_AT}
+              actions={
+                editable && (
+                  <IconButton
+                    size="xs"
+                    variant="ghost"
+                    label={conversationText('revision.edit')}
+                    icon={<Pencil />}
+                    onClick={() => setEditing(true)}
+                  />
+                )
+              }
+            />
+          </BusinessPreviewFrame>
+        </>
+      )}
+      {editable && (
+        <p className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+          {t('messageExamples.localEdit')}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function MessageScenes(): React.JSX.Element {
+  const { t } = useTranslation('examples')
+  const [category, setCategory] = useState('regular')
+  const [revision, setRevision] = useState(0)
+  return (
+    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+      <ExampleControls onReset={() => setRevision((value) => value + 1)} />
+      <ExampleCategories
+        label={t('contextExamples.categories')}
+        value={category}
+        options={[
+          { value: 'regular', label: t('messageExamples.regular') },
+          { value: 'editing', label: t('messageExamples.edit') },
+        ]}
+        onChange={setCategory}
+      >
+        <ExampleGrid
+          examples={
+            category === 'regular'
+              ? (['short', 'long'] as const).map((length) => ({
+                  id: length,
+                  fullWidth: true,
+                  title: t(conversationStateLabels[length]),
+                  description: t(
+                    length === 'long'
+                      ? 'conversation.sceneDescriptions.long'
+                      : 'conversation.sceneDescriptions.short'
+                  ),
+                  code: instanceCode('ConversationMaterialExample', './ComponentsPage', {
+                    material: 'messages',
+                    compact: true,
+                    initialState: length,
+                  }),
+                  preview: (
+                    <ConversationMaterialExample
+                      key={`${length}-${revision}`}
+                      material="messages"
+                      compact
+                      initialState={length}
+                    />
+                  ),
+                }))
+              : [
+                  {
+                    id: 'editing',
+                    title: t('messageExamples.edit'),
+                    description: t('messageExamples.editDescription'),
+                    fullWidth: true,
+                    code: instanceCode('TextMessageExample', './ComponentsPage', {
+                      initialEditing: true,
+                    }),
+                    preview: <TextMessageExample key={revision} initialEditing />,
+                  },
+                ]
+          }
+        />
+      </ExampleCategories>
+    </div>
+  )
+}
+
+export function ConversationMaterialScenes({
   material,
   reference,
 }: {
   material: 'messages' | 'clarification'
   reference?: SceneReference
 }): ReactNode {
+  return material === 'messages' ? (
+    <MessageScenes />
+  ) : (
+    <ClarificationScenes material={material} reference={reference} />
+  )
+}
+
+function ClarificationScenes({
+  material,
+  reference,
+}: {
+  material: 'clarification'
+  reference?: SceneReference
+}): ReactNode {
   const { t } = useTranslation('examples')
-  const [scene, setScene] = useState<
-    (typeof conversationStates)['messages' | 'clarification'][number]
-  >(conversationStates[material][0])
+  const [scene, setScene] = useState<(typeof conversationStates)['clarification'][number]>(
+    conversationStates[material][0]
+  )
   const [revision, setRevision] = useState(0)
   const descriptions = {
     short: 'conversation.sceneDescriptions.short',
@@ -2548,9 +2845,7 @@ export function ConversationMaterialExample({
       ...(material === 'messages' ? { startedAt: CONVERSATION_SAMPLE_SENT_AT } : {}),
       text:
         sampleState === 'long'
-          ? Array.from({ length: CONVERSATION_LONG_PARAGRAPHS }, () =>
-              t(material === 'messages' ? 'conversation.messageText' : 'conversation.sampleText')
-            ).join('\n\n')
+          ? RESEARCH_MESSAGE_KEYS.map((key) => t(key)).join('\n\n')
           : t(material === 'messages' ? 'conversation.messageText' : 'conversation.sampleText'),
     }
     const answer: ConvItem = {
@@ -3441,7 +3736,7 @@ export function ComponentSample({ id }: { id: string }): ReactNode {
     'workspace-files': <WorkspaceFilesExample />,
     'image-preview': <ImagePreviewExample />,
     attachments: <AttachmentsExample filesOnly />,
-    'conversation-messages': <Message text={t('conversation.sampleText')} />,
+    'conversation-messages': <TextMessageExample editable={false} />,
     'conversation-plan': <ConversationMaterialExample material="plan" compact />,
     'conversation-exceptions': <ProcessingSample kind="exceptions" scene="info" />,
     'conversation-citation-sources': <CitationSample kind="sources" />,
