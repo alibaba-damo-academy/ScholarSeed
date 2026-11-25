@@ -1182,7 +1182,9 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
                     bool(permission.deny_read_roots),
                     mode is RuntimePermissionMode.READ_ONLY,
                 )
-                self.assertFalse(permission.network_access)
+                self.assertEqual(
+                    permission.network_access, mode is not RuntimePermissionMode.READ_ONLY
+                )
 
     async def test_ledger_terminal_failure_can_retry_after_reconstruction(self):
         for index, service_side in enumerate((False, True)):
@@ -9773,7 +9775,7 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(request.permission.writable_roots, ())
                 self.assertEqual(request.permission.mode, mode)
                 self.assertEqual(request.permission.deny_read_roots, ())
-                self.assertFalse(request.permission.network_access)
+                self.assertTrue(request.permission.network_access)
                 self.assertEqual(request.skill_roots, SERVICE_SKILL_ROOTS)
                 self.assertTrue(request.reservation_id)
                 if fork:
@@ -9852,7 +9854,7 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(provider.resumed[-1].model.reasoning_effort, "high")
                 self.assertEqual(provider.resumed[-1].permission.mode, mode)
                 self.assertEqual(provider.resumed[-1].permission.deny_read_roots, ())
-                self.assertFalse(provider.resumed[-1].permission.network_access)
+                self.assertTrue(provider.resumed[-1].permission.network_access)
                 self.assertEqual(len(provider.opened), 1)
                 self.assertEqual(len(provider.requests), 3)
             finally:

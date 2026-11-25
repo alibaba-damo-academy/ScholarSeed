@@ -100,7 +100,7 @@ def local_socket_permissions(
     deny_read_roots: tuple[Path, ...] = (),
     read_only_roots: tuple[Path, ...] = (),
 ) -> tuple[str, tuple[CodexRuntimeLaunchArgument, ...]]:
-    """Project local sockets, exact domains and read denials into a native profile."""
+    """Project network and filesystem permissions into a native profile."""
 
     # The pinned official executor accepts exact Windows read denials. Keep them
     # even without a nested read exception; sharing one product context directory
@@ -110,8 +110,8 @@ def local_socket_permissions(
         if sys.platform in {DARWIN_PLATFORM, WINDOWS_PLATFORM} or read_only_roots
         else ()
     )
-    if (not sockets and not network_domains and not enforced_denials) or sandbox == (
-        DANGER_FULL_ACCESS_SANDBOX
+    if sandbox == DANGER_FULL_ACCESS_SANDBOX or not (
+        sockets or network_access or network_domains or enforced_denials
     ):
         return "", ()
     parent = LOCAL_PERMISSION_PARENTS[sandbox]
