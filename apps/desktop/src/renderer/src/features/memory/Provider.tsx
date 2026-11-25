@@ -42,7 +42,7 @@ export function MemoryProvider({
     perception: [],
     captureEnabled: false,
   })
-  const [error, setError] = useState(false)
+  const [captureReady, setCaptureReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [revision, setRevision] = useState(0)
@@ -53,7 +53,7 @@ export function MemoryProvider({
   useEffect(() => {
     generation.current += 1
     setLoaded(false)
-    setError(false)
+    setCaptureReady(false)
     setPerceptionAccess(ready && authenticated)
     if (!ready || !authenticated) {
       setData({
@@ -90,11 +90,14 @@ export function MemoryProvider({
             }
             return JSON.stringify(previous) === JSON.stringify(next) ? previous : next
           })
-          if (conversation.status === 'fulfilled') setLoaded(true)
-          setError(conversation.status === 'rejected' || perception.status === 'rejected')
+          setLoaded(conversation.status === 'fulfilled')
+          setCaptureReady(perception.status === 'fulfilled')
         }
       } catch {
-        if (current) setError(true)
+        if (current) {
+          setLoaded(false)
+          setCaptureReady(false)
+        }
       } finally {
         if (current) timer = setTimeout(() => void load(), MEMORY_POLL_INTERVAL_MS)
       }
@@ -122,10 +125,6 @@ export function MemoryProvider({
     setBusy(true)
     try {
       await operation()
-      setError(false)
-    } catch (failure) {
-      setError(true)
-      throw failure
     } finally {
       pending.current = false
       setBusy(false)
@@ -141,8 +140,9 @@ export function MemoryProvider({
         groups: authenticated ? mergeMemoryGroups(data.groups, data.perception) : [],
         captureEnabled: authenticated && data.captureEnabled,
         setCaptureEnabled: (enabled) => perform(() => configure(enabled)),
-        busy: busy || !ready || !loaded,
-        error,
+        busy: busy || !ready,
+        librariesReady: loaded && captureReady,
+        captureReady,
         accountRevision: identity,
         sessionChanges: getSessionMemoryChanges,
         setEnabled: (scope, enabled) =>
