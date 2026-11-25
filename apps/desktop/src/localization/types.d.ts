@@ -3661,7 +3661,7 @@ declare module 'i18next' {
             "overviewTitle": "记忆概览",
             "dimensions": {
                 "personal_context": "个人背景",
-                "collaboration_process": "协作方式",
+                "collaboration_arrangements": "协作方式",
                 "research_question": "研究关注",
                 "research_implementation": "研究安排与进展",
                 "output_requirements": "内容与表达要求"

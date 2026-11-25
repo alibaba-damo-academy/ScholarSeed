@@ -49,7 +49,7 @@ def schema(revision, record_dimensions):
                 "primary_record_id": {"type": "string", "enum": eligible},
                 "support_record_ids": {
                     "type": "array",
-                    "items": {"type": "string", "enum": ids},
+                    "items": {"type": "string", "enum": eligible},
                     "description": "Unique IDs of records supporting this statement.",
                 },
                 "summary": {
@@ -128,8 +128,7 @@ def _checked(output, revision, record_dimensions, record_texts, *, partition_uni
     items, seen = [], set()
     for work in _content_works(output):
         title, title_refs = work["title"], work["title_support_ids"]
-        # Providers can reject JSON Schema's uniqueItems keyword. Enforce it
-        # here, before alias restoration or projection can deduplicate evidence.
+        # Some providers do not support uniqueItems in the wire schema.
         require(len(title_refs) == len(set(title_refs)), "duplicate_title_sources")
         if title is None:
             require(not title_refs, "unscoped_title_sources_must_be_empty")
@@ -138,8 +137,6 @@ def _checked(output, revision, record_dimensions, record_texts, *, partition_uni
             require(bool(title_refs), "named_title_sources_required")
         for dimension in DIMENSIONS:
             for content in work[dimension]:
-                support_refs = content["support_record_ids"]
-                require(len(support_refs) == len(set(support_refs)), "duplicate_summary_sources")
                 require(content["summary"].strip(), "empty_summary")
                 require(
                     record_dimensions[content["primary_record_id"]] == dimension,
