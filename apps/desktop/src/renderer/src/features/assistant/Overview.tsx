@@ -105,14 +105,21 @@ export function TaskOverview({
   children,
   icon = <ListTodo />,
   openForSessionId,
+  openForSessionIds,
 }: {
   menuItem?: boolean
   children?: React.ReactNode
   icon?: React.ReactNode
   openForSessionId?: string | null
+  openForSessionIds?: readonly string[]
 }): React.JSX.Element {
   return (
-    <Overview menuItem={menuItem} icon={icon} openForSessionId={openForSessionId}>
+    <Overview
+      menuItem={menuItem}
+      icon={icon}
+      openForSessionId={openForSessionId}
+      openForSessionIds={openForSessionIds}
+    >
       {children}
     </Overview>
   )
@@ -123,11 +130,13 @@ function Overview({
   children,
   icon,
   openForSessionId,
+  openForSessionIds,
 }: {
   menuItem: boolean
   children?: React.ReactNode
   icon: React.ReactNode
   openForSessionId?: string | null
+  openForSessionIds?: readonly string[]
 }): React.JSX.Element {
   const { state, act } = useApp()
   const thread = activeThread(state)
@@ -138,6 +147,7 @@ function Overview({
       <OverviewPanel
         sessionId={thread.sessionId}
         openForSessionId={openForSessionId}
+        openForSessionIds={openForSessionIds}
         menuItem={menuItem}
         icon={icon}
         onOpenDirectory={thread.sessionId ? setDirectory : undefined}
@@ -163,6 +173,7 @@ function OverviewPanel({
   icon,
   sessionId,
   openForSessionId,
+  openForSessionIds,
 }: {
   menuItem: boolean
   onOpenDirectory?: (artifact: SessionArtifact) => void
@@ -170,13 +181,17 @@ function OverviewPanel({
   icon: React.ReactNode
   sessionId?: string | null
   openForSessionId?: string | null
+  openForSessionIds?: readonly string[]
 }): React.JSX.Element {
   const { act, set } = useApp()
   const { t } = useTranslation('components')
   const [open, setOpen] = React.useState(false)
+  const requested = Boolean(
+    sessionId && (sessionId === openForSessionId || openForSessionIds?.includes(sessionId))
+  )
   React.useEffect(() => {
-    setOpen(Boolean(sessionId && sessionId === openForSessionId))
-  }, [sessionId, openForSessionId])
+    setOpen(requested)
+  }, [sessionId, requested])
   const host = React.useContext(OverviewLayoutContext)
   const reserved = Boolean(host?.reserveSpace && host.target && !menuItem)
   const setHostOpen = host?.setOpen
