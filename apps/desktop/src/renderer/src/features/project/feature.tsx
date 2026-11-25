@@ -7,6 +7,7 @@ import { ProjectNavigation } from './Navigation'
 import { Library } from './Library'
 import { Explorer } from './Explorer'
 import { NewTab } from './NewTab'
+import { projectWorkbenchTools } from './tools'
 
 /**
  * 项目 Feature 贡献声明（开发 1 拥有）。
@@ -20,6 +21,7 @@ import { NewTab } from './NewTab'
 export function projectFeature(): FeatureModule {
   return {
     id: 'project',
+    workbenchTools: projectWorkbenchTools,
     panels: [
       {
         key: 'project-navigation',

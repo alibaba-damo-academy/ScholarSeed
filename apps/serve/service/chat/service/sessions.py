@@ -218,6 +218,7 @@ from service.paths import (
     managed_output_directory,
     session_attachment_root,
 )
+from service.perception.policy import is_project_memory_database
 from service.platform.activity import (
     Activities,
     ActivityDomain,
@@ -3485,7 +3486,11 @@ class SessionService:
 
     def _output_files(self, record: SessionCatalogRecord, path: str, offset: int) -> dict[str, Any]:
         root = Path(record.runtime_workdir)
-        artifacts = self._artifacts.list_session(record.session_id)
+        artifacts = tuple(
+            artifact
+            for artifact in self._artifacts.list_session(record.session_id)
+            if not is_project_memory_database(root, Path(artifact.canonical_path))
+        )
         directory = resolve_child(root, path)
         items = {}
         for artifact in artifacts:

@@ -10,7 +10,7 @@ from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import PurePath
-from typing import Any, Sequence
+from typing import Any, Literal, Sequence
 from uuid import uuid4
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
@@ -927,6 +927,7 @@ def register_global_routes(
         without_collection: bool = False,
         without_project: bool = False,
         recent: bool = False,
+        attachment: Literal["any", "with_pdf", "without_pdf"] = "any",
         sort: str = "created_at",
         order: str = "desc",
         page: int = DEFAULT_PAGE,
@@ -938,6 +939,7 @@ def register_global_routes(
         current = max(page, DEFAULT_PAGE)
         collection_ids = tuple(collection_id)
         tag_ids = tuple(tag_id)
+        has_pdf = None if attachment == "any" else attachment == "with_pdf"
         items = repository.list(
             q=q.strip(),
             project_id=project_id,
@@ -946,6 +948,7 @@ def register_global_routes(
             without_collection=without_collection,
             without_project=without_project,
             recent_only=recent,
+            has_pdf=has_pdf,
             sort=sort,
             order=order,
             limit=size,
@@ -964,6 +967,7 @@ def register_global_routes(
                 without_collection=without_collection,
                 without_project=without_project,
                 recent_only=recent,
+                has_pdf=has_pdf,
             ),
             "next_cursor": str(current + 1) if len(items) == size else None,
         }

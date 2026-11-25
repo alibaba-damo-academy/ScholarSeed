@@ -91,6 +91,18 @@ test('body-only new drafts are created and become editable existing notes', asyn
   assert.equal(updates, 1)
 })
 
+test('the editor keeps its identity across first save and resets when another note opens', async () => {
+  const session = editor()
+  await session.requestNew()
+  const { editorRevision } = session.getSnapshot()
+  session.setText('A new idea')
+  assert.equal(await session.flush(), true)
+  assert.equal(session.getSnapshot().selectedId, 'note-a')
+  assert.equal(session.getSnapshot().editorRevision, editorRevision)
+  assert.equal(await session.requestOpen(note('note-b')), true)
+  assert.notEqual(session.getSnapshot().editorRevision, editorRevision)
+})
+
 test('empty and whitespace-only new drafts do not create records or block returning', async () => {
   for (const value of ['', ' \n\t ']) {
     let creates = 0
