@@ -37,14 +37,24 @@ const SECONDARY =
   'text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]'
 
 type ConversationSnapshot = {
-  result: { sessionId: string; id: string; value: ScheduleConversation } | null
+  result: {
+    sessionId: string
+    sessionIds: string[]
+    id: string
+    value: ScheduleConversation
+  } | null
   failed: boolean
 }
 
 // Only mounted consumers retain a snapshot; late overview mounts join their active observation.
 const conversations = new Map<string, ReturnType<typeof observeConversation>>()
-function observeConversation(projectId: string | undefined, sessionId: string | null) {
-  let snapshot: ConversationSnapshot = { result: null, failed: false }
+function observeConversation(
+  projectId: string | undefined,
+  sessionId: string | null,
+  scope: string,
+  initialResult: ConversationSnapshot['result'] = null
+) {
+  let snapshot: ConversationSnapshot = { result: initialResult, failed: false }
   let sequence = 0
   let catalogRevision: number | undefined
   const listeners = new Set<() => void>()
@@ -60,7 +70,11 @@ function observeConversation(projectId: string | undefined, sessionId: string | 
       const group = groups.find((item) => item.sessionIds.includes(sessionId))
       const value = group ? await loadScheduleConversation(projectId, group.id) : null
       if (current !== sequence || !listeners.size) return
-      publish({ result: group && value ? { sessionId, id: group.id, value } : null, failed: false })
+      publish({
+        result:
+          group && value ? { sessionId, sessionIds: group.sessionIds, id: group.id, value } : null,
+        failed: false,
+      })
     } catch {
       if (current === sequence && listeners.size) publish({ ...snapshot, failed: true })
     }
@@ -70,6 +84,7 @@ function observeConversation(projectId: string | undefined, sessionId: string | 
     void refresh()
   }
   return {
+    scope,
     getSnapshot: () => snapshot,
     subscribe(listener: () => void) {
       listeners.add(listener)
@@ -118,15 +133,25 @@ function useConversation() {
   const projectPath = activeThread(state).projectPath
   const project = registeredProjects(state).find((item) => item.path === projectPath)
   const projectId = project?.id
+  const scope = JSON.stringify([projectId, state.serviceInstanceId])
   const key = JSON.stringify([projectId, sessionId, state.serviceInstanceId])
   const observation = useMemo(() => {
     let value = conversations.get(key)
     if (!value) {
-      value = observeConversation(projectId, sessionId)
+      const previous = [...conversations.values()]
+        .filter((observation) => observation.scope === scope)
+        .map((observation) => observation.getSnapshot().result)
+        .find((result) => sessionId && result?.sessionIds.includes(sessionId))
+      value = observeConversation(
+        projectId,
+        sessionId,
+        scope,
+        previous && sessionId ? { ...previous, sessionId } : null
+      )
       conversations.set(key, value)
     }
     return value
-  }, [key, projectId, sessionId])
+  }, [key, projectId, sessionId, scope])
   const subscribe = useMemo(
     () => (listener: () => void) => {
       conversations.set(key, observation)
@@ -160,13 +185,12 @@ export function ScheduleOverviewAnchor({
   requestOverviewOpen,
 }: {
   children?: React.ReactNode
-  requestOverviewOpen?: (sessionId: string) => void
+  requestOverviewOpen?: (sessionId: string, sessionIds?: readonly string[]) => void
 }): React.JSX.Element {
   const { result, sessionId } = useConversation()
-  const resolved = Boolean(result)
   useEffect(() => {
-    if (resolved && sessionId) requestOverviewOpen?.(sessionId)
-  }, [resolved, sessionId, requestOverviewOpen])
+    if (result && sessionId) requestOverviewOpen?.(sessionId, result.sessionIds)
+  }, [result, sessionId, requestOverviewOpen])
   return <>{children}</>
 }
 
