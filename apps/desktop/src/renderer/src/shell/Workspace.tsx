@@ -657,7 +657,13 @@ export function Workspace({
     featureRegistry.panels
       .filter((panel) => panel.slot === 'conversation-readonly-notice')
       .reduce((content, panel) => panel.render({ children: content }), children)
-  const [overviewSessionId, requestOverviewOpen] = useState<string | null>(null)
+  const [overviewRequest, setOverviewRequest] = useState<{
+    sessionId: string
+    sessionIds?: readonly string[]
+  } | null>(null)
+  const requestOverviewOpen = useCallback((sessionId: string, sessionIds?: readonly string[]) => {
+    setOverviewRequest({ sessionId, sessionIds })
+  }, [])
   const conversationOverviewIcon = featureRegistry.panels
     .filter((panel) => panel.slot === 'conversation-overview-icon')
     .reduce<React.ReactNode>(
@@ -735,7 +741,11 @@ export function Workspace({
   const workspaceControls = (openFind?: () => void) => (
     <span className="contents">
       {!floating && state.activeSession && (
-        <TaskOverview icon={conversationOverviewIcon} openForSessionId={overviewSessionId}>
+        <TaskOverview
+          icon={conversationOverviewIcon}
+          openForSessionId={overviewRequest?.sessionId}
+          openForSessionIds={overviewRequest?.sessionIds}
+        >
           {conversationOverview}
         </TaskOverview>
       )}

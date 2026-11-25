@@ -255,6 +255,13 @@ test('memory settings use saved switches, real documents and scoped confirmation
             unavailable: true,
           },
           {
+            id: 'empty',
+            scope: 'project',
+            name: 'Empty Project',
+            path: '/empty/',
+            entries: [],
+          },
+          {
             id: 'B',
             scope: 'project',
             name: 'Project B',
@@ -299,6 +306,15 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await expect(global).toBeEnabled()
   await expect(page.getByTestId('memory-capture-switch')).toBeEnabled()
   await expect(page.getByTestId('memory-clear-A')).toBeDisabled()
+  await expect(page.getByTestId('memory-group-row-empty')).toContainText('No memories yet')
+  await expect(page.getByTestId('memory-group-row-empty').getByRole('button')).toHaveCount(0)
+  const projectActions = page.getByTestId('memory-group-row-B').getByRole('button')
+  await expect(projectActions.last()).toHaveText('View')
+  await expect(projectActions.nth(1)).toHaveAttribute('data-testid', 'memory-clear-B')
+  await projectActions.last().click()
+  await expect(page.getByTestId('memory-files')).toContainText('Project B')
+  await expect(page.getByTestId('memory-files').getByText('/B/', { exact: true })).toBeVisible()
+  await page.getByTestId('memory-files-back').click()
   await page.getByTestId('memory-clear-B').click()
   await expect(page.getByTestId('memory-clear-confirm')).toBeEnabled()
   healthyProjectAvailable = false
@@ -319,7 +335,7 @@ test('memory settings use saved switches, real documents and scoped confirmation
   )
   rejectProjectClear = false
   await page.getByTestId('memory-clear-confirm').click()
-  await expect(page.getByTestId('memory-clear-B')).toBeDisabled()
+  await expect(page.getByTestId('memory-group-row-B').getByRole('button')).toHaveCount(0)
   await expect(page.getByTestId('memory-clear-A')).toBeDisabled()
   await page.getByTestId('memory-local-directory-global').click()
   assert.deepEqual(await page.evaluate('window.pathActions'), [
@@ -346,12 +362,16 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await expect(page.getByTestId('session-memory')).toBeVisible()
   await page.getByTestId('memory-directory-global').click()
   await expect(page.getByTestId('memory-file-background.md')).toHaveCount(1)
+  await expect(page.getByTestId('memory-file-list')).not.toContainText('/memory/background.md')
   await page.getByTestId('memory-local-file-background.md').click()
   assert.deepEqual(await page.evaluate('window.pathActions.slice(-2)'), [
     ['authorize', 'external', '/memory/background.md'],
     ['open', '/memory/background.md'],
   ])
   await page.getByTestId('memory-file-background.md').click()
+  await expect(
+    page.getByTestId('memory-file-preview').getByText('File path: /memory/background.md')
+  ).toBeVisible()
   await expect(page.getByTestId('memory-document-content')).toContainText('Manual text')
   await expect(page.getByTestId('memory-document-content')).toContainText(
     'A researcher studies oceans'

@@ -64,6 +64,7 @@ declare module 'i18next' {
             "markAllRead": "全部标为已读"
         },
         "models": {
+            "saveUnconfirmed": "保存结果尚未确认。请先核对连接列表再决定是否重新保存，当前编辑内容已保留。",
             "loadFailed": "模型服务加载失败，请重试。",
             "deleteFailed": "删除该端点失败",
             "enabledCount": "{{enabled}} / {{total}} 已启用",
@@ -164,6 +165,8 @@ declare module 'i18next' {
             "launcherMaintenanceRequired": "已安装的启动器需要升级。请正常退出书深，从官方渠道下载最新安装器并安装到原目录，然后重新打开。应用内更新不能替换此启动器。",
             "preparationConnectionClosed": "更新准备连接已断开，请重试准备。",
             "preparationFailed": "无法准备更新，请重试准备。",
+            "preflightStorageFull": "磁盘空间不足，无法检查本地导入任务。请释放磁盘空间后重试更新。",
+            "preflightImportStoreUnavailable": "书深无法检查本地导入任务数据库。请检查磁盘剩余空间和数据目录写入权限，再重试更新。若仍失败，请重启书深。",
             "installationInProgress": "更新正在安装。书深将自动退出以完成安装，请稍候再打开。",
             "installationFailed": "更新安装失败。请退出并重新打开书深；若仍无法启动，请重新安装最新版本，并在反馈中附上更新诊断日志。",
             "activationRecoveryRequired": "更新交接结果尚未确认。请退出并重新打开书深；若仍出现此提示，请从官网下载最新版本重新安装，并在反馈中附上更新诊断日志。",
@@ -618,6 +621,8 @@ declare module 'i18next' {
             "loading": "上下文仍在加载，请稍后再试。",
             "updated": "上下文已被其他窗口更新，已同步最新版本。",
             "saveFailed": "上下文保存失败：{{detail}}",
+            "saveReconciled": "未收到保存确认。已重新读取上下文，请核对当前选择。",
+            "saveUnconfirmed": "未能确认保存结果，请重新读取上下文。",
             "syncFailed": "资料已更新，但当前上下文同步失败：{{detail}}",
             "loadFailed": "上下文加载失败，请重试。",
             "initializeFailed": "新会话上下文初始化失败，请重试。",
@@ -1277,6 +1282,7 @@ declare module 'i18next' {
             "createFailed": "无法创建项目，请重试。",
             "folderBusy": "所选文件夹或其上级、下级目录可能已被其他项目占用。请选择其他文件夹，或移除占用目录的项目后重试。",
             "saveFailed": "保存失败",
+            "outcomeUnconfirmed": "暂时无法确认项目操作结果。请先在项目列表中核对，再决定是否重试。",
             "removeFailed": "移除失败",
             "created": "已创建项目 {{name}}",
             "renamed": "已重命名为 {{name}}",
@@ -1968,6 +1974,9 @@ declare module 'i18next' {
             "itemNamed": "{{kind}}：{{name}}",
             "unknownError": "未知错误",
             "queueCheckUnknown": "消息入队结果暂时无法确认，请在待处理消息中检查发送结果。",
+            "reviewFailedReceiptTitle": "核对待处理消息",
+            "reviewFailedReceiptDetail": "服务端仍显示上一次失败，本次重发结果尚未确认。采用当前记录后，可以另行选择重发或撤回。",
+            "reviewFailedReceiptAccept": "采用当前记录",
             "resourceWaitTimeout": "等待运行资源超时，消息已保留，请重新发送。",
             "resourceWaitBlocked": "上一轮仍有后台任务运行，消息已保留。请先终止后台任务或重启会话后再发送。",
             "resourceWaitPendingHil": "上一轮仍有待回答的问题，消息已保留。请先处理问题卡，再重新发送。",
@@ -2584,6 +2593,8 @@ declare module 'i18next' {
                 "probeSuggestionNotFound": "请检查 Base URL 是否填写完整（例如到版本号为止），然后重新测试连接。",
                 "probeReasonStatus": "端点返回错误状态 {{status}}",
                 "probeSuggestionStatus": "请检查服务地址与 API Key，或稍后重试。",
+                "probeReasonTimeout": "模型端点未在时限内返回完整响应。",
+                "probeSuggestionTimeout": "请检查端点状态，再重新测试连接。",
                 "probeReasonNetwork": "无法连接到该服务地址",
                 "probeSuggestionNetwork": "请检查网络与 Base URL 后重试。",
                 "probeReasonProtocol": "该连接声明的接口协议不受支持",
@@ -2594,6 +2605,8 @@ declare module 'i18next' {
                 "probeSuggestionNoModels": "请手动填写模型名，或确认服务地址支持模型列表接口。",
                 "probeReasonModelRejected": "模型 {{model}} 在该端点调用失败，上游返回：{{upstream}}",
                 "probeSuggestionModelRejected": "请更换模型后重试，或确认该端点与模型支持 Responses 协议。",
+                "probeReasonInvalidResponse": "模型配置服务返回了无效响应（HTTP {{status}}）",
+                "probeSuggestionInvalidResponse": "请稍后重新读取模型配置。",
                 "probeReasonGeneric": "连接测试未通过",
                 "probeSuggestionGeneric": "请检查服务地址与 API Key 后重试。",
                 "apiNo": "不修改则留空"
@@ -2836,6 +2849,7 @@ declare module 'i18next' {
             "autoDownload": "自动下载更新",
             "autoDownloadHelp": "在后台下载并准备新版本，完成后由你选择重启。关闭后可手动下载。",
             "confirmRestartTitle": "确认重启并更新？",
+            "confirmRestartLatestReady": "确认时将安装已准备就绪的最新版本。",
             "confirmRestartDetail": "更新会重启应用，并中断所有项目中正在运行的任务。重启后可点击「继续」或发送新消息接着处理；继续时会先检查已有结果，避免重复执行。建议等任务完成后再更新。",
             "confirmRestart": "仍然重启并更新",
             "confirmRestartFailed": "未能发起更新，请稍后重试。",
@@ -3265,7 +3279,7 @@ declare module 'i18next' {
             "commandNotFound": "命令中的程序或语句不存在。",
             "permissionDenied": "当前步骤没有执行权限。",
             "fileMissing": "要查找的文件或目录不存在。",
-            "nonzero": "命令未成功完成（退出码 {{code}}）。",
+            "nonzero": "命令未成功完成。",
             "unknown": "命令未成功完成，原因尚不明确。",
             "toolFailed": "此工具步骤未成功完成。",
             "failedHelp": "此步骤可能影响任务结果；AI 可以继续尝试处理。原始信息仅供排查。",
@@ -3458,6 +3472,10 @@ declare module 'i18next' {
             "capability": {
                 "message": "ChatGPT 订阅连接不支持此请求使用的能力。",
                 "action": "请切换到支持该能力的模型来源，或新建不使用该能力的任务；保持当前请求不变并点击继续仍会失败。任务历史已保留。"
+            },
+            "historyContent": {
+                "message": "当前模型无法接收这段对话中的部分历史内容。",
+                "action": "请切换模型，或通过「降级接续」将可见文字带入新任务。"
             },
             "subscriptionLimit": {
                 "message": "ChatGPT 订阅额度已用完，本次生成已停止。",
@@ -3688,6 +3706,97 @@ declare module 'i18next' {
         }
     },
     "examples": {
+        "conversationTemplate": {
+            "imageGeneration": "量子态制备与纠错电路图",
+            "paperReference": "文献引用",
+            "fileReference": "文件引用",
+            "paperQuote": "综述草案将方法分为序列表示、几何约束与生成建模三类，计划在低同源序列子集上核对精度与失败案例；该段为研究方案示例。",
+            "fileQuote": "实验记录要求按序列家族固定训练与测试划分，保存去重阈值、随机种子及结构质量筛选规则。",
+            "webQuote": "数据库使用笔记提示先核对结构条目的版本、缺失残基与实验方法，再确定是否纳入比较集合。",
+            "secondFileQuote": "消融计划保留相同的数据划分与计算预算，分别去除几何约束和模板输入，记录各组的误差分布。",
+            "clarificationRequest": "准备复现低同源蛋白质结构预测基线。请先确认本轮关注的目标、需要交付的材料，以及计算资源和数据使用限制。",
+            "imageProtein": "蛋白质结构与精度评估图",
+            "imageWeather": "全球天气预测误差分析图",
+            "imageDepth": "人类与推理模型偏好评测图",
+            "readStructure": "读取结构文件并运行分析",
+            "replaceResults": "重新生成并替换评测结果",
+            "fileTypes": "文件类型",
+            "fileCounts": "文件数量",
+            "multipleFiles": "多个文件",
+            "artifactMixed": "文件与图片混排",
+            "slides": "蛋白质结构预测组会.pptx",
+            "paper": "结构验证方案.pdf",
+            "markerTypes": "标记类型",
+            "sourcesFooter": "消息流底部引用来源",
+            "inlineMarkers": "对话内引用标记",
+            "citedAnswer": "结构预测方案需同时比较序列表示与几何约束，并记录数据划分、评价指标和复现条件。",
+            "validationAnswer": "实验记录还应核对检索来源、原始数据与多个评估文档。",
+            "questionTypes": "问题类型",
+            "singleChoice": "单选",
+            "multipleChoice": "多选",
+            "textQuestion": "填写",
+            "clarificationFlow": "澄清全流程",
+            "clarificationFlowDescription": "依次回答研究重点、输出形式和补充要求，核对答案后提交；仅更新本地示例。",
+            "permissionTypes": "权限类型",
+            "displayContent": "展示内容",
+            "beforeConfirm": "确认前",
+            "afterConfirm": "确认后",
+            "expired": "已过期",
+            "authorizationFlow": "对话内文献授权流程",
+            "authorizationRequest": "请精读以下三篇研究文献，提取方法、评测数据与可复现性信息。继续前，请确认本次任务可访问的文献范围。",
+            "paperStructure": "蛋白质结构预测方法综述.pdf",
+            "paperForecast": "全球中期天气预测评测.pdf",
+            "paperDepth": "单目深度估计实验记录.pdf",
+            "authorizationAllowed": "已确认本次任务可读取选中的 {{count}} 篇文献，下一步提取研究方法和证据。此处仅演示授权流程。",
+            "authorizationDenied": "本次文献访问已拒绝，不继续读取；可重置示例后调整范围。"
+        },
+        "researchSamples": {
+            "question": "研究问题：请比较蛋白质结构预测中序列表示、几何约束与扩散建模三条技术路线，重点说明各自解决什么问题。",
+            "scope": "检索范围：以近年的方法论文、公开评测和可复现实验为线索。请记录检索日期；预印本与经过同行评审的版本分开列出。",
+            "methods": "方法梳理：分别整理输入特征、模型结构、训练目标和推理流程；相似的方法先归为一组，再说明关键差异。",
+            "data": "数据核对：记录训练集、验证集与测试集的来源和截止日期，检查同源序列、重复结构及时间划分可能带来的信息泄漏。",
+            "metrics": "评价指标：同时关注结构精度、置信度、推理耗时和计算资源。不同数据集上的数值不要直接放在同一排名里比较。",
+            "controls": "对照实验：优先寻找同一数据划分、相近计算预算下的基线；对缺少消融实验的结论注明证据不足。",
+            "uncertainty": "不确定性：区分单次运行结果与多随机种子统计，保留置信区间、失败案例，以及作者报告的适用边界。",
+            "evidence": "证据追踪：为每项核心判断保留论文题目、章节、图表编号和原文摘录。摘要支持的结论不要写成已验证的完整实验结果。",
+            "limitations": "局限讨论：单体与复合物、静态结构与构象变化分别讨论；不能仅凭一个公开榜单推断真实实验条件下的表现。",
+            "reproducibility": "复现准备：检查代码仓库、权重许可、依赖版本与运行参数。未公开的训练细节列入待确认事项。",
+            "output": "期望产出：先给出方法对照表，再写研究脉络、争议点和证据缺口；最后列出值得精读的论文及推荐阅读顺序。",
+            "nextStep": "下一步：从一个可复现的轻量基线开始，设计数据泄漏检查与消融方案。本消息是研究任务示例，不包含已完成的实验结论。",
+            "annotationDesign": "实验设计草案建议按序列家族划分数据，并保留独立的时间外测试集。",
+            "annotationEvidence": "综述表中的推理时间来自不同硬件设置，尚不能据此判断方法的计算效率。",
+            "commentDesign": "请检查同源序列是否跨集合，并把去重阈值写入复现实验记录。",
+            "commentEvidence": "补充 GPU 型号、批大小和输入长度后，再比较单样本推理耗时。",
+            "selectionPurpose": "研究目的 · 引言",
+            "selectionData": "数据划分 · 方法",
+            "selectionValidation": "验证方案 · 实验",
+            "quotePurpose": "本研究拟考察几何先验能否改善低同源序列条件下的结构预测；当前摘录说明研究目标，尚不代表实验结论。",
+            "quoteData": "拟以蛋白质家族为单位划分训练与评测数据，避免近重复序列同时进入两个集合；划分清单需要随实验版本保存。",
+            "quoteValidation": "验证计划包含多随机种子重复、去除几何约束的消融组，以及独立测试集上的误差分布分析。"
+        },
+        "messageExamples": {
+            "regular": "常规消息",
+            "edit": "编辑文字消息",
+            "editDescription": "复用真实会话的消息编辑器，编辑、取消后检查消息展示。",
+            "localEdit": "此处仅演示本地消息编辑，不创建真实任务分支。"
+        },
+        "contextExamples": {
+            "categories": "示例分类",
+            "types": "引用类型",
+            "states": "状态",
+            "description": "{{type}}在{{state}}时的组件展示与交互。",
+            "items": {
+                "image": "图片",
+                "file": "文件",
+                "annotation": "注释",
+                "selection": "划词",
+                "skill": "技能引用",
+                "session": "消息引用",
+                "images": "多图片",
+                "files": "多文件",
+                "mixed": "所有类型混排"
+            }
+        },
         "detail": {
             "upstreamPurpose": "用于在会话生成的界面中组合{{name}}。",
             "upstreamUsage": "用于调整示例数据并比较对话与画布中的真实呈现，保留原有 JSON 编辑与交互操作。",
@@ -3827,8 +3936,8 @@ declare module 'i18next' {
             "iconText": "图标与文本/Icon with text",
             "icon": "纯图标/Icon",
             "preview": "01 组件预览",
-            "examples": "02 使用示例",
-            "combinations": "03 组合示例",
+            "examples": "使用示例",
+            "combinations": "组合示例",
             "reset": "重置"
         },
         "businessPreview": {
@@ -6589,6 +6698,7 @@ declare module 'i18next' {
                 "emptyHint": "可以选择其他学科，或查看全部论文。"
             },
             "hot": {
+                "authorSummary": "{{author}} et al.",
                 "filter": "筛选类目",
                 "allCategories": "全部学科",
                 "allSubcategories": "全部",
@@ -8063,6 +8173,63 @@ declare module 'i18next' {
             "title": "AI 解读",
             "needsPdf": "需要可用的 PDF 全文",
             "needsPdfDescription": "请先在附件页添加或下载全文，再生成 AI 解读。"
+        },
+        "versions": {
+            "title": "文献版本",
+            "newVersion": "有新版本",
+            "description": "可以查看新版变化或切换当前版本。",
+            "import": "本地上传",
+            "currentVersion": "{{name}}（当前）",
+            "source": "原版本",
+            "target": "目标版本",
+            "compareSideBySide": "对比阅读",
+            "openSource": "打开原版 PDF",
+            "preview": "更新前瞻",
+            "regeneratePreview": "重新生成",
+            "activate": "设为当前版本",
+            "activated": "已切换当前版本，两版 PDF 均可查看。",
+            "noVersions": "关联一份新版 PDF 后即可管理版本。",
+            "working": "正在处理…",
+            "error": "操作未完成。请重试，或重新打开预览以刷新结果。",
+            "comparison": {
+                "points": "文献更新",
+                "noPassages": "暂无可定位的原文段落。",
+                "unavailable": "对应 PDF 暂不可定位。"
+            },
+            "summary": {
+                "title": "更新前瞻",
+                "unavailable": "两版都需要有可读取的正文，才能判断主要更新及其影响。",
+                "unchanged": "在两版可读正文中未发现方法、主要结果或结论有实质变化。",
+                "generationFailed": "未能生成更新前瞻。可以返回文献版本重试。",
+                "coreLabel": "涉及核心内容",
+                "extensionLabel": "以补充验证为主",
+                "uncertainLabel": "核心影响待确认",
+                "categories": {
+                    "method": "方法",
+                    "result": "结果",
+                    "conclusion": "结论"
+                },
+                "coreChange": "新版改写了「{{topic}}」中的关键内容。",
+                "caseWithAppendix": "新版增加了「{{topic}}」这一验证案例，并补充了相应的技术附录。",
+                "caseChange": "新版增加了「{{topic}}」这一验证案例，扩充了原有工作的应用场景。",
+                "topicChange": "新版增加了关于「{{topic}}」的论述。",
+                "unclearChange": "两版可读正文有变化，可对齐的内容暂不足以概括主要改动。",
+                "coreImpact": "变化涉及方法、定义或结论，值得对照原文核对其含义。",
+                "extensionImpact": "已对齐的关键定义或结论未见实质改写，当前可见的主要变化是补充验证。",
+                "uncertainImpact": "从目前可对齐的内容，还无法判断变化是否影响论文的核心方法或结论。"
+            },
+            "sectionSeparator": "、",
+            "reviewNotes": "这些笔记引用了原版本，可以复核。{{notes}}",
+            "check": "抓取新版",
+            "metadataOnly": "抓取新版 PDF 后可查看前瞻。",
+            "checkState": {
+                "found": "发现 arXiv 新版。",
+                "unavailable": "暂时无法检查 arXiv，请稍后重试。",
+                "unsupported": "此条目没有明确的 arXiv 版号。",
+                "unchanged": "暂未发现 arXiv 新版。",
+                "cached": "已查看最近的 arXiv 检查结果。"
+            },
+            "reviewReading": "原版本已有 AI 解读，可以复核。"
         }
     },
     "memory": {
@@ -8080,7 +8247,6 @@ declare module 'i18next' {
         "empty": "暂无记忆",
         "noProjects": "暂无项目记忆",
         "noGlobalMemory": "暂无全局记忆",
-        "openDirectory": "打开{{name}}目录",
         "clear": "清空{{name}}",
         "clearTitle": "清空{{name}}？",
         "clearDescription": "清空此范围的记忆正文和会话引用，已清空的文件记忆条目不会被自动恢复。原始会话和研究资料保留。",
@@ -8105,7 +8271,9 @@ declare module 'i18next' {
         "clearUnknown": "未收到有效的清空结果，请刷新查看库的当前状态。",
         "cancel": "取消",
         "filesTitle": "{{name}} · 记忆文件",
-        "filesDescription": "点击文件名预览，右侧图标在本地打开。",
+        "filePath": "文件路径：{{path}}",
+        "view": "查看",
+        "viewProjectMemory": "查看{{name}}的记忆",
         "files": "记忆文件",
         "sessionDescription": "本次会话新增和修改的记忆",
         "background": "个人背景",
@@ -8184,6 +8352,13 @@ declare module 'i18next' {
             "message": "退出书深并继续安装？",
             "detail": "正在执行的任务将停止。书深会先保存待写入的设置并关闭后台进程，再允许安装器替换程序。项目和历史记录将保留。",
             "confirm": "退出并安装"
+        },
+        "taskRecovery": {
+            "title": "书深任务恢复",
+            "message": "书深在打开上次任务时无响应。",
+            "detail": "你可以回到首页，再从任务列表打开该任务。正在运行的后台任务会继续执行。",
+            "reopen": "重新打开到首页",
+            "wait": "继续等待"
         },
         "updateRecovery": {
             "title": "书深更新恢复",
@@ -8680,6 +8855,8 @@ declare module 'i18next' {
             "cancelRestored": "已取消生成，已恢复上次解读。",
             "configure": "配置模型",
             "retry": "重试",
+            "checkSubmission": "检查状态",
+            "checkSubmissionFailed": "仍无法确认本次解读的状态，可以稍后再查。",
             "explain": "解释",
             "translate": "翻译",
             "figure": "图表解释",
@@ -8792,7 +8969,8 @@ declare module 'i18next' {
                 "translation_alignment_missing": "译文缺少逐句对照，请重试。",
                 "translation_sentence_incomplete": "逐句译文不完整，请重试。",
                 "task_missing": "任务不存在",
-                "task_unresolved": "暂时无法确认翻译任务状态。为避免重复生成，已暂停自动重试；请等待服务恢复后再检查结果。",
+                "task_unresolved": "暂时无法确认 PDF AI 任务状态。为避免重复生成，已暂停自动重试。请在服务恢复后检查结果。",
+                "service_instance_changed": "应用服务已重启，这次 PDF AI 操作未受理。请重试。",
                 "pdf_input_unsupported": "当前模型未声明支持 PDF 文件输入，请在设置 → 模型服务确认能力或切换模型。",
                 "image_input_unsupported": "当前模型未声明支持图片输入，请切换支持图片的模型。",
                 "generation_failed": "生成失败，请检查模型连接并重试。",
@@ -9664,6 +9842,7 @@ declare module 'i18next' {
             "acceptAll": "接受全部"
         },
         "finalizations": {
+            "checkingFiles": "正在检查文件变更…",
             "notReadyTitle": "文件审阅快照未就绪",
             "refresh": "刷新审阅快照状态",
             "refreshAction": "刷新状态",
@@ -10160,6 +10339,13 @@ declare module 'i18next' {
             "projects": "首页",
             "returnHome": "返回项目中心",
             "skipToContent": "跳转到主要内容"
+        },
+        "taskRecovery": {
+            "restoring": "正在恢复上次的任务…",
+            "restoringView": "正在恢复上次打开的页面…",
+            "skip": "跳过恢复",
+            "skipped": "已跳过上次任务的恢复，可从任务列表重新打开。",
+            "skippedView": "已跳过上次页面的恢复，可手动重新打开。"
         },
         "errorBoundary": {
             "title": "页面遇到了一些问题",
@@ -11035,6 +11221,8 @@ declare module 'i18next' {
         "request": {
             "authentication": "请登录后重试。",
             "http": "模型连接请求失败（HTTP {{status}}）。",
+            "timeout": "请求超时。",
+            "invalidResponse": "模型配置服务返回了无效响应（HTTP {{status}}）。",
             "network": "无法连接模型配置服务，请稍后重试。"
         },
         "listSeparator": "、",
@@ -11479,6 +11667,8 @@ declare module 'i18next' {
             "unsaved": "未保存",
             "filePath": "文件路径",
             "saving": "保存中…",
+            "saveUnconfirmed": "保存结果待确认，编辑内容已保留。",
+            "checkSave": "核对保存结果",
             "externalChange": "文件已被外部修改",
             "saveFailed": "保存失败",
             "ignored": "未加入版本管理",
@@ -11496,6 +11686,8 @@ declare module 'i18next' {
             "loading": "正在打开 {{title}}…",
             "loadFailed": "无法打开 {{title}}。",
             "loadFailureDetail": "{{message}}（{{code}}）",
+            "memoryDocumentNotFound": "找不到记忆文档。",
+            "memoryDocumentUnreadable": "无法读取记忆文档。",
             "loadFailureUnknown": "文档加载失败，请重试。",
             "readPermissionDenied": "没有权限读取此文件，请恢复文件读取权限后重试。",
             "readFailed": "无法读取此文件，请检查文件是否可访问后重试。",

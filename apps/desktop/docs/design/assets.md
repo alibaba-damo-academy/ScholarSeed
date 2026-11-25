@@ -22,16 +22,17 @@ For backend engineers contributing to Desktop pages: find components by intent, 
 
 ## Ownership / Dependency
 
-| Layer | How to reuse it |
-| --- | --- |
-| `components/ui` | Choose buttons, inputs, tables, menus, and feedback by intent; drive them with props and do not connect business APIs. |
-| `components/primitive` | Mechanisms such as Markdown, attachments, and floating surfaces; read the source to confirm runtime and input assumptions. |
-| `components/business` | Complete business areas such as accounts, sessions, projects, and skills; compose them through existing consumers instead of treating them as context-free UI. |
-| `features` / `shell` | Connect APIs and state and compose pages; keep business data and actions with their respective owners. |
+| Layer                  | How to reuse it                                                                                                                                                |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `components/ui`        | Choose buttons, inputs, tables, menus, and feedback by intent; drive them with props and do not connect business APIs.                                         |
+| `components/primitive` | Mechanisms such as Markdown, attachments, and floating surfaces; read the source to confirm runtime and input assumptions.                                     |
+| `components/business`  | Complete business areas such as accounts, sessions, projects, and skills; compose them through existing consumers instead of treating them as context-free UI. |
+| `features` / `shell`   | Connect APIs and state and compose pages; keep business data and actions with their respective owners.                                                         |
 
 These are React renderer assets. The Python backend provides data through APIs; reuse these assets in the renderer when building interfaces.
 
 <a id="从需求到可运行页面"></a>
+
 ## From Requirements to a Running Page
 
 1. Search the catalog by intent, such as “form,” “search selection,” or “details drawer.” You can also run `npm run ui-find Q="表单"` from the repository root.
@@ -50,14 +51,43 @@ appearance and props intact: the example host owns titles, descriptions, control
 preview/code switching, and copying.
 
 - Introduce the component with its Chinese/English name, concise purpose, and an
-  interactive representative preview. Follow it with usage examples; add useful
+  interactive representative preview in the right column, including complex components.
+  Stack these columns only when the available width is narrow. Follow it with unnumbered usage examples; add useful
   compositions only when they illustrate a distinct task.
 - Show meaningful variants in separate cards. Size and supported states belong
   in shared compact controls with a reset action. Use left-aligned underline tabs
   for genuine categories, rather than adding a card for each size/state pair.
+- Describe each component as its name, example categories and child examples,
+  configuration names and values, then composition categories and their examples.
+  Preserve existing categories when adding coverage. A dimension represented by
+  its own category must not also appear as a duplicate configuration control.
+  Conversation examples reuse the actual message bubble, revision editor and
+  attachment components; example hosts do not recreate their appearance.
+- File artifacts include image artifacts and distinguish file types from counts.
+  Citation sources and markers include compositions showing their placement in a response.
+  Permission risk and lifecycle are separate categories; details and selectable content
+  are configuration values. Clarification questions distinguish single choice, multiple
+  choice and free text, with lifecycle configuration and an interactive full-flow composition.
+  Research mocks use distinct titles, excerpts and materials rather than repeated filler.
+- Without configuration controls, align reset with the usage heading, including
+  categories whose only content is example cards. With state switches or other
+  configuration controls, keep reset in the controls row.
+  Text-message categories without configuration controls keep reset at the usage heading:
+  regular messages show short then long previews in separate full-width rows,
+  while message editing is a separate category using the real revision editor.
+  Both basic previews and usage cards expose one code-copy action, without a duplicate reference-copy action.
 - Use two columns when space permits and a single column in narrow containers.
+  Conversation, atomic and business directories share a 180px menu. Menu and page
+  scrollbars sit at their regions' right edges; content padding belongs inside
+  the scrolling viewports rather than outside their scrollbar tracks.
+  The directory search field stays with its fixed header; only component entries scroll.
   Cards in the same row stretch to equal height; their preview backgrounds reach
-  the same bottom edge. Content-heavy components use a full row and natural height.
+  the same bottom edge. Content-heavy samples can explicitly use `fullWidth` to
+  occupy a full row with natural height, such as multiple-image, multiple-file
+  and mixed-reference compositions. Component-wide metadata must not force all
+  usage cards to span both columns.
+- Preview/code switching preserves the preview canvas height. Code scrolls inside
+  that canvas; switching mode must not resize the card or adjacent examples.
 - Keep each card's title and 28px preview/code controls vertically centered in one
   row. Put its description on an independent full-width row, with a 12px visual
   text gap, single-line ellipsis, and an overflow tooltip for the complete text.
@@ -68,6 +98,7 @@ preview/code switching, and copying.
   Preserve every catalog entry and its existing interactive behavior.
 
 <a id="正反例"></a>
+
 ## Examples and anti-patterns
 
 The paths below apply to pages under `features/<domain>/`; adjust them for other directory depths. Business owners provide the example props; do not invent APIs:
@@ -85,11 +116,7 @@ interface NameEditorProps {
 export function NameEditor({ name, saving, onNameChange, onSave }: NameEditorProps) {
   return (
     <Card className="grid gap-[var(--vds-space-4)]">
-      <Input
-        label="名称"
-        value={name}
-        onChange={(event) => onNameChange(event.target.value)}
-      />
+      <Input label="名称" value={name} onChange={(event) => onNameChange(event.target.value)} />
       <Button loading={saving} disabled={!name.trim()} onClick={onSave}>
         保存
       </Button>
@@ -115,6 +142,7 @@ The generated catalog's English descriptions are maintained in `scripts/ci/ui-re
 Start page development once you have found a suitable component, confirmed its props and dependencies, and inspected its states in the examples. If a capability is missing, extend the owning component; do not replace source registration with a new list.
 
 <a id="ai-开发入口"></a>
+
 ## AI Development Entry Point
 
 The component reuse contract is defined by [components](components.md) and the actual registry. The public search tool is `apps/desktop/scripts/ci/find.mjs`; it does not depend on an internal development Skill.

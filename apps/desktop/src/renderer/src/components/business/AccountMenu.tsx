@@ -18,13 +18,10 @@ import { getAuthMe, getAuthStatus, type AuthUser } from '../../api'
 import { Icon } from '../../icons'
 import { logoutDesktopSession } from '../../logout'
 import { useApp } from '../../store'
-import {
-  SYSTEM_LANGUAGE_MODE,
-  PREFERENCE_THEMES,
-  type PreferenceTheme,
-} from '../../../../preferences'
+import { SYSTEM_LANGUAGE_MODE, type PreferenceTheme } from '../../../../preferences'
 import {
   MENU_ACTION,
+  isAccountMenuAppearanceValue,
   type AccountMenuAction,
   type AccountMenuView,
   type MenuDismissReason,
@@ -418,9 +415,9 @@ export function AccountMenu(props: AccountMenuProps): React.JSX.Element | null {
       )
         return
       if (action === MENU_ACTION.appearance) {
-        if (value.kind !== 'choice' || !PREFERENCE_THEMES.includes(value.value as PreferenceTheme))
-          return
+        if (!isAccountMenuAppearanceValue(value) || value.kind !== 'choice') return
         act.setTheme(value.value as PreferenceTheme)
+        await close('action')
         return
       }
       if (action === MENU_ACTION.language) {

@@ -1,6 +1,7 @@
 import { createContext, type ReactNode } from 'react'
 
 export const AtomicInstanceContext = createContext<string | null>(null)
+export const ExampleResetTargetContext = createContext<HTMLElement | null>(null)
 
 export const ExampleNavigationContext = createContext<{
   category: string
@@ -15,5 +16,6 @@ export const ExampleNavigationContext = createContext<{
   renderToolbar?: (activeId: string, onSelect: (id: string) => void) => ReactNode
   renderReference?: (id: string, usage?: () => string[], code?: string) => ReactNode
   writeCode?: (text: string) => Promise<void>
+  renderDirectoryHeader?: () => ReactNode
   renderDirectory: (activeId: string, onSelect: (id: string) => void) => ReactNode
 } | null>(null)

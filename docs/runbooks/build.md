@@ -342,12 +342,68 @@ on each architecture, verify the ordinary DMG-to-ZIP path and this historical
 route, including a previously failed update and the original workspace after
 restart.
 
-CI checks the archive budget and verifies the Developer ID signature, stapled
-ticket and identity on the app extracted from the final ZIP. It records the
-size and digests in `artifacts.macos_update_zip`. The desktop verifies the app
+CI measures the level 1 ZIP that older clients create from the DMG. For
+distribution it creates a level 6 ZIP from the same mounted application,
+including AppleDouble metadata when the bundle contains resource forks or
+extended-attribute code signatures. Both archives must pass Squirrel's size
+and structure checks. CI verifies the Developer ID signature, stapled ticket
+and identity of the app extracted from the level 6 ZIP, and records its size
+and digests in `artifacts.macos_update_zip`. The desktop verifies the app
 and ticket on Squirrel's existing extraction. If ticket verification is
 temporarily inconclusive, it can retry the same bound request. Installation
 requires a fresh online grant.
+
+The macOS distribution build can reuse signed Electron Framework, third-party
+Python Mach-O files and TeX Live Mach-O files as three separate groups. CI signs
+the Mantle, ReactiveObjC and Squirrel frameworks on every build. An app-code-only
+build restores each matching cache group before running the signer. The cache key
+binds the group's input bytes, target architecture, Developer ID Application
+policy, Team ID, entitlements and signing tools. CI checks
+the restored code against the current inputs and verifies its signature on every
+architecture. It signs the current outer app and runs notarization and installer
+acceptance for each release. The private distribution runner shares this cache
+across machines by default. Use `--no-shared-components` for local reuse. The
+signer logs `[sign-cache]` with `miss`, `local` or `registry` for each group.
+Both platforms use `scholarseed-components/v3/<target>/<kind>/<version>/` in the private CI registry.
+Each version owns `receipt.json` and `<kind>.zip`. CI reads the receipt by version and verifies
+the full input SHA, archive digest and size. A warm runner can repopulate a missing version from
+its verified local copy. A conflicting input requires an explicit private revision, such as
+`SCHOLARSEED_CI_CACHE_VERSION_DARWIN_X86_64_CODEX=0.171.0-r2`. This only selects the build cache.
+On macOS, run the signed-sample acceptance against the distribution app with
+`SCHOLARSEED_SIGNED_RUNTIME_SAMPLE=/path/to/ScholarSeed.app node --test apps/desktop/scripts/cd/__tests__/signed-sample.acceptance.cjs`.
+Default CI exercises cache and policy regressions without a distribution sample.
+
+Component-capable clients request `macos_components=1` on the selected ZIP's
+download endpoint. On the first component update the client fetches all required
+objects. Later updates reuse SHA-256-verified objects from the profile's cache.
+When only app code changes, this downloads the app object and the ZIP layout.
+For signed Mach-O files in frameworks, Python and TeX, CI compresses the code
+and its signing envelope independently inside the ZIP. New signatures travel
+with the app object. Python wheel installation timestamps, source URLs and the
+wheel records that hash them also travel with the app object. The client fetches
+a new runtime object when its contents change.
+The client reconstructs the published ZIP,
+checks its release SHA-512, and hands it to the existing Squirrel preparation
+flow. A missing sidecar or failed object transfer uses the same release's full ZIP.
+
+Each release stores `app.bin`, `layout.gz` and `macos-zip-components-v3.json` alongside
+`scholarseed-update.zip` in `<channel>/<arch>/<version>-<build_number>/`. The app object
+includes Mantle, ReactiveObjC and Squirrel. The entire bundled
+`site-packages/service/capabilities/skills/` tree also belongs to `app.bin`,
+including its generated manifests and bytecode. The first macOS Python revision
+with this split is `3.14.10-r2`. The publisher uses `workspace_wheels` in
+`backend/python-dependencies.json` to identify product wheels such as `deep-rnd-l1`.
+Pinned third-party Skill dependencies stay in the shared Python component, which
+can be reused when only a bundled Skill changes.
+
+The accepted build records versions for the five shared runtimes (browser, Codex, Electron,
+Python and TeX Live) in `artifacts.macos_update_zip.component_versions`.
+Both macOS architectures store those runtimes in `components/<arch>/<kind>/<version>/`, with an immutable
+`identity.json` and a subdirectory named for the full SHA-256. For example,
+`components/darwin-arm64/codex/0.171.0-r1/<sha256>/codex.bin` holds the Codex ZIP
+fragments. Runtime versions use the pinned
+upstream version and a packaging revision from `apps/desktop/scripts/cd/mac-component-versions.cjs`.
+Bump the affected revision when packaged runtime bytes change at the same upstream version.
 
 macOS 签名分发构建从同一份应用生成安装 DMG 和更新 ZIP。官网下载和只支持安装器协议的
 旧客户端都使用普通 DMG。安装这个普通版本后，后续自动更新优先使用 CI 生成的 ZIP。
@@ -358,10 +414,70 @@ arm64 和 x86_64 上的 Release 构建 `202611181656` 是已有过渡规则的�
 再通过普通 DMG 获得 ZIP 更新能力。两个架构的正式签名验收都应覆盖普通 DMG 到 ZIP 的
 路径和这条历史路径，包括曾经更新失败的客户端以及重启后原工作区是否可用。
 
-CI 检查 ZIP 归档限制，解包校验 Developer ID 签名、公证票据及应用身份，并在
-`artifacts.macos_update_zip` 记录大小和摘要。客户端复用 Squirrel 解出的应用校验身份和
+CI 从挂载的 DMG 按旧客户端的方式生成 1 级 ZIP。正式分发时，从同一份应用生成
+6 级 ZIP。应用含有资源分支或存于扩展属性中的代码签名时，发布 ZIP 使用 AppleDouble
+保留这些数据。两份归档都须通过 Squirrel 的大小和结构检查。CI 解开 6 级 ZIP，
+校验 Developer ID 签名、公证票据及应用身份，并在 `artifacts.macos_update_zip`
+记录发布 ZIP 的大小和摘要。客户端复用 Squirrel 解出的应用校验身份和
 票据。票据暂无法判定时可以重试同一笔已绑定的请求。正式安装仍需重新获取在线授权。
 
+macOS 正式构建支持复用已签名的 Electron Framework、Python 第三方 Mach-O 和 TeX Live Mach-O，
+共三组缓存。Mantle、ReactiveObjC 和 Squirrel 框架在每次构建中签名。
+仅改应用代码时，CI 在签名前恢复命中的组。缓存键绑定该组输入、目标架构、Developer ID
+Application 签名策略、Team ID、entitlements 和签名工具。恢复时比对本次构建的代码，并逐架构验签。每次发布仍会签署
+本次外层应用，执行公证与安装器验收。私有分发 CI 默认跨机器共享缓存，也可用
+`--no-shared-components` 切换到本机复用。日志中每组的 `[sign-cache]` 行会给出
+`miss`（首次签名）、`local`（本机命中）或 `registry`（共享库命中）。
+macOS 和 Windows 共用私有目录 `scholarseed-components/v3/<平台>/<组件>/<版本>/`。
+每版保存 `receipt.json` 和 `<组件>.zip`。CI 按版本读取收据，核对完整输入 SHA、归档摘要和大小。
+远端版本目录缺失时，热构建机可从已校验的本机副本补库。输入冲突时显式指定新的私有修订，例如
+`SCHOLARSEED_CI_CACHE_VERSION_DARWIN_X86_64_CODEX=0.171.0-r2`。此设置只选择构建缓存。
+
+恢复时逐架构校验 Apple 信任链、Developer ID Application 证书类型、配置的 Team ID，
+以及代码标识、指定要求、安全时间戳、hardened runtime 和 entitlements。使用不同证书的同团队
+构建机可在其他缓存输入一致时共享签名结果。
+签名策略文件或 Team ID 变化会改变缓存键。若旧任务和新任务需要并行，请为每个受影响组配置
+未占用的私有缓存修订号，并在共享同一输入的新任务之间使用相同修订。
+若要沿用旧修订，先停止使用旧输入的任务，完成签名策略和输入切换，再清理对应平台、组件和修订
+前缀下的收据及 ZIP，由新任务重新填充。
+
+Cache restore verifies the Apple trust chain, Developer ID Application certificate type, configured
+Team ID, code identifier, designated requirement, secure timestamp, hardened runtime, and entitlements
+for every architecture. Runners using different certificates from the same team can share results
+when all other cache inputs match. Policy source or Team ID changes alter the cache key. To run old and new jobs
+in parallel, allocate an unused private revision per affected component and share it across new
+jobs with identical inputs.
+To reuse an existing revision, stop jobs that can publish the former input and coordinate the
+policy and input cutover before clearing the receipt and ZIP under that exact version prefix.
+
+在 macOS 上用正式分发包运行签名样本验收：
+`SCHOLARSEED_SIGNED_RUNTIME_SAMPLE=/path/to/ScholarSeed.app node --test apps/desktop/scripts/cd/__tests__/signed-sample.acceptance.cjs`。
+默认 CI 独立运行缓存与签名策略回归。
+
+支持组件的客户端在所选 ZIP 的下载接口请求 `macos_components=1`。首次组件更新需要获取全部对象。
+后续按 SHA-256 校验并复用当前用户配置的缓存。如果只有应用代码变化，仅需下载应用组件和 ZIP 布局。
+对框架、Python 和 TeX 中受支持的已签名 Mach-O，CI 将代码与签名数据分段压缩。重新签名的字节、
+Python wheel 安装时间、来源 URL 和引用它们的 RECORD 随应用组件传输。运行时组件的内容发生变化时，客户端会下载该组件的新版本。客户端重组发布 ZIP，核对该版本的 SHA-512，
+再交给原有 Squirrel 准备安装。清单缺失或组件传输失败时，客户端回退到同一候选的完整 ZIP。
+
+每次发布在 `<渠道>/<架构>/<版本>-<构建号>/` 下存放 `app.bin`、`layout.gz`、
+`macos-zip-components-v3.json` 和 `scholarseed-update.zip`。`app.bin` 包含 Mantle、
+ReactiveObjC 和 Squirrel。
+内置 Skill 的整棵 `site-packages/service/capabilities/skills/` 目录及其中生成的清单和字节码也随
+`app.bin` 发布。采用此划分的首个 macOS Python 组件版本是 `3.14.10-r2`。发布器按
+`backend/python-dependencies.json` 的 `workspace_wheels` 识别 `deep-rnd-l1` 等产品 wheel。
+锁定的第三方 Skill 依赖随共享 Python 组件交付，单独修改内置 Skill 时可复用该组件。
+
+通过验收的构建在 `artifacts.macos_update_zip.component_versions` 中记录 browser、Codex、
+Electron、Python 和 TeX Live 五组共享运行时的版本。两种 macOS 架构都按
+`components/<架构>/<组件>/<版本>/` 存放这些运行时，每个版本下有不可变的
+`identity.json` 和以完整 SHA-256 命名的子目录。例如
+`components/darwin-arm64/codex/0.171.0-r1/<sha256>/codex.bin` 存放 Codex 的 ZIP 数据片段。
+运行时版本取自锁定的上游依赖，打包修订号由
+`apps/desktop/scripts/cd/mac-component-versions.cjs` 维护。同一上游版本的运行时字节发生变化时，
+递增对应组件的修订号。
+
+<a id="cicd-渠道与发布职责"></a>
 ### CI/CD Channels and Release Responsibilities
 
 Public source owns local build, package verification, channel behavior and artifact contracts.
@@ -929,6 +1045,22 @@ re-verify the complete file inventory and actual Python/TeX Live/PowerShell prob
 running interpreter comes from the runtime under the current installation root; do not
 migrate or delete old external component directories.
 
+A recipe or content change invalidates the build cache and rebuilds its entry. Cache
+identity is separate from a published runtime version: the latter binds both its
+measured content tree and exact ZIP bytes. When a cold build produces the reviewed
+tree with different ZIP bytes (for example, another compression implementation),
+`SCHOLARSEED_RUNTIME_FETCH_COMMAND` may provide an argument-array JSON command that
+retrieves the already published archive. The build passes `--target`, `--kind`,
+`--version`, `--content-id`, `--sha256` and an exclusive temporary `--output` path.
+It verifies the archive digest, complete inventory and tree before replacing the
+local ZIP and publishing the new cache entry. The distribution owner supplies the
+authenticated read-only command; no credentials or private service implementation
+belong in the product repository. Without that command, strict version binding
+continues to fail closed. Changed contents are never replaced by the old archive:
+they rebuild normally and require a reviewed component revision before delivery.
+PowerShell staging/probe behavior is not a packaging recipe input; its verified
+vendor digest, version and ZIP writer remain inputs.
+
 Windows vpk is explicitly passed `--exclude '(?!)' --noDefaultExclude` to disable the
 default `.pdb` regex filter and the separate built-in exclusion rules, respectively,
 preserving all frozen program members. Component recipes still control which files are
@@ -1038,10 +1170,26 @@ without the cache option, the full assembly runs each time.
 Codex cache keys bind the actual input tree, entry point, archive recipe, target,
 and packaging-Python archive digest. A hit skips only compression; it still checks the
 complete ZIP inventory and final runtime-version binding. The Python recipe is owned by
-`assembly.cjs` for dependency sync, normalization, bytecode, and archive steps; it is no
-longer bound to the entire `bundle.cjs`. The interpreter, requirements, full uv.lock,
-skill wheels, and uv version still contribute to its identity. Caches do not reuse test,
-signature-verification, or installer-acceptance results. macOS does not use this path.
+`assembly.cjs` for dependency sync, normalization, bytecode and archive steps. Go cache
+and temporary directory permissions are managed outside this recipe. Its inputs include the interpreter, exported runtime
+requirements, locked source-build dependencies and build constraints, Skill wheels and uv version.
+The Windows TeX Live and PowerShell keys include the vendor archive digest and the
+archive writer. TeX Live also binds its build-time normalization script and the
+installed PE library. Runtime staging options such as window visibility are outside
+these keys.
+Application version bumps and unrelated development dependencies can reuse both caches.
+Each build still runs its tests, signature verification and installer acceptance.
+Before publishing under the default private cache version, Windows checks the file tree
+and ZIP against the hashes in `versions.json`. If only the ZIP encoding differs, CI
+retrieves the reviewed archive and verifies its file inventory before caching it.
+
+Windows Python 使用导出的运行时依赖及源码包构建约束。Go 缓存和临时目录权限独立管理，
+无需进入 Python 缓存键。Windows 的 TeX Live 和 PowerShell 缓存键包含上游归档摘要
+和归档生成脚本。TeX Live 还校验构建规范化脚本和实际安装的 PE 库。窗口显示等运行时
+准备选项不进入这两个缓存键。
+只改应用版本或无关开发依赖时，两组均可复用已有缓存，每次构建仍执行测试、验签和安装验收。
+写入默认私有缓存版本前，Windows 会核对 `versions.json` 中的文件树和 ZIP 摘要。
+如果只有 ZIP 编码不同，CI 会取回该版本已审核的归档，逐文件核对通过后再写入缓存。
 
 On a Windows Python-component cache miss, synchronize dependencies in a private short
 directory, then copy them to the final component directory through the Node filesystem
@@ -1246,6 +1394,19 @@ the npm installation snapshot. On a hit, verify the path, file digests, and actu
 `codex --version`; if damaged, rebuild from the audited archive. After file verification
 and the version probe, atomically publish the complete runtime with its receipt to avoid
 re-extracting it on the next clean checkout.
+
+macOS distribution CI can provide a shared cache for the complete OpenAI-signed
+runtime. A clean runner verifies the downloaded receipt against the platform's
+`receiptSha256`, checks every file, then runs the version probe at its final path.
+A shared miss publishes the verified upstream runtime. A local entry from an
+earlier build can seed the same shared cache, including after an interrupted
+upload. Subsequent local hits skip OSS. The Desktop packaging step still applies
+the macOS voice exclusion to its staging copy.
+
+macOS 正式构建可通过共享缓存复用保留 OpenAI 原签名的完整运行时。新构建机先核对该架构的
+`receiptSha256` 和所有文件摘要，再在最终路径探测版本。共享缓存缺失时，
+CI 会上传已校验的运行时。本机已有缓存也可用于首次补传或失败重试。
+确认上传后，同一构建机可直接复用。Desktop 仍在打包副本中排除 voice 文件。
 
 Windows Velopack acceptance does not start Go sessions or retirement for the old
 store/launcher. Clean only the installation directory and isolated HOME owned by this
