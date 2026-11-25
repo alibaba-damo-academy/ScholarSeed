@@ -743,6 +743,22 @@ function releaseBackendTexCache(handle: BackendHandle): void {
   backendTexCacheGuards.get(handle)?.close()
   backendTexCacheGuards.delete(handle)
 }
+
+async function drainBackendResources(
+  ...steps: Array<() => void | Promise<unknown>>
+): Promise<void> {
+  const failures = new Set<unknown>()
+  for (const step of steps) {
+    try {
+      await step()
+    } catch (error) {
+      failures.add(error)
+    }
+  }
+  if (failures.size > 1) throw new AggregateError(failures, 'Backend resource cleanup failed')
+  if (failures.size === 1) throw failures.values().next().value
+}
+
 export enum BackendStopKind {
   Clean = 'clean',
   FailedExit = 'failed-exit',
@@ -1556,15 +1572,12 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     })
     .finally(async () => {
       if (handle.error) diagnostic('failed')
-      if (!handle.proc || handle.stopping) await handle.agentTransport?.close()
-      if (!handle.proc || handle.stopping) await handle.downloadTransport?.close()
-      if (!handle.proc) {
-        try {
-          releaseBackendTexCache(handle)
-        } finally {
-          await finish()
-        }
-      }
+      if (handle.proc && !handle.stopping) return
+      await drainBackendResources(
+        () => handle.agentTransport?.close(),
+        () => handle.downloadTransport?.close(),
+        ...(handle.proc ? [] : [() => releaseBackendTexCache(handle), finish])
+      )
     })
 
   return handle
@@ -1613,19 +1626,18 @@ async function finishBackendStop(handle: BackendHandle): Promise<BackendStopResu
       backendFamilies.delete(handle)
     }
     if (stopError) throw stopError
+    if (proc && proc.pid !== undefined && proc.exitCode === null && proc.signalCode === null)
+      throw new Error('backend process exit was not observed')
     // Also join provisioning that was in flight when stop was requested. Its
     // stopping check forbids a late spawn, and its finally closes any early log.
-    await handle.ready
-    await backendDrains.get(handle)
-    await handle.agentTransport?.close()
-    await handle.downloadTransport?.close()
-    if (!proc || proc.pid === undefined) {
-      releaseBackendTexCache(handle)
-      return NO_BACKEND_STOP
-    }
-    if (proc.exitCode === null && proc.signalCode === null)
-      throw new Error('backend process exit was not observed')
-    releaseBackendTexCache(handle)
+    await drainBackendResources(
+      () => handle.ready,
+      () => backendDrains.get(handle),
+      () => handle.agentTransport?.close(),
+      () => handle.downloadTransport?.close(),
+      () => releaseBackendTexCache(handle)
+    )
+    if (!proc || proc.pid === undefined) return NO_BACKEND_STOP
     const result: BackendStopResult = Object.freeze({
       kind:
         familyClean && proc.exitCode === 0 && proc.signalCode === null
