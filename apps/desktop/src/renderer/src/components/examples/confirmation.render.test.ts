@@ -63,7 +63,9 @@ const plugin: Plugin = {
       const localization = createLocalization('zh', resources, {report: () => undefined})
       const AtomicInstance = React.lazy(async () => {
         await import('/browser.ts')
-        const {AtomicExample,ToggleExamples,ComponentSample,ConversationMaterialExample,ContextScenes,TextMessageExample,ConversationMaterialScenes} = await import('/components/examples/ComponentsPage.tsx')
+        const {ComponentsPage,AtomicExample,ToggleExamples,ComponentSample,ConversationMaterialExample,ContextScenes,TextMessageExample,ConversationMaterialScenes} = await import('/components/examples/ComponentsPage.tsx')
+        const {PdfeMaterialsProvider} = await import('/@fs/${path.resolve(ROOT, '../../../preview/Materials.tsx')}')
+        const {default:pdfeText} = await import('/@fs/${path.resolve(ROOT, '../../../preview/locales/zh.json')}')
         const {OpenUIScenes} = await import('/components/examples/OpenUI.tsx')
         const {ProcessingScenes} = await import('/components/examples/Processing.tsx')
         const {ArtifactScenes} = await import('/components/examples/Artifacts.tsx')
@@ -74,7 +76,9 @@ const plugin: Plugin = {
         const documents = new DocumentWorkspace({load:async()=>{throw new Error('document not configured for this fixture')}})
         return {default: () => {
           const query = new URLSearchParams(location.search)
-          const sample = query.get('template') === 'context' ? React.createElement(ContextScenes)
+          if(query.get('template') === 'shell') sessionStorage.setItem('pdfe-design-system:null:'+query.get('category')+':mode','list')
+          const sample = query.get('template') === 'shell' ? React.createElement(PdfeMaterialsProvider,{translate:key=>pdfeText[key]??key},React.createElement(ComponentsPage))
+            : query.get('template') === 'context' ? React.createElement(ContextScenes)
             : query.get('template') === 'text' ? React.createElement(TextMessageExample)
             : query.get('template') === 'messages' ? React.createElement(ConversationMaterialScenes,{material:'messages'})
             : query.get('template') === 'clarification' ? React.createElement(ConversationMaterialScenes,{material:'clarification'})
@@ -438,6 +442,74 @@ test(
     assert.ok(
       heading && reset && Math.abs(heading.y + heading.height / 2 - reset.y - reset.height / 2) < 1
     )
+  }
+)
+
+test(
+  'all component directories use 180px menus and edge-aligned independent scrollbars',
+  { timeout: 120_000 },
+  async (context) => {
+    const fixture = await renderFixture(ROOT, {
+      launch: () => chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL }),
+      create: (config) => createServer({ ...config, plugins: [...(config.plugins ?? []), plugin] }),
+    })
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    await page.setViewportSize({ width: 1200, height: 480 })
+    for (const [category, scene] of [
+      ['conversation', 'components-states'],
+      ['atomic', 'components-atomic'],
+      ['business', 'components-business'],
+    ]) {
+      await page.goto(
+        new URL(
+          '/confirmation-example.html?showroom&atomic-instance&template=shell&category=' +
+            category +
+            '&scene=' +
+            scene,
+          fixture.url
+        ).href
+      )
+      for (const width of [1200, 720]) {
+        await page.setViewportSize({ width, height: 480 })
+        const menu = page.getByTestId('component-menu-scroll')
+        const content = page.getByTestId('component-page-scroll')
+        const aside = page.getByRole('complementary', { name: '组件菜单', exact: true })
+        await expect(aside).toHaveCSS('width', '180px')
+        const [menuBox, asideBox, contentBox] = await Promise.all([
+          menu.boundingBox(),
+          aside.boundingBox(),
+          content.boundingBox(),
+        ])
+        assert.ok(menuBox && asideBox && contentBox)
+        assert.ok(Math.abs(menuBox.x + menuBox.width - asideBox.x - asideBox.width) <= 1)
+        assert.ok(Math.abs(contentBox.x + contentBox.width - width) <= 1)
+        for (const root of [menu, content]) {
+          const bar = root.getByRole('scrollbar')
+          await expect(bar).toHaveCount(1)
+          const [rootBox, barBox] = await Promise.all([root.boundingBox(), bar.boundingBox()])
+          assert.ok(
+            rootBox && barBox && Math.abs(rootBox.x + rootBox.width - barBox.x - barBox.width) <= 1
+          )
+        }
+        const menuViewport = page.getByTestId('component-menu-viewport')
+        await menuViewport.hover()
+        await page.mouse.wheel(0, 500)
+        await expect
+          .poll(() => menuViewport.evaluate((element) => element.scrollTop))
+          .toBeGreaterThan(0)
+        const contentViewport = page.getByTestId('component-page-viewport')
+        await contentViewport.hover()
+        await page.mouse.wheel(0, 500)
+        await expect
+          .poll(() => contentViewport.evaluate((element) => element.scrollTop))
+          .toBeGreaterThan(0)
+        assert.equal(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          true
+        )
+      }
+    }
   }
 )
 
