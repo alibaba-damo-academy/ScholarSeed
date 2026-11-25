@@ -9,6 +9,7 @@ import threading
 import unittest
 from pathlib import Path
 from unittest import mock
+from urllib.request import OpenerDirector
 
 import yaml
 from browser_pool_support import EmbeddedService
@@ -18,6 +19,42 @@ from redact import redact_stream, redact_text
 
 
 class EmbeddedBrowserTests(unittest.TestCase):
+    def test_startup_requests_share_configured_budget_not_heartbeat_timeout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            run = root / "run"
+            run.mkdir()
+            service = self.service(root)
+            with mock.patch.dict(os.environ, service.environment):
+                lease = self.pool(service).acquire(run)
+                requests = []
+                open_request = OpenerDirector.open
+
+                def observe(opener, request, **kwargs):
+                    payload = json.loads(request.data)
+                    requests.append((payload.get("action", "scope"), kwargs["timeout"]))
+                    return open_request(opener, request, **kwargs)
+
+                try:
+                    with mock.patch.object(OpenerDirector, "open", observe):
+                        lease.ensure_browser(timeout=25)
+                        startup = requests.copy()
+                        lease.verify_browser()
+                    self.assertIn("scope", [action for action, _ in startup])
+                    self.assertIn("acquire", [action for action, _ in startup])
+                    limits = [limit for _, limit in startup]
+                    self.assertTrue(all(10 < limit <= 25 for limit in limits))
+                    self.assertEqual(limits, sorted(limits, reverse=True))
+                    self.assertEqual(requests[-1], ("ping", 10))
+                    with mock.patch("embedded.time") as clock:
+                        clock.monotonic.side_effect = [1, 3]
+                        with self.assertRaisesRegex(PoolError, "startup timed out"):
+                            lease.ensure_browser(timeout=1)
+                    self.assertEqual(lease.verify_browser(), lease.endpoint)
+                finally:
+                    lease.release()
+                    lease.close()
+
     def service(self, root):
         service = EmbeddedService(root)
         self.addCleanup(service.close)

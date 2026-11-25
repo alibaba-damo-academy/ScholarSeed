@@ -40,6 +40,10 @@ shows control at CDP startup and signals live verification or login prompts.
 Neither the signed scope nor the session's private client capability belongs in
 logs or artifacts.
 
+`PAPER_DL_CDP_STARTUP_TIMEOUT` (15 seconds by default) is the shared budget for
+the embedded browser's startup requests, including scope and lease acquisition.
+After startup, ordinary requests such as heartbeats use a 10-second timeout.
+
 Do not set `PAPER_DL_CDP_ENDPOINT`, `PAPER_DL_CDP_PROFILE`, `PAPER_DL_PROFILE`,
 `PAPER_DL_CHROME_EXECUTABLE`, `PAPER_DL_PROFILE_TEMPLATE` or
 `PAPER_DL_AUTO_LAUNCH_CHROME`; the adapter rejects external browser selections.

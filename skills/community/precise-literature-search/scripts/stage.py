@@ -19,7 +19,7 @@ from acquire_result import (
 )
 from filesystem import canonical_path, filesystem_path, path_exists
 from io_utils import atomic_write_json, atomic_write_text, read_json, utc_now
-from platform_support import command_display
+from platform_support import command_display, posix_form
 from process_control import ChildProcessCancelled, run_cancellable
 from progress import BROWSER_RELEASE_STATES, read_progress
 from reading import CJK, OUTCOME_FILE, STRUCTURED, SUMMARY_FILE, manifest_bindings, render_summary
@@ -344,7 +344,7 @@ def prepare_search(
     increment_search_round(run)
     round_dir = run / "search" / f"round-{request['round']:03d}"
     atomic_write_json(round_dir / "request.json", request)
-    lease["input_sha256"][str((round_dir / "request.json").relative_to(run))] = digest(
+    lease["input_sha256"][posix_form((round_dir / "request.json").relative_to(run))] = digest(
         round_dir / "request.json"
     )
     atomic_write_json(run / "stage-lease.json", lease)

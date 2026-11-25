@@ -9,12 +9,13 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor, wait
 from functools import partial
 from hashlib import sha256
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Callable
 
 from evidence import FIELD_LIMITS
 from filesystem import canonical_path, filesystem_path
 from io_utils import atomic_write_json, read_json
+from platform_support import posix_form
 from post_open_gate import MANAGED_STORAGE, verified_manifest_download
 from process_control import SIGNAL_INTERVAL_SECONDS, cancellation_scope, run_cancellable
 from reading import EVIDENCE_WORKERS, L1_BUNDLE_DIR, OUTCOME_FILE, STRUCTURED, evidence_row
@@ -68,6 +69,10 @@ def evidence_asset(
     return asset
 
 
+def frozen_input_digest(frozen: dict, relative: PurePath) -> str | None:
+    return frozen.get(posix_form(relative)) or frozen.get(str(relative))
+
+
 def select_evidence(
     entry: dict,
     *,
@@ -83,8 +88,7 @@ def select_evidence(
     if entry.get("storage") == MANAGED_STORAGE:
         revision = entry["revision"]
     else:
-        relative = Path(entry["file_path"]).as_posix()
-        file_digest = frozen.get(relative)
+        file_digest = frozen_input_digest(frozen, Path(entry["file_path"]))
         if not file_digest:
             raise ValueError("every local evidence PDF must be frozen by the reading stage")
         revision = "sha256:" + file_digest

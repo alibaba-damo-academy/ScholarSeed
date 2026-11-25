@@ -1106,16 +1106,23 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
         status, result, error = "failed", 2, str(exc)
     finally:
         if lease:
-            try:
-                lease.release()
+            cleanup_confirmed = True
+            for cleanup in (lease.release, lease.close):
+                try:
+                    cleanup()
+                except ChildProcessCancelled as exc:
+                    cleanup_confirmed = False
+                    if status != "cancelled":
+                        status, result = "cancelled", 128 + exc.signum
+                        error = f"paper-dl cancelled during browser cleanup by signal {exc.signum}"
+                except (OSError, ValueError, subprocess.TimeoutExpired) as cleanup_error:
+                    cleanup_confirmed = False
+                    print(
+                        f"Browser slot retained: {cleanup_error}. Use embedded.py abandon --run-dir {run_dir}",
+                        file=sys.stderr,
+                    )
+            if cleanup_confirmed:
                 browser_release = BROWSER_RELEASED
-            except (OSError, ValueError, subprocess.TimeoutExpired) as cleanup_error:
-                print(
-                    f"Browser slot retained: {cleanup_error}. Use embedded.py abandon --run-dir {run_dir}",
-                    file=sys.stderr,
-                )
-            finally:
-                lease.close()
     if manifest is not None:
         manifest["status"] = status
         manifest["browser_release"] = browser_release
@@ -1128,17 +1135,31 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                 "safe_to_close_cdp_browser": False,
                 "safe_to_close_zotero_desktop": False,
             }
-        atomic_write_json(output_path, manifest)
-        print(f"paper-dl {mode} manifest written: {output_path}")
-    update_progress(
-        run_dir,
-        stage="download",
-        activity=f"Non-arXiv download batch {status}",
-        status=status,
-        total=manifest["summary"]["selected"] if manifest is not None else None,
-        browser_release=browser_release,
-        emit=lambda message: print(message, flush=True),
-    )
+        try:
+            atomic_write_json(output_path, manifest)
+        except (OSError, ValueError) as write_error:
+            print(f"Could not save download manifest: {write_error}", file=sys.stderr, flush=True)
+            if status != "cancelled":
+                status, result = "failed", 2
+        else:
+            print(f"paper-dl {mode} manifest written: {output_path}")
+    try:
+        update_progress(
+            run_dir,
+            stage="download",
+            activity=f"Non-arXiv download batch {status}",
+            status=status,
+            total=manifest["summary"]["selected"] if manifest is not None else None,
+            browser_release=browser_release,
+            emit=lambda message: print(message, flush=True),
+        )
+    except (OSError, ValueError) as progress_error:
+        print(
+            f"Could not save terminal download progress ({status}, browser_release={browser_release}): {progress_error}",
+            file=sys.stderr, flush=True,
+        )
+        if result == 0:
+            result = 2
     if error:
         print(f"paid-download adapter: {error}", file=sys.stderr, flush=True)
     return result

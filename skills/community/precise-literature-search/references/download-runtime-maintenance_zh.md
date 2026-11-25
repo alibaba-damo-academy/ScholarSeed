@@ -31,6 +31,9 @@ Skill 不写入 `~/.paper-dl`，也不请求扩大权限。同一实例内占用
 签名范围将侧边浏览器绑定到发起会话；CDP 启动时显示控制状态，出现实时登录或验证码提示时更新状态栏。
 签名范围和会话的私有客户端凭证都不写入日志或产物。
 
+`PAPER_DL_CDP_STARTUP_TIMEOUT` 默认 15 秒，由内置浏览器启动期间的请求共享，包括申请授权
+范围和取得租约。启动完成后，心跳等常规请求仍使用 10 秒超时。
+
 不要设置 `PAPER_DL_CDP_ENDPOINT`、`PAPER_DL_CDP_PROFILE`、`PAPER_DL_PROFILE`、
 `PAPER_DL_CHROME_EXECUTABLE`、`PAPER_DL_PROFILE_TEMPLATE`、
 `PAPER_DL_AUTO_LAUNCH_CHROME`；适配器会拒绝外部浏览器选择。

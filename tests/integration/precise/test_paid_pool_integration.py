@@ -340,6 +340,56 @@ class PaidPoolIntegrationTests(unittest.TestCase):
         self.assertTrue((run / manifest["external_report"]).is_file())
         self.assertIn("cancelled by signal", manifest["papers"][0]["message"])
 
+    def test_signal_during_release_preserves_verified_download_and_cancellation(self):
+        spec = importlib.util.spec_from_file_location("paid_release_signal_test", ADAPTER)
+        adapter = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(adapter)
+        run = self.prepare_run(["paper"])
+        close = EmbeddedLease.close
+
+        def unconfirmed_close(lease):
+            close(lease)
+            raise OSError("close not confirmed")
+
+        with (
+            mock.patch.object(
+                EmbeddedLease, "release", side_effect=ChildProcessCancelled(signal.SIGTERM)
+            ),
+            mock.patch.object(EmbeddedLease, "close", unconfirmed_close),
+        ):
+            result, manifest = self.run_adapter(run, adapter)
+        self.assertEqual(result, 128 + signal.SIGTERM)
+        self.assertEqual(manifest["status"], "cancelled")
+        self.assertEqual(manifest["browser_release"], "unconfirmed")
+        self.assertNotIn("completion_notice", manifest)
+        self.assertEqual(manifest["summary"]["downloaded"], 1)
+        self.assertTrue(
+            (run / manifest["papers"][0]["file_path"]).read_bytes().startswith(b"%PDF-")
+        )
+        self.assertTrue((run / manifest["external_report"]).is_file())
+        self.assertEqual(json.loads((run / "progress.json").read_text())["status"], "cancelled")
+
+    def test_manifest_write_failure_preserves_prior_manifest_and_reports_terminal_progress(self):
+        spec = importlib.util.spec_from_file_location("paid_manifest_disk_test", ADAPTER)
+        adapter = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(adapter)
+        run = self.prepare_run(["paper"])
+        path = run / "downloads/manifest.json"
+        previous = path.read_bytes()
+
+        def write(destination, payload):
+            if destination == path:
+                raise OSError("manifest storage unavailable")
+            return atomic_write_json(destination, payload)
+
+        with mock.patch.object(adapter, "atomic_write_json", side_effect=write):
+            result, _manifest = self.run_adapter(run, adapter)
+        self.assertNotEqual(result, 0)
+        self.assertEqual(path.read_bytes(), previous)
+        progress = json.loads((run / "progress.json").read_text())
+        self.assertEqual(progress["status"], "failed")
+        self.assertEqual(progress["browser_release"], "released")
+
     def test_autodev_skips_challenges_and_releases_browser(self):
         run, process = self.launch(
             0, delay="0", mode="autodev", paper_ids=["success", "manual", "login"]

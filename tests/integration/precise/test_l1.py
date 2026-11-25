@@ -5,11 +5,11 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from threading import Event
 from unittest.mock import patch
 
-from l1 import MAX_CONCURRENCY, run_batch
+from l1 import MAX_CONCURRENCY, frozen_input_digest, run_batch
 from process_control import ChildProcessCancelled, cancellation_scope, run_cancellable
 from reading import OUTCOME_FILE
 from run_state import initialize_run, read_state, write_state
@@ -68,6 +68,13 @@ def projection(saved, revision, groups, offset, limit, **options):
 
 
 class ReadingL1Tests(unittest.TestCase):
+    def test_frozen_paths_use_contract_spelling_and_respect_native_legacy_keys(self):
+        native = PureWindowsPath("downloads", "papers", "local.pdf")
+        self.assertEqual(frozen_input_digest({native.as_posix(): "canonical"}, native), "canonical")
+        self.assertEqual(frozen_input_digest({str(native): "legacy"}, native), "legacy")
+        literal = PurePosixPath(str(native))
+        self.assertIsNone(frozen_input_digest({native.as_posix(): "other"}, literal))
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

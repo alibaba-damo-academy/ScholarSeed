@@ -67,6 +67,7 @@ Valid stages are `search`, `download`, `reading`, and `reporting`. Normal
 statuses are `running`, `action_required`, `completed`, `failed`, and
 `cancelled`. `started_at` is preserved across updates within one stage;
 `updated_at`, `elapsed_seconds`, and `sequence` make polling deterministic.
-Download updates preserve the adapter's most recent browser release acknowledgement
-for the current attempt. A new paid-download attempt starts unconfirmed. Do not
+Only terminal download progress can report a positive lease release. Nonterminal
+download progress may report `unconfirmed`, but does not inherit a previous
+terminal release. A new paid-download attempt starts unconfirmed. Do not
 use a manual progress update to attest that a browser lease was released.
