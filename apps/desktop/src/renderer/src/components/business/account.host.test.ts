@@ -41,6 +41,49 @@ after(
   { timeout: FIXTURE_TIMEOUT_MS }
 )
 
+for (const native of [false, true])
+  test(
+    `appearance selection closes the ${native ? 'native' : 'inline'} host and reopens once`,
+    { timeout: 60_000 },
+    async (context) => {
+      const page = await fixture.page(context)
+      await page.goto(
+        new URL(
+          `/components/business/account.host.fixture.html${native ? '?native' : ''}`,
+          server.resolvedUrls!.local[0]
+        ).href
+      )
+      const modelCount = () =>
+        page.evaluate(() => (window as unknown as AccountHostTestWindow).accountHostModels.length)
+      const isOpen = () =>
+        page.evaluate(() => (window as unknown as AccountHostTestWindow).accountHostOpen)
+      if (native) {
+        await expect.poll(modelCount).toBe(1)
+        await page.evaluate(() => (window as unknown as AccountHostTestWindow).paintAccount())
+        await page.evaluate(() =>
+          (window as unknown as AccountHostTestWindow).accountAction('account.appearance')
+        )
+      } else {
+        await page.getByTestId('account-menu-appearance').click()
+        await page.getByRole('menuitemradio', { name: '深色', exact: true }).click()
+      }
+      await expect.poll(isOpen).toBe(false)
+      await expect(page.getByTestId('account-menu')).toHaveCount(0)
+      const count = await modelCount()
+      await page.getByRole('button', { name: 'Account', exact: true }).click()
+      await expect.poll(isOpen).toBe(true)
+      if (native) {
+        await expect.poll(modelCount).toBe(count + 1)
+        await page.evaluate(() => (window as unknown as AccountHostTestWindow).paintAccount())
+      } else {
+        await page.getByTestId('account-menu-appearance').click()
+        await expect(
+          page.getByRole('menuitemradio', { name: '深色', exact: true })
+        ).toHaveAttribute('aria-checked', 'true')
+      }
+    }
+  )
+
 for (const variation of [
   'unavailable',
   'presentationerror',
