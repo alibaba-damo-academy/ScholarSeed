@@ -432,6 +432,8 @@ def _no_readable_fulltext(run_dir: Path, state: dict[str, Any]) -> bool:
 
 def _round_bindings(run_dir, manifest_path, outcome, run_id, round_number):
     validate_reading_outcome(outcome)
+    if not isinstance(manifest_path, str) or not manifest_path.strip():
+        raise ValueError(f"Reading evidence for round {round_number} requires a download manifest path")
     binary = filesystem_path(_resolve_run_path(run_dir, manifest_path)).read_bytes()
     if (
         outcome["run_id"] != run_id
