@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { createHmac, randomBytes } from 'node:crypto'
 import { EventEmitter, once } from 'node:events'
-import { mkdir, rm, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
 import test from 'node:test'
 import type { DownloadItem, WebContents } from 'electron'
@@ -54,6 +55,78 @@ test('download reveals require a live signature from the local Serve', () => {
   assert.equal(downloadSessionScope(`${expired}.${signature(expired)}`, key), null)
 })
 
+test('a live qualified transport alone attests its pool; restart retains only stable state', async (context) => {
+  const root = await mkdtemp(join(tmpdir(), 'profile-download-'))
+  context.after(() => rm(root, { recursive: true, force: true }))
+  let held = false
+  let qualified = true
+  const start = () =>
+    createDownloadBrowserTransport({
+      claimPool() {
+        if (held) throw new Error('busy')
+        held = true
+        return {
+          root,
+          check() {
+            if (!qualified) throw new Error('changed')
+          },
+          close() {
+            held = false
+          },
+        }
+      },
+      registry: () => null,
+      handoff() {
+        throw new Error('unexpected download')
+      },
+      reveal() {},
+      log() {},
+    })
+  const first = await start()
+  context.after(() => first.close())
+  const original = JSON.parse(first.environment)
+  const attest = async (env: typeof original, payload: object) =>
+    (
+      await fetch(`http://127.0.0.1:${env.port}/download-browser`, {
+        method: 'POST',
+        headers: { 'x-scholarseed-download-key': env.key },
+        body: JSON.stringify({ action: 'owner', id: env.poolOwner, ...payload }),
+      })
+    ).json() as Promise<{ ok: boolean; poolOwner?: string; poolRoot?: string }>
+  const scope = Buffer.from(
+    JSON.stringify({
+      sessionId: 'conversation',
+      runId: 'run',
+      workspace: 'runs/run',
+      expires: Math.floor(Date.now() / 1000) + 120,
+    })
+  ).toString('base64url')
+  const signedScope = `${scope}.${createHmac('sha256', Buffer.from(first.scopeKey, 'hex')).update(scope).digest('hex')}`
+  assert.match(original.poolOwner, /^[0-9a-f]{32}$/)
+  const expected = { ok: true, poolRoot: root, poolOwner: original.poolOwner }
+  assert.deepEqual(await attest(original, {}), expected)
+  assert.deepEqual(await attest(original, { scope: signedScope }), expected)
+  assert.equal((await attest(original, { scope: 'invalid' })).ok, false)
+  assert.equal((await attest(original, { slot: 1 })).ok, false)
+  qualified = false
+  assert.equal((await attest(original, {})).ok, false)
+  qualified = true
+  await writeFile(join(root, 'receipt'), 'retained')
+  await assert.rejects(start(), /busy/)
+  await first.close()
+  await assert.rejects(stat(original.workRoot), { code: 'ENOENT' })
+  assert.equal(await readFile(join(root, 'receipt'), 'utf8'), 'retained')
+  const second = await start()
+  context.after(() => second.close())
+  const current = JSON.parse(second.environment)
+  assert.equal(current.poolRoot, root)
+  assert.notEqual(current.poolOwner, original.poolOwner)
+  assert.notEqual(current.workRoot, original.workRoot)
+  assert.notEqual(current.key, original.key)
+  assert.equal((await attest(current, { id: original.poolOwner })).ok, false)
+  assert.equal((await attest(current, { scope: signedScope })).ok, false)
+})
+
 test('a failed file handoff does not prevent releasing the browser slot', async (context) => {
   let onDownload: BrowserDownloadHandler | undefined
   let staging: string | undefined
@@ -63,6 +136,7 @@ test('a failed file handoff does not prevent releasing the browser slot', async 
   let rejectHandoff = false
   const writers: { closed: boolean }[] = []
   const transport = await createDownloadBrowserTransport({
+    claimPool: () => ({ root: join(tmpdir(), 'handoff-pool'), check() {}, close() {} }),
     registry: () =>
       enabled
         ? {
@@ -219,6 +293,7 @@ test('a scoped browser opens before downloading, updates intervention and releas
   let hasPage = false
   let enabled = true
   const transport = await createDownloadBrowserTransport({
+    claimPool: () => ({ root: join(tmpdir(), 'browser-scope-pool'), check() {}, close() {} }),
     registry: () =>
       enabled
         ? {

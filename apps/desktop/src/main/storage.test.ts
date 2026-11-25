@@ -4,6 +4,7 @@
 // 不冻结 home，selectStorage/publishStorage 在入口选择并发布；每个 fixture 对应独立进程的模块状态。
 // 只创建隔离的临时 userData/documents/home 父目录，不碰真实 ~/.scholarseed。
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import {
   existsSync,
   linkSync,
@@ -106,6 +107,7 @@ function fixture(
       TextDecoder,
       require: (name: string) => {
         if (name === 'node:buffer') return { Buffer }
+        if (name === 'node:crypto') return { createHash }
         if (name === 'electron')
           return {
             app: {
@@ -696,6 +698,42 @@ test('default Chromium profile retains existing lane data without moving or copy
     assert.equal(fx.select('local').sessionData, existingSession)
     assert.equal(readFileSync(join(existingSession, 'retained'), 'utf8'), 'existing data')
     assert.deepEqual(readdirSync(defaultProfile), [])
+  } finally {
+    fx.cleanup()
+  }
+})
+
+test('download pools follow both Chromium storage and its canonical home partition', () => {
+  const fx = fixture()
+  try {
+    const pool = fx.mod.downloadPoolRoot as (
+      storage: Readonly<StorageSelection>,
+      allowMissing?: boolean
+    ) => string
+    fx.setEnv(fx.documents)
+    const first = fx.select('local')
+    const expected = pool(first)
+    assert.equal(pool(first), expected)
+    assert.match(expected.slice(first.sessionData.length + 1), /^download-pools[/\\][0-9a-f]{64}$/)
+    assert.notEqual(pool(fx.select('distribution')), expected)
+    fx.setEnv(fx.userData)
+    const otherHome = fx.select('local')
+    assert.equal(otherHome.sessionData, first.sessionData)
+    assert.notEqual(pool(otherHome), expected)
+    const freshHome = join(fx.documents, 'new', 'home')
+    fx.setEnv(freshHome)
+    const fresh = fx.select('local')
+    const planned = pool(fresh, true)
+    assert.equal(existsSync(freshHome), false)
+    assert.throws(() => pool(fresh), { code: 'ENOENT' })
+    mkdirSync(freshHome, { recursive: true })
+    assert.equal(pool(fresh), planned)
+    if (process.platform === 'darwin') {
+      const alias = join(fx.userData, 'home-alias')
+      symlinkSync(fx.documents, alias, 'dir')
+      fx.setEnv(alias)
+      assert.equal(pool(fx.select('local')), expected)
+    }
   } finally {
     fx.cleanup()
   }

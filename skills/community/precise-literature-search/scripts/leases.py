@@ -187,12 +187,24 @@ class LeasePool:
     def state_fields(self, slot):
         return {}
 
+    def reference_fields(self):
+        return {}
+
+    def resume_state(self, state, run_dir, ref, maintenance, allow_handoff):
+        return state
+
+    def write_state(self, state):
+        atomic_write_json(self.state_path(state["slot"]), state)
+
     def create_lease(self, run_dir, state, handle):
         raise NotImplementedError
 
+    def lock_handle(self, path):
+        return path.open("a+")
+
     @contextmanager
     def locked(self):
-        with (self.root / "pool.lock").open("a+") as handle:
+        with self.lock_handle(self.root / "pool.lock") as handle:
             lock_file(handle)
             yield
 
@@ -208,7 +220,9 @@ class LeasePool:
             raise PoolError(f"Invalid browser-pool state in slot {slot}; refusing allocation")
         return state
 
-    def acquire(self, run_dir, *, existing_only=False, maintenance=False, on_wait=None):
+    def acquire(
+        self, run_dir, *, existing_only=False, maintenance=False, on_wait=None, allow_handoff=True
+    ):
         run_dir = Path(run_dir).resolve()
         if existing_only and not self.root.exists() and not path_exists(run_dir / REFERENCE):
             return None
@@ -218,6 +232,8 @@ class LeasePool:
             unavailable = self.unavailable_slots(run_dir, existing_only)
             with self.locked():
                 ref = read_json(ref_path) if path_exists(ref_path) else None
+                if ref is not None and (not isinstance(ref, dict) or not ref):
+                    raise PoolError("Invalid browser lease reference; refusing allocation")
                 if ref and ref.get("pool") != str(self.root):
                     raise PoolError(self.other_pool_message)
                 states = [self.state(slot) for slot in range(1, CAPACITY + 1)]
@@ -260,7 +276,7 @@ class LeasePool:
                 if state is not None:
                     slot_dir = self.root / f'slot-{state["slot"]}'
                     slot_dir.mkdir(exist_ok=True, mode=0o700)
-                    handle = (slot_dir / "execution.lock").open("a+")
+                    handle = self.lock_handle(slot_dir / "execution.lock")
                     try:
                         lock_file(handle, blocking=False)
                     except BlockingIOError:
@@ -271,13 +287,18 @@ class LeasePool:
                             )
                     else:
                         try:
-                            atomic_write_json(self.state_path(state["slot"]), state)
+                            if owned:
+                                state = self.resume_state(
+                                    state, run_dir, ref, maintenance, allow_handoff
+                                )
+                            self.write_state(state)
                             atomic_write_json(
                                 ref_path,
                                 {
                                     "pool": str(self.root),
                                     "slot": state["slot"],
                                     "lease_id": state["lease_id"],
+                                    **self.reference_fields(),
                                 },
                             )
                         except BaseException:
@@ -306,11 +327,13 @@ class ProcessLease:
 
     def save(self, **changes):
         with self.pool.locked():
+            if self.handle.closed:
+                raise PoolError("Stale browser lease; execution lock is no longer held")
             current = self.pool.state(self.state["slot"])
             if not current or current["lease_id"] != self.state["lease_id"]:
                 raise PoolError("Stale browser lease; refusing mutation")
             self.state.update(changes)
-            atomic_write_json(self.pool.state_path(self.state["slot"]), self.state)
+            self.pool.write_state(self.state)
 
     def worker_request(self, kind, command, cwd):
         request = {"command": command, "cwd": str(cwd) if cwd else None}
@@ -462,7 +485,19 @@ class ProcessLease:
                 current = self.pool.state(self.state["slot"])
                 if not current or current["lease_id"] != self.state["lease_id"]:
                     raise PoolError("Stale browser lease; refusing release")
-                filesystem_path(self.run_dir / REFERENCE).unlink(missing_ok=True)
+                reference = filesystem_path(self.run_dir / REFERENCE)
+                if reference.is_symlink() or (
+                    reference.exists()
+                    and read_json(reference)
+                    != {
+                        "pool": str(self.pool.root),
+                        "slot": self.state["slot"],
+                        "lease_id": self.state["lease_id"],
+                        **self.pool.reference_fields(),
+                    }
+                ):
+                    raise PoolError("Stale browser lease reference; refusing release")
+                reference.unlink(missing_ok=True)
                 self.pool.state_path(self.state["slot"]).unlink()
         except BaseException:
             self.save(phase="needs_cleanup")

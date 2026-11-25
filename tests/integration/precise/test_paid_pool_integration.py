@@ -50,7 +50,8 @@ class PaidPoolIntegrationTests(unittest.TestCase):
                 ),
             }
         )
-        self.pool = BrowserPool(self.service.work_root / "pool")
+        with mock.patch.dict(os.environ, self.environment):
+            self.pool = BrowserPool()
         self.processes = []
 
     def tearDown(self):
@@ -200,11 +201,13 @@ class PaidPoolIntegrationTests(unittest.TestCase):
         first = self.launch(0, delay="2")
         initial = self.wait_for_downloads(1)[0]
         self.assertEqual(initial["slot"], 1)
+        self.assertNotIn("endpoint", initial)
+        endpoint = self.service.leases[initial["lease_id"]]["endpoint"]
         later = self.launch(1, delay="0", mode="autodev")
         for index, (run, process) in enumerate((first, later)):
             out, err = process.communicate(timeout=15)
             self.assertEqual(process.returncode, 0, out + err)
-            self.assertNotIn(initial["endpoint"], out)
+            self.assertNotIn(endpoint, out)
             manifest = json.loads((run / "downloads/manifest.json").read_text())
             paper = manifest["papers"][0]
             self.assertEqual(paper["paper_id"], f"paper-{index}")
@@ -304,7 +307,7 @@ class PaidPoolIntegrationTests(unittest.TestCase):
                     if uncertain:
                         verify.side_effect = ValueError("pool unavailable")
                     result, manifest = self.run_adapter(run, adapter)
-                verify.assert_called_once_with(run)
+                verify.assert_called_once_with(run, allow_handoff=False)
                 self.assertEqual(result, 0)
                 self.assertEqual(manifest["status"], "completed")
                 self.assertEqual(

@@ -153,6 +153,7 @@ function removeLegacyCoordination(coordinator) {
 }
 
 function referenced(coordinator, name) {
+  if (/^download-pool-[0-9a-f]{64}$/.test(name)) return false
   const identity = DOMAIN_SLOT.exec(name)?.[1]
   if (identity === undefined) return true
   // Policy locks protect a single operation and have no durable domain reference.

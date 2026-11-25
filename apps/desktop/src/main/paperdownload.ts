@@ -12,7 +12,7 @@ import type { BrowserDownloadContext, BrowserRegistry } from './browser.ts'
 import { createCdpBroker } from './cdp.ts'
 import type { CdpBroker, CdpOwnedContext } from './cdp.ts'
 import { BLANK_PAGE } from './navigation.ts'
-import type { FileHandoff } from './writer.ts'
+import type { DownloadPoolOwner, FileHandoff } from './writer.ts'
 
 export const DOWNLOAD_BROWSER_ENV = 'SCHOLARSEED_DOWNLOAD_BROWSER'
 export const DOWNLOAD_SCOPE_KEY_ENV = 'SCHOLARSEED_DOWNLOAD_SCOPE_KEY'
@@ -181,10 +181,19 @@ export async function createDownloadBrowserTransport(options: {
   reveal(tabId: string, sessionId: string): void
   log(message: string): void
   handoff(source: string, destination: string): FileHandoff
+  claimPool(): DownloadPoolOwner
 }): Promise<DownloadBrowserTransport> {
   const key = randomBytes(32).toString('hex')
   const scopeKey = randomBytes(32)
-  const workRoot = await realpath(await mkdtemp(join(tmpdir(), DOWNLOAD_WORK_PREFIX)))
+  const poolOwner = randomBytes(16).toString('hex')
+  const pool = options.claimPool()
+  let workRoot: string
+  try {
+    workRoot = await mkdtemp(join(await realpath(tmpdir()), DOWNLOAD_WORK_PREFIX))
+  } catch (error) {
+    pool.close()
+    throw error
+  }
   const leases = new Map<string, Lease>()
   let closed = false
   let port = 0
@@ -470,7 +479,17 @@ export async function createDownloadBrowserTransport(options: {
       )
         throw new Error('invalid_request')
       let result: object = {}
-      if (payload.action === 'acquire') {
+      if (closed) throw new Error('lease_closed')
+      if (payload.action !== 'release') pool.check()
+      if (payload.action === 'owner') {
+        if (
+          payload.id !== poolOwner ||
+          Object.keys(payload).some((name) => !['id', 'action', 'scope'].includes(name)) ||
+          (payload.scope !== undefined && !downloadSessionScope(payload.scope, scopeKey))
+        )
+          throw new Error('invalid_request')
+        result = { poolOwner, poolRoot: pool.root }
+      } else if (payload.action === 'acquire') {
         const lease = await allocate(payload.id, payload.slot, payload.scope)
         result = {
           endpoint: lease.broker!.connectionEndpoint(),
@@ -538,6 +557,7 @@ export async function createDownloadBrowserTransport(options: {
     })
   } catch (error) {
     await rm(workRoot, { recursive: true, force: true })
+    pool.close()
     throw error
   }
   port = (server.address() as { port: number }).port
@@ -550,7 +570,7 @@ export async function createDownloadBrowserTransport(options: {
   }, SWEEP_INTERVAL)
   timer.unref()
   return {
-    environment: JSON.stringify({ port, key, workRoot }),
+    environment: JSON.stringify({ port, key, workRoot, poolRoot: pool.root, poolOwner }),
     scopeKey: scopeKey.toString('hex'),
     revoke,
     close() {
@@ -562,6 +582,7 @@ export async function createDownloadBrowserTransport(options: {
         await new Promise<void>((resolve) => server.close(() => resolve()))
         await revoke()
         await rm(workRoot, { recursive: true, force: true })
+        pool.close()
       })()
       return stopping
     },

@@ -25,8 +25,9 @@ if (SKILL_SCRIPTS := str(Path(__file__).resolve().parents[2] / "scripts")) not i
     sys.path.insert(0, SKILL_SCRIPTS)
 
 from download_access import download_access
+from embedded import ZOTERO_MODE
 from embedded import EmbeddedBrowserPool as BrowserPool
-from embedded import ZOTERO_MODE, abandon, browser_work_root, validate_config
+from embedded import abandon, browser_work_root, validate_config
 from filesystem import (
     WINDOWS,
     WINDOWS_PATH_BUDGET,
@@ -91,7 +92,9 @@ def paper_timeout_seconds() -> float:
     except ValueError as exc:
         raise ValueError("PAPER_DL_PAPER_TIMEOUT must be a positive number") from exc
     if configured > PAPER_TIMEOUT_SECONDS:
-        print(f"PAPER_DL_PAPER_TIMEOUT capped at {PAPER_TIMEOUT_SECONDS:g} seconds", file=sys.stderr)
+        print(
+            f"PAPER_DL_PAPER_TIMEOUT capped at {PAPER_TIMEOUT_SECONDS:g} seconds", file=sys.stderr
+        )
     return min(configured, PAPER_TIMEOUT_SECONDS)
 
 
@@ -661,7 +664,7 @@ def make_manifest(
 
 def unused_browser_release(run_dir, warnings):
     try:
-        if abandon(run_dir)["browser_pool_released"]:
+        if abandon(run_dir, allow_handoff=False)["browser_pool_released"]:
             return BROWSER_RELEASED
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
         warnings.append(f"Browser release not confirmed: {exc}")
@@ -785,9 +788,7 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                     "verified_exists": False,
                     "message": "The authorized paper-dl flow was not selected by the user.",
                 }
-            manifest = make_manifest(
-                selection, existing, is_placeholder, [], "completed", mode
-            )
+            manifest = make_manifest(selection, existing, is_placeholder, [], "completed", mode)
             browser_release = unused_browser_release(run_dir, manifest["warnings"])
             manifest["browser_release"] = browser_release
             atomic_write_json(output_path, manifest)
@@ -975,7 +976,10 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                     try:
                         if source.is_file() and not source.is_symlink():
                             if name == "report.json":
-                                atomic_write_json(published_report_dir / name, redact_json(read_json(source), endpoint))
+                                atomic_write_json(
+                                    published_report_dir / name,
+                                    redact_json(read_json(source), endpoint),
+                                )
                             else:
                                 atomic_write_text(
                                     published_report_dir / name,
@@ -991,7 +995,11 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                     completed.stderr or completed.stdout or "see the streamed paper-dl output"
                 ).strip()
                 detail = re.sub(r"https?://\S+", "[url]", detail)[:1200]
-                status, result, error = "failed", 2, f"paper-dl exited {completed.returncode}: {detail}"
+                status, result, error = (
+                    "failed",
+                    2,
+                    f"paper-dl exited {completed.returncode}: {detail}",
+                )
             try:
                 report = read_json(external_report) if path_exists(external_report) else None
             except (OSError, ValueError):
