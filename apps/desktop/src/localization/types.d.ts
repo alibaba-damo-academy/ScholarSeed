@@ -8167,6 +8167,63 @@ declare module 'i18next' {
             "title": "AI 解读",
             "needsPdf": "需要可用的 PDF 全文",
             "needsPdfDescription": "请先在附件页添加或下载全文，再生成 AI 解读。"
+        },
+        "versions": {
+            "title": "文献版本",
+            "newVersion": "有新版本",
+            "description": "可以查看新版变化或切换当前版本。",
+            "import": "本地上传",
+            "currentVersion": "{{name}}（当前）",
+            "source": "原版本",
+            "target": "目标版本",
+            "compareSideBySide": "对比阅读",
+            "openSource": "打开原版 PDF",
+            "preview": "更新前瞻",
+            "regeneratePreview": "重新生成",
+            "activate": "设为当前版本",
+            "activated": "已切换当前版本，两版 PDF 均可查看。",
+            "noVersions": "关联一份新版 PDF 后即可管理版本。",
+            "working": "正在处理…",
+            "error": "操作未完成。请重试，或重新打开预览以刷新结果。",
+            "comparison": {
+                "points": "文献更新",
+                "noPassages": "暂无可定位的原文段落。",
+                "unavailable": "对应 PDF 暂不可定位。"
+            },
+            "summary": {
+                "title": "更新前瞻",
+                "unavailable": "两版都需要有可读取的正文，才能判断主要更新及其影响。",
+                "unchanged": "在两版可读正文中未发现方法、主要结果或结论有实质变化。",
+                "generationFailed": "未能生成更新前瞻。可以返回文献版本重试。",
+                "coreLabel": "涉及核心内容",
+                "extensionLabel": "以补充验证为主",
+                "uncertainLabel": "核心影响待确认",
+                "categories": {
+                    "method": "方法",
+                    "result": "结果",
+                    "conclusion": "结论"
+                },
+                "coreChange": "新版改写了「{{topic}}」中的关键内容。",
+                "caseWithAppendix": "新版增加了「{{topic}}」这一验证案例，并补充了相应的技术附录。",
+                "caseChange": "新版增加了「{{topic}}」这一验证案例，扩充了原有工作的应用场景。",
+                "topicChange": "新版增加了关于「{{topic}}」的论述。",
+                "unclearChange": "两版可读正文有变化，可对齐的内容暂不足以概括主要改动。",
+                "coreImpact": "变化涉及方法、定义或结论，值得对照原文核对其含义。",
+                "extensionImpact": "已对齐的关键定义或结论未见实质改写，当前可见的主要变化是补充验证。",
+                "uncertainImpact": "从目前可对齐的内容，还无法判断变化是否影响论文的核心方法或结论。"
+            },
+            "sectionSeparator": "、",
+            "reviewNotes": "这些笔记引用了原版本，可以复核。{{notes}}",
+            "check": "抓取新版",
+            "metadataOnly": "抓取新版 PDF 后可查看前瞻。",
+            "checkState": {
+                "found": "发现 arXiv 新版。",
+                "unavailable": "暂时无法检查 arXiv，请稍后重试。",
+                "unsupported": "此条目没有明确的 arXiv 版号。",
+                "unchanged": "暂未发现 arXiv 新版。",
+                "cached": "已查看最近的 arXiv 检查结果。"
+            },
+            "reviewReading": "原版本已有 AI 解读，可以复核。"
         }
     },
     "memory": {

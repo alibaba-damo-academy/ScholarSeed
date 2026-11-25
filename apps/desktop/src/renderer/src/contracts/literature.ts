@@ -49,7 +49,9 @@ export interface LiteratureAttachmentSummary {
   kind: string
   availability: AttachmentAvailability
   created_at?: string
-  role: 'primary' | 'supplementary'
+  role: 'primary' | 'supplementary' | 'version'
+  version_identifier?: string | null
+  has_reading?: boolean
   media_type: string
   size: number | null
   annotation_count: number

@@ -34,6 +34,7 @@ from service.platform.storage import open_directory, restrict_private_directory
 
 MODES_TABLE = "perception_memory_modes"
 UPDATES_TABLE = "perception_memory_updates"
+LITERATURE_REFRESH_TABLE = "perception_literature_refresh"
 UI_DIMENSIONS = {
     "personal_background": "background",
     "collaboration": "collaboration",
@@ -76,6 +77,9 @@ class WorkspaceMemory(MemoryService):
             )
             db.execute(
                 f"CREATE TABLE IF NOT EXISTS {UPDATES_TABLE}(owner TEXT NOT NULL,scope TEXT NOT NULL,public_id TEXT NOT NULL,dimension TEXT NOT NULL,content TEXT NOT NULL,previous TEXT,session_id TEXT NOT NULL,updated REAL NOT NULL,PRIMARY KEY(owner,scope,public_id,dimension))"
+            )
+            db.execute(
+                f"CREATE TABLE IF NOT EXISTS {LITERATURE_REFRESH_TABLE}(owner TEXT PRIMARY KEY, updated REAL NOT NULL)"
             )
         self.files = MemoryFiles(
             store,
@@ -302,6 +306,48 @@ class WorkspaceMemory(MemoryService):
             self.for_project(project_id)
         return await self.files.sync(owner, user_id=user_id, project_id=project_id, **kwargs)
 
+    def last_literature_update(self, owner: str) -> float | None:
+        with reader(self.store.database) as db:
+            record = db.execute(
+                f"SELECT updated FROM {LITERATURE_REFRESH_TABLE} WHERE owner=?", (owner,)
+            ).fetchone()
+        return record[0] if record else None
+
+    async def refresh_literature(self, owner: str, user_id: str) -> None:
+        if not self.mode_enabled(owner, PROJECT_SCOPE):
+            return
+        updated = failed = False
+        for project_id, service in self.project_services().items():
+            objects = [
+                ("literature", row["object_id"])
+                for row in service.store.objects(owner)
+                if row["kind"] == "literature"
+            ]
+            if not objects:
+                continue
+            through_id = service.store.watermark(owner)
+            while True:
+                result = await self.generate_summary(
+                    owner,
+                    user_id=user_id,
+                    project_id=project_id,
+                    objects=objects,
+                    through_id=through_id,
+                )
+                if result.get("errors") or result.get("busy") or "publication" not in result:
+                    failed = True
+                    break
+                updated |= bool(result["processed"] or result["publication"]["written"])
+                if not result["processed"]:
+                    break
+        if updated and not failed:
+            with transaction(self.store.database) as db:
+                db.execute(
+                    f"INSERT INTO {LITERATURE_REFRESH_TABLE}(owner,updated) VALUES(?,?) "
+                    "ON CONFLICT(owner) DO UPDATE SET updated=excluded.updated",
+                    (owner, time.time()),
+                )
+
     async def generate_summary(
         self,
         owner,
@@ -314,6 +360,7 @@ class WorkspaceMemory(MemoryService):
         force=True,
         budget_seconds=EXTRACTION_TIMEOUT,
         session_id="",
+        through_id=None,
     ):
         if not any(self.mode_enabled(owner, s) for s in MEMORY_SCOPES):
             return {"enabled": False, "processed": 0}
@@ -325,17 +372,26 @@ class WorkspaceMemory(MemoryService):
             objects=objects,
             model_key=model_key,
             budget_seconds=budget_seconds,
+            through_id=through_id,
         )
         # Never publish a batch with failed extraction; existing files remain usable.
         if not result["errors"]:
             remaining = deadline - time.monotonic()
             if remaining > 0:
+                memory_ids = None
+                if objects is not None and project_id:
+                    memory_ids = {
+                        row["id"]
+                        for row in self.files.records(self.for_project(project_id).store, owner)
+                        if (row["kind"], row["object_id"]) in objects
+                    }
                 result["publication"] = await self.export_files(
                     owner,
                     user_id=user_id,
                     project_id=project_id,
                     model_key=model_key,
                     budget_seconds=remaining,
+                    memory_ids=memory_ids,
                 )
                 self.remember_updates(owner, session_id)
         return result
