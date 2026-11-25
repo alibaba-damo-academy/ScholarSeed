@@ -54,6 +54,8 @@ export interface FileVersionSettingsChanges {
 const base = (): string => window.scholarseed?.getApiBase() ?? ''
 const FILE_VERSION_SIZE_KB_PER_MB = 1024
 const FILE_VERSION_SIZE_MB_FRACTION_DIGITS = 2
+export const FILE_VERSION_MIN_COUNT = 1
+export const FILE_VERSION_MAX_COUNT = 1000
 export const FILE_VERSION_MIN_SIZE_MB = 1
 export const FILE_VERSION_MAX_SIZE_MB = 2048
 const SETTINGS_REQUEST_FAILED = 'settings_request_failed'

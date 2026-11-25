@@ -684,7 +684,7 @@ export function LiteratureList({
     selected,
     focusedId,
     focusedAttachmentId,
-    readingRequest,
+    detailRequest,
     itemsReady,
     reload,
     importRequest,
@@ -718,7 +718,13 @@ export function LiteratureList({
   /** 列表取数只认查询内容: 见 literatureQueryKey 的说明。 */
   const queryKey = useMemo(() => literatureQueryKey(query), [query])
   const [items, setItems] = useState<LiteratureSummary[]>(() => catalogue.getSnapshot().items)
-  const [search, setSearch] = useState(query.q ?? '')
+  const appliedSearch = query.q ?? ''
+  const [previousAppliedSearch, setPreviousAppliedSearch] = useState(appliedSearch)
+  const [search, setSearch] = useState(appliedSearch)
+  if (previousAppliedSearch !== appliedSearch) {
+    setPreviousAppliedSearch(appliedSearch)
+    setSearch(appliedSearch)
+  }
   // 导入落点 = 左侧当前选择; PDF / Bib-RIS / Zotero 三条渠道共用这一份推导。
   const destination = importDestination(query)
   const importDestinationOverride = useRef<typeof destination | null>(null)
@@ -2479,14 +2485,14 @@ export function LiteratureList({
             noteProjectId={scopeProjectId}
             id={focusedId ?? retainedFocus.current.id}
             attachmentId={focusedId ? focusedAttachmentId : retainedFocus.current.attachmentId}
-            intent={readingRequest?.id === focusedId ? readingRequest : detailIntent}
+            intent={detailRequest?.id === focusedId ? detailRequest : detailIntent}
             onClose={() => {
               catalogue.focus(null)
               setDetailIntent(null)
             }}
             onIntentConsumed={() => {
               clearDetailIntent()
-              catalogue.consumeReadingRequest()
+              catalogue.consumeDetailRequest()
             }}
             onItemUpdated={updateVisibleItem}
           />

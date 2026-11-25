@@ -1,3 +1,4 @@
+import { CITATION_VIEW_STATE_KEY } from '../contracts/citations'
 import { PROJECT_GUIDE_ANCHORS } from '../contracts/onboarding'
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -191,6 +192,7 @@ export function Workspace({
       ? openingSplit.navigationWidth
       : null
   const splitAvailable = canSplit || openingNavigationWidth !== null
+  const citationTab = Boolean(documents.tabs[state.activeTab]?.viewState?.[CITATION_VIEW_STATE_KEY])
   const workspaceOpen = layout.open && (fullSurface || splitAvailable)
   const workspaceVisible = workspaceOpen && !conversationFull
   const showConversationDivider = workspaceOpen && !fullSurface
@@ -200,11 +202,16 @@ export function Workspace({
       current.homeSelectedProjectId === state.homeSelectedProjectId &&
       current.workbenchLayout.open &&
       !current.workbenchLayout.full &&
-      !current.workbenchLayout.conversationFull
-        ? { workbenchLayout: { ...current.workbenchLayout, open: false } }
+      !current.workbenchLayout.conversationFull &&
+      current.activeTab === state.activeTab
+        ? { workbenchLayout: {
+            ...current.workbenchLayout,
+            open: citationTab,
+            full: citationTab,
+          } }
         : {}
     )
-  }, [layout.open, fullSurface, splitAvailable, state.homeSelectedProjectId, set])
+  }, [layout.open, fullSurface, splitAvailable, state.homeSelectedProjectId, state.activeTab, citationTab, set])
   const conversationPinnedOut = layout.full && !layout.taskTab
   const floating = conversationMode === 'floating'
   const minimized = floating && layout.floating === 'minimized'

@@ -98,7 +98,9 @@ WORKBENCH_TOOL_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "workbench/"
 class WorkbenchToolList(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    capability: Literal["literature", "pdf", "settings", "skills"] | None = None
+    capability: (
+        Literal["literature", "pdf", "settings", "skills", "discovery", "project", "browser"] | None
+    ) = None
 
 
 class WorkbenchToolInvocation(BaseModel):

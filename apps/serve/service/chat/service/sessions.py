@@ -216,6 +216,7 @@ from service.paths import (
     SESSION_RUNTIME_DIR,
     session_attachment_root,
 )
+from service.perception.policy import is_project_memory_database
 from service.platform.activity import (
     Activities,
     ActivityDomain,
@@ -926,7 +927,13 @@ class SessionService:
         if resume_id:
             mutable_resume_fields = sorted(
                 name
-                for name in ("model_id", "permission_mode", "project_path", "project_role", "memory")
+                for name in (
+                    "model_id",
+                    "permission_mode",
+                    "project_path",
+                    "project_role",
+                    "memory",
+                )
                 if body.get(name)
             )
             if SESSION_REQUIRED_CAPABILITIES_FIELD in body:
@@ -3442,7 +3449,11 @@ class SessionService:
 
     def _output_files(self, record: SessionCatalogRecord, path: str, offset: int) -> dict[str, Any]:
         root = Path(record.runtime_workdir)
-        artifacts = self._artifacts.list_session(record.session_id)
+        artifacts = tuple(
+            artifact
+            for artifact in self._artifacts.list_session(record.session_id)
+            if not is_project_memory_database(root, Path(artifact.canonical_path))
+        )
         directory = resolve_child(root, path)
         items = {}
         for artifact in artifacts:

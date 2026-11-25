@@ -841,6 +841,7 @@ export function Skills({
                           unstyled
                           className="absolute inset-0 cursor-pointer rounded-[var(--vds-radius-6)] border-0 bg-transparent p-0 focus-visible:shadow-[var(--vds-focus-brand)]"
                           disabled={Boolean(market.installing)}
+                          data-testid={`marketplace-open-${skill.slug}`}
                           onClick={() => market.select(skill)}
                           aria-label={t('open', { name: skill.name })}
                         />
@@ -1127,6 +1128,7 @@ export function Skills({
               },
             }}
             data-testid="skill-detail"
+            data-marketplace-skill={market.selected?.slug}
           >
             {activeDetail && (
               <>
