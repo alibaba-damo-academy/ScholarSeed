@@ -1,10 +1,11 @@
 import { apiFetch } from '../../app/api/client'
 import { interruptSession, loadSessionStatus } from '../../api'
-import { projectRuns } from './history'
+import { ALL_FILTER, projectRuns, type StatusFilter } from './history'
 import {
   schedulePayload,
   type Schedule,
   type ScheduledTask,
+  type ScheduledRun,
   type ScheduleSnapshot,
   type ScheduleConversation,
 } from './model'
@@ -73,10 +74,16 @@ export async function stopScheduleSession(
 const route = (project: string): string =>
   `/api/serve/projects/${encodeURIComponent(project)}/schedules`
 
-async function request<Value>(path: string, method = 'GET', body?: unknown): Promise<Value> {
+async function request<Value>(
+  path: string,
+  method = 'GET',
+  body?: unknown,
+  signal?: AbortSignal
+): Promise<Value> {
   const response = await apiFetch(path, {
     method,
     cache: 'no-store',
+    signal,
     timeoutMs: REQUEST_TIMEOUT,
     ...(body
       ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
@@ -100,6 +107,51 @@ async function projectSnapshot<Value extends Pick<ScheduleSnapshot, 'runs'>>(
   }
 }
 const snapshots = new Map<string, ScheduleSnapshot>()
+
+type HistoricalTask = Pick<ScheduledRun, 'task_id' | 'name'>
+export type RunCursor = Pick<ScheduledRun, 'id' | 'started_at'>
+const HISTORY_PAGE_SIZE = 20
+export async function loadRunPage(
+  project: string,
+  task: string,
+  status: StatusFilter,
+  before: RunCursor | null,
+  signal: AbortSignal
+) {
+  const runs: ScheduledRun[] = []
+  const batchSize = HISTORY_PAGE_SIZE + 1
+  const query = new URLSearchParams({ limit: String(batchSize), include_tasks: 'true' })
+  if (task !== ALL_FILTER) query.set('task_id', task)
+  if (status !== ALL_FILTER) query.set('status', status)
+  let cursor = before
+  let tasks: HistoricalTask[] = []
+  while (runs.length <= HISTORY_PAGE_SIZE) {
+    if (cursor) {
+      query.set('before', cursor.id)
+      query.set('before_time', String(cursor.started_at))
+    }
+    const batch = await request<{ runs: ScheduledRun[]; tasks: HistoricalTask[] }>(
+      `${route(project)}/history?${query}`,
+      'GET',
+      undefined,
+      signal
+    )
+    if (query.has('include_tasks')) tasks = batch.tasks
+    const visible = await projectSnapshot(project, batch)
+    runs.push(...visible.runs.filter((run) => !run.archived))
+    if (batch.runs.length < batchSize) break
+    query.delete('include_tasks')
+    cursor = batch.runs[batch.runs.length - 1]
+  }
+  return {
+    tasks,
+    runs: runs.slice(0, HISTORY_PAGE_SIZE),
+    next:
+      runs.length > HISTORY_PAGE_SIZE
+        ? { id: runs[HISTORY_PAGE_SIZE - 1].id, started_at: runs[HISTORY_PAGE_SIZE - 1].started_at }
+        : null,
+  }
+}
 /** 侧栏/打开会话已加载的快照，供卡片首帧同步读取创建状态。 */
 export const cachedSchedules = (project: string): ScheduleSnapshot | undefined =>
   snapshots.get(project)
