@@ -7995,37 +7995,46 @@ function StatusLine({
         className="mt-[var(--vds-space-1)] mb-[var(--vds-stream-stopped-margin-bottom)] w-full"
       />
     )
+  const description = item.displayMessage
+    ? renderFeedback(i18n, item.displayMessage)
+    : item.runtimeNotice
+      ? conversation('runtime.legacyNotice', {
+          detail: conversation('runtime.nonterminal'),
+        })
+      : typeof item.text === 'string'
+        ? item.text
+        : formatRuntimeStatus(item.text, conversation)
+  const hasIcon = showIcon && !item.hideIcon
+  const { actionSessionId } = item
+  if (item.runtimeAction === 'retry_session_resume' && actionSessionId)
+    return (
+      <Alert
+        action={
+          <Button
+            size="sm"
+            variant="outline"
+            data-testid="session-resume-retry"
+            disabled={activeThread(state).readOnly}
+            onClick={() => requestSessionResume(actionSessionId)}
+          >
+            {t('stream.reconnect')}
+          </Button>
+        }
+        actionLayout="responsive"
+        className="mb-[var(--vds-space-5)] w-full"
+        description={description}
+        icon={hasIcon ? undefined : false}
+        layout="stacked"
+        tone="warning"
+      />
+    )
   return (
     <div
       className="mb-[var(--vds-space-5)] flex flex-wrap items-start gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-stream-content-line-height)] text-[var(--vds-text-secondary)]"
       role="status"
     >
-      {showIcon && !item.hideIcon ? (
-        <IconFont type="fill-status-tips" className="shrink-0 leading-[22px]" />
-      ) : null}
-      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        {item.displayMessage
-          ? renderFeedback(i18n, item.displayMessage)
-          : item.runtimeNotice
-            ? conversation('runtime.legacyNotice', {
-                detail: conversation('runtime.nonterminal'),
-              })
-            : typeof item.text === 'string'
-              ? item.text
-              : formatRuntimeStatus(item.text, conversation)}
-      </span>
-      {item.runtimeAction === 'retry_session_resume' && item.actionSessionId ? (
-        <Button
-          size="sm"
-          variant="secondary"
-          data-testid="session-resume-retry"
-          disabled={activeThread(state).readOnly}
-          className="shrink-0"
-          onClick={() => requestSessionResume(item.actionSessionId ?? '')}
-        >
-          {t('stream.reconnect')}
-        </Button>
-      ) : null}
+      {hasIcon ? <IconFont type="fill-status-tips" className="shrink-0 leading-[22px]" /> : null}
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{description}</span>
     </div>
   )
 }

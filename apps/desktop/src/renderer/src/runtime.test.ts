@@ -2864,10 +2864,23 @@ test('session status renders the unavailable-model notice and reconnect action',
       LEGACY_USER_STOPPED_STATUS: 'stopped',
       cx: (...args: unknown[]) => args.filter(Boolean).join(' '),
       IconFont: () => null,
+      Alert: (props: {
+        layout: string
+        tone: string
+        description: React.ReactNode
+        action: React.ReactNode
+      }) =>
+        React.createElement(
+          'div',
+          { 'data-layout': props.layout, 'data-tone': props.tone },
+          props.description,
+          props.action
+        ),
       Button: (props: { children: React.ReactNode }) =>
         React.createElement('button', { 'data-testid': 'session-resume-retry' }, props.children),
     })
     const html = renderToStaticMarkup(element)
+    assert.match(html, /data-layout="stacked" data-tone="warning"/)
     assert.match(
       html,
       language === 'zh'
