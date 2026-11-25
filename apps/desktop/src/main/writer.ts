@@ -1,9 +1,8 @@
-import { createHash } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
 import { beginDomains, ensureDirectories, type DomainNative } from '../../native/domains.cjs'
-import { bindRegistry, REGISTRY_DIRECTORY } from '../../native/registry.cjs'
+import { bindRegistry, downloadPoolLockName, REGISTRY_DIRECTORY } from '../../native/registry.cjs'
 import { writeRecord, type QualifiedRecordWriter } from './journal.ts'
 
 export interface DirectoryWriter {
@@ -30,7 +29,7 @@ export interface DownloadPoolOwner extends DirectoryWriter {
   check(): void
 }
 
-const downloadOwners = new Set<DownloadPoolOwner>()
+const retainedPoolOwners = new Set<DownloadPoolOwner>()
 
 // An uncertain release must not become a fresh writer capability. Keep the
 // remaining native owners reachable and reject later admissions until exit.
@@ -227,12 +226,9 @@ export function acquireDownloadPool(
   }
   try {
     const canonical = realpathSync.native(root)
-    const identity = createHash('sha256')
-      .update(process.platform === 'win32' ? canonical.toLowerCase() : canonical)
-      .digest('hex')
     pin = native.pin(coordinator, false)
     registry = bindRegistry(native, coordinator, pin)
-    lock = registry.acquireAt(pin, `download-pool-${identity}`, true)
+    lock = registry.acquireAt(pin, downloadPoolLockName(canonical), true)
     const check = () => {
       if (closed) throw new Error('Download pool ownership has ended')
       assertDirectoryOwnership()
@@ -244,10 +240,10 @@ export function acquireDownloadPool(
       check,
       close() {
         close()
-        downloadOwners.delete(owner)
+        retainedPoolOwners.delete(owner)
       },
     }
-    downloadOwners.add(owner)
+    retainedPoolOwners.add(owner)
     return owner
   } catch (error) {
     if (
@@ -256,7 +252,16 @@ export function acquireDownloadPool(
       )
     )
       retainUncertainDirectoryOwnership(qualified, pin, lock, error)
-    else close()
+    else {
+      try {
+        close()
+      } catch (releaseError) {
+        throw new AggregateError(
+          [error, releaseError],
+          'Download pool admission and cleanup failed'
+        )
+      }
+    }
     throw error
   }
 }

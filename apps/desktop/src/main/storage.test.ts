@@ -4,7 +4,6 @@
 // 不冻结 home，selectStorage/publishStorage 在入口选择并发布；每个 fixture 对应独立进程的模块状态。
 // 只创建隔离的临时 userData/documents/home 父目录，不碰真实 ~/.scholarseed。
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import {
   existsSync,
   linkSync,
@@ -25,6 +24,7 @@ import * as nodePath from 'node:path'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import * as registry from '../../native/registry.cjs'
 import * as journal from './journal.ts'
 import * as storageRecord from './storage-record.ts'
 import type { StorageSelection, StorageNative } from './storage.ts'
@@ -107,7 +107,6 @@ function fixture(
       TextDecoder,
       require: (name: string) => {
         if (name === 'node:buffer') return { Buffer }
-        if (name === 'node:crypto') return { createHash }
         if (name === 'electron')
           return {
             app: {
@@ -120,8 +119,7 @@ function fixture(
             },
           }
         if (name === './storage-record.ts') return storageRecord
-        if (name === '../../native/registry.cjs')
-          return { REGISTRY_DIRECTORY: '.scholarseed-locks-v2' }
+        if (name === '../../native/registry.cjs') return registry
         if (name === './writer') return { desktopDirectoryWriter: () => ({ close() {} }) }
         if (name === './journal.ts')
           return {
