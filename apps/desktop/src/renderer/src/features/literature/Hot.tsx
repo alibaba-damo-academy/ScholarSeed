@@ -341,7 +341,9 @@ function HotCard({
           )}
           {paper.authors.length > 0 && (
             <EllipsisText tooltipPortalled wrapperClassName="pointer-events-auto min-w-0">
-              {paper.authors.join(', ')}
+              {paper.authors.length > 1
+                ? t('discovery.hot.authorSummary', { author: paper.authors[0] })
+                : paper.authors[0]}
             </EllipsisText>
           )}
         </div>
