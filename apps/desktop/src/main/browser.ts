@@ -1,7 +1,7 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import type { EventEmitter } from 'node:events'
-import { mkdirSync, readdirSync, realpathSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { mkdirSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { app, BrowserWindow, dialog, session, shell, WebContentsView } from 'electron'
 import type { Rectangle, Session, WebContents } from 'electron'
 
@@ -55,7 +55,7 @@ import {
 } from './downloads.ts'
 import type { DownloadStage } from './downloads.ts'
 import { mainLocalization } from './localization.ts'
-import { desktopHome } from './storage.ts'
+import { browserProfileId, desktopHome } from './storage.ts'
 import { BLANK_PAGE, browserResourceAllowed, normalizeBrowserInput } from './navigation.ts'
 import { createPdfViewerPolicy } from './pdf.ts'
 import { BROWSER_PROXY_ERROR_HEADER, createBrowserNetwork } from './network.ts'
@@ -394,10 +394,7 @@ export function createBrowserRegistry(
   }
   const browserHome = join(desktopHome(), HISTORY_DIRECTORY)
   mkdirSync(browserHome, { recursive: true })
-  const dataHome = realpathSync.native(resolve(desktopHome()))
-  const profileId = createHash('sha256')
-    .update(process.platform === 'win32' ? dataHome.toLowerCase() : dataHome)
-    .digest('hex')
+  const profileId = browserProfileId()
   const browserSession = session.fromPartition(`${BROWSER_PARTITION_PREFIX}${profileId}`)
   const downloadSession = (slot: number) =>
     session.fromPartition(`${DOWNLOAD_PARTITION_PREFIX}${profileId}-${slot}`)

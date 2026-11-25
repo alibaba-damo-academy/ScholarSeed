@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto'
+import { realpathSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
 import { beginDomains, ensureDirectories, type DomainNative } from '../../native/domains.cjs'
-import { REGISTRY_DIRECTORY } from '../../native/registry.cjs'
+import { bindRegistry, REGISTRY_DIRECTORY } from '../../native/registry.cjs'
 import { writeRecord, type QualifiedRecordWriter } from './journal.ts'
 
 export interface DirectoryWriter {
@@ -23,6 +25,13 @@ export interface FileHandoff extends DirectoryWriter {
   copy(name: string, maxBytes: number): void
 }
 
+export interface DownloadPoolOwner extends DirectoryWriter {
+  readonly root: string
+  check(): void
+}
+
+const downloadOwners = new Set<DownloadPoolOwner>()
+
 // An uncertain release must not become a fresh writer capability. Keep the
 // remaining native owners reachable and reject later admissions until exit.
 const retained: unknown[] = []
@@ -41,7 +50,7 @@ function acquireWriter(
   native: DomainNative,
   coordinator: string,
   roots: string[],
-  { maintenance = false, create = false } = {}
+  { maintenance = false, create = false, holdAdmission = false } = {}
 ) {
   assertDirectoryOwnership()
   const coordinate = native.pin(coordinator, true)
@@ -78,7 +87,8 @@ function acquireWriter(
   }
   try {
     domains.occupy()
-    if (!maintenance) domains.admit()
+    if (holdAdmission) domains.verifyReadBarriers()
+    else if (!maintenance) domains.admit()
   } catch (error) {
     try {
       close()
@@ -188,6 +198,75 @@ export function desktopDirectoryWriter(root: string): RecordWriter {
 export function desktopDirectoryMaintenance(root: string): RecordWriter {
   const native = require('./lease.node') as DomainNative
   return acquireDirectoryWriter(native, join(userInfo().homedir, REGISTRY_DIRECTORY), root, true)
+}
+
+export function acquireDownloadPool(
+  native: DomainNative,
+  coordinator: string,
+  root: string
+): DownloadPoolOwner {
+  const qualified = acquireWriter(native, coordinator, [root], {
+    create: true,
+    holdAdmission: true,
+  })
+  let pin: unknown
+  let lock: unknown
+  let registry = native
+  let closed = false
+  const close = () => {
+    if (closed) return
+    closed = true
+    try {
+      qualified.close()
+      if (lock !== undefined) registry.release(lock)
+      if (pin !== undefined) native.release(pin)
+    } catch (error) {
+      retainUncertainDirectoryOwnership(qualified, pin, lock, error)
+      throw error
+    }
+  }
+  try {
+    const canonical = realpathSync.native(root)
+    const identity = createHash('sha256')
+      .update(process.platform === 'win32' ? canonical.toLowerCase() : canonical)
+      .digest('hex')
+    pin = native.pin(coordinator, false)
+    registry = bindRegistry(native, coordinator, pin)
+    lock = registry.acquireAt(pin, `download-pool-${identity}`, true)
+    const check = () => {
+      if (closed) throw new Error('Download pool ownership has ended')
+      assertDirectoryOwnership()
+      qualified.domains.check()
+    }
+    check()
+    const owner = {
+      root: canonical,
+      check,
+      close() {
+        close()
+        downloadOwners.delete(owner)
+      },
+    }
+    downloadOwners.add(owner)
+    return owner
+  } catch (error) {
+    if (
+      ['ERR_LEASE_RELEASE', 'ERR_DOMAIN_RELEASE', 'ERR_LEASE_SYNC'].includes(
+        (error as NodeJS.ErrnoException).code ?? ''
+      )
+    )
+      retainUncertainDirectoryOwnership(qualified, pin, lock, error)
+    else close()
+    throw error
+  }
+}
+
+export function desktopDownloadPool(root: string): DownloadPoolOwner {
+  return acquireDownloadPool(
+    require('./lease.node') as DomainNative,
+    join(userInfo().homedir, REGISTRY_DIRECTORY),
+    root
+  )
 }
 
 /** Both roots must be existing, distinct private directories. Never creates a root. */

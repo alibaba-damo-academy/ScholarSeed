@@ -4,6 +4,7 @@ import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from uuid import uuid4
 
 from browser_pool import BrowserPool
 
@@ -47,7 +48,12 @@ def cleanup_pool(root):
 class EmbeddedService:
     def __init__(self, root):
         self.root = Path(root)
-        self.work_root = self.root / "download-host"
+        self.owner = uuid4().hex
+        self.active = True
+        self.scope_allowed = True
+        self.pool_root = self.root / "download-pool"
+        self.pool_root.mkdir(mode=0o700, exist_ok=True)
+        self.work_root = self.root / ("download-host-" + self.owner)
         self.work_root.mkdir(mode=0o700)
         self.leases = {}
         self.download_scopes = set()
@@ -65,7 +71,8 @@ class EmbeddedService:
                 payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 if self.path == "/api/internal/bridge/task/download-scope":
                     if (
-                        self.headers.get("X-ScholarSeed-Session") != "embedded-contract"
+                        not owner.scope_allowed
+                        or self.headers.get("X-ScholarSeed-Session") != "embedded-contract"
                         or self.headers.get("X-ScholarSeed-Bridge-Token") != "b" * 64
                     ):
                         self.send_error(403)
@@ -77,7 +84,8 @@ class EmbeddedService:
                         )
                         .decode()
                         .rstrip("=")
-                        + ".fixture"
+                        + ".fixture-"
+                        + owner.owner
                     )
                     owner.download_scopes.add(scope)
                     self.send_response(200)
@@ -85,7 +93,7 @@ class EmbeddedService:
                     self.end_headers()
                     self.wfile.write(json.dumps({"ok": True, "download_scope": scope}).encode())
                     return
-                if self.headers.get("x-scholarseed-download-key") != "a" * 64:
+                if not owner.active or self.headers.get("x-scholarseed-download-key") != "a" * 64:
                     self.send_error(403)
                     return
                 lease_id, action = payload["id"], payload["action"]
@@ -98,7 +106,13 @@ class EmbeddedService:
                     self.send_error(400)
                     return
                 decision = None
-                if action == "acquire":
+                if action == "owner":
+                    if lease_id != owner.owner or (
+                        "scope" in payload and payload["scope"] not in owner.download_scopes
+                    ):
+                        self.send_error(403)
+                        return
+                elif action == "acquire":
                     if payload.get("scope") not in owner.download_scopes:
                         self.send_error(403)
                         return
@@ -126,6 +140,11 @@ class EmbeddedService:
                     json.dumps(
                         {
                             "ok": True,
+                            **(
+                                {"poolOwner": owner.owner, "poolRoot": str(owner.pool_root)}
+                                if action == "owner"
+                                else {}
+                            ),
                             **(owner.leases.get(lease_id, {}) if action == "acquire" else {}),
                             **({"decision": decision} if decision else {}),
                         }
@@ -144,6 +163,8 @@ class EmbeddedService:
                     "port": self.server.server_port,
                     "key": "a" * 64,
                     "workRoot": str(self.work_root),
+                    "poolRoot": str(self.pool_root),
+                    "poolOwner": self.owner,
                 }
             ),
         }

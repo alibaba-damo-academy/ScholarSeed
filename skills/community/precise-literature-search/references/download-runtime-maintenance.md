@@ -25,8 +25,10 @@ external-browser overrides in the current shell only; neither stores credentials
 
 A single leased download profile reuses the persistent Electron partition
 under the current Desktop profile. The authenticated Desktop transport
-supplies a private temporary directory for the download process records and
-paper-dl library cache. Other Desktop instances do not share this directory.
+provides a private lease pool for this profile. Its slot records identify the
+run, lease, Desktop generation and registered download worker. CDP endpoints,
+credentials and scratch paths are not stored in these records. The paper-dl
+library cache and working files stay in temporary directories.
 The Skill does not write to `~/.paper-dl` or request broader permissions.
 Contention within one instance waits at most 30 seconds; do not attach to
 another run or switch profiles.
@@ -87,7 +89,14 @@ Never delete locks, profiles or private state to force capacity. Use
 remainder; it uses the same embedded lease owner. Successful PDFs and saved
 per-paper actions survive connection failures.
 
-If this Desktop does not own an old run's lease, it cannot confirm that the
+After restarting the same Desktop profile, resume a cleanly paused run through
+the product task. Desktop must hold the profile owner lock, Serve must authorize
+the same run again, and the previous adapter must have released its execution
+lock. An interrupted run instead requires explicit abandonment: only its
+registered worker can be stopped. Uncertain worker identities remain reserved.
+
+If this profile does not own a run's lease, or its legacy reference has no
+verifiable profile record, this Desktop cannot confirm that the
 previous browser and download workers stopped. If the original Desktop is still
 running, return to it, stop the adapter and use the abandonment command there.
 If it is gone, leave the old run, reference and locks intact. An empty status

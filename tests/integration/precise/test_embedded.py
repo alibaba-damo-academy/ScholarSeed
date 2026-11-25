@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import stat
 import subprocess
 import sys
 import tempfile
@@ -17,6 +18,161 @@ from redact import redact_stream, redact_text
 
 
 class EmbeddedBrowserTests(unittest.TestCase):
+    def service(self, root):
+        service = EmbeddedService(root)
+        self.addCleanup(service.close)
+        return service
+
+    def pool(self, service):
+        with mock.patch.dict(os.environ, service.environment):
+            return EmbeddedBrowserPool()
+
+    def test_paused_profile_lease_requires_fresh_authority_after_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            run = root / "run"
+            run.mkdir()
+            first = self.service(root)
+            second = self.service(root)
+            before, after = self.pool(first), self.pool(second)
+            with mock.patch.dict(os.environ, first.environment):
+                lease = before.acquire(run)
+                try:
+                    lease.ensure_browser()
+                    lease.pause()
+                    slot = lease.state["slot"]
+                    state = before.state(slot)
+                    self.assertNotIn("endpoint", state)
+                    self.assertNotIn("embedded_scratch", state)
+                    self.assertEqual(state["pool_owner"], first.owner)
+                    first.active = False
+                    with self.assertRaisesRegex(PoolError, "already executing"):
+                        after.acquire(run)
+                finally:
+                    lease.close()
+                with self.assertRaises(PoolError):
+                    before.acquire(run)
+            with mock.patch.dict(os.environ, second.environment):
+                recorded = (run / REFERENCE).read_bytes()
+                old_scope = next(iter(first.download_scopes))
+                with mock.patch("embedded.authorized_scope", return_value=old_scope):
+                    with self.assertRaises(PoolError):
+                        after.acquire(run, existing_only=True, maintenance=True)
+                self.assertEqual((run / REFERENCE).read_bytes(), recorded)
+                self.assertEqual(after.state(slot), state)
+                second.scope_allowed = False
+                with self.assertRaisesRegex(PoolError, "not authorized"):
+                    after.acquire(run)
+                self.assertEqual(after.state(slot), state)
+                second.scope_allowed = True
+                resumed = after.acquire(run)
+                try:
+                    self.assertEqual(resumed.state["pool_owner"], second.owner)
+                    self.assertIsNone(resumed.endpoint)
+                    resumed.ensure_browser()
+                    self.assertIn(resumed.state["lease_id"], second.leases)
+                    resumed.release()
+                finally:
+                    resumed.close()
+                self.assertIsNone(after.state(slot))
+
+    def test_unclean_restart_requires_explicit_cleanup_of_registered_worker(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            run = root / "run"
+            run.mkdir()
+            first = self.service(root)
+            second = self.service(root)
+            with mock.patch.dict(os.environ, first.environment):
+                before = self.pool(first)
+                lease = before.acquire(run)
+                try:
+                    lease.ensure_browser()
+                    worker = lease.spawn(
+                        "download", [sys.executable, "-c", "import time; time.sleep(30)"]
+                    )
+                finally:
+                    lease.close()
+            try:
+                first.active = False
+                after = self.pool(second)
+                with mock.patch.dict(os.environ, second.environment):
+                    with self.assertRaisesRegex(PoolError, "did not pause cleanly"):
+                        after.acquire(run)
+                    retained = (run / REFERENCE).read_bytes()
+                    with self.assertRaisesRegex(PoolError, "explicit recovery"):
+                        after.acquire(
+                            run, existing_only=True, maintenance=True, allow_handoff=False
+                        )
+                    self.assertEqual((run / REFERENCE).read_bytes(), retained)
+                    recovery = after.acquire(run, existing_only=True, maintenance=True)
+                    try:
+                        with mock.patch(
+                            "embedded.stop_process", side_effect=PoolError("uncertain owner")
+                        ):
+                            with self.assertRaisesRegex(PoolError, "uncertain owner"):
+                                recovery.release()
+                        self.assertEqual((run / REFERENCE).read_bytes(), retained)
+                        self.assertEqual(after.state(1)["download"]["pid"], worker.pid)
+                        recovery.release()
+                    finally:
+                        recovery.close()
+                    worker.wait(timeout=5)
+                    self.assertIsNone(after.state(1))
+                    self.assertFalse((run / REFERENCE).exists())
+            finally:
+                if worker.poll() is None:
+                    worker.kill()
+                    worker.wait()
+                worker.stdin.close()
+                worker.stdout.close()
+
+    def test_unproven_reference_stays_reserved_in_current_profile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            run = root / "run"
+            run.mkdir()
+            pool = self.pool(self.service(root))
+            lease = pool.acquire(run)
+            lease.close()
+            reference = run / REFERENCE
+            legacy = json.loads(reference.read_bytes())
+            del legacy["protocol"]
+            original_bytes = json.dumps(legacy).encode()
+            reference.write_bytes(original_bytes)
+            record = pool.state(1)
+            with self.assertRaisesRegex(PoolError, "original Desktop"):
+                pool.acquire(run, existing_only=True, maintenance=True)
+            self.assertEqual(reference.read_bytes(), original_bytes)
+            self.assertEqual(pool.state(1), record)
+
+    def test_lease_storage_rejects_links_and_corrupt_owner_before_worker_cleanup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            run = root / "run"
+            run.mkdir()
+            pool = self.pool(self.service(root))
+            lease = pool.acquire(run)
+            lease.close()
+            reference = (run / REFERENCE).read_bytes()
+            slot = pool.state_path(1).parent
+            saved = pool.state(1)
+            metadata = slot.lstat()
+            linked = mock.Mock(st_mode=stat.S_IFLNK, st_file_attributes=0)
+            reparse = mock.Mock(st_mode=metadata.st_mode, st_file_attributes=0x400)
+            for info in (linked, reparse):
+                with self.subTest(info=info), mock.patch.object(Path, "lstat", return_value=info):
+                    with self.assertRaisesRegex(PoolError, "directory"):
+                        pool.directory(slot)
+                    with self.assertRaisesRegex(PoolError, "file"):
+                        pool.regular(info)
+            pool.state_path(1).write_text(json.dumps({**saved, "pool_owner": ""}))
+            with mock.patch("embedded.stop_process") as stop:
+                with self.assertRaisesRegex(PoolError, "original Desktop"):
+                    pool.acquire(run, existing_only=True, maintenance=True)
+                stop.assert_not_called()
+            self.assertEqual((run / REFERENCE).read_bytes(), reference)
+
     def test_embedded_import_does_not_load_external_browser_profile_code(self):
         result = subprocess.run(
             [
@@ -34,7 +190,7 @@ class EmbeddedBrowserTests(unittest.TestCase):
             root = Path(directory).resolve()
             run = root / "run"
             run.mkdir()
-            pool = EmbeddedBrowserPool(root / "pool")
+            pool = self.pool(self.service(root))
             lease = pool.acquire(run)
             try:
                 self.assertNotIn("profile", lease.state)
@@ -48,7 +204,7 @@ class EmbeddedBrowserTests(unittest.TestCase):
             root = Path(directory)
             run = root / "run"
             run.mkdir()
-            lease = EmbeddedBrowserPool(root / "pool").acquire(run)
+            lease = self.pool(self.service(root)).acquire(run)
             worker = subprocess.Popen(
                 [
                     sys.executable,
@@ -76,7 +232,7 @@ class EmbeddedBrowserTests(unittest.TestCase):
             try:
                 with (
                     mock.patch("embedded.embedded_output", controls),
-                    mock.patch("embedded.browser_request", ping),
+                    mock.patch.object(lease.pool, "request", ping),
                     mock.patch("embedded.INTERACTION_POLL_SECONDS", 0.01),
                 ):
                     self.assertEqual(lease.wait_download(worker, 1), 0)
@@ -100,25 +256,27 @@ class EmbeddedBrowserTests(unittest.TestCase):
             root = Path(directory)
             run = root / "run"
             run.mkdir()
-            current = EmbeddedBrowserPool(root / "current")
+            current = self.pool(self.service(root))
             reference = run / REFERENCE
 
             def refuse(recorded):
-                with mock.patch("embedded.browser_request") as request:
+                with mock.patch("embedded.browser_request", wraps=browser_request) as request:
                     for options in ({}, {"existing_only": True, "maintenance": True}):
                         with self.assertRaisesRegex(PoolError, "original Desktop"):
                             current.acquire(run, **options)
                         self.assertEqual(reference.read_bytes(), recorded)
-                    request.assert_not_called()
+                    self.assertTrue(all(call.args[0] == "owner" for call in request.call_args_list))
                 self.assertFalse(any(current.status()))
 
             with tempfile.TemporaryDirectory() as original:
-                pool = EmbeddedBrowserPool(Path(original) / "pool")
+                pool = self.pool(self.service(Path(original)))
                 lease = pool.acquire(run)
                 try:
                     recorded = reference.read_bytes()
                     refuse(recorded)
-                    self.assertEqual(pool.state(lease.state["slot"]), lease.state)
+                    self.assertEqual(
+                        pool.state(lease.state["slot"])["lease_id"], lease.state["lease_id"]
+                    )
                 finally:
                     lease.close()
             refuse(recorded)
@@ -158,21 +316,17 @@ class EmbeddedBrowserTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
             legacy = root / "legacy-pool"
-            desktop_roots = [root / "desktop-first", root / "desktop-second"]
-            for desktop_root in desktop_roots:
-                desktop_root.mkdir(mode=0o700)
-                environment = {
-                    "SCHOLARSEED_DOWNLOAD_BROWSER": json.dumps(
-                        {
-                            "port": 8123,
-                            "key": "a" * 64,
-                            "workRoot": str(desktop_root),
-                        }
-                    ),
-                    "PAPER_DL_EMBEDDED_POOL_DIR": str(legacy),
-                }
+            for service in (self.service(root), self.service(root)):
+                environment = {**service.environment, "PAPER_DL_EMBEDDED_POOL_DIR": str(legacy)}
                 with mock.patch.dict(os.environ, environment, clear=True):
-                    self.assertEqual(EmbeddedBrowserPool().root, desktop_root / "pool")
+                    self.assertEqual(EmbeddedBrowserPool().root, service.pool_root)
+                configuration = json.loads(environment["SCHOLARSEED_DOWNLOAD_BROWSER"])
+                configuration["poolRoot"] = str(legacy)
+                with mock.patch.dict(
+                    os.environ, {"SCHOLARSEED_DOWNLOAD_BROWSER": json.dumps(configuration)}
+                ):
+                    with self.assertRaisesRegex(PoolError, "no longer owns"):
+                        EmbeddedBrowserPool()
             self.assertFalse(legacy.exists())
 
     def test_wrapped_capability_is_redacted_from_stream_and_reports(self):
