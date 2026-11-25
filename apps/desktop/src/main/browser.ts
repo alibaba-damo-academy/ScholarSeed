@@ -264,6 +264,7 @@ async function awaitNavigationIdle(contents: WebContents): Promise<void> {
 
 export interface BrowserDownloadContext {
   session: Session
+  requireCurrent(): void
   tabIds(): string[]
   target(tabId: string): WebContents
   attach(tabId: string): WebContents
@@ -772,6 +773,7 @@ export function createBrowserRegistry(
       isolatedSession = session.fromPartition(`${LOCAL_PARTITION_PREFIX}${randomUUID()}`)
     if (agentIsolated) agentSessionTombstones.add(isolatedSession)
     let boundary: BrowserNetwork | null = null
+    let draining: Promise<void> | null = null
     let closing: Promise<void> | null = null
     const ownedDownloads = new Map<Electron.DownloadItem, Promise<void>>()
     const ownedPublications = new Set<Promise<void>>()
@@ -790,7 +792,7 @@ export function createBrowserRegistry(
       )
       if (
         disposed ||
-        (downloadSlot !== undefined && closing) ||
+        (downloadSlot !== undefined && draining) ||
         !entry ||
         blocksSessionClear(entry.context) ||
         entry.view.webContents.isDestroyed()
@@ -1067,10 +1069,11 @@ export function createBrowserRegistry(
       ready: initializing,
       close() {
         if (closing) return closing
-        isolatedSession.webRequest.onBeforeRequest((_details, callback) =>
-          callback({ cancel: true })
-        )
-        closing = network
+        if (!draining)
+          isolatedSession.webRequest.onBeforeRequest((_details, callback) =>
+            callback({ cancel: true })
+          )
+        draining ??= network
           .then(async (boundary) => {
             boundary.revoke()
             await initializing.catch(() => undefined)
@@ -1096,21 +1099,26 @@ export function createBrowserRegistry(
                   await boundary.close()
                 } finally {
                   if (localOrigin || agentIsolated) await isolatedSession.clearStorageData()
-                  if (downloadSlot !== undefined) {
-                    isolatedSession.flushStorageData()
-                    await isolatedSession.cookies.flushStore()
-                  }
                 }
               }
             }
-          })
-          .then(() => {
-            contexts.delete(context)
           })
           .finally(() => {
             if (!agentIsolated) isolatedSession.removeListener('will-download', handleDownload)
             if (downloadSlot === undefined) contexts.delete(context)
           })
+        closing = draining.then(async () => {
+          if (downloadSlot !== undefined) {
+            try {
+              isolatedSession.flushStorageData()
+              await isolatedSession.cookies.flushStore()
+            } catch (error) {
+              closing = null
+              throw error
+            }
+          }
+          contexts.delete(context)
+        })
         return closing
       },
     }
@@ -2043,12 +2051,10 @@ export function createBrowserRegistry(
     const openingHistoryEpoch = historyClearEpoch
     const url = input ? normalizeBrowserInput(input) : null
     const source = popup?.pendingSource
-    const context =
-      source && (source.context.agentIsolated || source.context.downloadProfile)
-        ? source.context
-        : url?.origin === apiOrigin
-          ? createContext(apiOrigin)
-          : remoteContext
+    let context = remoteContext
+    if (source && (source.context.agentIsolated || source.context.downloadProfile))
+      context = source.context
+    else if (url?.origin === apiOrigin) context = createContext(apiOrigin)
     await context.ready
     if (popup && (!source || entries.get(source.tabId) !== source)) {
       retireContext(context)
@@ -2340,8 +2346,9 @@ export function createBrowserRegistry(
       const openingEpoch = clearEpoch
       const openingProfileEpoch = profileClearEpoch
       let closing: Promise<void> | null = null
+      let retired = false
       const current = () => {
-        if (disposed || closing || downloadContexts.get(slot) !== context)
+        if (disposed || retired || downloadContexts.get(slot) !== context)
           throw new Error(BROWSER_ERROR.targetClosed)
         if (staleAfterClear(context, openingEpoch, openingProfileEpoch))
           throw new Error(BROWSER_ERROR.cdpBusy)
@@ -2354,12 +2361,18 @@ export function createBrowserRegistry(
       }
       const release = () => {
         if (closing) return closing
-        closing = Promise.resolve().then(async () => {
-          for (const entry of [...entries.values()])
-            if (entry.context === context) closeEntry(entry)
-          await context.close()
-          if (downloadContexts.get(slot) === context) downloadContexts.delete(slot)
-        })
+        retired = true
+        closing = Promise.resolve()
+          .then(async () => {
+            for (const entry of [...entries.values()])
+              if (entry.context === context) closeEntry(entry)
+            await context.close()
+            if (downloadContexts.get(slot) === context) downloadContexts.delete(slot)
+          })
+          .catch((error) => {
+            closing = null
+            throw error
+          })
         return closing
       }
       try {
@@ -2371,6 +2384,7 @@ export function createBrowserRegistry(
       }
       return {
         session: context.session,
+        requireCurrent: current,
         tabIds: () => {
           current()
           return [...entries.values()]

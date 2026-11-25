@@ -547,6 +547,13 @@ test('background browser registration preserves the current view, project, layou
   assert.equal(state.tabs[0].browserPageOwned, true)
   assert.equal(state.tabs[0].keepVisibleWhenNarrow, true)
   assert.deepEqual({ ...state, tabs: [] }, original)
+  const backgroundLiterature = transformSync(
+    `const actions = {${action}}; actions.openWorkbenchView('literature', { preserveProject: true, background: true })`,
+    { loader: 'ts', format: 'cjs' }
+  ).code
+  runInNewContext(backgroundLiterature, { ...context, literatureNavigation })
+  assert.equal(state.tabs[1].libraryCategory, 'literature')
+  assert.deepEqual({ ...state, tabs: [] }, original)
 })
 
 test('browser navigation preserves layout for in-page links and reveals split layout for web sources', () => {
@@ -614,19 +621,28 @@ test('downloads keep the sidebar state from before the first download page was r
   const action = block(storeSource, 'openWorkbenchView: (view, options) =>', 'toggleModulePanel:')
   const compiled = transformSync(
     `const actions = {${action}};
+     actions.openWorkbenchView('browser', { preserveProject: true, background: true, browserPageId: 'login-popup', downloadPage: true });
      for (const browserPageId of ['download-page', 'login-popup', 'download-page'])
-       actions.openWorkbenchView('browser', { preserveProject: true, browserPageId, downloadPage: true });`,
+       actions.openWorkbenchView('browser', { preserveProject: true, browserPageId, browserPageOwned: true, downloadPage: true, keepVisibleWhenNarrow: true });`,
     { loader: 'ts', format: 'cjs' }
   ).code
   for (const layout of [
     DEFAULT_PROJECT_LAYOUT,
     { ...DEFAULT_PROJECT_LAYOUT, open: true },
     { ...DEFAULT_PROJECT_LAYOUT, open: true, conversationFull: true },
+    { ...DEFAULT_PROJECT_LAYOUT, open: true, full: true, taskTab: true },
   ]) {
     let state = {
       mainView: 'resource',
       homeSelectedProjectId: 'project',
-      tabs: [] as WorkbenchTab[],
+      tabs: [
+        {
+          id: 'existing',
+          kind: 'browser',
+          title: 'Existing title',
+          browserPageId: 'download-page',
+        },
+      ] as WorkbenchTab[],
       workbenchLayout: layout,
     }
     runInNewContext(compiled, {
@@ -646,10 +662,17 @@ test('downloads keep the sidebar state from before the first download page was r
     })
     assert.equal(state.workbenchLayout.open, true)
     assert.equal(state.tabs.length, 2)
+    assert.equal(state.tabs[0].id, 'existing')
+    assert.equal(state.tabs[0].title, 'Existing title')
+    assert.equal(state.tabs[0].browserPageOwned, true)
+    assert.equal(state.tabs[0].keepVisibleWhenNarrow, true)
     const marker = state.tabs[0].downloadWorkbench
     assert.ok(marker)
-    assert.equal(marker, state.tabs[1].downloadWorkbench)
-    const temporarilyOpened = !layout.open || layout.conversationFull
+    assert.deepEqual(marker, state.tabs[1].downloadWorkbench)
+    const temporarilyOpened =
+      !layout.open || layout.conversationFull || layout.full || layout.taskTab
+    assert.equal(marker.restore?.full, temporarilyOpened ? layout.full : undefined)
+    assert.equal(marker.restore?.taskTab, temporarilyOpened ? layout.taskTab : undefined)
     assert.equal(marker.restore?.open, temporarilyOpened ? layout.open : undefined)
     assert.equal(
       marker.restore?.conversationFull,
@@ -1402,7 +1425,11 @@ test('closing an automatically opened download side panel removes its tabs witho
     restore: { open: false, full: false, taskTab: false, conversationFull: false },
   }
   const first = { ...closingBrowser, downloadWorkbench }
-  const second = { ...first, id: 'second-download-page' }
+  const second = {
+    ...first,
+    downloadWorkbench: structuredClone(downloadWorkbench),
+    id: 'second-download-page',
+  }
   const existing: WorkbenchTab = {
     id: 'existing',
     kind: 'new_tab',
@@ -1448,6 +1475,15 @@ test('closing a download preserves a sidebar and browser tab the user already ha
   assert.equal(state.workbenchLayout, initial.workbenchLayout)
   assert.equal(state.activeTab, existing.id)
   assert.deepEqual([...state.tabs], [OVERVIEW_TAB, existing])
+  const restored = { open: true, full: true, taskTab: true, conversationFull: false }
+  const fullPage = { ...download, downloadWorkbench: { restore: restored } }
+  const fullState = closeWorkbenchForTest(
+    new Map([['project', workspace]]),
+    browserClosingState([OVERVIEW_TAB, existing, fullPage]),
+    fullPage.id
+  )
+  assert.equal(fullState.activeTab, existing.id)
+  assert.deepEqual({ ...fullState.workbenchLayout }, { ...DEFAULT_PROJECT_LAYOUT, ...restored })
 })
 
 test('closing an inactive temporary download does not hide a tab the user switched to', () => {

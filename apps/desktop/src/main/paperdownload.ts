@@ -56,7 +56,9 @@ interface Lease {
   scope: string
   expires: number
   ready: Promise<void>
-  closing: Promise<void> | null
+  draining?: Promise<void>
+  closing?: Promise<void>
+  syncFailed?: boolean
   context?: BrowserDownloadContext
   broker?: CdpBroker
   scratch?: string
@@ -214,8 +216,15 @@ export async function createDownloadBrowserTransport(options: {
     const lease = leases.get(id)
     if (!lease) return Promise.resolve()
     if (lease.closing) return lease.closing
-    lease.closing = (async () => {
+    lease.draining ??= (async () => {
       await lease.ready.catch(() => undefined)
+      try {
+        await lease.broker?.stop()
+      } finally {
+        await Promise.allSettled([...lease.operations])
+      }
+    })()
+    lease.closing = (async () => {
       const failures: unknown[] = []
       const clean = async (step: () => void | Promise<void> | undefined) => {
         try {
@@ -224,8 +233,7 @@ export async function createDownloadBrowserTransport(options: {
           failures.push(error)
         }
       }
-      await clean(() => lease.broker?.stop())
-      await Promise.allSettled([...lease.operations])
+      await clean(() => lease.draining)
       await clean(() => lease.context?.dispose())
       await Promise.allSettled([...lease.publications])
       await clean(() => closeWriter(lease))
@@ -233,7 +241,10 @@ export async function createDownloadBrowserTransport(options: {
       if (lease.staging) await rm(lease.staging, { recursive: true, force: true })
       if (lease.scratch) await rm(lease.scratch, { recursive: true, force: true })
       if (leases.get(id) === lease) leases.delete(id)
-    })()
+    })().catch((error) => {
+      delete lease.closing
+      throw error
+    })
     return lease.closing
   }
   const revoke = async (): Promise<void> => {
@@ -247,17 +258,27 @@ export async function createDownloadBrowserTransport(options: {
     const registry = options.registry()
     if (!registry || closed) throw new Error('browser_unavailable')
     let lease = leases.get(id)
-    if (lease && (lease.scope !== scope || lease.expires <= Date.now()))
+    if (lease && lease.scope !== scope) throw new Error('invalid_request')
+    if (lease && lease.expires <= Date.now()) {
+      if (!lease.draining)
+        void release(id).catch(() => options.log('[download-browser] cleanup failed'))
       throw new Error('invalid_request')
+    }
     if (!lease) {
-      if ([...leases.values()].some((value) => value.slot === slot)) throw new Error('browser_busy')
+      const occupied = [...leases].find(([, value]) => value.slot === slot)
+      if (occupied) {
+        if (occupied[1].expires > Date.now() || occupied[1].draining)
+          throw new Error('browser_busy')
+        await release(occupied[0])
+        pool.check()
+        return allocate(id, slot, scope)
+      }
       lease = {
         slot,
         sessionId,
         scope,
         expires: Date.now() + ACTIVE_TTL,
         ready: Promise.resolve(),
-        closing: null,
         publications: new Set(),
         operations: new Set(),
         interaction: false,
@@ -265,11 +286,12 @@ export async function createDownloadBrowserTransport(options: {
       leases.set(id, lease)
       const owned = lease
       const requireCurrent = () => {
-        if (owned.closing || closed) throw new Error('lease_closed')
+        if (owned.draining || owned.expires <= Date.now() || closed) throw new Error('lease_closed')
         if (!options.registry()) {
           void release(id).catch(() => options.log('[download-browser] cleanup failed'))
           throw new Error('lease_closed')
         }
+        owned.context?.requireCurrent()
       }
       owned.ready = (async () => {
         const scratch = await mkdtemp(join(tmpdir(), 'scholarseed-paper-dl-'))
@@ -342,7 +364,7 @@ export async function createDownloadBrowserTransport(options: {
         const context = await registry.createDownloadContext(slot, handleDownload)
         owned.context = context
         const operation = <Result>(action: () => Promise<Result>): Promise<Result> => {
-          if (owned.closing || closed) return Promise.reject(new Error('lease_closed'))
+          if (owned.draining || closed) return Promise.reject(new Error('lease_closed'))
           const pending = Promise.resolve().then(() => {
             requireCurrent()
             return action()
@@ -366,12 +388,10 @@ export async function createDownloadBrowserTransport(options: {
           closeTarget: (tabId) => context.closeTarget(tabId),
           cookies: () =>
             operation(async () => {
-              context.tabIds()
               return (await context.session.cookies.get({})).map(protocolCookie)
             }),
           setCookies: (cookies) =>
             operation(async () => {
-              context.tabIds()
               const converted = cookies.map(nativeCookie)
               for (const cookie of converted) {
                 requireCurrent()
@@ -438,7 +458,7 @@ export async function createDownloadBrowserTransport(options: {
       await release(id)
       throw error
     }
-    if (closed || lease.closing || !options.registry()) throw new Error('lease_closed')
+    if (closed || lease.draining || !options.registry()) throw new Error('lease_closed')
     lease.expires = Date.now() + ACTIVE_TTL
     return lease
   }
@@ -499,9 +519,10 @@ export async function createDownloadBrowserTransport(options: {
       } else if (payload.action === 'release') await release(payload.id)
       else {
         const lease = leases.get(payload.id)
-        if (!lease || lease.closing || lease.expires <= Date.now()) throw new Error('lease_closed')
+        if (!lease || lease.draining || lease.expires <= Date.now()) throw new Error('lease_closed')
         await lease.ready
-        if (lease.closing || !options.registry()) throw new Error('lease_closed')
+        if (lease.draining || lease.expires <= Date.now() || !options.registry())
+          throw new Error('lease_closed')
         if (payload.action !== 'ping') throw new Error('invalid_request')
         lease.expires = Date.now() + ACTIVE_TTL
         if (payload.interaction !== undefined && typeof payload.interaction !== 'boolean')
@@ -519,7 +540,7 @@ export async function createDownloadBrowserTransport(options: {
             const pending = prompt ? ({ prompt } as NonNullable<Lease['login']>) : undefined
             lease.login = pending
             lease.context!.setLoginPrompt(prompt, (choice) => {
-              if (pending && !lease.closing && lease.login === pending && !pending.choice)
+              if (pending && !lease.draining && lease.login === pending && !pending.choice)
                 pending.choice = choice
             })
             const tabId = lease.context!.tabIds().at(-1)
@@ -542,6 +563,13 @@ export async function createDownloadBrowserTransport(options: {
         )
           ? error.message
           : 'browser_operation_failed'
+      if (message === 'browser_operation_failed') {
+        let category = 'operation_failed'
+        if (error instanceof SyntaxError) category = 'malformed_json'
+        if (error instanceof Error && error.message === 'request_too_large')
+          category = 'request_too_large'
+        options.log(`[download-browser] request failed: ${category}`)
+      }
       response
         .writeHead(400, { 'Content-Type': 'application/json' })
         .end(JSON.stringify({ ok: false, error: message }))
@@ -563,9 +591,20 @@ export async function createDownloadBrowserTransport(options: {
   port = (server.address() as { port: number }).port
   const timer = setInterval(() => {
     for (const [id, lease] of leases) {
+      if (lease.draining) continue
       if (lease.expires <= Date.now())
         void release(id).catch(() => options.log('[download-browser] cleanup failed'))
-      else if (!lease.closing) void lease.broker?.syncTargets().catch(() => {})
+      else
+        void lease.broker?.syncTargets().then(
+          () => {
+            lease.syncFailed = false
+          },
+          () => {
+            if (!lease.syncFailed && !lease.draining)
+              options.log('[download-browser] target sync failed')
+            lease.syncFailed = true
+          }
+        )
     }
   }, SWEEP_INTERVAL)
   timer.unref()
@@ -575,15 +614,23 @@ export async function createDownloadBrowserTransport(options: {
     revoke,
     close() {
       if (stopping) return stopping
-      closed = true
-      clearInterval(timer)
-      stopping = (async () => {
+      let listenerClosed: Promise<void> | undefined
+      if (!closed) {
+        closed = true
+        clearInterval(timer)
         server.closeAllConnections()
-        await new Promise<void>((resolve) => server.close(() => resolve()))
+        listenerClosed = new Promise<void>((resolve) => server.close(() => resolve()))
+      }
+      stopping = (async () => {
+        await listenerClosed
         await revoke()
         await rm(workRoot, { recursive: true, force: true })
-        pool.close()
       })()
+        .catch((error) => {
+          stopping = null
+          throw error
+        })
+        .then(() => pool.close())
       return stopping
     },
   }

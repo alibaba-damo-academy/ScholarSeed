@@ -152,6 +152,7 @@ const BACKEND_STARTUP_PHASE = Object.freeze({
   environment: 'environment',
   log: 'backend-log',
   agent: 'agent-transport',
+  download: 'download-transport',
   browser: 'browser-environment',
   texlive: 'texlive-environment',
   control: 'control-listen',
@@ -1164,6 +1165,7 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
         : null
     handle.agentTransport = agentTransport
     if (productConfig.features.browser && options.downloadBrowser) {
+      enterPhase(BACKEND_STARTUP_PHASE.download)
       try {
         handle.downloadTransport = await createDownloadBrowserTransport({
           registry: options.downloadBrowser,
@@ -1185,6 +1187,10 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
         })
       } catch (error) {
         log(`[shell] download browser unavailable: ${String(error)}\n`)
+      } finally {
+        log(
+          `[shell] download transport preparation elapsedMs=${Math.round(performance.now() - phaseStartedAt)}\n`
+        )
       }
     }
     enterPhase(BACKEND_STARTUP_PHASE.browser)
@@ -1419,7 +1425,11 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     }
     proc.stdout?.setEncoding('utf8').on('data', onData)
     proc.stderr?.setEncoding('utf8').on('data', onData)
-    proc.once('error', (error) => {
+    proc.on('error', (error) => {
+      if (proc.pid !== undefined && proc.exitCode === null && proc.signalCode === null) {
+        persist('[shell] backend child error before observed exit\n')
+        return
+      }
       control.close()
       void agentTransport?.close()
       void handle.downloadTransport
@@ -1591,11 +1601,12 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     })
     .finally(async () => {
       if (handle.error) diagnostic('failed')
-      if (handle.proc && !handle.stopping) return
+      if (handle.proc) return
       await drainBackendResources(
         () => handle.agentTransport?.close(),
         () => handle.downloadTransport?.close(),
-        ...(handle.proc ? [] : [() => releaseBackendTexCache(handle), finish])
+        () => releaseBackendTexCache(handle),
+        finish
       )
     })
 
@@ -1644,9 +1655,8 @@ async function finishBackendStop(handle: BackendHandle): Promise<BackendStopResu
       backendFamilyResults.set(handle, familyClean)
       backendFamilies.delete(handle)
     }
-    if (stopError) throw stopError
     if (proc && proc.pid !== undefined && proc.exitCode === null && proc.signalCode === null)
-      throw new Error('backend process exit was not observed')
+      throw stopError ?? new Error('backend process exit was not observed')
     // Also join provisioning that was in flight when stop was requested. Its
     // stopping check forbids a late spawn, and its finally closes any early log.
     await drainBackendResources(
@@ -1654,7 +1664,10 @@ async function finishBackendStop(handle: BackendHandle): Promise<BackendStopResu
       () => backendDrains.get(handle),
       () => handle.agentTransport?.close(),
       () => handle.downloadTransport?.close(),
-      () => releaseBackendTexCache(handle)
+      () => releaseBackendTexCache(handle),
+      () => {
+        if (stopError) throw stopError
+      }
     )
     if (!proc || proc.pid === undefined) return NO_BACKEND_STOP
     const result: BackendStopResult = Object.freeze({

@@ -40,9 +40,11 @@ test(
   'Chromium rejects publisher domain cookies at public and private suffixes',
   { timeout: 30000 },
   async (context) => {
-    const temporary = await mkdtemp(join(tmpdir(), 'browser-cookie-boundary-'))
+    const temporary = await realpath(await mkdtemp(join(tmpdir(), 'browser-cookie-boundary-')))
     const fixture = nativeFixture(context, () => rm(temporary, { recursive: true, force: true }))
-    const app = await fixture.launch(() => launchRegistryProbe('', temporary))
+    const app = await fixture.launch(() =>
+      launchRegistryProbe('', temporary, false, join(temporary, 'home'), false, false, true)
+    )
     const config = await app.evaluate(async () => {
       const state = globalThis as unknown as BrowserFixture
       await state.ready
@@ -550,6 +552,51 @@ test(
       }
     })
     assert.deepEqual(result, { failure: BROWSER_ERROR.partialClear, remaining: 0, blocked: true })
+  }
+)
+
+test(
+  'a failed publisher flush can be retried without reviving the original context',
+  { timeout: 30_000 },
+  async (context) => {
+    const temporary = await mkdtemp(join(tmpdir(), 'browser-download-flush-'))
+    const fixture = nativeFixture(context, () => rm(temporary, { recursive: true, force: true }))
+    const app = await fixture.launch(() => launchRegistryProbe('', temporary))
+    const result = await app.evaluate(async () => {
+      const state = globalThis as unknown as BrowserFixture
+      await state.ready
+      const { registry } = state
+      const profile = await registry.createDownloadContext(1)
+      const cookies = profile.session.cookies
+      const flush = cookies.flushStore.bind(cookies)
+      try {
+        cookies.flushStore = async () => {
+          throw new Error('flush failed')
+        }
+        const failure = await profile.dispose().then(
+          () => null,
+          (error: Error) => error.message
+        )
+        const blocked = await registry.createDownloadContext(1).then(
+          () => false,
+          () => true
+        )
+        const retired = await profile.createTarget('about:blank', true).then(
+          () => false,
+          () => true
+        )
+        cookies.flushStore = flush
+        await profile.dispose()
+        const fresh = await registry.createDownloadContext(1)
+        fresh.requireCurrent()
+        await fresh.dispose()
+        return { failure, blocked, retired }
+      } finally {
+        cookies.flushStore = flush
+        await registry.dispose()
+      }
+    })
+    assert.deepEqual(result, { failure: 'flush failed', blocked: true, retired: true })
   }
 )
 
