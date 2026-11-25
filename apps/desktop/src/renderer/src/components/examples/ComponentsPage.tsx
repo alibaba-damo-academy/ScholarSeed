@@ -296,7 +296,7 @@ import {
 } from '../ui'
 
 const examplesPageClassName =
-  'box-border grid h-screen min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--vds-bg-white-default)] p-[var(--vds-space-6)] font-[var(--vds-font-main)] text-[var(--vds-text-primary)] max-[860px]:p-[var(--vds-space-4)] [&_*]:scroll-mt-[var(--vds-space-6)]'
+  'box-border grid h-screen min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--vds-bg-white-default)] [--vds-example-page-padding:var(--vds-space-6)] p-[var(--vds-example-page-padding)] !pr-0 font-[var(--vds-font-main)] text-[var(--vds-text-primary)] max-[860px]:[--vds-example-page-padding:var(--vds-space-4)] [&_*]:scroll-mt-[var(--vds-space-6)]'
 
 const chartSampleClassName =
   'grid w-[min(520px,100%)] gap-[var(--vds-space-8)] [--vds-chart-blue:#3478b9] [--vds-chart-green:#2f7d3d] [--vds-chart-purple:#6f3df4]'
@@ -7886,11 +7886,11 @@ export function ComponentsPage({
   return (
     <main className={examplesPageClassName}>
       {externalNavigation?.renderToolbar ? (
-        <div className="mb-[var(--vds-space-5)]">
+        <div className="mb-[var(--vds-space-5)] pr-[var(--vds-example-page-padding)]">
           {externalNavigation.renderToolbar(activeExample, selectExample)}
         </div>
       ) : (
-        <header className="mb-[var(--vds-space-6)] flex flex-wrap items-center justify-between gap-[var(--vds-space-4)]">
+        <header className="mb-[var(--vds-space-6)] flex flex-wrap items-center justify-between gap-[var(--vds-space-4)] pr-[var(--vds-example-page-padding)]">
           <div className="grid gap-[var(--vds-space-2)]">
             <h1 className="m-0 text-[length:var(--vds-font-headline)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-headline)]">
               {externalNavigation?.heading ?? t('title')}
@@ -7933,34 +7933,47 @@ export function ComponentsPage({
         </header>
       )}
 
-      <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_minmax(0,3fr)] items-start gap-[var(--vds-space-5)]">
+      <div
+        className="grid h-full min-h-0 grid-cols-[180px_minmax(0,1fr)] items-start gap-[var(--vds-space-5)]"
+        data-testid="component-list-layout"
+      >
         <aside
-          className="sticky top-[var(--vds-space-6)] grid max-h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-[var(--vds-space-3)] self-stretch overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-card-border)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-3)] shadow-[var(--vds-shadow-1-center)]"
+          className="grid h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-[var(--vds-space-3)] overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-card-border)] bg-[var(--vds-bg-white-default)] shadow-[var(--vds-shadow-1-center)]"
           aria-label={t('shell.menu')}
         >
-          <div className="px-[var(--vds-space-2)] text-[13px] font-[var(--vds-fw-medium)] uppercase leading-[var(--vds-lh-caption)] text-[var(--vds-text-secondary)]">
+          <div className="px-[var(--vds-space-3)] pt-[var(--vds-space-3)] text-[13px] font-[var(--vds-fw-medium)] uppercase leading-[var(--vds-lh-caption)] text-[var(--vds-text-secondary)]">
             {externalNavigation?.title ?? t('shell.menu')}
           </div>
-          <nav className="grid min-h-0 content-start gap-[var(--vds-space-2)] overflow-auto pr-[var(--vds-space-1)]">
-            {externalNavigation
-              ? externalNavigation.renderDirectory(activeExample, selectExample)
-              : componentMenuGroups.map((group) => (
-                  <ComponentMenuGroup
-                    activeExample={activeExample}
-                    group={group}
-                    key={group.id}
-                    onOpenChange={(open) => setOpenMenuGroup(open ? group.id : null)}
-                    onSelect={setActiveExample}
-                    open={openMenuGroup === group.id}
-                  />
-                ))}
-          </nav>
+          <ScrollArea
+            overlay
+            className="h-full min-h-0 min-w-0"
+            viewportClassName="h-full px-[var(--vds-space-3)] pb-[var(--vds-space-3)]"
+            data-testid="component-menu-scroll"
+            viewportProps={{ 'data-testid': 'component-menu-viewport' }}
+          >
+            <nav className="grid min-w-0 content-start gap-[var(--vds-space-2)]">
+              {externalNavigation
+                ? externalNavigation.renderDirectory(activeExample, selectExample)
+                : componentMenuGroups.map((group) => (
+                    <ComponentMenuGroup
+                      activeExample={activeExample}
+                      group={group}
+                      key={group.id}
+                      onOpenChange={(open) => setOpenMenuGroup(open ? group.id : null)}
+                      onSelect={setActiveExample}
+                      open={openMenuGroup === group.id}
+                    />
+                  ))}
+            </nav>
+          </ScrollArea>
         </aside>
 
         <ScrollArea
           overlay
           className="h-full min-h-0 min-w-0"
-          viewportClassName="h-full min-h-0"
+          viewportClassName="h-full min-h-0 pr-[var(--vds-example-page-padding)]"
+          data-testid="component-page-scroll"
+          viewportProps={{ 'data-testid': 'component-page-viewport' }}
           aria-label={t('shell.preview')}
         >
           <Showcase
