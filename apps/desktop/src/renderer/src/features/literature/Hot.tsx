@@ -231,7 +231,7 @@ function VenueIcon({ url }: { url: string }): React.JSX.Element {
       aria-hidden
       image={webSearchSiteIconUrl(url)}
       fallback={<Globe className="size-[var(--vds-icon-6)]" />}
-      className="!size-[var(--vds-icon-7)] shrink-0 p-[var(--vds-border-width-1)] !bg-[var(--vds-surface-raised)] text-[var(--vds-text-tertiary)] ring-[length:calc(var(--vds-border-width-1)/2)] ring-inset ring-[var(--vds-divider-default)]"
+      className="!size-[var(--vds-icon-7)] shrink-0 border border-solid border-[var(--vds-border-default)] !bg-[var(--vds-surface-raised)] text-[var(--vds-text-tertiary)]"
     />
   )
 }
