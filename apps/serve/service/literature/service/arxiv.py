@@ -14,6 +14,7 @@ import asyncio
 import logging
 import re
 import time
+from uuid import NAMESPACE_URL, uuid5
 from xml.etree import ElementTree
 
 import httpx
@@ -271,4 +272,15 @@ async def latest_arxiv_version(base: str) -> tuple[str, int] | None:
                 return version
     except (TimeoutError, httpx.HTTPError, ElementTree.ParseError):
         return None
+    return None
+
+
+def arxiv_version_attachment_id(item_id: str, identifier: str) -> str:
+    return str(uuid5(NAMESPACE_URL, f"scholarseed:literature-arxiv:{item_id}:{identifier}"))
+
+
+def arxiv_attachment_identifier(item_id: str, attachment_id: str, name: str) -> str | None:
+    identifier = name.removesuffix(".pdf").replace("_", "/")
+    if arxiv_version_attachment_id(item_id, identifier) == attachment_id:
+        return identifier
     return None

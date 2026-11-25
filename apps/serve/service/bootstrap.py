@@ -16,6 +16,7 @@ import uuid
 from collections.abc import Awaitable, Callable, Iterable
 from contextlib import AbstractContextManager, ExitStack, asynccontextmanager, contextmanager
 from dataclasses import asdict, dataclass, field, replace
+from datetime import datetime
 from enum import StrEnum
 from functools import partial
 from pathlib import Path, PureWindowsPath
@@ -275,6 +276,7 @@ from service.perception.files import FILE_NAMES as PERCEPTION_FILE_NAMES
 from service.perception.files import publish_directory as publish_perception_directory
 from service.perception.policy import MAX_CONTEXT_CHARS, SOURCE_FILE_MISSING, TURN_EXTRACTION_BUDGET
 from service.perception.queries import MemoryQueries
+from service.perception.refresh import LiteratureRefresh
 from service.perception.store import MemorySchema as PerceptionSchema
 from service.perception.store import MemoryStore as PerceptionStore
 from service.perception.workspace import WorkspaceMemory
@@ -4382,6 +4384,28 @@ def _compose_app(
     )
     app.state.perception = perception_service
 
+    if app.state.ownership_axis == OWNERSHIP_AXIS_MACHINE:
+        perception_lifespan = app.router.lifespan_context
+
+        @asynccontextmanager
+        async def with_literature_refresh(application: FastAPI):
+            async with perception_lifespan(application):
+                refresh = LiteratureRefresh(
+                    activities,
+                    lambda: memory_access.actor(LOCAL_USER_ID),
+                    lambda: perception_service.last_literature_update(LOCAL_USER_ID),
+                    lambda user_id: perception_service.refresh_literature(LOCAL_USER_ID, user_id),
+                    datetime.now().astimezone(),
+                )
+                task = asyncio.create_task(refresh.run(), name="literature-memory-refresh")
+                try:
+                    yield
+                finally:
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+
+        app.router.lifespan_context = with_literature_refresh
+
     def perception_owner(principal_id: str) -> str:
         axis = str(getattr(app.state, OWNERSHIP_AXIS_STATE, "") or OWNERSHIP_AXIS_DEFAULT)
         return owner_id_for(principal_id, axis)
@@ -4408,7 +4432,7 @@ def _compose_app(
     def memory_summary(session_id, project_id, question, literature_ids):
         return session_memory.file_evidence(session_id)
 
-    async def prepare_memory(session_id, body, user_id, model_key):
+    async def prepare_memory(session_id, _body, user_id, model_key):
         try:
             memory_access.bind(memory_owner(session_id), user_id)
         except PermissionError:
@@ -4416,24 +4440,27 @@ def _compose_app(
         record = app.state.session_catalog.get(session_id)
         if record is None:
             return
-        selected = list(body.get("selected_literature_ids") or [])
-        active = body.get("active_document") or {}
-        if isinstance(active, dict) and active.get("kind") == "literature":
-            selected.append(str(active.get("source_id") or active.get("literature_id") or ""))
-        selected.extend(
-            ref.source_id
-            for ref in app.state.assistant.selection(session_id).refs
-            if ref.kind is ContextRefKind.LITERATURE
-        )
         project = project_for_session(session_id)
+        if project is None:
+            return
+        owner = perception_owner(record.principal_id)
+        if not perception_service.mode_enabled(owner, "project"):
+            return
+        objects = [
+            ("artifact", row["object_id"])
+            for row in perception_service.for_project(project.id).store.objects(owner)
+            if row["kind"] == "artifact"
+        ]
+        if not objects:
+            return
         with activities.enter(ActivityDomain.MODEL):
             try:
                 await perception_service.generate_summary(
-                    perception_owner(record.principal_id),
+                    owner,
                     user_id=user_id,
                     model_key=model_key,
-                    project_id=project.id if project else "",
-                    objects=None,
+                    project_id=project.id,
+                    objects=objects,
                     force=False,
                     session_id=session_id,
                     budget_seconds=TURN_EXTRACTION_BUDGET,
@@ -4827,8 +4854,8 @@ def _compose_app(
     register_global_routes(
         app,
         catalogue_repository=literature_repository,
-        migration_model=direct_model,
-        migration_activities=activities,
+        preview_model=direct_model,
+        preview_activities=activities,
     )
     register_papermeta_routes(app)
     register_hotpapers_routes(app)

@@ -202,8 +202,6 @@
   --vds-library-relation-trigger-min-height: 30px;
   --vds-library-relation-dialog-width: min(420px, calc(100vw - var(--vds-space-8)));
   --vds-library-relation-dialog-max-height: min(680px, 85vh);
-  --vds-library-migration-dialog-width: min(1160px, calc(100vw - var(--vds-space-8)));
-  --vds-library-migration-list-height: min(360px, 48vh);
   --vds-library-create-dialog-width: 390px;
   --vds-library-create-dialog-footer-margin-top: 18px;
   --vds-library-list-gap: 7px;

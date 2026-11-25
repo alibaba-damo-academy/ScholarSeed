@@ -95,10 +95,8 @@ import {
 } from './api'
 import { useWorkspaceController, selectionViewport, useDocumentWorkspace } from './workspace'
 import {
-  DOCUMENT_PANEL_REQUEST_KEY,
   PDF_PASSAGE_REQUEST_KEY,
   documentSelectionReveal,
-  type DocumentPanelRequest,
   type PdfPassageRequest,
 } from './workspace'
 import {
@@ -402,7 +400,6 @@ export function PdfDocument({
   const readingPrevious = useRef({ page: 1, scrollTop: 0, scrollLeft: 0 })
   useEffect(() => () => readingObserver?.flush(), [readingObserver])
   const reading = tab?.viewState
-  const panelRequest = reading?.[DOCUMENT_PANEL_REQUEST_KEY] as DocumentPanelRequest | undefined
   const passageRequest = reading?.[PDF_PASSAGE_REQUEST_KEY] as PdfPassageRequest | undefined
   const translationRatio = translationWidthRatio(reading?.[PDF_TRANSLATION_WIDTH_STATE_KEY])
   const translationResize = useRef<PdfTranslationResize | null>(null)
@@ -591,7 +588,6 @@ export function PdfDocument({
   const [hasText, setHasText] = useState(true)
   const viewportRef = useRef<HTMLDivElement>(null)
   const restoredViewportRef = useRef<HTMLDivElement | null>(null)
-  const openedPanelPage = useRef<DocumentPanelRequest | undefined>(undefined)
   const constrainedNavigationRef = useRef<{
     viewport: HTMLDivElement
     top: number
@@ -783,29 +779,17 @@ export function PdfDocument({
   useLayoutEffect(() => {
     const host = viewportRef.current
     if (!host) return
-    let lastSize: typeof size | undefined
     const observer = new ResizeObserver(([entry]) => {
       if (!entry || entry.contentRect.width <= 0 || entry.contentRect.height <= 0) return
-      const nextSize = {
+      setSize({
         width: host.clientWidth,
         height: host.clientHeight,
         outerWidth: host.offsetWidth,
-      }
-      if (
-        lastSize &&
-        openedPanelPage.current &&
-        (lastSize.width !== nextSize.width || lastSize.height !== nextSize.height) &&
-        !zoomAnchorRef.current &&
-        !navigationAnchorRef.current
-      ) {
-        preserveReadingPosition()
-      }
-      lastSize = nextSize
-      setSize(nextSize)
+      })
     })
     observer.observe(host)
     return () => observer.disconnect()
-  }, [preserveReadingPosition])
+  }, [])
 
   useLayoutEffect(() => {
     const navigation = citationNavigationRef.current
@@ -928,7 +912,6 @@ export function PdfDocument({
     )
   }, [returnPosition, update])
 
-  const panelViewportSize = panelRequest?.page ? size : undefined
   // Restore page after tab remount or geometry changes. Scrolling itself does not trigger this effect.
   useLayoutEffect(() => {
     if (translationResize.current || navigationAnchorRef.current) return
@@ -971,7 +954,7 @@ export function PdfDocument({
     if (focus?.kind === 'citation' && focus.page === currentPage) {
       requestFocus({ kind: 'citation', page: currentPage, region: focus.region })
     }
-  }, [pageCount, scale, sidebar, translationLayoutOpen, panelViewportSize])
+  }, [pageCount, scale, sidebar, translationLayoutOpen])
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current
@@ -1002,19 +985,6 @@ export function PdfDocument({
         : null
   }, [sidebar, size])
   useEffect(() => setPageInput(String(currentPage)), [currentPage])
-
-  useEffect(() => {
-    if (!active || !panelRequest?.page || !pageCount || openedPanelPage.current === panelRequest)
-      return
-    openedPanelPage.current = panelRequest
-    requestFocus({
-      kind: 'page',
-      page: pageNumber(panelRequest.page, pageCount),
-      onReveal(sequence) {
-        setFocus((current) => (current?.sequence === sequence ? undefined : current))
-      },
-    })
-  }, [active, panelRequest, pageCount, requestFocus])
 
   useEffect(() => {
     const page = citationPages?.[0]?.page

@@ -1000,8 +1000,6 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-library-markdown-icon` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
 | `--vds-library-material-action-column` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-library-material-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-migration-dialog-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-migration-list-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-library-name-column` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-library-note-editor-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-library-note-toolbar-divider-height` | `src/renderer/src/design/layout.css` · `:root` | single |

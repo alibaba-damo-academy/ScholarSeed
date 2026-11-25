@@ -1221,49 +1221,6 @@ export interface LiteratureVersionPreview {
   saved?: boolean
 }
 
-export interface LiteratureVersionAnchor {
-  page: number
-  text: string
-  quads: number[][]
-  point?: [number, number] | null
-}
-
-export interface LiteratureVersionLocation extends LiteratureVersionAnchor {
-  start: number
-  context: string
-  precise: boolean
-}
-
-export type LiteratureVersionChoice =
-  | (LiteratureVersionLocation & { manual?: false })
-  | (LiteratureVersionAnchor & { manual: true })
-
-export interface LiteratureMigrationEntry {
-  id: string
-  comments: string[]
-  saved_comments?: string[]
-  state: 'ready' | 'review' | 'migrated'
-  locations: LiteratureVersionLocation[]
-  original: LiteratureVersionAnchor
-  saved: LiteratureVersionAnchor | null
-  hint: { page: number | null; text: string } | null
-  reason?: string
-  meaning_changed?: boolean
-}
-
-export interface LiteratureMigrationPreview {
-  source_revision: string
-  target_revision: string
-  entries: LiteratureMigrationEntry[]
-  analysis?: {
-    checked: number
-    total: number
-    model?: LiteratureMigrationModel
-    input_tokens?: number
-    output_tokens?: number
-  }
-}
-
 export function literatureDocumentSource(
   literatureId: string,
   attachment: LiteratureAttachmentSummary
@@ -1278,8 +1235,6 @@ export function literatureDocumentSource(
   }
 }
 
-export type LiteratureVersionSearches = Record<string, { text: string; page?: number }>
-export type LiteratureMigrationModel = 'qwen3.8-max' | 'qwen3.8-flash'
 export type LiteratureVersionLanguage = 'zh' | 'en'
 
 const versionPath = (item: string, ...parts: string[]): string =>
@@ -1301,60 +1256,6 @@ export const getSavedLiteratureVersionPreview = (
   `${versionPath(item, source, target, 'saved-preview')}?${new URLSearchParams({ language })}`,
   { cache: 'no-store' },
 )
-
-export const previewLiteratureMigration = (
-  item: string, source: string, target: string, searches: LiteratureVersionSearches,
-  recommendation?: { language: LiteratureVersionLanguage; model: LiteratureMigrationModel }
-): Promise<LiteratureMigrationPreview> => request(versionPath(item, source, target, 'migration-preview'), {
-  method: 'POST', body: JSON.stringify({
-    searches,
-    recommend: Boolean(recommendation),
-    ...recommendation,
-  }),
-})
-
-export const migrateLiteratureAnnotations = (
-  item: string, source: string, target: string,
-  preview: LiteratureMigrationPreview, searches: LiteratureVersionSearches,
-  choices: Record<string, LiteratureVersionChoice>
-): Promise<{ copied: number }> => request(versionPath(item, source, target, 'migrate'), {
-  method: 'POST',
-  body: JSON.stringify({
-    source_revision: preview.source_revision, target_revision: preview.target_revision, searches,
-    choices: Object.fromEntries(Object.entries(choices).map(([id, choice]) => [
-      id,
-      choice.manual
-        ? { page: choice.page, text: choice.text, quads: choice.quads }
-        : { page: choice.page, start: choice.start, text: choice.text },
-    ])),
-  }),
-})
-
-export const autoMigrateLiteratureAnnotations = (
-  item: string,
-  source: string,
-  target: string,
-  language: LiteratureVersionLanguage,
-  model: LiteratureMigrationModel
-): Promise<{ copied: number; comments: number; skipped: number }> =>
-  request(versionPath(item, source, target, 'auto-migrate'), {
-    method: 'POST',
-    body: JSON.stringify({ language, model }),
-  })
-
-export const resetLiteratureMigration = (
-  item: string,
-  source: string,
-  target: string,
-  preview: LiteratureMigrationPreview
-): Promise<{ removed: number }> =>
-  request(versionPath(item, source, target, 'reset-migration'), {
-    method: 'POST',
-    body: JSON.stringify({
-      source_revision: preview.source_revision,
-      target_revision: preview.target_revision,
-    }),
-  })
 
 export const checkLiteratureVersions = (item: string): Promise<{
   state: 'unsupported' | 'cached' | 'unavailable' | 'unchanged' | 'found'

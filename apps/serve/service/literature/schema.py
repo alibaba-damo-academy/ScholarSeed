@@ -36,11 +36,6 @@ class AttachmentRole(str, Enum):
     VERSION = "version"
 
 
-class VersionSuggestionModel(str, Enum):
-    MAX = "qwen3.8-max"
-    FLASH = "qwen3.8-flash"
-
-
 PDF_MEDIA_TYPE = "application/pdf"
 PNG_MEDIA_TYPE = "image/png"
 BINARY_MEDIA_TYPE = "application/octet-stream"
