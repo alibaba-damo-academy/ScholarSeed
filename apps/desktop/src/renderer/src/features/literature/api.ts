@@ -2,6 +2,7 @@ import type { GenerationPreviewData } from '../../api'
 import type {
   ApiFailure,
   ConversationSearchResult,
+  LiteratureAttachmentSummary,
   LiteratureCounts,
   LiteratureDetail,
   LiteratureFacets,
@@ -18,6 +19,7 @@ import type {
   LiteratureUpdate,
   ResultLibraryState,
 } from '../../contracts/literature'
+import type { LiteratureDocumentSource } from '../../contracts/workbench'
 import type { PaperMetaPayload, PaperMetaQuery } from './metadata'
 import type { HotList, HotPaperDetail } from './hotpapers'
 import type { InsightRequest } from './insights'
@@ -369,11 +371,12 @@ export const fetchArxivFulltext = (id: string): Promise<LiteratureDetail> =>
 export const uploadLiteratureAttachment = (
   id: string,
   file: File,
-  primary = false
+  primary = false,
+  version = false
 ): Promise<unknown> => {
   const body = new FormData()
   body.append('file', file, file.name)
-  return request(`/literatures/${encodeURIComponent(id)}/attachments?primary=${String(primary)}`, {
+  return request(`/literatures/${encodeURIComponent(id)}/attachments?primary=${String(primary)}&version=${String(version)}`, {
     method: 'POST',
     body,
   })
@@ -1190,3 +1193,172 @@ export async function attachHeldFulltext(
   }
   return outcome
 }
+
+export interface LiteratureVersionPassage {
+  page: number
+  text: string
+  segments?: readonly { page: number; text: string }[]
+}
+
+export interface LiteratureVersionPreviewPoint {
+  title: string
+  sentences: string[]
+  category?: 'method' | 'result' | 'conclusion'
+  sources?: {
+    original: LiteratureVersionPassage | null
+    updated: LiteratureVersionPassage | null
+  }
+}
+
+export interface LiteratureVersionPreview {
+  state: 'unavailable' | 'unchanged' | 'changed'
+  impact: 'core' | 'extension' | 'uncertain'
+  change: 'core' | 'case_with_appendix' | 'case' | 'topic' | 'unclear'
+  topic: string
+  sections?: LiteratureVersionPreviewPoint[]
+  revisions?: { original: string; updated: string }
+  preview?: string
+  saved?: boolean
+}
+
+export interface LiteratureVersionAnchor {
+  page: number
+  text: string
+  quads: number[][]
+  point?: [number, number] | null
+}
+
+export interface LiteratureVersionLocation extends LiteratureVersionAnchor {
+  start: number
+  context: string
+  precise: boolean
+}
+
+export type LiteratureVersionChoice =
+  | (LiteratureVersionLocation & { manual?: false })
+  | (LiteratureVersionAnchor & { manual: true })
+
+export interface LiteratureMigrationEntry {
+  id: string
+  comments: string[]
+  saved_comments?: string[]
+  state: 'ready' | 'review' | 'migrated'
+  locations: LiteratureVersionLocation[]
+  original: LiteratureVersionAnchor
+  saved: LiteratureVersionAnchor | null
+  hint: { page: number | null; text: string } | null
+  reason?: string
+  meaning_changed?: boolean
+}
+
+export interface LiteratureMigrationPreview {
+  source_revision: string
+  target_revision: string
+  entries: LiteratureMigrationEntry[]
+  analysis?: {
+    checked: number
+    total: number
+    model?: LiteratureMigrationModel
+    input_tokens?: number
+    output_tokens?: number
+  }
+}
+
+export function literatureDocumentSource(
+  literatureId: string,
+  attachment: LiteratureAttachmentSummary
+): LiteratureDocumentSource {
+  return {
+    kind: 'literature',
+    literatureId,
+    attachmentId: attachment.id,
+    recordTarget: attachment.record_target,
+    path: attachment.name,
+    mediaType: attachment.media_type,
+  }
+}
+
+export type LiteratureVersionSearches = Record<string, { text: string; page?: number }>
+export type LiteratureMigrationModel = 'qwen3.8-max' | 'qwen3.8-flash'
+export type LiteratureVersionLanguage = 'zh' | 'en'
+
+const versionPath = (item: string, ...parts: string[]): string =>
+  `/literatures/${encodeURIComponent(item)}/versions/${parts.map(encodeURIComponent).join('/')}`
+
+export const activateLiteratureVersion = (item: string, target: string): Promise<void> =>
+  request(versionPath(item, target, 'activate'), { method: 'POST' })
+
+export const compareLiteratureVersion = (
+  item: string, source: string, target: string, language: LiteratureVersionLanguage, regenerate = false
+): Promise<LiteratureVersionPreview> => request(versionPath(item, source, target, 'preview'), {
+  method: 'POST',
+  body: JSON.stringify({ language, regenerate }),
+})
+
+export const getSavedLiteratureVersionPreview = (
+  item: string, source: string, target: string, language: LiteratureVersionLanguage
+): Promise<LiteratureVersionPreview | null> => request(
+  `${versionPath(item, source, target, 'saved-preview')}?${new URLSearchParams({ language })}`,
+  { cache: 'no-store' },
+)
+
+export const previewLiteratureMigration = (
+  item: string, source: string, target: string, searches: LiteratureVersionSearches,
+  recommendation?: { language: LiteratureVersionLanguage; model: LiteratureMigrationModel }
+): Promise<LiteratureMigrationPreview> => request(versionPath(item, source, target, 'migration-preview'), {
+  method: 'POST', body: JSON.stringify({
+    searches,
+    recommend: Boolean(recommendation),
+    ...recommendation,
+  }),
+})
+
+export const migrateLiteratureAnnotations = (
+  item: string, source: string, target: string,
+  preview: LiteratureMigrationPreview, searches: LiteratureVersionSearches,
+  choices: Record<string, LiteratureVersionChoice>
+): Promise<{ copied: number }> => request(versionPath(item, source, target, 'migrate'), {
+  method: 'POST',
+  body: JSON.stringify({
+    source_revision: preview.source_revision, target_revision: preview.target_revision, searches,
+    choices: Object.fromEntries(Object.entries(choices).map(([id, choice]) => [
+      id,
+      choice.manual
+        ? { page: choice.page, text: choice.text, quads: choice.quads }
+        : { page: choice.page, start: choice.start, text: choice.text },
+    ])),
+  }),
+})
+
+export const autoMigrateLiteratureAnnotations = (
+  item: string,
+  source: string,
+  target: string,
+  language: LiteratureVersionLanguage,
+  model: LiteratureMigrationModel
+): Promise<{ copied: number; comments: number; skipped: number }> =>
+  request(versionPath(item, source, target, 'auto-migrate'), {
+    method: 'POST',
+    body: JSON.stringify({ language, model }),
+  })
+
+export const resetLiteratureMigration = (
+  item: string,
+  source: string,
+  target: string,
+  preview: LiteratureMigrationPreview
+): Promise<{ removed: number }> =>
+  request(versionPath(item, source, target, 'reset-migration'), {
+    method: 'POST',
+    body: JSON.stringify({
+      source_revision: preview.source_revision,
+      target_revision: preview.target_revision,
+    }),
+  })
+
+export const checkLiteratureVersions = (item: string): Promise<{
+  state: 'unsupported' | 'cached' | 'unavailable' | 'unchanged' | 'found'
+}> => request(versionPath(item, 'check'), { method: 'POST' })
+
+export const downloadLiteratureVersion = (item: string, target: string): Promise<void> =>
+  request(versionPath(item, target, 'download'), { method: 'POST' })

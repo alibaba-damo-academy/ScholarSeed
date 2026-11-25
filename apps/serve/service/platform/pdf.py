@@ -11,7 +11,7 @@ import os
 import subprocess
 import sys
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from io import BytesIO
@@ -399,76 +399,84 @@ def pdf_page_body_text(payload: bytes, page_number: int, original_text: str) -> 
 
 
 def pdf_page_layout(payload: bytes, page_number: int) -> PdfPageLayout:
-    if page_number < 1:
-        raise PdfDocumentError("pdf_page_invalid")
+    return next(pdf_page_layouts(payload, (page_number,)))
+
+
+def pdf_page_layouts(payload: bytes, page_numbers: Sequence[int]) -> Iterator[PdfPageLayout]:
     try:
         with pdfplumber.open(BytesIO(payload), laparams=PDF_LAYOUT_PARAMETERS) as document:
-            if page_number > len(document.pages):
-                raise PdfDocumentError("pdf_page_invalid")
-            page = document.pages[page_number - 1]
-            raw_words = page.extract_words(use_text_flow=False, keep_blank_chars=False)
-            words = tuple(
-                PdfWord(
-                    text=str(word.get("text") or ""),
-                    bounds=_rect(word),
-                    block=int(word.get("blockno", 0)),
-                    line=int(word.get("line_no", index)),
-                )
-                for index, word in enumerate(raw_words)
-                if word.get("text")
-            )
-            characters = tuple(
-                PdfCharacter(
-                    str(character.get("text") or ""),
-                    _rect(character),
-                    str(character.get("fontname") or ""),
-                    float(character.get("size") or 0),
-                )
-                for character in page.chars
-                if character.get("text")
-            )
-            text_boxes = page.objects.get(PDF_TEXT_BOX_OBJECT, ())
-            vertical_text_boxes = page.objects.get(PDF_VERTICAL_TEXT_BOX_OBJECT, ())
-            fallback_lines = page.extract_text_lines(layout=False, return_chars=False)
-            blocks = tuple(
-                PdfTextBlock(str(line.get("text") or "").strip(), _rect(line), vertical)
-                for items, vertical in (
-                    (text_boxes or fallback_lines, False),
-                    (vertical_text_boxes, True),
-                )
-                for line in items
-                if str(line.get("text") or "").strip()
-            )
-            lines = tuple(
-                PdfTextLine(str(line.get("text") or "").strip(), _rect(line), vertical)
-                for key, vertical in (
-                    (PDF_TEXT_LINE_OBJECT, False),
-                    (PDF_VERTICAL_TEXT_LINE_OBJECT, True),
-                )
-                for line in page.objects.get(key, ())
-                if str(line.get("text") or "").strip()
-            )
-            links = tuple(
-                PdfLink(str(link.get("uri") or ""), _rect(link))
-                for link in page.hyperlinks
-                if link.get("uri")
-            )
-            return PdfPageLayout(
-                page=page_number,
-                width=float(page.width),
-                height=float(page.height),
-                rotation=int(page.rotation or 0),
-                text=page.extract_text(layout=False) or "",
-                words=words,
-                characters=characters,
-                blocks=blocks,
-                lines=lines,
-                links=links,
-            )
+            for page_number in page_numbers:
+                if not 1 <= page_number <= len(document.pages):
+                    raise PdfDocumentError("pdf_page_invalid")
+                page = document.pages[page_number - 1]
+                yield _page_layout(page, page_number)
+                page.close()
     except PdfDocumentError:
         raise
     except Exception as error:
         raise PdfDocumentError("pdf_document_invalid") from error
+
+
+def _page_layout(page: pdfplumber.page.Page, page_number: int) -> PdfPageLayout:
+    raw_words = page.extract_words(use_text_flow=False, keep_blank_chars=False)
+    words = tuple(
+        PdfWord(
+            text=str(word.get("text") or ""),
+            bounds=_rect(word),
+            block=int(word.get("blockno", 0)),
+            line=int(word.get("line_no", index)),
+        )
+        for index, word in enumerate(raw_words)
+        if word.get("text")
+    )
+    characters = tuple(
+        PdfCharacter(
+            str(character.get("text") or ""),
+            _rect(character),
+            str(character.get("fontname") or ""),
+            float(character.get("size") or 0),
+        )
+        for character in page.chars
+        if character.get("text")
+    )
+    text_boxes = page.objects.get(PDF_TEXT_BOX_OBJECT, ())
+    vertical_text_boxes = page.objects.get(PDF_VERTICAL_TEXT_BOX_OBJECT, ())
+    fallback_lines = page.extract_text_lines(layout=False, return_chars=False)
+    blocks = tuple(
+        PdfTextBlock(str(line.get("text") or "").strip(), _rect(line), vertical)
+        for items, vertical in (
+            (text_boxes or fallback_lines, False),
+            (vertical_text_boxes, True),
+        )
+        for line in items
+        if str(line.get("text") or "").strip()
+    )
+    lines = tuple(
+        PdfTextLine(str(line.get("text") or "").strip(), _rect(line), vertical)
+        for key, vertical in (
+            (PDF_TEXT_LINE_OBJECT, False),
+            (PDF_VERTICAL_TEXT_LINE_OBJECT, True),
+        )
+        for line in page.objects.get(key, ())
+        if str(line.get("text") or "").strip()
+    )
+    links = tuple(
+        PdfLink(str(link.get("uri") or ""), _rect(link))
+        for link in page.hyperlinks
+        if link.get("uri")
+    )
+    return PdfPageLayout(
+        page=page_number,
+        width=float(page.width),
+        height=float(page.height),
+        rotation=int(page.rotation or 0),
+        text=page.extract_text(layout=False) or "",
+        words=words,
+        characters=characters,
+        blocks=blocks,
+        lines=lines,
+        links=links,
+    )
 
 
 def pdf_document_text(payload: bytes, page_numbers: Sequence[int] | None = None) -> tuple[str, ...]:

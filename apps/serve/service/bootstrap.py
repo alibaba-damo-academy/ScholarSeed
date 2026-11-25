@@ -4824,7 +4824,12 @@ def _compose_app(
         retention=resource_retention,
         supervisor=version_supervisor,
     )
-    register_global_routes(app, catalogue_repository=literature_repository)
+    register_global_routes(
+        app,
+        catalogue_repository=literature_repository,
+        migration_model=direct_model,
+        migration_activities=activities,
+    )
     register_papermeta_routes(app)
     register_hotpapers_routes(app)
     literature_pdf = LiteraturePdf(literature_repository)
