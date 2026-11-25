@@ -54,6 +54,10 @@ export function MemorySettings(): React.JSX.Element | null {
   const clearGroup = memory.groups.find((group) => group.id === clearId)
   const directory = memory.groups.find((group) => group.id === directoryId)
   const files = directory ? memoryFiles(directory) : []
+  const clearDisabled = (group?: MemoryGroup): boolean =>
+    !group?.entries.length || Boolean(group.unavailable || memory.busy || !memory.librariesReady)
+  const hasMemory = (group: MemoryGroup): boolean =>
+    Boolean(group.unavailable || memoryFiles(group).length)
   const formatDate = (value: string): string =>
     new Intl.DateTimeFormat(i18n.language, {
       dateStyle: 'short',
@@ -106,7 +110,11 @@ export function MemorySettings(): React.JSX.Element | null {
             {title(group)}
           </Button>
           <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
-            {documents.length ? t('fileCount', { count: documents.length }) : t('empty')}
+            {group.unavailable
+              ? t('fileUnreadable')
+              : documents.length
+                ? t('fileCount', { count: documents.length })
+                : t('empty')}
           </span>
         </div>
         {documents.length > 0 && (
@@ -145,7 +153,7 @@ export function MemorySettings(): React.JSX.Element | null {
                 label={t('clear', { name: title(group) })}
                 title={undefined}
                 className="disabled:pointer-events-none"
-                disabled={!group.entries.length || memory.busy}
+                disabled={clearDisabled(group)}
                 data-testid={`memory-clear-${group.id}`}
                 onClick={() => setClearId(group.id)}
               />
@@ -239,7 +247,9 @@ export function MemorySettings(): React.JSX.Element | null {
               ))}
             </SettingsGroup>
           ) : (
-            <p className="text-[var(--vds-text-tertiary)]">{t('empty')}</p>
+            <p className="text-[var(--vds-text-tertiary)]">
+              {t(directory.unavailable ? 'fileUnreadable' : 'empty')}
+            </p>
           )}
         </div>
         <MemoryPreview
@@ -263,7 +273,7 @@ export function MemorySettings(): React.JSX.Element | null {
               <Switch
                 label={t('capture')}
                 checked={memory.captureEnabled}
-                disabled={memory.busy}
+                disabled={memory.busy || !memory.captureReady}
                 onCheckedChange={(value) => {
                   void Promise.resolve(memory.setCaptureEnabled?.(value)).catch(() =>
                     setOpenError(t('requestFailed'))
@@ -277,7 +287,7 @@ export function MemorySettings(): React.JSX.Element | null {
             <Switch
               label={t('global')}
               checked={memory.enabled.global}
-              disabled={memory.busy || memory.error}
+              disabled={memory.busy || !memory.librariesReady}
               onCheckedChange={(value) => {
                 void Promise.resolve(memory.setEnabled('global', value)).catch(() =>
                   setOpenError(t('requestFailed'))
@@ -290,7 +300,7 @@ export function MemorySettings(): React.JSX.Element | null {
             <Switch
               label={t('project')}
               checked={memory.enabled.project}
-              disabled={memory.busy || memory.error}
+              disabled={memory.busy || !memory.librariesReady}
               onCheckedChange={(value) => {
                 void Promise.resolve(memory.setEnabled('project', value)).catch(() =>
                   setOpenError(t('requestFailed'))
@@ -302,9 +312,7 @@ export function MemorySettings(): React.JSX.Element | null {
         </SettingsGroup>
       </PageSection>
       <PageSection title={t('global')}>
-        {memory.groups.some(
-          (group) => group.scope === 'global' && memoryFiles(group).length > 0
-        ) ? (
+        {memory.groups.some((group) => group.scope === 'global' && hasMemory(group)) ? (
           <SettingsGroup>
             {memory.groups.filter((group) => group.scope === 'global').map(row)}
           </SettingsGroup>
@@ -321,9 +329,7 @@ export function MemorySettings(): React.JSX.Element | null {
         )}
       </PageSection>
       <PageSection title={t('project')}>
-        {memory.groups.some(
-          (group) => group.scope === 'project' && memoryFiles(group).length > 0
-        ) ? (
+        {memory.groups.some((group) => group.scope === 'project' && hasMemory(group)) ? (
           <SettingsGroup>
             {memory.groups.filter((group) => group.scope === 'project').map(row)}
           </SettingsGroup>
@@ -362,7 +368,7 @@ export function MemorySettings(): React.JSX.Element | null {
               <AlertDialogCancel variant="ghost">{t('cancel')}</AlertDialogCancel>
               <AlertDialogAction
                 variant="danger"
-                disabled={memory.busy}
+                disabled={clearDisabled(clearGroup)}
                 data-testid="memory-clear-confirm"
                 onClick={(event) => {
                   event.preventDefault()

@@ -461,10 +461,14 @@ class WorkspaceMemory(MemoryService):
                                 },
                             }
                         )
+            unavailable = False
             try:
                 directory = open_directory(path.parent, (path.name,), create=False)
             except FileNotFoundError:
                 directory = None
+            except (OSError, ValueError):
+                directory = None
+                unavailable = True
             if directory:
                 try:
                     for dimension, filename in FILE_NAMES.items():
@@ -473,7 +477,10 @@ class WorkspaceMemory(MemoryService):
                         try:
                             content = file_bytes(directory, filename)
                             decoded = content.decode("utf-8")
+                            if content:
+                                modified = self.modified(directory, filename)
                         except (OSError, ValueError, UnicodeError):
+                            unavailable = True
                             documents.append(
                                 {
                                     "name": filename,
@@ -491,9 +498,7 @@ class WorkspaceMemory(MemoryService):
                                     "path": str(path / filename),
                                     "content": decoded,
                                     "dimension": UI_DIMENSIONS[dimension],
-                                    "updatedAt": datetime.fromtimestamp(
-                                        self.modified(directory, filename), UTC
-                                    ).isoformat(),
+                                    "updatedAt": datetime.fromtimestamp(modified, UTC).isoformat(),
                                 }
                             )
                 finally:
@@ -506,6 +511,7 @@ class WorkspaceMemory(MemoryService):
                     "path": str(path),
                     "entries": entries,
                     "documents": documents,
+                    **({"unavailable": True} if unavailable else {}),
                 }
             )
         return {
