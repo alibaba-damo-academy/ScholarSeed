@@ -77,7 +77,7 @@ test('workspace actions and native title inset stay inside split tab panes', asy
         import {MessageCircle, Minimize2, Maximize2, PanelRight} from 'lucide-react'
         import {Button, IconButton, Tooltip} from './src/renderer/src/components/ui'
         import {DOCK_DIVIDER_SIZE} from './src/renderer/src/features/workbench/layout'
-        import {DEFAULT_PROJECT_LAYOUT, projectWorkspacePresentation} from './src/layout'
+        import {DEFAULT_PROJECT_LAYOUT, projectConversationMode, projectWorkspacePresentation} from './src/layout'
         const t = value => value
         const PROJECT_GUIDE_ANCHORS = {workspace:'workspace',closeWorkspace:'closeWorkspace'}
         const patch = () => {}
@@ -92,10 +92,10 @@ test('workspace actions and native title inset stay inside split tab panes', asy
           const state = {modulePanelOpen:!scenario.leading}
           const conversationFull = false
           const conversationHeaderLeading = !scenario.leading
-          const conversationMode = scenario.full ? 'hidden' : 'split'
           const savedLayout = {...DEFAULT_PROJECT_LAYOUT,full:scenario.full,taskTab:scenario.full,open:true}
           const layout = projectWorkspacePresentation(savedLayout, scenario.fallback === true)
           const singlePaneFallback = layout !== savedLayout
+          const conversationMode = projectConversationMode(layout, false)
           const sidebarToggle = <IconButton label="Sidebar" icon={<PanelRight/>}/>
           const workspaceControls = () => <IconButton label="Workspace controls" icon={<MessageCircle/>}/>
           function TabBar({leading:leadingAction,actions,trailing}) {
