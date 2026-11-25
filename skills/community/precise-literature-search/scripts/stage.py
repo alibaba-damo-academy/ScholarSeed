@@ -567,6 +567,8 @@ def prepare_reading(run: Path, source: str) -> dict:
         raise ValueError("reading requires a settled download batch")
     manifest = read_download_manifest(run)
     validate_data("download-manifest", manifest)
+    if manifest.get("status") in {"failed", "cancelled", "action_required"}:
+        raise ValueError("reading requires a settled download batch")
     if any(
         p["status"] in {"failed", "action_required", "not_attempted"} for p in manifest["papers"]
     ):

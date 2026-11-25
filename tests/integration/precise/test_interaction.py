@@ -2,8 +2,32 @@ import unittest
 
 from interaction import DownloadOutput, LoginBudget
 
+LOGIN_PROMPT = (
+    b"Enter=login complete, retry group; n=Institute no access "
+    b"(marks whole platform; be cautious); s=skip group; q=stop login assistance: "
+)
+
 
 class DownloadOutputTests(unittest.TestCase):
+    def test_wrapped_console_groups_remain_distinct_without_retry_output(self):
+        events, controls = [], []
+        output = DownloadOutput(lambda **event: events.append(event), controls.append)
+        first = b"Institutional login\nassistance\n[1/2] \n" + b"publisher.\n" * 7
+        for byte in first + b" (2 paper(s))\n" + LOGIN_PROMPT:
+            output.feed(bytes([byte]))
+        output.feed(b"\n[2/2] second.publisher (1 paper(s))\n" + LOGIN_PROMPT)
+        self.assertEqual(controls, [2, 1])
+        self.assertEqual([event["status"] for event in events], ["action_required"] * 2)
+
+    def test_paper_text_and_ended_assistance_do_not_request_login(self):
+        events, controls = [], []
+        output = DownloadOutput(lambda **event: events.append(event), controls.append)
+        output.feed(b"[1/1] doi: paper\n[1/1] ordinary (2 paper(s))\n" + LOGIN_PROMPT)
+        output.feed(b"\nInstitutional login assistance\nStopping institutional-login assistance.\n")
+        output.feed(b"[1/1] ordinary (2 paper(s))\n" + LOGIN_PROMPT)
+        self.assertFalse(controls)
+        self.assertNotIn("action_required", [event["status"] for event in events])
+
     def test_reports_wrapped_captcha_once_then_resumes(self):
         events = []
         output = DownloadOutput(lambda **event: events.append(event))

@@ -243,6 +243,41 @@ class EmbeddedBrowserTests(unittest.TestCase):
                 worker.stdout.close()
                 lease.close()
 
+    def test_unidentified_login_group_stops_without_answer_or_download_timeout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            run = root / "run"
+            run.mkdir()
+            service = self.service(root)
+            lease = self.pool(service).acquire(run)
+            with mock.patch.dict(os.environ, service.environment):
+                lease.ensure_browser()
+            prompt = (
+                "Enter=login complete, retry group; n=Institute no access "
+                "(marks whole platform; be cautious); s=skip group; q=stop login assistance: "
+            )
+            script = (
+                "import sys; print('Institutional login assistance', flush=True); "
+                f"print({prompt!r}, end='', flush=True); "
+                "sys.exit(0 if sys.stdin.read() == '' else 1)"
+            )
+            try:
+                with (
+                    subprocess.Popen(
+                        [sys.executable, "-c", script],
+                        stdin=subprocess.PIPE,
+                        stdout=subprocess.PIPE,
+                        text=True,
+                    ) as worker,
+                    mock.patch.object(lease.pool, "request", return_value={}),
+                    mock.patch("embedded.INTERACTION_POLL_SECONDS", 0.01),
+                ):
+                    with self.assertRaisesRegex(PoolError, "group size"):
+                        lease.wait_download(worker, 1)
+                    self.assertEqual(worker.wait(timeout=2), 0)
+            finally:
+                lease.close()
+
     def test_download_skill_and_plugin_share_version(self):
         root = Path(__file__).resolve().parents[3] / "skills/community/precise-literature-search"
         version = (root / "VERSION").read_text().strip()

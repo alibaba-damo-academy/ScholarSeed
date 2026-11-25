@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -15,12 +16,17 @@ from filesystem import filesystem_path
 from io_utils import atomic_write_json, read_json, title_pdf_relative_path, utc_now
 from leases import cancellation_signals, run_lock
 from process_control import ChildProcessCancelled
+from progress import BROWSER_RELEASE_UNCONFIRMED, BROWSER_RELEASED, update_progress
 from validate_json import ContractError, validate_data
 
 #: States a recovery may still act on. `skipped` is deliberately absent: it is the
 #: terminal record of a paper the product did not grant (or cannot identify), so offering
 #: it for manual download or retry would hand the paid route an unauthorized target.
 UNSUCCESSFUL = {"action_required", "failed", "not_attempted"}
+RELEASE_PENDING = (
+    "Browser cleanup is unconfirmed. Keep the run and its locks; retry recovery "
+    "in the owning Desktop before advancing to reading."
+)
 
 
 def require_under_run(run_dir: Path, path: Path, label: str) -> Path:
@@ -159,7 +165,10 @@ def build_plan(
 def is_pdf(path: Path) -> bool:
     try:
         path = filesystem_path(path)
-        return path.is_file() and path.read_bytes()[:5] == b"%PDF-"
+        if not path.is_file():
+            return False
+        with path.open("rb") as stream:
+            return stream.read(5) == b"%PDF-"
     except (OSError, ValueError):
         return False
 
@@ -178,13 +187,18 @@ def verify_manual(
     verified: list[str] = []
     invalid_or_missing: list[str] = []
     for item in manifest.get("papers", []):
-        if not isinstance(item, dict):
+        if not isinstance(item, dict) or item.get("status") not in UNSUCCESSFUL:
             continue
         paper_id = str(item.get("paper_id") or "")
         target = targets.get(paper_id)
         if not target:
             continue
         path = resolve_under_run(run_dir, target, "manual PDF target")
+        if (
+            path.parent != run_dir.resolve() / "downloads" / "papers"
+            or path.suffix.lower() != ".pdf"
+        ):
+            raise ValueError("manual PDF target must be a PDF in downloads/papers")
         if not is_pdf(path):
             invalid_or_missing.append(paper_id)
             continue
@@ -213,6 +227,9 @@ def verify_manual(
         manifest.setdefault("warnings", []).append(
             f"Verified {len(verified)} manually supplied PDF(s) and added them to the manifest."
         )
+    manifest.pop("completion_notice", None)
+    if manifest["status"] == "action_required":
+        manifest.pop("browser_release", None)
     validate_data("download-manifest", manifest)
     return {
         "verified_paper_ids": verified,
@@ -280,32 +297,71 @@ def main() -> int:
     return 0
 
 
+def record_recovery(run_dir, path, manifest, activity):
+    validate_data("download-manifest", manifest)
+    atomic_write_json(path, manifest)
+    update_progress(
+        run_dir,
+        stage="download",
+        status=manifest["status"],
+        activity=activity,
+        total=manifest["summary"]["selected"],
+        browser_release=manifest.get("browser_release", BROWSER_RELEASE_UNCONFIRMED),
+    )
+
+
+def settle_recovery(run_dir, path, manifest, result):
+    for key in ("action", "action_type", "resume_token", "completion_notice"):
+        manifest.pop(key, None)
+    manifest.update(status="failed", browser_release=BROWSER_RELEASE_UNCONFIRMED)
+    if RELEASE_PENDING not in manifest["warnings"]:
+        manifest["warnings"].append(RELEASE_PENDING)
+    record_recovery(run_dir, path, manifest, "Download results saved; browser cleanup unconfirmed")
+    try:
+        receipt = abandon(run_dir)
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        print(f"Download recovery could not confirm browser cleanup: {error}", file=sys.stderr)
+        receipt = None
+    if not isinstance(receipt, dict) or receipt.get("browser_pool_released") is not True:
+        print(
+            json.dumps(
+                {
+                    **result,
+                    "browser_release": BROWSER_RELEASE_UNCONFIRMED,
+                    "warning": RELEASE_PENDING,
+                },
+                ensure_ascii=False,
+            )
+        )
+        return 2
+    manifest.update(status="completed", browser_release=BROWSER_RELEASED)
+    manifest["warnings"].remove(RELEASE_PENDING)
+    manifest["completion_notice"] = {
+        "type": "paid_download_finished",
+        "message": "Browser pool cleanup completed; no browser action is needed.",
+        "browser_pool_released": True,
+        "safe_to_close_cdp_browser": False,
+    }
+    record_recovery(run_dir, path, manifest, "Download recovery completed")
+    print(
+        json.dumps({**result, **receipt, "browser_release": BROWSER_RELEASED}, ensure_ascii=False)
+    )
+    return 0
+
+
 def skip_remaining(run_dir, manifest_arg):
     manifest_path = require_under_run(run_dir, manifest_arg, "manifest")
     manifest = read_json(manifest_path)
     validate_data("download-manifest", manifest)
     if manifest.get("run_id") != run_dir.name:
         raise ValueError("manifest and run directory IDs must match")
-    result = abandon(run_dir)
     for item in manifest["papers"]:
         if item.get("status") in UNSUCCESSFUL:
             item.update(status="skipped", message="User chose to skip the remaining downloads.")
             item.pop("action_reason", None)
-    manifest["status"] = "completed"
     manifest["generated_at"] = utc_now()
     manifest["summary"] = summarize(manifest["papers"], manifest["summary"]["selected"])
-    for key in ("action", "action_type", "resume_token"):
-        manifest.pop(key, None)
-    manifest["completion_notice"] = {
-        "type": "paid_download_finished",
-        "browser_pool_released": True,
-        "safe_to_close_cdp_browser": False,
-        "message": "Remaining downloads skipped; browser cleanup completed.",
-    }
-    validate_data("download-manifest", manifest)
-    atomic_write_json(manifest_path, manifest)
-    print(json.dumps(result, ensure_ascii=False))
-    return 0
+    return settle_recovery(run_dir, manifest_path, manifest, {})
 
 
 def finish_manual(run_dir, recovery_arg):
@@ -322,18 +378,9 @@ def finish_manual(run_dir, recovery_arg):
     if manifest.get("run_id") != recovery.get("run_id"):
         raise ValueError("recovery and manifest run IDs must match")
     result = verify_manual(run_dir, recovery, manifest)
+    if manifest["status"] != "action_required":
+        return settle_recovery(run_dir, manifest_path, manifest, result)
     atomic_write_json(manifest_path, manifest)
-    if not any(item.get("status") == "action_required" for item in manifest.get("papers", [])):
-        result.update(abandon(run_dir))
-        for key in ("action", "action_type", "resume_token"):
-            manifest.pop(key, None)
-        manifest["completion_notice"] = {
-            "type": "paid_download_finished",
-            "message": "Browser pool cleanup completed; no browser action is needed.",
-            "browser_pool_released": True,
-            "safe_to_close_cdp_browser": False,
-        }
-        atomic_write_json(manifest_path, manifest)
     print(json.dumps(result, ensure_ascii=False))
     return 0
 

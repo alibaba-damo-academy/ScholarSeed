@@ -106,6 +106,10 @@ scholarseed-skill-python "$SKILL_DIR/scripts/download_recovery.py" skip-and-read
 
 Manual verification releases the browser lease only when no action remains.
 Skipping one paper must not release a browser still needed by another paper.
+Both recovery commands save verified PDFs or the user's skip decision before
+requesting cleanup. If cleanup is unconfirmed, keep the run and locks intact.
+Repeat the recovery command in the owning Desktop; do not start reading until
+it succeeds. Manual verification is not a full-text grant.
 `browser_release` is reported separately from the download result after the
 lease operation. `released` means Desktop acknowledged cleanup; `unconfirmed`
 does not mean the browser is still open. Do not ask the user to close a page
