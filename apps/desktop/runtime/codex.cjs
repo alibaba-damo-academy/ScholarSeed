@@ -56,7 +56,7 @@ async function extractBinary(archive, member, destination) {
   const fd = fs.openSync(destination, 'wx', RUNTIME_FILE_MODE)
   try {
     await new Promise((resolve, reject) => {
-      const child = spawn(nativeTar(), ['-xzOf', archive, member], { stdio: ['ignore', fd, 'pipe'],
+      const child = spawn(nativeTar(), ['-xzOf', archive, member], { windowsHide: true, stdio: ['ignore', fd, 'pipe'],
         env: { ...process.env, COPYFILE_DISABLE: '1' } })
       let error = ''
       child.stderr.on('data', chunk => { error += chunk })
@@ -115,6 +115,7 @@ function artifact(desktopRoot, platform, arch) {
 async function probeVersion(executable, version) {
   const stdout = await new Promise((resolve, reject) => {
     const child = spawn(executable, ['--version'], {
+      windowsHide: true,
       timeout: PROBE_BOOTSTRAP_TIMEOUT_MS,
       env: { ...process.env, TMPDIR: os.tmpdir() }
     })
@@ -297,7 +298,7 @@ async function resolveVendoredCodex(
   try {
     const prefix = `package/vendor/${selected.target}/`
     const members = (await run(nativeTar(), ['-tzf', selected.archive], {
-      maxBuffer: METADATA_LIMIT
+      maxBuffer: METADATA_LIMIT, windowsHide: true
     })).stdout.trim().split(/\r?\n/)
     const files = []
     const runtime = path.join(stage, 'runtime')

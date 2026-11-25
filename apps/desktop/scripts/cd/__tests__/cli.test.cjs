@@ -1,0 +1,75 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const vm = require('node:vm')
+const { createRequire } = require('node:module')
+const cache = require('../cache.cjs')
+
+// Compiler-boundary contracts; real Go builds and Windows startup are separate evidence.
+function fixture(t) {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cli modules 中文 ')))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const source = require.resolve('../cli.cjs'), realRequire = createRequire(source)
+  const calls = [], failure = { verify: false }
+  const module = { exports: {} }
+  vm.runInNewContext(fs.readFileSync(source, 'utf8'), { module, process, console,
+    __dirname: path.dirname(source), require(name) {
+      if (name === './compiler.cjs') return {
+        async withCompiler(options, operation) {
+          const temporary = fs.mkdtempSync(path.join(root, 'compile-'))
+          try { return await operation({ go: 'reviewed-go', temporary,
+            selected: { sha256: '1'.repeat(64) }, env: { GOOS: 'windows', GOARCH: 'amd64' } }) }
+          finally { fs.rmSync(temporary, { recursive: true }) }
+        },
+        run(command, args, env, cwd) {
+          calls.push({ command, args: [...args], env, cwd })
+          if (args[0] === 'mod' && failure.verify) throw new Error('cached module was modified')
+          if (args[0] === 'build') fs.writeFileSync(args[args.indexOf('-o') + 1], 'reviewed executable')
+          return ''
+        },
+      }
+      return realRequire(name)
+    } })
+  const environment = { SCHOLARSEED_BUILD_CACHE_ROOT: path.join(root, 'cache'), GOPROXY: 'https://approved.example' }
+  const prepare = (name, lock = 'locked', extra = {}) => {
+    const repo = path.join(root, name), bin = path.join(repo, 'bin')
+    fs.mkdirSync(path.join(repo, 'apps/cli'), { recursive: true })
+    fs.writeFileSync(path.join(repo, 'apps/cli/go.mod'), 'module fixture\n')
+    fs.writeFileSync(path.join(repo, 'apps/cli/go.sum'), lock)
+    return module.exports.prepareCLI({ repo, bin, runDirectory: root, environment: { ...environment, ...extra } })
+  }
+  return { root, calls, failure, environment, prepare }
+}
+
+test('identical checkouts reuse a retained module cache and verify around compilation', async t => {
+  const f = fixture(t)
+  await f.prepare('first')
+  await f.prepare('second')
+  const builds = f.calls.filter(call => call.args[0] === 'build')
+  assert.equal(builds.length, 2)
+  assert.equal(builds[0].env.GOMODCACHE, builds[1].env.GOMODCACHE)
+  assert.ok(fs.existsSync(builds[0].env.GOMODCACHE))
+  assert.equal(builds[0].env.GOPROXY, 'https://approved.example')
+  assert.equal(builds[0].env.GOSUMDB, 'sum.golang.org')
+  assert.match(builds[0].env.GOFLAGS, /-mod=readonly/)
+  assert.deepEqual(f.calls.slice(0, 4).map(call => call.args[0]), ['mod', 'build', 'mod', 'history'])
+  await f.prepare('different-lock', 'new lock')
+  assert.notEqual(f.calls.filter(call => call.args[0] === 'build').at(-1).env.GOMODCACHE, builds[0].env.GOMODCACHE)
+})
+
+test('explicit module cache wins and relative overrides fail', async t => {
+  const f = fixture(t), configured = path.join(f.root, 'configured-modules')
+  await f.prepare('explicit', 'locked', { GOMODCACHE: configured })
+  assert.equal(f.calls.find(call => call.args[0] === 'build').env.GOMODCACHE, configured)
+  assert.throws(() => cache.goModules({ GOMODCACHE: 'relative' }, {}), /absolute/)
+})
+
+test('module corruption prevents compilation and publication', async t => {
+  const f = fixture(t)
+  f.failure.verify = true
+  await assert.rejects(f.prepare('corrupt'), /module was modified/)
+  assert.equal(f.calls.some(call => call.args[0] === 'build'), false)
+  assert.deepEqual(fs.readdirSync(path.join(f.root, 'corrupt/bin')), [])
+})

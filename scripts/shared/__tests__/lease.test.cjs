@@ -10,7 +10,6 @@ const { test } = require('node:test')
 const { acquire } = require('../lease.cjs')
 const leases = require('../lease.cjs')
 const childProcess = require('node:child_process')
-const { assertWindowsPermissions, protectWindowsDirectory } = require('../permissions.cjs')
 const { createWorkspace } = require('../workspace.cjs')
 
 const MODULE = path.resolve(__dirname, '../lease.cjs')
@@ -20,7 +19,6 @@ function fixture(context) {
   context.after(() => fs.rmSync(root, { recursive: true, force: true }))
   const directory = path.join(root, 'registry')
   fs.mkdirSync(directory, { mode: 0o700 })
-  if (process.platform === 'win32') protectWindowsDirectory(directory)
   return { directory, resource: path.join(root, 'environment') }
 }
 
@@ -111,50 +109,46 @@ native('killed child writer leaves a conservative reservation rather than PID re
   assert.throws(() => take(state, 'read'), { code: 'LEASE_CONFLICT' })
 })
 
-// Deterministic admission interleavings, not a substitute for native ACL tests.
-for (const boundary of ['lstat', 'windows-acl', 'persistent-acl']) {
-  test(`admission inspection handles ${boundary} without trusting unsafe state`, context => {
-    const state = fixture(context)
-    state.directory = fs.realpathSync(state.directory)
-    const gate = path.join(state.directory, 'admission')
-    fs.mkdirSync(gate, { mode: 0o700 })
-    let released = false
-    const releasePrevious = filename => {
-      if (filename !== gate || released) return
-      released = true
-      if (boundary !== 'persistent-acl') fs.rmdirSync(gate)
-      const error = new Error('previous owner released the gate during inspection')
-      error.code = boundary === 'lstat' ? 'ENOENT' : 'ACL_INSPECTION_FAILED'
-      throw error
-    }
-    const dependencies = {
-      'node:crypto': crypto,
-      'node:fs': { ...fs, lstatSync(filename) {
-        if (boundary === 'lstat') releasePrevious(filename)
-        return fs.lstatSync(filename)
-      } },
-      'node:os': os,
-      'node:path': path,
-      './permissions.cjs': { assertWindowsPermissions: releasePrevious, protectWindowsDirectory() {} }
-    }
-    const module = { exports: {} }
-    vm.runInNewContext(fs.readFileSync(MODULE, 'utf8'), {
-      require: name => { assert.ok(name in dependencies); return dependencies[name] },
-      module, process: { platform: 'win32', pid: process.pid }
-    })
-    const acquire = () => module.exports.acquire({ directory: state.directory, resources: [state.resource], mode: 'write' })
-    if (boundary === 'persistent-acl') {
-      assert.throws(acquire, { code: 'LEASE_DIRECTORY_UNSAFE' })
-      assert.deepEqual(fs.readdirSync(state.directory), ['admission'])
-      return
-    }
-    const handle = acquire()
-    assert.equal(released, true)
-    assert.equal(fs.existsSync(gate), false)
-    handle.release()
-    assert.deepEqual(fs.readdirSync(state.directory), [])
+// Exercise the Windows branch without invoking PowerShell or changing host ACLs.
+test('Windows leases use filesystem access without ACL helpers and retain conflict checks', context => {
+  const state = fixture(context)
+  state.directory = fs.realpathSync(state.directory)
+  const dependencies = { 'node:crypto': crypto, 'node:fs': fs, 'node:os': os, 'node:path': path }
+  const module = { exports: {} }
+  vm.runInNewContext(fs.readFileSync(MODULE, 'utf8'), {
+    require: name => { assert.ok(name in dependencies, `unexpected dependency: ${name}`); return dependencies[name] },
+    module, process: { platform: 'win32', pid: process.pid }
   })
-}
+  const takeWindows = mode => module.exports.acquire({ directory: state.directory, resources: [state.resource], mode })
+  const reader = takeWindows('read')
+  assert.throws(() => takeWindows('write'), error => error.code === 'LEASE_CONFLICT')
+  reader.release()
+  takeWindows('write').release()
+  assert.deepEqual(fs.readdirSync(state.directory), [])
+  const denied = Object.assign(new Error('filesystem access denied'), { code: 'EACCES' })
+  context.mock.method(fs, 'writeFileSync', () => { throw denied })
+  assert.throws(() => takeWindows('write'), error => error === denied)
+  assert.deepEqual(fs.readdirSync(state.directory), [])
+})
+
+test('admission retries when the previous owner removes its gate during inspection', context => {
+  const state = fixture(context)
+  state.directory = fs.realpathSync(state.directory)
+  const gate = path.join(state.directory, 'admission')
+  fs.mkdirSync(gate, { mode: 0o700 })
+  const original = fs.lstatSync
+  let released = false
+  context.mock.method(fs, 'lstatSync', filename => {
+    if (filename === gate && !released) {
+      released = true
+      fs.rmdirSync(gate)
+    }
+    return original(filename)
+  })
+  take(state).release()
+  assert.equal(released, true)
+  assert.deepEqual(fs.readdirSync(state.directory), [])
+})
 
 native('simultaneous real writers elect exactly one owner', { timeout: process.platform === 'win32' ? 120000 : 15000 }, async context => {
   const state = fixture(context)
@@ -192,55 +186,25 @@ test('invalid requests reject without creating a registry', context => {
   assert.throws(() => acquire({ directory: state.directory, mode: 'read', resources: ['relative'] }), { code: 'LEASE_ARGUMENT_INVALID' })
 })
 
-test('untrusted SystemRoot inputs fail before any system command is executed', context => {
-  const saved = process.env.SystemRoot
-  context.after(() => {
-    if (saved === undefined) delete process.env.SystemRoot
-    else process.env.SystemRoot = saved
-  })
-  for (const value of ['', 'relative', 'C:\\Windows\\..', '\\\\server\\Windows']) {
-    process.env.SystemRoot = value
-    assert.throws(() => assertWindowsPermissions('unused'), /OS-provided SystemRoot/)
-  }
-})
-
-test('Windows verified ACL state supports shared reads and exclusive writes', { skip: process.platform !== 'win32' }, context => {
+test('Windows shared writable ACLs preserve lease reads, writes and inherited permissions', { skip: process.platform !== 'win32' }, context => {
   const state = fixture(context)
+  const command = path.join(process.env.SystemRoot, 'System32', 'icacls.exe')
+  execFileSync(command, [state.directory, '/grant', '*S-1-1-0:(OI)(CI)(M)'], { stdio: 'pipe', windowsHide: true })
+  const before = execFileSync(command, [state.directory], { encoding: 'utf8', windowsHide: true })
   const first = take(state, 'read')
   const second = take(state, 'read')
   assert.throws(() => take(state), { code: 'LEASE_CONFLICT' })
   first.release()
   second.release()
   take(state).release()
+  assert.equal(execFileSync(command, [state.directory], { encoding: 'utf8', windowsHide: true }), before)
   assert.deepEqual(fs.readdirSync(state.directory), [])
-})
-
-test('Windows foreign writable ACL is refused without creating a receipt', { skip: process.platform !== 'win32' }, context => {
-  const state = fixture(context)
-  const command = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'icacls.exe')
-  execFileSync(command, [state.directory, '/grant', '*S-1-1-0:(OI)(CI)(F)'], { stdio: 'pipe', windowsHide: true })
-  assert.throws(() => take(state), { code: 'LEASE_DIRECTORY_UNSAFE' })
-  assert.deepEqual(fs.readdirSync(state.directory), [])
-})
-
-test('Windows ACL inspection ignores incompatible inherited PowerShell modules and still rejects unsafe ACLs', { skip: process.platform !== 'win32' }, context => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'powershell-modules-'))
-  context.after(() => fs.rmSync(root, { recursive: true, force: true }))
-  const module = path.join(root, 'Microsoft.PowerShell.Security')
-  fs.mkdirSync(module)
-  fs.writeFileSync(path.join(module, 'Microsoft.PowerShell.Security.psm1'), "throw 'incompatible inherited module must not load'\nfunction Get-Acl {}\nExport-ModuleMember -Function Get-Acl\n")
-  const previous = process.env.PSModulePath
-  context.after(() => {
-    if (previous === undefined) delete process.env.PSModulePath
-    else process.env.PSModulePath = previous
-  })
-  process.env.PSModulePath = root
-  const state = fixture(context)
-  take(state).release()
-  const command = path.join(process.env.SystemRoot, 'System32', 'icacls.exe')
-  execFileSync(command, [state.directory, '/grant', '*S-1-1-0:(OI)(CI)(F)'], { stdio: 'pipe', windowsHide: true })
-  assert.throws(() => take(state), { code: 'LEASE_DIRECTORY_UNSAFE' })
-  assert.deepEqual(fs.readdirSync(state.directory), [])
+  const alias = `${state.directory}-junction`
+  fs.symlinkSync(state.directory, alias, 'junction')
+  assert.throws(() => take({ ...state, directory: alias }), { code: 'LEASE_DIRECTORY_UNSAFE' })
+  const receipts = path.join(state.directory, 'receipts')
+  fs.mkdirSync(receipts)
+  assert.throws(() => take({ ...state, directory: path.join(alias, 'receipts') }), { code: 'LEASE_DIRECTORY_UNSAFE' })
 })
 
 native('Python preparation refuses an active reader before executing uv', async context => {
