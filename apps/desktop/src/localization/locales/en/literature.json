@@ -38,6 +38,7 @@
       "emptyHint": "Choose another discipline or view all papers."
     },
     "hot": {
+      "authorSummary": "{{author}} et al.",
       "filter": "Filter categories",
       "allCategories": "All categories",
       "allSubcategories": "All",

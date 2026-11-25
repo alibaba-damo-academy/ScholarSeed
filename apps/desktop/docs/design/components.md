@@ -178,6 +178,8 @@ remains in that direction. Buttons scroll one viewport height and respect reduce
 labels are supplied by the consumer. Task overview uses these controls for overflowing content.
 Set `verticalControls.variant="image"` to reuse the 24px image-attachment arrow
 surface, border, and shadow. The default retains the compact controls.
+Task overview uses the `disclosure` variant for execution-disclosure sizing and a
+visible surface over the cards. Its overlay scrollbar is inset from both ends.
 
 **current**: The optional `overlay` mode hides the native scrollbar and draws an absolutely positioned scrollbar at the viewport edge without taking content width. It retains native wheel and trackpad scrolling and supports dragging, track clicks, arrow keys, PageUp/PageDown, and Home/End.
 ResizeObserver synchronizes size and content changes; the default mode retains the native scrollbar. Callers provide an accessible name for the viewport.
