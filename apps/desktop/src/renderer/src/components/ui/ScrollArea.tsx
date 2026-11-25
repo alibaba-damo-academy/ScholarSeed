@@ -60,7 +60,7 @@ const VERTICAL_CONTROL_CLASSES = {
   default: HORIZONTAL_CONTROL_CLASS,
   image: IMAGE_CONTROL_CLASS,
   disclosure:
-    'pointer-events-auto !size-[var(--vds-execution-disclosure-size)] !min-h-0 !min-w-0 !rounded-[var(--vds-radius-3)] !border !border-solid !border-[var(--vds-border-default)] !bg-[var(--vds-bg-white-hover)] !p-0 !text-[var(--vds-text-secondary)] !shadow-none ![--vds-icon-button-glyph:var(--vds-execution-disclosure-glyph)]',
+    'pointer-events-auto !size-[var(--vds-execution-disclosure-size)] !min-h-0 !min-w-0 !rounded-[var(--vds-radius-3)] !border !border-solid !border-[var(--vds-other-overlay-3)] !bg-[var(--vds-bg-white-hover)] !p-0 !text-[var(--vds-text-secondary)] !shadow-none ![--vds-icon-button-glyph:var(--vds-execution-disclosure-glyph)]',
 }
 
 export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
@@ -220,7 +220,7 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
           </div>
         )}
         {verticalControls && orientation !== 'horizontal' && edges.top && (
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-[var(--vds-z-local-control)] flex justify-center">
+          <div className="pointer-events-none absolute inset-x-0 top-[var(--vds-scroll-area-vertical-control-inset,0px)] z-[var(--vds-z-local-control)] flex justify-center">
             <IconButton
               label={verticalControls.previous}
               icon={<ChevronUp />}
@@ -230,7 +230,7 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
           </div>
         )}
         {verticalControls && orientation !== 'horizontal' && edges.bottom && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[var(--vds-z-local-control)] flex justify-center">
+          <div className="pointer-events-none absolute inset-x-0 bottom-[var(--vds-scroll-area-vertical-control-inset,0px)] z-[var(--vds-z-local-control)] flex justify-center">
             <IconButton
               label={verticalControls.next}
               icon={<ChevronDown />}
