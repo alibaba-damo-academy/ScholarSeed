@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildSessionOpenRequest } from '../../api.ts'
+import { loadDocument } from '../workbench/api.ts'
 import {
   getSessionMemory,
   loadMemoryDocument,
@@ -87,8 +88,12 @@ test('memory document loading uses authorized library content and rejects absent
   Object.defineProperty(globalThis, 'window', { configurable: true, value: new EventTarget() })
   const originalFetch = globalThis.fetch
   let status = 'ok'
+  let path = '/memory/expression.md'
+  let extraPath: string | undefined
+  let httpStatus: number | undefined
   globalThis.fetch = async (url) => {
     assert.match(String(url), /\/api\/serve\/memory\/libraries$/)
+    if (httpStatus) return Response.json({ error: 'memory_request_failed' }, { status: httpStatus })
     return new Response(
       JSON.stringify({
         groups: [
@@ -98,16 +103,14 @@ test('memory document loading uses authorized library content and rejects absent
             name: '',
             path: '/memory/',
             entries: [],
-            files: [
-              {
-                name: 'expression.md',
-                path: '/memory/expression.md',
-                text: '# Saved preferences',
-                status,
-                entries: [],
-                updatedAt: 'revision',
-              },
-            ],
+            files: [path, ...(extraPath ? [extraPath] : [])].map((filePath) => ({
+              name: 'expression.md',
+              path: filePath,
+              text: filePath === path ? '# Saved preferences' : '# Other preferences',
+              status,
+              entries: [],
+              updatedAt: 'revision',
+            })),
           },
         ],
       })
@@ -118,15 +121,35 @@ test('memory document loading uses authorized library content and rejects absent
       (await loadMemoryDocument({ kind: 'memory', path: '/memory/expression.md' })).text,
       '# Saved preferences'
     )
-    await assert.rejects(
-      loadMemoryDocument({ kind: 'memory', path: '/outside/secret.md' }),
-      /memory_document_not_found/
-    )
+    path = 'C:\\memory\\project\\expression.md'
+    extraPath = 'C:\\memory\\other\\expression.md'
+    const source = { kind: 'memory', path: 'C:\\memory\\project/expression.md' } as const
+    assert.equal((await loadMemoryDocument(source)).text, '# Saved preferences')
+    extraPath = 'C:/memory/project/expression.md'
+    assert.equal((await loadMemoryDocument({ ...source, path })).text, '# Saved preferences')
+    await assert.rejects(loadMemoryDocument(source), /memory_document_not_found/)
+    extraPath = undefined
+    const missing = await loadDocument({ ...source, path: 'C:/outside/expression.md' })
+    assert.ok('code' in missing)
+    assert.equal(missing.code, 'memory_document_not_found')
+    assert.equal(missing.retryable, false)
     status = 'unreadable'
-    await assert.rejects(
-      loadMemoryDocument({ kind: 'memory', path: '/memory/expression.md' }),
-      /memory_document_unreadable/
-    )
+    const unreadable = await loadDocument(source)
+    assert.ok('code' in unreadable)
+    assert.equal(unreadable.code, 'memory_document_unreadable')
+    assert.equal(unreadable.retryable, false)
+    httpStatus = 503
+    const unavailable = await loadDocument(source)
+    assert.ok('code' in unavailable)
+    assert.equal(unavailable.status, 503)
+    assert.equal(unavailable.retryable, true)
+    globalThis.fetch = async () => {
+      throw new TypeError('network offline')
+    }
+    const offline = await loadDocument(source)
+    assert.ok('code' in offline)
+    assert.equal(offline.code, 'document_network_error')
+    assert.equal(offline.retryable, true)
   } finally {
     globalThis.fetch = originalFetch
     if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow)
