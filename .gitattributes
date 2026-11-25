@@ -19,6 +19,7 @@ apps/desktop/scripts/cd/bytecode.py text eol=lf
 uv.lock text eol=lf
 apps/desktop/scripts/cd/legacy-files.json text eol=lf
 apps/desktop/updater/cmd/setup/legacy-files.json text eol=lf
+apps/cli/internal/catalog/operations.json text eol=lf
 
 # ACL compiler receipts bind the exact source and generated output bytes.
 apps/desktop/native/security.json text eol=lf

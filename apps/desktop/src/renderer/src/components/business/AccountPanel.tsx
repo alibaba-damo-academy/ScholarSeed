@@ -2216,9 +2216,6 @@ function AccountPage({
     setForm('password')
   }
   const profileActionDisabled = loadState !== 'ready'
-  const profileActionTitle = profileActionDisabled
-    ? t('accountPanel.account.profileActionUnavailable')
-    : undefined
 
   // 未登录: 这一页只剩一个动作。个人信息 / 手机号 / 重置密码 / 切换账号都要凭据,
   // 照常摆出来只会得到一排点不动的按钮, 外加一行骗人的「已登录」。
@@ -2338,7 +2335,6 @@ function AccountPage({
                 className={PROFILE_NAME_CLASS_NAME}
                 data-testid="account-edit-nickname"
                 disabled={profileActionDisabled}
-                title={profileActionTitle}
                 onClick={() => setEditingName(true)}
               >
                 {displayName}
@@ -2358,7 +2354,6 @@ function AccountPage({
               size="sm"
               variant="outline"
               disabled={profileActionDisabled}
-              title={profileActionTitle}
               data-testid="account-change-phone-open"
               onClick={() => setForm(form === 'phone' ? null : 'phone')}
             >
@@ -2410,7 +2405,6 @@ function AccountPage({
               size="sm"
               variant="outline"
               disabled={busy || profileActionDisabled}
-              title={busy ? undefined : profileActionTitle}
               data-testid="account-switch"
               onClick={() => void performLogout()}
             >
@@ -5096,12 +5090,7 @@ function PermissionsPage(): React.JSX.Element {
           >
             {accountText('sharing.private')}
           </button>
-          <button
-            type="button"
-            className={SHARING_SEGMENT_BUTTON_CLASS_NAME}
-            disabled
-            title={t('accountPanel.permissions.uploadDisabled')}
-          >
+          <button type="button" className={SHARING_SEGMENT_BUTTON_CLASS_NAME} disabled>
             {accountText('sharing.improve')}
           </button>
         </div>

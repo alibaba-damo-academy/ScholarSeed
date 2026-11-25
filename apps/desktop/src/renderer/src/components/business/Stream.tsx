@@ -74,6 +74,7 @@ import {
   CircleX,
   X,
   Hammer,
+  ScrollText,
 } from 'lucide-react'
 import { streamingTextClassName } from '../../design/motion'
 import aiThinking from '../../assets/ai-thinking.gif'
@@ -155,6 +156,7 @@ import {
   normalizeToolName,
   projectHistory,
   projectHistorySnapshot,
+  recordHistoryCommit,
   removeOptimisticUserMessage,
   resolveHilItem,
 } from '../../transcript'
@@ -200,6 +202,7 @@ import { isImageAttachment } from '../../features/assistant/utils'
 import { AnnotatedAnswer } from '../../features/assistant/Annotations'
 import { loadAnswerImage } from '../../features/assistant/pictures'
 import { TurnCitationSources } from '../../features/assistant/Citations'
+import { createTurnSourceViewport } from '../../features/assistant/viewport'
 import {
   ARTIFACT_DESCRIPTION_CLASS,
   ARTIFACT_ICON_CLASS,
@@ -216,6 +219,7 @@ import { SessionReference } from '../../features/assistant/SessionReference'
 import { WebSearchRecord } from './Retrieval'
 import {
   ToolExecution,
+  ExecutionActivityStatus,
   ExecutionBatch,
   ExecutionProcess,
   ExecutionStatus as ActivityStatusIcon,
@@ -612,6 +616,7 @@ export function Stream({
     state.activeSession === null && state.turnLaunch
       ? [state.turnLaunch.optimisticUserMessage]
       : thread.conversation
+  useLayoutEffect(() => recordHistoryCommit(conv), [conv])
   const hasSkillReferences = conv.some(
     (item) => item.kind === 'user' && item.refs?.some((reference) => reference.type === 'skill')
   )
@@ -631,6 +636,24 @@ export function Stream({
   const [navigationGutter, setNavigationGutter] = useState(0)
   const [hoveredNavigationIndex, setHoveredNavigationIndex] = useState<number | null>(null)
   const columnRef = useRef<HTMLDivElement>(null)
+  const sourceViewport = useMemo(createTurnSourceViewport, [thread.id, thread.sessionId])
+  useEffect(() => {
+    const root = streamRef.current
+    const column = columnRef.current
+    if (root && column) return sourceViewport.observe(home ? null : root, column)
+  }, [home, sourceViewport])
+  const answerTextVersions = useMemo(() => {
+    const turns = new Map<string, string[]>()
+    for (const item of conv) {
+      if (item.kind !== 'agent' || !item.turnId) continue
+      const fragments = turns.get(item.turnId) ?? []
+      fragments.push(item.text)
+      turns.set(item.turnId, fragments)
+    }
+    return new Map(
+      Array.from(turns, ([turnId, fragments]) => [turnId, JSON.stringify(fragments)] as const)
+    )
+  }, [conv])
   const focusSpacerRef = useRef<HTMLDivElement>(null)
   const focusBoundsRef = useRef<(() => DOMRect | null) | null>(null)
   const focusedSessionRef = useRef<string | null>(null)
@@ -846,11 +869,8 @@ export function Stream({
       <TurnCitationSources
         sessionId={thread.sessionId}
         turnId={turnId}
-        text={JSON.stringify(
-          currentConv.flatMap((item) =>
-            item.turnId === turnId && item.kind === 'agent' ? [item.text] : []
-          )
-        )}
+        viewport={sourceViewport}
+        textVersion={answerTextVersions.get(turnId) ?? '[]'}
       />
     ) : null
   const sessionRef = useRef(thread.sessionId)
@@ -1213,12 +1233,12 @@ export function Stream({
     if (!sessionId || busy || previous?.sessionId !== sessionId || !previous.busy)
       return () => undefined
     let current = true
-    void getHistoryWithTodos(sessionId).then((history) => {
+    void getHistoryWithTodos(sessionId, 'transcript').then((history) => {
       if (!current || sessionRef.current !== sessionId || !history) return
       patchThread(thread.id, (active) =>
         active.sessionId === sessionId
           ? {
-              conversation: projectHistorySnapshot(history, active.conversation),
+              conversation: projectHistorySnapshot(history, active.conversation, 'transcript'),
               planSnapshots: projectPlanSnapshots(history.activity_events, active.planSnapshots),
             }
           : {}
@@ -1302,7 +1322,6 @@ export function Stream({
       data-testid="scroll-to-bottom"
       data-scroll-control-inline={scrollControlPlacement ? true : undefined}
       aria-label={t('stream.bottom')}
-      title={t('stream.bottom')}
       onClick={() => {
         followScroll.resume()
         scrollToBottom(window.matchMedia(REDUCED_MOTION_QUERY).matches ? 'auto' : 'smooth')
@@ -5314,7 +5333,6 @@ function HilCard({
                     type="button"
                     data-testid={`hil-permission-${option.id}`}
                     data-hil-decision={option.id}
-                    title={info.caption}
                     disabled={submitting}
                     onClick={() =>
                       answerPermission(option.id, info.short, {
@@ -6429,7 +6447,6 @@ function HilCard({
                             'border-[var(--border)] bg-transparent font-normal text-[var(--text)]'
                           )
                     )}
-                    title={oi.caption !== oi.short ? oi.caption : undefined}
                     onClick={() =>
                       answerPermission(o.id, t('stream.hil.allowedScope', { scope: oi.short }), {
                         kind: 'allowedScope',
@@ -7137,7 +7154,6 @@ function UserBubble({
                 )}
                 onClick={() => setConfirming(true)}
                 data-testid="rewind-prompt"
-                title={t('stream.rewindHere')}
                 aria-label={t('stream.rewindHere')}
               >
                 <Icon name="rewind" size={13} />
@@ -7923,6 +7939,34 @@ function StatusLine({
   const { t: conversation } = useTranslation('conversation')
   const { state } = useApp()
   const userStopped = isUserStoppedStatus(item)
+  if (item.compactionPhase) {
+    const running = item.compactionPhase === 'started'
+    return (
+      <ExecutionActivityStatus
+        testId="context-compaction"
+        busy={running}
+        label={
+          typeof item.text === 'string' ? item.text : formatRuntimeStatus(item.text, conversation)
+        }
+        icon={
+          running ? (
+            <Spinner
+              aria-hidden="true"
+              size="sm"
+              className="!size-[var(--vds-icon-7)] motion-reduce:animate-none"
+            />
+          ) : item.compactionPhase === 'failed' ? (
+            <TriangleAlert
+              aria-hidden="true"
+              className="size-[var(--vds-icon-7)] text-[var(--vds-warning-text-primary)]"
+            />
+          ) : (
+            <ScrollText aria-hidden="true" className="size-[var(--vds-icon-7)]" />
+          )
+        }
+      />
+    )
+  }
   if (
     typeof item.displayMessage === 'object' &&
     item.displayMessage?.ns === 'components' &&
@@ -8184,7 +8228,9 @@ function ErrorCard({
               >
                 {continueUnknown
                   ? t('stream.continuePending')
-                  : item.failure?.kind === 'connection' || item.failure?.kind === 'unknown'
+                  : item.failure?.kind === 'connection' ||
+                      item.failure?.kind === 'unknown' ||
+                      item.failure?.kind === 'output_limit'
                     ? t('stream.continueInterrupted')
                     : conversation('failure.retry')}
               </Button>

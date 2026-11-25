@@ -42,6 +42,7 @@ const pluginQuestion = new URLSearchParams(location.search).has('pluginQuestion'
 const copyCollapse = new URLSearchParams(location.search).get('copyCollapse')
 const cancelledQuestion = new URLSearchParams(location.search).get('cancelledQuestion')
 const batchTiming = new URLSearchParams(location.search).get('batchTiming')
+const turnSourceViewport = new URLSearchParams(location.search).has('turnSourceViewport')
 const publicComponents = new Map(
   literaturePublicComponents.map((component) => [component.slot, component])
 )
@@ -80,12 +81,39 @@ export function Fixture(): React.JSX.Element {
         turnId: `turn-${index}`,
       },
     ]).flat()
-    conversation.push({
-      kind: 'agent',
-      text: '正在整理公开结果。',
-      itemId: 'tail',
-      turnId: 'active',
-    })
+    if (turnSourceViewport) {
+      conversation.splice(1, 2, {
+        kind: 'display_card',
+        itemId: 'card-only-turn',
+        turnId: 'turn-0',
+        card: {
+          cardId: 'card-only-turn',
+          type: 'literature-search',
+          content: {
+            schema_version: '1.0',
+            session_id: SESSION_ID,
+            status: 'success',
+            papers: [{ id: 'source-paper', title: 'Card-only source result' }],
+            criteria: [],
+            sources: [],
+            warnings: [],
+            retained: 1,
+          },
+        },
+      })
+      conversation.splice(
+        0,
+        conversation.length,
+        ...conversation.filter((item) => item.kind !== 'tool')
+      )
+    }
+    if (!turnSourceViewport)
+      conversation.push({
+        kind: 'agent',
+        text: '正在整理公开结果。',
+        itemId: 'tail',
+        turnId: 'active',
+      })
     set({
       activeSession: SESSION_ID,
       threads: {
@@ -94,9 +122,13 @@ export function Fixture(): React.JSX.Element {
           sessionId: SESSION_ID,
           title: '组合几何',
           lastSeq: 1,
-          running: true,
-          status: 'running',
-          turnOutcomes: { active: 'running' },
+          running: !turnSourceViewport,
+          status: turnSourceViewport ? 'done' : 'running',
+          turnOutcomes: turnSourceViewport
+            ? Object.fromEntries(
+                Array.from({ length: 20 }, (_, index) => [`turn-${index}`, 'completed'])
+              )
+            : { active: 'running' },
           conversation,
         },
       },
@@ -730,6 +762,12 @@ export function Fixture(): React.JSX.Element {
           >
             Runtime failure
           </Button>
+        )}
+        {turnSourceViewport && (
+          <>
+            <Button onClick={openGeometry}>来源历史</Button>
+            <Button onClick={() => set({ activeSession: null })}>退出来源会话</Button>
+          </>
         )}
         {new URLSearchParams(location.search).has('geometry') && (
           <>

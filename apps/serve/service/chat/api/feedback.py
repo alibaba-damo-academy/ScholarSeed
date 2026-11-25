@@ -151,8 +151,8 @@ def mount_feedback_routes(
         owner_id = request_owner_id(request)
         actor_id = request_user_id(request)
         attachments: list[FeedbackImage] = []
-        # 总量在边读边累加时就卡, 而不是先把 5 张全读进内存再回头判定 —— 否则
-        # 拒绝之前已经把 100MB 吃进去了, 闸也就白卡了。峰值因此收在总量+一张。
+        # 逐张累加大小，已知会超出总量时在读取前拒绝；读取后再按实际字节数核对。
+        # 这样遇到超限就能停止，无需先把整批图片读入内存。
         total = 0
         for upload in images:
             declared = upload.size if isinstance(upload.size, int) else None

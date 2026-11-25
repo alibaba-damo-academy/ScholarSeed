@@ -1,4 +1,1020 @@
 {
+  "businessPreview": {
+    "account-panel": {
+      "account": {
+        "label": "账号资料",
+        "description": "查看账号资料与现有账号操作。"
+      },
+      "developer": {
+        "label": "开发者密钥",
+        "description": "查看开发者密钥列表及现有管理操作。"
+      }
+    },
+    "chrome": {
+      "navigation": {
+        "label": "账号与版本入口",
+        "description": "查看侧栏底部原有的账号和版本更新入口。"
+      }
+    },
+    "composer": {
+      "draft": {
+        "label": "带附件草稿",
+        "description": "展示包含文本和附件的输入草稿。"
+      },
+      "empty": {
+        "label": "空白输入",
+        "description": "展示没有草稿和附件时的输入框。"
+      },
+      "draftText": "请基于这些附件总结研究问题、方法和主要结论"
+    },
+    "feedback": {
+      "form": {
+        "label": "反馈表单",
+        "description": "直接在预览区域查看反馈表单，提交仍遵循原有交互。"
+      }
+    },
+    "file-context-menu": {
+      "fileName": "protein-folding-summary.md",
+      "directoryName": "outputs",
+      "file": {
+        "label": "文件菜单",
+        "description": "右键文件查看打开、复制路径等现有操作。"
+      },
+      "directory": {
+        "label": "文件夹菜单",
+        "description": "右键文件夹查看目录可用的上下文操作。"
+      }
+    },
+    "model-menu": {
+      "subscriptionModel": "gpt-5.6-sol",
+      "apiModel": "gpt-5.6-luna",
+      "provider": "Codex",
+      "selection": {
+        "label": "模型选择",
+        "description": "打开模型菜单查看模型与推理选项。"
+      }
+    },
+    "project-form": {
+      "edit": {
+        "label": "编辑项目",
+        "description": "直接查看现有项目的编辑表单。"
+      },
+      "create": {
+        "label": "新建项目",
+        "description": "直接查看新建项目的名称、描述和目录字段。"
+      }
+    },
+    "research-context": {
+      "directions": {
+        "label": "研究方向",
+        "description": "展开或收起会话的研究方向信息。"
+      },
+      "directionsText": "## Research context\n\n**Session research directions:**\n- 结构预测模型的误差来源\n- 扩散模型与 MSA 弱依赖方法对比\n- 复合物预测在药物发现中的应用边界"
+    },
+    "session-artifacts": {
+      "files": {
+        "label": "任务概览",
+        "description": "查看会话产物分组及原有文件操作。"
+      }
+    },
+    "session-context-menu": {
+      "recent": {
+        "label": "最近会话",
+        "description": "右键最近会话，查看该会话可用操作。"
+      },
+      "project": {
+        "label": "项目内会话",
+        "description": "右键项目内会话，查看项目上下文中的操作。"
+      }
+    },
+    "session-title": {
+      "standard": {
+        "label": "标准标题",
+        "description": "查看会话标题及其编辑交互。"
+      },
+      "long": {
+        "label": "长标题",
+        "description": "查看长会话标题在受限区域内的展示和编辑。"
+      },
+      "longText": "蛋白质折叠领域近三年研究进展、代表论文与不同预测方法的完整对比分析"
+    },
+    "sidebar": {
+      "navigation": {
+        "label": "项目与会话导航",
+        "description": "查看侧边栏中的项目、会话和原有导航交互。"
+      }
+    },
+    "skill-refs": {
+      "text": {
+        "label": "文本引用",
+        "description": "查看组件原有的只读文本技能引用。"
+      },
+      "card": {
+        "label": "卡片引用",
+        "description": "查看组件原有卡片变体，可移除并重新添加。"
+      },
+      "restore": "重新添加技能"
+    },
+    "status-strip": {
+      "running": {
+        "label": "任务运行中",
+        "description": "查看运行中的后台任务状态，点击可展开详情。"
+      },
+      "completed": {
+        "label": "任务已完成",
+        "description": "查看后台任务完成后的状态。"
+      }
+    },
+    "stream": {
+      "history": {
+        "label": "会话消息流",
+        "description": "查看已有消息、思考和工具调用组成的会话消息流。"
+      }
+    },
+    "task-monitor": {
+      "panel": {
+        "label": "任务监控侧栏",
+        "description": "查看独立侧栏中的待办信息，可收起后重新打开。"
+      },
+      "restore": "重新打开任务监控"
+    },
+    "workspace-files": {
+      "files": {
+        "label": "项目文件",
+        "description": "查看项目文件列表及已有文件导航操作。"
+      }
+    }
+  },
+  "atomicPreview": {
+    "dimensions": {
+      "small": "小尺寸",
+      "standard": "标准尺寸",
+      "large": "大尺寸"
+    },
+    "marks": { "appearance": "外观", "tone": "颜色" },
+    "samples": {
+      "filled": "已填写内容",
+      "mixed": "部分子项已选",
+      "biography": "我是一名前端开发者，热爱创建用户友好的界面和体验。专注于 React、TypeScript 和现代前端技术栈。",
+      "disabledText": "这是一个禁用状态的文本框示例。"
+    },
+    "attachments": {
+      "v0": {
+        "label": "图片附件",
+        "description": "用于浏览和管理图片附件。"
+      },
+      "v1": {
+        "label": "文件附件",
+        "description": "用于浏览和管理文件附件。"
+      },
+      "v2": {
+        "label": "引用上下文",
+        "description": "用于浏览和管理引用上下文。"
+      }
+    },
+    "image-preview": {
+      "v0": {
+        "label": "图片预览",
+        "description": "用于打开图片查看器并切换图片。"
+      }
+    },
+    "markdown": {
+      "v0": {
+        "label": "正文渲染",
+        "description": "用于展示带有代码、公式等内容的正文。"
+      }
+    },
+    "transition-progress": {
+      "v0": {
+        "label": "会话过渡",
+        "description": "用于会话内容恢复期间显示加载反馈。"
+      },
+      "v1": {
+        "label": "工作区过渡",
+        "description": "用于准备工作区期间显示加载反馈。"
+      },
+      "v2": {
+        "label": "错误反馈",
+        "description": "用于过渡失败时说明原因并提供恢复入口。"
+      },
+      "v3": {
+        "label": "发送中",
+        "description": "用于提交期间显示进行中状态并防止重复操作。"
+      }
+    },
+    "alert": {
+      "v3": {
+        "label": "带操作提示",
+        "description": "用于提示需要用户选择恢复或忽略的状态。"
+      },
+      "v0": {
+        "label": "警示类（蓝色）",
+        "description": "用于告知需关注的信息。"
+      },
+      "v1": {
+        "label": "提示类（橙色）",
+        "description": "用于提示需谨慎处理的状态。"
+      },
+      "v2": {
+        "label": "错误类（红色）",
+        "description": "用于说明阻止继续操作的错误。"
+      }
+    },
+    "carousel": {
+      "v0": {
+        "label": "基础轮播",
+        "description": "用于逐项浏览一组内容。"
+      },
+      "v1": {
+        "label": "多项轮播",
+        "description": "用于同时浏览多项相邻内容。"
+      },
+      "v2": {
+        "label": "内容轮播",
+        "description": "用于浏览包含文字与操作的轮播内容。"
+      },
+      "v3": {
+        "label": "垂直轮播",
+        "description": "用于上下切换纵向排列的轮播内容。"
+      }
+    },
+    "chart": {
+      "v0": {
+        "label": "柱状图",
+        "description": "用于比较不同类别的数值。"
+      },
+      "v1": {
+        "label": "折线图",
+        "description": "用于观察连续数据随时间的变化。"
+      },
+      "v2": {
+        "label": "面积图",
+        "description": "用于观察连续数据的总量与变化趋势。"
+      }
+    },
+    "collapsible": {
+      "v0": {
+        "label": "基础折叠",
+        "description": "用于展开或收起次要内容。"
+      },
+      "v1": {
+        "label": "按钮触发",
+        "description": "用于通过明确按钮切换折叠内容。"
+      },
+      "v2": {
+        "label": "设置分组",
+        "description": "用于按分组展开关联设置。"
+      }
+    },
+    "command": {
+      "v0": {
+        "label": "命令列表",
+        "description": "用于搜索并执行列表中的命令。"
+      },
+      "v1": {
+        "label": "命令弹窗",
+        "description": "用于通过弹窗快速搜索并执行命令。"
+      }
+    },
+    "context-menu": {
+      "v0": {
+        "label": "基础右键菜单",
+        "description": "用于对目标内容执行相关操作。"
+      },
+      "v1": {
+        "label": "分组右键菜单",
+        "description": "用于组织较多的上下文操作。"
+      }
+    },
+    "dialog": {
+      "v0": {
+        "label": "基础对话框",
+        "description": "用于在独立浮层中完成任务。"
+      },
+      "v1": {
+        "label": "提示类弹窗",
+        "description": "用于展示提示信息并等待用户确认。"
+      },
+      "v2": {
+        "label": "危险类弹窗",
+        "description": "用于强调高风险操作并要求明确确认。"
+      },
+      "v3": {
+        "label": "警告类弹窗",
+        "description": "用于说明操作风险并等待用户选择。"
+      },
+      "v4": {
+        "label": "隐藏关闭入口",
+        "description": "用于要求通过明确操作关闭的对话框。"
+      }
+    },
+    "dropdown-menu": {
+      "v0": {
+        "label": "基础菜单",
+        "description": "用于展开一组常用操作。"
+      },
+      "v1": {
+        "label": "操作菜单",
+        "description": "用于按语义组织更多操作。"
+      },
+      "v2": {
+        "label": "紧凑菜单",
+        "description": "用于空间有限的更多操作入口。"
+      }
+    },
+    "hover-card": {
+      "v0": {
+        "label": "基础悬浮卡片",
+        "description": "用于悬停时补充目标的详细信息。"
+      },
+      "v1": {
+        "label": "资料卡片",
+        "description": "用于悬停时预览对象资料。"
+      }
+    },
+    "menubar": {
+      "v0": {
+        "label": "菜单栏",
+        "description": "用于组织桌面界面的分组菜单操作。"
+      }
+    },
+    "popover": {
+      "v0": {
+        "label": "基础弹出层",
+        "description": "用于在触发点附近补充内容。"
+      },
+      "v1": {
+        "label": "表单弹出层",
+        "description": "用于在局部浮层中编辑少量字段。"
+      },
+      "v2": {
+        "label": "受控弹出层",
+        "description": "用于由页面状态控制弹出层的开启与关闭。"
+      }
+    },
+    "resizable": {
+      "v0": {
+        "label": "独立拖拽",
+        "description": "用于拖动手柄并读取位移。"
+      },
+      "v1": {
+        "label": "水平分栏",
+        "description": "用于拖拽调整左右区域宽度。"
+      },
+      "v2": {
+        "label": "固定侧栏",
+        "description": "用于保留固定侧栏并调整相邻区域。"
+      }
+    },
+    "toggle-group": {
+      "v0": {
+        "label": "单选切换",
+        "description": "用于从一组选项中选择一项。"
+      },
+      "v1": {
+        "label": "多选切换",
+        "description": "用于同时启用多个选项。"
+      },
+      "v2": {
+        "label": "描边切换",
+        "description": "用于以边框区分切换控件。"
+      },
+      "v3": {
+        "label": "尺寸",
+        "description": "用于对照不同布局密度下的控件尺寸。"
+      },
+      "v4": {
+        "label": "禁用",
+        "description": "用于展示不可操作的切换选项。"
+      }
+    },
+    "tooltip": {
+      "v0": {
+        "label": "工具提示",
+        "description": "用于悬停或键盘聚焦时补充简短说明。"
+      }
+    },
+    "toast": {
+      "v3": {
+        "label": "带操作提示",
+        "description": "用于通知结果后提供撤销等后续操作。"
+      },
+      "trigger": "预览通知",
+      "v0": {
+        "label": "警示类（蓝色）",
+        "description": "用于短暂通知需关注的信息。"
+      },
+      "v1": {
+        "label": "提示类（橙色）",
+        "description": "用于短暂提示需谨慎处理的状态。"
+      },
+      "v2": {
+        "label": "错误类（红色）",
+        "description": "用于短暂通知操作失败。"
+      }
+    },
+    "sheet-drawer": {
+      "v0": {
+        "label": "边缘面板",
+        "description": "用于从窗口边缘展开补充内容或操作。"
+      }
+    },
+    "badge": {
+      "v0": {
+        "label": "基础徽标",
+        "description": "用于展示一般分类，可调整外观和尺寸。"
+      },
+      "v1": {
+        "label": "语义徽标",
+        "description": "用于表达品牌、成功、警示或错误等状态。"
+      },
+      "v2": {
+        "label": "圆点徽标",
+        "description": "用于以紧凑圆点表示一般或错误状态。"
+      },
+      "v3": {
+        "label": "可移除徽标",
+        "description": "用于移除已选分类，支持不同尺寸。"
+      },
+      "v4": {
+        "label": "长文本徽标",
+        "description": "用于在有限宽度内展示较长的分类名。"
+      }
+    },
+    "tag": {
+      "v0": {
+        "label": "基础标签",
+        "description": "用于标记一般分类，可调整外观和尺寸。"
+      },
+      "v1": {
+        "label": "语义标签",
+        "description": "用于表达品牌、成功、警示或错误等状态。"
+      },
+      "v2": {
+        "label": "可关闭标签",
+        "description": "用于移除已选分类，支持不同尺寸。"
+      },
+      "v3": {
+        "label": "页签标签",
+        "description": "用于展示可关闭的页签标识。"
+      },
+      "v4": {
+        "label": "长文本标签",
+        "description": "用于在有限宽度内展示较长的标签。"
+      }
+    },
+    "page": {
+      "v0": {
+        "label": "页面布局",
+        "description": "用于组合页面标题、说明、操作与正文。"
+      }
+    },
+    "card": {
+      "v0": {
+        "label": "边框卡片",
+        "description": "用于通过边框区分内容单元。"
+      },
+      "v1": {
+        "label": "平面卡片",
+        "description": "用于轻量展示关联内容。"
+      },
+      "v2": {
+        "label": "浮起卡片",
+        "description": "用于通过阴影强调独立内容层级。"
+      },
+      "v3": {
+        "label": "容器卡片",
+        "description": "用于组合有统一间距和圆角的内容区域。"
+      }
+    },
+    "label-form": {
+      "v0": {
+        "label": "必填标签",
+        "description": "用于标记必填字段。"
+      },
+      "v1": {
+        "label": "禁用可选标签",
+        "description": "用于说明当前不可编辑的可选字段。"
+      },
+      "v2": {
+        "label": "信息展示字段",
+        "description": "用于展示只读信息。"
+      },
+      "v3": {
+        "label": "简洁输入标签",
+        "description": "用于为简洁表单标记字段名称。"
+      },
+      "v4": {
+        "label": "带前缀输入",
+        "description": "用于在输入框内展示关联标签。"
+      },
+      "v5": {
+        "label": "校验说明",
+        "description": "用于解释校验错误与填写要求。"
+      }
+    },
+    "alert-dialog": {
+      "v0": {
+        "label": "警示类（蓝色）",
+        "description": "用于展示需确认的信息。"
+      },
+      "v1": {
+        "label": "提示类（橙色）",
+        "description": "用于说明操作风险并等待确认。"
+      },
+      "v2": {
+        "label": "错误类（红色）",
+        "description": "用于强调危险或不可逆操作并要求确认。"
+      }
+    },
+    "progress-avatar": {
+      "v0": {
+        "label": "线性进度",
+        "description": "用于展示任务完成比例。"
+      },
+      "v1": {
+        "label": "环形进度",
+        "description": "用于在紧凑区域展示完成比例。"
+      },
+      "v2": {
+        "label": "不确定进度",
+        "description": "用于提示无法预估剩余时间的任务。"
+      },
+      "v3": {
+        "label": "成功进度",
+        "description": "用于展示成功语义的任务进度。"
+      },
+      "v4": {
+        "label": "隐藏百分比",
+        "description": "用于仅通过进度条展示完成程度。"
+      },
+      "v5": {
+        "label": "头像",
+        "description": "用于展示用户标识，通过尺寸选项切换小、标准和大头像。"
+      },
+      "v6": {
+        "label": "标准头像",
+        "description": "用于在常规布局中识别用户。"
+      },
+      "v7": {
+        "label": "大头像",
+        "description": "用于在资料区域突出用户标识。"
+      }
+    },
+    "calendar": {
+      "v0": {
+        "label": "日期选择",
+        "description": "用于浏览月份并选择日期。"
+      }
+    },
+    "empty-copy": {
+      "v0": {
+        "label": "空状态操作",
+        "description": "用于暂无内容时说明原因并提供下一步操作。"
+      },
+      "v1": {
+        "label": "紧凑空状态",
+        "description": "用于空间有限的区域中提示暂无内容。"
+      },
+      "v2": {
+        "label": "面板空状态",
+        "description": "用于独立面板中展示空内容提示。"
+      },
+      "v3": {
+        "label": "复制按钮",
+        "description": "用于复制内容并显示复制结果反馈。"
+      }
+    },
+    "ellipsis-text": {
+      "multilineSample": "这是一段用于验证多行省略效果的较长文本。示例会在限定的两行内展示内容，超出的文字应当显示省略效果。悬停时仍可查看完整内容，确保用户能够获取未展示的信息。",
+      "v0": {
+        "label": "普通文本",
+        "description": "用于完整展示能在当前宽度内容纳的短文本。"
+      },
+      "v1": {
+        "label": "尾部省略",
+        "description": "用于在宽度不足时保留文本开头并省略尾部。"
+      },
+      "v2": {
+        "label": "多行省略",
+        "description": "用于在限定行数内展示较长文本。"
+      }
+    },
+    "loading-overlay": {
+      "v0": {
+        "label": "区域加载",
+        "description": "用于加载期间覆盖当前区域并阻止重复操作。"
+      }
+    },
+    "table-pagination": {
+      "v0": {
+        "label": "数据表格",
+        "description": "用于按列展示结构化记录。"
+      },
+      "v1": {
+        "label": "分页",
+        "description": "用于在多页记录之间切换。"
+      }
+    },
+    "aspect-breadcrumb": {
+      "v0": {
+        "label": "固定宽高比",
+        "description": "用于让媒体区域保持一致的宽高比例。"
+      },
+      "v1": {
+        "label": "面包屑",
+        "description": "用于展示当前位置并返回上级路径。"
+      }
+    },
+    "tabs": {
+      "v0": {
+        "label": "内容切换",
+        "description": "用于在同一区域切换相关内容面板。"
+      }
+    },
+    "accordion": {
+      "v0": {
+        "label": "单项展开",
+        "description": "用于一次聚焦一个可展开的信息分组。"
+      },
+      "v1": {
+        "label": "多项展开",
+        "description": "用于同时查看多个可展开的信息分组。"
+      }
+    },
+    "scroll-area": {
+      "v0": {
+        "label": "双向滚动",
+        "description": "用于浏览超出容器宽度或高度的内容。"
+      }
+    },
+    "navigation-menu": {
+      "v0": {
+        "label": "导航菜单",
+        "description": "用于在关联页面与导航入口之间跳转。"
+      }
+    },
+    "navigation-tabs": {
+      "v0": {
+        "label": "页签导航",
+        "description": "用于切换、关闭和管理多个工作页签。"
+      },
+      "v1": {
+        "label": "页签菜单",
+        "description": "用于从菜单中选择已打开的页签。"
+      },
+      "v2": {
+        "label": "下划线导航",
+        "description": "用于以轻量下划线标记当前导航项。"
+      }
+    },
+    "floating-toolbar": {
+      "v0": {
+        "label": "浮动操作",
+        "description": "用于在内容附近集中展示相关操作。"
+      }
+    },
+    "divider": {
+      "v0": {
+        "label": "上下分割",
+        "description": "用于通过水平分割线区分上方和下方内容。"
+      },
+      "v1": {
+        "label": "左右分割",
+        "description": "用于通过垂直分割线区分左侧和右侧内容。"
+      }
+    },
+    "loading": {
+      "v0": {
+        "label": "加载占位",
+        "description": "用于在内容准备期间提供整体加载反馈。"
+      },
+      "v1": {
+        "label": "小型加载图标",
+        "description": "用于在紧凑区域提示加载。"
+      },
+      "v2": {
+        "label": "标准加载图标",
+        "description": "用于提示正在加载。"
+      },
+      "v3": {
+        "label": "大型加载图标",
+        "description": "用于突出正在加载的区域。"
+      },
+      "v4": {
+        "label": "图像加载图标",
+        "description": "用于通过指定图像提示加载。"
+      },
+      "v5": {
+        "label": "骨架占位",
+        "description": "用于保留预期内容布局。"
+      }
+    },
+    "input": {
+      "v0": {
+        "label": "标准输入",
+        "description": "用于标准表单中的单行文本填写。"
+      },
+      "v1": {
+        "label": "普通输入",
+        "description": "用于紧凑布局中的文本填写。"
+      },
+      "v2": {
+        "label": "已填写",
+        "description": "用于展示已有值并允许继续编辑。"
+      },
+      "v3": {
+        "label": "密码",
+        "description": "用于隐藏敏感输入并允许切换可见性。"
+      },
+      "v4": {
+        "label": "禁用",
+        "description": "用于当前条件下不允许编辑的字段。"
+      },
+      "v5": {
+        "label": "错误提示",
+        "description": "用于校验失败时在字段旁说明修正原因。"
+      },
+      "v6": {
+        "label": "搜索",
+        "description": "用于输入关键词筛选内容。"
+      },
+      "v7": {
+        "label": "带操作搜索",
+        "description": "用于搜索框需要附加刷新操作的场景。"
+      }
+    },
+    "slider": {
+      "v0": {
+        "label": "单值",
+        "description": "用于连续调整一个数值。"
+      },
+      "v1": {
+        "label": "范围",
+        "description": "用于设置上下限组成的数值区间。"
+      },
+      "v2": {
+        "label": "步进",
+        "description": "用于按固定步长调整数值。"
+      },
+      "v3": {
+        "label": "禁用",
+        "description": "用于展示当前不可调整的数值。"
+      }
+    },
+    "input-otp": {
+      "v0": {
+        "label": "数字验证码",
+        "description": "用于分格输入数字验证码，并展示输入说明。"
+      },
+      "v1": {
+        "label": "文本验证码",
+        "description": "用于按组输入字母或数字组成的短码。"
+      },
+      "v2": {
+        "label": "校验错误",
+        "description": "用于验证码校验失败时提示重新输入。"
+      },
+      "v3": {
+        "label": "受控输入",
+        "description": "用于由页面状态管理短码输入值。"
+      }
+    },
+    "switch": {
+      "v0": {
+        "label": "关闭",
+        "description": "用于可由用户开启的二元设置。"
+      },
+      "v1": {
+        "label": "开启",
+        "description": "用于已开启且允许关闭的设置。"
+      },
+      "v2": {
+        "label": "文字开关",
+        "description": "用于需要在控件内明确显示开关文字的设置。"
+      },
+      "v3": {
+        "label": "图标开关",
+        "description": "用于通过图标区分开启与关闭状态。"
+      },
+      "v4": {
+        "label": "禁用关闭",
+        "description": "用于当前不允许开启的设置。"
+      },
+      "v5": {
+        "label": "禁用开启",
+        "description": "用于已开启但当前不允许更改的设置。"
+      }
+    },
+    "checkbox": {
+      "v0": {
+        "label": "未选中",
+        "description": "用于独立选择一个选项。"
+      },
+      "v1": {
+        "label": "已选中",
+        "description": "用于展示已选中且可取消的选项。"
+      },
+      "v2": {
+        "label": "禁用",
+        "description": "用于当前不可选择的选项。"
+      },
+      "v3": {
+        "label": "部分选中",
+        "description": "用于一组子项中仅部分被选中的父级状态。"
+      },
+      "v4": {
+        "label": "小尺寸部分选中",
+        "description": "用于紧凑列表中的部分选中状态。"
+      },
+      "v5": {
+        "label": "小尺寸选中",
+        "description": "用于紧凑列表中的已选中状态。"
+      },
+      "v6": {
+        "label": "小尺寸禁用",
+        "description": "用于紧凑列表中的不可选状态。"
+      }
+    },
+    "radio": {
+      "v0": {
+        "label": "未选中",
+        "description": "用于一组互斥选项中的待选项。"
+      },
+      "v1": {
+        "label": "已选中",
+        "description": "用于展示当前生效的单选项。"
+      },
+      "v2": {
+        "label": "首行对齐",
+        "description": "用于多行标签与单选控件首行对齐。"
+      },
+      "v3": {
+        "label": "禁用未选中",
+        "description": "用于当前不可选择的单选项。"
+      },
+      "v4": {
+        "label": "禁用已选中",
+        "description": "用于当前不可更改的已选项。"
+      },
+      "v5": {
+        "label": "单选组",
+        "description": "用于在多个互斥选项之间切换。"
+      }
+    },
+    "textarea": {
+      "v0": {
+        "label": "普通文本域",
+        "description": "用于输入多行文本。"
+      },
+      "v1": {
+        "label": "带标签文本域",
+        "description": "用于需要明确字段名称的多行输入。"
+      },
+      "v2": {
+        "label": "已填写",
+        "description": "用于编辑已有的长文本内容。"
+      },
+      "v3": {
+        "label": "禁用",
+        "description": "用于展示当前不可编辑的多行内容。"
+      }
+    },
+    "select": {
+      "v0": {
+        "label": "标准选择",
+        "description": "用于在标准表单中选择单项。"
+      },
+      "v1": {
+        "label": "下拉选择",
+        "description": "用于通过下拉列表选择选项。"
+      },
+      "v2": {
+        "label": "内容宽度选择",
+        "description": "用于根据选项内容调整下拉列表宽度。"
+      },
+      "v3": {
+        "label": "工具栏选择",
+        "description": "用于在工具栏中切换选项。"
+      }
+    }
+  },
+  "generalPreview": {
+    "variants": "典型变体",
+    "labels": {
+      "primary": "主要操作",
+      "secondary": "次要操作",
+      "neutral": "中性操作",
+      "ghost": "轻量操作",
+      "text": "文字链接",
+      "icon": "图标链接",
+      "external": "新窗口打开",
+      "long": "长地址",
+      "semantic": "语义图标",
+      "buttons": "图文按钮",
+      "light": "浅色主题",
+      "dark": "深色主题",
+      "all": "完整色板",
+      "brand": "品牌色",
+      "success": "成功色",
+      "warning": "警示色",
+      "error": "错误色",
+      "help": "提示色"
+    },
+    "descriptions": {
+      "primary": "用醒目的底色突出常用图标操作，可调整尺寸与状态。",
+      "secondary": "用于辅助图标操作，保持适度的视觉强调。",
+      "neutral": "以中性底色提供紧凑的图标入口。",
+      "ghost": "用于工具栏等轻量操作，支持正常、禁用、加载和选中状态。",
+      "text": "用于内容中的普通跳转，可切换禁用状态。",
+      "icon": "在文字旁增加图标，辅助表达链接用途。",
+      "external": "新标签页打开外部链接，点击会离开当前展示上下文。",
+      "long": "保留完整地址与查询参数，检查长文本的换行表现。",
+      "semantic": "保留设置、提示、成功和警示四种图标及其语义颜色。",
+      "buttons": "展示附件、筛选和设置图标与按钮文字的组合。",
+      "light": "在浅色主题中查看卡片、进度、提示、按钮、语义颜色和表面层级。",
+      "dark": "对照相同内容在深色主题中的颜色与层级；离开示例后恢复原主题。",
+      "all": "并排查看原有品牌、成功、警示、错误和提示五种色板。",
+      "brand": "查看品牌色板，表达主要操作与品牌强调。",
+      "success": "查看成功色板，表达完成与正向结果。",
+      "warning": "查看警示色板，表达需要谨慎处理的状态。",
+      "error": "查看错误色板，表达失败与异常。",
+      "help": "查看提示色板，表达说明与辅助信息。"
+    },
+    "states": {
+      "normal": "正常",
+      "disabled": "禁用",
+      "loading": "加载中",
+      "selected": "选中"
+    },
+    "sizes": {
+      "mini": "极小",
+      "xs": "紧凑",
+      "sm": "小号",
+      "md": "常规",
+      "lg": "大号"
+    },
+    "colors": {
+      "brand": "品牌",
+      "success": "成功",
+      "warning": "警示",
+      "error": "错误",
+      "help": "提示"
+    }
+  },
+  "buttonPreview": {
+    "variants": "按钮典型变体",
+    "sizes": "尺寸对照",
+    "controls": { "size": "尺寸", "state": "状态", "icon": "带图标" },
+    "sizeLabels": {
+      "xs": "紧凑 · 24",
+      "sm": "小号 · 28",
+      "md": "常规 · 32",
+      "standard": "标准 · 36",
+      "lg": "大号 · 40"
+    },
+    "stateLabels": { "normal": "正常", "disabled": "禁用", "loading": "加载中" },
+    "labels": {
+      "primary": "主要操作",
+      "secondary": "次要操作",
+      "neutral": "中性操作",
+      "outline": "描边操作",
+      "ghost": "轻量操作",
+      "destructive": "危险操作",
+      "warning": "警示操作",
+      "icon": "仅图标",
+      "multiline": "多行内容",
+      "dropzone": "文件选择区域",
+      "navigation": "长名称导航"
+    },
+    "descriptions": {
+      "primary": "用于页面最重要的操作，通过尺寸、状态和图标选项查看不同呈现。",
+      "secondary": "用于与主要操作配合的辅助操作，保留清晰的可点击感。",
+      "neutral": "以中性底色承载普通操作，减少对主要操作的视觉竞争。",
+      "outline": "使用清晰边框强调可点击区域，适合取消、返回等辅助操作。",
+      "ghost": "减少底色和边框干扰，适合工具栏与内容中的轻量操作。",
+      "destructive": "使用危险色强调删除、移除等高风险操作。",
+      "warning": "使用警示色提示需要谨慎执行的操作。",
+      "icon": "用于含义明确、空间有限的快捷操作，比较带底色与无底色形式。",
+      "multiline": "按钮高度随内容变化，适合需要标题与补充文字的多行操作。",
+      "dropzone": "用虚线区域强调文件选择入口；此处仅展示按钮外观，不执行文件选择或上传。",
+      "navigation": "用于较长的操作或项目名称，比较普通按钮与导航入口的呈现。"
+    },
+    "actions": {
+      "save": "保存修改",
+      "report": "查看研究报告",
+      "reportHelp": "包含图表与分析结论",
+      "saving": "正在保存",
+      "preview": "预览效果",
+      "cancel": "取消",
+      "more": "更多操作",
+      "details": "查看详情",
+      "delete": "删除文件",
+      "pause": "暂停任务",
+      "choose": "选择研究资料",
+      "chooseHelp": "PDF、图片或文档 · 外观示例"
+    }
+  },
   "coreAttachmentTitle": "研究资料.pdf",
   "canvasCoreDescription": "展示可交互的画布内容，承载会话中的结构化结果。",
   "openuiCoreDescription": "展示会话生成的结构化界面，组合表单、图表与内容组件。",
@@ -60,7 +1076,7 @@
     "sheet-drawer": "从边缘展开补充内容或操作。",
     "page": "统一页面标题、说明、操作和内容分区。",
     "loading": "通过加载指示和骨架说明内容正在准备。",
-    "theme": "检验同一组件在不同主题下的语义与可读性。",
+    "theme": "同一组组件读取 CSS token，切换页面主题后自动映射为浅色或深色。",
     "token-swatches": "查看共享的语义颜色与设计变量。",
     "image-preview": "查看图片内容及其细节。",
     "attachments": "展示附加文件和图片，便于发送前核对。",
@@ -168,9 +1184,9 @@
     "review": "科研综述"
   },
   "processingPreview": {
-    "title": "处理过程",
+    "title": "过程与产物",
     "exceptions": "异常与中断",
-    "scenes": "处理过程场景",
+    "scenes": "过程与产物场景",
     "labels": {
       "running": "进行中",
       "completed": "已完成",
@@ -352,7 +1368,7 @@
     "model-menu": "模型菜单 ModelMenu",
     "project-form": "项目表单 ProjectForm",
     "research-context": "研究上下文 ResearchContext",
-    "session-artifacts": "会话产物 SessionArtifacts",
+    "session-artifacts": "任务概览 SessionArtifacts",
     "session-context-menu": "会话菜单 SessionContextMenu",
     "session-title": "会话标题 SessionTitle",
     "sidebar": "侧边栏 Sidebar",
@@ -576,9 +1592,9 @@
   },
   "ellipsis": {
     "title": "EllipsisText",
-    "normal": "普通文本",
+    "normal": "完整显示，不弹出提示",
     "short": "短标题",
-    "overflow": "超长文本",
+    "overflow": "超出宽度，省略并提示全文",
     "documentTitle": "Multimodal Fusion and Vision-Language Models for Robot Learning.md",
     "portalled": "下方左对齐 Portal Tooltip",
     "analysisTitle": "Experimental records and comparative analysis with long-form document naming.md"
@@ -980,7 +1996,7 @@
     "workspace": "工作区",
     "colors": "背景、边框和正文色",
     "sync": "资料同步",
-    "applied": "主题变量已在局部预览内生效。",
+    "applied": "主题变量已在页面中生效。",
     "healthy": "状态正常",
     "primary": "主操作",
     "secondary": "次操作",

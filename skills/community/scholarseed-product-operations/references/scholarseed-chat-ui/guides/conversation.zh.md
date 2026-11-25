@@ -6,7 +6,7 @@
 本指南用于普通只读图表，不用于用户决策、Canvas 或可执行插件；实际需要时分别读
 [选择](selection.zh.md)、[Canvas](canvas.zh.md)、[创作](authoring.md)。
 
-读取随包[会话签名](../conversation.md)，再按 [Bridge 协议](../../scholarseed-bridge/README.zh.md)
+读取随包[会话签名](../conversation.md)，再按 [Bridge 协议](../../scholarseed-cli/README.zh.md)
 读取完整 component/display 契约。同版本签名不需先查 catalog；缺失、不匹配或组件不可用才读
 [目录发现](catalog.zh.md)。组件名不是可调用 slot；调用 conversation.ui，把 OpenUI 组件放入 source。
 

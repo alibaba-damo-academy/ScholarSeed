@@ -23,6 +23,11 @@ class FollowUpMode(str, Enum):
     STEER = "steer"
 
 
+class TurnSource(str, Enum):
+    CHAT = "chat"
+    SCHEDULED_EXECUTION = "scheduled_execution"
+
+
 FOLLOW_UP_MODE_KEY = "follow_up_mode"
 FOLLOW_UP_REVISION_KEY = "follow_up_revision"
 FOLLOW_UP_CONFLICT = "follow_up_revision_conflict"
@@ -50,6 +55,7 @@ PRODUCT_EVENT_SESSION_TITLE_UPDATED = "session_title_updated"
 PRODUCT_EVENT_USER_MESSAGE = "user_message"
 PRODUCT_EVENT_RECOVERY_CHECKPOINT = "recovery_checkpoint"
 PRODUCT_EVENT_MESSAGE_QUEUED = "message_queued"
+QUEUED_GUIDE_ATTACHMENTS = "_guide_attachment_names"
 QUEUED_ASSISTANT_REFERENCES = "assistant_references"
 PRODUCT_EVENT_MESSAGE_UPDATED = "message_updated"
 PRODUCT_EVENT_MESSAGE_REMOVED = "message_removed"

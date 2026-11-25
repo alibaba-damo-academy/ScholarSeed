@@ -1,6 +1,6 @@
 # Host surfaces and workflow state
 
-Discover the active contract with `scholarseed-bridge` → `component/catalog`. Pass a specific `slot` for its full contract. Catalog entries describe a surface; they do not create authorization or establish that a business handler is available.
+Discover the active contract with `scholarseed-cli` → `component/catalog`. Pass a specific `slot` for its full contract. Catalog entries describe a surface; they do not create authorization or establish that a business handler is available.
 
 Use `component/preflight` before installation to detect slot collisions. After installation, the plugin's own registered slot returns `occupied` in preflight; that response does not say the slot cannot be invoked. Discover the installed slot with `component/catalog` and follow its request or display contract.
 

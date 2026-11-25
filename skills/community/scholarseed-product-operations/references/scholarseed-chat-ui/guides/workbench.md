@@ -6,7 +6,7 @@ Use the product's native file cards and workbench for artifacts. Do not generate
 
 ## Generate and Publish Real Artifacts First
 
-Follow the [file artifacts guide](../../scholarseed-bridge/guides/artifacts.md) and the bundled `artifact/publish` contract. Write files in the currently authorized working directory and check their contents, types, and integrity before publishing. Keep a separate receipt and object identity for each file. Publish multiple files individually; partial success is not full success.
+Follow the [file artifacts guide](../../scholarseed-cli/guides/artifacts.md) and the bundled `artifact/publish` contract. Write files in the currently authorized working directory and check their contents, types, and integrity before publishing. Keep a separate receipt and object identity for each file. Publish multiple files individually; partial success is not full success.
 
 The host owns native file cards, image viewing, versions, open and save actions, the system application menu, and workbench navigation. Prefer native cards created by successful publication receipts. Generic plugins do not get arbitrary file or external link access and must not call the host DOM, HTTP, or filesystem or fabricate menu results.
 

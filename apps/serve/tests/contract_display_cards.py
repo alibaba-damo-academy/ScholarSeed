@@ -34,7 +34,6 @@ from service.chat.service.cards import (
 )
 from service.chat.service.contracts import describe_contract
 from service.chat.service.events import HISTORY_ACTIVITY_EVENT_KINDS, EventService
-from service.cli.bridge import parser
 from service.literature.service.cited import validate_citations
 from service.literature.service.result import SEARCH_CARD, search_card_slot, validate_search_card
 from service.platform.activity import Activities, ActivityDomain
@@ -54,6 +53,8 @@ from service.platform.vocabulary import (
     BRIDGE_TOKEN_HEADER,
 )
 from service.scheduling.model import CARD_TYPE as SCHEDULE_CARD
+
+from .bridge_baseline import parser
 
 BIBLIOGRAPHY_TEST_CARD = "test-bibliography"
 SESSION_ID = "display-card-session"

@@ -1,4 +1,1020 @@
 {
+  "businessPreview": {
+    "account-panel": {
+      "account": {
+        "label": "Account profile",
+        "description": "Inspect account details and existing account actions."
+      },
+      "developer": {
+        "label": "Developer keys",
+        "description": "Inspect developer keys and their management actions."
+      }
+    },
+    "chrome": {
+      "navigation": {
+        "label": "Account and version",
+        "description": "Inspect the existing account and version update entries at the bottom of the sidebar."
+      }
+    },
+    "composer": {
+      "draft": {
+        "label": "Draft with attachments",
+        "description": "Inspect a draft containing text and attachments."
+      },
+      "empty": {
+        "label": "Empty input",
+        "description": "Inspect the composer without a draft or attachments."
+      },
+      "draftText": "Summarize the research questions, methods, and main findings from these attachments."
+    },
+    "feedback": {
+      "form": {
+        "label": "Feedback form",
+        "description": "Inspect the feedback form inside the preview area with its existing interactions."
+      }
+    },
+    "file-context-menu": {
+      "fileName": "protein-folding-summary.md",
+      "directoryName": "outputs",
+      "file": {
+        "label": "File menu",
+        "description": "Right-click the file to inspect its existing actions."
+      },
+      "directory": {
+        "label": "Folder menu",
+        "description": "Right-click the folder to inspect its available actions."
+      }
+    },
+    "model-menu": {
+      "subscriptionModel": "gpt-5.6-sol",
+      "apiModel": "gpt-5.6-luna",
+      "provider": "Codex",
+      "selection": {
+        "label": "Model selection",
+        "description": "Open the model menu to inspect models and reasoning options."
+      }
+    },
+    "project-form": {
+      "edit": {
+        "label": "Edit project",
+        "description": "Inspect the form for editing an existing project."
+      },
+      "create": {
+        "label": "Create project",
+        "description": "Inspect the name, description, and directory fields for a new project."
+      }
+    },
+    "research-context": {
+      "directions": {
+        "label": "Research directions",
+        "description": "Expand or collapse the session research directions."
+      },
+      "directionsText": "## Research context\n\n**Session research directions:**\n- Sources of error in structure prediction\n- Comparing diffusion and weak-MSA methods\n- Limits of complex prediction in drug discovery"
+    },
+    "session-artifacts": {
+      "files": {
+        "label": "Task overview",
+        "description": "Inspect artifact groups and their existing file actions."
+      }
+    },
+    "session-context-menu": {
+      "recent": {
+        "label": "Recent session",
+        "description": "Right-click a recent session to inspect available actions."
+      },
+      "project": {
+        "label": "Project session",
+        "description": "Right-click a project session to inspect its contextual actions."
+      }
+    },
+    "session-title": {
+      "standard": {
+        "label": "Standard title",
+        "description": "Inspect the session title and its editing interaction."
+      },
+      "long": {
+        "label": "Long title",
+        "description": "Inspect and edit a long session title within a constrained area."
+      },
+      "longText": "A comprehensive comparison of recent protein-folding research, representative papers, and prediction methods"
+    },
+    "sidebar": {
+      "navigation": {
+        "label": "Projects and sessions",
+        "description": "Inspect projects, sessions, and existing sidebar navigation."
+      }
+    },
+    "skill-refs": {
+      "text": {
+        "label": "Text reference",
+        "description": "Inspect the existing read-only text skill reference."
+      },
+      "card": {
+        "label": "Card reference",
+        "description": "Inspect the existing card variant; remove and restore it."
+      },
+      "restore": "Restore skill"
+    },
+    "status-strip": {
+      "running": {
+        "label": "Running task",
+        "description": "Inspect a running background task and expand its details."
+      },
+      "completed": {
+        "label": "Completed task",
+        "description": "Inspect a completed background task."
+      }
+    },
+    "stream": {
+      "history": {
+        "label": "Conversation stream",
+        "description": "Inspect a conversation containing messages, reasoning, and tool calls."
+      }
+    },
+    "task-monitor": {
+      "panel": {
+        "label": "Task monitor panel",
+        "description": "Inspect tasks in the standalone panel; hide and reopen it."
+      },
+      "restore": "Reopen task monitor"
+    },
+    "workspace-files": {
+      "files": {
+        "label": "Project files",
+        "description": "Inspect project files and their existing navigation actions."
+      }
+    }
+  },
+  "atomicPreview": {
+    "dimensions": {
+      "small": "Small",
+      "standard": "Standard",
+      "large": "Large"
+    },
+    "marks": { "appearance": "Appearance", "tone": "Color" },
+    "samples": {
+      "filled": "Existing content",
+      "mixed": "Some child items selected",
+      "biography": "I am a frontend developer focused on user-friendly interfaces, React, TypeScript, and modern frontend tools.",
+      "disabledText": "This is a disabled text area example."
+    },
+    "attachments": {
+      "v0": {
+        "label": "Image attachments",
+        "description": "Browse and manage image attachments."
+      },
+      "v1": {
+        "label": "File attachments",
+        "description": "Browse and manage file attachments."
+      },
+      "v2": {
+        "label": "Reference context",
+        "description": "Browse and manage reference context."
+      }
+    },
+    "image-preview": {
+      "v0": {
+        "label": "Image preview",
+        "description": "Open an image viewer and switch images."
+      }
+    },
+    "markdown": {
+      "v0": {
+        "label": "Markdown content",
+        "description": "Render text containing code, formulas, and other content."
+      }
+    },
+    "transition-progress": {
+      "v0": {
+        "label": "Conversation transition",
+        "description": "Show loading feedback while restoring a conversation."
+      },
+      "v1": {
+        "label": "Workspace transition",
+        "description": "Show loading feedback while preparing a workspace."
+      },
+      "v2": {
+        "label": "Error feedback",
+        "description": "Explain a failed transition and offer recovery."
+      },
+      "v3": {
+        "label": "Sending",
+        "description": "Show submission progress and prevent repeated actions."
+      }
+    },
+    "alert": {
+      "v3": {
+        "label": "Notice with actions",
+        "description": "Offer recovery and dismissal actions alongside a notice."
+      },
+      "v0": {
+        "label": "Notice (blue)",
+        "description": "Draw attention to information."
+      },
+      "v1": {
+        "label": "Warning (orange)",
+        "description": "Indicate a state requiring caution."
+      },
+      "v2": {
+        "label": "Error (red)",
+        "description": "Explain an error that prevents further action."
+      }
+    },
+    "carousel": {
+      "v0": {
+        "label": "Basic carousel",
+        "description": "Browse a collection one item at a time."
+      },
+      "v1": {
+        "label": "Multiple items",
+        "description": "Browse several adjacent items together."
+      },
+      "v2": {
+        "label": "Content carousel",
+        "description": "Browse carousel items containing text and actions."
+      },
+      "v3": {
+        "label": "Vertical carousel",
+        "description": "Browse vertically arranged carousel content."
+      }
+    },
+    "chart": {
+      "v0": {
+        "label": "Bar chart",
+        "description": "Compare values across categories."
+      },
+      "v1": {
+        "label": "Line chart",
+        "description": "Track changes in continuous data over time."
+      },
+      "v2": {
+        "label": "Area chart",
+        "description": "Show volume and trends in continuous data."
+      }
+    },
+    "collapsible": {
+      "v0": {
+        "label": "Basic disclosure",
+        "description": "Expand or collapse secondary content."
+      },
+      "v1": {
+        "label": "Button trigger",
+        "description": "Toggle secondary content with a button."
+      },
+      "v2": {
+        "label": "Settings groups",
+        "description": "Expand related settings by group."
+      }
+    },
+    "command": {
+      "v0": {
+        "label": "Command list",
+        "description": "Search and run a command from a list."
+      },
+      "v1": {
+        "label": "Command dialog",
+        "description": "Find and run commands in a dialog."
+      }
+    },
+    "context-menu": {
+      "v0": {
+        "label": "Basic context menu",
+        "description": "Offer contextual actions on a target."
+      },
+      "v1": {
+        "label": "Grouped context menu",
+        "description": "Organize a larger set of contextual actions."
+      }
+    },
+    "dialog": {
+      "v0": {
+        "label": "Basic dialog",
+        "description": "Complete a task in a modal."
+      },
+      "v1": {
+        "label": "Information dialog",
+        "description": "Present information and wait for confirmation."
+      },
+      "v2": {
+        "label": "Danger dialog",
+        "description": "Emphasize a high-risk action requiring confirmation."
+      },
+      "v3": {
+        "label": "Warning dialog",
+        "description": "Explain a risk and wait for the user to choose."
+      },
+      "v4": {
+        "label": "Hidden close control",
+        "description": "Require an explicit action to close the dialog."
+      }
+    },
+    "dropdown-menu": {
+      "v0": {
+        "label": "Basic menu",
+        "description": "Open a list of common actions."
+      },
+      "v1": {
+        "label": "Action menu",
+        "description": "Group additional actions by purpose."
+      },
+      "v2": {
+        "label": "Compact menu",
+        "description": "Offer additional actions in limited space."
+      }
+    },
+    "hover-card": {
+      "v0": {
+        "label": "Basic hover card",
+        "description": "Show details when hovering over a target."
+      },
+      "v1": {
+        "label": "Profile card",
+        "description": "Preview an object profile on hover."
+      }
+    },
+    "menubar": {
+      "v0": {
+        "label": "Menu bar",
+        "description": "Organize grouped desktop menu actions."
+      }
+    },
+    "popover": {
+      "v0": {
+        "label": "Basic popover",
+        "description": "Show additional content near its trigger."
+      },
+      "v1": {
+        "label": "Form popover",
+        "description": "Edit a few fields in a local popover."
+      },
+      "v2": {
+        "label": "Controlled popover",
+        "description": "Manage popover visibility through page state."
+      }
+    },
+    "resizable": {
+      "v0": {
+        "label": "Independent dragging",
+        "description": "Drag a handle and observe its offset."
+      },
+      "v1": {
+        "label": "Horizontal panels",
+        "description": "Resize side-by-side panels."
+      },
+      "v2": {
+        "label": "Fixed sidebar",
+        "description": "Preserve a fixed sidebar while resizing adjacent content."
+      }
+    },
+    "toggle-group": {
+      "v0": {
+        "label": "Single selection",
+        "description": "Select one option from a group."
+      },
+      "v1": {
+        "label": "Multiple selection",
+        "description": "Enable multiple options together."
+      },
+      "v2": {
+        "label": "Outlined group",
+        "description": "Separate toggle controls with outlines."
+      },
+      "v3": {
+        "label": "Sizes",
+        "description": "Compare controls at different layout densities."
+      },
+      "v4": {
+        "label": "Disabled",
+        "description": "Show unavailable toggle options."
+      }
+    },
+    "tooltip": {
+      "v0": {
+        "label": "Tooltip",
+        "description": "Show brief guidance on hover or keyboard focus."
+      }
+    },
+    "toast": {
+      "v3": {
+        "label": "Notification with action",
+        "description": "Offer a follow-up action such as undo alongside a notification."
+      },
+      "trigger": "Show notification",
+      "v0": {
+        "label": "Notice (blue)",
+        "description": "Briefly draw attention to information."
+      },
+      "v1": {
+        "label": "Warning (orange)",
+        "description": "Briefly indicate a state requiring caution."
+      },
+      "v2": {
+        "label": "Error (red)",
+        "description": "Briefly report an unsuccessful action."
+      }
+    },
+    "sheet-drawer": {
+      "v0": {
+        "label": "Edge panels",
+        "description": "Reveal content or actions from a window edge."
+      }
+    },
+    "badge": {
+      "v0": {
+        "label": "Basic badge",
+        "description": "Show a general category with configurable appearance and size."
+      },
+      "v1": {
+        "label": "Semantic badge",
+        "description": "Show brand, success, warning, and error states."
+      },
+      "v2": {
+        "label": "Dot badge",
+        "description": "Indicate a general or error state with a compact dot."
+      },
+      "v3": {
+        "label": "Removable badge",
+        "description": "Remove a selected category at different sizes."
+      },
+      "v4": {
+        "label": "Long-text badge",
+        "description": "Show a long category name within limited width."
+      }
+    },
+    "tag": {
+      "v0": {
+        "label": "Basic tag",
+        "description": "Show a general category with configurable appearance and size."
+      },
+      "v1": {
+        "label": "Semantic tag",
+        "description": "Show brand, success, warning, and error states."
+      },
+      "v2": {
+        "label": "Closable tag",
+        "description": "Remove a selected category at different sizes."
+      },
+      "v3": {
+        "label": "Tab tag",
+        "description": "Show a closable tab label."
+      },
+      "v4": {
+        "label": "Long-text tag",
+        "description": "Show a long label within limited width."
+      }
+    },
+    "page": {
+      "v0": {
+        "label": "Page layout",
+        "description": "Compose a page heading, description, actions, and body."
+      }
+    },
+    "card": {
+      "v0": {
+        "label": "Bordered card",
+        "description": "Separate content units with a border."
+      },
+      "v1": {
+        "label": "Flat card",
+        "description": "Group related content with a flat surface."
+      },
+      "v2": {
+        "label": "Elevated card",
+        "description": "Emphasize a separate content level with a shadow."
+      },
+      "v3": {
+        "label": "Container card",
+        "description": "Compose a content region with shared spacing and corners."
+      }
+    },
+    "label-form": {
+      "v0": {
+        "label": "Required label",
+        "description": "Use this to mark a required field."
+      },
+      "v1": {
+        "label": "Disabled optional label",
+        "description": "Use this to identify an unavailable optional field."
+      },
+      "v2": {
+        "label": "Display field",
+        "description": "Use this to display read-only information."
+      },
+      "v3": {
+        "label": "Simple input label",
+        "description": "Use this to label a simple form field."
+      },
+      "v4": {
+        "label": "Input with prefix",
+        "description": "Use this to show a related tag inside an input."
+      },
+      "v5": {
+        "label": "Validation message",
+        "description": "Use this to explain validation errors and requirements."
+      }
+    },
+    "alert-dialog": {
+      "v0": {
+        "label": "Notice (blue)",
+        "description": "Present information requiring confirmation."
+      },
+      "v1": {
+        "label": "Warning (orange)",
+        "description": "Explain a risk and wait for confirmation."
+      },
+      "v2": {
+        "label": "Error (red)",
+        "description": "Emphasize a dangerous or irreversible action requiring confirmation."
+      }
+    },
+    "progress-avatar": {
+      "v0": {
+        "label": "Linear progress",
+        "description": "Use this to show task completion."
+      },
+      "v1": {
+        "label": "Circular progress",
+        "description": "Use this to show completion in a compact region."
+      },
+      "v2": {
+        "label": "Indeterminate progress",
+        "description": "Use this to indicate work with unknown remaining time."
+      },
+      "v3": {
+        "label": "Success progress",
+        "description": "Use this to show progress with success semantics."
+      },
+      "v4": {
+        "label": "Hidden percentage",
+        "description": "Use this to show completion without a percentage."
+      },
+      "v5": {
+        "label": "Avatar",
+        "description": "Show user identity and choose a small, default, or large size."
+      },
+      "v6": {
+        "label": "Default avatar",
+        "description": "Use this to identify users in standard layouts."
+      },
+      "v7": {
+        "label": "Large avatar",
+        "description": "Use this to emphasize identity in profile regions."
+      }
+    },
+    "calendar": {
+      "v0": {
+        "label": "Date selection",
+        "description": "Browse months and choose a date."
+      }
+    },
+    "empty-copy": {
+      "v0": {
+        "label": "Empty state with action",
+        "description": "Explain missing content and offer a next action."
+      },
+      "v1": {
+        "label": "Compact empty state",
+        "description": "Show missing content in a compact region."
+      },
+      "v2": {
+        "label": "Panel empty state",
+        "description": "Show an empty-state notice within a panel."
+      },
+      "v3": {
+        "label": "Copy button",
+        "description": "Copy content and display confirmation."
+      }
+    },
+    "ellipsis-text": {
+      "multilineSample": "This deliberately long text demonstrates multiline truncation within a limited preview width. Only two lines remain visible, while the remaining content is truncated. Hovering should still reveal the full text so that the hidden details remain available.",
+      "v0": {
+        "label": "Plain text",
+        "description": "Display short text that fits within the available width."
+      },
+      "v1": {
+        "label": "End truncation",
+        "description": "Preserve the start and truncate the end when space is limited."
+      },
+      "v2": {
+        "label": "Multiline truncation",
+        "description": "Constrain long text to a fixed number of lines."
+      }
+    },
+    "loading-overlay": {
+      "v0": {
+        "label": "Regional loading",
+        "description": "Cover a loading region and prevent repeated actions."
+      }
+    },
+    "table-pagination": {
+      "v0": {
+        "label": "Data table",
+        "description": "Display structured records in columns."
+      },
+      "v1": {
+        "label": "Pagination",
+        "description": "Navigate between pages of records."
+      }
+    },
+    "aspect-breadcrumb": {
+      "v0": {
+        "label": "Aspect ratio",
+        "description": "Keep a consistent aspect ratio for media."
+      },
+      "v1": {
+        "label": "Breadcrumb",
+        "description": "Show the current location and parent paths."
+      }
+    },
+    "tabs": {
+      "v0": {
+        "label": "Content tabs",
+        "description": "Switch related panels within one region."
+      }
+    },
+    "accordion": {
+      "v0": {
+        "label": "Single expansion",
+        "description": "Focus on one expandable group at a time."
+      },
+      "v1": {
+        "label": "Multiple expansion",
+        "description": "Expand multiple information groups together."
+      }
+    },
+    "scroll-area": {
+      "v0": {
+        "label": "Bidirectional scrolling",
+        "description": "Browse content exceeding the container dimensions."
+      }
+    },
+    "navigation-menu": {
+      "v0": {
+        "label": "Navigation menu",
+        "description": "Navigate between related pages and entry points."
+      }
+    },
+    "navigation-tabs": {
+      "v0": {
+        "label": "Navigation tabs",
+        "description": "Switch, close, and manage workspace tabs."
+      },
+      "v1": {
+        "label": "Tab menu",
+        "description": "Choose an open tab from a menu."
+      },
+      "v2": {
+        "label": "Underlined tabs",
+        "description": "Mark the active navigation item with an underline."
+      }
+    },
+    "floating-toolbar": {
+      "v0": {
+        "label": "Floating actions",
+        "description": "Group relevant actions near their content."
+      }
+    },
+    "divider": {
+      "v0": {
+        "label": "Top and bottom",
+        "description": "Separate content above and below a horizontal divider."
+      },
+      "v1": {
+        "label": "Left and right",
+        "description": "Separate content to the left and right of a vertical divider."
+      }
+    },
+    "loading": {
+      "v0": {
+        "label": "Loading fallback",
+        "description": "Use this to show feedback while preparing content."
+      },
+      "v1": {
+        "label": "Small spinner",
+        "description": "Use this to indicate loading in compact regions."
+      },
+      "v2": {
+        "label": "Default spinner",
+        "description": "Use this to indicate ongoing loading."
+      },
+      "v3": {
+        "label": "Large spinner",
+        "description": "Use this to emphasize a loading region."
+      },
+      "v4": {
+        "label": "Image spinner",
+        "description": "Use this to indicate loading with a specified image."
+      },
+      "v5": {
+        "label": "Skeleton",
+        "description": "Use this to preserve the expected layout."
+      }
+    },
+    "input": {
+      "v0": {
+        "label": "Standard",
+        "description": "Enter a single line in a standard form."
+      },
+      "v1": {
+        "label": "Default",
+        "description": "Enter text in compact layouts."
+      },
+      "v2": {
+        "label": "Filled",
+        "description": "Display an existing editable value."
+      },
+      "v3": {
+        "label": "Password",
+        "description": "Hide sensitive input with a visibility toggle."
+      },
+      "v4": {
+        "label": "Disabled",
+        "description": "Display a field that cannot currently be edited."
+      },
+      "v5": {
+        "label": "Validation error",
+        "description": "Explain a validation failure next to the field."
+      },
+      "v6": {
+        "label": "Search",
+        "description": "Enter keywords to filter content."
+      },
+      "v7": {
+        "label": "Search with action",
+        "description": "Add a refresh action alongside search input."
+      }
+    },
+    "slider": {
+      "v0": {
+        "label": "Single value",
+        "description": "Adjust a single continuous value."
+      },
+      "v1": {
+        "label": "Range",
+        "description": "Choose lower and upper bounds."
+      },
+      "v2": {
+        "label": "Stepped",
+        "description": "Adjust a value in fixed increments."
+      },
+      "v3": {
+        "label": "Disabled",
+        "description": "Show a value that cannot currently be adjusted."
+      }
+    },
+    "input-otp": {
+      "v0": {
+        "label": "Numeric code",
+        "description": "Enter a numeric verification code with field guidance."
+      },
+      "v1": {
+        "label": "Text code",
+        "description": "Enter a grouped alphanumeric code."
+      },
+      "v2": {
+        "label": "Invalid code",
+        "description": "Ask for a new code after validation fails."
+      },
+      "v3": {
+        "label": "Controlled",
+        "description": "Manage the code through page state."
+      }
+    },
+    "switch": {
+      "v0": {
+        "label": "Off",
+        "description": "Show a binary setting the user can enable."
+      },
+      "v1": {
+        "label": "On",
+        "description": "Show an enabled setting the user can turn off."
+      },
+      "v2": {
+        "label": "Text switch",
+        "description": "Display explicit state text inside the switch."
+      },
+      "v3": {
+        "label": "Icon switch",
+        "description": "Distinguish switch states with icons."
+      },
+      "v4": {
+        "label": "Disabled off",
+        "description": "Show a setting that cannot currently be enabled."
+      },
+      "v5": {
+        "label": "Disabled on",
+        "description": "Show an enabled setting that cannot be changed."
+      }
+    },
+    "checkbox": {
+      "v0": {
+        "label": "Unchecked",
+        "description": "Select an independent option."
+      },
+      "v1": {
+        "label": "Checked",
+        "description": "Show a selected option that can be cleared."
+      },
+      "v2": {
+        "label": "Disabled",
+        "description": "Show an unavailable option."
+      },
+      "v3": {
+        "label": "Mixed",
+        "description": "Show a parent with some selected children."
+      },
+      "v4": {
+        "label": "Small mixed",
+        "description": "Show partial selection in a compact list."
+      },
+      "v5": {
+        "label": "Small checked",
+        "description": "Show a selected option in a compact list."
+      },
+      "v6": {
+        "label": "Small disabled",
+        "description": "Show an unavailable option in a compact list."
+      }
+    },
+    "radio": {
+      "v0": {
+        "label": "Unselected",
+        "description": "Show an unselected mutually exclusive option."
+      },
+      "v1": {
+        "label": "Selected",
+        "description": "Show the currently selected option."
+      },
+      "v2": {
+        "label": "First-line alignment",
+        "description": "Align the control with a multiline label."
+      },
+      "v3": {
+        "label": "Disabled unselected",
+        "description": "Show an unavailable unselected option."
+      },
+      "v4": {
+        "label": "Disabled selected",
+        "description": "Show a selected option that cannot be changed."
+      },
+      "v5": {
+        "label": "Radio group",
+        "description": "Choose one option from a mutually exclusive group."
+      }
+    },
+    "textarea": {
+      "v0": {
+        "label": "Default",
+        "description": "Enter multiple lines of text."
+      },
+      "v1": {
+        "label": "Labeled",
+        "description": "Label a multiline form field."
+      },
+      "v2": {
+        "label": "Filled",
+        "description": "Edit an existing long text value."
+      },
+      "v3": {
+        "label": "Disabled",
+        "description": "Display multiline content that cannot be edited."
+      }
+    },
+    "select": {
+      "v0": {
+        "label": "Standard select",
+        "description": "Use this to choose one value in a standard form."
+      },
+      "v1": {
+        "label": "Dropdown select",
+        "description": "Use this to choose an option from a dropdown."
+      },
+      "v2": {
+        "label": "Content-width select",
+        "description": "Use this to size a dropdown to its options."
+      },
+      "v3": {
+        "label": "Toolbar select",
+        "description": "Use this to switch options in a toolbar."
+      }
+    }
+  },
+  "generalPreview": {
+    "variants": "Typical variants",
+    "labels": {
+      "primary": "Primary action",
+      "secondary": "Secondary action",
+      "neutral": "Neutral action",
+      "ghost": "Low emphasis",
+      "text": "Text link",
+      "icon": "Link with icon",
+      "external": "Open in new tab",
+      "long": "Long address",
+      "semantic": "Semantic icons",
+      "buttons": "Icons with text",
+      "light": "Light theme",
+      "dark": "Dark theme",
+      "all": "Full palette",
+      "brand": "Brand",
+      "success": "Success",
+      "warning": "Warning",
+      "error": "Error",
+      "help": "Information"
+    },
+    "descriptions": {
+      "primary": "Emphasize a frequent icon action with a strong fill; explore size and state.",
+      "secondary": "Use moderate emphasis for supporting icon actions.",
+      "neutral": "Use a neutral fill for a compact icon entry.",
+      "ghost": "Use for lightweight toolbar actions; compare normal, disabled, loading, and selected states.",
+      "text": "Use for ordinary navigation within content; explore the disabled state.",
+      "icon": "Add an icon alongside the text to clarify the link purpose.",
+      "external": "Open an external link in a new tab; clicking leaves the current preview context.",
+      "long": "Preserve the full address and query parameters to inspect long-text wrapping.",
+      "semantic": "Retain settings, information, success, and warning icons and their semantic colors.",
+      "buttons": "Combine attachment, filtering, and settings icons with button text.",
+      "light": "Inspect cards, progress, alerts, buttons, semantic colors, and surfaces in the light theme.",
+      "dark": "Compare the same content in the dark theme; restore the original theme after leaving the example.",
+      "all": "Compare all five existing brand, success, warning, error, and information swatches.",
+      "brand": "Inspect the brand swatch for primary actions and brand emphasis.",
+      "success": "Inspect the success swatch for completion and positive outcomes.",
+      "warning": "Inspect the warning swatch for states requiring caution.",
+      "error": "Inspect the error swatch for failures and exceptions.",
+      "help": "Inspect the information swatch for explanations and supporting information."
+    },
+    "states": {
+      "normal": "Normal",
+      "disabled": "Disabled",
+      "loading": "Loading",
+      "selected": "Selected"
+    },
+    "sizes": {
+      "mini": "Mini",
+      "xs": "Compact",
+      "sm": "Small",
+      "md": "Regular",
+      "lg": "Large"
+    },
+    "colors": {
+      "brand": "Brand",
+      "success": "Success",
+      "warning": "Warning",
+      "error": "Error",
+      "help": "Information"
+    }
+  },
+  "buttonPreview": {
+    "variants": "Typical button variants",
+    "sizes": "Size comparison",
+    "controls": { "size": "Size", "state": "State", "icon": "With icon" },
+    "sizeLabels": {
+      "xs": "Compact · 24",
+      "sm": "Small · 28",
+      "md": "Regular · 32",
+      "standard": "Standard · 36",
+      "lg": "Large · 40"
+    },
+    "stateLabels": { "normal": "Normal", "disabled": "Disabled", "loading": "Loading" },
+    "labels": {
+      "primary": "Primary action",
+      "secondary": "Secondary action",
+      "neutral": "Neutral action",
+      "outline": "Outlined action",
+      "ghost": "Low emphasis",
+      "destructive": "Destructive action",
+      "warning": "Caution action",
+      "icon": "Icon only",
+      "multiline": "Multiline content",
+      "dropzone": "File selection area",
+      "navigation": "Long-name navigation"
+    },
+    "descriptions": {
+      "primary": "Use for the most important action; explore size, state, and icon options.",
+      "secondary": "Use for supporting actions alongside a primary action while remaining clearly clickable.",
+      "neutral": "Use a neutral fill for ordinary actions without competing with the primary action.",
+      "outline": "Use a clear outline for supporting actions such as cancellation or back navigation.",
+      "ghost": "Reduce fill and border emphasis for toolbar and inline actions.",
+      "destructive": "Use the danger color for destructive actions such as deletion.",
+      "warning": "Use the caution color for actions requiring care.",
+      "icon": "Use for recognizable shortcuts in limited space; compare filled and unfilled treatments.",
+      "multiline": "Allow height to follow the content when an action needs a title and supporting text.",
+      "dropzone": "A dashed area emphasizes file selection; this example shows appearance only and does not select or upload files.",
+      "navigation": "Compare ordinary buttons and navigation entries with long action or project names."
+    },
+    "actions": {
+      "save": "Save changes",
+      "report": "View research report",
+      "reportHelp": "Charts and analysis findings",
+      "saving": "Saving changes",
+      "preview": "Preview",
+      "cancel": "Cancel",
+      "more": "More actions",
+      "details": "View details",
+      "delete": "Delete file",
+      "pause": "Pause task",
+      "choose": "Choose research material",
+      "chooseHelp": "PDF, image, or document · visual example"
+    }
+  },
   "coreAttachmentTitle": "research.pdf",
   "canvasCoreDescription": "Display interactive canvas content for structured conversation results.",
   "openuiCoreDescription": "Display generated interfaces combining forms, charts, and content components.",
@@ -60,7 +1076,7 @@
     "sheet-drawer": "Reveal supporting content or actions from an edge.",
     "page": "Compose a page with consistent headings, actions and sections.",
     "loading": "Indicate that content is being prepared with spinners or skeletons.",
-    "theme": "Check semantic consistency and legibility across themes.",
+    "theme": "The same components use CSS tokens to display light or dark colors when the page theme changes.",
     "token-swatches": "Inspect shared semantic colors and design tokens.",
     "image-preview": "Inspect an image and its details.",
     "attachments": "Review attached files and images before sending.",
@@ -168,9 +1184,9 @@
     "review": "Research review"
   },
   "processingPreview": {
-    "title": "Processing",
+    "title": "Process and artifacts",
     "exceptions": "Errors and interruptions",
-    "scenes": "Processing scenarios",
+    "scenes": "Process and artifact scenarios",
     "labels": {
       "running": "Running",
       "completed": "Completed",
@@ -352,7 +1368,7 @@
     "model-menu": "ModelMenu",
     "project-form": "ProjectForm",
     "research-context": "ResearchContext",
-    "session-artifacts": "SessionArtifacts",
+    "session-artifacts": "Task overview SessionArtifacts",
     "session-context-menu": "SessionContextMenu",
     "session-title": "SessionTitle",
     "sidebar": "Sidebar",
@@ -576,9 +1592,9 @@
   },
   "ellipsis": {
     "title": "EllipsisText",
-    "normal": "Normal text",
+    "normal": "Fits without a tooltip",
     "short": "Short title",
-    "overflow": "Overflow text",
+    "overflow": "Truncates with a full-text tooltip",
     "documentTitle": "Multimodal Fusion and Vision-Language Models for Robot Learning.md",
     "portalled": "Portalled bottom tooltip",
     "analysisTitle": "Experimental records and comparative analysis with long-form document naming.md"
@@ -980,7 +1996,7 @@
     "workspace": "Workspace",
     "colors": "Background, border, and text colors",
     "sync": "Sync resources",
-    "applied": "Theme variables are applied within this preview.",
+    "applied": "Theme variables are applied to the page.",
     "healthy": "All systems normal",
     "primary": "Primary action",
     "secondary": "Secondary action",

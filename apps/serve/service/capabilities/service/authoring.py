@@ -18,9 +18,7 @@ from service.capabilities.service.descriptor import (
 from service.capabilities.service.package import declaration, digest, read_package
 from service.capabilities.service.syntax import check_entry_syntax
 from service.platform.bridge import (
-    BRIDGE_REQUESTS,
-    CONTRACT_CAPABILITY,
-    CONTRACT_DESCRIBE_OPERATION,
+    BRIDGE_COMMAND,
     PLAN_REQUESTS,
     ComponentInvocation,
     ComponentPreflight,
@@ -28,7 +26,7 @@ from service.platform.bridge import (
 )
 
 OFFLINE_VALIDATION_STAGE = "offline"
-AUTHORING_CONTRACT_VERSION = "1.1.0"
+AUTHORING_CONTRACT_VERSION = "2.0.0"
 COMPONENT_SDK_CONTRACT = {
     "global": "window.plugin",
     "state": {
@@ -94,13 +92,10 @@ def describe_contract() -> dict[str, Any]:
             },
             "grants_permissions": False,
         },
-        "native_contract_discovery": {
-            "capability": CONTRACT_CAPABILITY,
-            "operation": CONTRACT_DESCRIBE_OPERATION,
-            "request_schema": BRIDGE_REQUESTS[
-                (CONTRACT_CAPABILITY, CONTRACT_DESCRIBE_OPERATION)
-            ].request_type.model_json_schema(),
-            "example": {"target_capability": "literature", "target_operation": "read"},
+        "cli_help": {
+            "root": f"{BRIDGE_COMMAND} --help",
+            "group": f"{BRIDGE_COMMAND} <capability> --help",
+            "operation": f"{BRIDGE_COMMAND} <capability> <operation> --help",
             "grants_permissions": False,
         },
         "installation": {

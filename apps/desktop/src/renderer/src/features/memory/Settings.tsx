@@ -210,10 +210,7 @@ export function MemorySettings(): React.JSX.Element | null {
                     >
                       {file.name}
                     </Button>
-                    <span
-                      className="max-w-full truncate text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
-                      title={file.path}
-                    >
+                    <span className="max-w-full truncate text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
                       {file.path}
                     </span>
                   </div>
@@ -305,17 +302,41 @@ export function MemorySettings(): React.JSX.Element | null {
         </SettingsGroup>
       </PageSection>
       <PageSection title={t('global')}>
-        <SettingsGroup>
-          {memory.groups.filter((group) => group.scope === 'global').map(row)}
-        </SettingsGroup>
+        {memory.groups.some(
+          (group) => group.scope === 'global' && memoryFiles(group).length > 0
+        ) ? (
+          <SettingsGroup>
+            {memory.groups.filter((group) => group.scope === 'global').map(row)}
+          </SettingsGroup>
+        ) : (
+          <EmptyState
+            variant="compact"
+            title={
+              <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]">
+                {t('noGlobalMemory')}
+              </span>
+            }
+            data-testid="memory-global-empty"
+          />
+        )}
       </PageSection>
       <PageSection title={t('project')}>
-        {memory.groups.some((group) => group.scope === 'project') ? (
+        {memory.groups.some(
+          (group) => group.scope === 'project' && memoryFiles(group).length > 0
+        ) ? (
           <SettingsGroup>
             {memory.groups.filter((group) => group.scope === 'project').map(row)}
           </SettingsGroup>
         ) : (
-          <p className="text-[var(--vds-text-tertiary)]">{t('noProjects')}</p>
+          <EmptyState
+            variant="compact"
+            title={
+              <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]">
+                {t('noProjects')}
+              </span>
+            }
+            data-testid="memory-project-empty"
+          />
         )}
       </PageSection>
       <AlertDialog

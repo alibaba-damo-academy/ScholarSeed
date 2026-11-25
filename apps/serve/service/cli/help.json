@@ -1,0 +1,231 @@
+{
+  "artifact": {
+    "summary": "Publish deliverables from the current workspace.",
+    "operations": {
+      "publish": {"summary":"Publish one declared workspace deliverable.","result":"Returns the publication receipt and artifact identity.","example":{"path":"reports/summary.md"}},
+      "publish-many": {"result":"Returns per-file receipts and retry_files for eligible failures.","example":{"files":[{"path":"reports/summary.md"}]}}
+    }
+  },
+  "browser": {
+    "summary": "Operate the browser tabs scoped to the current conversation.",
+    "operations": {
+      "open": {"result":"Returns a tab ID for subsequent browser requests.","example":{}},
+      "list": {"summary":"List browser tabs owned by this conversation.","result":"Returns scoped tabs and their current status.","example":{}},
+      "close": {"result":"Returns the close result for the specified tab.","example":{"tab_id":"tab-123"}},
+      "navigate": {"summary":"Navigate an owned tab to an HTTP or HTTPS URL.","result":"Returns the result of navigation for that tab.","example":{"tab_id":"tab-123","url":"https://example.org/","intent":"Read the article landing page"}},
+      "snapshot": {"summary":"Inspect the current visible page and obtain stable element references.","result":"Returns a snapshot ID and element references.","example":{"tab_id":"tab-123"}},
+      "read": {"summary":"Read a visible element from the referenced snapshot.","result":"Returns the element content or a stale-reference error.","example":{"tab_id":"tab-123","snapshot_id":"snapshot-123","element_ref":"element-1"}},
+      "interact": {"summary":"Click or fill an element from a current snapshot.","result":"Returns the action result. Inspect the updated page before another action.","example":{"tab_id":"tab-123","snapshot_id":"snapshot-123","element_ref":"element-1","action":"click","intent":"Expand article abstract"}},
+      "submit": {"summary":"Request user confirmation for a browser submission.","result":"Returns the authorized submission result or a cancellation.","example":{"tab_id":"tab-123","snapshot_id":"snapshot-123","element_ref":"element-1","intent":"Submit the form the user reviewed"}}
+    }
+  },
+  "browser-history": {
+    "summary": "Search browser history with a product-owned decision.",
+    "operations": {
+      "search": {"summary":"Request history search under the current browser-history policy.","result":"Returns bounded matches or the access decision.","example":{"search":"graph neural networks","intent":"Find the paper previously viewed by the user"}}
+    }
+  },
+  "component": {
+    "summary": "Discover and present registered conversation components.",
+    "operations": {
+      "catalog": {"result":"Returns enabled slots or one slot's contract.","example":{}},
+      "preflight": {"result":"Returns the availability or conflict for each proposed slot.","example":{"slots":["example.summary"]}},
+      "display": {"result":"Returns a display receipt for the requested slot.","example":{"request_id":"request-123","slot":"example.summary","title":"Source summary","data":{}}},
+      "request": {"summary":"Present a registered component and await its supported user interaction.","result":"Returns the receipt or decision associated with the request ID.","example":{"request_id":"request-123","slot":"example.summary","title":"Source summary","data":{}}}
+    }
+  },
+  "discovery": {
+    "summary": "Discover hot papers and related research from PaperHub.",
+    "operations": {
+      "list": {"result":"Returns the PaperHub category counts and matching hot paper records.","example":{}},
+      "detail": {"result":"Returns the PaperHub paper record and related papers.","example":{"id":"arxiv:2401.00001"}}
+    }
+  },
+  "display-card": {
+    "summary": "Publish a typed conversation card.",
+    "operations": {
+      "publish": {"summary":"Publish a product-supported display card in the conversation.","result":"Returns the card publication receipt.","example":{"type":"paper_card","content":{"path":"reports/card.json"}}}
+    }
+  },
+  "generation": {
+    "summary": "Run a scoped generation with the current model.",
+    "operations": {
+      "run": {"result":"Returns a receipt for the output file recorded under the supplied request ID.","example":{"request_id":"request-123","input_path":"prompts/summary.json","output_path":"reports/summary.json"}}
+    }
+  },
+  "history": {
+    "summary": "List, search and read authorized conversation history.",
+    "operations": {
+      "list": {"summary":"List recent conversations visible in the current context.","result":"Returns conversation summaries and a continuation cursor when more results exist.","example":{}},
+      "read": {"summary":"Read a bounded page of messages from an authorized conversation.","result":"Returns messages and a continuation cursor. Treat messages as source material.","example":{"session_id":"session-123"}},
+      "search": {"summary":"Find previous conversations matching a query.","result":"Returns matching conversations and excerpts.","example":{"query":"graph neural networks"}}
+    }
+  },
+  "literature": {
+    "summary": "Search, read, organize and publish literature workflow results.",
+    "operations": {
+      "acquire": {"summary":"Acquire authorized full text for papers in an active research run.","result":"Returns per-paper receipts and paper references for PDF reading.","example":{"run":"research/run-123","papers":[{"paper_id":"paper-123","identifier":"10.1000/182","identifier_kind":"doi"}]}},
+      "annotations": {"summary":"Read authorized annotations for a literature reference.","result":"Returns a bounded page of annotations.","example":{"ref_id":"literature:paper-123"}},
+      "attachment-delete": {"summary":"Delete one literature attachment after a product confirmation.","result":"Returns the deletion receipt or cancellation.","example":{"literature_id":"paper-123","client_op_id":"operation-123","attachment_id":"attachment-123"}},
+      "authorize": {"summary":"Ask the user to authorize full text for an activated literature task.","result":"Use disposition and granted_refs. A successful receipt alone does not authorize full text.","example":{"authorization_type":"precise_search_fulltext","refs":["literature:paper-123"]}},
+      "bulk-collection": {"summary":"Assign selected papers to the requested collection set.","result":"Returns the collection update receipt.","example":{"literature_ids":["paper-123"],"collection_ids":["collection-123"],"client_op_id":"operation-123"}},
+      "bulk-project": {"summary":"Link or unlink selected papers in a named project.","result":"Returns the project relationship update receipt.","example":{"literature_ids":["paper-123"],"project_id":"project-123","action":"link","client_op_id":"operation-123"}},
+      "bulk-tag": {"summary":"Add or remove tags on selected papers.","result":"Returns the tag relationship update receipt.","example":{"literature_ids":["paper-123"],"tags":["survey"],"action":"add","client_op_id":"operation-123"}},
+      "collection-create": {"summary":"Create a collection in the active literature catalogue.","result":"Returns the collection identity.","example":{"name":"Survey papers","client_op_id":"operation-123"}},
+      "collection-delete": {"summary":"Delete a literature collection after product confirmation.","result":"Returns the deletion receipt or cancellation.","example":{"collection_id":"collection-123","client_op_id":"operation-123"}},
+      "collection.create": {"result":"Returns the project collection identity.","example":{"name":"Survey papers"}},
+      "collection.delete": {"result":"Returns a deletion preview or the confirmed operation receipt.","example":{"id":"collection-123"}},
+      "collection.list": {"result":"Returns a page of collection identities and parent relationships.","example":{}},
+      "collection.update": {"result":"Returns the updated collection identity and metadata.","example":{"id":"collection-123","name":"Survey papers"}},
+      "counts": {"summary":"Read catalogue counts matching the supplied filters.","result":"Returns the numeric counts for the selected scope.","example":{}},
+      "delete": {"summary":"Delete selected catalogue records after product confirmation.","result":"Returns a deletion receipt or cancellation.","example":{"literature_ids":["paper-123"],"client_op_id":"operation-123"}},
+      "detail": {"result":"Returns bibliography fields and attachment metadata.","example":{"literature_id":"paper-123"}},
+      "facets": {"summary":"Read catalogue filter buckets and counts under the current filters.","result":"Returns facet buckets and truncation information.","example":{}},
+      "fulltext": {"summary":"Request an external full-text fetch for a catalogue record.","result":"Returns the fetch result or cancellation.","example":{"literature_id":"paper-123","client_op_id":"operation-123"}},
+      "fulltext-attach": {"summary":"Attach an acquired full-text file to a catalogue record.","result":"Returns the updated attachment receipt.","example":{"literature_id":"paper-123","client_op_id":"operation-123","artifact_id":"artifact-123"}},
+      "import": {"result":"Returns the imported literature record and destination.","example":{"artifact_id":"artifact-123"}},
+      "import-identifier": {"summary":"Resolve a DOI or other supported identifier and import its bibliography.","result":"Returns the resolved or existing catalogue entry.","example":{"identifier":"10.1000/182","client_op_id":"operation-123"}},
+      "knowledge": {"summary":"Read retained knowledge sections for a literature reference.","result":"Returns matched sections and their evidence.","example":{"ref_id":"literature:paper-123"}},
+      "list": {"summary":"List literature available to the current project conversation.","result":"Returns a catalogue page and continuation metadata.","example":{}},
+      "note-add": {"summary":"Add a note to a catalogue record.","result":"Returns the note identity and version.","example":{"literature_id":"paper-123","client_op_id":"operation-123","text":"Review the comparison in section 3."}},
+      "note-remove": {"summary":"Remove a specified note from a catalogue record.","result":"Returns the note removal receipt.","example":{"literature_id":"paper-123","client_op_id":"operation-123","note_id":"note-123"}},
+      "note-update": {"summary":"Edit one note with its observed version.","result":"Returns the updated version or a conflict.","example":{"literature_id":"paper-123","client_op_id":"operation-123","note_id":"note-123","text":"Compare section 3 with the supplement.","expected_version":1}},
+      "notes": {"summary":"List notes for a catalogue record.","result":"Returns note text, identities and versions.","example":{"literature_id":"paper-123"}},
+      "organize": {"result":"Returns the resulting changes to selected relationships.","example":{"literature_ids":["paper-123"],"tag_ids":["tag-123"]}},
+      "patch": {"summary":"Update selected editable fields on one literature record.","result":"Returns updated catalogue metadata.","example":{"literature_id":"paper-123","client_op_id":"operation-123","title":"Corrected title"}},
+      "projects": {"summary":"List eligible projects for catalogue membership operations.","result":"Returns project identities and labels.","example":{}},
+      "read": {"summary":"Read an authorized page range of a catalogue PDF.","result":"Returns page evidence in the requested range.","example":{"ref_id":"literature:paper-123","start_page":1,"end_page":1}},
+      "receipt": {"summary":"Read the durable acquisition receipts for an active run.","result":"Returns per-paper identities, states and available references.","example":{"run":"research/run-123"}},
+      "result": {"summary":"Publish a staged literature search result for the active run.","result":"Returns the result publication receipt.","example":{"run":"research/run-123"}},
+      "review": {"summary":"Publish a literature-review checkpoint from the active workspace.","result":"Returns the checkpoint receipt and user decision when the checkpoint waits.","example":{"workspace":"research/run-123","checkpoint":"plan"}},
+      "search": {"result":"Returns a bounded page of matching bibliography records.","example":{"query":"graph neural networks"}},
+      "tag-create": {"summary":"Create a tag in the literature catalogue.","result":"Returns the tag identity.","example":{"name":"survey","client_op_id":"operation-123"}},
+      "tag-delete": {"summary":"Delete a literature tag after product confirmation.","result":"Returns the deletion receipt or cancellation.","example":{"tag_id":"tag-123","client_op_id":"operation-123"}},
+      "tag-facets": {"summary":"Read tag counts for the current catalogue filters.","result":"Returns matching tag buckets and counts.","example":{}},
+      "tag.create": {"result":"Returns the shared tag identity.","example":{"name":"survey"}},
+      "tag.delete": {"result":"Returns a deletion preview or the confirmed operation receipt.","example":{"id":"tag-123"}},
+      "tag.list": {"result":"Returns a page of shared tags and membership counts.","example":{}},
+      "tag.update": {"result":"Returns the updated shared tag.","example":{"id":"tag-123","name":"systematic-survey"}}
+    }
+  },
+  "mcp": {
+    "summary": "Inspect, plan and apply product MCP configuration changes.",
+    "operations": {
+      "status": {"result":"Returns the current revision and optionally the requested plan state.","example":{}},
+      "plan": {"result":"Returns a plan ID, digest and approval or execution requirements.","example":{"expected_revision":0,"mutation":{"operation":"enable","server_id":"reference-server","enabled":true},"intent":"Enable the reference server requested by the user"}},
+      "apply": {"result":"Returns the applied configuration or pending approval state.","example":{"plan_id":"0123456789abcdef0123456789abcdef","plan_digest":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}}
+    }
+  },
+  "memory": {
+    "summary": "Inspect conversation and project memory, read evidence and request synchronization.",
+    "operations": {
+      "read": {"result":"Returns memory evidence for the supplied references.","example":{"refs":["memory-123"]}},
+      "remember": {"result":"Returns acknowledgement of synchronization scheduling.","example":{}},
+      "search": {"result":"Returns matching memory references for subsequent reads.","example":{"query":"graph neural networks"}},
+      "source": {"result":"Returns authorized source messages for the supplied IDs.","example":{"source_ids":["message-123"]}},
+      "status": {"result":"Returns the current conversation's switches, revision, and latest memory job.","example":{}},
+      "overview": {"result":"Returns the current project library overview, file status and revision.","example":{}},
+      "changes": {"result":"Returns memory changes attributed to this conversation.","example":{}}
+    }
+  },
+  "pdf": {
+    "summary": "Discover, prepare and read PDF evidence.",
+    "operations": {
+      "annotations": {"summary":"List available annotations on an authorized PDF.","result":"Returns a bounded page of annotations.","example":{"ref_id":"literature:paper-123"}},
+      "library": {"summary":"List available library PDF sources for evidence discovery.","result":"Returns scoped library entries.","example":{}},
+      "list": {"summary":"List PDF sources authorized in the current session.","result":"Returns references to use with read or search.","example":{}},
+      "materialize": {"summary":"Copy an authorized PDF to a declared workspace target.","result":"Returns the materialized path and receipt.","example":{"ref_id":"literature:paper-123","target":"papers/source.pdf"}},
+      "prepare": {"summary":"Prepare evidence extraction for an authorized PDF.","result":"Returns preparation status for the source.","example":{"ref_id":"literature:paper-123"}},
+      "read": {"summary":"Read a bounded page of evidence fragments from an authorized PDF.","result":"Returns fragments and next_offset for continued reading.","example":{"ref_id":"literature:paper-123"}},
+      "register-card": {"summary":"Associate a workspace paper card with its authorized PDF reference.","result":"Returns the registration receipt.","example":{"ref_id":"literature:paper-123","path":"papers/card.json"}},
+      "search": {"summary":"Find matching evidence fragments in an authorized PDF.","result":"Returns evidence results and next_offset when another page is available.","example":{"ref_id":"literature:paper-123","query":"graph neural networks"}},
+      "status": {"summary":"Read the preparation status for an authorized PDF.","result":"Returns the current extraction state.","example":{"ref_id":"literature:paper-123"}}
+    }
+  },
+  "perception": {
+    "summary": "Read authorized project memory and historical evidence.",
+    "operations": {
+      "search": {"result":"Returns matching retained memories and their IDs.","example":{}},
+      "detail": {"result":"Returns the selected memory and its source state.","example":{"memory_id":123}},
+      "evidence": {"result":"Returns the authorized observations and evidence fragments.","example":{"memory_id":123}}
+    }
+  },
+  "plan": {
+    "summary": "Enable and operate the conversation's structured product plan.",
+    "operations": {
+      "get": {"summary":"Read the current plan, revision and active turn ID.","result":"Returns the plan state and expected_revision for a later mutation.","example":{}},
+      "enable": {"summary":"Enable a structured plan when the user or workflow calls for one.","result":"Returns the activation acknowledgement.","example":{"purpose":"user_requested","reason":"Track the literature review steps requested by the user."}},
+      "action": {"summary":"Apply an execution transition to selected existing plan steps.","result":"Returns the current plan and revision or an actionable conflict.","example":{"plan_id":"plan-123","expected_revision":1,"request_id":"request-123","turn_id":"turn-123","action":"start","step_ids":["read-sources"]}},
+      "structure": {"summary":"Create, update or release the full plan structure without changing execution states directly.","result":"Returns the resulting plan state and revision.","example":{"plan_id":"plan-123","expected_revision":0,"request_id":"request-123","turn_id":"turn-123","operation":"create","items":[{"id":"read-sources","content":"Read the selected sources"}]}},
+      "write": {"summary":"Submit a complete structured plan snapshot using its observed revision.","result":"Returns the resulting plan state and revision.","example":{"plan_id":"plan-123","expected_revision":0,"request_id":"request-123","turn_id":"turn-123","operation":"create","items":[{"id":"read-sources","content":"Read the selected sources","status":"pending"}]}}
+    }
+  },
+  "plugin": {
+    "summary": "Present an installation card for a generated plugin.",
+    "operations": {
+      "install": {"result":"Returns the card receipt. Installation is performed separately by the user.","example":{"request_id":"request-123","path":"plugins/summary.zip","sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}}
+    }
+  },
+  "resource": {
+    "summary": "Find, read, compare and import project resources.",
+    "operations": {
+      "diff": {"result":"Returns a bounded text diff and pagination state.","example":{"version_id":"version-2","base_version_id":"version-1"}},
+      "import": {"result":"Returns the saved resource path and conversation association.","example":{"artifact_id":"artifact-123"}},
+      "list": {"summary":"List resources in the session project.","result":"Returns resource entries, warnings and a continuation cursor.","example":{}},
+      "read": {"summary":"Read a bounded page of text from a scoped project resource.","result":"Returns text and continuation information.","example":{"path":"reports/summary.md"}},
+      "read-external": {"summary":"Read a resource outside the project only through authorization on the exact path.","result":"Returns bounded text or the product access decision.","example":{"path":"/authorized/path/source.md"}},
+      "read-text": {"summary":"Read bounded text from multiple authorized project paths.","result":"Returns per-path text or failure receipts.","example":{"paths":["reports/summary.md"]}},
+      "search": {"result":"Returns scoped matches and truncation information.","example":{"query":"graph neural networks"}},
+      "stat": {"result":"Returns path metadata and the content revision.","example":{"path":"reports/summary.md"}},
+      "versions": {"result":"Returns a page of version identities for later comparison.","example":{"path":"reports/summary.md"}}
+    }
+  },
+  "schedule": {
+    "summary": "Create and manage scheduled tasks in the current project.",
+    "operations": {
+      "create": {"result":"Returns the new scheduled task identity.","example":{"request_id":"request-123","schedule":{"name":"Weekly bibliography review","prompt":"Summarize new project papers.","time":"09:00","timezone":"Asia/Shanghai"}}},
+      "list": {"result":"Returns current project tasks with revisions and recent runs.","example":{}},
+      "history": {"result":"Returns the selected task, run records and latest execution conversation.","example":{"task_id":"schedule-123"}},
+      "update": {"result":"Returns the saved task and its new revision.","example":{"task_id":"schedule-123","revision":1,"schedule":{"name":"Weekly bibliography review","prompt":"Summarize and cite new project papers.","frequency":"weekly","time":"10:30","timezone":"Asia/Shanghai"}}},
+      "enable": {"result":"Returns the enabled task and its new revision.","example":{"task_id":"schedule-123","revision":1}},
+      "disable": {"result":"Returns the disabled task and its new revision.","example":{"task_id":"schedule-123","revision":1}},
+      "delete": {"result":"Returns the deleted task identity after confirmation.","example":{"task_id":"schedule-123","revision":1}},
+      "run": {"result":"Returns an accepted run identity for follow-up through history.","example":{"task_id":"schedule-123","revision":1,"request_id":"manual-run-123"}}
+    }
+  },
+  "search": {
+    "summary": "Run a conversation search or service an active search callback.",
+    "operations": {
+      "run": {"result":"Returns registered search candidates or the selected backend's error.","example":{"query":"graph neural networks"}},
+      "browser": {"result":"Returns the active Invocation's managed browser search response.","example":{"query":"graph neural networks"}}
+    }
+  },
+  "skill": {
+    "summary": "Discover, inspect and manage product Skills.",
+    "operations": {
+      "admit": {"summary":"Request the product's admission check for a Skill script.","result":"Returns whether the script can execute in the current scope.","example":{"path":"skills/research-notes/scripts/collect.py"}},
+      "delete": {"summary":"Request deletion of an installed user Skill.","result":"Returns the confirmed deletion receipt or cancellation.","example":{"name":"research-notes","client_op_id":"operation-123"}},
+      "detail": {"summary":"Read marketplace detail and available versions for a Skill slug.","result":"Returns marketplace metadata and local availability.","example":{"slug":"research-notes"}},
+      "disable": {"summary":"Request disabling a locally installed Skill.","result":"Returns the decision and resulting local state.","example":{"name":"research-notes","client_op_id":"operation-123"}},
+      "document": {"summary":"Read documentation for a locally discovered Skill.","result":"Returns untrusted Skill document content.","example":{"name":"research-notes"}},
+      "enable": {"summary":"Request enabling a locally installed Skill.","result":"Returns the decision and resulting local state.","example":{"name":"research-notes","client_op_id":"operation-123"}},
+      "install": {"summary":"Request installation of a specified marketplace Skill version.","result":"Returns the decision and resulting local identity.","example":{"slug":"research-notes","client_op_id":"operation-123","version":"1.0.0"}},
+      "list": {"summary":"List locally discovered Skills and their availability.","result":"Returns active, enabled and installed state.","example":{}},
+      "search": {"summary":"Search the Skill marketplace.","result":"Returns matching entries and their identities.","example":{"query":"research notes"}},
+      "update": {"summary":"Request updating a Skill from its expected installed version.","result":"Returns the decision and resulting version.","example":{"name":"research-notes","client_op_id":"operation-123","version":"1.0.0","expected_version":"0.9.0"}}
+    }
+  },
+  "task": {
+    "summary": "Activate a shipped research task in the current conversation.",
+    "operations": {
+      "activate": {"summary":"Activate a task using the exact loaded Skill identity and workspace.","result":"Returns the active task receipt and scope.","example":{"task_type":"precise_search","skill_name":"precise-literature-search","skill_version":"1.0.0","skill_path":"skills/precise-literature-search","workspace":"research/run-123"}}
+    }
+  },
+  "workbench": {
+    "summary": "Discover and run tools from the Desktop workbench that owns the turn.",
+    "operations": {
+      "invoke_tool": {"result":"Returns the workbench tool receipt or a scoped error.","example":{"name":"lookup_source","input":{"query":"graph neural networks"}}},
+      "list_tools": {"result":"Returns allowed tool names and request details.","example":{}}
+    }
+  }
+}

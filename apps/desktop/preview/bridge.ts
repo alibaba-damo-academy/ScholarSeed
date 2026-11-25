@@ -260,6 +260,10 @@ export function createPreviewBridge(
   }
   return {
     ...browser,
+    feedbackRecorderEnabled: options.native?.kind === 'product',
+    ...(options.native?.onFeedbackShortcut
+      ? { onFeedbackShortcut: options.native.onFeedbackShortcut }
+      : {}),
     ...(options.native?.captureFeedbackScreenshot
       ? { captureFeedbackScreenshot: options.native.captureFeedbackScreenshot }
       : {}),

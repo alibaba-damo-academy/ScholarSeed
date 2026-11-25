@@ -465,10 +465,10 @@ function Fixture(): React.JSX.Element {
         保存
       </Button>
       <output data-testid="render-button-clicks">{buttonClicks}</output>
-      <EllipsisText className="max-w-[360px]" data-testid="render-ellipsis-short">
+      <EllipsisText wrapperClassName="w-[120px]" data-testid="render-ellipsis-short">
         短标题
       </EllipsisText>
-      <EllipsisText className="max-w-[120px]" data-testid="render-ellipsis-long">
+      <EllipsisText wrapperClassName="w-[120px]" data-testid="render-ellipsis-long">
         这是一段一定会超过容器宽度并被省略的长标题
       </EllipsisText>
       <EllipsisText

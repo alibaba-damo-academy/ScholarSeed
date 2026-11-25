@@ -2,7 +2,7 @@
 
 [English](interaction.md) · **简体中文**
 
-用于领域扩展或 Canvas，不用于普通 conversation.ui 展示。读取 [Bridge 协议](../../scholarseed-bridge/README.zh.md)，
+用于领域扩展或 Canvas，不用于普通 conversation.ui 展示。读取 [Bridge 协议](../../scholarseed-cli/README.zh.md)，
 只读目标 component 操作契约和 slot Schema，优先同版本随包 Schema；缺失/不匹配才用[目录恢复](catalog.zh.md)。
 
 普通图表用 conversation.ui。任务页面使用 canvas.ui 和 [Canvas](canvas.zh.md)；

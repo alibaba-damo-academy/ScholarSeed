@@ -5,13 +5,13 @@ from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from service.memory.api.routes import register_memory_routes
 from service.memory.service.access import MemoryAccess, MemoryProvider
 from service.perception.api import register_memory_routes as register_perception_routes
-from service.platform.activity import Activities
+from service.platform.activity import Activities, ActivityDomain
 from service.platform.inference import (
     ModelInvocationLimits,
     ModelInvocationRequest,
@@ -19,6 +19,8 @@ from service.platform.inference import (
     ModelInvocationStatus,
     ReasoningPolicy,
 )
+from service.platform.memory import MEMORY_MANAGEMENT_ROUTE_PREFIX
+from service.platform.vocabulary import BRIDGE_SESSION_HEADER, BRIDGE_TOKEN_HEADER
 
 from . import contract_memory_integration as integration
 from . import contract_memory_port as perception
@@ -103,6 +105,65 @@ class MemoryAdmissionContract(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.fixture.doCleanups)
         self.accounts = {"account"}
         self.access = MemoryAccess(lambda actor: actor in self.accounts, lambda _: "local")
+
+    async def test_management_reads_match_http_and_stay_in_the_granted_session(self):
+        fixture = self.fixture
+        app = FastAPI()
+        app.state.ownership_axis = "machine"
+        activities = Activities()
+        turn = activities.enter(ActivityDomain.TURN)
+        self.addCleanup(turn.close)
+        live = SimpleNamespace(
+            id="s1",
+            project_id="test-project",
+            ledger=SimpleNamespace(active_turn_id="turn"),
+            turn_activity=turn,
+            bridge_token="test-token",
+        )
+        fixture.sessions.bridge_caller = lambda session_id: live if session_id == live.id else None
+        self.access.bind("local", "account")
+        fixture.memory.owner_for_session = lambda _: "local"
+        fixture.memory.access_allowed = lambda _: self.access.available("local")
+
+        local = APIRouter()
+        jobs = register_memory_routes(
+            app,
+            fixture.service,
+            fixture.bindings,
+            activities=activities,
+            sessions=fixture.sessions,
+            events=fixture.events,
+            memory=fixture.memory,
+            authorize_project=fixture.authorize_project,
+            management_router=local,
+        )
+        self.addAsyncCleanup(jobs.aclose)
+        local_app = FastAPI()
+        local_app.include_router(local)
+        headers = {BRIDGE_SESSION_HEADER: live.id, BRIDGE_TOKEN_HEADER: live.bridge_token}
+        scope = "/api/serve/memory"
+        async with (
+            AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as desktop_client,
+            AsyncClient(transport=ASGITransport(app=local_app), base_url="http://test") as client,
+        ):
+            for operation, desktop_path in (
+                ("status", "/sessions/s1"),
+                ("overview", "/projects/test-project/overview"),
+                ("changes", "/sessions/s1/changes"),
+            ):
+                route = MEMORY_MANAGEMENT_ROUTE_PREFIX + operation
+                denied = await client.post(route, json={})
+                self.assertEqual(denied.status_code, 403)
+                foreign = await client.post(route, headers=headers, json={"session_id": "s2"})
+                self.assertEqual(foreign.status_code, 400)
+                bridge = await client.post(route, headers=headers, json={})
+                desktop = await desktop_client.get(scope + desktop_path)
+                self.assertEqual((bridge.status_code, bridge.json()), (200, desktop.json()))
+            self.accounts.clear()
+            revoked = await client.post(
+                MEMORY_MANAGEMENT_ROUTE_PREFIX + "status", headers=headers, json={}
+            )
+            self.assertEqual(revoked.json(), {"ok": False, "error": "memory_login_required"})
 
     async def test_both_http_surfaces_require_verified_login_even_with_local_ownership(self):
         fixture = self.fixture

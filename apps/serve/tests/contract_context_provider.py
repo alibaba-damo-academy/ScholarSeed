@@ -1018,7 +1018,7 @@ class ContentContextProviderContract(unittest.TestCase):
         assert context is not None
         card = json.loads(context.model_context.splitlines()[1])
         self.assertEqual(card["current_document"]["locator"], "notes.md")
-        self.assertEqual(card["current_document"]["read_tool"], "scholarseed-bridge resource read")
+        self.assertEqual(card["current_document"]["read_tool"], "scholarseed-cli resource read")
         self.assertNotIn("private document body", context.model_context)
         self.assertEqual(context.surface_refs, ())
 
@@ -1463,7 +1463,7 @@ class ContentContextProviderContract(unittest.TestCase):
         self.assertEqual(model_payload["evidence"][0]["content_level"], "selection")
         self.assertEqual(model_payload["evidence"][0]["locator"], "literature:paper-selection-id")
         surrounding_policy = model_payload["evidence"][0]["surrounding_context_policy"]
-        self.assertIn("scholarseed-bridge literature read", surrounding_policy)
+        self.assertIn("scholarseed-cli literature read", surrounding_policy)
         self.assertNotIn("pdf read/search", surrounding_policy)
         self.assertEqual(model_payload["evidence"][0]["page"], 1)
         self.assertEqual(
@@ -1802,7 +1802,7 @@ class ContentContextProviderContract(unittest.TestCase):
         self.assertIsNone(result.failure)
         assert result.context is not None
         self.assertNotIn("nonce-session", result.context.model_context)
-        self.assertIn("scholarseed-bridge history", result.context.model_context)
+        self.assertIn("scholarseed-cli history", result.context.model_context)
 
     def test_session_provider_uses_product_events_without_portable_cache(self) -> None:
         target_id = "context-provider-product-events-target"
