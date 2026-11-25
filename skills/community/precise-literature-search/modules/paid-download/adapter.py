@@ -26,7 +26,7 @@ if (SKILL_SCRIPTS := str(Path(__file__).resolve().parents[2] / "scripts")) not i
 
 from download_access import download_access
 from embedded import EmbeddedBrowserPool as BrowserPool
-from embedded import abandon, browser_work_root, validate_config
+from embedded import ZOTERO_MODE, abandon, browser_work_root, validate_config
 from filesystem import (
     WINDOWS,
     WINDOWS_PATH_BUDGET,
@@ -51,8 +51,9 @@ from platform_support import executable_command, venv_executable
 from post_open_gate import paid_pending, paper_arxiv_id
 from process_control import ChildProcessCancelled
 from progress import BROWSER_RELEASE_UNCONFIRMED, BROWSER_RELEASED, update_progress
-from redact import redact_text
+from redact import redact_json, redact_text
 from stage_guard import require_download
+from validate_json import MANIFEST_PAPER_STATUSES
 
 SKILL_DIR = Path(SKILL_SCRIPTS).parent
 AUTODEV_SKIPPED_REASONS = {
@@ -73,7 +74,6 @@ PAPER_TIMEOUT_SECONDS = 120.0
 BROWSER_WAIT_SECONDS = 30.0
 BATCH_EXTRA_SECONDS = 30.0
 MIN_BATCH_TIMEOUT_SECONDS = 300.0
-ZOTERO_MODES = {"off", "fallback", "desktop-first"}
 BUNDLED_WHEEL_NAME = "paper_fulltext_dl-0.1.3-py3-none-any.whl"
 LIBRARY_DIRECTORY = "library"
 PAPER_DL_MAX_SLUG = 120
@@ -90,6 +90,8 @@ def paper_timeout_seconds() -> float:
             raise ValueError
     except ValueError as exc:
         raise ValueError("PAPER_DL_PAPER_TIMEOUT must be a positive number") from exc
+    if configured > PAPER_TIMEOUT_SECONDS:
+        print(f"PAPER_DL_PAPER_TIMEOUT capped at {PAPER_TIMEOUT_SECONDS:g} seconds", file=sys.stderr)
     return min(configured, PAPER_TIMEOUT_SECONDS)
 
 
@@ -285,23 +287,6 @@ def paid_download_mode() -> str:
     return mode
 
 
-def paid_download_zotero_mode(mode: str) -> str:
-    """Resolve the explicit Zotero integration policy for a paper-dl run."""
-    configured = os.getenv("PAPER_DL_ZOTERO_MODE")
-    if configured is None or not configured.strip():
-        zotero_mode = "off"
-    else:
-        zotero_mode = configured.strip().lower()
-    if zotero_mode not in ZOTERO_MODES:
-        raise ValueError("PAPER_DL_ZOTERO_MODE must be off, fallback, or desktop-first")
-    if mode == "autodev" and zotero_mode != "off":
-        raise ValueError(
-            "PAPER_DL_ZOTERO_MODE fallback/desktop-first requires interactive CDP mode; "
-            "use PAPER_DL_ZOTERO_MODE=off with PAPER_DL_MODE=autodev"
-        )
-    return zotero_mode
-
-
 def build_external_command(
     base_command: list[str],
     identifiers_path: Path,
@@ -309,7 +294,6 @@ def build_external_command(
     report_dir: Path,
     paper_timeout: float,
     mode: str,
-    zotero_mode: str,
     endpoint: str | None = None,
     config: Path | None = None,
 ) -> list[str]:
@@ -324,15 +308,7 @@ def build_external_command(
         str(paper_timeout),
         "--prefer-oa",
     ]
-    if zotero_mode == "off":
-        command.append("--no-zotero")
-    elif zotero_mode == "fallback":
-        command.append("--zotero-save")
-    elif zotero_mode == "desktop-first":
-        if config is None:
-            raise ValueError("desktop-first Zotero mode requires an adapter-generated config")
-    else:
-        raise ValueError(f"unsupported Zotero mode: {zotero_mode}")
+    command.append("--no-zotero")
     if not endpoint:
         raise ValueError("paper-dl/non-arXiv download requires a browser-pool CDP endpoint")
     command.extend(["--connect-cdp", endpoint, "--no-headless", "--keep-open"])
@@ -658,7 +634,6 @@ def make_manifest(
     warnings: list[str],
     status: str,
     mode: str,
-    zotero_mode: str,
     external_report: str | None = None,
 ) -> dict[str, Any]:
     items = list(items_by_id.values())
@@ -676,12 +651,21 @@ def make_manifest(
             "mode": mode,
             "autodev": mode == "autodev",
             "cdp": True,
-            "zotero_mode": zotero_mode,
+            "zotero_mode": ZOTERO_MODE,
         },
     }
     if external_report:
         manifest["external_report"] = external_report
     return manifest
+
+
+def unused_browser_release(run_dir, warnings):
+    try:
+        if abandon(run_dir)["browser_pool_released"]:
+            return BROWSER_RELEASED
+    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        warnings.append(f"Browser release not confirmed: {exc}")
+    return BROWSER_RELEASE_UNCONFIRMED
 
 
 def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
@@ -694,7 +678,6 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
     try:
         require_download(run_dir, args.input, "paid-download")
         mode = paid_download_mode()
-        zotero_mode = paid_download_zotero_mode(mode)
         endpoint = None
         validate_config()
         selection_path = require_under_run(run_dir, args.input, "selection input")
@@ -712,6 +695,7 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
             run_dir,
             stage="download",
             activity="Preparing paper-dl/non-arXiv downloads",
+            browser_release=BROWSER_RELEASE_UNCONFIRMED,
             current=0,
             total=len(selected),
             completed=0,
@@ -733,12 +717,18 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
         output_file = filesystem_path(output_path)
         if output_file.is_file() and output_file.stat().st_size:
             previous = read_json(output_path)
+            if not isinstance(previous, dict) or not isinstance(previous.get("papers"), list):
+                raise ValueError("previous download manifest requires a papers array")
             existing_placeholder = bool(previous.get("is_placeholder"))
-            existing = {
-                str(item.get("paper_id")): item
-                for item in previous.get("papers", [])
-                if isinstance(item, dict) and item.get("paper_id") is not None
-            }
+            for item in previous["papers"]:
+                if (
+                    not isinstance(item, dict)
+                    or not isinstance(item.get("paper_id"), str)
+                    or item["paper_id"] in existing
+                    or item.get("status") not in MANIFEST_PAPER_STATUSES
+                ):
+                    raise ValueError("previous download manifest has an invalid or duplicate paper")
+                existing[item["paper_id"]] = item
         refresh_existing_access(existing, papers_by_id)
         candidates: list[dict[str, Any]] = []
         for paper_id in selected:
@@ -796,15 +786,16 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                     "message": "The authorized paper-dl flow was not selected by the user.",
                 }
             manifest = make_manifest(
-                selection, existing, is_placeholder, [], "completed", mode, zotero_mode
+                selection, existing, is_placeholder, [], "completed", mode
             )
-            if mode == "interactive":
-                abandon(run_dir)
+            browser_release = unused_browser_release(run_dir, manifest["warnings"])
+            manifest["browser_release"] = browser_release
             atomic_write_json(output_path, manifest)
             update_progress(
                 run_dir,
                 stage="download",
                 activity="paper-dl/non-arXiv route skipped by selection",
+                browser_release=browser_release,
                 status="completed",
                 current=len(selected),
                 total=len(selected),
@@ -891,29 +882,13 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                 warnings.append(
                     "paper-dl used a user-controlled local CDP browser; login/CAPTCHA steps require manual authorized interaction and are never bypassed."
                 )
-                if zotero_mode != "off":
-                    warnings.append(
-                        f"Zotero Desktop mode {zotero_mode} may create or reuse Zotero library items; successful attachments are copied into this run."
-                    )
             else:
                 warnings.append(
                     "paper-dl used the shared local CDP browser with --autodev; human-verification/login items were skipped, never bypassed."
                 )
-            configured_paper_dl_config = _optional_file_env("PAPER_DL_CONFIG")
-            if zotero_mode == "desktop-first" and configured_paper_dl_config is not None:
-                raise ValueError(
-                    "PAPER_DL_ZOTERO_MODE=desktop-first cannot currently be combined with "
-                    "PAPER_DL_CONFIG because the adapter must supply its deterministic Zotero config"
-                )
+            paper_dl_config = _optional_file_env("PAPER_DL_CONFIG")
             base_command, cwd, command_label = resolve_paper_dl()
             filesystem_path(attempt_root).mkdir(parents=True, exist_ok=False)
-            paper_dl_config = configured_paper_dl_config
-            if zotero_mode == "desktop-first":
-                paper_dl_config = attempt_root / "zotero-desktop-first.yaml"
-                atomic_write_text(
-                    paper_dl_config,
-                    "zotero:\n  enabled: true\n  silent: true\n",
-                )
             atomic_write_text(
                 identifiers_path,
                 "\n".join(identifier for _, identifier in eligible) + "\n",
@@ -926,7 +901,6 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                 report_dir,
                 paper_timeout,
                 mode,
-                zotero_mode,
                 endpoint,
                 paper_dl_config,
             )
@@ -948,7 +922,7 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                     raise ValueError("PAPER_DL_BATCH_TIMEOUT must be a positive number")
             print(
                 f"paper-dl adapter: executable={command_label} items={len(eligible)} "
-                f"mode={mode} zotero={zotero_mode}",
+                f"mode={mode} zotero={ZOTERO_MODE}",
                 flush=True,
             )
             print(
@@ -969,11 +943,6 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                 flush=True,
             )
             if mode == "interactive":
-                if zotero_mode != "off":
-                    print(
-                        f"[ZOTERO READY] Zotero Desktop mode is {zotero_mode}; keep Desktop and Connector available.",
-                        flush=True,
-                    )
                 print(
                     "[REMINDER] Keep the side browser open. Follow any live publisher prompt; the downloader reports unresolved items at the end.",
                     flush=True,
@@ -992,22 +961,37 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
             except subprocess.TimeoutExpired:
                 status, result = "failed", 2
                 error = f"paper-dl exceeded batch timeout ({batch_timeout:.0f}s)"
+            except (OSError, ValueError) as exc:
+                status, result, error = "failed", 2, str(exc)
             finally:
-                lease.stop_download()
+                try:
+                    lease.stop_download()
+                except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+                    warnings.append(f"Download shutdown not confirmed: {exc}")
+                    if not error:
+                        status, result, error = "failed", 2, warnings[-1]
                 for name in ("report.json", "summary.md"):
                     source = report_dir / name
-                    if source.is_file() and not source.is_symlink():
-                        atomic_write_text(
-                            published_report_dir / name,
-                            redact_text(source.read_text(encoding="utf-8"), endpoint),
-                        )
+                    try:
+                        if source.is_file() and not source.is_symlink():
+                            if name == "report.json":
+                                atomic_write_json(published_report_dir / name, redact_json(read_json(source), endpoint))
+                            else:
+                                atomic_write_text(
+                                    published_report_dir / name,
+                                    redact_text(source.read_text(encoding="utf-8"), endpoint),
+                                )
+                    except (OSError, ValueError) as exc:
+                        warnings.append(f"Could not preserve {name}: {type(exc).__name__}")
+                        if not error:
+                            status, result, error = "failed", 2, warnings[-1]
             external_report = published_report_dir / "report.json"
-            if completed and completed.returncode not in {0, 1}:
+            if completed and completed.returncode not in {0, 1} and not error:
                 detail = (
                     completed.stderr or completed.stdout or "see the streamed paper-dl output"
                 ).strip()
                 detail = re.sub(r"https?://\S+", "[url]", detail)[:1200]
-                raise ValueError(f"paper-dl exited {completed.returncode}: {detail}")
+                status, result, error = "failed", 2, f"paper-dl exited {completed.returncode}: {detail}"
             try:
                 report = read_json(external_report) if path_exists(external_report) else None
             except (OSError, ValueError):
@@ -1073,7 +1057,7 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
             )
 
         for paper_id, item in existing.items():
-            if item["status"] in {"failed", "skipped"}:
+            if item.get("status") in ("failed", "skipped"):
                 url = paper_action_url(papers_by_id.get(paper_id, {}))
                 if url:
                     item["action_url"] = url
@@ -1084,11 +1068,10 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
             warnings,
             status,
             mode,
-            zotero_mode,
             external_report_relative,
         )
-        if lease is None and abandon(run_dir)["had_lease"]:
-            browser_release = BROWSER_RELEASED
+        if lease is None:
+            browser_release = unused_browser_release(run_dir, warnings)
     except ChildProcessCancelled as exc:
         status, result = "cancelled", 128 + exc.signum
         error = f"paper-dl cancelled by signal {exc.signum}"
@@ -1107,12 +1090,13 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
             finally:
                 lease.close()
     if manifest is not None:
+        manifest["status"] = status
         manifest["browser_release"] = browser_release
         if status == "completed" and browser_release == BROWSER_RELEASED:
             manifest["completion_notice"] = {
                 "type": "paid_download_finished",
                 "title": "Non-arXiv download batch completed",
-                "message": "The side browser closed and its sign-in profile was retained.",
+                "message": "No download browser remains reserved for this batch.",
                 "browser_pool_released": True,
                 "safe_to_close_cdp_browser": False,
                 "safe_to_close_zotero_desktop": False,

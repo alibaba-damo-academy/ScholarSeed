@@ -37,6 +37,27 @@ class HeartbeatPathTests(unittest.TestCase):
     def test_relative_path_uses_one_canonical_identity(self):
         self.assert_canonical_heartbeat(Path(os.path.relpath(self.run)))
 
+    def test_release_receipt_survives_updates_but_not_a_new_download_attempt(self):
+        def update(**fields):
+            return progress.update_progress(
+                self.run, stage="download", activity="Checking download", **fields
+            )
+
+        update(browser_release=progress.BROWSER_RELEASED)
+        self.assertEqual(update()["browser_release"], progress.BROWSER_RELEASED)
+        self.assertEqual(
+            update(browser_release=progress.BROWSER_RELEASE_UNCONFIRMED)["browser_release"],
+            progress.BROWSER_RELEASE_UNCONFIRMED,
+        )
+        progress.update_progress(self.run, stage="reading", activity="Reading")
+        self.assertNotIn("browser_release", update())
+
+    def test_invalid_release_receipt_does_not_break_rendering(self):
+        self.assertNotIn(
+            "browser_release",
+            progress.format_progress({"stage": "download", "browser_release": []}),
+        )
+
     @unittest.skipIf(os.name == "nt", "symlink creation needs separate Windows privileges")
     def test_symlink_uses_one_canonical_identity(self):
         alias = self.root / "alias"

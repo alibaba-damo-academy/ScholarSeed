@@ -18,14 +18,15 @@ EXIT_INPUT = 2
 EXIT_MODULE = 3
 EXIT_OUTPUT = 4
 DOWNLOAD_MANIFEST_CONTRACT = "download-manifest"
+PAID_DOWNLOAD = "paid-download"
 OUTPUT_CONTRACTS = {
     "search": "metadata",
     "open-download": DOWNLOAD_MANIFEST_CONTRACT,
-    "paid-download": DOWNLOAD_MANIFEST_CONTRACT,
+    PAID_DOWNLOAD: DOWNLOAD_MANIFEST_CONTRACT,
 }
 MODULE_PROGRESS = {
     "open-download": ("download", "Downloading arXiv papers"),
-    "paid-download": ("download", "Downloading paper-dl/non-arXiv papers"),
+    PAID_DOWNLOAD: ("download", "Downloading paper-dl/non-arXiv papers"),
 }
 
 
@@ -168,6 +169,7 @@ def main() -> int:
         run_dir,
         stage=progress_stage,
         activity=progress_activity,
+        browser_release=BROWSER_RELEASE_UNCONFIRMED if args.module == PAID_DOWNLOAD else None,
         emit=lambda message: print(message, flush=True),
     )
 
@@ -185,7 +187,7 @@ def main() -> int:
             ),
             browser_release=(
                 previous.get("browser_release", BROWSER_RELEASE_UNCONFIRMED)
-                if args.module == "paid-download"
+                if args.module == PAID_DOWNLOAD
                 else None
             ),
             emit=lambda message: print(message, flush=True),
@@ -227,7 +229,7 @@ def main() -> int:
         )
     if completed.returncode != 0:
         if (
-            args.module == "paid-download"
+            args.module == PAID_DOWNLOAD
             and (read_progress(run_dir) or {}).get("status") == "cancelled"
         ):
             return completed.returncode

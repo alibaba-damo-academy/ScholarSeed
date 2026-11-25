@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 import secrets
 import shutil
@@ -20,6 +21,7 @@ from reading import (
     OUTCOME_FILE,
     STRUCTURED,
     citation_catalog,
+    manifest_bindings,
     render_references,
     validate_targeted_checks,
 )
@@ -188,6 +190,8 @@ def increment_search_round(run_dir: Path, message: str = "Started search round")
 
 def _resolve_run_path(run_dir: Path, value: str) -> Path:
     root = canonical_path(run_dir)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("run artifact path must be a nonempty relative path")
     relative = Path(value)
     if relative.is_absolute():
         raise ValueError(f"run artifact path must be relative: {value}")
@@ -426,6 +430,19 @@ def _no_readable_fulltext(run_dir: Path, state: dict[str, Any]) -> bool:
     return True
 
 
+def _round_bindings(run_dir, manifest_path, outcome, run_id, round_number):
+    validate_reading_outcome(outcome)
+    binary = filesystem_path(_resolve_run_path(run_dir, manifest_path)).read_bytes()
+    if (
+        outcome["run_id"] != run_id
+        or outcome["search_round"] != round_number
+        or outcome["manifest_sha256"] != hashlib.sha256(binary).hexdigest()
+    ):
+        raise ValueError("reading evidence does not match its run, round and manifest")
+    document = json.loads(binary)
+    return manifest_bindings(outcome, document.get("papers") if isinstance(document, dict) else None)
+
+
 def report_catalog(run_dir: Path, state: dict) -> tuple[str | None, dict, list[str]]:
     active = state["paths"].get("reading_outcome")
     if not active:
@@ -433,7 +450,7 @@ def report_catalog(run_dir: Path, state: dict) -> tuple[str | None, dict, list[s
     current = read_json(_resolve_run_path(run_dir, active))
     if current.get("evidence_mode") != STRUCTURED:
         return None, {}, []
-    validate_reading_outcome(current)
+    _round_bindings(run_dir, state["paths"].get("download_manifest"), current, state["run_id"], state["search_round"])
     records, paths = [], []
     reviews = sorted(filesystem_path(run_dir / "iterations").glob("round-*/review.json"))
     for review_path in reviews:
@@ -448,19 +465,12 @@ def report_catalog(run_dir: Path, state: dict) -> tuple[str | None, dict, list[s
             continue
         path = _resolve_run_path(run_dir, archived["reading_outcome"])
         outcome = read_json(path)
-        validate_reading_outcome(outcome)
-        manifest = _resolve_run_path(run_dir, archived["download_manifest"])
-        if (
-            outcome["run_id"] != state["run_id"]
-            or outcome["search_round"] != review["search_round"]
-            or outcome["manifest_sha256"]
-            != hashlib.sha256(filesystem_path(manifest).read_bytes()).hexdigest()
-        ):
-            raise ValueError("archived evidence does not match its run, round and manifest")
+        entries = _round_bindings(run_dir, archived.get("download_manifest"), outcome, state["run_id"], review["search_round"])
         if outcome.get("evidence_mode") != STRUCTURED:
-            titles = {row["paper_id"]: row["title"] for row in read_json(manifest)["papers"]}
+            if any(not isinstance(entry.get("title"), str) or not entry["title"].strip() for entry in entries.values()):
+                raise ValueError("archived download manifest requires paper titles")
             outcome["papers"] = [
-                {**row, "title": titles[row["paper_id"]]} for row in outcome["papers"]
+                {**row, "title": entries[row["paper_id"]]["title"]} for row in outcome["papers"]
             ]
         paths.append(str(path))
         records.append(outcome)
@@ -615,7 +625,7 @@ def complete_final_report(
     elif re.search(r"\[A\d+\]", body):
         raise ValueError("inline abstract alerts require a dedicated abstract-alert section")
 
-    no_fulltext = _no_readable_fulltext(run_dir, state)
+    no_fulltext = not catalog and _no_readable_fulltext(run_dir, state)
     citation_groups = re.findall(r"\[(\d+(?:\s*,\s*\d+)*)\]", full_text_body)
     if no_fulltext:
         if not re.search(

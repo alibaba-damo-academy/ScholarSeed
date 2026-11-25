@@ -22,7 +22,7 @@ from io_utils import atomic_write_json, atomic_write_text, read_json, utc_now
 from platform_support import command_display
 from process_control import ChildProcessCancelled, run_cancellable
 from progress import BROWSER_RELEASE_STATES, read_progress
-from reading import CJK, OUTCOME_FILE, STRUCTURED, SUMMARY_FILE, render_summary
+from reading import CJK, OUTCOME_FILE, STRUCTURED, SUMMARY_FILE, manifest_bindings, render_summary
 from run_state import (
     complete_final_report,
     increment_search_round,
@@ -651,27 +651,10 @@ def validate_reading(run: Path, *, generate_summary=False) -> dict:
 
     manifest_papers = read_download_manifest(run)["papers"]
     verified = {p["paper_id"] for p in manifest_papers if verified_manifest_download(p, run)}
-    expected = {p["paper_id"] for p in manifest_papers if p["status"] == "downloaded"}
-    by_id = {p["paper_id"]: p for p in manifest_papers}
-    actual = [p["paper_id"] for p in outcome["papers"]]
-    if expected != set(actual) or len(actual) != len(set(actual)):
-        raise ValueError("reading outcome does not cover exactly the downloaded papers")
+    by_id = manifest_bindings(outcome, manifest_papers)
     structured = outcome.get("evidence_mode") == STRUCTURED
     for paper in outcome["papers"]:
         entry = by_id[paper["paper_id"]]
-        if structured and (
-            paper["title"] != entry["title"]
-            or paper["file_path"] != entry.get("file_path")
-            or (
-                entry.get("storage") == "managed"
-                and (
-                    paper["revision"] != entry["revision"]
-                    or paper.get("storage") != "managed"
-                    or paper.get("ref") != entry.get("ref")
-                )
-            )
-        ):
-            raise ValueError("structured evidence differs from its manifest identity")
         if paper["status"] != "readable":
             continue
         if paper["paper_id"] not in verified:

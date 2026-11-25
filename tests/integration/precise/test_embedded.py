@@ -112,6 +112,20 @@ class EmbeddedBrowserTests(unittest.TestCase):
             self.assertNotIn(token[:21], redact_text(text, endpoint))
         self.assertIn("Login required", cleaned)
 
+    def test_progress_text_survives_terminal_formatting_and_eof(self):
+        class Fragments(io.BytesIO):
+            def read1(self, size):
+                return super().read1(1)
+
+        endpoint = "ws://127.0.0.1/example/download-capability"
+        text = "\x1b[?25l\x1b]8;;https://example.org\x1b\\download failed\x1b]8;;\a\n"
+        expected = b"download failed\n"
+        output, observed = io.BytesIO(), []
+        redact_stream(Fragments(text.encode()), output, endpoint, observed.append)
+        self.assertEqual(output.getvalue(), expected)
+        self.assertEqual(b"".join(observed), expected)
+        self.assertEqual(redact_text(text, endpoint), expected.decode())
+
     def test_interrupted_reference_is_recovered_by_embedded_cli_without_browser_process(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()

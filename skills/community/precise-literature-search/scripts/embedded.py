@@ -32,6 +32,7 @@ from leases import (
     stop_process,
 )
 from platform_support import private_directory
+from process_control import ChildProcessCancelled
 from progress import heartbeat_if_due, read_progress
 
 SERVICE_ENV = DOWNLOAD_BROWSER_ENV
@@ -46,6 +47,7 @@ DOWNLOAD_PROFILE_SLOT = 1
 POOL_DIRECTORY = "pool"
 REQUEST_TIMEOUT = 10
 MAX_RESPONSE = 16_384
+ZOTERO_MODE = "off"
 
 
 def validate_config():
@@ -61,7 +63,7 @@ def validate_config():
             raise PoolError(
                 f"Unset {name}: downloads use ScholarSeed's embedded browser and its persistent profiles"
             )
-    if os.getenv("PAPER_DL_ZOTERO_MODE", "off") != "off":
+    if os.getenv("PAPER_DL_ZOTERO_MODE", ZOTERO_MODE) != ZOTERO_MODE:
         raise PoolError("The embedded browser requires PAPER_DL_ZOTERO_MODE=off")
 
 
@@ -356,7 +358,7 @@ def main():
                 result = abandon(arguments.run_dir.resolve())
         print(json.dumps(result, ensure_ascii=False))
         return 0
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, ChildProcessCancelled) as error:
         print(f"embedded browser: {error}", file=sys.stderr)
         return 2
 

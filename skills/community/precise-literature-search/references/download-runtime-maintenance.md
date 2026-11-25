@@ -17,6 +17,10 @@ the downloader. Do not install dependencies or change environments during a run.
 `PAPER_DL_BATCH_TIMEOUT` retain their meaning. The per-paper limit is at most
 120 seconds. Zotero stays `off`.
 
+For interactive development, source [the bash/zsh preset](../config/paid-download.env)
+or dot-source [the PowerShell preset](../config/paid-download.ps1). Both clear retired
+external-browser overrides in the current shell only; neither stores credentials.
+
 ## Profiles and leases
 
 A single leased download profile reuses the persistent Electron partition

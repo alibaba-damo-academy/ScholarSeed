@@ -15,6 +15,10 @@ Desktop 不可用时报告环境错误，不回退到外部浏览器。
 `PAPER_DL_PAPER_TIMEOUT`、`PAPER_DL_BATCH_TIMEOUT` 保持原有语义；
 单篇上限为 120 秒，Zotero 必须为 `off`。
 
+交互开发可在 bash/zsh 中 source [环境预设](../config/paid-download.env)，或在
+PowerShell 中点载入[对应预设](../config/paid-download.ps1)。两者都只清除当前
+Shell 中已停用的外部浏览器配置，不保存登录凭据。
+
 ## Profile 与资源归属
 
 下载器独占复用一个专用 Electron 持久 profile，和普通浏览器隔离。Desktop 的认证通道

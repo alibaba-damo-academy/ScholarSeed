@@ -6,10 +6,39 @@ import codecs
 import re
 from urllib.parse import urlsplit
 
-ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 REPLACEMENT = "[embedded-browser]"
 CHUNK_BYTES = 4096
-INCOMPLETE_ANSI = re.compile(r"\x1b(?:\[[0-9;]*)?$")
+
+
+class TerminalText:
+    """Discard terminal controls across chunk boundaries without buffering their payloads."""
+
+    def __init__(self):
+        self.state = "text"
+
+    def feed(self, text):
+        visible = []
+        for char in text:
+            if self.state in ("string", "string_escape"):
+                if char in ("\a", "\x9c") or (self.state == "string_escape" and char == "\\"):
+                    self.state = "text"
+                else:
+                    self.state = "string_escape" if char == "\x1b" else "string"
+            elif char == "\x1b":
+                self.state = "escape"
+            elif char == "\x9b" or (self.state == "escape" and char == "["):
+                self.state = "csi"
+            elif char in "\x90\x98\x9d\x9e\x9f" or (self.state == "escape" and char in "PX]^_"):
+                self.state = "string"
+            elif self.state == "csi":
+                if "@" <= char <= "~":
+                    self.state = "text"
+            elif self.state == "escape":
+                if not " " <= char <= "/":
+                    self.state = "text"
+            elif not "\x80" <= char <= "\x9f":
+                visible.append(char)
+        return "".join(visible)
 
 
 def token_pattern(endpoint):
@@ -20,22 +49,26 @@ def token_pattern(endpoint):
 
 
 def redact_text(value, endpoint):
-    _token, pattern = token_pattern(endpoint)
-    return pattern.sub(REPLACEMENT, ANSI.sub("", value).replace(endpoint, REPLACEMENT))
+    return redact_json(value, endpoint)
 
 
 def redact_stream(stream, output, endpoint, observe=None):
     token, pattern = token_pattern(endpoint)
     pending = ""
+    terminal = TerminalText()
     decoder = codecs.getincrementaldecoder("utf-8")("replace")
+
+    def emit(text):
+        if text:
+            clean = text.encode("utf-8")
+            output.write(clean)
+            output.flush()
+            if observe is not None:
+                observe(clean)
+
     with stream:
         for raw in iter(lambda: stream.read1(CHUNK_BYTES), b""):
-            pending = ANSI.sub("", pending + decoder.decode(raw))
-            incomplete = INCOMPLETE_ANSI.search(pending)
-            escape = pending[incomplete.start() :] if incomplete else ""
-            pending = pattern.sub(
-                REPLACEMENT, pending[: incomplete.start()] if incomplete else pending
-            )
+            pending = pattern.sub(REPLACEMENT, pending + terminal.feed(decoder.decode(raw)))
             positions = [
                 index for index, character in enumerate(pending) if not character.isspace()
             ]
@@ -46,12 +79,21 @@ def redact_stream(stream, output, endpoint, observe=None):
                     retained = length
                     break
             boundary = positions[-retained] if retained else len(pending)
-            clean = pending[:boundary].encode("utf-8")
-            output.write(clean)
-            output.flush()
-            if observe is not None:
-                observe(clean)
-            pending = pending[boundary:] + escape
-    if pending:
-        output.write(REPLACEMENT.encode("utf-8"))
-        output.flush()
+            emit(pending[:boundary])
+            pending = pending[boundary:]
+    emit(pattern.sub(REPLACEMENT, pending + terminal.feed(decoder.decode(b"", final=True))))
+
+
+def redact_json(document, endpoint):
+    _, pattern = token_pattern(endpoint)
+
+    def clean(value):
+        if isinstance(value, str):
+            return pattern.sub(REPLACEMENT, TerminalText().feed(value).replace(endpoint, REPLACEMENT))
+        if isinstance(value, dict):
+            return {clean(key): clean(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [clean(item) for item in value]
+        return value
+
+    return clean(document)

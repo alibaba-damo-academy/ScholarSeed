@@ -15,9 +15,10 @@ from unittest import mock
 
 from browser_pool_support import EmbeddedService, pool_environment
 from embedded import EmbeddedBrowserPool as BrowserPool
-from embedded import abandon
+from embedded import EmbeddedLease, abandon
 from io_utils import atomic_write_json, utc_now
 from leases import group_members
+from process_control import ChildProcessCancelled
 from run_state import increment_search_round, initialize_run, update_status
 from stage_guard import authorize_download
 from validate_json import validate_data
@@ -27,6 +28,13 @@ ADAPTER = ROOT / "skills/community/precise-literature-search/modules/paid-downlo
 
 
 class PaidPoolIntegrationTests(unittest.TestCase):
+    def run_adapter(self, run, adapter):
+        output = run / "downloads/manifest.json"
+        args = Namespace(input=run / "selection.json", output=output, resume=False)
+        with mock.patch.dict(os.environ, self.environment, clear=True):
+            result = adapter._run_locked(args, run)
+        return result, json.loads(output.read_text())
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name).resolve()
@@ -280,6 +288,54 @@ class PaidPoolIntegrationTests(unittest.TestCase):
         self.assertEqual(manifest["browser_release"], "unconfirmed")
         self.assertNotIn("completion_notice", manifest)
         self.assertIn("browser_release=unconfirmed", out)
+
+    def test_unused_browser_requires_a_positive_pool_check(self):
+        spec = importlib.util.spec_from_file_location("paid_pool_ack_test", ADAPTER)
+        adapter = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(adapter)
+        for uncertain in (False, True):
+            with self.subTest(uncertain=uncertain):
+                run = self.prepare_run(["previously-skipped"])
+                path = run / "downloads/manifest.json"
+                original = json.loads(path.read_text())
+                original["papers"][0]["status"] = "skipped"
+                atomic_write_json(path, original)
+                with mock.patch.object(adapter, "abandon", wraps=abandon) as verify:
+                    if uncertain:
+                        verify.side_effect = ValueError("pool unavailable")
+                    result, manifest = self.run_adapter(run, adapter)
+                verify.assert_called_once_with(run)
+                self.assertEqual(result, 0)
+                self.assertEqual(manifest["status"], "completed")
+                self.assertEqual(
+                    manifest["browser_release"], "unconfirmed" if uncertain else "released"
+                )
+                self.assertEqual("completion_notice" in manifest, not uncertain)
+
+    def test_cancelled_batch_preserves_report_and_primary_status_when_cleanup_fails(self):
+        spec = importlib.util.spec_from_file_location("paid_cancel_report_test", ADAPTER)
+        adapter = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(adapter)
+        run = self.prepare_run(["paper"])
+
+        def cancel(lease, *_args, **_kwargs):
+            report = Path(lease.state["embedded_scratch"]) / "report"
+            report.mkdir()
+            atomic_write_json(report / "report.json", {"results": []})
+            raise ChildProcessCancelled(signal.SIGTERM)
+
+        with (
+            mock.patch.object(EmbeddedLease, "run_download", cancel),
+            mock.patch.object(
+                EmbeddedLease, "stop_download", side_effect=[ValueError("reader busy"), None]
+            ),
+        ):
+            result, manifest = self.run_adapter(run, adapter)
+        self.assertEqual(result, 128 + signal.SIGTERM)
+        self.assertEqual(manifest["status"], "cancelled")
+        self.assertTrue(any("reader busy" in warning for warning in manifest["warnings"]))
+        self.assertTrue((run / manifest["external_report"]).is_file())
+        self.assertIn("cancelled by signal", manifest["papers"][0]["message"])
 
     def test_autodev_skips_challenges_and_releases_browser(self):
         run, process = self.launch(

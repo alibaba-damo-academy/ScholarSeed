@@ -373,6 +373,17 @@ class ReportNamingTests(unittest.TestCase):
         self.assertEqual(pages[0]["page"], 1)
         self.assertTrue(callable(lookup.call_args.kwargs["check_cancelled"]))
 
+    def test_versioned_evidence_requires_ready_assets_and_complete_coverage_shape(self):
+        paper = self.context_reading()
+        outcome = read_json(self.run / OUTCOME_FILE)
+        for change in (
+            {"l1_status": "fallback"},
+            {"parse_coverage": {}},
+            {"parse_coverage": {"total_pages": -1, "complete": True, "unavailable_pages": []}},
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                run_state.validate_reading_outcome({**outcome, "papers": [{**paper, **change}]})
+
     def test_local_paid_handoff_and_completion(self):
         manifest = self.local_manifest()
         handoff = stage.prepare_reading(self.run, "user_explicit")
@@ -494,3 +505,17 @@ class ReportNamingTests(unittest.TestCase):
         self.assertTrue((review_path.parent / OUTCOME_FILE).is_file())
         self.assertFalse((review_path.parent / READ_REPORT).exists())
         self.assertFalse((review_path.parent / LEGACY_REPORT).exists())
+
+    def test_archived_evidence_must_match_the_frozen_paper(self):
+        self.context_reading()
+        state = run_state.read_state(self.run)
+        record = run_state.record_report_review(
+            self.run, "refine", feedback="Another query", decision_source="user_explicit"
+        )
+        archived = read_json(record)["archived_artifacts"]
+        outcome = read_json(self.run / archived["reading_outcome"])
+        atomic_write_json(self.run / OUTCOME_FILE, outcome)
+        outcome["papers"][0]["title"] = "Different paper"
+        atomic_write_json(self.run / archived["reading_outcome"], outcome)
+        with self.assertRaisesRegex(ValueError, "manifest identity"):
+            run_state.report_catalog(self.run, state)
