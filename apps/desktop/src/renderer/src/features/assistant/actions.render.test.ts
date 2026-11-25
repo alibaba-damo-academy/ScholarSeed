@@ -79,7 +79,7 @@ const plugin: Plugin = {
         <SessionFileLink mode="actions" path="request.txt" sessionId="session" onOpen={() => {}}>Request file</SessionFileLink>
         <div data-testid="workspace-conversation" style={window.docked ? {width: 800, height: 600, display: 'flex', flexDirection: 'column'} : {marginLeft: 600, marginTop: 80, width: 240}}>
           <TaskOverviewLayout reserveSpace={Boolean(window.docked)}>
-          <div className="vds-ai-head-actions" data-testid="overview-actions" style={{display: 'flex', width: window.docked ? 800 : 240}}><TaskOverview openForSessionId={window.defaultOverviewSession}/></div>
+          <div className="vds-ai-head-actions" data-testid="overview-actions" style={{display: 'flex', width: window.docked ? 800 : 240}}><TaskOverview openForSessionId={window.defaultOverviewSession} openForSessionIds={window.relatedOverviewSessions}/></div>
           <TaskOverviewBody><span>Conversation content</span></TaskOverviewBody>
           </TaskOverviewLayout>
           <OverviewGroup title="Outputs" testId="outputs" items={Array.from({length: 6}, (_, index) => React.cloneElement(row, {key: index}))}/>
@@ -325,6 +325,20 @@ test('scheduled overview opens after resolution, respects manual collapse and le
       fixture.refreshOverview()
     })
     await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    const panel = await page.getByTestId('task-overview').elementHandle()
+    assert.ok(panel)
+    await page.evaluate(() => {
+      const fixture = window as unknown as {
+        relatedOverviewSessions: string[]
+        overviewSession: string
+        refreshOverview: () => void
+      }
+      fixture.relatedOverviewSessions = ['session', 'related-session']
+      fixture.overviewSession = 'related-session'
+      fixture.refreshOverview()
+    })
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    assert.equal(await panel.evaluate((element) => element.isConnected), true)
     await toggle.click()
     await page.evaluate(() =>
       (window as unknown as { refreshOverview: () => void }).refreshOverview()

@@ -1,5 +1,10 @@
 import { loadBuiltinDocument, type BuiltinDocumentSource } from './builtin.ts'
-import { loadMemoryDocument, type MemoryDocumentSource } from '../memory/memories.ts'
+import {
+  loadMemoryDocument,
+  MemoryDocumentError,
+  SessionMemoryError,
+  type MemoryDocumentSource,
+} from '../memory/memories.ts'
 import { getSessionFiles } from '../../api.ts'
 import { absoluteSessionFilePath } from '../../components/markdown/links.ts'
 import { subscribeChanges } from '../../app/notifications.ts'
@@ -603,6 +608,16 @@ export async function loadDocument(source: DocumentSource): Promise<DocumentLoad
       versioning: null,
     }
   } catch (error) {
+    if (error instanceof MemoryDocumentError || error instanceof SessionMemoryError) {
+      const status = error instanceof SessionMemoryError ? (error.status ?? null) : null
+      return {
+        kind: DOCUMENT_LOAD_FAILURE_KIND,
+        code: error.code,
+        message: error.message,
+        retryable: status !== null && statusRetryable(status),
+        status,
+      }
+    }
     return {
       kind: DOCUMENT_LOAD_FAILURE_KIND,
       code: NETWORK_ERROR_CODE,

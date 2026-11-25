@@ -175,7 +175,7 @@ export interface PanelContribution {
     actions?: ReactNode
     sessionGroups?: SessionGroupSource[]
     children?: ReactNode
-    requestOverviewOpen?: (sessionId: string) => void
+    requestOverviewOpen?: (sessionId: string, sessionIds?: readonly string[]) => void
   }) => ReactNode
 }
 
