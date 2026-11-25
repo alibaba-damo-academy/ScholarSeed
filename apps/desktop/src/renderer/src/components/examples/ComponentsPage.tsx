@@ -7941,8 +7941,11 @@ export function ComponentsPage({
           className="grid h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-[var(--vds-space-3)] overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-card-border)] bg-[var(--vds-bg-white-default)] shadow-[var(--vds-shadow-1-center)]"
           aria-label={t('shell.menu')}
         >
-          <div className="px-[var(--vds-space-3)] pt-[var(--vds-space-3)] text-[13px] font-[var(--vds-fw-medium)] uppercase leading-[var(--vds-lh-caption)] text-[var(--vds-text-secondary)]">
-            {externalNavigation?.title ?? t('shell.menu')}
+          <div className="grid min-w-0 gap-[var(--vds-space-3)] px-[var(--vds-space-3)] pt-[var(--vds-space-3)]">
+            <div className="text-[13px] font-[var(--vds-fw-medium)] uppercase leading-[var(--vds-lh-caption)] text-[var(--vds-text-secondary)]">
+              {externalNavigation?.title ?? t('shell.menu')}
+            </div>
+            {externalNavigation?.renderDirectoryHeader?.()}
           </div>
           <ScrollArea
             overlay
