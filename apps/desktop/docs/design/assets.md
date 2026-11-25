@@ -63,8 +63,15 @@ preview/code switching, and copying.
   its own category must not also appear as a duplicate configuration control.
   Conversation examples reuse the actual message bubble, revision editor and
   attachment components; example hosts do not recreate their appearance.
-- Without classification tabs or configuration controls, align reset with the usage heading.
-  With classification tabs, state switches or other configuration controls, keep reset in the controls row.
+- File artifacts include image artifacts and distinguish file types from counts.
+  Citation sources and markers include compositions showing their placement in a response.
+  Permission risk and lifecycle are separate categories; details and selectable content
+  are configuration values. Clarification questions distinguish single choice, multiple
+  choice and free text, with lifecycle configuration and an interactive full-flow composition.
+  Research mocks use distinct titles, excerpts and materials rather than repeated filler.
+- Without configuration controls, align reset with the usage heading, including
+  categories whose only content is example cards. With state switches or other
+  configuration controls, keep reset in the controls row.
   Text-message categories without configuration controls keep reset at the usage heading:
   regular messages show short then long previews in separate full-width rows,
   while message editing is a separate category using the real revision editor.

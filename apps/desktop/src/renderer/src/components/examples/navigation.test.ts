@@ -49,7 +49,6 @@ test('conversation directory merges permission and literature confirmation into 
       'conversation-context',
       'stream',
       'conversation-artifact-files',
-      'conversation-artifact-images',
       'conversation-citation-sources',
       'conversation-citation-markers',
       'conversation-confirmation',
@@ -107,7 +106,6 @@ test('conversation directory merges permission and literature confirmation into 
       '26',
       '27',
       '28',
-      '29',
     ]
   )
 })
@@ -118,14 +116,14 @@ test('A2UI follows workbench with the existing Canvas and OpenUI directory', () 
     {
       id: 'conversation-canvas',
       labelKey: 'a2uiPreview.canvas',
-      number: '28',
+      number: '27',
       status: 'available',
       preview: 'Canvas',
     },
     {
       id: 'conversation-openui',
       labelKey: 'a2uiPreview.components',
-      number: '29',
+      number: '28',
       status: 'available',
       directory: 'openui',
     },
@@ -149,11 +147,10 @@ test('dialogue components keep artifacts, citations, confirmation and clarificat
     [
       { id: 'stream', number: '03' },
       { id: 'conversation-artifact-files', number: '04' },
-      { id: 'conversation-artifact-images', number: '05' },
-      { id: 'conversation-citation-sources', number: '06' },
-      { id: 'conversation-citation-markers', number: '07' },
-      { id: 'conversation-confirmation', number: '08' },
-      { id: 'conversation-clarify', number: '09' },
+      { id: 'conversation-citation-sources', number: '05' },
+      { id: 'conversation-citation-markers', number: '06' },
+      { id: 'conversation-confirmation', number: '07' },
+      { id: 'conversation-clarify', number: '08' },
     ]
   )
 })
