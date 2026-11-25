@@ -207,7 +207,7 @@ async function preparePython(repo, environment = process.env) {
   fs.mkdirSync(path.dirname(destination), { recursive: true })
   const temporary = fs.mkdtempSync(path.join(path.dirname(destination), '.prepare-'))
   try {
-    execFileSync(nativeTar(), ['-xzf', release.archive, '-C', temporary], { stdio: 'pipe' })
+    execFileSync(nativeTar(), ['-xzf', release.archive, '-C', temporary], { stdio: 'pipe', windowsHide: true })
     verifyPython(archiveExecutable(temporary, release), release)
     fs.writeFileSync(path.join(temporary, CACHE_RECEIPT), `${release.sha256}\n`, { flag: 'wx' })
     try {

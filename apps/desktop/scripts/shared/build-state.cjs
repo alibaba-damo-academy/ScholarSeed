@@ -1,15 +1,14 @@
-// Build-owned private state, shared by component caching and acceptance checkpoints.
+// Build-owned state, shared by component caching and acceptance checkpoints.
+// Windows uses filesystem access without auditing or rewriting existing ACLs.
 const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
-const { assertWindowsPermissions, protectWindowsDirectory: protectWindowsVerificationDirectory } = require('../../../../scripts/shared/permissions.cjs')
 const SHA256 = /^[a-f0-9]{64}$/
 const PRIVATE_MODE = 0o700
 function assertPrivateFile(filename) {
   noLinks(path.dirname(filename))
   const stat=regular(filename)
-  if(process.platform==='win32') assertWindowsPermissions(filename)
-  else if(stat.uid!==process.getuid() || stat.mode & 0o022) throw new Error('build state file is writable by another user')
+  if(process.platform!=='win32' && (stat.uid!==process.getuid() || stat.mode & 0o022)) throw new Error('build state file is writable by another user')
 }
 
 
@@ -30,9 +29,7 @@ function noLinks(filename) {
 }
 function assertPrivateDirectory(directory) {
   noLinks(directory)
-  if (process.platform === 'win32') {
-    assertWindowsPermissions(directory)
-  } else {
+  if (process.platform !== 'win32') {
     const stat = regular(directory, true)
     if (stat.uid !== process.getuid() || (stat.mode & 0o077)) throw new Error('build state directory is not private')
   }
@@ -41,7 +38,6 @@ function ensurePrivateDirectory(directory) {
   const resolved = path.resolve(directory)
   if (!fs.existsSync(resolved)) {
     fs.mkdirSync(resolved, { recursive: true, mode: PRIVATE_MODE })
-    if (process.platform === 'win32') protectWindowsVerificationDirectory(resolved)
   }
   assertPrivateDirectory(resolved)
   return resolved

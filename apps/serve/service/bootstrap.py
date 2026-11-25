@@ -4197,7 +4197,11 @@ def _compose_app(
     app.router.lifespan_context = with_pdf_indexes
     literature_analysis = AnalysisStore(literature_repository.database)
     literature_evidence = LiteratureEvidenceService(
-        pdf_indexes, literature_repository, records=attachment_records, analysis=literature_analysis
+        pdf_indexes,
+        literature_repository,
+        records=attachment_records,
+        analysis=literature_analysis,
+        project_filter=literature_references.project_filter,
     )
     app.state.assistant_citations = CitationService(
         answer_source,

@@ -17,6 +17,7 @@ from service.literature.persistence.store import LiteratureRepository
 from service.literature.schema import PDF_MEDIA_TYPE, LiteratureItem
 from service.literature.service.attachment import LiteratureAttachmentContent
 from service.literature.service.pdf import LiteraturePdf
+from service.literature.service.reference import LiteratureReferenceService
 from service.platform.citations import LIBRARY_COLLECTION_REF_PREFIX as COLLECTION_PREFIX
 from service.platform.citations import CitationDocument
 from service.platform.context import (
@@ -75,8 +76,8 @@ class LiteratureContextProvider:
         content: ContentService,
         repository: LiteratureRepository | None = None,
     ) -> None:
-        self._content = content
         self._repository = repository or LiteratureRepository()
+        self._references = LiteratureReferenceService(content, self._repository)
         self._pdf = LiteraturePdf(self._repository)
         self._attachments = LiteratureAttachmentContent(self._repository)
 
@@ -85,10 +86,7 @@ class LiteratureContextProvider:
     ) -> ActiveDocumentResolution | None:
         if not source_id or not attachment_id:
             return None
-        item = next(
-            (entry for entry in self._repository.view(project_id).items if entry.id == source_id),
-            None,
-        )
+        item = self._references.find_item(project_id, source_id)
         if item is None:
             return None
         try:
@@ -116,14 +114,7 @@ class LiteratureContextProvider:
     def citation_document(
         self, project_id: str, ref: ContextRef, *, scope: ContextRef | None = None
     ) -> CitationDocument:
-        item = next(
-            (
-                entry
-                for entry in self._repository.view(project_id).items
-                if entry.id == ref.source_id
-            ),
-            None,
-        )
+        item = self._references.find_item(project_id, ref.source_id)
         if item is None or not item.has_pdf:
             raise ValueError(REASON_SOURCE_MISSING)
         payload, _media_type, document_revision, location = self._document(item, ref)
@@ -215,14 +206,7 @@ class LiteratureContextProvider:
                     ),
                 ),
             )
-        item = next(
-            (
-                entry
-                for entry in self._repository.view(request.project_id).items
-                if entry.id == ref.source_id
-            ),
-            None,
-        )
+        item = self._references.find_item(request.project_id, ref.source_id)
         if item is None:
             return self._failure(ref, ContextResolutionState.MISSING, REASON_SOURCE_MISSING)
 

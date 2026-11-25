@@ -3,6 +3,7 @@ import { FileText, FolderOpen, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   EmptyState,
+  Alert,
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -29,19 +30,67 @@ import { useMemory, type MemoryGroup } from './context'
 import { memoryFiles } from './files'
 import { MemoryPreview } from './Preview'
 import { openMemoryPath } from './memories'
+import { clearFailureReason, MemoryClearError, MemoryRequestError } from './errors'
 
 export function MemorySettings(): React.JSX.Element | null {
   const { t, i18n } = useTranslation('memory')
   const memory = useMemory()
   const [clearId, setClearId] = React.useState<string | null>(null)
+  const [clearReport, setClearReport] = React.useState<{
+    id: string
+    name: string
+    scope: MemoryGroup['scope']
+    accountRevision?: number
+    error: unknown
+  } | null>(null)
   const [directoryId, setDirectoryId] = React.useState<string | null>(null)
   const [openError, setOpenError] = React.useState<string | null>(null)
   const [opening, setOpening] = React.useState(false)
   const [selectedPath, setSelectedPath] = React.useState<string | null>(null)
   if (!memory) return null
+  const results = clearReport?.error instanceof MemoryClearError ? clearReport.error.results : null
+  const reportVisible = clearReport && clearReport.accountRevision === memory.accountRevision
+  const clearNotice = clearReport && (reportVisible || !memory.authenticated) && (
+    <Alert
+      tone="error"
+      layout="stacked"
+      title={t('clearResultTitle', {
+        name:
+          clearReport.scope === 'global' || !memory.authenticated
+            ? t(clearReport.scope)
+            : clearReport.name,
+      })}
+    >
+      {results ? (
+        (['perception', 'conversation'] as const).map((source) => {
+          const library = t(source === 'perception' ? 'perceptionLibrary' : 'conversationLibrary')
+          const result = results[source]
+          if (result.status === 'fulfilled')
+            return <p key={source}>{t('clearSucceeded', { library })}</p>
+          const reasonKey = clearFailureReason(result.reason)
+          const reason =
+            typeof reasonKey === 'number'
+              ? t('clearHttpError', { status: reasonKey })
+              : t(reasonKey)
+          const confirmedFailure =
+            result.reason instanceof MemoryRequestError &&
+            typeof reasonKey !== 'number' &&
+            reasonKey !== 'clearUnknown'
+          return (
+            <p key={source}>
+              {t(confirmedFailure ? 'clearFailed' : 'clearUnconfirmed', { library, reason })}
+            </p>
+          )
+        })
+      ) : (
+        <p>{t('clearUnknown')}</p>
+      )}
+    </Alert>
+  )
   if (memory.authenticated === false)
     return (
       <SettingsPage title={t('title')} description={t('modelDescription')}>
+        {clearNotice}
         <EmptyState
           data-testid="memory-login-required"
           title={t('loginRequired')}
@@ -54,6 +103,10 @@ export function MemorySettings(): React.JSX.Element | null {
   const clearGroup = memory.groups.find((group) => group.id === clearId)
   const directory = memory.groups.find((group) => group.id === directoryId)
   const files = directory ? memoryFiles(directory) : []
+  const clearDisabled = (group?: MemoryGroup): boolean =>
+    !group?.entries.length || Boolean(group.unavailable || memory.busy || !memory.librariesReady)
+  const hasMemory = (group: MemoryGroup): boolean =>
+    Boolean(group.unavailable || memoryFiles(group).length)
   const formatDate = (value: string): string =>
     new Intl.DateTimeFormat(i18n.language, {
       dateStyle: 'short',
@@ -106,7 +159,11 @@ export function MemorySettings(): React.JSX.Element | null {
             {title(group)}
           </Button>
           <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
-            {documents.length ? t('fileCount', { count: documents.length }) : t('empty')}
+            {group.unavailable
+              ? t('fileUnreadable')
+              : documents.length
+                ? t('fileCount', { count: documents.length })
+                : t('empty')}
           </span>
         </div>
         {documents.length > 0 && (
@@ -145,9 +202,12 @@ export function MemorySettings(): React.JSX.Element | null {
                 label={t('clear', { name: title(group) })}
                 title={undefined}
                 className="disabled:pointer-events-none"
-                disabled={!group.entries.length || memory.busy}
+                disabled={clearDisabled(group)}
                 data-testid={`memory-clear-${group.id}`}
-                onClick={() => setClearId(group.id)}
+                onClick={() => {
+                  setClearReport(null)
+                  setClearId(group.id)
+                }}
               />
             </span>
           </Tooltip>
@@ -239,7 +299,9 @@ export function MemorySettings(): React.JSX.Element | null {
               ))}
             </SettingsGroup>
           ) : (
-            <p className="text-[var(--vds-text-tertiary)]">{t('empty')}</p>
+            <p className="text-[var(--vds-text-tertiary)]">
+              {t(directory.unavailable ? 'fileUnreadable' : 'empty')}
+            </p>
           )}
         </div>
         <MemoryPreview
@@ -256,6 +318,7 @@ export function MemorySettings(): React.JSX.Element | null {
       data-testid="memory-settings"
     >
       {errorNotice}
+      {(!clearGroup || clearGroup.id !== clearReport?.id) && clearNotice}
       <PageSection title={t('behavior')}>
         <SettingsGroup>
           {memory.setCaptureEnabled && (
@@ -263,7 +326,7 @@ export function MemorySettings(): React.JSX.Element | null {
               <Switch
                 label={t('capture')}
                 checked={memory.captureEnabled}
-                disabled={memory.busy}
+                disabled={memory.busy || !memory.captureReady}
                 onCheckedChange={(value) => {
                   void Promise.resolve(memory.setCaptureEnabled?.(value)).catch(() =>
                     setOpenError(t('requestFailed'))
@@ -277,7 +340,7 @@ export function MemorySettings(): React.JSX.Element | null {
             <Switch
               label={t('global')}
               checked={memory.enabled.global}
-              disabled={memory.busy || memory.error}
+              disabled={memory.busy || !memory.librariesReady}
               onCheckedChange={(value) => {
                 void Promise.resolve(memory.setEnabled('global', value)).catch(() =>
                   setOpenError(t('requestFailed'))
@@ -290,7 +353,7 @@ export function MemorySettings(): React.JSX.Element | null {
             <Switch
               label={t('project')}
               checked={memory.enabled.project}
-              disabled={memory.busy || memory.error}
+              disabled={memory.busy || !memory.librariesReady}
               onCheckedChange={(value) => {
                 void Promise.resolve(memory.setEnabled('project', value)).catch(() =>
                   setOpenError(t('requestFailed'))
@@ -302,9 +365,7 @@ export function MemorySettings(): React.JSX.Element | null {
         </SettingsGroup>
       </PageSection>
       <PageSection title={t('global')}>
-        {memory.groups.some(
-          (group) => group.scope === 'global' && memoryFiles(group).length > 0
-        ) ? (
+        {memory.groups.some((group) => group.scope === 'global' && hasMemory(group)) ? (
           <SettingsGroup>
             {memory.groups.filter((group) => group.scope === 'global').map(row)}
           </SettingsGroup>
@@ -321,9 +382,7 @@ export function MemorySettings(): React.JSX.Element | null {
         )}
       </PageSection>
       <PageSection title={t('project')}>
-        {memory.groups.some(
-          (group) => group.scope === 'project' && memoryFiles(group).length > 0
-        ) ? (
+        {memory.groups.some((group) => group.scope === 'project' && hasMemory(group)) ? (
           <SettingsGroup>
             {memory.groups.filter((group) => group.scope === 'project').map(row)}
           </SettingsGroup>
@@ -342,7 +401,10 @@ export function MemorySettings(): React.JSX.Element | null {
       <AlertDialog
         open={Boolean(clearGroup)}
         onOpenChange={(open) => {
-          if (!open) setClearId(null)
+          if (!open) {
+            setClearId(null)
+            setClearReport(null)
+          }
         }}
       >
         <AlertDialogPortal>
@@ -357,19 +419,29 @@ export function MemorySettings(): React.JSX.Element | null {
               </AlertDialogTitle>
               <AlertDialogDescription>{t('clearDescription')}</AlertDialogDescription>
             </AlertDialogHeader>
-            {errorNotice}
+            {clearGroup?.id === clearReport?.id && clearNotice}
             <AlertDialogFooter>
               <AlertDialogCancel variant="ghost">{t('cancel')}</AlertDialogCancel>
               <AlertDialogAction
                 variant="danger"
-                disabled={memory.busy}
+                disabled={clearDisabled(clearGroup)}
                 data-testid="memory-clear-confirm"
                 onClick={(event) => {
                   event.preventDefault()
-                  if (clearGroup)
+                  if (clearGroup) {
+                    setClearReport(null)
                     void Promise.resolve(memory.clear(clearGroup.id))
                       .then(() => setClearId(null))
-                      .catch(() => setOpenError(t('requestFailed')))
+                      .catch((error: unknown) =>
+                        setClearReport({
+                          id: clearGroup.id,
+                          scope: clearGroup.scope,
+                          name: clearGroup.name,
+                          accountRevision: memory.accountRevision,
+                          error,
+                        })
+                      )
+                  }
                 }}
               >
                 {t('clearConfirm')}

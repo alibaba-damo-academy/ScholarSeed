@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { clearFailureReason, MemoryClearError, settleMemoryClear } from './errors.ts'
 import test from 'node:test'
 import { buildSessionOpenRequest } from '../../api.ts'
 import { loadDocument } from '../workbench/api.ts'
@@ -223,6 +224,18 @@ test('expired session auth uses the existing sign-in event without retrying memo
     if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow)
     else Reflect.deleteProperty(globalThis, 'window')
   }
+})
+
+test('a perception timeout preserves the confirmed conversation result', async () => {
+  const failure = new DOMException('deadline', 'TimeoutError')
+  await assert.rejects(settleMemoryClear(Promise.reject(failure), Promise.resolve()), (error) => {
+    assert.ok(error instanceof MemoryClearError)
+    const { perception, conversation } = error.results
+    assert.equal(conversation.status, 'fulfilled')
+    assert.equal(perception.status, 'rejected')
+    assert.equal(clearFailureReason(perception.reason), 'clearTimeout')
+    return true
+  })
 })
 
 test('a failed owner write is reported only after the other owner settles', async () => {

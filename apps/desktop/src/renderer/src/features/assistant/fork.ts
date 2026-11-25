@@ -118,7 +118,6 @@ export function editableForkAnchors(
       item.itemId &&
       item.text.trim() &&
       !item.displayMessage &&
-      !item.cancelled &&
       !item.steer &&
       !item.refs?.length
     ) {
