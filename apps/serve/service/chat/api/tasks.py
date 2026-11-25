@@ -201,12 +201,12 @@ def register_task_routes(
             return JSONResponse(
                 {"ok": False, "error": "download_authorization_required"}, HTTP_403_FORBIDDEN
             )
-        return JSONResponse(
-            {
-                "ok": True,
-                "download_scope": download_scopes.issue(caller.id, lease.run_id, lease.workspace),
-            }
-        )
+        token = download_scopes.issue(caller.id, lease.run_id, lease.workspace)
+        if token is None:
+            return JSONResponse(
+                {"ok": False, "error": "download_scope_invalid"}, HTTP_400_BAD_REQUEST
+            )
+        return JSONResponse({"ok": True, "download_scope": token})
 
     app.include_router(router)
     return router

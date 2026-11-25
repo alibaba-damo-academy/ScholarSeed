@@ -66,6 +66,7 @@ from service.platform.vocabulary import (
 REPO_ROOT = Path(__file__).resolve().parents[3]
 PRECISE_SKILL = REPO_ROOT / "skills" / "community" / "precise-literature-search"
 PRECISE_STAGE = PRECISE_SKILL / "scripts" / "stage.py"
+NON_LOOPBACK_EXAMPLE = "http://192.0.2.1:43210"
 MANIFEST_VERSION = re.compile(r'^version:\s*"?([^"\r\n]+?)"?\s*$', re.MULTILINE)
 
 
@@ -1023,6 +1024,20 @@ class PreciseSearchTaskLeaseContract(unittest.TestCase):
         self.live.project_id = "other-project"
         self.assertEqual(scope().status_code, 403)
 
+    def test_scope_signer_does_not_issue_unusable_desktop_scopes(self) -> None:
+        with patch.dict(os.environ, {DOWNLOAD_SCOPE_KEY_ENV: "ab" * 32}):
+            signer = DownloadScopeSigner()
+            self.assertNotIn(DOWNLOAD_SCOPE_KEY_ENV, os.environ)
+        for fields in (
+            ("", "run", "."),
+            ("session", "", "."),
+            ("session", "run", ""),
+            ("session", "run", "长" * 1024),
+        ):
+            with self.subTest(fields=fields[:2]):
+                self.assertIsNone(signer.issue(*fields))
+        self.assertIsNotNone(signer.issue("session", "run", "目录/文章"))
+
     def test_download_client_is_projected_only_into_the_desktop_tool_environment(self) -> None:
         client_key = download_client_key(self.live.bridge_token)
         with patch.dict(
@@ -1044,9 +1059,13 @@ class PreciseSearchTaskLeaseContract(unittest.TestCase):
                 json.loads(context), {"port": 43210, "session": self.live.id, "key": client_key}
             )
             self.assertNotIn(client_key, repr(intent))
+            with patch.dict(os.environ, {INTERNAL_BASE_URL_ENV: "http://127.0.0.1:43210/"}):
+                self.assertEqual(
+                    download_client_environment(self.live.id, client_key), tool_environment
+                )
         with patch.dict(
             os.environ,
-            {DOWNLOAD_BROWSER_ENV: "desktop", INTERNAL_BASE_URL_ENV: "http://192.0.2.1:43210"},
+            {DOWNLOAD_BROWSER_ENV: "desktop", INTERNAL_BASE_URL_ENV: NON_LOOPBACK_EXAMPLE},
         ):
             self.assertEqual(download_client_environment(self.live.id, client_key), {})
 

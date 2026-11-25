@@ -65,7 +65,7 @@
     "summary": "Search, read, organize and publish literature workflow results.",
     "operations": {
       "acquire": {"summary":"Acquire authorized full text for papers in an active research run.","result":"Returns per-paper receipts and paper references for PDF reading.","example":{"run":"research/run-123","papers":[{"paper_id":"paper-123","identifier":"10.1000/182","identifier_kind":"doi"}]}},
-      "l1": {"summary":"Generate or reuse authorized source-bound L1 evidence for precise search.","result":"Returns the run-relative evidence bundle path and SHA-256 digest.","example":{"run":"research/run-123","paper_id":"paper-123","revision":"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","language":"en"}},
+      "l1": {"result":"Returns the run-relative evidence bundle path and SHA-256 digest.","example":{"run":"research/run-123","paper_id":"paper-123","revision":"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","language":"en"}},
       "annotations": {"summary":"Read authorized annotations for a literature reference.","result":"Returns a bounded page of annotations.","example":{"ref_id":"literature:paper-123"}},
       "attachment-delete": {"summary":"Delete one literature attachment after a product confirmation.","result":"Returns the deletion receipt or cancellation.","example":{"literature_id":"paper-123","client_op_id":"operation-123","attachment_id":"attachment-123"}},
       "authorize": {"summary":"Ask the user to authorize full text for an activated literature task.","result":"Use disposition and granted_refs. A successful receipt alone does not authorize full text.","example":{"authorization_type":"precise_search_fulltext","refs":["literature:paper-123"]}},

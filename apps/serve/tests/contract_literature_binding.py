@@ -35,6 +35,7 @@ from service.literature.service.acquire import AcquirePaper, acquire_fulltexts  
 from service.literature.service.fulltexts import ManagedFulltexts  # noqa: E402
 from service.literature.service.receipt import issue_receipt  # noqa: E402
 from service.literature.service.result import (  # noqa: E402
+    STRUCTURED_READING_OUTCOME,
     AuthorizedFulltext,
     prepare_final_delivery,
 )
@@ -173,9 +174,9 @@ class LiteratureBindingContract(unittest.TestCase):
         run = root / self.context.workspace
         (run / "downloads").mkdir(parents=True)
         paths = {
-            "final_report": "final.md",
+            "final_report": "final_report.md",
             "paper_summary": "summary.md",
-            "report": "reading-outcome.json",
+            "report": STRUCTURED_READING_OUTCOME,
         }
         (run / "state.json").write_text(json.dumps({"status": "COMPLETED", "paths": paths}))
         for name in (paths["final_report"], paths["paper_summary"]):
@@ -203,7 +204,7 @@ class LiteratureBindingContract(unittest.TestCase):
         )
         self.assertEqual(
             [(artifact.path, artifact.role) for artifact in prepared.artifacts],
-            [(f"{self.context.workspace}/final.md", "final")],
+            [(f"{self.context.workspace}/final_report.md", "final")],
         )
 
     def test_repeated_source_reuses_binding_without_network(self) -> None:

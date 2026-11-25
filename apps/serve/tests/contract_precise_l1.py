@@ -1,10 +1,11 @@
+import asyncio
 import json
 import tempfile
 import unittest
 from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, Mock, call, patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -22,6 +23,7 @@ class PreciseL1MaterialsTests(unittest.IsolatedAsyncioTestCase):
         configured = Mock()
         configured.read_text.return_value = '{"stages":{"processing":{"model":"test-model"}}}'
         actions = Mock(invoke_compiled=AsyncMock())
+        check = AsyncMock()
 
         async def finish_thread(domain, action, *args, **kwargs):
             self.assertEqual(domain, ActivityDomain.BRIDGE)
@@ -29,7 +31,8 @@ class PreciseL1MaterialsTests(unittest.IsolatedAsyncioTestCase):
 
         async def produce_asset(reading_source, client, **options):
             self.assertIs(reading_source, source)
-            self.assertEqual(options["run_in_thread"], materials._finish_thread)
+            self.assertEqual(await options["run_in_thread"](str.upper, "worker"), "WORKER")
+            self.assertIs(options["require_current"], check)
             compiled = SimpleNamespace(input_text="test fragment")
             await client.invoke(compiled, 1)
             await client.invoke(compiled, 2)
@@ -38,20 +41,89 @@ class PreciseL1MaterialsTests(unittest.IsolatedAsyncioTestCase):
         activities = Mock(finish_thread=AsyncMock(side_effect=finish_thread))
         materials = ReviewMaterials(Path("."), actions, activities)
         with (
-            patch("service.literature.service.preparation.prepare_pdf", return_value=source),
+            patch(
+                "service.literature.service.preparation.prepare_pdf", return_value=source
+            ) as prepare,
             patch(
                 "service.literature.service.preparation.material_asset", side_effect=produce_asset
             ),
             patch("service.literature.service.preparation.MODEL_CONFIG", configured),
         ):
-            asset = await materials.precise_asset(live, "paper", "en", "Paper", b"PDF", Mock())
+            asset = await materials.precise_asset(
+                live, "paper", "fixture-revision", "en", "Paper", b"PDF", check
+            )
         self.assertEqual(asset, {"ready": True})
-        activities.finish_thread.assert_awaited_once()
+        prepare.assert_called_once_with(b"PDF", "Paper", language="en", database=materials.database)
+        activities.finish_thread.assert_has_awaits(
+            [call(ActivityDomain.BRIDGE, str.upper, "worker")]
+        )
+        check.assert_awaited()
         configured.read_text.assert_called_once_with(encoding="utf-8")
         self.assertEqual(
             [call.kwargs["model_key"] for call in actions.invoke_compiled.await_args_list],
             ["test-model", "test-model"],
         )
+        attempts = []
+        for action in actions.invoke_compiled.await_args_list:
+            args = action.kwargs
+            self.assertEqual(
+                (args["owner_id"], args["project_id"], args["source_id"], args["source_revision"]),
+                ("user", "project", "paper", "fixture-revision"),
+            )
+            self.assertEqual(args["evidence_hash"], sha256(b"test fragment").hexdigest())
+            self.assertEqual(args["client_action_id"], args["client_attempt_id"])
+            attempts.append(args["client_attempt_id"])
+        self.assertNotEqual(*attempts)
+
+    async def test_revoked_grant_prevents_decode(self):
+        activities = Mock(finish_thread=AsyncMock())
+        materials = ReviewMaterials(Path("."), Mock(), activities)
+        with self.assertRaises(PermissionError):
+            await materials.precise_asset(
+                Mock(),
+                "paper",
+                "revision",
+                "en",
+                "Paper",
+                b"PDF",
+                AsyncMock(side_effect=PermissionError),
+            )
+        activities.finish_thread.assert_not_awaited()
+
+    async def test_failure_retries_without_blocking_other_revisions(self):
+        entered, release = asyncio.Event(), asyncio.Event()
+        attempts = []
+
+        async def decode(_domain, _operation, payload, *_args, **_kwargs):
+            return SimpleNamespace(snapshot={"source_revision": payload.decode()})
+
+        async def extract(source, _client, **_kwargs):
+            revision = source.snapshot["source_revision"]
+            attempts.append(revision)
+            if revision == "first" and attempts.count(revision) == 1:
+                entered.set()
+                await release.wait()
+                raise ValueError("transient")
+            return revision
+
+        def request(revision):
+            return materials.precise_asset(
+                Mock(), "paper", revision, "en", "Paper", revision.encode(), AsyncMock()
+            )
+
+        materials = ReviewMaterials(Path("."), Mock(), Mock(finish_thread=decode))
+        with patch("service.literature.service.preparation.material_asset", side_effect=extract):
+            first = asyncio.create_task(request("first"))
+            await asyncio.wait_for(entered.wait(), 1)
+            duplicates = [asyncio.create_task(request("first")) for _ in range(4)]
+            try:
+                self.assertEqual(await asyncio.wait_for(request("other"), 1), "other")
+            finally:
+                release.set()
+                outcomes = await asyncio.gather(first, *duplicates, return_exceptions=True)
+            self.assertIsInstance(outcomes[0], ValueError)
+            self.assertEqual(outcomes[1:], ["first"] * len(duplicates))
+            self.assertEqual(await request("first"), "first")
 
 
 class PreciseL1SourceTests(unittest.TestCase):
@@ -102,8 +174,21 @@ class PreciseL1SourceTests(unittest.TestCase):
         ):
             with self.subTest(entries=entries):
                 self.manifest(*entries)
-                with self.assertRaises(ValueError):
+                with self.assertRaisesRegex(ValueError, "^precise_l1_source_invalid$"):
                     self.source(lambda _: self.fail("invalid input must not resolve bytes"))
+
+    def test_refuses_missing_stale_or_non_pdf_managed_bytes(self):
+        self.manifest(self.entry)
+        for document in (
+            None,
+            SimpleNamespace(revision="old", payload=self.pdf, title="Paper"),
+            SimpleNamespace(revision=self.revision, payload=b"not a PDF", title="Paper"),
+        ):
+            with (
+                self.subTest(document=document),
+                self.assertRaisesRegex(ValueError, "^precise_l1_source_invalid$"),
+            ):
+                self.source(lambda _: document)
 
     def test_checks_local_paid_pdf_revision_and_download_directory(self):
         self.manifest({**self.entry, "storage": "run", "file_path": "downloads/papers/test.pdf"})
@@ -115,12 +200,16 @@ class PreciseL1SourceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.source(lambda _: None)
         self.manifest({**self.entry, "storage": "run", "file_path": "another.pdf"})
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "^precise_l1_source_invalid$"):
             self.source(lambda _: None)
+        for spelling in (str(target.resolve()), "downloads/papers/../other.pdf"):
+            with self.subTest(spelling=spelling), self.assertRaisesRegex(ValueError, "path"):
+                self.manifest({**self.entry, "storage": "run", "file_path": spelling})
+                self.source(lambda _: None)
 
 
 class PreciseL1RouteTests(unittest.TestCase):
-    def route(self, *, denied=False, revoke_on_extract=False):
+    def route(self, *, denied=False, revoke_on_extract=None):
         app = FastAPI()
         live = SimpleNamespace(
             publication_turn_id="turn",
@@ -134,15 +223,18 @@ class PreciseL1RouteTests(unittest.TestCase):
         self.authorizer = Mock()
         if denied:
             self.authorizer.require.side_effect = ValueError("not_authorized")
-        context = SimpleNamespace(workspace="research/run", project_id="project")
+        context = SimpleNamespace(workspace="verified/run", project_id="project")
 
         async def invoke(*args):
-            if revoke_on_extract:
-                live.active_task_lease = object()
+            if revoke_on_extract == "session":
+                sessions.bridge_caller.return_value = None
+            elif revoke_on_extract:
+                setattr(live, revoke_on_extract, object())
             return {"source_snapshot": {"source_revision": self.revision}}
 
-        async def run_work(domain, operation, *args):
-            return operation(*args)
+        async def run_work(domain, operation, *args, **kwargs):
+            self.assertEqual(domain, ActivityDomain.BRIDGE)
+            return operation(*args, **kwargs)
 
         async def admit():
             return None
@@ -185,19 +277,45 @@ class PreciseL1RouteTests(unittest.TestCase):
         write.assert_not_called()
 
     def test_turn_replacement_does_not_publish_bundle(self):
-        client, _, extraction, write = self.route(revoke_on_extract=True)
-        self.assertEqual(self.request(client).status_code, 403)
-        extraction.assert_awaited_once()
-        write.assert_not_called()
+        for key in (
+            "session",
+            "publication_turn_id",
+            "active_assistant_snapshot_id",
+            "active_product_turn_id",
+            "active_task_lease",
+        ):
+            with self.subTest(key=key):
+                client, _, extraction, write = self.route(revoke_on_extract=key)
+                response = self.request(client)
+                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.json()["error"], "precise_l1_access_denied")
+                extraction.assert_awaited_once()
+                write.assert_not_called()
+
+    def test_write_failure_is_not_an_invalid_source_or_permission_denial(self):
+        for failure in (OSError("unavailable"), PermissionError("not writable")):
+            with self.subTest(failure=failure):
+                client, _, _, write = self.route()
+                write.side_effect = failure
+                response = self.request(client)
+                self.assertEqual(response.status_code, 500)
+                self.assertEqual(response.json()["error"], "precise_l1_write_failed")
 
     def test_success_receipt_pins_written_evidence(self):
-        client, _, extraction, write = self.route()
+        client, source, extraction, write = self.route()
         response = self.request(client)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["revision"], self.revision)
+        bundle = json.dumps({"source_snapshot": {"source_revision": self.revision}}).encode()
+        self.assertEqual(response.json()["bundle_sha256"], sha256(bundle).hexdigest())
+        identifier = sha256(f"paper\0{self.revision}\0en".encode()).hexdigest()
+        relative = f"work-reading/l1/{identifier}.json"
+        self.assertEqual(response.json()["bundle"], relative)
+        write.assert_called_once_with(Path("."), f"verified/run/{relative}", bundle)
         self.assertEqual(
-            response.json()["bundle_sha256"], sha256(write.call_args.args[2]).hexdigest()
+            source.call_args.args[:4], (Path("."), "verified/run", "paper", self.revision)
         )
+        self.assertEqual(source.call_args.args[4].args, ("project",))
         extraction.assert_awaited_once()
 
 

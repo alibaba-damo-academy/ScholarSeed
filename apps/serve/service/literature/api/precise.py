@@ -10,7 +10,11 @@ from pathlib import Path, PurePosixPath
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
-from starlette.status import HTTP_400_BAD_REQUEST, HTTP_403_FORBIDDEN
+from starlette.status import (
+    HTTP_400_BAD_REQUEST,
+    HTTP_403_FORBIDDEN,
+    HTTP_500_INTERNAL_SERVER_ERROR,
+)
 
 from service.assistant.service.authorization import FulltextAuthorizer, task_authorization_policy
 from service.chat.api.bridge import bridge_caller, session_bridge_admission
@@ -42,6 +46,7 @@ DOWNLOAD_PAPERS = ("downloads", "papers")
 L1_BUNDLE_DIRECTORY = "work-reading/l1"
 L1_SOURCE_INVALID = "precise_l1_source_invalid"
 L1_ACCESS_DENIED = "precise_l1_access_denied"
+L1_WRITE_FAILED = "precise_l1_write_failed"
 
 
 def precise_source(
@@ -108,7 +113,8 @@ def register_precise_l1_routes(
     router = APIRouter(dependencies=[Depends(session_bridge_admission(sessions, activities))])
     task_type = ProductTaskType.PRECISE_SEARCH
     policy = task_authorization_policy(task_type.value)
-    assert policy is not None
+    if policy is None:
+        raise RuntimeError("precise_l1_authorization_policy_missing")
     fulltexts = ManagedFulltexts()
 
     @router.post(LITERATURE_L1_ROUTE)
@@ -130,18 +136,23 @@ def register_precise_l1_routes(
         if ctx is None:
             return JSONResponse({"ok": False, "error": L1_ACCESS_DENIED}, HTTP_403_FORBIDDEN)
 
-        def require_current() -> None:
+        def current_turn() -> None:
+            if (
+                sessions.bridge_caller(live.id) is not live
+                or live.publication_turn_id != turn
+                or live.active_assistant_snapshot_id != snapshot
+                or live.active_product_turn_id != client_turn
+                or live.active_task_lease is not lease
+                or verified_authorization_context(live, task_type, workspace=query.run) != ctx
+            ):
+                raise ValueError(L1_ACCESS_DENIED)
+
+        async def require_current() -> None:
             try:
-                if (
-                    sessions.bridge_caller(live.id) is not live
-                    or live.publication_turn_id != turn
-                    or live.active_assistant_snapshot_id != snapshot
-                    or live.active_product_turn_id != client_turn
-                    or live.active_task_lease is not lease
-                    or verified_authorization_context(live, task_type, workspace=query.run) != ctx
-                ):
-                    raise ValueError(L1_ACCESS_DENIED)
-                authorizer.require(
+                current_turn()
+                await activities.to_thread(
+                    ActivityDomain.BRIDGE,
+                    authorizer.require,
                     session_id=live.id,
                     snapshot_id=snapshot,
                     turn_id=turn,
@@ -150,11 +161,12 @@ def register_precise_l1_routes(
                     client_turn_id=client_turn,
                     task_context=ctx,
                 )
+                current_turn()
             except ValueError as error:
                 raise PermissionError(L1_ACCESS_DENIED) from error
 
         try:
-            require_current()
+            await require_current()
             payload, title = await activities.to_thread(
                 ActivityDomain.BRIDGE,
                 precise_source,
@@ -164,9 +176,15 @@ def register_precise_l1_routes(
                 query.revision,
                 partial(fulltexts.managed_fulltext_document, ctx.project_id, task_context=ctx),
             )
-            require_current()
+            await require_current()
             asset = await materials.precise_asset(
-                live, query.paper_id, query.language, title, payload, require_current
+                live,
+                query.paper_id,
+                query.revision,
+                query.language,
+                title,
+                payload,
+                require_current,
             )
             bundle = json.dumps(asset, ensure_ascii=False).encode("utf-8")
             if len(bundle) > BUNDLE_MAX_BYTES:
@@ -175,15 +193,20 @@ def register_precise_l1_routes(
                 f"{query.paper_id}\0{query.revision}\0{query.language}".encode()
             ).hexdigest()
             relative = scoped_relative(L1_BUNDLE_DIRECTORY, f"{identifier}.json")
-            require_current()
-            await activities.to_thread(
-                ActivityDomain.BRIDGE,
-                write_reading_bundle,
-                live.runtime_workdir,
-                scoped_workspace_path(ctx.workspace, relative),
-                bundle,
-            )
-            require_current()
+            await require_current()
+            try:
+                await activities.to_thread(
+                    ActivityDomain.BRIDGE,
+                    write_reading_bundle,
+                    live.runtime_workdir,
+                    scoped_workspace_path(ctx.workspace, relative),
+                    bundle,
+                )
+            except OSError:
+                return JSONResponse(
+                    {"ok": False, "error": L1_WRITE_FAILED}, HTTP_500_INTERNAL_SERVER_ERROR
+                )
+            await require_current()
         except PermissionError:
             return JSONResponse({"ok": False, "error": L1_ACCESS_DENIED}, HTTP_403_FORBIDDEN)
         except (OSError, ValueError, CitationSourceChanged):

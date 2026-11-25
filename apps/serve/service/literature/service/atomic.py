@@ -133,7 +133,7 @@ async def material_asset(
     store = MaterialAssets(database) if database is not None else None
     if store is not None and pdf_payload is not None and paper:
         if require_current is not None:
-            require_current()
+            await require_current()
         await run_in_thread(
             store.save_source, source.snapshot["source_revision"], paper, pdf_payload
         )
@@ -148,7 +148,7 @@ async def material_asset(
     except ComprehensionError as error:
         if store is not None and error.diagnostics:
             if require_current is not None:
-                require_current()
+                await require_current()
             await run_in_thread(
                 store.save_failure,
                 source.snapshot["source_revision"],
@@ -166,6 +166,6 @@ async def material_asset(
     asset = json.loads(json.dumps(asset, ensure_ascii=False))
     if store is not None:
         if require_current is not None:
-            require_current()
+            await require_current()
         await run_in_thread(store.save, asset)
     return asset
