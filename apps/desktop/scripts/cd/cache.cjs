@@ -8,8 +8,6 @@ const SCHEMA = 1
 const RECEIPT = 'receipt.json'
 const DATA = 'data'
 const MAX_RECEIPT = 16 * 1024 * 1024
-const MODULE_CACHE_ENV = 'GOMODCACHE'
-const MODULE_CACHE_KIND = 'go-modules'
 
 function root(environment = process.env) {
   return path.join(environment.SCHOLARSEED_BUILD_CACHE_ROOT || path.dirname(artifactCache(environment)), 'build')
@@ -64,12 +62,4 @@ function expanded(archive, expected, environment, populate) {
   if (state.hashFile(archive) !== expected.sha256) throw new Error('toolchain archive changed during preparation')
   return data
 }
-function goObjects(environment, archiveSha256) {
-  return state.ensurePrivateDirectory(path.join(root(environment), 'go', archiveSha256))
-}
-function goModules(environment, inputs) {
-  const configured = environment[MODULE_CACHE_ENV]
-  if (configured && !path.isAbsolute(configured)) throw new Error('GOMODCACHE must be an absolute path')
-  return state.ensurePrivateDirectory(configured || path.join(root(environment), MODULE_CACHE_KIND, key(inputs)))
-}
-module.exports = { root, key, materialize, expanded, goObjects, goModules }
+module.exports = { root, key, materialize, expanded }
