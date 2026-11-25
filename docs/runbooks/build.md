@@ -929,6 +929,22 @@ re-verify the complete file inventory and actual Python/TeX Live/PowerShell prob
 running interpreter comes from the runtime under the current installation root; do not
 migrate or delete old external component directories.
 
+A recipe or content change invalidates the build cache and rebuilds its entry. Cache
+identity is separate from a published runtime version: the latter binds both its
+measured content tree and exact ZIP bytes. When a cold build produces the reviewed
+tree with different ZIP bytes (for example, another compression implementation),
+`SCHOLARSEED_RUNTIME_FETCH_COMMAND` may provide an argument-array JSON command that
+retrieves the already published archive. The build passes `--target`, `--kind`,
+`--version`, `--content-id`, `--sha256` and an exclusive temporary `--output` path.
+It verifies the archive digest, complete inventory and tree before replacing the
+local ZIP and publishing the new cache entry. The distribution owner supplies the
+authenticated read-only command; no credentials or private service implementation
+belong in the product repository. Without that command, strict version binding
+continues to fail closed. Changed contents are never replaced by the old archive:
+they rebuild normally and require a reviewed component revision before delivery.
+PowerShell staging/probe behavior is not a packaging recipe input; its verified
+vendor digest, version and ZIP writer remain inputs.
+
 Windows vpk is explicitly passed `--exclude '(?!)' --noDefaultExclude` to disable the
 default `.pdb` regex filter and the separate built-in exclusion rules, respectively,
 preserving all frozen program members. Component recipes still control which files are
