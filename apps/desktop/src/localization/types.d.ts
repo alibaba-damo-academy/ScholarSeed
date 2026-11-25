@@ -9865,6 +9865,7 @@ declare module 'i18next' {
         "sections": "定时任务视图",
         "myTasks": "我的定时任务",
         "history": "执行记录",
+        "historyEnd": "已到末页",
         "overviewDescriptions": {
             "running": "任务执行中，结果生成后将在此显示。",
             "completed": "任务执行完成，可进入对话查看结果。",
