@@ -25,7 +25,7 @@ from service.platform.storage import canonical_root
 
 DIMENSION_FILES = {
     "personal_background": ("background", "background.md"),
-    "collaboration_process": ("collaboration", "collaboration.md"),
+    "collaboration_arrangements": ("collaboration", "collaboration.md"),
     "output_requirements": ("expression", "expression.md"),
     "research_focus": ("focus", "research-focus.md"),
     "research_arrangements_and_progress": ("progress", "research-progress.md"),
@@ -292,7 +292,15 @@ class MemoryDocuments:
                         and text != rendered
                         and not text.startswith("# Research memory overview\n")
                     )
-                    or (prior and (text != prior["text"] or prior.get("local")))
+                    or (
+                        prior and (
+                            prior.get("local")
+                            or (
+                                text != prior["text"]
+                                and prior.get("previous_generated_text_hash") != fingerprint(text)
+                            )
+                        )
+                    )
                 )
                 chosen = text if local else rendered
                 if status == FILE_MISSING or chosen != text:
