@@ -33,6 +33,12 @@ class FulltextStatus(str, Enum):
 class AttachmentRole(str, Enum):
     PRIMARY = "primary"
     SUPPLEMENTARY = "supplementary"
+    VERSION = "version"
+
+
+class VersionSuggestionModel(str, Enum):
+    MAX = "qwen3.8-max"
+    FLASH = "qwen3.8-flash"
 
 
 PDF_MEDIA_TYPE = "application/pdf"
