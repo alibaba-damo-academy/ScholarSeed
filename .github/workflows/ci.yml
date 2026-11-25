@@ -83,7 +83,7 @@ jobs:
         run: pnpm run ops --package-manager pnpm cd build local --stage app
 
       - name: Verify CLI catalog and compare Python and Go wire behavior
-        run: SCHOLARSEED_TEST_CLI="$PWD/tmp/desktop-backend/bin/scholarseed-cli" .venv/bin/python -m apps.serve.tests.contract_cli
+        run: SCHOLARSEED_TEST_CLI="$PWD/output/desktop-backend/bin/scholarseed-cli" .venv/bin/python -m apps.serve.tests.contract_cli
 
       - name: Run distribution contracts
         env:
