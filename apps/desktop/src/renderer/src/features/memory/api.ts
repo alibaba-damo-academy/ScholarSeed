@@ -2,6 +2,7 @@ import { ReadingCollector, memoryObject, type ReadingEvent } from './collector.t
 import { perception, type PerceptionAction } from '../../contracts/perception.ts'
 import { VisitCollector, watchVisit, type VisitEvent } from './visits.ts'
 import { Outbox } from './outbox.ts'
+import { MemoryRequestError } from './errors.ts'
 
 const ROOT = '/api/serve/perception'
 const MAX_ATTEMPTS = 2
@@ -53,14 +54,8 @@ export async function memoryRequest<T>(
     setPerceptionAccess(false)
     window.dispatchEvent(new CustomEvent('scholarseed:auth-required'))
   }
-  if (!response.ok) throw new DeliveryFailure(response.status)
+  if (!response.ok) throw await MemoryRequestError.fromResponse(response)
   return response.json() as Promise<T>
-}
-
-class DeliveryFailure extends Error {
-  constructor(readonly status: number) {
-    super('memory_request_failed')
-  }
 }
 
 function enqueue(event: Event): void {
@@ -160,7 +155,7 @@ async function drain(): Promise<void> {
           success = true
         } catch (error) {
           deliveryError = true
-          if (error instanceof DeliveryFailure && [400, 404, 422].includes(error.status)) {
+          if (error instanceof MemoryRequestError && [400, 404, 422].includes(error.status ?? 0)) {
             current.acknowledge(event.event_id)
             success = true
           }

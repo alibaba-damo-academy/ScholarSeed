@@ -104,6 +104,7 @@ test('memory settings use saved switches, real documents and scoped confirmation
   let emptyLibraries = false
   let cleared = false
   let rejectClear = true
+  let rejectProjectClear = true
   const writes: string[] = []
   await page.route(origin + '/**', async (route) => {
     const request = route.request()
@@ -135,6 +136,8 @@ test('memory settings use saved switches, real documents and scoped confirmation
         if (request.method() === 'PUT') captureEnabled = request.postDataJSON().enabled
         return route.fulfill({ json: { enabled: captureEnabled, delivery_scope: 'fixture' } })
       }
+      if (path.endsWith('/groups/B/clear') && rejectProjectClear)
+        return route.fulfill({ status: 409, json: { detail: 'memory_file_changed' } })
       if (path.endsWith('/groups/global/clear')) perceptionCleared = true
       return route.fulfill({
         json: {
@@ -221,12 +224,19 @@ test('memory settings use saved switches, real documents and scoped confirmation
     }
     if (request.method() === 'DELETE') {
       if (path.endsWith('/projects/B/library')) {
+        if (rejectProjectClear) {
+          return route.fulfill({
+            status: 503,
+            contentType: 'text/plain',
+            body: 'Service Unavailable',
+          })
+        }
         healthyProjectCleared = true
         return route.fulfill({ json: { ok: true } })
       }
       if (rejectClear) {
         rejectClear = false
-        return route.fulfill({ status: 500, json: { error: 'clear_failed' } })
+        return route.fulfill({ status: 409, json: { error: 'memory_library_busy' } })
       }
       cleared = true
       return route.fulfill({ json: { ok: true } })
@@ -299,6 +309,16 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await expect(page.getByTestId('memory-clear-B')).toBeEnabled({ timeout: 10000 })
   await page.getByTestId('memory-clear-B').click()
   await page.getByTestId('memory-clear-confirm').click()
+  const projectResult = page.getByRole('alertdialog').getByRole('alert')
+  await expect(projectResult).toContainText('Clear results for Project B')
+  await expect(projectResult).toContainText(
+    'Perception memory library could not be cleared. A memory file changed'
+  )
+  await expect(projectResult).toContainText(
+    'Clear status unknown for Conversation memory library. The service returned HTTP 503.'
+  )
+  rejectProjectClear = false
+  await page.getByTestId('memory-clear-confirm').click()
   await expect(page.getByTestId('memory-clear-B')).toBeDisabled()
   await expect(page.getByTestId('memory-clear-A')).toBeDisabled()
   await page.getByTestId('memory-local-directory-global').click()
@@ -357,7 +377,13 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await page.getByTestId('memory-clear-global').click()
   await page.getByTestId('memory-clear-confirm').click()
   await expect(page.getByRole('alertdialog')).toBeVisible()
-  await expect(page.getByRole('alertdialog')).toContainText('Unable to update memory')
+  const clearResult = page.getByRole('alertdialog').getByRole('alert')
+  await expect(clearResult).toContainText('Clear results for Global memory')
+  await expect(clearResult).toContainText('Perception memory library cleared.')
+  await expect(clearResult).toContainText('Conversation memory library')
+  await expect(clearResult).toContainText(
+    'Wait for active conversations or memory tasks to finish.'
+  )
   assert.equal(cleared, false)
   await expect(page.getByTestId('memory-clear-confirm')).toBeEnabled()
   await page.getByTestId('memory-clear-confirm').click()
@@ -385,6 +411,8 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await expect(page.getByTestId('memory-document-content')).toHaveCount(0)
   await expect(page.getByTestId('session-memory')).toHaveCount(0)
   assert.deepEqual(writes, [
+    'POST /api/serve/perception/groups/B/clear',
+    'DELETE /api/serve/memory/projects/B/library',
     'POST /api/serve/perception/groups/B/clear',
     'DELETE /api/serve/memory/projects/B/library',
     'PUT /api/serve/memory/settings',

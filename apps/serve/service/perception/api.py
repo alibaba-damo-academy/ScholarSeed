@@ -148,6 +148,16 @@ def register_memory_routes(
             service.clear_group(owner, group_id)
         except PermissionError as error:
             raise HTTPException(403, str(error)) from error
+        except ValueError as error:
+            if str(error) not in {
+                "memory_file_changed",
+                "memory_projection_invalid",
+                "memory_file_too_large",
+                "memory_document_invalid",
+                "memory_project_unavailable",
+            }:
+                raise
+            raise HTTPException(409, str(error)) from error
         return service.groups(owner)
 
     def target(request: Request, body: ObjectRequest):
