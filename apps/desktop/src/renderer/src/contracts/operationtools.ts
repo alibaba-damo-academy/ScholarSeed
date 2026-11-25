@@ -1,6 +1,15 @@
 import type { WorkbenchCapability, WorkbenchToolResult } from '../../../workbenchtools.ts'
 
 import type { Actions, AppState } from '../store'
+import type { ProjectDraftQuestion } from './assistant'
+
+type ArgumentSchema = ScalarArgumentSchema | {
+  type: 'array'
+  items: ScalarArgumentSchema
+  minItems: number
+  maxItems: number
+  uniqueItems?: boolean
+}
 
 export interface WorkbenchToolEnvironment {
   getSnapshot(): AppState
@@ -8,6 +17,15 @@ export interface WorkbenchToolEnvironment {
   set(patch: Partial<AppState>): void
   currentContext(): WorkbenchContext
   presentedSettingsDocument(): Document | undefined
+  submitDraftQuestion?(request: ProjectDraftQuestion): Promise<boolean>
+  setMessageCenterOpen?(open: boolean): void
+  getMemoryPreferences?(): {
+    authenticated: boolean
+    busy?: boolean
+    error?: boolean
+    captureEnabled?: boolean
+    enabled: { global: boolean; project: boolean }
+  } | null
 }
 
 export type WorkbenchToolContribution = (environment: WorkbenchToolEnvironment) => WorkbenchTool[]
@@ -21,7 +39,7 @@ export interface WorkbenchContext {
   pdf?: boolean
 }
 
-type ArgumentSchema =
+type ScalarArgumentSchema =
   | { type: 'boolean' }
   | {
       type: 'string'
@@ -66,6 +84,13 @@ export function toToolDefinition({ name, description, inputSchema }: WorkbenchTo
 
 function validArgument(value: unknown, schema: ArgumentSchema): boolean {
   switch (schema.type) {
+    case 'array':
+      return Array.isArray(value) &&
+        value.length >= schema.minItems &&
+        value.length <= schema.maxItems &&
+        (!schema.uniqueItems || new Set(value).size === value.length) &&
+        value.every((item) => validArgument(item, schema.items))
+
     case 'boolean':
       return typeof value === 'boolean'
     case 'string':

@@ -2,6 +2,8 @@ import React from 'react'
 import { ArrowLeft, Hammer, Plug } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { SKILL_SURFACE_SETTINGS } from '../../../../skills'
+import { getSkills, setSkillActive } from '../../api'
 import { skillsWorkbenchTools } from './tools'
 import type { FeatureModule } from '../../contracts/features'
 import { Skills } from '../../components/business/Skills'
@@ -22,7 +24,7 @@ function SkillCenter(): React.JSX.Element {
   const [section, setSection] = React.useState('skills')
   const target = state.skillCenterTarget
   React.useLayoutEffect(() => {
-    if (target) setSection('skills')
+    if (target) setSection(target.section ?? 'skills')
   }, [target])
   const navigation = (
     <Tabs value={section} onValueChange={(value) => setSection(String(value))}>
@@ -79,7 +81,10 @@ function SkillCenter(): React.JSX.Element {
 export function skillsFeature(): FeatureModule {
   return {
     id: 'skills',
-    workbenchTools: skillsWorkbenchTools,
+    workbenchTools: skillsWorkbenchTools({
+      get: async (name) => (await getSkills(SKILL_SURFACE_SETTINGS)).find(skill => skill.name === name),
+      save: setSkillActive,
+    }),
     activityItems: [
       {
         key: 'skills',

@@ -160,3 +160,31 @@ test('a thrown submission releases the synchronous lock for retry', async () => 
   fail = false
   assert.equal(await bridge.submit('session', 'card', 'hello'), true)
 })
+
+test('a project question is accepted by a mounted draft once at a time', async () => {
+  const submissions = createComposerSubmission()
+  const request = {
+    target: { sessionId: null, projectId: 'project', draftScope: 1 },
+    referenceIds: ['literature-ref'],
+    message: 'A question about the attached literature',
+  }
+  const deferred = Promise.withResolvers<boolean>()
+  let calls = 0
+  const unregister = submissions.register({
+    sessionId: null,
+    disabled: false,
+    submit: async () => false,
+    submitDraftQuestion: (delivered) => {
+      assert.deepEqual(delivered, request)
+      calls += 1
+      return deferred.promise
+    },
+  })
+  const first = submissions.submitDraftQuestion(request)
+  assert.equal(await submissions.submitDraftQuestion(request), false)
+  deferred.resolve(true)
+  assert.equal(await first, true)
+  unregister()
+  assert.equal(await submissions.submitDraftQuestion(request), false)
+  assert.equal(calls, 1)
+})
