@@ -11,6 +11,7 @@ import {
   LibraryToolbarTarget,
 } from '../../components/business/Library'
 import { Groups } from './Groups'
+import { hasNewLiteratureVersion } from './Versions'
 import { RowTags, TagFilter } from './Tags'
 import { listLiteratureCollections, type LibraryCollection } from './api'
 
@@ -396,6 +397,9 @@ function Row({
         <span className="inline-flex max-w-full items-center gap-[var(--vds-space-2)] align-middle">
           {primaryAttachment ? <FileFormatIcon name={primaryAttachment.name} /> : null}
           <span className="truncate font-[var(--vds-fw-regular)]">{item.title}</span>
+          {hasNewLiteratureVersion(item) ? (
+            <Badge tone="brand" className="shrink-0">{literature('versions.newVersion')}</Badge>
+          ) : null}
         </span>
       </EllipsisText>
     ) : key === 'creator' ? (

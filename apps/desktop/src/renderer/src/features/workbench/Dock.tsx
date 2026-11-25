@@ -68,11 +68,13 @@ import { isMissingDocumentFailure } from './api'
 import { VersionHistory } from './VersionHistory'
 import { showUnsavedIndicator } from './utils'
 import {
+  DOCUMENT_PANEL_REQUEST_KEY,
   useDocumentWorkspace,
   useWorkspaceController,
   documentWorkspaces,
   type DocumentSession,
   type DocumentTab,
+  type DocumentPanelRequest,
 } from './workspace'
 
 const EDGE_RATIO = 0.24
@@ -358,6 +360,10 @@ export function DocumentView({
   const { toast } = useToast()
   const documentFailureText = useDocumentFailureText()
   const [activePanelId, setActivePanelId] = useState<string | null>(null)
+  const panelRequest = tab.viewState?.[DOCUMENT_PANEL_REQUEST_KEY] as DocumentPanelRequest | undefined
+  useEffect(() => {
+    if (panelRequest) setActivePanelId(panelRequest.id)
+  }, [panelRequest])
   const session = state.sessions[tab.sessionId]
   const perceptionElement = useRef<HTMLDivElement>(null)
   useEffect(() => {
