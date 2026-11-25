@@ -832,6 +832,7 @@ test('disabling Agent Browser Use waits for history delivery and blocks re-enabl
     release = resolve
   })
   const host = { historyAgent: { waitForLeases: () => delivery, revokeAll: () => {} } }
+  let downloadRevoked = false
   registerBrowserIpc(
     {
       handle(channel, handler) {
@@ -850,6 +851,10 @@ test('disabling Agent Browser Use waits for history delivery and blocks re-enabl
         set: () => {},
         remove: () => {},
       }),
+      revokeDownloads: async () => {
+        assert.equal(enabled, false)
+        downloadRevoked = true
+      },
       host: () => host as never,
     }
   )
@@ -864,6 +869,7 @@ test('disabling Agent Browser Use waits for history delivery and blocks re-enabl
   )
   await Promise.resolve()
   assert.equal(enabled, false)
+  assert.equal(downloadRevoked, true)
   assert.equal(settled, false)
   assert.deepEqual(await invoke(event, { kind: 'set-agent-use', enabled: true }), {
     ok: false,

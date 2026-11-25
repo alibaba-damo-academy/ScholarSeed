@@ -3,9 +3,22 @@ import test from 'node:test'
 import type { DomainNative } from '../../native/domains.cjs'
 import { acquireDirectoryWriter, acquireFileHandoff, assertDirectoryOwnership } from './writer.ts'
 
+test('handoff rejects missing native support and identical roots before taking ownership', () => {
+  const native = {} as DomainNative
+  assert.throws(
+    () => acquireFileHandoff(native, '/registry', '/source', '/destination'),
+    /unsupported/
+  )
+  assert.throws(
+    () => acquireFileHandoff({ ...native, copyAt() {} }, '/registry', '/source', '/source'),
+    /distinct/
+  )
+})
+
 test('uncertain handoff initialization blocks every subsequent writer admission', () => {
   let pins = 0
   const native = {
+    copyAt() {},
     pin() {
       pins += 1
       if (pins > 1)

@@ -98,12 +98,16 @@ test('a failed file handoff does not prevent releasing the browser slot', async 
       headers: { 'x-scholarseed-download-key': connection.key },
       body: JSON.stringify(payload),
     })
-    return response.json()
+    const body = await response.json()
+    assert.ok(body && typeof body === 'object' && 'ok' in body)
+    return body
   }
   const id = 'ab'.repeat(16)
   const nextId = 'cd'.repeat(16)
   const leased = await request({ action: 'acquire', id, scope, slot: 1 })
   assert.equal(leased.ok, true)
+  assert.ok('scratch' in leased && typeof leased.scratch === 'string')
+  assert.ok('endpoint' in leased && typeof leased.endpoint === 'string')
   scratch = leased.scratch
   assert.ok(scratch)
   const downloadPath = join(scratch, 'destination')
@@ -142,43 +146,51 @@ test('a scoped browser opens before downloading, updates intervention and releas
   const events: string[] = []
   const decisions = new Map<string, (choice: DownloadLoginChoice) => void>()
   let hasPage = false
+  let enabled = true
   const transport = await createDownloadBrowserTransport({
-    registry: () => ({
-      async createDownloadContext(slot) {
-        assert.equal(slot, 1)
-        return {
-          get session(): never {
-            throw new Error('Unexpected cookie access')
-          },
-          tabIds: () => (hasPage ? ['download-tab'] : []),
-          target() {
-            throw new Error('Unexpected debugger access')
-          },
-          attach() {
-            throw new Error('Unexpected debugger access')
-          },
-          async createTarget(url) {
-            assert.equal(url, 'about:blank')
-            hasPage = true
-            return 'download-tab'
-          },
-          async closeTarget() {},
-          async navigate() {},
-          setInteractionRequired(required) {
-            events.push(`interaction:${required}`)
-          },
-          setLoginPrompt(prompt, respond) {
-            if (prompt) decisions.set(prompt.id, respond)
-          },
-          async dispose() {
-            hasPage = false
-            events.push('closed')
-          },
-        }
-      },
-      onDebuggerDetach: () => () => {},
-      snapshot: () => ({ tabs: [], activeTabId: null, automation: { enabled: false, port: null } }),
-    }),
+    registry: () =>
+      enabled
+        ? {
+            async createDownloadContext(slot) {
+              assert.equal(slot, 1)
+              return {
+                get session(): never {
+                  throw new Error('Unexpected cookie access')
+                },
+                tabIds: () => (hasPage ? ['download-tab'] : []),
+                target() {
+                  throw new Error('Unexpected debugger access')
+                },
+                attach() {
+                  throw new Error('Unexpected debugger access')
+                },
+                async createTarget(url) {
+                  assert.equal(url, 'about:blank')
+                  hasPage = true
+                  return 'download-tab'
+                },
+                async closeTarget() {},
+                async navigate() {},
+                setInteractionRequired(required) {
+                  events.push(`interaction:${required}`)
+                },
+                setLoginPrompt(prompt, respond) {
+                  if (prompt) decisions.set(prompt.id, respond)
+                },
+                async dispose() {
+                  hasPage = false
+                  events.push('closed')
+                },
+              }
+            },
+            onDebuggerDetach: () => () => {},
+            snapshot: () => ({
+              tabs: [],
+              activeTabId: null,
+              automation: { enabled: false, port: null },
+            }),
+          }
+        : null,
     reveal: (tabId, sessionId) => events.push(`reveal:${sessionId}:${tabId}`),
     log() {},
     handoff() {
@@ -213,7 +225,11 @@ test('a scoped browser opens before downloading, updates intervention and releas
     }
     const post = async (payload: object) => (await request(payload)).ok
     assert.equal(await post({ action: 'acquire', slot: 1 }), false)
-    assert.equal(await post({ action: 'acquire', slot: 1, scope: `${encoded}.${signed}` }), true)
+    const acquired = await request({ action: 'acquire', slot: 1, scope: `${encoded}.${signed}` })
+    assert.equal(acquired.ok, true)
+    assert.ok('endpoint' in acquired && typeof acquired.endpoint === 'string')
+    const socket = new WebSocket(acquired.endpoint)
+    await once(socket, 'open')
     assert.equal(await post({ action: 'ping', interaction: true }), true)
     assert.equal(await post({ action: 'ping', interaction: true }), true)
     const first = { id: '12'.repeat(16), papers: 2 }
@@ -240,6 +256,13 @@ test('a scoped browser opens before downloading, updates intervention and releas
       decision: { id: second.id, choice: 'skip' },
     })
     assert.equal(await post({ action: 'ping', interaction: false, prompt: null }), true)
+    enabled = false
+    const denied = once(socket, 'message')
+    socket.send(JSON.stringify({ id: 1, method: 'Storage.getCookies' }))
+    assert.equal(JSON.parse((await denied)[0].toString()).error.message, 'lease_closed')
+    assert.equal(await post({ action: 'ping' }), false)
+    await transport.revoke()
+    assert.equal(await post({ action: 'acquire', slot: 1, scope: `${encoded}.${signed}` }), false)
     assert.equal(await post({ action: 'release' }), true)
     assert.deepEqual(events, [
       'reveal:origin:download-tab',
@@ -252,5 +275,6 @@ test('a scoped browser opens before downloading, updates intervention and releas
     ])
   } finally {
     await transport.close()
+    await assert.rejects(stat(JSON.parse(transport.environment).workRoot), { code: 'ENOENT' })
   }
 })

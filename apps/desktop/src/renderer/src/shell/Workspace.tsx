@@ -119,6 +119,7 @@ export function Workspace({
     state.workbenchLayout,
     !splitAvailable && activeTab?.keepVisibleWhenNarrow === true
   )
+  const singlePaneFallback = layout !== state.workbenchLayout
   const conversationMode = projectConversationMode(
     layout,
     activeViewer?.conversationLayout === 'native-floating'
@@ -1152,7 +1153,7 @@ export function Workspace({
                             {workspaceControls()}
                           </>
                         )}
-                        {conversationMode === 'hidden' && (
+                        {conversationMode === 'hidden' && !singlePaneFallback && (
                           <Tooltip content={t('expandConversation')} side="bottom">
                             <IconButton
                               variant="ghostIcon"
@@ -1169,17 +1170,19 @@ export function Workspace({
                           className="contents"
                           data-testid="workspace-tab-overflow-slot"
                         />
-                        <Tooltip content={t(layout.full ? 'exitFull' : 'full')} side="bottom">
-                          <IconButton
-                            variant="ghostIcon"
-                            size="md"
-                            title={undefined}
-                            label={t(layout.full ? 'exitFull' : 'full')}
-                            icon={layout.full ? <Minimize2 /> : <Maximize2 />}
-                            onClick={() => changeLayout('toggleFull')}
-                            data-testid="workspace-full"
-                          />
-                        </Tooltip>
+                        {!singlePaneFallback && (
+                          <Tooltip content={t(layout.full ? 'exitFull' : 'full')} side="bottom">
+                            <IconButton
+                              variant="ghostIcon"
+                              size="md"
+                              title={undefined}
+                              label={t(layout.full ? 'exitFull' : 'full')}
+                              icon={layout.full ? <Minimize2 /> : <Maximize2 />}
+                              onClick={() => changeLayout('toggleFull')}
+                              data-testid="workspace-full"
+                            />
+                          </Tooltip>
+                        )}
                         <Tooltip content={t('hideTabs')} side="bottom">
                           <IconButton
                             variant="ghostIcon"

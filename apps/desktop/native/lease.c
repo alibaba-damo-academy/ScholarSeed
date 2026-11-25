@@ -714,7 +714,7 @@ static napi_value copy_at(napi_env env, napi_callback_info info) {
   double limit = 0;
   if (napi_get_cb_info(env, info, &argc, argv, NULL, &data) != napi_ok || argc != 4 ||
       napi_get_value_double(env, argv[3], &limit) != napi_ok ||
-      !(limit >= 1 && limit <= UINT32_MAX) || (double)(uint64_t)limit != limit)
+      !(limit >= 1 && limit <= DIRECTORY_COPY_LIMIT) || (double)(uint64_t)limit != limit)
     return fail(env, "ERR_LEASE_ARGUMENT", 0);
   struct lease *source = lookup(env, data, argv[0]);
   if (!source) return NULL;
@@ -732,7 +732,7 @@ static napi_value copy_at(napi_env env, napi_callback_info info) {
     if (!strcmp(error.code, "ERR_LEASE_RELEASE")) {
       source->state = LEASE_UNCERTAIN;
       destination->state = LEASE_UNCERTAIN;
-    }
+    } else if (!strcmp(error.code, "ERR_LEASE_SYNC")) destination->state = LEASE_UNCERTAIN;
     return fail_directory(env, &error);
   }
   if (napi_get_undefined(env, &result) != napi_ok) return fail(env, "ERR_LEASE_NATIVE", 0);

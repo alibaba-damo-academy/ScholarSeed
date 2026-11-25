@@ -399,6 +399,8 @@ export function createBrowserRegistry(
     .update(process.platform === 'win32' ? dataHome.toLowerCase() : dataHome)
     .digest('hex')
   const browserSession = session.fromPartition(`${BROWSER_PARTITION_PREFIX}${profileId}`)
+  const downloadSession = (slot: number) =>
+    session.fromPartition(`${DOWNLOAD_PARTITION_PREFIX}${profileId}-${slot}`)
   if (owners.has(browserSession)) throw new Error(BROWSER_ERROR.cdpBusy)
   const history = createBrowserHistory(browserHome)
   const historyAgent = createHistoryAgentAuthority(
@@ -767,12 +769,10 @@ export function createBrowserRegistry(
     downloadSlot?: number,
     managedDownload?: BrowserDownloadHandler
   ): BrowserContext => {
-    const isolatedSession =
-      downloadSlot !== undefined
-        ? session.fromPartition(`${DOWNLOAD_PARTITION_PREFIX}${profileId}-${downloadSlot}`)
-        : localOrigin || agentIsolated
-          ? session.fromPartition(`${LOCAL_PARTITION_PREFIX}${randomUUID()}`)
-          : browserSession
+    let isolatedSession = browserSession
+    if (downloadSlot !== undefined) isolatedSession = downloadSession(downloadSlot)
+    else if (localOrigin || agentIsolated)
+      isolatedSession = session.fromPartition(`${LOCAL_PARTITION_PREFIX}${randomUUID()}`)
     if (agentIsolated) agentSessionTombstones.add(isolatedSession)
     let boundary: BrowserNetwork | null = null
     let closing: Promise<void> | null = null
@@ -2205,7 +2205,11 @@ export function createBrowserRegistry(
     async page(input) {
       const request = parsePageRequest(input)
       const tabId = request.kind === 'target' ? request.tabId : request.target.tabId
-      const identity = request.kind === 'target' ? pageIdentity(tabId) : this.menuTarget(tabId)
+      const revealDownload =
+        request.kind === 'target' &&
+        entryFor(tabId).context.downloadProfile &&
+        !pendingPopups.has(tabId)
+      const identity = revealDownload ? pageIdentity(tabId) : this.menuTarget(tabId)
       const target = {
         tabId: identity.tabId,
         instanceId: identity.instanceId,
@@ -2742,6 +2746,11 @@ export function createBrowserRegistry(
           for (const entry of affected) closeEntry(entry)
           await Promise.all(destroyed)
           await Promise.all([...pendingDisposals])
+          if (request.kind === 'clear-all') {
+            await Promise.all([...downloadContexts.values()].map((context) => context.close()))
+            for (let slot = 1; slot <= DOWNLOAD_PROFILE_CAPACITY; slot++)
+              await downloadSession(slot).clearData({ dataTypes })
+          }
           await browserSession.closeAllConnections()
           await browserSession.clearData({ dataTypes, ...(origin ? { origins: [origin] } : {}) })
           return clearHistory ? history.clear(origin ? { origin } : historyRange) : 0

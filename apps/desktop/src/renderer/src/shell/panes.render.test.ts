@@ -13,7 +13,7 @@ const TOLERANCE_PX = 1
 const RATIOS = [0.2, 0.37, 0.65, 0.8]
 const WIDTHS = [420, 800, 1000]
 
-test('workspace actions and native title inset stay inside the first and last tab panes', async () => {
+test('workspace actions and native title inset stay inside split tab panes', async (context) => {
   const workspace = ts.createSourceFile(
     'Workspace.tsx',
     readFileSync(path.join(import.meta.dirname, 'Workspace.tsx'), 'utf8'),
@@ -140,6 +140,22 @@ test('workspace actions and native title inset stay inside the first and last ta
     await page.setContent('<div id="root"></div>')
     await page.addStyleTag({ content: styles.css })
     await page.addScriptTag({ content: bundle.outputFiles[0].text })
+    await context.test('forced single pane keeps close but hides layout toggles', async () => {
+      const showScenario = (width: number, fallback: boolean) =>
+        page.evaluate((scenario) => Reflect.get(window, 'setScenario')(scenario), {
+          width,
+          ratio: 0.5,
+          leading: false,
+          full: false,
+          fallback,
+        })
+      await showScenario(420, true)
+      await expect(page.getByTestId('workspace-close')).toBeVisible()
+      await expect(page.getByTestId('workspace-full')).toHaveCount(0)
+      await expect(page.getByTestId('workspace-expand-conversation')).toHaveCount(0)
+      await showScenario(800, false)
+      await expect(page.getByTestId('workspace-full')).toBeVisible()
+    })
     for (const platform of ['darwin', 'win32']) {
       await page.evaluate((value) => {
         Reflect.get(window, 'scholarseed').platform = value
@@ -179,19 +195,6 @@ test('workspace actions and native title inset stay inside the first and last ta
         }
       }
     }
-    const showScenario = (width: number, fallback: boolean) =>
-      page.evaluate((scenario) => Reflect.get(window, 'setScenario')(scenario), {
-        width,
-        ratio: 0.5,
-        leading: false,
-        full: false,
-        fallback,
-      })
-    await showScenario(420, true)
-    await expect(page.getByTestId('workspace-close')).toBeVisible()
-    await expect(page.getByTestId('workspace-full')).toHaveCount(0)
-    await showScenario(800, false)
-    await expect(page.getByTestId('workspace-full')).toBeVisible()
   } finally {
     await browser.close()
   }

@@ -363,6 +363,11 @@ test(
       await state.ready
       const profile = await state.registry.createDownloadContext(1)
       let proceed!: () => void
+      await profile.session.cookies.set({
+        url: 'https://example.org',
+        name: 'login',
+        value: 'private',
+      })
       let entered!: () => void
       const reached = new Promise<void>((resolve) => {
         entered = resolve
@@ -383,6 +388,8 @@ test(
       }
       proceed()
       await clearing
+      if ((await profile.session.cookies.get({ name: 'login' })).length)
+        throw new Error('Full clear retained the publisher login')
       let deniedAfter = false
       try {
         await profile.createTarget('about:blank', false)

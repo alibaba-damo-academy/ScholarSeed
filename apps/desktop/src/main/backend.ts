@@ -1161,13 +1161,18 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
           )
         : null
     handle.agentTransport = agentTransport
-    if (productConfig.features.browser && options.downloadBrowser)
-      handle.downloadTransport = await createDownloadBrowserTransport({
-        registry: options.downloadBrowser,
-        reveal: (tabId, sessionId) => options.downloadReveal?.(tabId, sessionId),
-        log,
-        handoff: desktopFileHandoff,
-      })
+    if (productConfig.features.browser && options.downloadBrowser) {
+      try {
+        handle.downloadTransport = await createDownloadBrowserTransport({
+          registry: options.downloadBrowser,
+          reveal: (tabId, sessionId) => options.downloadReveal?.(tabId, sessionId),
+          log,
+          handoff: desktopFileHandoff,
+        })
+      } catch (error) {
+        log(`[shell] download browser unavailable: ${String(error)}\n`)
+      }
+    }
     enterPhase(BACKEND_STARTUP_PHASE.browser)
     const env: NodeJS.ProcessEnv = {
       ...browserEnvironment(

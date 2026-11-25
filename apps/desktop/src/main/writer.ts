@@ -190,12 +190,15 @@ export function desktopDirectoryMaintenance(root: string): RecordWriter {
   return acquireDirectoryWriter(native, join(userInfo().homedir, REGISTRY_DIRECTORY), root, true)
 }
 
+/** Both roots must be existing, distinct private directories. Never creates a root. */
 export function acquireFileHandoff(
   native: DomainNative,
   coordinator: string,
   source: string,
   destination: string
 ): FileHandoff {
+  if (source === destination) throw new Error('File handoff requires distinct roots')
+  if (typeof native.copyAt !== 'function') throw new Error('Native file handoff is unsupported')
   const { domains, close } = acquireWriter(native, coordinator, [source, destination])
   return { close, copy: (name, maxBytes) => domains.copy(source, destination, name, maxBytes) }
 }

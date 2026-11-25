@@ -203,11 +203,11 @@ export function createBrowserPolicy(
   native: DomainNative | null,
   coordinator: string
 ) {
-  const changeListeners = new Set<() => void>()
+  const changeListeners = new Set<(agentUseEnabled: boolean) => void>()
   const notifyChange = (): void => {
     for (const listener of changeListeners) {
       try {
-        listener()
+        listener(!unavailable && policy.agentBrowserUseEnabled)
       } catch {}
     }
   }
@@ -326,7 +326,7 @@ export function createBrowserPolicy(
         unavailable = true
       }
     },
-    onChange(listener: () => void): () => void {
+    onChange(listener: (agentUseEnabled: boolean) => void): () => void {
       changeListeners.add(listener)
       return () => {
         changeListeners.delete(listener)

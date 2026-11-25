@@ -440,9 +440,11 @@ function closedWorkbenchTabState(
   const retained = { tabs: next.tabs, activeTab: next.activeId, mainView: current.mainView }
   if (next.activeId === current.activeTab) return retained
   const downloadWorkbench = current.tabs.find((tab) => tab.id === id)?.downloadWorkbench
-  if (downloadWorkbench?.restore) {
+  if (downloadWorkbench) {
     const remaining = next.tabs.find((tab) => tab.downloadWorkbench === downloadWorkbench)
     if (remaining) return { ...retained, activeTab: remaining.id }
+  }
+  if (downloadWorkbench?.restore) {
     return {
       tabs: next.tabs,
       activeTab: OVERVIEW_TAB.id,
