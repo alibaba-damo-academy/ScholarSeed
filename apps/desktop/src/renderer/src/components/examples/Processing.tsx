@@ -1,8 +1,9 @@
-import { Fragment, useState, type JSX, type ReactNode } from 'react'
+import { useState, type JSX, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, Button } from '../ui'
 import { ConversationAlertExamples } from './Alert'
-import { Scene, instanceCode, type SceneReference } from './Scene'
+import { instanceCode, type SceneReference } from './Scene'
+import { bilingualTitle, ExampleCard, ExampleChoice, ExampleControls, ExampleGrid } from './Example'
 import { TOOL_MATERIAL_STATES, type ToolMaterialState } from './tools'
 
 const TOOL_SCENES = {
@@ -130,49 +131,64 @@ export function ProcessingScenes({
   const { t } = useTranslation('examples')
   const [scene, setScene] = useState<ProcessingScene>(SCENES[kind][0].id)
   const [revision, setRevision] = useState(0)
-  const toolScene = TOOL_MATERIAL_STATES.find((value) => value === scene) ?? TOOL_MATERIAL_STATES[0]
   const selected = SCENES[kind].find((item) => item.id === scene) ?? SCENES[kind][0]
-  const code =
-    kind !== 'exceptions'
-      ? instanceCode('ConversationMaterialExample', './ComponentsPage', {
-          material: kind,
-          initialState: toolScene,
-          compact: true,
-        })
-      : instanceCode('ProcessingSample', './Processing', { kind, scene })
+  const title = bilingualTitle(t(selected.labelKey), t(selected.labelKey, { lng: 'en' }))
+  const toolScene = TOOL_MATERIAL_STATES.find((value) => value === scene) ?? TOOL_MATERIAL_STATES[0]
+  const code = instanceCode('ConversationMaterialExample', './ComponentsPage', {
+    material: kind,
+    initialState: toolScene,
+    compact: true,
+  })
   return (
-    <Scene
-      code={code}
-      label={t(selected.labelKey)}
-      reference={reference}
-      description={t(selected.descriptionKey)}
-      onReset={() => setRevision((value) => value + 1)}
-      testId="processing-scene"
-      controls={
-        <div
-          role="group"
-          aria-label={t('processingPreview.scenes')}
-          className="flex flex-wrap items-center gap-[var(--vds-space-2)]"
-        >
-          {SCENES[kind].map((item) => (
-            <Button
-              key={item.id}
-              size="sm"
-              variant={item.id === scene ? 'primary' : 'outline'}
-              aria-pressed={item.id === scene}
-              onClick={() => setScene(item.id)}
-            >
-              {t(item.labelKey)}
-            </Button>
-          ))}
-        </div>
-      }
-    >
-      {kind !== 'exceptions' ? (
-        <Fragment key={`${kind}-${scene}-${revision}`}>{renderMaterial(kind, toolScene)}</Fragment>
+    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+      <ExampleControls
+        onReset={() => {
+          setScene(SCENES[kind][0].id)
+          setRevision((value) => value + 1)
+        }}
+      >
+        {kind !== 'exceptions' && (
+          <ExampleChoice
+            label={t('buttonPreview.controls.state')}
+            value={scene}
+            options={SCENES[kind].map((item) => ({ value: item.id, label: t(item.labelKey) }))}
+            onChange={(value) => {
+              const item = SCENES[kind].find((item) => item.id === value)
+              if (item) setScene(item.id)
+            }}
+          />
+        )}
+      </ExampleControls>
+      {kind === 'exceptions' ? (
+        <ExampleGrid
+          examples={SCENES.exceptions.map((item) => {
+            const title = bilingualTitle(t(item.labelKey), t(item.labelKey, { lng: 'en' }))
+            const code = instanceCode('ProcessingSample', './Processing', { kind, scene: item.id })
+            return {
+              id: item.id,
+              title,
+              description: t(item.descriptionKey),
+              code,
+              wide: true,
+              reference: reference?.(() => [title], code),
+              preview: <ProcessingSample key={revision} kind={kind} scene={item.id} />,
+            }
+          })}
+        />
       ) : (
-        <ProcessingSample key={`${kind}-${scene}-${revision}`} kind={kind} scene={scene} />
+        <ExampleCard
+          example={{
+            id: scene,
+            title,
+            description: t(selected.descriptionKey),
+            code,
+            reference: reference?.(() => [title], code),
+            preview: (
+              <div key={`${kind}-${scene}-${revision}`}>{renderMaterial(kind, toolScene)}</div>
+            ),
+          }}
+        />
       )}
-    </Scene>
+    </div>
   )
 }

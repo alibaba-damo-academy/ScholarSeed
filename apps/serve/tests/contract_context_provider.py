@@ -56,6 +56,7 @@ from service.literature.service.attachment import LiteratureAttachmentContent
 from service.literature.service.context import LiteratureContextProvider
 from service.literature.service.pdf import LiteraturePdf
 from service.platform.activity import Activities
+from service.platform.content import BuiltinProjectRole
 from service.platform.context import (
     AssistantContextBudget,
     AssistantContextResolveRequest,
@@ -1261,6 +1262,56 @@ class ContentContextProviderContract(unittest.TestCase):
         self.assertIsNone(result.context)
         assert result.failure is not None
         self.assertEqual(result.failure.issues[0].reason, "literature_item_missing")
+
+    def test_literature_overview_can_reference_another_projects_paper(self) -> None:
+        paper = LiteratureItem(id="project-paper", title="Project paper")
+        other = self.content.create_project("Research")
+        self.literature_repository.save(paper, other.id)
+        with pdf_fixture.open() as pdf:
+            pdf.new_page().insert_text((72, 72), "Evidence from the project paper")
+            payload = pdf.tobytes()
+        attachment = self.stage_attachment(
+            paper.id, "paper.pdf", payload, role=AttachmentRole.PRIMARY, media_type=PDF_MEDIA_TYPE
+        )
+        ref = self.ref(ContextRefKind.LITERATURE, paper.id)
+        selection = self.assistant.replace_selection(
+            session_id=SESSION_ID,
+            expected_revision=0,
+            project_policy=ProjectContextPolicy.EXPLICIT_ONLY,
+            search_scope=SearchScope.DISABLED,
+            refs=(ref,),
+        )
+        with patch.object(
+            self.content,
+            "builtin_project_roles",
+            return_value={self.project.id: BuiltinProjectRole.LITERATURE},
+        ):
+            result = self.assistant.freeze(
+                session_id=SESSION_ID,
+                client_turn_id="overview-turn",
+                expected_revision=selection.revision,
+                question="Read this reference",
+                active_document={
+                    "kind": "literature",
+                    "literature_id": paper.id,
+                    "attachment_id": attachment["id"],
+                },
+            )
+            self.assertIsNone(result.failure)
+            assert result.context is not None
+            self.assertEqual(result.context.snapshot.project_id, self.project.id)
+            self.assertEqual(
+                {
+                    item.ref.origin
+                    for item in result.context.snapshot.items
+                    if item.state is ContextResolutionState.READY
+                },
+                {ContextOrigin.EXPLICIT, ContextOrigin.CURRENT_DOCUMENT},
+            )
+            self.assertEqual(
+                self.literature_provider.citation_document(self.project.id, ref).payload, payload
+            )
+        self.assertEqual(self.literature_repository.projects(paper.id), (other.id,))
 
     def test_global_active_literature_accepts_library_but_not_project_files(self) -> None:
         self.literature_repository.save(LiteratureItem(id="global-paper", title="Global Paper"))

@@ -17,19 +17,6 @@
     /* Paper highlighter: PDF pages keep a white canvas in both themes. */
     --vds-pdf-citation-highlight: #ffeb3b;
     /* Device skills: demo0827 styles/app.css .pref-* palette (MVP0.2 prototype). */
-    --vds-skills-page: #f4f1e9;
-    --vds-skills-panel: #f0ede4;
-    --vds-skills-card: #fffdf8;
-    --vds-skills-ink: #25241e;
-    --vds-skills-muted: #7c7767;
-    --vds-skills-line: #ded8c9;
-    --vds-skills-divider: #e9e4d6;
-    --vds-skills-brand: #1b3a29;
-    --vds-skills-tint: #e4ede5;
-    --vds-skills-on-brand: #f2efe6;
-    --vds-skills-gold: #b4842b;
-    --vds-skills-gold-tint: #f4e8cb;
-    --vds-skills-danger: #ac4e47;
     /* Brand (主题色) — 绿色品牌色阶 */
     --vds-brand-1: #e9eeeb;
     --vds-brand-2: #c5ddd0;
@@ -194,7 +181,6 @@
     --vds-accent-bg-default: #c98b2e;
     --vds-accent-light-bg-default: rgba(201, 139, 46, 0.1);
     --vds-accent-light-border: rgba(201, 139, 46, 0.32);
-    --vds-accent-text-primary: #c98b2e;
 
     /* Semantic - Fill / Background (填充色) */
     --vds-bg-white-default: #ffffff;
@@ -393,12 +379,8 @@
        的蒙版组矩形）。稿子里还叠了一张被遮罩裁切的位图（资源 2@3x，MasterGo OSS 上的
        4096×2459 / 895KB PNG），体积与内容都未经审阅，暂不入库；这里只落地可精确取到的
        渐变层，暗色主题沿用同一支（与 brand-gold-* 的既有做法一致）。 */
-    --vds-update-notes-sheen: linear-gradient(160deg, rgba(216, 216, 216, 0) 33%, #d7ffff28 81%);
 
     /* Semantic - Warm alert (暖色说明块：更新失败原因) */
-    --vds-alert-warm-bg: #fbf1e6;
-    --vds-alert-warm-border: #f0dcc6;
-    --vds-alert-warm-text: #8a5a3a;
 
     /* Shadows (阴影/elevation) */
     --vds-shadow-1-center: 1px 1px 4px 0px rgba(0, 0, 0, 0.1);
@@ -531,19 +513,6 @@
     --vds-spreadsheet-header-border: #555b61;
     --vds-spreadsheet-header-selected: #26749b;
     --vds-spreadsheet-header-foreground: #ffffff;
-    --vds-skills-page: #1e1c17;
-    --vds-skills-panel: #24221c;
-    --vds-skills-card: #2c2923;
-    --vds-skills-ink: #f2efe6;
-    --vds-skills-muted: #9a9486;
-    --vds-skills-line: #3a372f;
-    --vds-skills-divider: #322f28;
-    --vds-skills-brand: #8fb69a;
-    --vds-skills-tint: #2a382e;
-    --vds-skills-on-brand: #1e1c17;
-    --vds-skills-gold: #d4a84a;
-    --vds-skills-gold-tint: #3a3018;
-    --vds-skills-danger: #d07a72;
     /* Semantic - Text */
     --vds-text-primary: #f6f6f6;
     --vds-reading-info-value-color: var(--vds-text-primary);
@@ -559,7 +528,6 @@
     --vds-accent-bg-default: #e0a94a;
     --vds-accent-light-bg-default: rgba(224, 169, 74, 0.14);
     --vds-accent-light-border: rgba(224, 169, 74, 0.34);
-    --vds-accent-text-primary: #f0c56a;
 
     /* Semantic - Fill / Background */
     --vds-bg-white-default: #303030;
@@ -706,9 +674,6 @@
       0px 12px 32px 0px rgba(0, 0, 0, 0.45), 0px 2px 8px 0px rgba(0, 0, 0, 0.3);
 
     /* Semantic - Warm alert */
-    --vds-alert-warm-bg: #3a2a1c;
-    --vds-alert-warm-border: #55402c;
-    --vds-alert-warm-text: #e0b78a;
   }
 
   /* Browser dark mode fallback: apply dark ds-tokens when JS hasn't hydrated yet */
@@ -730,19 +695,6 @@
       --vds-spreadsheet-header-border: #555b61;
       --vds-spreadsheet-header-selected: #26749b;
       --vds-spreadsheet-header-foreground: #ffffff;
-      --vds-skills-page: #1e1c17;
-      --vds-skills-panel: #24221c;
-      --vds-skills-card: #2c2923;
-      --vds-skills-ink: #f2efe6;
-      --vds-skills-muted: #9a9486;
-      --vds-skills-line: #3a372f;
-      --vds-skills-divider: #322f28;
-      --vds-skills-brand: #8fb69a;
-      --vds-skills-tint: #2a382e;
-      --vds-skills-on-brand: #1e1c17;
-      --vds-skills-gold: #d4a84a;
-      --vds-skills-gold-tint: #3a3018;
-      --vds-skills-danger: #d07a72;
       --vds-text-primary: #f6f6f6;
       --vds-reading-info-value-color: var(--vds-text-primary);
       --vds-answer-annotation-text: var(--vds-text-primary);
@@ -756,7 +708,6 @@
       --vds-accent-bg-default: #e0a94a;
       --vds-accent-light-bg-default: rgba(224, 169, 74, 0.14);
       --vds-accent-light-border: rgba(224, 169, 74, 0.34);
-      --vds-accent-text-primary: #f0c56a;
 
       --vds-bg-white-default: #303030;
       --vds-bg-white-hover: #383838;
@@ -892,9 +843,6 @@
         0px 12px 32px 0px rgba(0, 0, 0, 0.45), 0px 2px 8px 0px rgba(0, 0, 0, 0.3);
 
       /* Semantic - Warm alert */
-      --vds-alert-warm-bg: #3a2a1c;
-      --vds-alert-warm-border: #55402c;
-      --vds-alert-warm-text: #e0b78a;
     }
   }
 } /* @layer base */

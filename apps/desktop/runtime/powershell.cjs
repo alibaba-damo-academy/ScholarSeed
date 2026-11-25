@@ -88,7 +88,7 @@ async function stageVerifiedPowerShell(backendDirectory, desktopRoot, platform =
   const tree = path.join(backendDirectory, TREE_DIRECTORY)
   fs.mkdirSync(tree, { recursive: true })
   const result = spawnSync(path.toNamespacedPath(nativeTar(platform)), ['-xf', path.toNamespacedPath(selected.archive)], {
-    cwd: path.toNamespacedPath(tree), encoding: 'utf8'
+    cwd: path.toNamespacedPath(tree), encoding: 'utf8', windowsHide: true
   })
   if (result.error || result.status !== 0) {
     throw new Error(`PowerShell archive extraction failed: ${result.stderr || result.error}`)

@@ -1162,6 +1162,7 @@ test('closing a citation document returns to the fullscreen assistant without re
       tabs: [],
       resource: { selected: '' },
       aiPanel: { open: true, cover: true },
+      workbenchLayout: { open: false, taskTab: true, conversationFull: true },
     },
   }
   const result = {
@@ -1190,6 +1191,9 @@ test('closing a citation document returns to the fullscreen assistant without re
   )
   result.actions.activateTab(citationId, { returnToExpandedAssistantOnClose: true })
   assert.equal(stateRef.current.aiPanel.cover, false)
+  assert.equal(stateRef.current.workbenchLayout.open, true)
+  assert.equal(stateRef.current.workbenchLayout.taskTab, false)
+  assert.equal(stateRef.current.workbenchLayout.conversationFull, false)
   const tabBar = readFileSync(new URL('./shell/TabBar.tsx', import.meta.url), 'utf8')
   const compiled = transformSync(
     block(tabBar, 'const focusedDocumentTabId', 'const documentTabIds'),

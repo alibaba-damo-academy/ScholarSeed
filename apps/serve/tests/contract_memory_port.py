@@ -304,6 +304,21 @@ class PortContracts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(group["documents"][0]["content"], path.read_text())
         self.assertEqual(group["documents"][0]["path"], str(path))
 
+    async def test_unreadable_project_document_does_not_block_healthy_groups(self):
+        self.memory("B")
+        await self.service.export_files("u", user_id="u", project_id="B")
+        directory = self.projects["A"] / "memory"
+        directory.mkdir()
+        path = directory / "research-focus.md"
+        path.write_bytes(b"\xff")
+        groups = {group["id"]: group for group in self.service.groups("u")["groups"]}
+        self.assertTrue(groups["A"]["unavailable"])
+        self.assertTrue(groups["B"]["entries"])
+        self.assertEqual(path.read_bytes(), b"\xff")
+        path.write_text("Restored local note.")
+        groups = {group["id"]: group for group in self.service.groups("u")["groups"]}
+        self.assertFalse(groups["A"].get("unavailable"))
+
     async def test_real_extraction_path_only_calls_extractor_and_classifier(self):
         self.service.capture(
             owner="u",

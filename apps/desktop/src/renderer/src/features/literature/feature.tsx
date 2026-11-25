@@ -3,9 +3,11 @@ import { FileText, Info } from 'lucide-react'
 
 import { useApp } from '../../store'
 import { catalogue, useCatalogue } from './catalog'
-import { literatureJoinTasks } from './admission'
+import { literatureJoinTasks, runLiteratureJoinTask } from './admission'
+import { searchResultPapers } from './result'
 
-import { literatureWorkbenchTools } from './tools'
+import { createLiteratureSearch, fetchArxivFulltext, getLiterature, getLiteratureProjects, linkLiteraturesToProject, listLiteratureSearches } from './api'
+import { discoveryWorkbenchTools, fulltextWorkbenchTools, literatureListWorkbenchTools, literatureWorkbenchTools, projectLiteratureWorkbenchTools } from './tools'
 import type { FeatureModule } from '../../contracts/features'
 import { LiteratureList } from './LiteratureList'
 import { Discovery } from './Discovery'
@@ -46,10 +48,41 @@ function LiteratureScope({ children }: { children: React.ReactNode }): React.JSX
   return projectId === target ? <React.Fragment key={target}>{children}</React.Fragment> : null
 }
 
+async function readDiscoveryResults(searchId: string) {
+  const tasks = await listLiteratureSearches()
+  const search = tasks.find(task => task.id === searchId && task.origin === 'discovery' && task.status === 'completed')
+  return search ? searchResultPapers(search.result?.papers ?? []) : undefined
+}
+
 export function literatureFeature(): FeatureModule {
   return {
     id: 'literature',
-    workbenchTools: literatureWorkbenchTools,
+    workbenchTools: (environment) => [
+      ...literatureWorkbenchTools(environment),
+      ...literatureListWorkbenchTools(environment),
+      ...discoveryWorkbenchTools({
+        submitSearch: createLiteratureSearch,
+        readResults: readDiscoveryResults,
+        async saveResult(searchId, paperId, projectId, stillCurrent) {
+          const [papers, projects] = await Promise.all([readDiscoveryResults(searchId), getLiteratureProjects()])
+          const paper = papers?.find(item => item.paper_id === paperId)
+          const project = projects.projects.find(item => item.id === projectId)
+          if (!paper || !project || !stillCurrent()) return
+          const outcome = await runLiteratureJoinTask([paper], 'metadata', {
+            projectId,
+            path: [project.name],
+          }, project.name)
+          const [id] = outcome.ids
+          if (!id) return
+          const saved = await getLiterature(id, projectId)
+          if (saved.id !== id || !saved.projects.some(item => item.id === projectId)) return
+          catalogue.reload()
+          return id
+        },
+      })(environment),
+      ...fulltextWorkbenchTools(getLiterature, fetchArxivFulltext)(environment),
+      ...projectLiteratureWorkbenchTools(getLiterature, linkLiteraturesToProject)(environment),
+    ],
     taskSources: [literatureJoinTasks],
     publicComponents: literaturePublicComponents,
     activityItems: [

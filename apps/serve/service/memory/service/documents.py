@@ -10,6 +10,8 @@ from service.memory.domain.model import fingerprint
 from service.memory.domain.utils import render_overview
 from service.memory.persistence.artifacts import (
     PROJECTION_BLOCK,
+    MemoryFileConflict,
+    projection_blocks,
     publish_document,
     read_document,
 )
@@ -152,7 +154,7 @@ class MemoryDocuments:
                 for _, start, end in reversed(perception_blocks(outside)):
                     outside = outside[:start] + outside[end:]
                 raw = outside.encode("utf-8")
-                projections = list(PROJECTION_BLOCK.finditer(raw))
+                projections = projection_blocks(raw)
                 conversation = b"\n".join(
                     match[0].split(b"\n", 1)[1].rsplit(b"<!-- /MemoryProjection -->", 1)[0]
                     for match in projections
@@ -238,7 +240,7 @@ class MemoryDocuments:
                     )
                 status_after, published = read_document(directory, name)
                 if status_after != FILE_OK:
-                    raise ValueError("memory_file_changed")
+                    raise MemoryFileConflict("memory_file_changed")
                 # Foreign generated blocks never become explicit user instructions.
                 manual_entries, _ = parse_entries(manual, dimension, {}, name + ":manual")
                 for item in manual_entries:
@@ -374,7 +376,7 @@ class MemoryDocuments:
                 if status != FILE_OK:
                     if status == FILE_MISSING:
                         continue
-                    raise ValueError("memory_file_changed")
+                    raise MemoryFileConflict("memory_file_changed")
                 dimension = next(key for key, value in DIMENSION_FILES.items() if value[1] == name)
                 payload = snapshot["files"].setdefault(
                     name,

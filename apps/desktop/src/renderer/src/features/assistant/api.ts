@@ -1144,7 +1144,7 @@ interface LiteratureCandidateScope {
   ungrouped?: boolean
 }
 
-async function queryLiteratureCandidates(
+export async function queryLiteratureCandidates(
   projectId: string | null,
   query: string,
   scope?: LiteratureCandidateScope

@@ -962,6 +962,8 @@ class LiteratureRepository:
         offset: int = 0,
         recent_only: bool = False,
         ids: tuple[str, ...] | None = None,
+        *,
+        has_pdf: bool | None = None,
     ) -> tuple[LiteratureItem, ...]:
         sql, args = self._selection(
             q=q,
@@ -971,6 +973,7 @@ class LiteratureRepository:
             without_collection=without_collection,
             without_project=without_project,
             ids=ids,
+            has_pdf=has_pdf,
         )
         if recent_only:
             sql = _recent_window(sql, args)
@@ -989,6 +992,8 @@ class LiteratureRepository:
         without_project: bool = False,
         recent_only: bool = False,
         ids: tuple[str, ...] | None = None,
+        *,
+        has_pdf: bool | None = None,
     ) -> int:
         sql, args = self._selection(
             q=q,
@@ -998,6 +1003,7 @@ class LiteratureRepository:
             without_collection=without_collection,
             without_project=without_project,
             ids=ids,
+            has_pdf=has_pdf,
         )
         if recent_only:
             sql = _recent_window(sql, args)
@@ -1013,10 +1019,19 @@ class LiteratureRepository:
         without_collection: bool,
         without_project: bool = False,
         ids: tuple[str, ...] | None = None,
+        *,
+        has_pdf: bool | None = None,
     ) -> tuple[str, builtins.list[Any]]:
         sql = "FROM literature_items i"
         args: builtins.list[Any] = []
         where: builtins.list[str] = []
+        if has_pdf is not None:
+            predicate = "EXISTS" if has_pdf else "NOT EXISTS"
+            where.append(
+                f"{predicate} (SELECT 1 FROM literature_attachments attachment "
+                "WHERE attachment.literature_id=i.id AND attachment.media_type=?)"
+            )
+            args.append(PDF_MEDIA_TYPE)
         if ids is not None:
             where.append(f"i.id IN ({','.join('?' for _ in ids)})" if ids else "1=0")
             args.extend(ids)

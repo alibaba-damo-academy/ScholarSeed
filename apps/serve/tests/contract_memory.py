@@ -1190,6 +1190,17 @@ class MemoryApiContracts(unittest.TestCase):
                 )
                 provider.invoke.assert_not_called()
 
+    def test_perception_clear_returns_the_file_conflict_code(self):
+        app = FastAPI()
+        app.state.auth_enabled = False
+        service = Mock()
+        service.clear_group.side_effect = ValueError("memory_projection_invalid")
+        register_memory_routes(app, service, resolve=Mock(), activities=Activities())
+        with TestClient(app) as client:
+            response = client.post("/api/serve/perception/groups/global/clear")
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["detail"], "memory_projection_invalid")
+
     def test_reading_route_checks_identity_and_rejects_fake_edits(self):
         with tempfile.TemporaryDirectory() as directory:
             store = MemoryStore(Path(directory) / "m.sqlite3")

@@ -1535,7 +1535,12 @@ export function LiteratureDetail({
       </SheetContent>
     )
   return (
-    <SheetContent aria-labelledby={titleId} className={DETAIL_SHEET_CLASS} side="right">
+    <SheetContent
+      aria-labelledby={titleId}
+      className={DETAIL_SHEET_CLASS}
+      data-literature-detail-id={item?.id === id ? id : undefined}
+      side="right"
+    >
       <header className={DETAIL_HEADER_CLASS}>
         <div className="min-w-0 flex-1">
           <Tooltip content={item?.title ?? literature('detail.title')} side="bottom">

@@ -6,6 +6,7 @@ const NOTE_AUTOSAVE_DELAY_MS = 1200
 export type NoteEditorError = 'saveFailed' | 'versionConflict' | 'deleteFailed'
 
 export interface NoteEditorSnapshot {
+  editorRevision: number
   draft: NoteDraft | null
   selectedId: string | null
   isNew: boolean
@@ -23,6 +24,7 @@ export interface NoteEditorOperations {
 }
 
 const EMPTY_EDITOR: NoteEditorSnapshot = {
+  editorRevision: 0,
   draft: null,
   selectedId: null,
   isNew: false,
@@ -142,7 +144,12 @@ export class NoteEditingSession {
     if (this.snapshot.removingId || !(await this.flush()) || revision !== this.navigation)
       return false
     this.cancelTimer()
-    this.publish({ ...next(), status: 'saved', errorCode: null })
+    const destination = next()
+    const editorRevision =
+      destination.selectedId === this.snapshot.selectedId && this.snapshot.draft
+        ? this.snapshot.editorRevision
+        : revision
+    this.publish({ ...destination, editorRevision, status: 'saved', errorCode: null })
     return true
   }
 

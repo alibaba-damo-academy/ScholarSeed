@@ -185,6 +185,7 @@
   "sections": "Scheduled task views",
   "myTasks": "My scheduled tasks",
   "history": "Run history",
+  "historyEnd": "End of history",
   "overviewDescriptions": {
     "running": "Task in progress. Results will appear when available.",
     "completed": "Task completed. Open the conversation to view the result.",

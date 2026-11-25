@@ -3,6 +3,7 @@ import { openSystemPath, type SystemPathResult } from '../../api.ts'
 
 import type { MemoryGroup, MemoryScope } from './context'
 import { memoryFiles, type MemoryFile } from './files.ts'
+import { MemoryRequestError as SessionMemoryError } from './errors.ts'
 
 /** Open a path supplied by the memory library, including roots outside a project. */
 export async function openMemoryPath(path: string): Promise<SystemPathResult> {
@@ -85,11 +86,7 @@ export function setMemoryPreferences(
   return memoryRequest('/api/serve/memory/settings', 'PUT', { [`${scope}_enabled`]: enabled })
 }
 
-export class SessionMemoryError extends Error {
-  constructor(readonly code: string) {
-    super(code)
-  }
-}
+export { SessionMemoryError }
 
 function sessionMemoryPath(sessionId: string): string {
   return `/api/serve/memory/sessions/${encodeURIComponent(sessionId)}`
@@ -129,8 +126,9 @@ async function memoryRequest<T>(
   if (response.status === 401) {
     window.dispatchEvent(new CustomEvent('scholarseed:auth-required'))
   }
+  if (!response.ok) throw await SessionMemoryError.fromResponse(response)
   const result = await response.json()
-  if (!response.ok || result.ok === false) {
+  if (result.ok === false) {
     throw new SessionMemoryError(
       typeof result.error === 'string' ? result.error : 'memory_request_failed'
     )
