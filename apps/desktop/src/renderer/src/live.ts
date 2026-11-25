@@ -5,6 +5,7 @@ import { subscribeChanges } from './app/notifications'
 import { expireJoinedPapers } from './features/literature/joinState'
 import { libraryStatusCache } from './features/literature/status'
 import { hasOpenFileEventStream } from './features/project/events'
+import { projectLiveDisplayCard } from './features/canvas/session'
 import { DirtyRefresh } from '../../notifications'
 import { STARTUP_PHASE } from '../../startup'
 import {
@@ -84,7 +85,6 @@ import {
   projectAnswerSources,
   projectArtifactFailure,
   projectContextCompaction,
-  projectDisplayCardEvent,
   projectGenerationPreview,
   projectHistorySnapshot,
   projectToolCompletion,
@@ -337,7 +337,8 @@ export function onEvent(
   invalidateScopes: (scopes: string[]) => void,
   refreshAssistantContext: (sessionId: string) => void,
   refreshArtifactLinks: (sessionId: string) => void,
-  acknowledgeOutbox: boolean
+  acknowledgeOutbox: boolean,
+  autoOpenCanvas?: { builtInTitle: string }
 ): void {
   switch (event.type) {
     case 'generation_preview':
@@ -705,9 +706,7 @@ export function onEvent(
       })
       return
     case 'display_card':
-      patchThread(threadId, (thread) => ({
-        conversation: projectDisplayCardEvent(thread.conversation, event, 'live'),
-      }))
+      set((current) => projectLiveDisplayCard(current, threadId, event, autoOpenCanvas))
       return
     case 'review_ready':
       patchThread(threadId, (thread) => ({
@@ -1073,7 +1072,7 @@ function reconcileThreadRuntime(
 }
 
 export function useLiveSession(): void {
-  const { t } = useTranslation('components')
+  const { t, i18n } = useTranslation('components')
   const { state, set, patchThread, act, getSnapshot } = useApp()
   const stateRef = useRef(state)
   // detachers 是「该线程已有活流」的唯一真相; resumeInFlight 只做并发保护。
@@ -1405,7 +1404,11 @@ export function useLiveSession(): void {
                     void act.reloadArtifactLinks(activeSessionId)
                   }
                 },
-                stateRef.current.workbenchReady
+                stateRef.current.workbenchReady,
+                // A resumed cursor can also replay cards from before this foreground subscription.
+                event.type === 'display_card' && productEventTime(event.ts) >= startedAt
+                  ? { builtInTitle: i18n.t('canvas.title', { ns: 'conversation' }) }
+                  : undefined
               )
               bodySequences.current.set(sessionId, event.seq)
               patchThread(threadId, { lastSeq: event.seq })
@@ -1663,6 +1666,7 @@ export function useLiveSession(): void {
       }
     },
     [
+      i18n,
       act.invalidateLiterature,
       act.invalidateResources,
       act.loadAiContext,
