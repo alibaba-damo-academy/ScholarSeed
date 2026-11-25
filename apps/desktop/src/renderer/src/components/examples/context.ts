@@ -16,5 +16,6 @@ export const ExampleNavigationContext = createContext<{
   renderToolbar?: (activeId: string, onSelect: (id: string) => void) => ReactNode
   renderReference?: (id: string, usage?: () => string[], code?: string) => ReactNode
   writeCode?: (text: string) => Promise<void>
+  renderDirectoryHeader?: () => ReactNode
   renderDirectory: (activeId: string, onSelect: (id: string) => void) => ReactNode
 } | null>(null)
