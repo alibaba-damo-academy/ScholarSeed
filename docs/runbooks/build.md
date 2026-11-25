@@ -1184,12 +1184,20 @@ without changing the upstream archive, cache, or binary minimum versions. The st
 receipt records provenance and exclusions; Windows retains the complete payload.
 Full native minimum-version checks still cover the staged payload.
 
-Windows checks owners, DACLs, and replacement permissions on every ancestor of private
-build state using `Get-Acl`, `ConvertFrom-SddlString`, and the current user's SID; this
-works with constrained PowerShell and does not require or switch to FullLanguage. Reject
-missing DACLs, unrecognized ACEs, or external write/replacement permissions. If an
-ancestor is unsafe, use a qualifying isolated root; do not continue the build by skipping
-checks or changing shared-disk permissions.
+Windows build caches, source-build staging, and development dependency leases use the
+current process's filesystem access. They do not audit owners or DACLs, reject shared
+write permissions, or rewrite inherited ACLs. This includes `python-sdists` and its
+ancestor directories. These locations assume trusted local writers; receipts and hashes
+do not provide cross-account tamper protection when both records and payloads are writable.
+Link, object-type, hard-link, lease-conflict, receipt-consistency, and cache-content checks
+remain. Actual filesystem access failures still propagate. Installer acceptance directories
+and registration receipts retain their separate permission policy.
+
+| Surface | macOS / POSIX | Windows |
+| --- | --- | --- |
+| Build-cache and staging permissions | Existing owner and mode checks remain | Actual filesystem access; no ACL audit or preparation |
+| Development dependency lease permissions | Existing private owner/mode and ancestor checks remain | Actual filesystem access; no ACL audit or preparation |
+| State integrity and concurrency | Existing checks remain | Existing checks remain; ancestor traversal still rejects links |
 
 Parse each component ZIP's member inventory in full once per run; reuse that inventory
 only within the process, then check the archive SHA-256/length again after copying it to

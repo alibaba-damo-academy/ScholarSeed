@@ -249,7 +249,7 @@
     {"file":"assistant.spec.ts","title":"personal selection prompts reach real literature turns","project":"live","reason":"live_model_config_required","restoreCondition":"配置专用真实模型与凭据，严格模式执行原用例通过后移除隔离"}
   ],
   "nodeSkips": [
-    {"stage":"desktop-unit","platform":"darwin","title":"Windows private state checks work under the host policy and reject foreign writers","reason":"Requires Windows ACL commands","quarantine":false,"restoreCondition":"在真实 Windows 主机运行原 ACL 与外来写入拒绝用例"},
+    {"stage":"desktop-unit","platform":"darwin","title":"Windows build caches accept inherited shared writes without rewriting ACLs","reason":"Requires Windows ACL commands","quarantine":false,"restoreCondition":"在真实 Windows 主机验证共享可写缓存、ACL 保持不变及缓存损坏拒绝用例"},
     {"stage":"desktop-pretest","platform":"darwin","title":"Windows component command uses the owned interpreter: console","reason":"SKIP","quarantine":false,"restoreCondition":"在真实 Windows 执行原解释器 console 用例并通过"},
     {"stage":"desktop-pretest","platform":"darwin","title":"Windows component command uses the owned interpreter: module","reason":"SKIP","quarantine":false,"restoreCondition":"在真实 Windows 执行原解释器 module 用例并通过"},
     {"stage":"desktop-pretest","platform":"darwin","title":"Windows component command uses the owned interpreter: missing","reason":"SKIP","quarantine":false,"restoreCondition":"在真实 Windows 执行原解释器 missing 用例并通过"},
