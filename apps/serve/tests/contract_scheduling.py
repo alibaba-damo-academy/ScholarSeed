@@ -1173,6 +1173,39 @@ console.log('CROSS_LAYER_OK');
         runs = self.store.list("project", "owner")["runs"]
         self.assertEqual(len(runs), HISTORY_LIMIT)
         self.assertEqual(runs[0]["id"], f"run-{HISTORY_LIMIT + 4}")
+        with transaction(self.store.database("project")) as connection:
+            connection.execute(
+                f"UPDATE {RUN_TABLE} SET task_id='old', status=? WHERE id='run-0'",
+                (RunState.MISSED,),
+            )
+        first = self.store.history("project", "owner", None, None, None, HISTORY_LIMIT)
+        self.assertEqual(len(first), HISTORY_LIMIT)
+        self.store.claim("project", "one", owner="owner")
+        cursor = (first[-1]["started_at"], first[-1]["id"])
+        older = self.store.history("project", "owner", None, None, cursor, HISTORY_LIMIT)
+        self.assertEqual([row["id"] for row in older], [f"run-{i}" for i in reversed(range(5))])
+        filtered = self.store.history("project", "owner", "old", RunState.FAILED, None, 20)
+        self.assertEqual([row["id"] for row in filtered], ["run-0"])
+        self.assertEqual(self.store.history("project", "other", None, None, None, 20), [])
+
+    def test_history_pages_reach_the_oldest_run_with_tied_start_times(self):
+        for count in (199, 200, 201):
+            owner = f"owner-{count}"
+            ids = [f"{owner}-{index:03d}" for index in range(count)]
+            with transaction(self.store.database("project")) as connection:
+                connection.executemany(
+                    f"INSERT INTO {RUN_TABLE} VALUES (?,?,?,?,?,?,?,?,?)",
+                    [
+                        (key, "one", owner, "Task", 1, 2, RunState.COMPLETED, None, None)
+                        for key in ids
+                    ],
+                )
+            actual = []
+            cursor = None
+            while page := self.store.history("project", owner, None, None, cursor, 20):
+                actual.extend(run["id"] for run in page)
+                cursor = (page[-1]["started_at"], page[-1]["id"])
+            self.assertEqual(actual, ids[::-1])
 
     async def test_recovery_is_once_per_project(self):
         scheduler = Scheduler(self.store, AsyncMock())

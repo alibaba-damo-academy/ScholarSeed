@@ -143,7 +143,7 @@ export function runActions(run: ScheduledRun, taskExists: boolean) {
 
 export function historyTasks(
   tasks: Pick<ScheduledTask, 'id' | 'name'>[],
-  runs: ScheduledRun[]
+  runs: Pick<ScheduledRun, 'task_id' | 'name'>[]
 ): { id: string; name: string }[] {
   const names = new Map(tasks.map((task) => [task.id, task.name]))
   for (const run of runs) {
