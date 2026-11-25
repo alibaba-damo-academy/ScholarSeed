@@ -132,7 +132,9 @@ import {
   updateCandidateKey,
 } from '../../../../updates'
 import {
+  FILE_VERSION_MAX_COUNT,
   FILE_VERSION_MAX_SIZE_MB,
+  FILE_VERSION_MIN_COUNT,
   FILE_VERSION_MIN_SIZE_MB,
   fileVersionSettingsChanges,
   fileVersionSizeKb,
@@ -226,8 +228,6 @@ const PHONE_PATTERN = /^1[3-9]\d{9}$/
 const NICKNAME_MAX = 64
 const API_KEY_NAME_MAX = 64
 const FILE_VERSION_SCAN_REFRESH_MS = 300
-const FILE_VERSION_MIN_COUNT = 1
-const FILE_VERSION_MAX_COUNT = 1000
 // Keep the existing advanced policy UI implemented, but hide its product entry until it is enabled here.
 const FILE_VERSION_ADVANCED_CONFIGURATION_ENABLED = false
 const CONTACT_MAIL = 'info.scholarseed@list.alibaba-inc.com'
@@ -4474,7 +4474,7 @@ function ModelConfigurationPage(): React.JSX.Element {
 
 function NotificationsPage(): React.JSX.Element {
   const { t: accountText } = useTranslation('account')
-  const { state, set } = useApp()
+  const { state, act } = useApp()
   const { t } = useTranslation('components')
   const [clearing, setClearing] = React.useState(false)
   const [failureCode, setFailureCode] = React.useState<'read' | 'settings' | null>(null)
@@ -4540,7 +4540,7 @@ function NotificationsPage(): React.JSX.Element {
             checked={state.soundAlerts}
             testid="notification-sound"
             label={t('accountPanel.notificationsPage.sound')}
-            onChange={(soundAlerts) => set({ soundAlerts })}
+            onChange={act.setSoundAlerts}
           />
         </SettingsRow>
       </div>

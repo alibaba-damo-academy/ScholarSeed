@@ -17,7 +17,7 @@ export interface WorkbenchTurn {
   productTurnId: string
 }
 
-export const WORKBENCH_CAPABILITIES = ['literature', 'pdf', 'settings', 'skills'] as const
+export const WORKBENCH_CAPABILITIES = ['literature', 'pdf', 'settings', 'skills', 'discovery', 'project', 'browser'] as const
 export type WorkbenchCapability = (typeof WORKBENCH_CAPABILITIES)[number]
 
 export function isWorkbenchCapability(value: unknown): value is WorkbenchCapability {

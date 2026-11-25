@@ -1,3 +1,4 @@
+import type { ProjectDraftQuestion } from '../../contracts/assistant'
 import { captureWorkbenchTurn } from '../../workbench-turn'
 import { pageProjectRole } from '../../features/workbench/scope'
 import { draftSessionTitle } from '../../session'
@@ -3014,6 +3015,27 @@ export function Composer({
     !selectedSkillsReady ||
     !contextReady ||
     Boolean(thread.running || thread.status === 'running' || thread.status === 'waiting')
+  const draftQuestion = React.useRef<(request: ProjectDraftQuestion) => Promise<boolean>>(
+    async () => false
+  )
+  draftQuestion.current = async ({ target, referenceIds, message }) => {
+    const current = act.captureContextTarget()
+    if (
+      nextTurnDisabled ||
+      nonConversationSurfaceOpen ||
+      current.sessionId !== null ||
+      target.sessionId !== null ||
+      !target.projectId ||
+      current.projectId !== target.projectId ||
+      current.draftScope !== target.draftScope ||
+      composerDraft.getSnapshot().trim() ||
+      pendingRefs.length ||
+      !referenceIds.length ||
+      pendingContextRefs.length !== referenceIds.length ||
+      pendingContextRefs.some((ref) => ref.kind !== 'literature' || !referenceIds.includes(ref.ref_id))
+    ) return false
+    return submit(message, [], true)
+  }
   const nextTurn = React.useRef({ sessionId: thread.sessionId, disabled: nextTurnDisabled, submit })
   nextTurn.current = { sessionId: thread.sessionId, disabled: nextTurnDisabled, submit }
   React.useLayoutEffect(
@@ -3021,6 +3043,7 @@ export function Composer({
       composerSubmission.register({
         sessionId: thread.sessionId,
         disabled: nextTurnDisabled,
+        submitDraftQuestion: (request) => draftQuestion.current(request),
         submit: (message) => {
           const current = nextTurn.current
           if (current.disabled || current.sessionId !== thread.sessionId)
