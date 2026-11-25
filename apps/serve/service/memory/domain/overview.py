@@ -5,10 +5,11 @@ from copy import deepcopy
 from jsonschema import Draft202012Validator
 
 from service.memory.domain.model import DIMENSIONS, require
+from service.platform.memory import MEMORY_GLOBAL_DIMENSIONS
 
 CONTRACT = "overview-parent-dimension-lists-v13"
 PROJECTION = "parent-title-sources-dimension-lists-to-flat-v2"
-CLASSIFICATION = "schema-dimension-restricted-primary-record-v1"
+CLASSIFICATION = "prompt-assigned-dimension-with-visible-record-refs-v1"
 TITLE_MAXIMUM = 80
 SUMMARY_GUIDELINE = 160
 SUMMARY_DESCRIPTION = "One short, source-supported gist for this aspect. A named title restricts the statement to that parent task; statements that remain valid independently of the task belong in a null-title group. Select the common meaning worth remembering, rather than compress every record into a list. Omit whole secondary claims. Preserve the attribution, state and limits needed for the statement retained; do not infer missing state or strengthen a restriction. Aim to stay within 160 Unicode characters, without filling the allowance. This is a soft guideline: exceed it when necessary to preserve meaning and essential qualifications."
@@ -39,17 +40,22 @@ def schema(revision, record_dimensions):
             "description": "Unique record IDs supporting the shared task identity in title; at least one for a named task, empty for null title. These do not replace evidence for each content statement.",
         },
     }
+    # Global and project columns stay separate. Within the project, the prompt
+    # governs placement; any record supplied in this call can be resolved.
+    available_dimensions = set(record_dimensions.values())
+    project_dimensions = set(DIMENSIONS) - MEMORY_GLOBAL_DIMENSIONS
+    if available_dimensions & project_dimensions:
+        available_dimensions.update(project_dimensions)
     for dimension in DIMENSIONS:
-        eligible = [key for key, value in record_dimensions.items() if value == dimension]
-        if not eligible:
+        if dimension not in available_dimensions:
             work[dimension] = {"type": "array", "items": {"type": "null"}, "maxItems": 0}
             continue
         content = obj(
             {
-                "primary_record_id": {"type": "string", "enum": eligible},
+                "primary_record_id": {"type": "string", "enum": ids},
                 "support_record_ids": {
                     "type": "array",
-                    "items": {"type": "string", "enum": eligible},
+                    "items": {"type": "string", "enum": ids},
                     "description": "Unique IDs of records supporting this statement.",
                 },
                 "summary": {
@@ -138,10 +144,6 @@ def _checked(output, revision, record_dimensions, record_texts, *, partition_uni
         for dimension in DIMENSIONS:
             for content in work[dimension]:
                 require(content["summary"].strip(), "empty_summary")
-                require(
-                    record_dimensions[content["primary_record_id"]] == dimension,
-                    "summary_dimension",
-                )
                 refs = list(
                     dict.fromkeys(
                         [
