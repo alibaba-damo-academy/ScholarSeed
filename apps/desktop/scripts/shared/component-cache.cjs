@@ -18,7 +18,7 @@ const RECIPE_FILES = {
     'apps/desktop/scripts/shared/macos.cjs'],
   texlive: ['apps/desktop/runtime/texlive.cjs', 'apps/desktop/scripts/cd/texlive.cjs', 'apps/desktop/scripts/cd/payload.py',
     'apps/desktop/package.json', 'apps/desktop/pnpm-lock.yaml'],
-  powershell: ['apps/desktop/runtime/powershell.cjs', 'apps/desktop/scripts/cd/payload.py'],
+  powershell: ['apps/desktop/scripts/cd/payload.py'],
   codex: ['apps/desktop/scripts/cd/compression.cjs', 'apps/desktop/scripts/cd/payload.py'],
   electron: ['apps/desktop/scripts/cd/engine.cjs', 'apps/desktop/runtime/electron/bootstrap.cjs',
     'apps/desktop/runtime/electron/package.json', 'apps/desktop/runtime/electron.json',
