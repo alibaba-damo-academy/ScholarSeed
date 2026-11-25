@@ -155,7 +155,10 @@ class MemoryDocuments:
                     outside = outside[:start] + outside[end:]
                 raw = outside.encode("utf-8")
                 projections = projection_blocks(raw)
-                conversation = b"\n".join(match[1] for match in projections).decode("utf-8")
+                conversation = b"\n".join(
+                    match[0].split(b"\n", 1)[1].rsplit(b"<!-- /MemoryProjection -->", 1)[0]
+                    for match in projections
+                ).decode("utf-8")
                 manual = PROJECTION_BLOCK.sub(b"", raw).decode("utf-8")
                 text = conversation
                 if status == FILE_MISSING:

@@ -30,7 +30,7 @@ PROJECTION_END = b"<!-- /MemoryProjection -->\n"
 _MARKER_LINE = rb"^<!-- %sMemoryProjection -->(?:\r?\n|\Z)"
 _PROJECTION_MARKER = re.compile(_MARKER_LINE % b"/?", re.MULTILINE)
 PROJECTION_BLOCK = re.compile(
-    (_MARKER_LINE % b"") + rb"(.*?)" + (_MARKER_LINE % b"/"), re.MULTILINE | re.DOTALL
+    (_MARKER_LINE % b"") + rb".*?" + (_MARKER_LINE % b"/"), re.MULTILINE | re.DOTALL
 )
 
 
