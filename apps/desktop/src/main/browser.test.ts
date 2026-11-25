@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
+import { createHmac } from 'node:crypto'
 import { once } from 'node:events'
 import { existsSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -11,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import test from 'node:test'
 import { build } from 'esbuild'
+import { WebSocket } from 'ws'
 import { _electron } from '@playwright/test'
 import type { BrowserWindow, WebContents, WebContentsView, WebPreferences } from 'electron'
 import type { BrowserRegistry } from './browser.ts'
@@ -21,6 +23,106 @@ import { nativeFixture } from '../test-helpers/native.ts'
 import type { createDownloadBrowserTransport, DownloadBrowserTransport } from './paperdownload.ts'
 
 const DESKTOP_ROOT = fileURLToPath(new URL('../../', import.meta.url))
+
+function scopeForDownload(key: string): string {
+  const payload = Buffer.from(
+    JSON.stringify({
+      sessionId: 'fixture',
+      runId: 'run',
+      workspace: 'runs/run',
+      expires: Math.floor(Date.now() / 1000) + 120,
+    })
+  ).toString('base64url')
+  return payload + '.' + createHmac('sha256', Buffer.from(key, 'hex')).update(payload).digest('hex')
+}
+
+test(
+  'Chromium rejects publisher domain cookies at public and private suffixes',
+  { timeout: 30000 },
+  async (context) => {
+    const temporary = await mkdtemp(join(tmpdir(), 'browser-cookie-boundary-'))
+    const fixture = nativeFixture(context, () => rm(temporary, { recursive: true, force: true }))
+    const app = await fixture.launch(() => launchRegistryProbe('', temporary))
+    const config = await app.evaluate(async () => {
+      const state = globalThis as unknown as BrowserFixture
+      await state.ready
+      await state.registry.dispatch({ kind: 'open' })
+      state.downloadTransport = await state.createDownloadTransport({
+        registry: () => state.registry,
+        reveal() {},
+        log() {},
+      })
+      return {
+        environment: state.downloadTransport.environment,
+        scopeKey: state.downloadTransport.scopeKey,
+        ordinary: state.registry.snapshot().activeTabId,
+      }
+    })
+    let socket: WebSocket | undefined
+    try {
+      const connection = JSON.parse(config.environment)
+      const response = await fetch(`http://127.0.0.1:${connection.port}/download-browser`, {
+        method: 'POST',
+        headers: { 'x-scholarseed-download-key': connection.key },
+        body: JSON.stringify({
+          action: 'acquire',
+          slot: 1,
+          id: 'a'.repeat(32),
+          scope: scopeForDownload(config.scopeKey),
+        }),
+      })
+      const lease = (await response.json()) as { ok: boolean; endpoint: string }
+      assert.equal(lease.ok, true)
+      socket = new WebSocket(lease.endpoint)
+      await once(socket, 'open')
+      const command = async (method: string, params: object) => {
+        const reply = once(socket!, 'message')
+        socket!.send(JSON.stringify({ id: 1, method, params }))
+        return JSON.parse((await reply)[0].toString())
+      }
+      const setCookie = (domain: string) =>
+        command('Storage.setCookies', {
+          cookies: [{ name: 'login', value: 'private-test-value', domain, secure: true }],
+        })
+      for (const domain of ['.com', '.co.uk', '.github.io']) {
+        const refused = await setCookie(domain)
+        assert.equal(refused.error.message, 'invalid_cookie')
+        assert.doesNotMatch(JSON.stringify(refused), /private-test-value/)
+      }
+      assert.deepEqual((await setCookie('.publisher.co.uk')).result, {})
+      assert.deepEqual((await setCookie('host.publisher.co.uk')).result, {})
+      const { cookies } = (await command('Storage.getCookies', {})).result
+      assert.deepEqual(
+        cookies
+          .map((cookie: { domain: string; hostOnly: boolean }) => [cookie.domain, cookie.hostOnly])
+          .sort(),
+        [
+          ['.publisher.co.uk', false],
+          ['host.publisher.co.uk', true],
+        ]
+      )
+      const created = await command('Target.createTarget', {
+        url: 'about:blank',
+        background: false,
+      })
+      assert.ok(created.result?.targetId)
+      assert.ok(config.ordinary)
+      assert.equal(
+        await app.evaluate(
+          () => (globalThis as unknown as BrowserFixture).registry.snapshot().activeTabId
+        ),
+        config.ordinary
+      )
+    } finally {
+      socket?.terminate()
+      await app.evaluate(async () => {
+        const state = globalThis as unknown as BrowserFixture
+        await state.downloadTransport?.close()
+        await state.registry.dispose()
+      })
+    }
+  }
+)
 
 test(
   'download profiles persist independently and never enter public or Agent targets',
@@ -162,43 +264,46 @@ for (const backend of ['playwright', 'patchright'])
       const application = await fixture.launch(() =>
         launchRegistryProbe('', temporary, false, join(temporary, 'home'), false, false, true)
       )
-      const configuration = JSON.parse(
-        await application.evaluate(async (_electron, proxy) => {
-          const state = globalThis as unknown as BrowserFixture
-          await state.ready
-          state.nativeChildTargets = []
-          await state.registry.dispatch({ kind: 'open' })
-          const createContext = state.registry.createDownloadContext.bind(state.registry)
-          state.registry.createDownloadContext = async (...parameters) => {
-            const context = await createContext(...parameters)
-            await context.session.setProxy({ mode: 'fixed_servers', proxyRules: proxy })
-            const createTarget = context.createTarget.bind(context)
-            context.createTarget = async (...parameters) => {
-              const tabId = await createTarget(...parameters)
-              context.target(tabId).debugger.on('message', (_event, method, params, sessionId) => {
-                if (method === 'Target.attachedToTarget')
-                  state.nativeChildTargets.push({
-                    type: params.targetInfo.type,
-                    nested: Boolean(sessionId),
-                  })
-              })
-              return tabId
-            }
-            return context
+      const config = await application.evaluate(async (_electron, proxy) => {
+        const state = globalThis as unknown as BrowserFixture
+        await state.ready
+        state.nativeChildTargets = []
+        await state.registry.dispatch({ kind: 'open' })
+        const createContext = state.registry.createDownloadContext.bind(state.registry)
+        state.registry.createDownloadContext = async (...parameters) => {
+          const context = await createContext(...parameters)
+          await context.session.setProxy({ mode: 'fixed_servers', proxyRules: proxy })
+          const createTarget = context.createTarget.bind(context)
+          context.createTarget = async (...parameters) => {
+            const tabId = await createTarget(...parameters)
+            context.target(tabId).debugger.on('message', (_event, method, params, sessionId) => {
+              if (method === 'Target.attachedToTarget')
+                state.nativeChildTargets.push({
+                  type: params.targetInfo.type,
+                  nested: Boolean(sessionId),
+                })
+            })
+            return tabId
           }
-          state.downloadTransport = await state.createDownloadTransport({
-            registry: () => state.registry,
-            reveal() {},
-            log: (message) => state.logs.push(message),
-          })
-          return state.downloadTransport.environment
-        }, proxy)
-      )
+          return context
+        }
+        state.downloadTransport = await state.createDownloadTransport({
+          registry: () => state.registry,
+          reveal() {},
+          log: (message) => state.logs.push(message),
+        })
+        return {
+          environment: state.downloadTransport.environment,
+          scopeKey: state.downloadTransport.scopeKey,
+        }
+      }, proxy)
+      const configuration = JSON.parse(config.environment)
+      const scope = scopeForDownload(config.scopeKey)
       const request = async (action: string) => {
         const response = await fetch(`http://127.0.0.1:${configuration.port}/download-browser`, {
           method: 'POST',
           headers: { 'x-scholarseed-download-key': configuration.key },
-          body: JSON.stringify({ action, id: 'a'.repeat(32), slot: 1 }),
+          body: JSON.stringify({ action, id: 'a'.repeat(32), slot: 1, scope }),
         })
         const result = (await response.json()) as {
           ok: boolean
@@ -396,10 +501,55 @@ test(
       } catch {
         deniedAfter = true
       }
+      const replacement = await state.registry.createDownloadContext(1)
       await profile.dispose()
+      await replacement.createTarget('about:blank', true)
+      await replacement.dispose()
       await state.registry.dispose()
       if (!deniedDuring || !deniedAfter) throw new Error('A cleared download lease created a page')
     })
+  }
+)
+
+test(
+  'a failed publisher clear quarantines only that slot until a confirmed clear',
+  { timeout: 30_000 },
+  async (context) => {
+    const temporary = await mkdtemp(join(tmpdir(), 'browser-download-partial-'))
+    const fixture = nativeFixture(context, () => rm(temporary, { recursive: true, force: true }))
+    const app = await fixture.launch(() => launchRegistryProbe('', temporary))
+    const result = await app.evaluate(async () => {
+      const state = globalThis as unknown as BrowserFixture
+      await state.ready
+      const registry = state.registry
+      const first = await registry.createDownloadContext(1)
+      const second = await registry.createDownloadContext(2)
+      const clear = first.session.clearData.bind(first.session)
+      const marker = { url: 'https://example.org', name: 'marker', value: 'marker' }
+      await second.session.cookies.set(marker)
+      first.session.clearData = async () => {
+        throw new Error('clear failed')
+      }
+      try {
+        const failure = await registry
+          .clearData({ kind: 'clear-all' })
+          .catch((error: Error) => error.message)
+        const remaining = (await second.session.cookies.get({ name: marker.name })).length
+        await first.dispose()
+        const blocked = await registry.createDownloadContext(1).then(
+          () => false,
+          () => true
+        )
+        first.session.clearData = clear
+        await registry.clearData({ kind: 'clear-all' })
+        await (await registry.createDownloadContext(1)).dispose()
+        return { failure, remaining, blocked }
+      } finally {
+        first.session.clearData = clear
+        await registry.dispose()
+      }
+    })
+    assert.deepEqual(result, { failure: BROWSER_ERROR.partialClear, remaining: 0, blocked: true })
   }
 )
 

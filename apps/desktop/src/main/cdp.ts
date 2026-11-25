@@ -14,6 +14,7 @@ const TOKEN_BYTES = 32
 const MAX_CLIENTS = 4
 const MAX_BROWSER_SESSIONS = 8
 const MAX_PENDING_COMMANDS = 64
+const MAX_COOKIES_PER_WRITE = 256
 const MAX_METHOD_LENGTH = 100
 const MAX_HTTP_CONNECTIONS = 32
 const HTTP_HANDSHAKE_TIMEOUT_MS = 10_000
@@ -94,7 +95,7 @@ export type CdpTargetPort = Pick<
 
 export interface CdpOwnedContext {
   requireCurrent?(): void
-  createTarget(url: string, background: boolean): Promise<string>
+  createBackgroundTarget(url: string): Promise<string>
   closeTarget(tabId: string): Promise<void>
   cookies?(): Promise<unknown[]>
   setCookies?(cookies: unknown[]): Promise<void>
@@ -485,7 +486,7 @@ export function acceptCdpClient(
               ) {
                 throw new Error('invalid_target_parameters')
               }
-              const tabId = await ownedContext.createTarget(params.url, params.background === true)
+              const tabId = await ownedContext.createBackgroundTarget(params.url)
               try {
                 if (client.readyState !== WebSocket.OPEN) throw new Error('client_closed')
                 if (!registry.externalTabIds().includes(tabId)) throw new Error('unknown_target')
@@ -559,6 +560,7 @@ export function acceptCdpClient(
                 !Array.isArray(params.cookies)
               )
                 throw new Error('invalid_target_parameters')
+              if (params.cookies.length > MAX_COOKIES_PER_WRITE) throw new Error('invalid_cookie')
               await ownedContext.setCookies(params.cookies)
               break
             case 'Target.getTargetInfo': {

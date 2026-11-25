@@ -187,7 +187,7 @@ test('Fetch commands require an owned context and a live owned session without U
         () => {},
         owned
           ? {
-              async createTarget() {
+              async createBackgroundTarget() {
                 return 'owned'
               },
               async closeTarget() {},
@@ -272,7 +272,7 @@ test('revoked download context disconnects its client without throwing from nati
   await once(server, 'listening')
   server.on('connection', (socket) =>
     acceptCdpClient(socket, registry, () => {}, {
-      async createTarget() {
+      async createBackgroundTarget() {
         throw new Error('revoked')
       },
       async closeTarget() {},
@@ -323,7 +323,7 @@ test('an already-open download session stops forwarding native events after poli
     requireCurrent() {
       if (!enabled) throw new Error('lease_closed')
     },
-    async createTarget() {
+    async createBackgroundTarget() {
       return 'owned'
     },
     async closeTarget() {},
@@ -347,7 +347,7 @@ test('owned target creation is opt-in and rejects unregistered targets', async (
     onDebuggerDetach: () => () => {},
   } as unknown as BrowserRegistry
   const context = {
-    createTarget: async (url: string) => {
+    createBackgroundTarget: async (url: string) => {
       created.push(url)
       return 'unregistered'
     },
@@ -412,8 +412,8 @@ test('owned browser sessions create only scoped targets and detach without closi
     onDebuggerDetach: () => () => {},
   } as unknown as BrowserRegistry
   const ownedContext = {
-    async createTarget(url: string, background: boolean) {
-      calls.push({ url, background })
+    async createBackgroundTarget(url: string) {
+      calls.push(url)
       pages.set('owned', { getTitle: () => 'owned', getURL: () => url } as WebContents)
       return 'owned'
     },
@@ -495,12 +495,12 @@ test('owned browser sessions create only scoped targets and detach without closi
       (await request('Target.createTarget', createParams, browserSession)).error?.message,
       'unknown_session'
     )
-    assert.deepEqual(calls, [createParams])
+    assert.deepEqual(calls, [createParams.url])
     assert.deepEqual(
       (await request('Target.closeTarget', { targetId: created.result?.targetId })).result,
       { success: true }
     )
-    assert.deepEqual(calls, [{ url: 'about:blank', background: true }, 'owned'])
+    assert.deepEqual(calls, ['about:blank', 'owned'])
     assert.equal(
       (await request('Target.closeTarget', { targetId: created.result?.targetId })).error?.message,
       'unknown_target'
@@ -571,7 +571,7 @@ test(
     server.on('connection', (connection) => {
       peer = connection
       acceptCdpClient(connection, registry, () => {}, {
-        async createTarget() {
+        async createBackgroundTarget() {
           present = true
           return 'owned'
         },
