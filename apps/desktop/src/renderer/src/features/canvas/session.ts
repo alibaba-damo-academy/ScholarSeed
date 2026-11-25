@@ -132,7 +132,10 @@ export function followCanvasSession<State extends CanvasWorkbenchState>(
       tabs,
       activeTab: followingTab.id,
       mainView: 'resource',
-      workbenchLayout: changeProjectLayout(next.workbenchLayout, 'revealConversation'),
+      workbenchLayout: changeProjectLayout(
+        { ...next.workbenchLayout, open: true },
+        'revealConversation'
+      ),
       aiPanel: { ...next.aiPanel, cover: false },
     }
   }
