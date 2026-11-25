@@ -29,15 +29,34 @@ export interface MemoryDocumentSource {
   renderKind?: string
 }
 
+export class MemoryDocumentError extends Error {
+  constructor(
+    readonly code:
+      | 'memory_document_not_found'
+      | 'memory_document_unreadable'
+      | 'memory_document_content_unavailable'
+  ) {
+    super(code)
+  }
+}
+
+function windowsMemoryPath(path: string): string | undefined {
+  if (/^(?:[a-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)/i.test(path)) return path.replaceAll('\\', '/')
+}
+
 export async function loadMemoryDocument(source: MemoryDocumentSource): Promise<MemoryFile> {
   const libraries = await getMemoryLibraries()
-  const file = libraries.groups
-    .flatMap((group) => memoryFiles(group))
-    .find((file) => file.path === source.path)
-  if (!file) throw new Error('memory_document_not_found')
-  if (file.status === 'unreadable') throw new Error('memory_document_unreadable')
+  const files = libraries.groups.flatMap((group) => memoryFiles(group))
+  let file = files.find((candidate) => candidate.path === source.path)
+  const windowsPath = windowsMemoryPath(source.path)
+  if (!file && windowsPath) {
+    const matches = files.filter((candidate) => windowsMemoryPath(candidate.path) === windowsPath)
+    if (matches.length === 1) file = matches[0]
+  }
+  if (!file) throw new MemoryDocumentError('memory_document_not_found')
+  if (file.status === 'unreadable') throw new MemoryDocumentError('memory_document_unreadable')
   const text = file.text ?? file.content
-  if (text === undefined) throw new Error('memory_document_content_unavailable')
+  if (text === undefined) throw new MemoryDocumentError('memory_document_content_unavailable')
   return { ...file, text }
 }
 
@@ -86,7 +105,10 @@ export function setMemoryPreferences(
 }
 
 export class SessionMemoryError extends Error {
-  constructor(readonly code: string) {
+  constructor(
+    readonly code: string,
+    readonly status?: number
+  ) {
     super(code)
   }
 }
@@ -132,7 +154,8 @@ async function memoryRequest<T>(
   const result = await response.json()
   if (!response.ok || result.ok === false) {
     throw new SessionMemoryError(
-      typeof result.error === 'string' ? result.error : 'memory_request_failed'
+      typeof result.error === 'string' ? result.error : 'memory_request_failed',
+      response.status
     )
   }
   return result as T
