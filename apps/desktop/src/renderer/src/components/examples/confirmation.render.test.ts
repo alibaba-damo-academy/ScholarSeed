@@ -66,6 +66,8 @@ const plugin: Plugin = {
         const {AtomicExample,ToggleExamples,ComponentSample,ConversationMaterialExample,ContextScenes,TextMessageExample,ConversationMaterialScenes} = await import('/components/examples/ComponentsPage.tsx')
         const {OpenUIScenes} = await import('/components/examples/OpenUI.tsx')
         const {ProcessingScenes} = await import('/components/examples/Processing.tsx')
+        const {ArtifactScenes} = await import('/components/examples/Artifacts.tsx')
+        const {CitationScenes} = await import('/components/examples/Citations.tsx')
         const {StoreProvider} = await import('/store.tsx')
         const {ToastProvider} = await import('/components/ui')
         const {DocumentWorkspace,DocumentWorkspaceContext} = await import('/features/workbench/workspace.ts')
@@ -75,6 +77,9 @@ const plugin: Plugin = {
           const sample = query.get('template') === 'context' ? React.createElement(ContextScenes)
             : query.get('template') === 'text' ? React.createElement(TextMessageExample)
             : query.get('template') === 'messages' ? React.createElement(ConversationMaterialScenes,{material:'messages'})
+            : query.get('template') === 'clarification' ? React.createElement(ConversationMaterialScenes,{material:'clarification'})
+            : query.get('template') === 'artifacts' ? React.createElement(ArtifactScenes,{kind:'files'})
+            : ['sources','markers'].includes(query.get('template')) ? React.createElement(CitationScenes,{kind:query.get('template')})
             : query.has('processing')
             ? React.createElement(ProcessingScenes, {kind:'plan', renderMaterial:(material,scene) => React.createElement(ConversationMaterialExample,{material,initialState:scene,compact:true})})
             : query.has('upstream')
@@ -211,7 +216,7 @@ test(
     assert.equal(new Set(contents).size, 3)
     const imageRemove = page
       .locator('[data-example-id="mixed"]')
-      .getByRole('button', { name: '移除图片 depth-estimation.png', exact: true })
+      .getByRole('button', { name: '移除图片 reasoning-evaluation.png', exact: true })
     await page.locator('[data-example-id="mixed"]').getByTestId('attachment-images').hover()
     assert.equal(
       await imageRemove.evaluate((button) => {
@@ -296,6 +301,141 @@ test(
     await expect(editor).toHaveCount(0)
     await expect(page.getByTestId('user-message-text').first()).toContainText(
       'Updated message for the preview'
+    )
+  }
+)
+
+test(
+  'artifact, citation and clarification templates expose real categories and configured states',
+  { timeout: 120_000 },
+  async (context) => {
+    const fixture = await renderFixture(ROOT, {
+      launch: () => chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL }),
+      create: (config) => createServer({ ...config, plugins: [...(config.plugins ?? []), plugin] }),
+    })
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    const visit = async (template: string) =>
+      page.goto(
+        new URL(
+          '/confirmation-example.html?showroom&atomic-instance&template=' + template,
+          fixture.url
+        ).href
+      )
+    await visit('artifacts')
+    await expect(page.getByRole('tab', { name: '文件类型', exact: true })).toBeVisible()
+    for (const id of ['md', 'folder', 'ppt', 'image', 'pdf', 'csv'])
+      await expect(page.locator(`[data-example-id="${id}"]`)).toHaveCount(1)
+    await expect(
+      page.locator('[data-example-id="mixed"] [data-testid="artifact-image-group"]')
+    ).toHaveCount(1)
+    await page.getByRole('tab', { name: '文件数量', exact: true }).click()
+    await expect(
+      page.locator('[data-example-id="group"] [data-testid="artifact-group"]')
+    ).toBeVisible()
+    await expect(
+      page.locator('[data-example-id="images"] [data-testid="artifact-image-group"]')
+    ).toBeVisible()
+    const scrolling = page.locator(
+      '[data-example-id="scroll"] [data-slot="conversation-images-viewport"]'
+    )
+    await expect
+      .poll(() => scrolling.evaluate((element) => element.scrollWidth > element.clientWidth))
+      .toBe(true)
+    await scrolling.hover()
+    await page.mouse.wheel(600, 0)
+    await expect.poll(() => scrolling.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
+    const urls = await scrolling
+      .locator('img')
+      .evaluateAll((images) => images.map((image) => image.getAttribute('src')))
+    assert.equal(new Set(urls).size, 4)
+    await visit('sources')
+    await expect(page.locator('[data-example-id="paper"]')).toBeVisible()
+    await expect(page.locator('[data-example-id="file"]')).toBeVisible()
+    await expect(page.locator('[data-example-id="mixed"]')).toContainText('结构预测方案')
+    await visit('markers')
+    for (const id of ['web', 'paper', 'file', 'group'])
+      await expect(page.locator(`[data-example-id="${id}"]`)).toHaveCount(1)
+    await expect(page.locator('[data-example-id="inline"]')).toContainText('实验记录')
+    await visit('clarification')
+    for (const id of ['single', 'multiple', 'text'])
+      await expect(page.locator(`[data-example-id="${id}"]`)).toHaveCount(1)
+    await expect(page.locator('[data-example-id="text"] textarea').first()).toBeVisible()
+    await page
+      .getByRole('tablist', { name: '示例状态', exact: true })
+      .getByRole('tab', { name: '提交中', exact: true })
+      .click()
+    await expect(
+      page.locator('[data-example-id="single"] [data-hil-state="submitting"]')
+    ).toBeVisible()
+    await page
+      .locator('[data-example-id="single"]')
+      .getByRole('tab', { name: '查看代码', exact: true })
+      .click()
+    await expect(
+      page.locator('[data-example-id="single"] [data-testid="scene-code"]')
+    ).toContainText('questionKind="single"')
+    await page.getByRole('button', { name: '重置', exact: true }).click()
+    await expect(
+      page.locator('[data-example-id="single"] [data-testid="scene-code"]')
+    ).toContainText('initialState="pending"')
+    await expect(
+      page.locator('[data-example-id="clarification-flow"] [data-hil-state="pending"]')
+    ).toBeVisible()
+    const flow = page.locator('[data-example-id="clarification-flow"]')
+    await flow.getByTestId('hil-question-option-0-0').click()
+    await flow.getByTestId('hil-question-next').click()
+    await flow.getByTestId('hil-question-option-1-0').click()
+    await flow.getByTestId('hil-question-option-1-1').click()
+    await flow.getByTestId('hil-question-next').click()
+    await flow.getByRole('textbox').fill('限单卡 24 GB 显存；固定家族划分并保留失败案例。')
+    await flow.getByTestId('hil-question-confirm').click()
+    await expect(flow.getByTestId('hil-card')).toHaveCount(0)
+    await expect(flow.getByTestId('conversation-preview')).toContainText('24 GB')
+    assert.deepEqual(errors, [])
+  }
+)
+
+test(
+  'confirmation categories preserve read-only states and the literature decision flow',
+  { timeout: 90_000 },
+  async (context) => {
+    const fixture = await renderFixture(ROOT, {
+      launch: () => chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL }),
+      create: (config) => createServer({ ...config, plugins: [...(config.plugins ?? []), plugin] }),
+    })
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    await page.goto(new URL('/confirmation-example.html', fixture.url).href)
+    await page.getByRole('tab', { name: '带勾选功能', exact: true }).click()
+    const normal = page.locator('[data-example-id="normal"]')
+    await expect(normal.getByRole('checkbox')).toHaveCount(3)
+    for (const checkbox of await normal.getByRole('checkbox').all()) await checkbox.click()
+    await expect(normal.getByRole('button', { name: '允许一次', exact: true })).toBeDisabled()
+    await page.getByRole('tab', { name: '状态', exact: true }).click()
+    for (const id of ['confirmed', 'expired'])
+      await expect(
+        page
+          .locator(`[data-example-id="${id}"]`)
+          .getByRole('button', { name: '允许一次', exact: true })
+      ).toHaveCount(0)
+    await expect(page.locator('[data-example-id="expired"] [role="status"]')).toHaveText('已过期')
+    const flow = page.getByTestId('literature-authorization-flow')
+    await flow.getByRole('button', { name: '确认授权', exact: true }).click()
+    await expect(flow.getByRole('status')).toContainText('3 篇文献')
+    await page.getByRole('button', { name: '重置', exact: true }).click()
+    await flow.getByRole('button', { name: '拒绝', exact: true }).click()
+    await expect(flow.getByRole('status')).toContainText('已拒绝')
+    await page.goto(new URL('/confirmation-example.html?showroom', fixture.url).href)
+    await page.getByRole('tab', { name: '状态', exact: true }).click()
+    const [heading, reset] = await Promise.all([
+      page.getByRole('heading', { name: '使用示例', exact: true }).boundingBox(),
+      page.getByRole('button', { name: '重置', exact: true }).boundingBox(),
+    ])
+    assert.ok(
+      heading && reset && Math.abs(heading.y + heading.height / 2 - reset.y - reset.height / 2) < 1
     )
   }
 )
@@ -751,7 +891,7 @@ test(
     assert.equal(basic.y, title.y)
     await expect(page.getByTestId('basic-reference')).toHaveCount(0)
     await expect(page.getByTestId('usage-reference')).toHaveCount(0)
-    await expect(page.getByTestId('component-copy-code')).toHaveCount(6)
+    await expect(page.getByTestId('component-copy-code')).toHaveCount(5)
     const usageHeading = page.getByRole('heading', { name: '使用示例', exact: true })
     const reset = page.getByRole('button', { name: '重置', exact: true })
     const [usageBounds, resetBounds] = await Promise.all([
@@ -759,13 +899,11 @@ test(
       reset.boundingBox(),
     ])
     assert.ok(usageBounds && resetBounds)
-    assert.ok(
-      Math.abs(usageBounds.y + usageBounds.height / 2 - resetBounds.y - resetBounds.height / 2) < 1
-    )
-    await expect(page.getByTestId('component-example-card')).toHaveCount(5)
+    assert.ok(resetBounds.y > usageBounds.y + usageBounds.height)
+    await expect(page.getByTestId('component-example-card')).toHaveCount(4)
     const normal = page.locator('[data-example-id="normal"]')
     await normal.getByRole('tab', { name: '查看代码', exact: true }).click()
-    await expect(normal.getByTestId('scene-code')).toContainText('ConfirmationCard')
+    await expect(normal.getByTestId('scene-code')).toContainText('ConfirmationSample')
     await expect(page.getByTestId('basic-sample')).toBeVisible()
     await normal.getByRole('tab', { name: '组件预览', exact: true }).click()
     await expect(normal.getByRole('group', { name: '请求权限', exact: true })).toBeVisible()
@@ -818,10 +956,11 @@ test(
     await page.goto(new URL('/confirmation-example.html', fixture.url).href)
     const selection = page.locator('[data-example-id="selection"]')
     const toggle = selection.getByTestId('hil-question-toggle')
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await expect(selection.getByRole('checkbox')).toHaveCount(0)
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await expect(selection.getByRole('checkbox')).toHaveCount(4)
     await toggle.focus()
     await page.keyboard.press('Enter')
+    await toggle.click()
     await selection.getByTestId('hil-subset-all-0').click()
     await expect(selection.getByRole('button', { name: '确认授权', exact: true })).toBeDisabled()
     await expect(selection.getByRole('button', { name: '拒绝', exact: true })).toBeEnabled()
@@ -843,7 +982,7 @@ test(
     await expect(custom.getByRole('group', { name: '请求文件访问权限', exact: true })).toBeVisible()
     await expect(selection.getByTestId('hil-question-toggle')).toHaveAttribute(
       'aria-expanded',
-      'false'
+      'true'
     )
     assert.deepEqual(errors, [])
   }
