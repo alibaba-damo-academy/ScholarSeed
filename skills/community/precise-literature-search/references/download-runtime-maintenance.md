@@ -87,6 +87,15 @@ Never delete locks, profiles or private state to force capacity. Use
 remainder; it uses the same embedded lease owner. Successful PDFs and saved
 per-paper actions survive connection failures.
 
+If this Desktop does not own an old run's lease, it cannot confirm that the
+previous browser and download workers stopped. If the original Desktop is still
+running, return to it, stop the adapter and use the abandonment command there.
+If it is gone, leave the old run, reference and locks intact. An empty status
+in the new instance is not proof of cleanup. Neither `verify-manual` nor
+`skip-and-read` bypasses the release required to finish the run. To continue
+without the original owner, start a new task, select and authorize the papers
+again, and use only that task's own download or manual PDF targets.
+
 The old `browser_pool.py` CLI is only for explicit maintenance of pre-existing
 external-browser leases. It must not create a browser or login template for
 an embedded run. Old data stays untouched; migration requires a separate decision.

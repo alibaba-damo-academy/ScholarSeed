@@ -68,6 +68,12 @@ scholarseed-skill-python "$SKILL_DIR/scripts/embedded.py" abandon --run-dir "$RU
 手工 PDF 验证、失败重试、跳过剩余论文使用 `download_recovery.py`，它使用相同内置租约。
 连接失败仍保留成功 PDF 和逐篇恢复信息。
 
+若当前 Desktop 不拥有旧任务的租约，它无法确认原浏览器与下载进程都已退出。若原 Desktop
+仍在运行，请回到该实例，停止适配器后执行上述放弃命令。若原实例已退出，保留旧任务、
+租约引用和锁；新实例的状态为空不是清理凭据。`verify-manual` 和 `skip-and-read` 都不能
+跳过结束任务所需的租约释放。若要继续，另建任务，重新选择并授权论文，只使用新任务提供的
+下载或手工 PDF 目标。
+
 旧 `browser_pool.py` CLI 仅供明确维护历史外部浏览器租约，不用于内置任务启动浏览器
 或创建登录模板。旧数据保持不动，迁移须另行决定。
 

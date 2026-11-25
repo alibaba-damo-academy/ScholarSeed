@@ -168,6 +168,9 @@ class NoRedirect(HTTPRedirectHandler):
 
 class LeasePool:
     abandon_command: str
+    other_pool_message = (
+        "Run belongs to a different browser pool; use its original pool configuration"
+    )
 
     def __init__(self, root):
         self.root = Path(root).expanduser().resolve()
@@ -216,9 +219,7 @@ class LeasePool:
             with self.locked():
                 ref = read_json(ref_path) if path_exists(ref_path) else None
                 if ref and ref.get("pool") != str(self.root):
-                    raise PoolError(
-                        "Run belongs to a different browser pool; use its original pool configuration"
-                    )
+                    raise PoolError(self.other_pool_message)
                 states = [self.state(slot) for slot in range(1, CAPACITY + 1)]
                 owned = next((s for s in states if s and s.get("run_dir") == str(run_dir)), None)
                 if owned:
