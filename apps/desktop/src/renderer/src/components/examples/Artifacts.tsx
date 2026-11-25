@@ -1,8 +1,8 @@
 import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Artifact, ArtifactGroup, type ArtifactProps } from '../business/Artifact'
-import { Button } from '../ui'
-import { Scene, instanceCode, type SceneReference } from './Scene'
+import { instanceCode, type SceneReference } from './Scene'
+import { bilingualTitle, ExampleControls, ExampleGrid } from './Example'
 import type { SessionArtifact } from '../../model'
 import previewFirst from '../../assets/banner2.webp'
 import previewSecond from '../../assets/banner3.webp'
@@ -127,39 +127,26 @@ export function ArtifactScenes({
   reference?: SceneReference
 }): JSX.Element {
   const { t } = useTranslation('examples')
-  const [scene, setScene] = useState<ArtifactScene>('single')
   const [revision, setRevision] = useState(0)
-  const selected = SCENES[kind].find((item) => item.id === scene) ?? SCENES[kind][0]
-  const code = instanceCode('ArtifactSample', './Artifacts', { kind, scene })
+  const scenes = SCENES[kind]
   return (
-    <Scene
-      controls={
-        <div
-          role="group"
-          aria-label={t('artifactPreview.scenes')}
-          className="flex flex-wrap items-center gap-[var(--vds-space-2)]"
-        >
-          {SCENES[kind].map((item) => (
-            <Button
-              key={item.id}
-              size="sm"
-              variant={scene === item.id ? 'primary' : 'outline'}
-              aria-pressed={scene === item.id}
-              onClick={() => setScene(item.id)}
-            >
-              {t(item.labelKey)}
-            </Button>
-          ))}
-        </div>
-      }
-      description={t(selected.descriptionKey)}
-      code={code}
-      label={t(selected.labelKey)}
-      reference={reference}
-      onReset={() => setRevision((value) => value + 1)}
-      testId="artifact-scene"
-    >
-      <ArtifactSample key={`${scene}-${revision}`} kind={kind} scene={scene} />
-    </Scene>
+    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+      <ExampleControls onReset={() => setRevision((value) => value + 1)} />
+      <ExampleGrid
+        examples={scenes.map((item) => {
+          const title = bilingualTitle(t(item.labelKey), t(item.labelKey, { lng: 'en' }))
+          const code = instanceCode('ArtifactSample', './Artifacts', { kind, scene: item.id })
+          return {
+            id: item.id,
+            title,
+            description: t(item.descriptionKey),
+            code,
+            wide: false,
+            reference: reference?.(() => [title], code),
+            preview: <ArtifactSample key={`${item.id}-${revision}`} kind={kind} scene={item.id} />,
+          }
+        })}
+      />
+    </div>
   )
 }

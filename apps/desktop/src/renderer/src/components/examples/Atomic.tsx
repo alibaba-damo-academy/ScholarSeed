@@ -1,24 +1,17 @@
-import { useState, type ReactNode } from 'react'
+import { useContext, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ParseKeys } from 'i18next'
-import { Button } from '../ui'
-import { Scene, type SceneReference } from './Scene'
-import pageSource from './ComponentsPage.tsx?raw'
-
-function atomicCode(id: string, source: string): string {
-  const start = `{/* atomic:${id}:start */}`
-  const end = `{/* atomic:${id}:end */}`
-  const offset = source.indexOf(start)
-  const endOffset = source.indexOf(end, offset)
-  if (offset < 0 || endOffset < 0) throw new Error(`Atomic example source missing: ${id}`)
-  return source.slice(offset + start.length, endOffset).trim()
-}
+import { instanceCode, type SceneReference } from './Scene'
+import { bilingualTitle, ExampleControls, ExampleGrid } from './Example'
+import { AtomicInstanceContext } from './context'
+import { wideComponentExamples } from './catalog'
 
 export interface AtomicVariant {
   id: string
   labelKey: Extract<ParseKeys<'examples'>, `atomicPreview.${string}.label`>
   descriptionKey: Extract<ParseKeys<'examples'>, `atomicPreview.${string}.description`>
   sample: ReactNode
+  code?: string
   options?: ReactNode
 }
 
@@ -26,55 +19,58 @@ export function AtomicScenes({
   variants,
   reference,
   onReset,
-  source = pageSource,
+  controls,
   sampleClassName = 'grid min-w-0 gap-[var(--vds-space-4)]',
 }: {
   variants: AtomicVariant[]
   reference?: SceneReference
   onReset?: () => void
-  source?: string
+  controls?: ReactNode
   sampleClassName?: string
 }): ReactNode {
   const { t } = useTranslation('examples')
-  const [index, setIndex] = useState(0)
   const [revision, setRevision] = useState(0)
-  const selected = variants[index] ?? variants[0]
-  return (
-    <Scene
-      tabsInHeader
-      controls={
-        <div
-          role="group"
-          aria-label={t('generalPreview.variants')}
-          className="flex flex-wrap gap-[var(--vds-space-2)]"
-        >
-          {variants.map((variant, position) => (
-            <Button
-              key={variant.id}
-              size="sm"
-              variant={position === index ? 'primary' : 'outline'}
-              aria-pressed={position === index}
-              onClick={() => setIndex(position)}
-            >
-              {t(variant.labelKey)}
-            </Button>
-          ))}
-        </div>
-      }
-      description={t(selected.descriptionKey)}
-      label={t(selected.labelKey)}
-      code={atomicCode(selected.id, source)}
-      reference={reference}
-      options={selected.options}
-      onReset={() => {
-        onReset?.()
-        setRevision((value) => value + 1)
-      }}
-      testId="atomic-scene"
-    >
-      <div key={selected.id + revision} className={sampleClassName}>
-        {selected.sample}
+  const instance = useContext(AtomicInstanceContext)
+  if (instance) {
+    const variant = variants.find((variant) => variant.id === instance)
+    return variant ? (
+      <div className={sampleClassName}>
+        {variant.options}
+        {variant.sample}
       </div>
-    </Scene>
+    ) : null
+  }
+  return (
+    <div className="grid min-w-0 gap-[var(--vds-space-4)]" data-testid="atomic-scenes">
+      <ExampleControls
+        onReset={() => {
+          onReset?.()
+          setRevision((value) => value + 1)
+        }}
+      >
+        {controls}
+      </ExampleControls>
+      <ExampleGrid
+        examples={variants.map((variant) => {
+          const code =
+            variant.code ?? instanceCode('AtomicExample', './ComponentsPage', { id: variant.id })
+          const title = bilingualTitle(t(variant.labelKey), t(variant.labelKey, { lng: 'en' }))
+          return {
+            id: variant.id,
+            title,
+            description: t(variant.descriptionKey),
+            wide: wideComponentExamples.has(variant.id.split(':')[0]),
+            code,
+            reference: reference?.(() => [title], code),
+            preview: (
+              <div key={variant.id + revision} className={sampleClassName}>
+                {variant.options}
+                {variant.sample}
+              </div>
+            ),
+          }
+        })}
+      />
+    </div>
   )
 }

@@ -1,5 +1,6 @@
 import { createContext, type ReactNode } from 'react'
-export const SceneHeaderContext = createContext<HTMLElement | null>(null)
+
+export const AtomicInstanceContext = createContext<string | null>(null)
 
 export const ExampleNavigationContext = createContext<{
   category: string
