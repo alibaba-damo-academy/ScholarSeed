@@ -204,8 +204,10 @@ export async function createLiteratureSearch(
   return payload.task
 }
 
-export async function listLiteratureSearches(): Promise<LiteratureSearchTask[]> {
-  const payload = await searchRequest<{ items: LiteratureSearchTask[] }>()
+export async function listLiteratureSearches(
+  signal?: AbortSignal
+): Promise<LiteratureSearchTask[]> {
+  const payload = await searchRequest<{ items: LiteratureSearchTask[] }>('', { signal })
   return payload.items
 }
 
@@ -353,7 +355,11 @@ export async function listAllLiteratures(
   }
 }
 export const getLiterature = (id: string, projectId?: string): Promise<LiteratureDetail> =>
-  request(`/literatures/${encodeURIComponent(id)}`, { cache: 'no-store' }, { project_id: projectId })
+  request(
+    `/literatures/${encodeURIComponent(id)}`,
+    { cache: 'no-store' },
+    { project_id: projectId }
+  )
 export const updateLiterature = (
   id: string,
   update: LiteratureUpdate,

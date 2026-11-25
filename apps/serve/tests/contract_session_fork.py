@@ -311,7 +311,10 @@ class ForkTests(unittest.TestCase):
         self.append(
             "done",
             PRODUCT_EVENT_USER_MESSAGE,
-            {"text": "question", "refs": [{"type": "file", "id": "paper", "path": str(attachment)}]},
+            {
+                "text": "question",
+                "refs": [{"type": "file", "id": "paper", "path": str(attachment)}],
+            },
             source_id=source_id,
         )
         self.append(
@@ -376,7 +379,8 @@ class ForkTests(unittest.TestCase):
                     child_id, "paper"
                 )
                 self.assertEqual(
-                    Path(child_attachment), Path(child.runtime_workdir) / attachment.relative_to(source)
+                    Path(child_attachment),
+                    Path(child.runtime_workdir) / attachment.relative_to(source),
                 )
                 self.assertEqual(Path(child_attachment).read_bytes(), b"original attachment")
                 self.assertEqual(report.read_text(encoding="utf-8"), "original")
@@ -614,6 +618,7 @@ class ForkTests(unittest.TestCase):
                     self.owner,
                     "owner",
                     fork_origin=origin,
+                    session_id="failed-fork",
                 )
             )
         self.assertEqual(status, 500, payload)
@@ -909,6 +914,10 @@ class ForkTests(unittest.TestCase):
                 )[0]["error"],
                 SESSION_FORK_INVALID,
             )
+            for invalid in ("", " "):
+                with self.subTest(invalid=invalid):
+                    payload, status = self.open({"fork_session_id": invalid})
+                    self.assertEqual((payload["error"], status), (SESSION_FORK_INVALID, 400))
             with self.assertRaises(SessionAccessError):
                 self.open(
                     {"fork_session_id": "source", "fork_turn_id": "done"},
