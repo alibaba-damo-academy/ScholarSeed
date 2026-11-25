@@ -6658,7 +6658,7 @@ function Reentry({ item }: { item: Extract<ConvItem, { kind: 'reentry' }> }): Re
   )
 }
 
-function UserBubble({
+export function UserBubble({
   item,
   messageEditing,
   forkAnchor,
@@ -6666,6 +6666,7 @@ function UserBubble({
   running,
   onRewind,
   sentAt,
+  actions,
 }: {
   item: Extract<ConvItem, { kind: 'user' }>
   messageEditing: MessageEditing
@@ -6674,6 +6675,7 @@ function UserBubble({
   running: boolean
   onRewind: (anchor: number) => Promise<string | null>
   sentAt?: number
+  actions?: React.ReactNode
 }): React.JSX.Element {
   const { t, i18n: localization } = useTranslation('components')
   const { t: assistantText } = useTranslation('assistant')
@@ -7212,6 +7214,7 @@ function UserBubble({
           </div>
           {hasMessageText && item.text && (
             <MessageActions alignEnd>
+              {actions}
               {sentAt !== undefined && Number.isFinite(sentAt) && (
                 <time
                   dateTime={new Date(sentAt).toISOString()}

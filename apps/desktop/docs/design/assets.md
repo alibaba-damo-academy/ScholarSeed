@@ -57,13 +57,26 @@ preview/code switching, and copying.
 - Show meaningful variants in separate cards. Size and supported states belong
   in shared compact controls with a reset action. Use left-aligned underline tabs
   for genuine categories, rather than adding a card for each size/state pair.
+- Describe each component as its name, example categories and child examples,
+  configuration names and values, then composition categories and their examples.
+  Preserve existing categories when adding coverage. A dimension represented by
+  its own category must not also appear as a duplicate configuration control.
+  Conversation examples reuse the actual message bubble, revision editor and
+  attachment components; example hosts do not recreate their appearance.
 - Without classification tabs or configuration controls, align reset with the usage heading.
   With classification tabs, state switches or other configuration controls, keep reset in the controls row.
+  Text-message categories without configuration controls keep reset at the usage heading:
+  regular messages show short then long previews in separate full-width rows,
+  while message editing is a separate category using the real revision editor.
   Both basic previews and usage cards expose one code-copy action, without a duplicate reference-copy action.
 - Use two columns when space permits and a single column in narrow containers.
   Cards in the same row stretch to equal height; their preview backgrounds reach
-  the same bottom edge. Content-heavy samples retain natural height within their column;
-  component-wide metadata must not force usage cards to span both columns.
+  the same bottom edge. Content-heavy samples can explicitly use `fullWidth` to
+  occupy a full row with natural height, such as multiple-image, multiple-file
+  and mixed-reference compositions. Component-wide metadata must not force all
+  usage cards to span both columns.
+- Preview/code switching preserves the preview canvas height. Code scrolls inside
+  that canvas; switching mode must not resize the card or adjacent examples.
 - Keep each card's title and 28px preview/code controls vertically centered in one
   row. Put its description on an independent full-width row, with a 12px visual
   text gap, single-line ellipsis, and an overflow tooltip for the complete text.

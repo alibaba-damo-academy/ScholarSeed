@@ -1,4 +1,51 @@
 {
+  "researchSamples": {
+    "question": "Research question: compare sequence representations, geometric constraints and diffusion modelling for protein structure prediction, explaining the problem addressed by each approach.",
+    "scope": "Search scope: examine recent methods, public evaluations and reproducible experiments. Record the search date and distinguish preprints from peer-reviewed versions.",
+    "methods": "Method mapping: summarize input features, architecture, training objectives and inference steps. Group related methods before identifying their key differences.",
+    "data": "Data audit: record dataset sources and cut-off dates. Check for homologous sequences, duplicate structures and leakage across temporal splits.",
+    "metrics": "Evaluation: consider structural accuracy, confidence, inference time and computing resources. Do not rank results from incompatible datasets together.",
+    "controls": "Controls: prioritize baselines with matching data splits and comparable computing budgets. Flag claims that lack supporting ablation studies.",
+    "uncertainty": "Uncertainty: distinguish single runs from results across multiple seeds. Preserve confidence intervals, failure cases and reported limitations.",
+    "evidence": "Evidence tracking: retain the paper title, section, figure number and source excerpt for each key claim. Abstract-only evidence must not be presented as a verified full experiment.",
+    "limitations": "Limitations: discuss monomers and complexes separately, and distinguish static structures from conformational changes. A single leaderboard cannot establish experimental performance.",
+    "reproducibility": "Reproduction plan: check source code, weight licences, dependency versions and run parameters. List undisclosed training details as open questions.",
+    "output": "Deliverables: produce a method comparison table, research timeline, disputed findings and evidence gaps, followed by a prioritized reading list.",
+    "nextStep": "Next step: start with a lightweight reproducible baseline and design leakage checks and ablations. This is a research task example, not a completed experimental result.",
+    "annotationDesign": "The experimental draft proposes splitting data by sequence family and retaining an independent future test set.",
+    "annotationEvidence": "Inference times in the review table come from different hardware settings and cannot yet establish computational efficiency.",
+    "commentDesign": "Check whether homologous sequences cross splits and record the deduplication threshold in the reproduction notes.",
+    "commentEvidence": "Add GPU model, batch size and input length before comparing per-sample inference times.",
+    "selectionPurpose": "Research objective · Introduction",
+    "selectionData": "Data split · Methods",
+    "selectionValidation": "Validation plan · Experiments",
+    "quotePurpose": "The proposed study asks whether geometric priors improve structure prediction for low-homology sequences. This excerpt states an objective rather than an experimental finding.",
+    "quoteData": "Training and evaluation will be split by protein family to prevent near-duplicate sequences crossing sets. Split manifests should be versioned with the experiments.",
+    "quoteValidation": "The validation plan includes repeated seeds, an ablation without geometric constraints and error-distribution analysis on an independent test set."
+  },
+  "messageExamples": {
+    "regular": "Regular messages",
+    "edit": "Edit text message",
+    "editDescription": "Reuse the conversation message editor and inspect the result after editing or cancelling.",
+    "localEdit": "This example edits local message data only; it does not create a real task branch."
+  },
+  "contextExamples": {
+    "categories": "Example categories",
+    "types": "Reference type",
+    "states": "State",
+    "description": "{{type}} presentation and interactions {{state}}.",
+    "items": {
+      "image": "Image",
+      "file": "File",
+      "annotation": "Annotation",
+      "selection": "Text selection",
+      "skill": "Skill reference",
+      "session": "Message reference",
+      "images": "Multiple images",
+      "files": "Multiple files",
+      "mixed": "Mixed reference types"
+    }
+  },
   "detail": {
     "upstreamPurpose": "Compose {{name}} in generated conversation interfaces.",
     "upstreamUsage": "Adjust sample data and compare real conversation and canvas presentations with the existing JSON editor and interactions.",
