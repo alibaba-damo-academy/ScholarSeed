@@ -7,7 +7,7 @@ const wheelCache = require('./wheels.cjs')
 const { timed, timedAsync } = require('../../../../scripts/shared/timing.cjs')
 const assembly = require('./assembly.cjs')
 const compression = require('./compression.cjs')
-const { ARCHIVES_DIRECTORY, runtimeTreeEvidence, runtimeComponent, freezeRuntimeManifest } = require('./windows-runtime.cjs')
+const { ARCHIVES_DIRECTORY, runtimeTreeEvidence, runtimeComponent, restoreReviewedArchive, freezeRuntimeManifest } = require('./windows-runtime.cjs')
 const { artifact: texliveArtifact, probe: probeTexlive, PLATFORM_DIRECTORY, stageVerifiedTexlive } = require('../../runtime/texlive.cjs')
 const { artifact: powershellArtifact, probe: probePowerShell, stageVerifiedPowerShell } = require('../../runtime/powershell.cjs')
 const { SKILL_PYTHON_MODULE, skillPythonLauncherPath, writeSkillPythonLauncher } = require('../../runtime/python.cjs')
@@ -169,7 +169,12 @@ async function bundle(context, target, environment) {
     else context.pythonInstallation = await assembly.stageSync(uv, python, requirements, wheelsRoot, environment,
       context.verificationRoot || undefined, prepared.source_builds)
   } else {
-    await assembly.installSources(uv, python, requirements, wheelsRoot, wheelsRoot, environment, prepared.source_builds)
+    // Clang debug symbols in fastcdc embed pip's random source and object paths.
+    // The source-wheel cache identity includes CFLAGS.
+    const sourceEnvironment = process.platform === 'darwin'
+      ? {...environment, CFLAGS: [environment.CFLAGS, '-g0'].filter(Boolean).join(' ')}
+      : environment
+    await assembly.installSources(uv, python, requirements, wheelsRoot, wheelsRoot, sourceEnvironment, prepared.source_builds)
     assembly.synchronize(uv, python, requirements, wheelsRoot, environment)
   }
   run(python, ['-I', '-B', helper, 'snapshot', '--plan', plan, '--requirements', requirements, '--output', inventory,
@@ -340,7 +345,8 @@ async function packWindowsComponents(context, args, environment) {
   }
   const fullInventory = archives.map((archive, index) => {
     const entry = context.componentCache?.entries[kinds[index]]
-    return entry ? cache.reuse(archive, entry.fullInventory) : cache.measure(python, archive, environment, kinds[index], true)
+    return entry ? cache.reuse(archive, entry.fullInventory) : restoreReviewedArchive(kinds[index], archive,
+      cache.measure(python, archive, environment, kinds[index], true), python, environment)
   })
   const measured = fullInventory.map(cache.summary)
   if (!Array.isArray(measured) || measured.length !== 3 ||

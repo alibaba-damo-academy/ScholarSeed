@@ -63,25 +63,30 @@ const plugin: Plugin = {
       const localization = createLocalization('zh', resources, {report: () => undefined})
       const AtomicInstance = React.lazy(async () => {
         await import('/browser.ts')
-        const {AtomicExample,ToggleExamples,ComponentSample,ConversationMaterialExample} = await import('/components/examples/ComponentsPage.tsx')
+        const {AtomicExample,ToggleExamples,ComponentSample,ConversationMaterialExample,ContextScenes,TextMessageExample,ConversationMaterialScenes} = await import('/components/examples/ComponentsPage.tsx')
         const {OpenUIScenes} = await import('/components/examples/OpenUI.tsx')
         const {ProcessingScenes} = await import('/components/examples/Processing.tsx')
         const {StoreProvider} = await import('/store.tsx')
         const {ToastProvider} = await import('/components/ui')
+        const {DocumentWorkspace,DocumentWorkspaceContext} = await import('/features/workbench/workspace.ts')
+        const documents = new DocumentWorkspace({load:async()=>{throw new Error('document not configured for this fixture')}})
         return {default: () => {
           const query = new URLSearchParams(location.search)
-          const sample = query.has('processing')
+          const sample = query.get('template') === 'context' ? React.createElement(ContextScenes)
+            : query.get('template') === 'text' ? React.createElement(TextMessageExample)
+            : query.get('template') === 'messages' ? React.createElement(ConversationMaterialScenes,{material:'messages'})
+            : query.has('processing')
             ? React.createElement(ProcessingScenes, {kind:'plan', renderMaterial:(material,scene) => React.createElement(ConversationMaterialExample,{material,initialState:scene,compact:true})})
             : query.has('upstream')
             ? query.has('scenes') ? React.createElement(OpenUIScenes, {name:query.get('upstream')}) : React.createElement(ComponentSample, {id:'openui-'+query.get('upstream')})
             : query.has('toggle-examples') ? React.createElement(ToggleExamples) : React.createElement(AtomicExample, {id:query.get('instance') ?? 'collapsible:0'})
-          return React.createElement(ToastProvider, null, React.createElement(StoreProvider, {assistantSources: []}, sample))
+          return React.createElement(DocumentWorkspaceContext.Provider,{value:documents},React.createElement(ToastProvider, null, React.createElement(StoreProvider, {assistantSources: []}, sample)))
         }}
       })
       function Showroom() {
         if (location.search.includes('atomic-instance')) return React.createElement(React.Suspense, null, React.createElement(AtomicInstance))
         if (location.search.includes('unequal')) return React.createElement(ExampleGrid, {examples: [
-          {id:'tall',wide:true,title:'Tall',description:'Detailed sample',code:'<div />',preview:React.createElement('div', null, Array.from({length:12},(_,index) => React.createElement('p',{key:index},'Sample line ' + index)))},
+          {id:'tall',wide:true,title:'Tall',description:'Detailed sample',code:Array.from({length:200},(_,index)=>'// Code line ' + index).join('\\n'),preview:React.createElement('div', null, Array.from({length:12},(_,index) => React.createElement('p',{key:index},'Sample line ' + index)))},
           {id:'short',wide:true,title:'Short',description:'Compact sample',code:'<span />',preview:React.createElement('span',null,'Compact')},
         ]})
         if (location.search.includes('layout')) return React.createElement(ExampleNavigationContext.Provider, {
@@ -122,6 +127,180 @@ const plugin: Plugin = {
 }
 
 test(
+  'conversation templates retain states, expose all reference types and edit real message text',
+  { timeout: 90_000 },
+  async (context) => {
+    const fixture = await renderFixture(ROOT, {
+      launch: () => chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL }),
+      create: (config) => createServer({ ...config, plugins: [...(config.plugins ?? []), plugin] }),
+    })
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(
+      new URL('/confirmation-example.html?showroom&atomic-instance&template=context', fixture.url)
+        .href
+    )
+    await expect(page.getByTestId('component-example-card')).toHaveCount(9)
+    const [simple, multiple, files] = await Promise.all([
+      page.locator('[data-example-id="image"]').boundingBox(),
+      page.locator('[data-example-id="images"]').boundingBox(),
+      page.locator('[data-example-id="files"]').boundingBox(),
+    ])
+    assert.ok(simple && multiple && files && multiple.width > simple.width * 1.9)
+    assert.equal(multiple.x, files.x)
+    assert.ok(files.y >= multiple.y + multiple.height)
+    for (const id of [
+      'image',
+      'file',
+      'annotation',
+      'selection',
+      'skill',
+      'session',
+      'images',
+      'files',
+      'mixed',
+    ]) {
+      await expect(page.locator(`[data-example-id="${id}"]`)).toHaveCount(1)
+    }
+    await expect(
+      page.locator('[data-example-id="mixed"] [data-attachment-scene="before"]')
+    ).toHaveCount(1)
+    await expect(
+      page.locator('[data-example-id="mixed"] [data-attachment-scene="before"]')
+    ).toHaveCSS('flex-wrap', 'nowrap')
+    await expect(
+      page.locator('[data-example-id="mixed"] [data-attachment-scene="before"]')
+    ).toHaveCSS('overflow-x', 'auto')
+    const file = page.locator('[data-example-id="file"]')
+    const [fileCanvas, fileList] = await Promise.all([
+      file.getByTestId('example-preview').boundingBox(),
+      file.locator('[data-slot="attachment-list"]').boundingBox(),
+    ])
+    assert.ok(fileCanvas && fileList && Math.abs(fileList.x - fileCanvas.x) < 1)
+    await file.locator('[data-slot="attachment-list"]').hover()
+    const removeFile = file.getByRole('button', {
+      name: '移除附件 protein-folding-survey.pdf',
+      exact: true,
+    })
+    await expect(removeFile).toBeVisible()
+    assert.equal(
+      await removeFile.evaluate((button) => {
+        const box = button.getBoundingClientRect()
+        for (let ancestor = button.parentElement; ancestor; ancestor = ancestor.parentElement) {
+          const style = getComputedStyle(ancestor)
+          if (!/(auto|scroll|hidden)/.test(style.overflowX)) continue
+          const clip = ancestor.getBoundingClientRect()
+          if (box.left < clip.left - 1 || box.right > clip.right + 1) return false
+        }
+        return true
+      }),
+      true
+    )
+    await page
+      .locator('[data-example-id="selection"]')
+      .getByRole('button', { name: '3 条划词', exact: true })
+      .hover()
+    const quotes = ['研究目的 · 引言', '数据划分 · 方法', '验证方案 · 实验']
+    const contents: string[] = []
+    for (const name of quotes) {
+      const quote = page.getByRole('button', { name, exact: true })
+      await expect(quote).toBeVisible()
+      contents.push(await quote.innerText())
+    }
+    assert.equal(new Set(contents).size, 3)
+    const imageRemove = page
+      .locator('[data-example-id="mixed"]')
+      .getByRole('button', { name: '移除图片 depth-estimation.png', exact: true })
+    await page.locator('[data-example-id="mixed"]').getByTestId('attachment-images').hover()
+    assert.equal(
+      await imageRemove.evaluate((button) => {
+        const box = button.getBoundingClientRect()
+        for (let ancestor = button.parentElement; ancestor; ancestor = ancestor.parentElement) {
+          const style = getComputedStyle(ancestor)
+          if (!/(auto|scroll|hidden)/.test(style.overflowX)) continue
+          const clip = ancestor.getBoundingClientRect()
+          if (box.left < clip.left - 1 || box.right > clip.right + 1) return false
+        }
+        return true
+      }),
+      true
+    )
+    await expect(page.getByRole('tab', { name: '状态', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('tablist', { name: '状态', exact: true })).toHaveCount(1)
+    await page.getByRole('tab', { name: '发送后', exact: true }).click()
+    await expect(
+      page.locator('[data-example-id="mixed"] [data-attachment-scene="after"]')
+    ).toHaveCount(1)
+    const mixed = page.locator('[data-example-id="mixed"]')
+    const layers = await Promise.all(
+      [
+        'context-sent-selections',
+        'context-sent-images',
+        'context-sent-files',
+        'context-sent-inline',
+      ].map((id) => mixed.getByTestId(id).boundingBox())
+    )
+    for (let index = 1; index < layers.length; index++) {
+      assert.ok(
+        layers[index - 1] &&
+          layers[index] &&
+          layers[index]!.y >= layers[index - 1]!.y + layers[index - 1]!.height
+      )
+    }
+    await expect(mixed.getByRole('button', { name: /移除/ })).toHaveCount(0)
+    await page.goto(
+      new URL('/confirmation-example.html?showroom&atomic-instance&template=messages', fixture.url)
+        .href
+    )
+    for (const name of ['常规消息', '编辑文字消息'])
+      await expect(page.getByRole('tab', { name, exact: true })).toHaveCount(1)
+    await expect(page.getByRole('tab', { name: '常规消息', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    await expect(page.getByRole('tab', { name: '历史与末条回复', exact: true })).toHaveCount(0)
+    const [longMessage, shortMessage] = await Promise.all([
+      page.locator('[data-example-id="long"]').boundingBox(),
+      page.locator('[data-example-id="short"]').boundingBox(),
+    ])
+    assert.ok(longMessage && shortMessage && longMessage.y >= shortMessage.y + shortMessage.height)
+    assert.equal(longMessage.width, shortMessage.width)
+    const [categories, reset] = await Promise.all([
+      page.getByRole('tablist', { name: '示例分类', exact: true }).boundingBox(),
+      page.getByRole('button', { name: '重置', exact: true }).boundingBox(),
+    ])
+    assert.ok(categories && reset && reset.y < categories.y)
+    await page.getByRole('tab', { name: '编辑文字消息', exact: true }).click()
+    await expect(page.getByTestId('message-revision-editor')).toBeVisible()
+    await expect(page.getByTestId('component-example-card')).toHaveCount(1)
+    await page.goto(
+      new URL('/confirmation-example.html?showroom&atomic-instance&template=text', fixture.url).href
+    )
+    await page.getByTestId('user-bubble').hover()
+    await page.getByRole('button', { name: '编辑', exact: true }).click()
+    const editor = page.getByTestId('message-revision-editor')
+    await expect(editor).toBeVisible()
+    const input = editor.getByRole('textbox')
+    const original = await input.inputValue()
+    assert.ok(original.length > 100)
+    const paragraphs = original.split('\n\n')
+    assert.equal(new Set(paragraphs).size, paragraphs.length)
+    await input.fill('Cancelled change')
+    await editor.getByRole('button', { name: '取消', exact: true }).click()
+    await page.getByTestId('user-bubble').hover()
+    await page.getByRole('button', { name: '编辑', exact: true }).click()
+    await expect(editor.getByRole('textbox')).toHaveValue(original)
+    await editor.getByRole('textbox').fill('Updated message for the preview')
+    await editor.getByRole('textbox').press('Control+Enter')
+    await expect(editor).toHaveCount(0)
+    await expect(page.getByTestId('user-message-text').first()).toContainText(
+      'Updated message for the preview'
+    )
+  }
+)
+
+test(
   'two-column example cards stretch their preview canvases to the same row height',
   { timeout: 90_000 },
   async (context) => {
@@ -135,6 +314,7 @@ test(
     await page.goto(new URL('/confirmation-example.html?showroom&unequal', fixture.url).href)
     const cards = page.getByTestId('component-example-card')
     await expect(cards).toHaveCount(2)
+    const originalHeight = (await cards.first().boundingBox())!.height
     for (const mode of ['preview', 'code']) {
       if (mode === 'code')
         await cards.first().getByRole('tab', { name: '查看代码', exact: true }).click()
@@ -145,6 +325,15 @@ test(
       assert.ok(first && second && first.x < second.x)
       assert.equal(first.y, second.y)
       assert.equal(first.height, second.height)
+      assert.equal(first.height, originalHeight)
+      if (mode === 'code')
+        assert.equal(
+          await cards
+            .first()
+            .getByTestId('scene-code')
+            .evaluate((element) => element.scrollHeight > element.clientHeight),
+          true
+        )
       const canvases = page.getByTestId('example-stage')
       const [left, right] = await Promise.all([
         canvases.first().boundingBox(),

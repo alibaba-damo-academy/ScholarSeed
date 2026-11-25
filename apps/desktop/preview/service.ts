@@ -17,6 +17,7 @@ import type { RendererPreferences } from '../src/preferences.ts'
 import type {
   HealthResp,
   FilesResp,
+  FollowUpPreference,
   RuntimePreparation,
   HistoryResult,
   HistoryMessageReference,
@@ -3784,6 +3785,10 @@ export function createPreviewService(authorizeDiagnostics?: PreviewDiagnosticAut
       return
     }
     const setting = path.match(/^\/api\/serve\/settings\/([^/]+)$/)?.[1]
+    if (setting === 'follow-up' && method === 'GET') {
+      send({ mode: 'queue', revision: 0 } satisfies FollowUpPreference)
+      return
+    }
     if (setting === 'file-versions') {
       identify('/api/serve/settings/file-versions')
       if (method === 'POST') {

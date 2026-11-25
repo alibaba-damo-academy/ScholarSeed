@@ -46,8 +46,6 @@ test('conversation directory merges permission and literature confirmation into 
     [
       'prototype-overview',
       'conversation-messages',
-      'conversation-images',
-      'conversation-files',
       'conversation-context',
       'stream',
       'conversation-artifact-files',
@@ -110,8 +108,6 @@ test('conversation directory merges permission and literature confirmation into 
       '27',
       '28',
       '29',
-      '30',
-      '31',
     ]
   )
 })
@@ -122,14 +118,14 @@ test('A2UI follows workbench with the existing Canvas and OpenUI directory', () 
     {
       id: 'conversation-canvas',
       labelKey: 'a2uiPreview.canvas',
-      number: '30',
+      number: '28',
       status: 'available',
       preview: 'Canvas',
     },
     {
       id: 'conversation-openui',
       labelKey: 'a2uiPreview.components',
-      number: '31',
+      number: '29',
       status: 'available',
       directory: 'openui',
     },
@@ -151,20 +147,20 @@ test('dialogue components keep artifacts, citations, confirmation and clarificat
   assert.deepEqual(
     conversationSections[1].items.map(({ id, number }) => ({ id, number })),
     [
-      { id: 'stream', number: '05' },
-      { id: 'conversation-artifact-files', number: '06' },
-      { id: 'conversation-artifact-images', number: '07' },
-      { id: 'conversation-citation-sources', number: '08' },
-      { id: 'conversation-citation-markers', number: '09' },
-      { id: 'conversation-confirmation', number: '10' },
-      { id: 'conversation-clarify', number: '11' },
+      { id: 'stream', number: '03' },
+      { id: 'conversation-artifact-files', number: '04' },
+      { id: 'conversation-artifact-images', number: '05' },
+      { id: 'conversation-citation-sources', number: '06' },
+      { id: 'conversation-citation-markers', number: '07' },
+      { id: 'conversation-confirmation', number: '08' },
+      { id: 'conversation-clarify', number: '09' },
     ]
   )
 })
 
-test('user input exposes images, files and references as independent entries', () => {
+test('user input consolidates images and files into references and context', () => {
   assert.deepEqual(
     conversationSections[0].items.map((entry) => entry.id),
-    ['conversation-messages', 'conversation-images', 'conversation-files', 'conversation-context']
+    ['conversation-messages', 'conversation-context']
   )
 })
