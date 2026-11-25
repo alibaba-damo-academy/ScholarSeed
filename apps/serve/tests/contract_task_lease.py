@@ -66,7 +66,7 @@ from service.platform.vocabulary import (
 REPO_ROOT = Path(__file__).resolve().parents[3]
 PRECISE_SKILL = REPO_ROOT / "skills" / "community" / "precise-literature-search"
 PRECISE_STAGE = PRECISE_SKILL / "scripts" / "stage.py"
-NON_LOOPBACK_EXAMPLE = "http://192.0.2.1:43210"
+NON_LOOPBACK_EXAMPLES = ("http://192.0.2.1:43210", "http://non-loopback.invalid:43210")
 MANIFEST_VERSION = re.compile(r'^version:\s*"?([^"\r\n]+?)"?\s*$', re.MULTILINE)
 
 
@@ -1034,7 +1034,7 @@ class PreciseSearchTaskLeaseContract(unittest.TestCase):
             ("session", "run", ""),
             ("session", "run", "长" * 1024),
         ):
-            with self.subTest(fields=fields[:2]):
+            with self.subTest(session=fields[0], run=fields[1], workspace_length=len(fields[2])):
                 self.assertIsNone(signer.issue(*fields))
         self.assertIsNotNone(signer.issue("session", "run", "目录/文章"))
 
@@ -1063,11 +1063,14 @@ class PreciseSearchTaskLeaseContract(unittest.TestCase):
                 self.assertEqual(
                     download_client_environment(self.live.id, client_key), tool_environment
                 )
-        with patch.dict(
-            os.environ,
-            {DOWNLOAD_BROWSER_ENV: "desktop", INTERNAL_BASE_URL_ENV: NON_LOOPBACK_EXAMPLE},
-        ):
-            self.assertEqual(download_client_environment(self.live.id, client_key), {})
+        for address in NON_LOOPBACK_EXAMPLES:
+            with (
+                self.subTest(address=address),
+                patch.dict(
+                    os.environ, {DOWNLOAD_BROWSER_ENV: "desktop", INTERNAL_BASE_URL_ENV: address}
+                ),
+            ):
+                self.assertEqual(download_client_environment(self.live.id, client_key), {})
 
     def test_another_run_or_skill_cannot_claim_the_lease(self) -> None:
         accepted = self.client.post(
