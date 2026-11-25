@@ -22,16 +22,17 @@ For backend engineers contributing to Desktop pages: find components by intent, 
 
 ## Ownership / Dependency
 
-| Layer | How to reuse it |
-| --- | --- |
-| `components/ui` | Choose buttons, inputs, tables, menus, and feedback by intent; drive them with props and do not connect business APIs. |
-| `components/primitive` | Mechanisms such as Markdown, attachments, and floating surfaces; read the source to confirm runtime and input assumptions. |
-| `components/business` | Complete business areas such as accounts, sessions, projects, and skills; compose them through existing consumers instead of treating them as context-free UI. |
-| `features` / `shell` | Connect APIs and state and compose pages; keep business data and actions with their respective owners. |
+| Layer                  | How to reuse it                                                                                                                                                |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `components/ui`        | Choose buttons, inputs, tables, menus, and feedback by intent; drive them with props and do not connect business APIs.                                         |
+| `components/primitive` | Mechanisms such as Markdown, attachments, and floating surfaces; read the source to confirm runtime and input assumptions.                                     |
+| `components/business`  | Complete business areas such as accounts, sessions, projects, and skills; compose them through existing consumers instead of treating them as context-free UI. |
+| `features` / `shell`   | Connect APIs and state and compose pages; keep business data and actions with their respective owners.                                                         |
 
 These are React renderer assets. The Python backend provides data through APIs; reuse these assets in the renderer when building interfaces.
 
 <a id="从需求到可运行页面"></a>
+
 ## From Requirements to a Running Page
 
 1. Search the catalog by intent, such as “form,” “search selection,” or “details drawer.” You can also run `npm run ui-find Q="表单"` from the repository root.
@@ -42,7 +43,38 @@ These are React renderer assets. The Python backend provides data through APIs; 
 
 Selection tips: use Select for choosing form values and DropdownMenu for actions; Tooltip for short explanations and Popover for interactive floating surfaces; Alert for persistent notices and Toast for transient feedback; Sheet for a details side panel and AlertDialog to confirm dangerous actions. Refer to the catalog for the full set of choices and constraints.
 
+### Component detail layout
+
+The PDFE design-system categories share the detail presentation in
+`components/examples/Showcase.tsx` and `Example.tsx`. Keep the component's own
+appearance and props intact: the example host owns titles, descriptions, controls,
+preview/code switching, and copying.
+
+- Introduce the component with its Chinese/English name, concise purpose, and an
+  interactive representative preview in the right column, including complex components.
+  Stack these columns only when the available width is narrow. Follow it with unnumbered usage examples; add useful
+  compositions only when they illustrate a distinct task.
+- Show meaningful variants in separate cards. Size and supported states belong
+  in shared compact controls with a reset action. Use left-aligned underline tabs
+  for genuine categories, rather than adding a card for each size/state pair.
+- Without classification tabs or configuration controls, align reset with the usage heading.
+  With classification tabs, state switches or other configuration controls, keep reset in the controls row.
+  Both basic previews and usage cards expose one code-copy action, without a duplicate reference-copy action.
+- Use two columns when space permits and a single column in narrow containers.
+  Cards in the same row stretch to equal height; their preview backgrounds reach
+  the same bottom edge. Content-heavy samples retain natural height within their column;
+  component-wide metadata must not force usage cards to span both columns.
+- Keep each card's title and 28px preview/code controls vertically centered in one
+  row. Put its description on an independent full-width row, with a 12px visual
+  text gap, single-line ellipsis, and an overflow tooltip for the complete text.
+- Preview, displayed code, copied code, and PDFE scene references must identify
+  the same example and selected public props. Examples that import a local sample
+  helper must export that helper with its real dependencies; do not invent APIs.
+- Use the existing UI components and semantic tokens for light/dark themes.
+  Preserve every catalog entry and its existing interactive behavior.
+
 <a id="正反例"></a>
+
 ## Examples and anti-patterns
 
 The paths below apply to pages under `features/<domain>/`; adjust them for other directory depths. Business owners provide the example props; do not invent APIs:
@@ -60,11 +92,7 @@ interface NameEditorProps {
 export function NameEditor({ name, saving, onNameChange, onSave }: NameEditorProps) {
   return (
     <Card className="grid gap-[var(--vds-space-4)]">
-      <Input
-        label="名称"
-        value={name}
-        onChange={(event) => onNameChange(event.target.value)}
-      />
+      <Input label="名称" value={name} onChange={(event) => onNameChange(event.target.value)} />
       <Button loading={saving} disabled={!name.trim()} onClick={onSave}>
         保存
       </Button>
@@ -90,6 +118,7 @@ The generated catalog's English descriptions are maintained in `scripts/ci/ui-re
 Start page development once you have found a suitable component, confirmed its props and dependencies, and inspected its states in the examples. If a capability is missing, extend the owning component; do not replace source registration with a new list.
 
 <a id="ai-开发入口"></a>
+
 ## AI Development Entry Point
 
 The component reuse contract is defined by [components](components.md) and the actual registry. The public search tool is `apps/desktop/scripts/ci/find.mjs`; it does not depend on an internal development Skill.

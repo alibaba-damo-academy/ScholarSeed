@@ -860,7 +860,7 @@ async function main(argv = process.argv.slice(2)) {
     const notices = stageNotices(REPO, resourceRoot)
     const backend = path.join(resourceRoot, 'backend')
     fs.mkdirSync(backend, { recursive: true })
-    run(nativeTar(), ['-xzf', runtime.archive, '-C', backend])
+    run(nativeTar(), ['-xzf', runtime.archive, '-C', backend], { windowsHide: true })
     const python = resourcePath(backend, args.target.pythonRelative)
     verify.preflightDirectories({ platform: args.platform, repo: REPO, runDirectory, verificationRoot: args['verification-root'] ? path.resolve(args['verification-root']) : null }, python)
     const binaries = await runtimeBinaries(args.target)

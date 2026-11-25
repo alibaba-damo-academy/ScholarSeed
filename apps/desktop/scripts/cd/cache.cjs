@@ -1,4 +1,4 @@
-// Private immutable build cache. Never caches signatures, tests or acceptance.
+// Immutable build cache. Never caches signatures, tests or acceptance.
 const fs = require('node:fs')
 const path = require('node:path')
 const state = require('../shared/build-state.cjs')
@@ -8,6 +8,8 @@ const SCHEMA = 1
 const RECEIPT = 'receipt.json'
 const DATA = 'data'
 const MAX_RECEIPT = 16 * 1024 * 1024
+const MODULE_CACHE_ENV = 'GOMODCACHE'
+const MODULE_CACHE_KIND = 'go-modules'
 
 function root(environment = process.env) {
   return path.join(environment.SCHOLARSEED_BUILD_CACHE_ROOT || path.dirname(artifactCache(environment)), 'build')
@@ -65,4 +67,9 @@ function expanded(archive, expected, environment, populate) {
 function goObjects(environment, archiveSha256) {
   return state.ensurePrivateDirectory(path.join(root(environment), 'go', archiveSha256))
 }
-module.exports = { root, key, materialize, expanded, goObjects }
+function goModules(environment, inputs) {
+  const configured = environment[MODULE_CACHE_ENV]
+  if (configured && !path.isAbsolute(configured)) throw new Error('GOMODCACHE must be an absolute path')
+  return state.ensurePrivateDirectory(configured || path.join(root(environment), MODULE_CACHE_KIND, key(inputs)))
+}
+module.exports = { root, key, materialize, expanded, goObjects, goModules }

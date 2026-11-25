@@ -21,6 +21,11 @@ for (const source of ['resource', 'literature', 'session']) {
     const fixture = await preparing
     const page = await fixture.page(context)
     await page.goto(`${fixture.url}business/references.render.fixture.html?source=${source}`)
+    const columns = source === 'session' ? 3 : 4
+    await expect(page.getByRole('columnheader', { name: 'Type', exact: true })).toHaveCount(
+      source === 'session' ? 0 : 1
+    )
+    await expect(page.getByRole('row').nth(1).getByRole('cell')).toHaveCount(columns)
     const all = page.getByTestId('reference-picker-select-all')
     const kind = source === 'resource' ? 'file' : source
     const alpha = page.getByTestId(`ai-context-select-${kind}-Alpha`)

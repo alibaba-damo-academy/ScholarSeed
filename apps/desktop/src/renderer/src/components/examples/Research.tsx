@@ -1,10 +1,10 @@
 import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '../ui'
 import { Bound } from '../../../../../../../packages/ui/preview/bindings.jsx'
 import { contracts } from '../../../../../../../packages/ui/preview/catalog.mjs'
 import { researchExamples } from '../../../../../../../packages/ui/preview/samples/research.mjs'
-import { Scene, instanceCode, type SceneReference } from './Scene'
+import { instanceCode, type SceneReference } from './Scene'
+import { bilingualTitle, ExampleControls, ExampleGrid } from './Example'
 
 type ResearchKind = 'results' | 'review'
 type ResearchSurface = 'conversation' | 'sidebar'
@@ -66,43 +66,25 @@ export function ResearchScenes({
   reference?: SceneReference
 }): JSX.Element {
   const { t } = useTranslation('examples')
-  const [surface, setSurface] = useState<ResearchSurface>('conversation')
   const [revision, setRevision] = useState(0)
-  const selected = surfaces.find((item) => item.id === surface) ?? surfaces[0]
   return (
-    <Scene
-      label={t(selected.labelKey)}
-      description={t(descriptions[kind][surface])}
-      code={instanceCode('ResearchSample', './Research', { kind, surface })}
-      reference={reference}
-      testId="research-scene"
-      onReset={() => setRevision((value) => value + 1)}
-      controls={
-        <div
-          role="group"
-          aria-label={t('researchPreview.scenes')}
-          className="flex flex-wrap items-center gap-[var(--vds-space-2)]"
-        >
-          {surfaces.map((item) => (
-            <Button
-              key={item.id}
-              size="sm"
-              variant={surface === item.id ? 'primary' : 'outline'}
-              aria-pressed={surface === item.id}
-              onClick={() => setSurface(item.id)}
-            >
-              {t(item.labelKey)}
-            </Button>
-          ))}
-        </div>
-      }
-    >
-      <ResearchSample
-        key={`${kind}-${surface}-${revision}`}
-        kind={kind}
-        surface={surface}
-        onOpen={() => setSurface('sidebar')}
+    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+      <ExampleControls onReset={() => setRevision((value) => value + 1)} />
+      <ExampleGrid
+        examples={surfaces.map((item) => {
+          const title = bilingualTitle(t(item.labelKey), t(item.labelKey, { lng: 'en' }))
+          const code = instanceCode('ResearchSample', './Research', { kind, surface: item.id })
+          return {
+            id: item.id,
+            title,
+            description: t(descriptions[kind][item.id]),
+            code,
+            wide: true,
+            reference: reference?.(() => [title], code),
+            preview: <ResearchSample key={revision} kind={kind} surface={item.id} />,
+          }
+        })}
       />
-    </Scene>
+    </div>
   )
 }
