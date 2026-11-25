@@ -839,7 +839,7 @@ function WebSourcePreview({
   return (
     <Button
       unstyled
-      className="group grid w-full cursor-pointer gap-[calc(var(--vds-space-3)/2)] rounded-[var(--vds-radius-3)] py-[var(--vds-space-2)] text-left [font-weight:var(--vds-fw-regular)] focus-visible:ring-2 focus-visible:ring-[var(--vds-brand-text-primary)]"
+      className="group grid w-full min-w-0 cursor-pointer gap-[calc(var(--vds-space-3)/2)] rounded-[var(--vds-radius-3)] py-[var(--vds-space-2)] text-left [font-weight:var(--vds-fw-regular)] focus-visible:ring-2 focus-visible:ring-[var(--vds-brand-text-primary)]"
       onClick={onOpen}
     >
       <span className="flex min-w-0 items-center gap-[calc(var(--vds-space-3)/2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
@@ -860,7 +860,7 @@ function WebSourcePreview({
         {preview?.title || citationDisplay(source).title}
       </span>
       {summary && (
-        <span className="break-words text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+        <span className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)] [overflow-wrap:anywhere]">
           {summary}
         </span>
       )}
@@ -939,9 +939,13 @@ export function WebCitationLink({
       <HoverCardContent
         hosted
         aria-label={citationText('citations.webPreview')}
-        className="!w-[var(--vds-assistant-source-list-width)] !max-w-[var(--vds-popover-available-width)] rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-pophover-default)] bg-[var(--vds-surface-raised)] p-[var(--vds-space-3)] !shadow-[var(--vds-shadow-2-center)] [font-weight:var(--vds-fw-regular)]"
+        className="!w-[var(--vds-assistant-source-list-width)] !max-w-[var(--vds-popover-available-width)] rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-pophover-default)] bg-[var(--vds-surface-raised)] py-[var(--vds-space-3)] pl-[var(--vds-space-3)] pr-0 !shadow-[var(--vds-shadow-2-center)] [font-weight:var(--vds-fw-regular)]"
       >
-        <ScrollArea viewportClassName="max-h-[var(--vds-assistant-citation-expanded-max-height)]">
+        <ScrollArea
+          overlay
+          viewportClassName="max-h-[var(--vds-assistant-citation-expanded-max-height)] pr-[var(--vds-space-3)]"
+          viewportProps={{ 'aria-label': citationText('citations.webPreview') }}
+        >
           {[source, ...additionalSources].map((item) => (
             <WebSourcePreview
               key={item.url}
