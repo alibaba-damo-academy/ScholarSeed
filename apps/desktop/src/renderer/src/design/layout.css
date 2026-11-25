@@ -411,6 +411,8 @@
   --vds-reading-info-body-font-size: var(--vds-font-body-lv1);
   --vds-reading-info-title-line-height: var(--vds-lh-subhead);
   --vds-layout-pdf-panel-width: 390px;
+  --vds-layout-pdf-floating-panel-max-width: 55%;
+  --vds-layout-pdf-floating-panel-max-height: 50%;
   --vds-layout-pdf-translation-model-width: 96px;
   --vds-layout-pdf-selection-model-min-width: 100px;
   --vds-layout-pdf-translation-language-width: 100px;

@@ -5,7 +5,6 @@ import * as UI from '../ui'
 import { Markdown, Progress as TransitionProgress } from '../primitive'
 import { ToolExecution } from '../business/Execution'
 import { ConfirmationCard } from '../primitive/Confirmation'
-import { Message } from '../primitive/Message'
 import { AttachmentList } from '../primitive/AttachmentList'
 import source from './Core.tsx?raw'
 
@@ -24,8 +23,6 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
   const [value, setValue] = useState(false)
   const [tab, setTab] = useState('first')
   switch (id) {
-    case 'conversation-messages':
-      return <Message text={t('conversation.sampleText')} />
     case 'attachments':
       return (
         <AttachmentList
@@ -56,7 +53,9 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
       return (
         <ConfirmationCard
           title={t('authorization.title')}
-          description={t('authorization.command', { command: 'echo preview' })}
+          description={t('authorization.command', {
+            command: 'python summarize_papers.py --input ./literature',
+          })}
           allowLabel={t('authorization.allow')}
           denyLabel={t('authorization.deny')}
           onAllow={() => setValue(true)}

@@ -131,7 +131,7 @@ function anchorAlignedTop(
 
 function floatingPositionStyle(
   position: FloatingPosition,
-  contentSize: { height: number; width: number; verticalChrome: number },
+  contentSize: { height: number; width: number; verticalChrome: number; scrollHeight?: number },
   side: FloatingSide = 'auto',
   align: FloatingAlign = 'start',
   window: Pick<Window, 'innerWidth' | 'innerHeight'> = globalThis.window,
@@ -165,22 +165,33 @@ function floatingPositionStyle(
 
   const left = anchorAlignedLeft(position, contentSize.width, viewportWidth, align)
   const belowTop = position.bottom + sideOffset
-  const aboveTop = position.top - contentSize.height - sideOffset
-  const fitsBelow = belowTop + contentSize.height <= viewportHeight - FLOATING_VIEWPORT_PADDING
-  const fitsAbove = aboveTop >= FLOATING_VIEWPORT_PADDING
-  const resolvedSide = side === 'auto' ? (fitsBelow || !fitsAbove ? 'bottom' : 'top') : side
-  const rawTop = resolvedSide === 'top' ? aboveTop : belowTop
-  const availableHeight = Math.max(
-    0,
-    (resolvedSide === 'top'
-      ? position.top - sideOffset - FLOATING_VIEWPORT_PADDING
-      : viewportHeight - belowTop - FLOATING_VIEWPORT_PADDING) - contentSize.verticalChrome
-  )
+  const aboveSpace = position.top - sideOffset - FLOATING_VIEWPORT_PADDING
+  const belowSpace = viewportHeight - belowTop - FLOATING_VIEWPORT_PADDING
+  // Use the scroll extent when constrained so resizing the card cannot flip its side.
+  const preferredHeight = contentSize.scrollHeight ?? contentSize.height
+  let resolvedSide = side
+  if (side === 'auto') {
+    resolvedSide = 'bottom'
+    if (
+      preferredHeight > belowSpace &&
+      (preferredHeight <= aboveSpace ||
+        (contentSize.scrollHeight !== undefined && aboveSpace > belowSpace))
+    ) {
+      resolvedSide = 'top'
+    }
+  }
+  const sideSpace = resolvedSide === 'top' ? aboveSpace : belowSpace
+  const availableHeight = Math.max(0, sideSpace - contentSize.verticalChrome)
+  const height =
+    contentSize.scrollHeight === undefined
+      ? contentSize.height
+      : Math.min(contentSize.height, Math.max(0, sideSpace))
+  const rawTop = resolvedSide === 'top' ? position.top - height - sideOffset : belowTop
   return {
     ...(align === 'end' ? { right: viewportWidth - left - contentSize.width } : { left }),
     [FLOATING_AVAILABLE_HEIGHT]: `${availableHeight}px`,
     position: 'fixed',
-    top: clampFloatingTop(rawTop, contentSize.height, viewportHeight),
+    top: clampFloatingTop(rawTop, height, viewportHeight),
   }
 }
 
@@ -450,7 +461,8 @@ function useTrackedFloatingStyle(
   align: FloatingAlign = 'start',
   sideBoundaryRef?: RefObject<HTMLElement | null>,
   horizontalAnchorRef?: RefObject<HTMLElement | null>,
-  sideOffset = FLOATING_OFFSET
+  sideOffset = FLOATING_OFFSET,
+  fitAvailableHeight = false
 ): CSSProperties | undefined {
   const { anchorRef, contentRef, position, setOpen, setContentDocument } = context
   const document = usePortalDocument()
@@ -513,11 +525,12 @@ function useTrackedFloatingStyle(
           ? contentRef.current.offsetWidth
           : Math.min(contentRef.current.offsetWidth, maxWidth)
       const contentStyle = window.getComputedStyle(contentRef.current)
+      const verticalBorder =
+        parseFloat(contentStyle.borderTopWidth) + parseFloat(contentStyle.borderBottomWidth)
       const verticalChrome =
         parseFloat(contentStyle.paddingTop) +
         parseFloat(contentStyle.paddingBottom) +
-        parseFloat(contentStyle.borderTopWidth) +
-        parseFloat(contentStyle.borderBottomWidth)
+        verticalBorder
       setFloatingStyle({
         ...floatingPositionStyle(
           boundaryPosition,
@@ -525,6 +538,9 @@ function useTrackedFloatingStyle(
             height: contentRef.current.offsetHeight,
             width,
             verticalChrome,
+            scrollHeight: fitAvailableHeight
+              ? contentRef.current.scrollHeight + verticalBorder
+              : undefined,
           },
           resolvedSide,
           align,
@@ -579,6 +595,7 @@ function useTrackedFloatingStyle(
     align,
     anchorRef,
     contentRef,
+    fitAvailableHeight,
     horizontalAnchorRef,
     position,
     setOpen,
@@ -623,7 +640,8 @@ export function useFloatingContentPosition(
   align: FloatingAlign = 'start',
   sideBoundaryRef?: RefObject<HTMLElement | null>,
   positionAnchorRef?: RefObject<HTMLElement | null>,
-  sideOffset?: number
+  sideOffset?: number,
+  fitAvailableHeight?: boolean
 ): CSSProperties | undefined {
   const { position } = context
   const floatingStyle = useTrackedFloatingStyle(
@@ -633,7 +651,8 @@ export function useFloatingContentPosition(
     align,
     sideBoundaryRef,
     undefined,
-    sideOffset
+    sideOffset,
+    fitAvailableHeight
   )
 
   if (!position) return style

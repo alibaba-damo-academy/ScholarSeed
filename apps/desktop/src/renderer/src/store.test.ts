@@ -259,6 +259,7 @@ function sessionDraftHarness() {
   runInNewContext(compiled, {
     result,
     composerDraft,
+    cancelStartupTask: () => {},
     composerDraftKey,
     readComposerDrafts,
     serializeComposerDrafts,
@@ -499,6 +500,9 @@ test('project literature entry preserves conversation and opens the files litera
   }
   runInNewContext(compiled, {
     availabilityPolicy: { routeAvailable: () => true },
+    cancelStartupTask: () => {},
+    scopeRecoveryPredicate: () => () =>
+      assert.fail('Project navigation must not restore global literature'),
     rememberSessionDraft: () => {},
     literatureNavigation,
     SURFACE_RESET: {},
@@ -533,6 +537,9 @@ test('background browser registration preserves the current view, project, layou
   let state = original
   const context = {
     availabilityPolicy: { routeAvailable: () => true },
+    cancelStartupTask: () =>
+      assert.fail('Background registration must not cancel startup recovery'),
+    scopeRecoveryPredicate: () => assert.fail('Background registration must not start recovery'),
     rememberSessionDraft: () => assert.fail('Background registration must not touch the draft'),
     fixedTabForView: () => ({ id: 'browser', kind: 'browser', title: 'Browser' }),
     openFixedTab,
@@ -554,6 +561,63 @@ test('background browser registration preserves the current view, project, layou
   runInNewContext(backgroundLiterature, { ...context, literatureNavigation })
   assert.equal(state.tabs[1].libraryCategory, 'literature')
   assert.deepEqual({ ...state, tabs: [] }, original)
+})
+
+test('foreground literature navigation cannot restore the startup session it just skipped', () => {
+  const action = block(storeSource, 'openWorkbenchView: (view, options) =>', 'toggleModulePanel:')
+  const recovery = block(
+    storeSource,
+    'const scopeRecoveryPredicate = useCallback(',
+    'const startupTask = useRef<'
+  )
+  const restore = block(
+    storeSource,
+    'function restoreScopeConversation(',
+    'type LanguageSwitchRequestResult'
+  )
+  const compiled = transformSync(
+    `${recovery}; ${restore}; const actions = {${action}}; actions.openWorkbenchView('literature')`,
+    { loader: 'ts' }
+  ).code
+  const current = {
+    mainView: 'literature',
+    homeSelectedProjectId: null,
+    activeSession: null,
+    tabs: [],
+    activeTab: 'literature',
+  }
+  const marker = {
+    locallySkippedSession: null as string | null,
+    manualRecovery: { needsManualAcknowledgement: false },
+  }
+  let reads = 0
+  runInNewContext(compiled, {
+    availabilityPolicy: { routeAvailable: () => true },
+    useCallback: (callback: unknown) => callback,
+    recoveryMarkerRef: { current: marker },
+    window: { localStorage: {}, scholarseed: { getTaskRecoveryStatus: () => {} } },
+    cancelStartupTask: (keepView: boolean) => {
+      assert.equal(keepView, false)
+      marker.locallySkippedSession = 'previous'
+    },
+    rememberSessionDraft: () => {},
+    rememberScopeConversation: () => {},
+    fixedTabForView: () => ({ id: 'literature', kind: 'literature' }),
+    openFixedTab,
+    documentWorkspaces: { forProject: () => ({ getSnapshot: () => ({ tabs: {} }) }) },
+    pageProjectRole,
+    SURFACE_RESET: {},
+    LITERATURE_SCOPE_KEY: 'literature',
+    readContinuityRecord: () => {
+      reads += 1
+      return { literature: 'previous' }
+    },
+    restoreContinuityCandidate: () => assert.fail('Skipped startup session must not be activated'),
+    setState: (update: (state: typeof current) => typeof current) => {
+      assert.equal(update(current).activeSession, null)
+    },
+  })
+  assert.equal(reads, 1)
 })
 
 test('browser navigation preserves layout for in-page links and reveals split layout for web sources', () => {
@@ -589,6 +653,7 @@ test('browser navigation preserves layout for in-page links and reveals split la
       }
       runInNewContext(compiled, {
         availabilityPolicy: { routeAvailable: () => true },
+        cancelStartupTask: () => {},
         rememberSessionDraft: () => {},
         fixedTabForView: () => ({ id: 'browser', kind: 'browser', title: 'Browser' }),
         openFixedTab,
@@ -647,6 +712,7 @@ test('downloads keep the sidebar state from before the first download page was r
     }
     runInNewContext(compiled, {
       availabilityPolicy: { routeAvailable: () => true },
+      cancelStartupTask: () => {},
       rememberSessionDraft: () => {},
       fixedTabForView: () => ({ id: 'browser', kind: 'browser', title: 'Browser' }),
       openFixedTab,
@@ -1604,6 +1670,7 @@ test('an exact draft checks its source before changing the existing draft and se
     const execute = () =>
       runInNewContext(compiled, {
         seed: { modelId: 'original-model', composerText: 'Visible history', submit: false },
+        cancelStartupTask: () => {},
         stateRef: {
           get current() {
             return state
@@ -1788,6 +1855,7 @@ test('a skill task retains its description through workbench tab synchronization
     let draft = ''
     runInNewContext(compiled, {
       ASSISTANT_FALLBACK_VIEW: 'resource',
+      cancelStartupTask: () => {},
       useCallback: (callback: unknown) => callback,
       stateRef: { current: state },
       settingsSurface: { current: { project: () => ({}) } },
@@ -1858,6 +1926,7 @@ test('contextual skill navigation preserves the draft and session; global naviga
     let draft = 'Keep this unsent text'
     runInNewContext(compiled, {
       options: preserveProject ? { preserveProject: true, returnProjectId: 'project' } : undefined,
+      cancelStartupTask: () => {},
       availabilityPolicy: { routeAvailable: () => true },
       fixedTabForView: () => null,
       activeTabForWorkbenchView: () => 'skills',

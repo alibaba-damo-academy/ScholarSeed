@@ -21,6 +21,7 @@ import {
   Form,
   Input,
   Label,
+  ScrollArea,
   Select,
   SelectTrigger,
   SelectValue,
@@ -161,205 +162,212 @@ export function Editor({
           data-testid="schedule-editor"
           inert={discard}
           headerLayout="aligned"
-          className="!w-[var(--vds-schedule-editor-width)] !gap-[var(--vds-space-3)]"
+          className="!flex max-h-[calc(100dvh-var(--vds-space-8))] !w-[var(--vds-schedule-editor-width)] flex-col !gap-[var(--vds-space-3)]"
         >
-          <DialogHeader>
+          <DialogHeader className="shrink-0">
             <DialogTitle>{t(editing ? 'edit' : 'create')}</DialogTitle>
           </DialogHeader>
           <Form
             key={discard ? 'confirming-discard' : 'editing'}
-            className="grid gap-[var(--vds-space-3)]"
+            className="flex min-h-0 flex-col gap-[var(--vds-space-3)]"
             onSubmit={(event) => {
               event.preventDefault()
               void submit()
             }}
           >
-            <div className="grid gap-[var(--vds-space-2)]">
-              <Label htmlFor={`${id}-name`} required>
-                {t('name')}
-              </Label>
-              <Input
-                autoFocus
-                className="[font-weight:var(--vds-fw-regular)]"
-                id={`${id}-name`}
-                aria-label={t('name')}
-                placeholder={t('namePlaceholder')}
-                value={value.name}
-                onChange={(event) => update({ name: event.target.value })}
-                required
-                maxLength={NAME_LIMIT}
-                disabled={busy}
-              />
-            </div>
-            <div className="grid gap-[var(--vds-space-2)]">
-              <Label required>{t('plan')}</Label>
-              <div className="flex flex-wrap gap-[var(--vds-space-2)]">
-                <Select
-                  value={value.frequency}
-                  onValueChange={(frequency) =>
-                    update({ frequency: frequency as Schedule['frequency'] })
-                  }
-                  disabled={busy}
-                >
-                  <SelectTrigger
-                    className="!h-[var(--vds-control-height-md)]"
-                    aria-label={t('frequency')}
-                  >
-                    <SelectValue>
-                      {t('repeatValue', { value: labels.frequencies[value.frequency] })}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent overlayScroll aria-label={t('frequency')}>
-                    {FREQUENCIES.map((frequency) => (
-                      <SelectItem
-                        key={frequency}
-                        value={frequency}
-                        indicator={
-                          <Check className="block size-[var(--vds-icon-8)]" strokeWidth={1.8} />
-                        }
-                      >
-                        {labels.frequencies[frequency]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {value.frequency === 'once' && (
-                  <ScheduleDate
-                    value={value.once_date ?? ''}
-                    onChange={(once_date) => update({ once_date })}
-                    disabled={busy}
-                  />
-                )}
-                {value.frequency === 'interval' && (
-                  <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
-                    <Input
-                      type="number"
-                      aria-label={t('interval')}
-                      aria-describedby={intervalError ? `${id}-interval-error` : undefined}
-                      min={1}
-                      max={INTERVAL_LIMIT}
-                      step={1}
-                      value={value.interval_minutes ?? ''}
-                      onChange={(event) =>
-                        update({
-                          interval_minutes:
-                            event.target.value === '' ? undefined : Number(event.target.value),
-                        })
-                      }
-                      invalid={Boolean(intervalError)}
-                      required
-                      disabled={busy}
-                    />
-                    <span className="shrink-0 text-[var(--vds-text-secondary)]">
-                      {t('minutes')}
-                    </span>
-                    {intervalError && (
-                      <span
-                        id={`${id}-interval-error`}
-                        role="alert"
-                        className="text-[var(--vds-error-text-primary)]"
-                      >
-                        {intervalError}
-                      </span>
-                    )}
-                  </div>
-                )}
-                <Timing value={value} disabled={busy} onChange={update} />
-              </div>
-              {value.frequency === 'weekly' && (
-                <div
-                  className="flex flex-wrap gap-[var(--vds-space-2)]"
-                  role="group"
-                  aria-label={t('weekdays')}
-                >
-                  {WEEKDAYS.map((day) => (
-                    <Button
-                      type="button"
-                      key={day}
-                      variant={value.weekdays.includes(day) ? 'primary' : 'ghost'}
-                      className="!h-auto !rounded-[var(--vds-radius-4)] !px-[var(--vds-space-3)] !py-[var(--vds-space-1)] aria-[pressed=false]:enabled:!border-[var(--vds-border-default)]"
-                      aria-pressed={value.weekdays.includes(day)}
-                      disabled={busy}
-                      onClick={() =>
-                        update({
-                          weekdays: value.weekdays.includes(day)
-                            ? value.weekdays.filter((current) => current !== day)
-                            : [...value.weekdays, day].sort(),
-                        })
-                      }
-                    >
-                      {labels.days[day]}
-                    </Button>
-                  ))}
-                </div>
-              )}
-              {value.frequency === 'monthly' && value.month_day > 28 && (
-                <p className="text-[var(--vds-text-secondary)]">{t('shortMonth')}</p>
-              )}
-              {value.frequency === 'custom' && (
-                <div className="grid w-full gap-[var(--vds-space-2)]">
-                  <Label required htmlFor={`${id}-cron`}>
-                    {t('cron')}
+            <ScrollArea
+              className="flex flex-col"
+              viewportProps={{ 'data-testid': 'schedule-editor-body' }}
+            >
+              <div className="grid gap-[var(--vds-space-3)] p-[var(--vds-space-half)]">
+                <div className="grid gap-[var(--vds-space-2)]">
+                  <Label htmlFor={`${id}-name`} required>
+                    {t('name')}
                   </Label>
                   <Input
-                    id={`${id}-cron`}
-                    value={value.cron ?? ''}
-                    onChange={(event) => update({ cron: event.target.value })}
-                    placeholder={t('cronPlaceholder')}
-                    maxLength={CRON_LIMIT}
+                    autoFocus
+                    className="[font-weight:var(--vds-fw-regular)]"
+                    id={`${id}-name`}
+                    aria-label={t('name')}
+                    placeholder={t('namePlaceholder')}
+                    value={value.name}
+                    onChange={(event) => update({ name: event.target.value })}
                     required
+                    maxLength={NAME_LIMIT}
                     disabled={busy}
-                    aria-describedby={`${id}-cron-help`}
                   />
-                  <p
-                    id={`${id}-cron-help`}
-                    className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]"
-                  >
-                    {t('cronHelp')}
-                  </p>
-                  {Boolean(value.cron?.trim()) && !validCron(value.cron) && (
-                    <p
-                      role="alert"
-                      className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-error-text-primary)]"
+                </div>
+                <div className="grid gap-[var(--vds-space-2)]">
+                  <Label required>{t('plan')}</Label>
+                  <div className="flex flex-wrap gap-[var(--vds-space-2)]">
+                    <Select
+                      value={value.frequency}
+                      onValueChange={(frequency) =>
+                        update({ frequency: frequency as Schedule['frequency'] })
+                      }
+                      disabled={busy}
                     >
-                      {t('invalidCron')}
-                    </p>
+                      <SelectTrigger
+                        className="!h-[var(--vds-control-height-md)]"
+                        aria-label={t('frequency')}
+                      >
+                        <SelectValue>
+                          {t('repeatValue', { value: labels.frequencies[value.frequency] })}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent overlayScroll aria-label={t('frequency')}>
+                        {FREQUENCIES.map((frequency) => (
+                          <SelectItem
+                            key={frequency}
+                            value={frequency}
+                            indicator={
+                              <Check className="block size-[var(--vds-icon-8)]" strokeWidth={1.8} />
+                            }
+                          >
+                            {labels.frequencies[frequency]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {value.frequency === 'once' && (
+                      <ScheduleDate
+                        value={value.once_date ?? ''}
+                        onChange={(once_date) => update({ once_date })}
+                        disabled={busy}
+                      />
+                    )}
+                    {value.frequency === 'interval' && (
+                      <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
+                        <Input
+                          type="number"
+                          aria-label={t('interval')}
+                          aria-describedby={intervalError ? `${id}-interval-error` : undefined}
+                          min={1}
+                          max={INTERVAL_LIMIT}
+                          step={1}
+                          value={value.interval_minutes ?? ''}
+                          onChange={(event) =>
+                            update({
+                              interval_minutes:
+                                event.target.value === '' ? undefined : Number(event.target.value),
+                            })
+                          }
+                          invalid={Boolean(intervalError)}
+                          required
+                          disabled={busy}
+                        />
+                        <span className="shrink-0 text-[var(--vds-text-secondary)]">
+                          {t('minutes')}
+                        </span>
+                        {intervalError && (
+                          <span
+                            id={`${id}-interval-error`}
+                            role="alert"
+                            className="text-[var(--vds-error-text-primary)]"
+                          >
+                            {intervalError}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    <Timing value={value} disabled={busy} onChange={update} />
+                  </div>
+                  {value.frequency === 'weekly' && (
+                    <div
+                      className="flex flex-wrap gap-[var(--vds-space-2)]"
+                      role="group"
+                      aria-label={t('weekdays')}
+                    >
+                      {WEEKDAYS.map((day) => (
+                        <Button
+                          type="button"
+                          key={day}
+                          variant={value.weekdays.includes(day) ? 'primary' : 'ghost'}
+                          className="!h-auto !rounded-[var(--vds-radius-4)] !px-[var(--vds-space-3)] !py-[var(--vds-space-1)] aria-[pressed=false]:enabled:!border-[var(--vds-border-default)]"
+                          aria-pressed={value.weekdays.includes(day)}
+                          disabled={busy}
+                          onClick={() =>
+                            update({
+                              weekdays: value.weekdays.includes(day)
+                                ? value.weekdays.filter((current) => current !== day)
+                                : [...value.weekdays, day].sort(),
+                            })
+                          }
+                        >
+                          {labels.days[day]}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                  {value.frequency === 'monthly' && value.month_day > 28 && (
+                    <p className="text-[var(--vds-text-secondary)]">{t('shortMonth')}</p>
+                  )}
+                  {value.frequency === 'custom' && (
+                    <div className="grid w-full gap-[var(--vds-space-2)]">
+                      <Label required htmlFor={`${id}-cron`}>
+                        {t('cron')}
+                      </Label>
+                      <Input
+                        id={`${id}-cron`}
+                        value={value.cron ?? ''}
+                        onChange={(event) => update({ cron: event.target.value })}
+                        placeholder={t('cronPlaceholder')}
+                        maxLength={CRON_LIMIT}
+                        required
+                        disabled={busy}
+                        aria-describedby={`${id}-cron-help`}
+                      />
+                      <p
+                        id={`${id}-cron-help`}
+                        className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]"
+                      >
+                        {t('cronHelp')}
+                      </p>
+                      {Boolean(value.cron?.trim()) && !validCron(value.cron) && (
+                        <p
+                          role="alert"
+                          className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-error-text-primary)]"
+                        >
+                          {t('invalidCron')}
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
-            </div>
-            <div className="grid gap-[var(--vds-space-2)]">
-              <Label htmlFor={`${id}-prompt`} required>
-                {t('prompt')}
-              </Label>
-              <Configuration
-                promptId={`${id}-prompt`}
-                prompt={value.prompt}
-                maxLength={PROMPT_LIMIT}
-                onPromptChange={(prompt) => update({ prompt })}
-                project={project}
-                value={value.execution}
-                disabled={busy}
-                onChange={(execution) => update({ execution })}
-              />
-            </div>
-            {(!modelAvailable || error === 'schedule_model_unavailable') && (
-              <Alert
-                tone="error"
-                description={t(
-                  value.execution.model_key ? 'failureReasons.model' : 'modelRequired'
+                <div className="grid gap-[var(--vds-space-2)]">
+                  <Label htmlFor={`${id}-prompt`} required>
+                    {t('prompt')}
+                  </Label>
+                  <Configuration
+                    promptId={`${id}-prompt`}
+                    prompt={value.prompt}
+                    maxLength={PROMPT_LIMIT}
+                    onPromptChange={(prompt) => update({ prompt })}
+                    project={project}
+                    value={value.execution}
+                    disabled={busy}
+                    onChange={(execution) => update({ execution })}
+                  />
+                </div>
+                {(!modelAvailable || error === 'schedule_model_unavailable') && (
+                  <Alert
+                    tone="error"
+                    description={t(
+                      value.execution.model_key ? 'failureReasons.model' : 'modelRequired'
+                    )}
+                  />
                 )}
-              />
-            )}
-            {error !== null && error !== 'schedule_model_unavailable' && (
-              <Alert
-                tone="error"
-                description={t(
-                  error === 'schedule_time_unavailable' ? 'invalidPlan' : 'saveFailed'
+                {error !== null && error !== 'schedule_model_unavailable' && (
+                  <Alert
+                    tone="error"
+                    description={t(
+                      error === 'schedule_time_unavailable' ? 'invalidPlan' : 'saveFailed'
+                    )}
+                  />
                 )}
-              />
-            )}
-            <DialogFooter>
+              </div>
+            </ScrollArea>
+            <DialogFooter className="shrink-0">
               <DialogClose variant="outline" disabled={busy}>
                 {t('cancel')}
               </DialogClose>

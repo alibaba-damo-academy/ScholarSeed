@@ -58,31 +58,46 @@ const plugin: Plugin = {
       import {ExampleNavigationContext} from '/components/examples/context.ts'
       import {Showcase} from '/components/examples/Showcase.tsx'
       import {LiteratureAuthorizationCard} from '/features/literature/Scope.tsx'
-      import {TooltipProvider} from '/components/ui'
+      import {TooltipProvider,Card} from '/components/ui'
       import '/styles.css'
       const localization = createLocalization('zh', resources, {report: () => undefined})
       const AtomicInstance = React.lazy(async () => {
         await import('/browser.ts')
-        const {AtomicExample,ToggleExamples,ComponentSample,ConversationMaterialExample} = await import('/components/examples/ComponentsPage.tsx')
+        const {ComponentsPage,AtomicExample,ToggleExamples,ComponentSample,ConversationMaterialExample,ContextScenes,TextMessageExample,ConversationMaterialScenes} = await import('/components/examples/ComponentsPage.tsx')
+        const {PdfeMaterialsProvider} = await import('/@fs/${path.resolve(ROOT, '../../../preview/Materials.tsx')}')
+        const {default:pdfeText} = await import('/@fs/${path.resolve(ROOT, '../../../preview/locales/zh.json')}')
         const {OpenUIScenes} = await import('/components/examples/OpenUI.tsx')
         const {ProcessingScenes} = await import('/components/examples/Processing.tsx')
+        const {ArtifactScenes} = await import('/components/examples/Artifacts.tsx')
+        const {CitationScenes} = await import('/components/examples/Citations.tsx')
         const {StoreProvider} = await import('/store.tsx')
         const {ToastProvider} = await import('/components/ui')
+        const {DocumentWorkspace,DocumentWorkspaceContext} = await import('/features/workbench/workspace.ts')
+        const documents = new DocumentWorkspace({load:async()=>{throw new Error('document not configured for this fixture')}})
         return {default: () => {
           const query = new URLSearchParams(location.search)
-          const sample = query.has('processing')
+          if(query.get('template') === 'shell') sessionStorage.setItem('pdfe-design-system:null:'+query.get('category')+':mode','list')
+          const sample = query.get('template') === 'shell' ? React.createElement(PdfeMaterialsProvider,{translate:key=>pdfeText[key]??key},React.createElement(ComponentsPage))
+            : query.get('template') === 'context' ? React.createElement(ContextScenes)
+            : query.get('template') === 'text' ? React.createElement(TextMessageExample)
+            : query.get('template') === 'messages' ? React.createElement(ConversationMaterialScenes,{material:'messages'})
+            : query.get('template') === 'clarification' ? React.createElement(ConversationMaterialScenes,{material:'clarification'})
+            : query.get('template') === 'artifacts' ? React.createElement(ArtifactScenes,{kind:'files'})
+            : ['sources','markers'].includes(query.get('template')) ? React.createElement(CitationScenes,{kind:query.get('template')})
+            : query.has('processing')
             ? React.createElement(ProcessingScenes, {kind:'plan', renderMaterial:(material,scene) => React.createElement(ConversationMaterialExample,{material,initialState:scene,compact:true})})
             : query.has('upstream')
             ? query.has('scenes') ? React.createElement(OpenUIScenes, {name:query.get('upstream')}) : React.createElement(ComponentSample, {id:'openui-'+query.get('upstream')})
             : query.has('toggle-examples') ? React.createElement(ToggleExamples) : React.createElement(AtomicExample, {id:query.get('instance') ?? 'collapsible:0'})
-          return React.createElement(ToastProvider, null, React.createElement(StoreProvider, {assistantSources: []}, sample))
+          return React.createElement(DocumentWorkspaceContext.Provider,{value:documents},React.createElement(ToastProvider, null, React.createElement(StoreProvider, {assistantSources: []}, sample)))
         }}
       })
       function Showroom() {
+        if (location.search.includes('card-theme')) return React.createElement('div',null,['bordered','flat','elevated'].map(variant=>React.createElement(Card,{key:variant,variant,'data-testid':'theme-'+variant},variant)))
         if (location.search.includes('atomic-instance')) return React.createElement(React.Suspense, null, React.createElement(AtomicInstance))
         if (location.search.includes('unequal')) return React.createElement(ExampleGrid, {examples: [
-          {id:'tall',title:'Tall',description:'Detailed sample',code:'<div />',preview:React.createElement('div', null, Array.from({length:12},(_,index) => React.createElement('p',{key:index},'Sample line ' + index)))},
-          {id:'short',title:'Short',description:'Compact sample',code:'<span />',preview:React.createElement('span',null,'Compact')},
+          {id:'tall',wide:true,title:'Tall',description:'Detailed sample',code:Array.from({length:200},(_,index)=>'// Code line ' + index).join('\\n'),preview:React.createElement('div', null, Array.from({length:12},(_,index) => React.createElement('p',{key:index},'Sample line ' + index)))},
+          {id:'short',wide:true,title:'Short',description:'Compact sample',code:'<span />',preview:React.createElement('span',null,'Compact')},
         ]})
         if (location.search.includes('layout')) return React.createElement(ExampleNavigationContext.Provider, {
           value: {writeCode: async text => {window.copiedCode = text}},
@@ -90,7 +105,8 @@ const plugin: Plugin = {
         return React.createElement(Showcase, {
           componentId: 'conversation-confirmation', title: 'Confirmation', description: 'Usage', code: '',
           sample: React.createElement('p', {'data-testid': 'basic-sample'}, 'Basic sample'),
-        }, React.createElement(ConfirmationExample))
+          reference: React.createElement('span', {'data-testid': 'basic-reference'}, 'Reference'),
+        }, location.search.includes('classified') ? React.createElement(ButtonScenes) : location.search.includes('configured') ? React.createElement(FieldScenes,{kind:'input'}) : React.createElement(ConfirmationExample,{reference:() => React.createElement('span',{'data-testid':'usage-reference'},'Reference')}))
       }
       function LongSelection() {
         const papers = Array.from({length: 30}, (_, index) => ({id: String(index), label: 'Paper ' + index}))
@@ -121,6 +137,451 @@ const plugin: Plugin = {
 }
 
 test(
+  'conversation templates retain states, expose all reference types and edit real message text',
+  { timeout: 90_000 },
+  async (context) => {
+    const fixture = await renderFixture(ROOT, {
+      launch: () => chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL }),
+      create: (config) => createServer({ ...config, plugins: [...(config.plugins ?? []), plugin] }),
+    })
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(
+      new URL('/confirmation-example.html?showroom&atomic-instance&template=context', fixture.url)
+        .href
+    )
+    await expect(page.getByTestId('component-example-card')).toHaveCount(9)
+    const [simple, multiple, files] = await Promise.all([
+      page.locator('[data-example-id="image"]').boundingBox(),
+      page.locator('[data-example-id="images"]').boundingBox(),
+      page.locator('[data-example-id="files"]').boundingBox(),
+    ])
+    assert.ok(simple && multiple && files && multiple.width > simple.width * 1.9)
+    assert.equal(multiple.x, files.x)
+    assert.ok(files.y >= multiple.y + multiple.height)
+    for (const id of [
+      'image',
+      'file',
+      'annotation',
+      'selection',
+      'skill',
+      'session',
+      'images',
+      'files',
+      'mixed',
+    ]) {
+      await expect(page.locator(`[data-example-id="${id}"]`)).toHaveCount(1)
+    }
+    await expect(
+      page.locator('[data-example-id="mixed"] [data-attachment-scene="before"]')
+    ).toHaveCount(1)
+    await expect(
+      page.locator('[data-example-id="mixed"] [data-attachment-scene="before"]')
+    ).toHaveCSS('flex-wrap', 'nowrap')
+    await expect(
+      page.locator('[data-example-id="mixed"] [data-attachment-scene="before"]')
+    ).toHaveCSS('overflow-x', 'auto')
+    const file = page.locator('[data-example-id="file"]')
+    const [fileCanvas, fileList] = await Promise.all([
+      file.getByTestId('example-preview').boundingBox(),
+      file.locator('[data-slot="attachment-list"]').boundingBox(),
+    ])
+    assert.ok(fileCanvas && fileList && Math.abs(fileList.x - fileCanvas.x) < 1)
+    await file.locator('[data-slot="attachment-list"]').hover()
+    const removeFile = file.getByRole('button', {
+      name: '移除附件 protein-folding-survey.pdf',
+      exact: true,
+    })
+    await expect(removeFile).toBeVisible()
+    assert.equal(
+      await removeFile.evaluate((button) => {
+        const box = button.getBoundingClientRect()
+        for (let ancestor = button.parentElement; ancestor; ancestor = ancestor.parentElement) {
+          const style = getComputedStyle(ancestor)
+          if (!/(auto|scroll|hidden)/.test(style.overflowX)) continue
+          const clip = ancestor.getBoundingClientRect()
+          if (box.left < clip.left - 1 || box.right > clip.right + 1) return false
+        }
+        return true
+      }),
+      true
+    )
+    await page
+      .locator('[data-example-id="selection"]')
+      .getByRole('button', { name: '3 条划词', exact: true })
+      .hover()
+    const quotes = ['研究目的 · 引言', '数据划分 · 方法', '验证方案 · 实验']
+    const contents: string[] = []
+    for (const name of quotes) {
+      const quote = page.getByRole('button', { name, exact: true })
+      await expect(quote).toBeVisible()
+      contents.push(await quote.innerText())
+    }
+    assert.equal(new Set(contents).size, 3)
+    const imageRemove = page
+      .locator('[data-example-id="mixed"]')
+      .getByRole('button', { name: '移除图片 reasoning-evaluation.png', exact: true })
+    await page.locator('[data-example-id="mixed"]').getByTestId('attachment-images').hover()
+    assert.equal(
+      await imageRemove.evaluate((button) => {
+        const box = button.getBoundingClientRect()
+        for (let ancestor = button.parentElement; ancestor; ancestor = ancestor.parentElement) {
+          const style = getComputedStyle(ancestor)
+          if (!/(auto|scroll|hidden)/.test(style.overflowX)) continue
+          const clip = ancestor.getBoundingClientRect()
+          if (box.left < clip.left - 1 || box.right > clip.right + 1) return false
+        }
+        return true
+      }),
+      true
+    )
+    await expect(page.getByRole('tab', { name: '状态', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('tablist', { name: '状态', exact: true })).toHaveCount(1)
+    await page.getByRole('tab', { name: '发送后', exact: true }).click()
+    await expect(
+      page.locator('[data-example-id="mixed"] [data-attachment-scene="after"]')
+    ).toHaveCount(1)
+    const mixed = page.locator('[data-example-id="mixed"]')
+    const layers = await Promise.all(
+      [
+        'context-sent-selections',
+        'context-sent-images',
+        'context-sent-files',
+        'context-sent-inline',
+      ].map((id) => mixed.getByTestId(id).boundingBox())
+    )
+    for (let index = 1; index < layers.length; index++) {
+      assert.ok(
+        layers[index - 1] &&
+          layers[index] &&
+          layers[index]!.y >= layers[index - 1]!.y + layers[index - 1]!.height
+      )
+    }
+    await expect(mixed.getByRole('button', { name: /移除/ })).toHaveCount(0)
+    await page.goto(
+      new URL('/confirmation-example.html?showroom&atomic-instance&template=messages', fixture.url)
+        .href
+    )
+    for (const name of ['常规消息', '编辑文字消息'])
+      await expect(page.getByRole('tab', { name, exact: true })).toHaveCount(1)
+    await expect(page.getByRole('tab', { name: '常规消息', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    await expect(page.getByRole('tab', { name: '历史与末条回复', exact: true })).toHaveCount(0)
+    const [longMessage, shortMessage] = await Promise.all([
+      page.locator('[data-example-id="long"]').boundingBox(),
+      page.locator('[data-example-id="short"]').boundingBox(),
+    ])
+    assert.ok(longMessage && shortMessage && longMessage.y >= shortMessage.y + shortMessage.height)
+    assert.equal(longMessage.width, shortMessage.width)
+    const [categories, reset] = await Promise.all([
+      page.getByRole('tablist', { name: '示例分类', exact: true }).boundingBox(),
+      page.getByRole('button', { name: '重置', exact: true }).boundingBox(),
+    ])
+    assert.ok(categories && reset && reset.y < categories.y)
+    await page.getByRole('tab', { name: '编辑文字消息', exact: true }).click()
+    await expect(page.getByTestId('message-revision-editor')).toBeVisible()
+    await expect(page.getByTestId('component-example-card')).toHaveCount(1)
+    await page.goto(
+      new URL('/confirmation-example.html?showroom&atomic-instance&template=text', fixture.url).href
+    )
+    await page.getByTestId('user-bubble').hover()
+    await page.getByRole('button', { name: '编辑', exact: true }).click()
+    const editor = page.getByTestId('message-revision-editor')
+    await expect(editor).toBeVisible()
+    const input = editor.getByRole('textbox')
+    const original = await input.inputValue()
+    assert.ok(original.length > 100)
+    const paragraphs = original.split('\n\n')
+    assert.equal(new Set(paragraphs).size, paragraphs.length)
+    await input.fill('Cancelled change')
+    await editor.getByRole('button', { name: '取消', exact: true }).click()
+    await page.getByTestId('user-bubble').hover()
+    await page.getByRole('button', { name: '编辑', exact: true }).click()
+    await expect(editor.getByRole('textbox')).toHaveValue(original)
+    await editor.getByRole('textbox').fill('Updated message for the preview')
+    await editor.getByRole('textbox').press('Control+Enter')
+    await expect(editor).toHaveCount(0)
+    await expect(page.getByTestId('user-message-text').first()).toContainText(
+      'Updated message for the preview'
+    )
+  }
+)
+
+test(
+  'artifact, citation and clarification templates expose real categories and configured states',
+  { timeout: 120_000 },
+  async (context) => {
+    const fixture = await renderFixture(ROOT, {
+      launch: () => chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL }),
+      create: (config) => createServer({ ...config, plugins: [...(config.plugins ?? []), plugin] }),
+    })
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    const visit = async (template: string) =>
+      page.goto(
+        new URL(
+          '/confirmation-example.html?showroom&atomic-instance&template=' + template,
+          fixture.url
+        ).href
+      )
+    await visit('artifacts')
+    await expect(page.getByRole('tab', { name: '文件类型', exact: true })).toBeVisible()
+    for (const id of ['md', 'folder', 'ppt', 'image', 'pdf', 'csv'])
+      await expect(page.locator(`[data-example-id="${id}"]`)).toHaveCount(1)
+    await expect(
+      page.locator('[data-example-id="mixed"] [data-testid="artifact-image-group"]')
+    ).toHaveCount(1)
+    await page.getByRole('tab', { name: '文件数量', exact: true }).click()
+    await expect(
+      page.locator('[data-example-id="group"] [data-testid="artifact-group"]')
+    ).toBeVisible()
+    await expect(
+      page.locator('[data-example-id="images"] [data-testid="artifact-image-group"]')
+    ).toBeVisible()
+    const scrolling = page.locator(
+      '[data-example-id="scroll"] [data-slot="conversation-images-viewport"]'
+    )
+    await expect
+      .poll(() => scrolling.evaluate((element) => element.scrollWidth > element.clientWidth))
+      .toBe(true)
+    await scrolling.hover()
+    await page.mouse.wheel(600, 0)
+    await expect.poll(() => scrolling.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
+    const urls = await scrolling
+      .locator('img')
+      .evaluateAll((images) => images.map((image) => image.getAttribute('src')))
+    assert.equal(new Set(urls).size, 4)
+    await visit('sources')
+    await expect(page.locator('[data-example-id="paper"]')).toBeVisible()
+    await expect(page.locator('[data-example-id="file"]')).toBeVisible()
+    await expect(page.locator('[data-example-id="mixed"]')).toContainText('结构预测方案')
+    await visit('markers')
+    for (const id of ['web', 'paper', 'file', 'group'])
+      await expect(page.locator(`[data-example-id="${id}"]`)).toHaveCount(1)
+    await expect(page.locator('[data-example-id="inline"]')).toContainText('实验记录')
+    await visit('clarification')
+    for (const id of ['single', 'multiple', 'text'])
+      await expect(page.locator(`[data-example-id="${id}"]`)).toHaveCount(1)
+    await expect(page.locator('[data-example-id="text"] textarea').first()).toBeVisible()
+    await page
+      .getByRole('tablist', { name: '示例状态', exact: true })
+      .getByRole('tab', { name: '提交中', exact: true })
+      .click()
+    await expect(
+      page.locator('[data-example-id="single"] [data-hil-state="submitting"]')
+    ).toBeVisible()
+    await page
+      .locator('[data-example-id="single"]')
+      .getByRole('tab', { name: '查看代码', exact: true })
+      .click()
+    await expect(
+      page.locator('[data-example-id="single"] [data-testid="scene-code"]')
+    ).toContainText('questionKind="single"')
+    await page.getByRole('button', { name: '重置', exact: true }).click()
+    await expect(
+      page.locator('[data-example-id="single"] [data-testid="scene-code"]')
+    ).toContainText('initialState="pending"')
+    await expect(
+      page.locator('[data-example-id="clarification-flow"] [data-hil-state="pending"]')
+    ).toBeVisible()
+    const flow = page.locator('[data-example-id="clarification-flow"]')
+    await flow.getByTestId('hil-question-option-0-0').click()
+    await flow.getByTestId('hil-question-next').click()
+    await flow.getByTestId('hil-question-option-1-0').click()
+    await flow.getByTestId('hil-question-option-1-1').click()
+    await flow.getByTestId('hil-question-next').click()
+    await flow.getByRole('textbox').fill('限单卡 24 GB 显存；固定家族划分并保留失败案例。')
+    await flow.getByTestId('hil-question-confirm').click()
+    await expect(flow.getByTestId('hil-card')).toHaveCount(0)
+    await expect(flow.getByTestId('conversation-preview')).toContainText('24 GB')
+    assert.deepEqual(errors, [])
+  }
+)
+
+test(
+  'confirmation categories preserve read-only states and the literature decision flow',
+  { timeout: 90_000 },
+  async (context) => {
+    const fixture = await renderFixture(ROOT, {
+      launch: () => chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL }),
+      create: (config) => createServer({ ...config, plugins: [...(config.plugins ?? []), plugin] }),
+    })
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    await page.goto(new URL('/confirmation-example.html', fixture.url).href)
+    await page.getByRole('tab', { name: '带勾选功能', exact: true }).click()
+    const normal = page.locator('[data-example-id="normal"]')
+    await expect(normal.getByRole('checkbox')).toHaveCount(3)
+    for (const checkbox of await normal.getByRole('checkbox').all()) await checkbox.click()
+    await expect(normal.getByRole('button', { name: '允许一次', exact: true })).toBeDisabled()
+    await page.getByRole('tab', { name: '状态', exact: true }).click()
+    for (const id of ['confirmed', 'expired'])
+      await expect(
+        page
+          .locator(`[data-example-id="${id}"]`)
+          .getByRole('button', { name: '允许一次', exact: true })
+      ).toHaveCount(0)
+    await expect(page.locator('[data-example-id="expired"] [role="status"]')).toHaveText('已过期')
+    const flow = page.getByTestId('literature-authorization-flow')
+    await flow.getByRole('button', { name: '确认授权', exact: true }).click()
+    await expect(flow.getByRole('status')).toContainText('3 篇文献')
+    await page.getByRole('button', { name: '重置', exact: true }).click()
+    await flow.getByRole('button', { name: '拒绝', exact: true }).click()
+    await expect(flow.getByRole('status')).toContainText('已拒绝')
+    await page.goto(new URL('/confirmation-example.html?showroom', fixture.url).href)
+    await page.getByRole('tab', { name: '状态', exact: true }).click()
+    const [heading, reset] = await Promise.all([
+      page.getByRole('heading', { name: '使用示例', exact: true }).boundingBox(),
+      page.getByRole('button', { name: '重置', exact: true }).boundingBox(),
+    ])
+    assert.ok(
+      heading && reset && Math.abs(heading.y + heading.height / 2 - reset.y - reset.height / 2) < 1
+    )
+  }
+)
+
+test(
+  'all component directories use 180px menus and edge-aligned independent scrollbars',
+  { timeout: 120_000 },
+  async (context) => {
+    const fixture = await renderFixture(ROOT, {
+      launch: () => chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL }),
+      create: (config) => createServer({ ...config, plugins: [...(config.plugins ?? []), plugin] }),
+    })
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    await page.setViewportSize({ width: 1200, height: 480 })
+    for (const [category, scene] of [
+      ['conversation', 'components-states'],
+      ['atomic', 'components-atomic'],
+      ['business', 'components-business'],
+    ]) {
+      await page.goto(
+        new URL(
+          '/confirmation-example.html?showroom&atomic-instance&template=shell&category=' +
+            category +
+            '&scene=' +
+            scene,
+          fixture.url
+        ).href
+      )
+      for (const width of [1200, 720]) {
+        await page.setViewportSize({ width, height: 480 })
+        const menu = page.getByTestId('component-menu-scroll')
+        const content = page.getByTestId('component-page-scroll')
+        const aside = page.getByRole('complementary', { name: '组件菜单', exact: true })
+        await expect(aside).toHaveCSS('width', '180px')
+        const [menuBox, asideBox, contentBox] = await Promise.all([
+          menu.boundingBox(),
+          aside.boundingBox(),
+          content.boundingBox(),
+        ])
+        assert.ok(menuBox && asideBox && contentBox)
+        assert.ok(Math.abs(menuBox.x + menuBox.width - asideBox.x - asideBox.width) <= 1)
+        assert.ok(Math.abs(contentBox.x + contentBox.width - width) <= 1)
+        for (const root of [menu, content]) {
+          const bar = root.getByRole('scrollbar')
+          await expect(bar).toHaveCount(1)
+          const [rootBox, barBox] = await Promise.all([root.boundingBox(), bar.boundingBox()])
+          assert.ok(
+            rootBox && barBox && Math.abs(rootBox.x + rootBox.width - barBox.x - barBox.width) <= 1
+          )
+        }
+        const menuViewport = page.getByTestId('component-menu-viewport')
+        const search = aside.getByRole('searchbox')
+        await expect(menuViewport.getByRole('searchbox')).toHaveCount(0)
+        const searchBefore = await search.boundingBox()
+        await menuViewport.hover()
+        await page.mouse.wheel(0, 500)
+        await expect
+          .poll(() => menuViewport.evaluate((element) => element.scrollTop))
+          .toBeGreaterThan(0)
+        assert.deepEqual(await search.boundingBox(), searchBefore)
+        const count = await menu.getByRole('button').count()
+        await search.fill('no-matching-component')
+        await expect(menu.getByRole('button')).toHaveCount(0)
+        await search.fill('')
+        await expect(menu.getByRole('button')).toHaveCount(count)
+        const contentViewport = page.getByTestId('component-page-viewport')
+        await contentViewport.hover()
+        await page.mouse.wheel(0, 500)
+        await expect
+          .poll(() => contentViewport.evaluate((element) => element.scrollTop))
+          .toBeGreaterThan(0)
+        assert.equal(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          true
+        )
+      }
+    }
+  }
+)
+
+test(
+  'card boundaries remain visible in explicit and system dark themes',
+  { timeout: 90_000 },
+  async (context) => {
+    const fixture = await renderFixture(ROOT, {
+      launch: () => chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL }),
+      create: (config) => createServer({ ...config, plugins: [...(config.plugins ?? []), plugin] }),
+    })
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    await page.goto(
+      new URL('/confirmation-example.html?showroom&atomic-instance&template=artifacts', fixture.url)
+        .href
+    )
+    for (const theme of ['light', 'dark', 'system'] as const) {
+      await page.emulateMedia({ colorScheme: theme === 'light' ? 'light' : 'dark' })
+      await page.evaluate(
+        (value) =>
+          value === 'system'
+            ? document.documentElement.removeAttribute('data-theme')
+            : document.documentElement.setAttribute('data-theme', value),
+        theme
+      )
+      for (const selector of [
+        '[data-testid="component-example-card"]',
+        '[data-artifact-receipt]',
+      ]) {
+        const colors = await page
+          .locator(selector)
+          .first()
+          .evaluate((element) => {
+            const style = getComputedStyle(element)
+            return {
+              border: style.borderTopColor,
+              background: style.backgroundColor,
+              width: style.borderTopWidth,
+              kind: style.borderTopStyle,
+            }
+          })
+        assert.equal(colors.width, '1px')
+        assert.equal(colors.kind, 'solid')
+        assert.notEqual(colors.border, colors.background)
+        assert.equal(colors.border, theme === 'light' ? 'rgb(232, 232, 232)' : 'rgb(70, 70, 70)')
+      }
+      const tabs = await page
+        .getByRole('tablist', { name: '示例分类', exact: true })
+        .evaluate((element) => getComputedStyle(element).borderBottomColor)
+      assert.notEqual(tabs, theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(48, 48, 48)')
+    }
+    await page.goto(new URL('/confirmation-example.html?showroom&card-theme', fixture.url).href)
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
+    for (const variant of ['flat', 'elevated'])
+      await expect(page.getByTestId('theme-' + variant)).toHaveCSS(
+        'border-top-color',
+        'rgba(0, 0, 0, 0)'
+      )
+  }
+)
+
+test(
   'two-column example cards stretch their preview canvases to the same row height',
   { timeout: 90_000 },
   async (context) => {
@@ -134,6 +595,7 @@ test(
     await page.goto(new URL('/confirmation-example.html?showroom&unequal', fixture.url).href)
     const cards = page.getByTestId('component-example-card')
     await expect(cards).toHaveCount(2)
+    const originalHeight = (await cards.first().boundingBox())!.height
     for (const mode of ['preview', 'code']) {
       if (mode === 'code')
         await cards.first().getByRole('tab', { name: '查看代码', exact: true }).click()
@@ -144,6 +606,15 @@ test(
       assert.ok(first && second && first.x < second.x)
       assert.equal(first.y, second.y)
       assert.equal(first.height, second.height)
+      assert.equal(first.height, originalHeight)
+      if (mode === 'code')
+        assert.equal(
+          await cards
+            .first()
+            .getByTestId('scene-code')
+            .evaluate((element) => element.scrollHeight > element.clientHeight),
+          true
+        )
       const canvases = page.getByTestId('example-stage')
       const [left, right] = await Promise.all([
         canvases.first().boundingBox(),
@@ -556,10 +1027,24 @@ test(
     const basic = await page.getByTestId('component-basic-preview').boundingBox()
     const content = await page.getByTestId('basic-sample').boundingBox()
     assert.ok(basic && content && content.width > basic.width * 0.75)
-    await expect(page.getByTestId('component-example-card')).toHaveCount(5)
+    const title = await page.getByRole('heading', { level: 1 }).boundingBox()
+    assert.ok(title && basic.x > title.x + title.width)
+    assert.equal(basic.y, title.y)
+    await expect(page.getByTestId('basic-reference')).toHaveCount(0)
+    await expect(page.getByTestId('usage-reference')).toHaveCount(0)
+    await expect(page.getByTestId('component-copy-code')).toHaveCount(5)
+    const usageHeading = page.getByRole('heading', { name: '使用示例', exact: true })
+    const reset = page.getByRole('button', { name: '重置', exact: true })
+    const [usageBounds, resetBounds] = await Promise.all([
+      usageHeading.boundingBox(),
+      reset.boundingBox(),
+    ])
+    assert.ok(usageBounds && resetBounds)
+    assert.ok(resetBounds.y > usageBounds.y + usageBounds.height)
+    await expect(page.getByTestId('component-example-card')).toHaveCount(4)
     const normal = page.locator('[data-example-id="normal"]')
     await normal.getByRole('tab', { name: '查看代码', exact: true }).click()
-    await expect(normal.getByTestId('scene-code')).toContainText('ConfirmationCard')
+    await expect(normal.getByTestId('scene-code')).toContainText('ConfirmationSample')
     await expect(page.getByTestId('basic-sample')).toBeVisible()
     await normal.getByRole('tab', { name: '组件预览', exact: true }).click()
     await expect(normal.getByRole('group', { name: '请求权限', exact: true })).toBeVisible()
@@ -569,6 +1054,31 @@ test(
         true
       )
     }
+    await page.goto(new URL('/confirmation-example.html?showroom&classified', fixture.url).href)
+    const category = await page
+      .getByRole('tablist', { name: '示例分类', exact: true })
+      .boundingBox()
+    const categoryReset = await page
+      .getByRole('button', { name: '重置', exact: true })
+      .boundingBox()
+    assert.ok(category && categoryReset && categoryReset.y >= category.y + category.height)
+    await page.goto(new URL('/confirmation-example.html?showroom&configured', fixture.url).href)
+    await expect(
+      page
+        .getByTestId('component-example-controls')
+        .getByRole('button', { name: '重置', exact: true })
+    ).toBeVisible()
+    const configuredHeading = await page
+      .getByRole('heading', { name: '使用示例', exact: true })
+      .boundingBox()
+    const configuredReset = await page
+      .getByRole('button', { name: '重置', exact: true })
+      .boundingBox()
+    assert.ok(
+      configuredHeading &&
+        configuredReset &&
+        configuredReset.y > configuredHeading.y + configuredHeading.height
+    )
   }
 )
 
@@ -587,10 +1097,11 @@ test(
     await page.goto(new URL('/confirmation-example.html', fixture.url).href)
     const selection = page.locator('[data-example-id="selection"]')
     const toggle = selection.getByTestId('hil-question-toggle')
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await expect(selection.getByRole('checkbox')).toHaveCount(0)
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await expect(selection.getByRole('checkbox')).toHaveCount(4)
     await toggle.focus()
     await page.keyboard.press('Enter')
+    await toggle.click()
     await selection.getByTestId('hil-subset-all-0').click()
     await expect(selection.getByRole('button', { name: '确认授权', exact: true })).toBeDisabled()
     await expect(selection.getByRole('button', { name: '拒绝', exact: true })).toBeEnabled()
@@ -612,7 +1123,7 @@ test(
     await expect(custom.getByRole('group', { name: '请求文件访问权限', exact: true })).toBeVisible()
     await expect(selection.getByTestId('hil-question-toggle')).toHaveAttribute(
       'aria-expanded',
-      'false'
+      'true'
     )
     assert.deepEqual(errors, [])
   }

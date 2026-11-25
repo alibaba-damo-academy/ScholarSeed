@@ -1,4 +1,5 @@
-import { useContext, useState, type ReactNode } from 'react'
+import { Children, useContext, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Code2, Copy, Eye, RotateCcw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -11,7 +12,7 @@ import {
   TabsList,
   TabsTrigger,
 } from '../ui'
-import { ExampleNavigationContext } from './context'
+import { ExampleNavigationContext, ExampleResetTargetContext } from './context'
 
 export interface ExampleDefinition {
   id: string
@@ -20,6 +21,7 @@ export interface ExampleDefinition {
   preview: ReactNode
   code: string
   wide?: boolean
+  fullWidth?: boolean
   reference?: ReactNode
 }
 
@@ -97,20 +99,22 @@ export function ExampleCard({
         >
           <TabsContent
             value="preview"
-            className="min-w-0 !m-0"
+            hidden={false}
+            aria-hidden={mode !== 'preview'}
+            inert={mode !== 'preview'}
+            className={`min-w-0 !m-0 ${mode === 'code' ? 'invisible pointer-events-none' : ''}`}
             data-testid={basic ? 'component-core' : 'example-preview'}
           >
             {example.preview}
           </TabsContent>
           <TabsContent
             value="code"
-            className="min-w-0 max-h-[var(--vds-confirmation-example-height)] overflow-auto"
+            className="absolute inset-[var(--vds-space-5)] bottom-[calc(var(--vds-control-height-sm)+var(--vds-space-5))] min-w-0 !m-0 overflow-auto"
             data-testid="scene-code"
           >
             <ExampleCode code={example.code} />
           </TabsContent>
           <div className="absolute bottom-[var(--vds-space-2)] right-[var(--vds-space-2)] z-[var(--vds-z-local-control)] flex gap-[var(--vds-space-2)] opacity-0 group-hover/example:opacity-[var(--vds-opacity-full)] group-focus-within/example:opacity-[var(--vds-opacity-full)]">
-            {example.reference}
             <CopyButton
               iconOnly
               tooltip
@@ -138,7 +142,7 @@ export function ExampleGrid({ examples }: { examples: ExampleDefinition[] }): Re
       {examples.map((example) => (
         <div
           key={example.id}
-          className={example.wide ? 'col-span-full grid min-w-0' : 'grid min-w-0'}
+          className={example.fullWidth ? 'col-span-full grid min-w-0' : 'grid min-w-0'}
         >
           <ExampleCard example={example} />
         </div>
@@ -198,7 +202,7 @@ export function ExampleCategories({
     <Tabs value={value} onValueChange={onChange} className="!gap-[var(--vds-space-4)]">
       <TabsList
         aria-label={label}
-        className="!h-auto !justify-start !gap-[var(--vds-space-5)] !rounded-none !border-b !border-solid !border-[var(--vds-divider-default)] !bg-transparent !p-0 [&>span]:hidden"
+        className="!h-auto !justify-start !gap-[var(--vds-space-5)] !rounded-none !border-b !border-solid !border-[var(--vds-divider-menu)] !bg-transparent !p-0 [&>span]:hidden"
       >
         {options.map((option) => (
           <TabsTrigger
@@ -225,16 +229,27 @@ export function ExampleControls({
   onReset: () => void
 }): ReactNode {
   const { t } = useTranslation('examples')
+  const headerTarget = useContext(ExampleResetTargetContext)
+  const hasControls = Children.toArray(children).length > 0
+  const resetTarget = hasControls ? null : headerTarget
+  const reset = (
+    <Button className="ml-auto" size="sm" variant="ghost" icon={<RotateCcw />} onClick={onReset}>
+      {t('detail.reset')}
+    </Button>
+  )
   return (
-    <div
-      className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-3)]"
-      data-testid="component-example-controls"
-    >
-      {children}
-      <Button className="ml-auto" size="sm" variant="ghost" icon={<RotateCcw />} onClick={onReset}>
-        {t('detail.reset')}
-      </Button>
-    </div>
+    <>
+      {(hasControls || !resetTarget) && (
+        <div
+          className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-3)]"
+          data-testid="component-example-controls"
+        >
+          {children}
+          {!resetTarget && reset}
+        </div>
+      )}
+      {resetTarget && createPortal(reset, resetTarget)}
+    </>
   )
 }
 

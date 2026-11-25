@@ -8,8 +8,9 @@ import {
   DialogHeader,
   DialogPortal,
   DialogTitle,
+  ScrollArea,
 } from '../../components/ui'
-import { Markdown } from '../../components/primitive/Markdown'
+import { Markdown, MARKDOWN_DOCUMENT_CLASS_NAME } from '../../components/primitive/Markdown'
 import { MEMORY_DIMENSIONS } from './context'
 import type { MemoryFile } from './files'
 
@@ -43,19 +44,29 @@ export function MemoryPreview({
     >
       <DialogPortal>
         <DialogContent
-          className={nested ? '!flex !flex-col !z-[var(--vds-z-modal-nested)]' : '!flex !flex-col'}
+          headerLayout="aligned"
+          className={`!flex !flex-col !gap-[var(--vds-space-3)] ${nested ? '!z-[var(--vds-z-modal-nested)]' : ''}`}
           overlayClassName={nested ? '!z-[var(--vds-z-modal-nested-overlay)]' : undefined}
           data-testid="memory-file-preview"
         >
-          <DialogHeader>
-            <DialogTitle>{file?.name}</DialogTitle>
-            <DialogDescription className="!text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-regular)]">
+          <div className="flex min-w-0 shrink-0 flex-col gap-[var(--vds-space-1)]">
+            <DialogHeader className="!text-left">
+              <DialogTitle className="[overflow-wrap:anywhere]">{file?.name}</DialogTitle>
+            </DialogHeader>
+            <DialogDescription className="!text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
               {changes && <span className="block">{t('sessionDescription')}</span>}
-              <span className="block break-all">{file?.path}</span>
+              {file && (
+                <span className="block break-all">
+                  {t('filePath', { path: file.path, interpolation: { escapeValue: false } })}
+                </span>
+              )}
             </DialogDescription>
-          </DialogHeader>
-          <div
-            className="min-h-0 max-h-[var(--vds-dialog-list-max-height)] overflow-y-auto"
+          </div>
+          <ScrollArea
+            overlay
+            overlayScrollOnly
+            className={`${MARKDOWN_DOCUMENT_CLASS_NAME} flex max-h-[var(--vds-dialog-list-max-height)] flex-col !overflow-hidden !p-0`}
+            viewportClassName="!min-h-0 flex-1 p-[var(--vds-space-4)]"
             data-testid="memory-document-content"
           >
             {changes ? (
@@ -100,12 +111,9 @@ export function MemoryPreview({
             ) : file?.status === 'unreadable' ? (
               <Alert tone="warning" title={t('fileUnreadable')} />
             ) : (
-              <Markdown
-                text={text}
-                className="![font-family:var(--vds-font-main)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-regular)] [&_.md-h]:!text-[length:var(--vds-font-subhead)] [&_.md-h]:!leading-[var(--vds-lh-subhead)] [&_.md-h]:!font-[var(--vds-fw-medium)] [&_strong]:!font-[var(--vds-fw-medium)]"
-              />
+              <Markdown text={text} />
             )}
-          </div>
+          </ScrollArea>
         </DialogContent>
       </DialogPortal>
     </Dialog>
