@@ -4,11 +4,37 @@ import { EventEmitter, once } from 'node:events'
 import { mkdir, rm, stat } from 'node:fs/promises'
 import { dirname, isAbsolute, join } from 'node:path'
 import test from 'node:test'
-import type { DownloadItem } from 'electron'
+import type { DownloadItem, WebContents } from 'electron'
 import { WebSocket } from 'ws'
 import type { DownloadLoginChoice } from '../browser.ts'
 import type { BrowserDownloadHandler } from './browser.ts'
-import { createDownloadBrowserTransport, downloadSessionScope } from './paperdownload.ts'
+import {
+  createDownloadBrowserTransport,
+  downloadSessionScope,
+  nativeCookie,
+} from './paperdownload.ts'
+
+test('download cookie import requires a valid publisher hostname and secure SameSite=None', () => {
+  const base = { name: 'login', value: 'fixture', domain: 'publisher.example' }
+  for (const domain of [
+    '',
+    '.com',
+    '..example.org',
+    'example.org:443',
+    'example.org?part',
+    'example.org#part',
+    'example.org\\path',
+    '127.0.0.1',
+    '[::1]',
+    'bad..example',
+    '-bad.example',
+    'A B.example',
+  ]) {
+    assert.throws(() => nativeCookie({ ...base, domain }), /^Error: invalid_cookie$/)
+  }
+  assert.throws(() => nativeCookie({ ...base, sameSite: 'None' }), /^Error: invalid_cookie$/)
+  assert.equal(nativeCookie({ ...base, secure: true, sameSite: 'None' }).sameSite, 'no_restriction')
+})
 
 test('download reveals require a live signature from the local Serve', () => {
   const key = randomBytes(32)
@@ -32,42 +58,55 @@ test('a failed file handoff does not prevent releasing the browser slot', async 
   let onDownload: BrowserDownloadHandler | undefined
   let staging: string | undefined
   let scratch: string | undefined
-  let writerClosed = false
+  let enabled = true
+  let revokeOnHandoff = false
+  let rejectHandoff = false
+  const writers: { closed: boolean }[] = []
   const transport = await createDownloadBrowserTransport({
-    registry: () => ({
-      async createDownloadContext(_slot, handler) {
-        onDownload = handler
-        return {
-          get session(): never {
-            throw new Error('unexpected cookie access')
-          },
-          tabIds: () => [],
-          target(): never {
-            throw new Error('unexpected target access')
-          },
-          attach(): never {
-            throw new Error('unexpected debugger access')
-          },
-          createTarget: async () => 'download-tab',
-          async closeTarget() {},
-          async navigate() {},
-          setInteractionRequired() {},
-          setLoginPrompt() {},
-          async dispose() {},
-        }
-      },
-      onDebuggerDetach: () => () => {},
-      snapshot: () => ({ tabs: [], activeTabId: null, automation: { enabled: false, port: null } }),
-    }),
+    registry: () =>
+      enabled
+        ? {
+            async createDownloadContext(_slot, handler) {
+              onDownload = handler
+              return {
+                get session(): never {
+                  throw new Error('unexpected cookie access')
+                },
+                tabIds: () => ['download-tab'],
+                target: () =>
+                  ({ getTitle: () => 'download', getURL: () => 'about:blank' }) as WebContents,
+                attach(): never {
+                  throw new Error('unexpected debugger access')
+                },
+                createTarget: async () => 'download-tab',
+                async closeTarget() {},
+                async navigate() {},
+                setInteractionRequired() {},
+                setLoginPrompt() {},
+                async dispose() {},
+              }
+            },
+            onDebuggerDetach: () => () => {},
+            snapshot: () => ({
+              tabs: [],
+              activeTabId: null,
+              automation: { enabled: false, port: null },
+            }),
+          }
+        : null,
     log() {},
     reveal() {},
     handoff() {
+      if (rejectHandoff) throw new Error('writer_unavailable')
+      if (revokeOnHandoff) enabled = false
+      const writer = { closed: false }
+      writers.push(writer)
       return {
         copy() {
           throw new Error('copy failed')
         },
         close() {
-          writerClosed = true
+          writer.closed = true
         },
       }
     },
@@ -114,16 +153,44 @@ test('a failed file handoff does not prevent releasing the browser slot', async 
   await mkdir(downloadPath)
   client = new WebSocket(leased.endpoint)
   await once(client, 'open')
-  const reply = once(client, 'message')
-  client.send(
-    JSON.stringify({
-      id: 1,
-      method: 'Browser.setDownloadBehavior',
-      params: { behavior: 'allowAndName', eventsEnabled: true, downloadPath },
+  const command = async (method: string, params: object) => {
+    const reply = new Promise<Buffer>((resolve) => {
+      const receive = (data: Buffer) => {
+        if (JSON.parse(data.toString()).id !== 1) return
+        client!.off('message', receive)
+        resolve(data)
+      }
+      client!.on('message', receive)
     })
+    client!.send(JSON.stringify({ id: 1, method, params }))
+    return JSON.parse((await reply).toString())
+  }
+  const configure = (directory: string) =>
+    command('Browser.setDownloadBehavior', {
+      behavior: 'allowAndName',
+      eventsEnabled: true,
+      downloadPath: directory,
+    })
+  assert.deepEqual(await configure(downloadPath), { id: 1, result: {} })
+  assert.deepEqual(await configure(downloadPath), { id: 1, result: {} })
+  assert.equal(writers.length, 1)
+  const anotherPath = join(scratch, 'second-worker')
+  await mkdir(anotherPath)
+  rejectHandoff = true
+  assert.equal((await configure(anotherPath)).error.message, 'writer_unavailable')
+  assert.deepEqual(writers, [{ closed: false }])
+  assert.deepEqual(await configure(downloadPath), { id: 1, result: {} })
+  rejectHandoff = false
+  assert.deepEqual(await configure(anotherPath), { id: 1, result: {} })
+  assert.deepEqual(writers, [{ closed: true }, { closed: false }])
+  assert.equal(
+    (
+      await command('Storage.setCookies', {
+        cookies: Array(257).fill({ name: 'test', value: 'x', domain: 'example.org' }),
+      })
+    ).error.message,
+    'invalid_cookie'
   )
-  const [message] = await reply
-  assert.deepEqual(JSON.parse(message.toString()), { id: 1, result: {} })
   const item = Object.assign(new EventEmitter(), {
     setSavePath(path: string) {
       staging = dirname(path)
@@ -135,9 +202,13 @@ test('a failed file handoff does not prevent releasing the browser slot', async 
   })
   assert.ok(onDownload)
   onDownload(item as unknown as DownloadItem, 'download-tab')
+  assert.equal((await configure(downloadPath)).error.message, 'download_in_progress')
   item.emit('done', null, 'completed')
+  revokeOnHandoff = true
+  assert.equal((await configure(downloadPath)).error.message, 'lease_closed')
   assert.equal((await request({ action: 'release', id })).ok, true)
-  assert.equal(writerClosed, true)
+  assert.deepEqual(writers, [{ closed: true }, { closed: true }, { closed: true }])
+  enabled = true
   assert.equal((await request({ action: 'acquire', id: nextId, scope, slot: 1 })).ok, true)
   assert.equal((await request({ action: 'release', id: nextId })).ok, true)
 })

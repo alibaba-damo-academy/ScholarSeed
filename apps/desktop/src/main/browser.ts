@@ -1131,6 +1131,7 @@ export function createBrowserRegistry(
   }
   const remoteContext = createContext(null)
   const downloadContexts = new Map<number, BrowserContext>()
+  const unclearedDownloadSlots = new Set<number>()
   const searchContexts = new Set<BrowserContext>()
   const retireContext = (context: BrowserContext) => {
     if (context === remoteContext || [...downloadContexts.values()].includes(context)) return
@@ -2335,7 +2336,8 @@ export function createBrowserRegistry(
       if (!Number.isInteger(slot) || slot < 1 || slot > DOWNLOAD_PROFILE_CAPACITY)
         throw new Error(BROWSER_ERROR.permissionDenied)
       if (disposed || clearing) throw new Error(BROWSER_ERROR.desktopBridgeUnavailable)
-      if (downloadContexts.has(slot)) throw new Error(BROWSER_ERROR.cdpBusy)
+      if (downloadContexts.has(slot) || unclearedDownloadSlots.has(slot))
+        throw new Error(BROWSER_ERROR.cdpBusy)
       const context = createContext(null, false, false, slot, onDownload)
       downloadContexts.set(slot, context)
       const openingEpoch = clearEpoch
@@ -2747,9 +2749,19 @@ export function createBrowserRegistry(
           await Promise.all(destroyed)
           await Promise.all([...pendingDisposals])
           if (request.kind === 'clear-all') {
-            await Promise.all([...downloadContexts.values()].map((context) => context.close()))
-            for (let slot = 1; slot <= DOWNLOAD_PROFILE_CAPACITY; slot++)
-              await downloadSession(slot).clearData({ dataTypes })
+            const results = await Promise.allSettled(
+              Array.from({ length: DOWNLOAD_PROFILE_CAPACITY }, async (_, index) => {
+                const slot = index + 1
+                unclearedDownloadSlots.add(slot)
+                const context = downloadContexts.get(slot)
+                await context?.close()
+                await downloadSession(slot).clearData({ dataTypes })
+                if (context && downloadContexts.get(slot) === context) downloadContexts.delete(slot)
+                unclearedDownloadSlots.delete(slot)
+              })
+            )
+            const failure = results.find((entry) => entry.status === 'rejected')
+            if (failure?.status === 'rejected') throw failure.reason
           }
           await browserSession.closeAllConnections()
           await browserSession.clearData({ dataTypes, ...(origin ? { origins: [origin] } : {}) })

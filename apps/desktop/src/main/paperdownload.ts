@@ -1,8 +1,10 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
+import { isIP } from 'node:net'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, sep } from 'node:path'
+import { domainToASCII } from 'node:url'
 import type { Cookie, CookiesSetDetails, DownloadItem } from 'electron'
 import { DOWNLOAD_PROMPT_ID } from '../browser.ts'
 import type { DownloadLoginChoice, DownloadLoginPrompt } from '../browser.ts'
@@ -32,6 +34,9 @@ const COOKIE_SAME_SITE = {
   unspecified: 'Lax',
 } as const
 const COOKIE_NATIVE_SAME_SITE = { Strict: 'strict', Lax: 'lax', None: 'no_restriction' } as const
+const COOKIE_HOST_MAX = 253
+const COOKIE_DNS_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+const DOMAIN_COOKIE_SOURCE_LABEL = 'cookie-source'
 
 export type DownloadBrowserPort = Pick<
   BrowserRegistry,
@@ -58,7 +63,12 @@ interface Lease {
   staging?: string
   publications: Set<Promise<void>>
   operations: Set<Promise<unknown>>
-  writers: Set<{ close(): void }>
+  writer?: {
+    directory: string
+    handle: FileHandoff
+    active: number
+    closeFailure?: { cause: unknown }
+  }
   interaction: boolean
   login?: { prompt: DownloadLoginPrompt; choice?: DownloadLoginChoice }
 }
@@ -126,17 +136,25 @@ export function nativeCookie(value: unknown): CookiesSetDetails {
   )
     throw new Error('invalid_cookie')
   const secure = cookie.secure === true
-  const url = new URL(`${secure ? 'https' : 'http'}://${cookie.domain.replace(/^\./, '')}`)
+  const domainCookie = cookie.domain.startsWith('.')
+  const supplied = domainCookie ? cookie.domain.slice(1) : cookie.domain
+  if (/[^\p{L}\p{M}\p{N}.-]/u.test(supplied)) throw new Error('invalid_cookie')
+  const hostname = domainToASCII(supplied).toLowerCase()
+  const labels = hostname.split('.')
   if (
-    url.username ||
-    url.password ||
-    url.pathname !== '/' ||
-    url.port ||
-    cookie.domain.includes('/')
+    hostname.length > COOKIE_HOST_MAX ||
+    isIP(hostname) ||
+    labels.length < 2 ||
+    !labels.every((label) => COOKIE_DNS_LABEL.test(label))
   )
     throw new Error('invalid_cookie')
+  const originHost = domainCookie ? `${DOMAIN_COOKIE_SOURCE_LABEL}.${hostname}` : hostname
+  const url = new URL(`${secure ? 'https' : 'http'}://${originHost}`)
   const sameSite = cookie.sameSite as keyof typeof COOKIE_NATIVE_SAME_SITE | undefined
-  if (sameSite !== undefined && !Object.hasOwn(COOKIE_NATIVE_SAME_SITE, sameSite))
+  if (
+    sameSite !== undefined &&
+    (!Object.hasOwn(COOKIE_NATIVE_SAME_SITE, sameSite) || (sameSite === 'None' && !secure))
+  )
     throw new Error('invalid_cookie')
   if (
     cookie.expires !== undefined &&
@@ -147,7 +165,7 @@ export function nativeCookie(value: unknown): CookiesSetDetails {
     url: url.href,
     name: cookie.name,
     value: cookie.value,
-    ...(cookie.domain.startsWith('.') ? { domain: cookie.domain } : {}),
+    ...(domainCookie ? { domain: `.${hostname}` } : {}),
     path: typeof cookie.path === 'string' ? cookie.path : '/',
     secure,
     httpOnly: cookie.httpOnly === true,
@@ -171,6 +189,18 @@ export async function createDownloadBrowserTransport(options: {
   let closed = false
   let port = 0
   let stopping: Promise<void> | null = null
+  const closeWriter = (lease: Lease) => {
+    const writer = lease.writer
+    if (!writer) return
+    if (writer.closeFailure) throw writer.closeFailure.cause
+    try {
+      writer.handle.close()
+      delete lease.writer
+    } catch (cause) {
+      writer.closeFailure = { cause }
+      throw cause
+    }
+  }
   const release = (id: string): Promise<void> => {
     const lease = leases.get(id)
     if (!lease) return Promise.resolve()
@@ -189,7 +219,7 @@ export async function createDownloadBrowserTransport(options: {
       await Promise.allSettled([...lease.operations])
       await clean(() => lease.context?.dispose())
       await Promise.allSettled([...lease.publications])
-      for (const writer of lease.writers) await clean(() => writer.close())
+      await clean(() => closeWriter(lease))
       if (failures.length) throw new AggregateError(failures, 'Download cleanup unconfirmed')
       if (lease.staging) await rm(lease.staging, { recursive: true, force: true })
       if (lease.scratch) await rm(lease.scratch, { recursive: true, force: true })
@@ -221,13 +251,16 @@ export async function createDownloadBrowserTransport(options: {
         closing: null,
         publications: new Set(),
         operations: new Set(),
-        writers: new Set(),
         interaction: false,
       }
       leases.set(id, lease)
       const owned = lease
       const requireCurrent = () => {
-        if (owned.closing || closed || !options.registry()) throw new Error('lease_closed')
+        if (owned.closing || closed) throw new Error('lease_closed')
+        if (!options.registry()) {
+          void release(id).catch(() => options.log('[download-browser] cleanup failed'))
+          throw new Error('lease_closed')
+        }
       }
       owned.ready = (async () => {
         const scratch = await mkdtemp(join(tmpdir(), 'scholarseed-paper-dl-'))
@@ -235,7 +268,6 @@ export async function createDownloadBrowserTransport(options: {
         owned.staging = await mkdtemp(join(tmpdir(), 'scholarseed-browser-stage-'))
         const stageRoot = await realpath(owned.staging)
         const scratchRoot = await realpath(scratch)
-        let downloadWriter: FileHandoff | null = null
         const listeners = new Set<
           (method: string, params: Record<string, unknown>, tabId: string) => void
         >()
@@ -244,8 +276,8 @@ export async function createDownloadBrowserTransport(options: {
         }
         const handleDownload = (item: DownloadItem, tabId: string) => {
           requireCurrent()
-          if (!downloadWriter || owned.closing || closed) throw new Error('download_not_ready')
-          const writer = downloadWriter
+          const writer = owned.writer
+          if (!writer || writer.closeFailure) throw new Error('download_not_ready')
           const guid = randomUUID()
           const staged = join(owned.staging!, guid)
           item.setSavePath(staged)
@@ -270,16 +302,21 @@ export async function createDownloadBrowserTransport(options: {
               tabId
             )
           item.on('updated', () => progress('inProgress'))
+          writer.active += 1
           item.once('done', (_event, state) => {
             const publication = (async () => {
-              if (state !== 'completed') {
-                progress('canceled')
-                return
+              try {
+                if (state !== 'completed') {
+                  progress('canceled')
+                  return
+                }
+                requireCurrent()
+                writer.handle.copy(guid, MAX_DOWNLOAD_BYTES)
+                await rm(staged)
+                progress('completed')
+              } finally {
+                writer.active -= 1
               }
-              requireCurrent()
-              writer.copy(guid, MAX_DOWNLOAD_BYTES)
-              await rm(staged)
-              progress('completed')
             })()
             owned.publications.add(publication)
             void publication.then(
@@ -310,7 +347,7 @@ export async function createDownloadBrowserTransport(options: {
         }
         const commands: CdpOwnedContext = {
           requireCurrent,
-          async createTarget(url) {
+          async createBackgroundTarget(url) {
             requireCurrent()
             const tabId = await context.createTarget(url, true)
             requireCurrent()
@@ -329,7 +366,11 @@ export async function createDownloadBrowserTransport(options: {
               const converted = cookies.map(nativeCookie)
               for (const cookie of converted) {
                 requireCurrent()
-                await context.session.cookies.set(cookie)
+                try {
+                  await context.session.cookies.set(cookie)
+                } catch (error) {
+                  throw new Error('invalid_cookie', { cause: error })
+                }
               }
             }),
           setDownloadBehavior: (params) =>
@@ -345,8 +386,17 @@ export async function createDownloadBrowserTransport(options: {
               if (!suffix || suffix === '..' || suffix.startsWith(`..${sep}`) || isAbsolute(suffix))
                 throw new Error('download_path_denied')
               requireCurrent()
-              downloadWriter = options.handoff(stageRoot, directory)
-              owned.writers.add(downloadWriter)
+              if (owned.writer?.directory === directory) return
+              if (owned.writer?.active) throw new Error('download_in_progress')
+              const handle = options.handoff(stageRoot, directory)
+              try {
+                closeWriter(owned)
+              } catch (error) {
+                void release(id).catch(() => options.log('[download-browser] cleanup failed'))
+                handle.close()
+                throw error
+              }
+              owned.writer = { directory, handle, active: 0 }
             }),
           onDownload(listener) {
             listeners.add(listener)
