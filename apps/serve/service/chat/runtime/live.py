@@ -348,7 +348,6 @@ class LiveSession:
         project_id: str = "",
         resource_changes: AgentResourceChangeSink | None = None,
         local_socket: Path | None = None,
-        network_domains: tuple[str, ...] = (),
         publications: PublicationService | None = None,
         cards: CardRegistry | None = None,
         reasoning_effort: str = "",
@@ -389,7 +388,6 @@ class LiveSession:
         self._browser_delivery_lock = asyncio.Lock()
         self._browser_scope_end_pending = False
         self.local_socket = local_socket
-        self.network_domains = network_domains
         if not runtime_id.strip():
             raise ValueError("runtime id must not be empty")
         self.runtime_id = runtime_id.strip().lower()
@@ -738,7 +736,6 @@ class LiveSession:
             revision=f"permission:{mode.value}",
             writable_roots=roots,
             local_socket=self.local_socket,
-            network_domains=self.network_domains,
         )
         return self.cli_context.restrict(permission) if self.cli_context is not None else permission
 

@@ -94,7 +94,6 @@ from service.capabilities.service.skills import (
     save_skill_state,
 )
 from service.chat.active import (
-    RUNTIME_ALLOWED_NETWORK_DOMAINS,
     base_instructions,
     developer_instructions,
 )
@@ -673,7 +672,6 @@ class LiveSessionService:
             revision=f"permission:{mode.value}",
             writable_roots=writable_roots,
             local_socket=self._local_socket,
-            network_domains=RUNTIME_ALLOWED_NETWORK_DOMAINS,
         )
 
     def bind_project_resolver(
@@ -1496,7 +1494,6 @@ class LiveSessionService:
             project_id=project_id,
             resource_changes=self._resource_changes,
             local_socket=self._local_socket,
-            network_domains=RUNTIME_ALLOWED_NETWORK_DOMAINS,
             publications=self._publications,
             cards=self._cards,
             activity_observer=self._activity_observer,

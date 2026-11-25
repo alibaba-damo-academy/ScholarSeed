@@ -44,18 +44,7 @@
         "sandbox": "workspace-write",
         "approval_policy": "on-request",
         "full_access_sandbox": "danger-full-access",
-        "no_approval_policy": "never",
-        "allowed_network_domains": [
-          "scholarseed.damo.alibaba.com",
-          "registry.npmjs.org",
-          "registry.npmmirror.com",
-          "cdn.npmmirror.com",
-          "mirrors.cloud.tencent.com",
-          "dataverse.nl",
-          "objectstore.surf.nl",
-          "journals.plos.org",
-          "corpus-prod.f505aadad1e46610c8f8563037eb3c4b.r2.cloudflarestorage.com"
-        ]
+        "no_approval_policy": "never"
       },
       "distribution": "official-vendored",
       "configuration": {

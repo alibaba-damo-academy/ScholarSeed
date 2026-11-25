@@ -12,7 +12,6 @@ from pathlib import Path
 
 from scholarseed_runtime.gateway.catalog import RuntimeCatalog
 from service.bootstrap import create_app
-from service.chat.active import RUNTIME_ALLOWED_NETWORK_DOMAINS
 from service.chat.persistence.events import ProductEventStore
 from service.chat.runtime.live import LiveSession
 
@@ -86,39 +85,20 @@ def test_serve_route_owner() -> None:
     )
 
 
-def test_network_domain_policy() -> None:
+def test_product_manifests_have_no_domain_allowlist() -> None:
     root = Path(__file__).resolve().parents[3]
-    source = json.loads((root / "product.json").read_text(encoding="utf-8"))
-    packaged = json.loads(
-        (root / "apps/desktop/resources/product.json").read_text(encoding="utf-8")
-    )
-    domains = source["runtimes"]["codex"]["default_permission"]["allowed_network_domains"]
-    packaged_domains = packaged["runtimes"]["codex"]["default_permission"][
-        "allowed_network_domains"
-    ]
-    check(
-        "product and packaged manifests grant only approved service and download hosts",
-        domains
-        == packaged_domains
-        == [
-            "scholarseed.damo.alibaba.com",
-            "registry.npmjs.org",
-            "registry.npmmirror.com",
-            "cdn.npmmirror.com",
-            "mirrors.cloud.tencent.com",
-            "dataverse.nl",
-            "objectstore.surf.nl",
-            "journals.plos.org",
-            "corpus-prod.f505aadad1e46610c8f8563037eb3c4b.r2.cloudflarestorage.com",
-        ]
-        and RUNTIME_ALLOWED_NETWORK_DOMAINS == tuple(sorted(domains)),
-    )
+    for manifest in ("product.json", "apps/desktop/resources/product.json"):
+        settings = json.loads((root / manifest).read_text(encoding="utf-8"))
+        permission = settings["runtimes"]["codex"]["default_permission"]
+        check(
+            f"{manifest} has no shell domain allowlist", "allowed_network_domains" not in permission
+        )
 
 
 def main() -> int:
     test_live_session_boundary()
     test_serve_route_owner()
-    test_network_domain_policy()
+    test_product_manifests_have_no_domain_allowlist()
     print(f"\nPASS={PASS} FAIL={FAIL}")
     return 1 if FAIL else 0
 
