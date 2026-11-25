@@ -44,6 +44,7 @@ import { createPreviewBridge, readPreviewAccountState } from './bridge.ts'
 import {
   submitFeedback,
   listQueuedMessages,
+  DEFAULT_FOLLOW_UP_MODE,
   getBackendHealth,
   deleteSession,
   setSessionArchived,
@@ -5874,6 +5875,17 @@ test('follow-up settings honor revisions and remain isolated by preview instance
     const reset = await runtime.request('/__preview/reset', 'first', { pageId: 'page-home', scene: 'home-states' })
     assert.equal(reset.status, 200)
     assert.deepEqual(await runtime.request(path, 'first'), { status: 200, body: initial })
+  } finally {
+    runtime.close()
+  }
+})
+
+test('the preview supplies the default follow-up preference when the workspace opens', async () => {
+  const runtime = await fixture()
+  try {
+    const preference = await runtime.request('/api/serve/settings/follow-up')
+    assert.equal(preference.status, 200)
+    assert.deepEqual(preference.body, { mode: DEFAULT_FOLLOW_UP_MODE, revision: 0 })
   } finally {
     runtime.close()
   }
