@@ -1677,7 +1677,6 @@ export interface Actions extends AssistantIngress {
       annotation?: Omit<AnnotationFocus, 'sequence'>
       selection?: SelectionReveal
       openReading?: boolean
-      documentPanel?: string
       onOpenedTab?: (tabId: string) => void
     }
   ) => Promise<boolean>
@@ -6802,15 +6801,6 @@ export function StoreProvider({
           workspace.setTabViewState(tabId, {
             ...tab?.viewState,
             ...(options?.openReading ? { openReading: true } : {}),
-            ...(options?.documentPanel
-              ? {
-                  [DOCUMENT_PANEL_REQUEST_KEY]: {
-                    id: options.documentPanel,
-                    sequence: ((tab.viewState?.[DOCUMENT_PANEL_REQUEST_KEY] as DocumentPanelRequest | undefined)?.sequence ?? 0) + 1,
-                    page,
-                  },
-                }
-              : {}),
             ...(page ? { page } : {}),
             ...(options?.annotation
               ? {
@@ -6836,7 +6826,6 @@ export function StoreProvider({
             },
           })
           if (options?.selection) workspace.revealSelection(tabId, options.selection)
-          if (options?.documentPanel) workspace.setSelection(tabId, null)
           options?.onOpenedTab?.(tabId)
           return true
         } catch (error) {

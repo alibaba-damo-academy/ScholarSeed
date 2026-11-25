@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../../components/ui'
 import type { DocumentPanelContext } from '../../contracts/features'
 import { useWorkspaceController } from '../workbench/workspace'
-import { ComparisonMigration } from './ComparisonMigration'
 import { setVersionComparison, useVersionComparison } from './placement'
 import { PreviewPointTitle } from './Preview'
 
@@ -69,7 +68,6 @@ export function VersionComparisonPanel({ context }: { context: DocumentPanelCont
           ? t('versions.comparison.noPassages')
           : t('versions.comparison.unavailable')}</p>
       )}
-      <ComparisonMigration key={`${originalTab}:${revisedTab}`} comparison={comparison} />
     </section>
   )
 }

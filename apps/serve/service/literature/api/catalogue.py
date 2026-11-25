@@ -58,7 +58,11 @@ from service.literature.schema import (
     PublicationType,
     new_item_id,
 )
-from service.literature.service.arxiv import ARXIV_INVALID, ArxivDownloadError
+from service.literature.service.arxiv import (
+    ARXIV_INVALID,
+    ArxivDownloadError,
+    arxiv_attachment_identifier,
+)
 from service.literature.service.attachment import (
     ARXIV_ALREADY_ATTACHED,
     ATTACHMENT_INVALID,
@@ -100,7 +104,6 @@ from service.literature.service.outcome import (
     OUTCOME_STATUS,
     PRECONDITION_STATUS,
 )
-from service.literature.service.versions import arxiv_attachment_identifier
 from service.literature.service.zotero import (
     ZoteroImportError,
     import_zotero,
@@ -879,8 +882,8 @@ def register_global_routes(
     app: FastAPI,
     *,
     catalogue_repository: LiteratureRepository | None = None,
-    migration_model: OneShotModelProvider | None = None,
-    migration_activities: Activities | None = None,
+    preview_model: OneShotModelProvider | None = None,
+    preview_activities: Activities | None = None,
 ) -> None:
     """Register the catalogue API consumed by the refactored Desktop feature."""
 
@@ -897,7 +900,7 @@ def register_global_routes(
             content={"detail": error.code},
         )
 
-    register_version_routes(app, API_PREFIX, model=migration_model, activities=migration_activities)
+    register_version_routes(app, API_PREFIX, model=preview_model, activities=preview_activities)
 
     tasks: dict[str, dict[str, Any]] = {}
     #: Zotero 导入意图 → 还在跑的任务 id。路由是同步的、跑在线程池里, 两个并发

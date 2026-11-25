@@ -1551,9 +1551,6 @@ export function LiteratureDetail({
                 documentPanel: VERSION_COMPARISON_PANEL,
                 onOpenedTabs: (originalTab, revisedTab) =>
                   setVersionComparison({
-                    literatureId: item.id,
-                    origin,
-                    destination,
                     originalTab,
                     revisedTab,
                     summary,

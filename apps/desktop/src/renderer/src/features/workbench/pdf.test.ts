@@ -181,7 +181,6 @@ test('collapsed PDF viewports retain their last readable geometry', () => {
       node.getText().includes('new ResizeObserver('),
     {
       viewportRef: { current: host },
-      openedPanelPage: { current: undefined },
       setSize: (size: unknown) => sizes.push(size),
       ResizeObserver: class {
         constructor(callback: typeof resize) {

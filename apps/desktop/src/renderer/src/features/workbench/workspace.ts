@@ -145,7 +145,6 @@ export interface PdfPassageRequest extends PdfPassageSegment {
 export interface DocumentPanelRequest {
   id: string
   sequence: number
-  page?: number
 }
 
 export interface SelectionRevealState extends SelectionReveal {

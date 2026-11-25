@@ -15,7 +15,6 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 from starlette.concurrency import run_in_threadpool
 
 from scholarseed_runtime.contract import ModelThinking
-from service.literature.schema import VersionSuggestionModel
 from service.literature.service.comparison import (
     DIFF_SENTENCE_BREAK,
     SENTENCE_BREAK,
@@ -37,7 +36,9 @@ logger = logging.getLogger(__name__)
 OVERVIEW_OUTPUT_TOKENS = 1_600
 TARGET_MIN_FINDINGS = 3
 MAX_FINDINGS = 7
-MAX_FINDING_CHARS = 70
+MAX_FINDING_LENGTH = 70
+ENGLISH_WORD = re.compile(r"[^\W_]+(?:['’\u2010\u2011-][^\W_]+)*")
+HAN_CHARACTER = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U000323af]")
 MIN_PASSAGE_CHARS = 18
 MAX_LOCATION_UNITS = 3
 REFERENCE = re.compile(r"(d[1-9]\d*)\.([on])\.([1-9]\d*)(?:-([1-9]\d*))?")
@@ -56,7 +57,22 @@ EDITORIAL_CHANGE = re.compile(
     re.IGNORECASE,
 )
 PREVIEW_PURPOSE = "literature_version_preview"
+PREVIEW_MODEL = "qwen3.8-max"
 FindingCategory = Literal["method", "result", "conclusion"]
+OUTPUT_LANGUAGE_INSTRUCTIONS = {
+    "zh": (
+        "以简体中文撰写每一点的标题和概括，即使论文是英文。专业缩写、算法名和变量可保留原样。"
+        f"标题以 6–12 字为宜，概括尽量控制在 50 字内，两者合计最多 {MAX_FINDING_LENGTH} 个字符，"
+        "含标点、字母、数字和空格。概括用中文句号「。」结束。"
+    ),
+    "en": (
+        "Write every finding title and summary in English, regardless of the language of the papers. "
+        "Keep technical identifiers and abbreviations. "
+        f"Use at most {MAX_FINDING_LENGTH} words across the title and summary together. "
+        "Count contractions and hyphenated words as one word each. Exclude standalone punctuation. "
+        "End the summary with a period."
+    ),
+}
 INSTRUCTIONS = f"""你在为读过旧版论文的研究者写更新前瞻。
 结合两版摘要理解研究目标，逐条核对有编号的 diff，分别检查三类重要更新：
 1. 方法或算法怎样改变，例如研究设计、算法流程、关键假设或评估方法。
@@ -70,9 +86,7 @@ INSTRUCTIONS = f"""你在为读过旧版论文的研究者写更新前瞻。
 如果新版给出收益和代价，概括这一权衡；旧版已验证的性质，不因为新版在结论中重述就算新增验证。
 按对理解和复现的影响从高到低排列，证据充足时选 {TARGET_MIN_FINDINGS}–{MAX_FINDINGS} 个独立变化。
 证据较少时列出能确认的变化。忽略排版、同义改写和原文搬移。没有可确认的更新时返回空 findings。
-用 language 指定的语言写简短标题和一句完整概括，写清两版的具体变化，保留适用条件。
-中文标题以 6–12 字为宜，概括尽量控制在 50 字内；标题和概括合计最多 {MAX_FINDING_CHARS} 个字符，含标点、字母、数字和空格。
-中文以「。」结束，英文以「.」结束。提交前检查每点的长度和两个位置编号。
+写简短标题和一句完整概括，写清两版的具体变化，保留适用条件。提交前检查每点的长度和两个位置编号。
 输出 JSON，包含 impact 和已排序的 findings。影响核心方法、关键结果或主要结论时，impact 取 core。
 每点只输出 title、sentences、category 和 locations。sentences 是只含一句概括的数组。
 按该点的主要变化填写一个 category：研究设计、方法或算法为 method，实验发现或统计结果为 result，解释、适用范围或研究主张为 conclusion。
@@ -252,14 +266,22 @@ def _matching_statement(units: Mapping[str, str], label: str) -> str:
 def _supported_findings(
     answer: VersionOverview, changes: Mapping[str, NumberedDifference], language: str
 ) -> list[PreviewFinding]:
-    period = "。" if language == "zh" else "."
+    chinese = language == "zh"
+    period = "。" if chinese else "."
     findings: dict[str, PreviewFinding] = {}
     for item in answer.findings:
         sentence = item.sentences[0]
+        length = (
+            len(item.title) + len(sentence)
+            if chinese
+            else len(ENGLISH_WORD.findall(f"{item.title} {sentence}"))
+        )
         body = sentence[:-1].rstrip()
         if (
-            len(item.title) + len(sentence) > MAX_FINDING_CHARS
+            length > MAX_FINDING_LENGTH
             or not sentence.endswith(period)
+            or bool(HAN_CHARACTER.search(item.title)) != chinese
+            or bool(HAN_CHARACTER.search(body)) != chinese
             or not any(char.isalpha() for char in body)
             or body.endswith((".", "…"))
             or any(mark in body for mark in "。！？!?\r\n")
@@ -284,9 +306,11 @@ async def _request(
     *,
     owner: str,
     user: str,
+    language: str,
     data: dict,
 ) -> VersionOverview | None:
     input_text = json.dumps(data, ensure_ascii=False)
+    instructions = f"{OUTPUT_LANGUAGE_INSTRUCTIONS[language]}\n\n{INSTRUCTIONS}"
     started = perf_counter()
     result = await model.invoke(
         ModelInvocationRequest(
@@ -295,11 +319,11 @@ async def _request(
             user_id=user,
             project_id="",
             purpose=PREVIEW_PURPOSE,
-            model_key=VersionSuggestionModel.MAX,
-            instructions=INSTRUCTIONS,
+            model_key=PREVIEW_MODEL,
+            instructions=instructions,
             input_text=input_text,
             limits=ModelInvocationLimits(
-                len(input_text) + len(INSTRUCTIONS), OVERVIEW_OUTPUT_TOKENS
+                len(input_text) + len(instructions), OVERVIEW_OUTPUT_TOKENS
             ),
             json_output=True,
             output_schema=VersionOverview.model_json_schema(),
@@ -311,7 +335,7 @@ async def _request(
     logger.info(
         "%s model=%s status=%s elapsed_ms=%d input_tokens=%d output_tokens=%d error_code=%s",
         PREVIEW_PURPOSE,
-        VersionSuggestionModel.MAX.value,
+        PREVIEW_MODEL,
         result.status.value,
         (perf_counter() - started) * 1000,
         result.usage.input_tokens,
@@ -359,7 +383,7 @@ async def generate_preview(
         "new_abstract": version_abstract(updated),
         "changes": [{"id": identifier, **change} for identifier, change in changes.items()],
     }
-    overview = await _request(model, owner=owner, user=user, data=evidence)
+    overview = await _request(model, owner=owner, user=user, language=language, data=evidence)
     if not overview:
         return None
     if not overview.findings:
