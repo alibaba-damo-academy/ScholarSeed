@@ -204,14 +204,24 @@ export function Workspace({
       !current.workbenchLayout.full &&
       !current.workbenchLayout.conversationFull &&
       current.activeTab === state.activeTab
-        ? { workbenchLayout: {
-            ...current.workbenchLayout,
-            open: citationTab,
-            full: citationTab,
-          } }
+        ? {
+            workbenchLayout: {
+              ...current.workbenchLayout,
+              open: citationTab,
+              full: citationTab,
+            },
+          }
         : {}
     )
-  }, [layout.open, fullSurface, splitAvailable, state.homeSelectedProjectId, state.activeTab, citationTab, set])
+  }, [
+    layout.open,
+    fullSurface,
+    splitAvailable,
+    state.homeSelectedProjectId,
+    state.activeTab,
+    citationTab,
+    set,
+  ])
   const conversationPinnedOut = layout.full && !layout.taskTab
   const floating = conversationMode === 'floating'
   const minimized = floating && layout.floating === 'minimized'
@@ -640,7 +650,13 @@ export function Workspace({
     featureRegistry.panels
       .filter((panel) => panel.slot === 'conversation-readonly-notice')
       .reduce((content, panel) => panel.render({ children: content }), children)
-  const [overviewSessionId, requestOverviewOpen] = useState<string | null>(null)
+  const [overviewRequest, setOverviewRequest] = useState<{
+    sessionId: string
+    sessionIds?: readonly string[]
+  } | null>(null)
+  const requestOverviewOpen = useCallback((sessionId: string, sessionIds?: readonly string[]) => {
+    setOverviewRequest({ sessionId, sessionIds })
+  }, [])
   const conversationOverviewIcon = featureRegistry.panels
     .filter((panel) => panel.slot === 'conversation-overview-icon')
     .reduce<React.ReactNode>(
@@ -718,7 +734,11 @@ export function Workspace({
   const workspaceControls = (openFind?: () => void) => (
     <span className="contents">
       {!floating && state.activeSession && (
-        <TaskOverview icon={conversationOverviewIcon} openForSessionId={overviewSessionId}>
+        <TaskOverview
+          icon={conversationOverviewIcon}
+          openForSessionId={overviewRequest?.sessionId}
+          openForSessionIds={overviewRequest?.sessionIds}
+        >
           {conversationOverview}
         </TaskOverview>
       )}

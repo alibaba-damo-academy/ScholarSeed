@@ -11,6 +11,9 @@ import { ImageOperationError, type DocumentLoadFailure } from './api'
 const DOCUMENT_READ_FAILURE_KEYS = {
   read_permission_denied: 'dock.readPermissionDenied',
   read_failed: 'dock.readFailed',
+  memory_document_not_found: 'dock.memoryDocumentNotFound',
+  memory_document_unreadable: 'dock.memoryDocumentUnreadable',
+  memory_document_content_unavailable: 'dock.memoryDocumentUnreadable',
 } as const
 
 export function useDocumentFailureText(): (failure: DocumentLoadFailure) => string {

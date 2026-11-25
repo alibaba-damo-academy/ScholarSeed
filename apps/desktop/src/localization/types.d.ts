@@ -11490,6 +11490,8 @@ declare module 'i18next' {
             "loading": "正在打开 {{title}}…",
             "loadFailed": "无法打开 {{title}}。",
             "loadFailureDetail": "{{message}}（{{code}}）",
+            "memoryDocumentNotFound": "找不到记忆文档。",
+            "memoryDocumentUnreadable": "无法读取记忆文档。",
             "loadFailureUnknown": "文档加载失败，请重试。",
             "readPermissionDenied": "没有权限读取此文件，请恢复文件读取权限后重试。",
             "readFailed": "无法读取此文件，请检查文件是否可访问后重试。",
