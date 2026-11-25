@@ -20,7 +20,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
 
-from interaction import LOGIN_INTERACTION, LoginBudget
+from interaction import LOGIN_INTERACTION, UNKNOWN_LOGIN_GROUP, LoginBudget
 from io_utils import atomic_write_json
 from leases import (
     CAPACITY,
@@ -442,6 +442,11 @@ class EmbeddedLease(ProcessLease):
                     except Empty:
                         pass
                     else:
+                        if papers is UNKNOWN_LOGIN_GROUP:
+                            raise PoolError(
+                                "Cannot verify the institutional login group size; stopped "
+                                "without sending a login answer. Retry the download."
+                            )
                         if papers is None:
                             process.stdin.close()
                             finish_sent = True

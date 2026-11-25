@@ -19,7 +19,7 @@ import uuid
 from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urlparse, urlsplit
 
 if (SKILL_SCRIPTS := str(Path(__file__).resolve().parents[2] / "scripts")) not in sys.path[:1]:
     sys.path.insert(0, SKILL_SCRIPTS)
@@ -71,9 +71,11 @@ INTERACTIVE_SKIPPED_REASONS = {
 }
 
 MODES = {"interactive", "autodev"}
+DOI_IDENTIFIER = re.compile(r"10\.\d{4,9}/[^\s\x00-\x1f\x7f#]+")
 PAPER_TIMEOUT_SECONDS = 120.0
 BROWSER_WAIT_SECONDS = 30.0
-BATCH_EXTRA_SECONDS = 30.0
+PAPER_OVERHEAD_SECONDS = 30.0
+BATCH_FINALIZATION_SECONDS = 30.0
 MIN_BATCH_TIMEOUT_SECONDS = 300.0
 BUNDLED_WHEEL_NAME = "paper_fulltext_dl-0.1.3-py3-none-any.whl"
 LIBRARY_DIRECTORY = "library"
@@ -96,6 +98,22 @@ def paper_timeout_seconds() -> float:
             f"PAPER_DL_PAPER_TIMEOUT capped at {PAPER_TIMEOUT_SECONDS:g} seconds", file=sys.stderr
         )
     return min(configured, PAPER_TIMEOUT_SECONDS)
+
+
+def batch_timeout_seconds(paper_timeout: float, paper_count: int) -> float:
+    configured = os.getenv("PAPER_DL_BATCH_TIMEOUT")
+    if configured is None:
+        return max(
+            MIN_BATCH_TIMEOUT_SECONDS,
+            (paper_timeout + PAPER_OVERHEAD_SECONDS) * paper_count + BATCH_FINALIZATION_SECONDS,
+        )
+    try:
+        timeout = float(configured)
+    except ValueError as exc:
+        raise ValueError("PAPER_DL_BATCH_TIMEOUT must be a positive number") from exc
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("PAPER_DL_BATCH_TIMEOUT must be a positive number")
+    return timeout
 
 
 def resolve_under_run(run_dir: Path, value: str) -> Path:
@@ -149,8 +167,12 @@ def ensure_paper_dl_paths_fit_budget(storage_dir: Path, attempt_root: Path) -> N
 
 
 def normalize_identifier(value: str) -> str:
-    normalized = re.sub(r"^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)", "", value.strip(), flags=re.I)
-    return normalized if normalized.startswith(("https://", "http://")) else normalized.lower()
+    normalized = re.sub(r"^doi:\s*", "", value.strip(), flags=re.I)
+    if re.match(r"^https?://(?:dx\.)?doi\.org/", normalized, re.I):
+        return urlsplit(normalized).path[1:].lower()
+    return (
+        normalized if normalized.lower().startswith(("https://", "http://")) else normalized.lower()
+    )
 
 
 def paper_needs_paid_download(paper: dict[str, Any]) -> bool:
@@ -166,12 +188,30 @@ def paper_needs_paid_download(paper: dict[str, Any]) -> bool:
     return not (confirmed_oa and paper_arxiv_id(paper) is not None)
 
 
+def report_by_input(rows: list[Any]) -> dict[str, dict[str, Any]]:
+    origins: dict[str, dict[str, Any]] = {}
+    value_only: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(identifier := row.get("identifier"), dict):
+            continue
+        original, value = identifier.get("original"), identifier.get("value")
+        if isinstance(original, str) and original.strip():
+            key = normalize_identifier(original)
+            if DOI_IDENTIFIER.fullmatch(key) and isinstance(value, str) and value.strip():
+                if normalize_identifier(value) != key:
+                    continue
+            origins[key] = row
+        elif isinstance(value, str) and value.strip():
+            value_only[normalize_identifier(value)] = row
+    return value_only | origins
+
+
 def paper_identifier(paper: dict[str, Any]) -> str | None:
     paper_id = paper.get("id", "")
     doi = paper.get("doi") or (paper_id if str(paper_id).lower().startswith("doi:") else None)
     if isinstance(doi, str):
         normalized = normalize_identifier(doi)
-        if re.fullmatch(r"10\.\d{4,9}/[^\s\x00-\x1f\x7f#]+", normalized):
+        if DOI_IDENTIFIER.fullmatch(normalized):
             return normalized
     arxiv_id = paper_arxiv_id(paper)
     if arxiv_id:
@@ -905,22 +945,7 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                 endpoint,
                 paper_dl_config,
             )
-            batch_timeout_value = os.getenv("PAPER_DL_BATCH_TIMEOUT")
-            if batch_timeout_value is None:
-                batch_timeout_value = str(
-                    max(
-                        MIN_BATCH_TIMEOUT_SECONDS,
-                        (paper_timeout + BATCH_EXTRA_SECONDS) * len(eligible),
-                    )
-                )
-            batch_timeout: float | None = None
-            if batch_timeout_value is not None:
-                try:
-                    batch_timeout = float(batch_timeout_value)
-                except ValueError as exc:
-                    raise ValueError("PAPER_DL_BATCH_TIMEOUT must be a positive number") from exc
-                if not math.isfinite(batch_timeout) or batch_timeout <= 0:
-                    raise ValueError("PAPER_DL_BATCH_TIMEOUT must be a positive number")
+            batch_timeout = batch_timeout_seconds(paper_timeout, len(eligible))
             print(
                 f"paper-dl adapter: executable={command_label} items={len(eligible)} "
                 f"mode={mode} zotero={ZOTERO_MODE}",
@@ -1010,15 +1035,9 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                 external_report_relative = external_report.resolve().relative_to(run_dir).as_posix()
             elif not error:
                 raise ValueError(f"paper-dl report has no results array: {external_report}")
-            result_by_identifier: dict[str, dict[str, Any]] = {}
-            for row in report["results"] if external_report_relative else []:
-                if not isinstance(row, dict):
-                    continue
-                ident = row.get("identifier")
-                if isinstance(ident, dict):
-                    for value in (ident.get("original"), ident.get("value")):
-                        if isinstance(value, str):
-                            result_by_identifier[normalize_identifier(value)] = row
+            result_by_identifier = report_by_input(
+                report["results"] if external_report_relative else []
+            )
             for index, (paper, identifier) in enumerate(eligible, start=1):
                 external = result_by_identifier.get(normalize_identifier(identifier))
                 previous_item = existing.get(str(paper["id"]), {})

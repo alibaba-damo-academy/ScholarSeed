@@ -8,16 +8,18 @@ CONSOLE_TAIL = 2048
 LOGIN_INTERACTION = "Waiting for institutional login"
 LOGIN_GROUP_SECONDS = 180.0
 LOGIN_TOTAL_SECONDS = 600.0
+UNKNOWN_LOGIN_GROUP = object()
 EVENT = re.compile(
     r"(?P<captcha>CAPTCHA\s*/\s*bot challenge\s+detected|bot challenge on the PDF tab)"
-    r"|(?P<assistance>^Institutional login assistance\s*\r?$)"
-    r"|(?P<group>^\[\d+/\d+\][ \t]+(?!doi:|url:|arxiv:)[^\r\n]{1,240}?"
-    r"(?:\r?\n[^\r\n]{0,240}?){0,2}[ \t]*\((?P<count>[1-9]\d*)\s+paper\(s\)\)[ \t]*\r?$)"
-    r"|(?P<login>Enter=login\s+complete,\s*retry\s+group;\s*n=Institute\s+no\s+access\s*"
+    r"|(?P<assistance>^Institutional\s+login\s+assistance[ \t]*(?=\r?\n))"
+    r"|(?P<group>^\[\d+/\d+\][ \t]+(?!doi:|url:|arxiv:)[^\r\n]*"
+    r"(?:\r?\n(?![ \t]*(?:\r?$|\[\d+/\d+\]|Opening\b|Enter=))[^\r\n]*)*?"
+    r"\((?P<count>[1-9]\d{0,14})\s+paper\(s\)\)[ \t]*(?=\r?\n))"
+    r"|(?P<login>^Enter=login\s+complete,\s*retry\s+group;\s*n=Institute\s+no\s+access\s*"
     r"\(marks\s+whole\s+platform;\s*be\s+cautious\);\s*s=skip\s+group;\s*q=stop\s+login\s+assistance:)"
     r"|(?P<finish>Press\s+Enter\s+(?:alone\s+)?to\s+finish\.)"
-    r"|(?P<resumed>challenge\s+cleared|captcha still unsolved|"
-    r"Stopping institutional-login assistance|Leaving \d+ paper\(s\)|Retrying\s+\[)"
+    r"|(?P<stopped>Stopping institutional-login assistance)"
+    r"|(?P<resumed>challenge\s+cleared|captcha still unsolved|Leaving \d+ paper\(s\)|Retrying\s+\[)"
     r"|(?P<paper>\[(?P<current>\d+)/(?P<total>\d+)\]\s*(?:doi|url|arxiv):)",
     re.IGNORECASE | re.MULTILINE,
 )
@@ -34,9 +36,10 @@ class DownloadOutput:
         self._group = None
 
     def feed(self, chunk: bytes) -> None:
-        remaining = self._tail + chunk.decode("utf-8", errors="replace")
-        while match := EVENT.search(remaining):
-            remaining = remaining[match.end() :]
+        output = self._tail + chunk.decode("utf-8", errors="replace")
+        consumed = 0
+        while match := EVENT.search(output, consumed):
+            consumed = match.end()
             if match["paper"]:
                 current, total = int(match["current"]), int(match["total"])
                 if not 1 <= current <= total:
@@ -46,21 +49,33 @@ class DownloadOutput:
                 self._running()
             elif match["assistance"]:
                 self._assistance = True
+                self._group = None
             elif match["group"]:
                 if self._assistance:
                     self._group = int(match["count"])
             elif match["finish"]:
+                self._assistance = False
+                self._group = None
                 self._control(None)
-            elif match["resumed"]:
+            elif match["stopped"] or match["resumed"]:
+                if match["stopped"]:
+                    self._assistance = False
+                self._group = None
                 if self._interaction is not None:
                     self._interaction = None
                     self._running()
             else:
                 action = "login" if match["login"] else "captcha"
                 papers = self._group if action == "login" else None
-                if (action == "login" and papers is None) or action == self._interaction:
+                if action == "login":
+                    if not self._assistance:
+                        continue
+                    self._group = None
+                    if papers is None:
+                        self._control(UNKNOWN_LOGIN_GROUP)
+                        continue
+                elif action == self._interaction:
                     continue
-                self._group = None if action == "login" else self._group
                 self._interaction = action
                 self._publish(
                     status="action_required",
@@ -75,7 +90,8 @@ class DownloadOutput:
                 )
                 if papers:
                     self._control(papers)
-        self._tail = remaining[-CONSOLE_TAIL:]
+        start = max(consumed, len(output) - CONSOLE_TAIL)
+        self._tail = ("\0" if start and output[start - 1] != "\n" else "") + output[start:]
 
     def _running(self):
         self._publish(

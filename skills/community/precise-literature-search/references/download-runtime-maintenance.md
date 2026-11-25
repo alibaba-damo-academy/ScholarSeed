@@ -108,6 +108,10 @@ again, and use only that task's own download or manual PDF targets.
 The old `browser_pool.py` CLI is only for explicit maintenance of pre-existing
 external-browser leases. It must not create a browser or login template for
 an embedded run. Old data stays untouched; migration requires a separate decision.
+On macOS, a legacy command line and start time cannot authorize stopping a
+live process group. If you recognize the original task, stop it through its
+own controls and retry abandonment; an empty group requires no signal.
+Otherwise keep the lease reserved. Do not signal a PID or delete its receipt or locks.
 
 ## Optional translators
 

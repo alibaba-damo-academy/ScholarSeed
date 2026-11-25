@@ -163,6 +163,12 @@ result and unresolved article links; no acknowledgement means unconfirmed.
 
 After a completed batch and filesystem PDF verification, invoke `scripts/download_recovery.py plan` when any paper remains failed, action-required, or not-attempted; a terminal `skipped` paper is never a recovery candidate. Present exactly three choices: manually download to the supplied title-based target paths and then run `verify-manual`; resume paper-dl, which preserves successes and retries only unsuccessful entries; or skip the remainder and read verified PDFs. Manual verification atomically updates the manifest only for files with a `%PDF-` signature and reports the IDs that remain unsuccessful. It retains the lease while any paper remains `action_required`. For whole-batch skip, execute `download_recovery.py skip-and-read --run-dir "$RUN_DIR" --manifest "$RUN_DIR/downloads/manifest.json"` before reading; this releases the browser safely. For explicit termination, stop the adapter first, then use `embedded.py abandon --run-dir "$RUN_DIR"`. Failed cleanup stays reserved.
 
+If manual verification or whole-batch skip cannot confirm cleanup, the manifest
+retains the verified PDFs or skip decisions and records a failed recovery with
+`browser_release: unconfirmed`. Do not advance to reading. Retry the recovery in
+the owning Desktop. Only a positive acknowledgement clears that pending cleanup;
+it does not replace the product's authorization for the papers.
+
 `PAPER_DL_MODE=autodev` is an explicit unattended alternative. It skips, rather than bypasses, CAPTCHA/login/manual-solve items and continues the batch.
 
 ## Failures and recovery

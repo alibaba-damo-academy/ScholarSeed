@@ -18,6 +18,7 @@ from browser_pool import (
     REFERENCE,
     BrowserPool,
     PoolError,
+    abandon,
     browser_kind,
     chrome_executable,
 )
@@ -559,6 +560,29 @@ class BrowserPoolTests(unittest.TestCase):
         self.assertFalse(marker.exists())
         self.assertIsNone(lease.state["download"])
         lease.release()
+
+    @unittest.skipUnless(sys.platform == "darwin", "legacy macOS external browser maintenance")
+    def test_legacy_receipt_waits_for_an_empty_group_without_signalling(self):
+        run = self.runs[0]
+        lease = self.acquire(0)
+        record = {"pid": os.getpid(), "started": "Wed Nov 25 10:00:00 2026 worker legacy-lease"}
+        lease.save(browser=record)
+        lease.close()
+        with (
+            mock.patch("leases.group_members", return_value=[record["pid"]]) as members,
+            mock.patch("leases.process_identity", return_value="darwin:1:10"),
+            mock.patch("leases.os.killpg") as signal_group,
+        ):
+            try:
+                with self.assertRaisesRegex(PoolError, "Do not signal a PID"):
+                    abandon(run)
+                self.assertTrue((run / REFERENCE).exists())
+                self.assertEqual(self.pool.state(lease.state["slot"])["browser"], record)
+            finally:
+                members.return_value = []
+                self.assertTrue(abandon(run)["had_lease"])
+            self.assertFalse((run / REFERENCE).exists())
+            signal_group.assert_not_called()
 
     def test_reused_pid_is_never_signalled(self):
         with (

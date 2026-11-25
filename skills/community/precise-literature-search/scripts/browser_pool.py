@@ -300,6 +300,20 @@ def abandon(run_dir):
     if lease:
         try:
             lease.release()
+        except PoolError as error:
+            if sys.platform == "darwin" and any(
+                isinstance(record, dict)
+                and isinstance(record.get("started"), str)
+                and not record["started"].startswith("darwin:")
+                for record in (lease.state.get("download"), lease.state.get("browser"))
+            ):
+                raise PoolError(
+                    f"{error}. This legacy macOS receipt does not prove which process is running. "
+                    "Stop the original task through its own controls if you recognize it, then "
+                    "retry abandon. Otherwise leave the slot and receipt intact. "
+                    "Do not signal a PID or delete locks."
+                ) from error
+            raise
         finally:
             lease.close()
     return {"browser_pool_released": True, "had_lease": lease is not None}
