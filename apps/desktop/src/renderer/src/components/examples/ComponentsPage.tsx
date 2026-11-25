@@ -664,8 +664,8 @@ const attachmentExampleRefs: ComposerReference[] = [
 const RESEARCH_IMAGES = [
   { name: 'protein-structure.png', src: proteinFigure },
   { name: 'weather-forecast.png', src: forecastFigure },
-  { name: 'depth-estimation.png', src: depthFigure },
-  { name: 'generative-model.png', src: generationFigure },
+  { name: 'reasoning-evaluation.png', src: depthFigure },
+  { name: 'quantum-circuits.png', src: generationFigure },
 ] as const
 
 export function AttachmentsExample({
@@ -2759,6 +2759,7 @@ function ClarificationScenes({
     conversationStates[material][0]
   )
   const [revision, setRevision] = useState(0)
+  const [category, setCategory] = useState('questions')
   const descriptions = {
     short: 'conversation.sceneDescriptions.short',
     long: 'conversation.sceneDescriptions.long',
@@ -2778,35 +2779,82 @@ function ClarificationScenes({
         : conversationStateLabels[value]
     )
   return (
-    <Scene
-      controls={
-        <ExampleChoice
-          label={t('conversation.states')}
-          value={scene}
-          options={conversationStates[material].map((value) => ({ value, label: label(value) }))}
-          onChange={(value) => {
-            const selected = conversationStates[material].find((item) => item === value)
-            if (selected) setScene(selected)
+    <div className="grid min-w-0 gap-[var(--vds-space-8)]">
+      <ExampleCategories
+        label={t('contextExamples.categories')}
+        value={category}
+        onChange={setCategory}
+        options={[{ value: 'questions', label: t('conversationTemplate.questionTypes') }]}
+      >
+        <ExampleControls
+          onReset={() => {
+            setScene('pending')
+            setRevision((value) => value + 1)
           }}
+        >
+          <ExampleChoice
+            label={t('conversation.states')}
+            value={scene}
+            options={conversationStates[material].map((value) => ({ value, label: label(value) }))}
+            onChange={(value) => {
+              const selected = conversationStates[material].find((item) => item === value)
+              if (selected) setScene(selected)
+            }}
+          />
+        </ExampleControls>
+        <ExampleGrid
+          examples={(['single', 'multiple', 'text'] as const).map((questionKind) => {
+            const title = t(
+              questionKind === 'single'
+                ? 'conversationTemplate.singleChoice'
+                : questionKind === 'multiple'
+                  ? 'conversationTemplate.multipleChoice'
+                  : 'conversationTemplate.textQuestion'
+            )
+            const code = instanceCode('ConversationMaterialExample', './ComponentsPage', {
+              material,
+              compact: true,
+              initialState: scene,
+              questionKind,
+            })
+            return {
+              id: questionKind,
+              title,
+              description: t(descriptions[scene]),
+              code,
+              fullWidth: true,
+              reference: reference?.(() => [title], code),
+              preview: (
+                <ConversationMaterialExample
+                  key={`${questionKind}-${scene}-${revision}`}
+                  material={material}
+                  compact
+                  initialState={scene}
+                  questionKind={questionKind}
+                />
+              ),
+            }
+          })}
         />
-      }
-      description={t(descriptions[scene])}
-      label={label(scene)}
-      code={instanceCode('ConversationMaterialExample', './ComponentsPage', {
-        material,
-        compact: true,
-        initialState: scene,
-      })}
-      reference={reference}
-      onReset={() => setRevision((value) => value + 1)}
-    >
-      <ConversationMaterialExample
-        key={`${scene}-${revision}`}
-        material={material}
-        compact
-        initialState={scene}
+      </ExampleCategories>
+      <ExampleCompositions
+        examples={[
+          {
+            id: 'clarification-flow',
+            title: t('conversationTemplate.clarificationFlow'),
+            description: t('conversationTemplate.clarificationFlowDescription'),
+            fullWidth: true,
+            code: instanceCode('ConversationMaterialExample', './ComponentsPage', {
+              material,
+              compact: true,
+            }),
+            preview: (
+              <ConversationMaterialExample key={`flow-${revision}`} material={material} compact />
+            ),
+          },
+        ]}
       />
-    </Scene>
+    </div>
   )
 }
 
@@ -2814,10 +2862,12 @@ export function ConversationMaterialExample({
   material,
   compact = false,
   initialState,
+  questionKind,
 }: {
   material: ConversationMaterial
   compact?: boolean
   initialState?: ConversationSampleState
+  questionKind?: 'single' | 'multiple' | 'text'
 }): React.JSX.Element {
   const { t, i18n } = useTranslation('examples')
   const [sampleState, setSampleState] = useState<ConversationSampleState>(
@@ -2846,7 +2896,13 @@ export function ConversationMaterialExample({
       text:
         sampleState === 'long'
           ? RESEARCH_MESSAGE_KEYS.map((key) => t(key)).join('\n\n')
-          : t(material === 'messages' ? 'conversation.messageText' : 'conversation.sampleText'),
+          : t(
+              material === 'messages'
+                ? 'conversation.messageText'
+                : material === 'clarification'
+                  ? 'conversationTemplate.clarificationRequest'
+                  : 'conversation.sampleText'
+            ),
     }
     const answer: ConvItem = {
       kind: 'agent',
@@ -2921,7 +2977,16 @@ export function ConversationMaterialExample({
               question: t('conversation.notesQuestion'),
               options: [],
             },
-          ],
+          ].filter(
+            (question) =>
+              !questionKind ||
+              question.id ===
+                (questionKind === 'single'
+                  ? 'priority'
+                  : questionKind === 'multiple'
+                    ? 'output'
+                    : 'notes')
+          ),
         },
       ]
     }
@@ -2982,7 +3047,7 @@ export function ConversationMaterialExample({
       backgroundTasks: {},
       artifacts: [],
     }
-  }, [material, sampleState, t, interactive])
+  }, [material, sampleState, t, interactive, questionKind])
   return (
     <div className="grid min-w-0 gap-[var(--vds-space-4)]" data-testid="conversation-material">
       {!compact && material !== 'context' && (
@@ -7870,7 +7935,7 @@ export function ComponentsPage({
 
       <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_minmax(0,3fr)] items-start gap-[var(--vds-space-5)]">
         <aside
-          className="sticky top-[var(--vds-space-6)] grid max-h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-[var(--vds-space-3)] self-stretch overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-3)] shadow-[var(--vds-shadow-1-center)]"
+          className="sticky top-[var(--vds-space-6)] grid max-h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-[var(--vds-space-3)] self-stretch overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-card-border)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-3)] shadow-[var(--vds-shadow-1-center)]"
           aria-label={t('shell.menu')}
         >
           <div className="px-[var(--vds-space-2)] text-[13px] font-[var(--vds-fw-medium)] uppercase leading-[var(--vds-lh-caption)] text-[var(--vds-text-secondary)]">

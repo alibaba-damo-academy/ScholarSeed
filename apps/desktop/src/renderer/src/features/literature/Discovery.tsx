@@ -165,10 +165,11 @@ export function Discovery(): React.JSX.Element {
     }
   }
   const createSchedule = useContext(ScheduleCreationContext)
-  const prepareTracking = () => createSchedule?.({
-    name: t('discovery.prototype.scheduleName'),
-    prompt: t('discovery.prototype.schedulePrompt'),
-  })
+  const prepareTracking = () =>
+    createSchedule?.({
+      name: t('discovery.prototype.scheduleName'),
+      prompt: t('discovery.prototype.schedulePrompt'),
+    })
   const [hidden, setHidden] = useState<string[]>([])
   const [disliked, setDisliked] = useState<string[]>(() => hotDislikeIds())
   const [dismissals, setDismissals] = useState<Record<string, 'leaving' | 'feedback' | 'closing'>>(
@@ -222,23 +223,30 @@ export function Discovery(): React.JSX.Element {
   useLayoutEffect(() => {
     if (
       state.mainView !== 'discovery' ||
-      !state.tabs.some(tab => tab.id === state.activeTab && tab.kind === 'discovery')
-    ) return
+      !state.tabs.some((tab) => tab.id === state.activeTab && tab.kind === 'discovery')
+    )
+      return
     return registerDiscoveryControl(state.activeTab, {
       prepareTracking: createSchedule && !hotPaper && !paper ? prepareTracking : undefined,
-      hotFeed: mode === 'hot' && hotFeed.data && !hotFeed.loading && !hotFeed.error
-        ? {
-            papers: hotPapers,
-            open(id) {
-              const selected = hotPapers.find(item => item.id === id)
-              if (!selected) return false
-              setHotPaper(selected)
-              return true
-            },
-            isOpen: (id) => hotPaper?.id === id &&
-              Boolean(discoveryPage.current?.querySelector('[data-testid="hot-paper-detail"]')?.getClientRects().length),
-          }
-        : undefined,
+      hotFeed:
+        mode === 'hot' && hotFeed.data && !hotFeed.loading && !hotFeed.error
+          ? {
+              papers: hotPapers,
+              open(id) {
+                const selected = hotPapers.find((item) => item.id === id)
+                if (!selected) return false
+                setHotPaper(selected)
+                return true
+              },
+              isOpen: (id) =>
+                hotPaper?.id === id &&
+                Boolean(
+                  discoveryPage.current
+                    ?.querySelector('[data-testid="hot-paper-detail"]')
+                    ?.getClientRects().length
+                ),
+            }
+          : undefined,
     })
   })
   useEffect(() => {
@@ -783,7 +791,7 @@ export function Discovery(): React.JSX.Element {
                                 )
                               }
                             }}
-                            className="group/discovery-card relative isolate flex min-w-0 flex-row overflow-hidden !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-transparent !p-0 !shadow-none transition-[opacity,transform] duration-[var(--vds-discovery-dismiss-duration)] ease-[var(--vds-ease-standard)] data-[dismissing=true]:opacity-0 data-[dismissing=true]:-translate-y-[var(--vds-space-4)] motion-reduce:transition-none"
+                            className="group/discovery-card relative isolate flex min-w-0 flex-row overflow-hidden !rounded-[var(--vds-radius-6)] !border-[var(--vds-card-border)] !bg-transparent !p-0 !shadow-none transition-[opacity,transform] duration-[var(--vds-discovery-dismiss-duration)] ease-[var(--vds-ease-standard)] data-[dismissing=true]:opacity-0 data-[dismissing=true]:-translate-y-[var(--vds-space-4)] motion-reduce:transition-none"
                           >
                             <Button
                               unstyled

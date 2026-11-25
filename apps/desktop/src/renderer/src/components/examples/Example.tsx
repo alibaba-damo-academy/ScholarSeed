@@ -199,27 +199,25 @@ export function ExampleCategories({
   children: ReactNode
 }): ReactNode {
   return (
-    <ExampleResetTargetContext.Provider value={null}>
-      <Tabs value={value} onValueChange={onChange} className="!gap-[var(--vds-space-4)]">
-        <TabsList
-          aria-label={label}
-          className="!h-auto !justify-start !gap-[var(--vds-space-5)] !rounded-none !border-b !border-solid !border-[var(--vds-divider-default)] !bg-transparent !p-0 [&>span]:hidden"
-        >
-          {options.map((option) => (
-            <TabsTrigger
-              key={option.value}
-              value={option.value}
-              className="!h-auto !rounded-none !border-b !border-solid !border-transparent !px-[var(--vds-space-1)] !pt-[var(--vds-space-2)] !pb-[var(--vds-space-4)] !shadow-none data-[state=active]:!border-[var(--vds-brand-text-primary)] data-[state=active]:!text-[var(--vds-brand-text-primary)]"
-            >
-              {option.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value={value} className="grid min-w-0 gap-[var(--vds-space-4)]">
-          {children}
-        </TabsContent>
-      </Tabs>
-    </ExampleResetTargetContext.Provider>
+    <Tabs value={value} onValueChange={onChange} className="!gap-[var(--vds-space-4)]">
+      <TabsList
+        aria-label={label}
+        className="!h-auto !justify-start !gap-[var(--vds-space-5)] !rounded-none !border-b !border-solid !border-[var(--vds-divider-menu)] !bg-transparent !p-0 [&>span]:hidden"
+      >
+        {options.map((option) => (
+          <TabsTrigger
+            key={option.value}
+            value={option.value}
+            className="!h-auto !rounded-none !border-b !border-solid !border-transparent !px-[var(--vds-space-1)] !pt-[var(--vds-space-2)] !pb-[var(--vds-space-4)] !shadow-none data-[state=active]:!border-[var(--vds-brand-text-primary)] data-[state=active]:!text-[var(--vds-brand-text-primary)]"
+          >
+            {option.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      <TabsContent value={value} className="grid min-w-0 gap-[var(--vds-space-4)]">
+        {children}
+      </TabsContent>
+    </Tabs>
   )
 }
 
