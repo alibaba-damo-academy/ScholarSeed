@@ -2,8 +2,8 @@ import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CitationLink, CitationSources, WebCitationLink } from '../business/Citation'
 import { groupCitationReferences } from '../business/grouping'
-import { Button } from '../ui'
-import { Scene, instanceCode, type SceneReference } from './Scene'
+import { instanceCode, type SceneReference } from './Scene'
+import { bilingualTitle, ExampleControls, ExampleGrid } from './Example'
 import { citationReferenceUrl, type CitationResolution } from '../../contracts/citations'
 import type { AnswerSource } from '../../model'
 
@@ -192,51 +192,37 @@ export function CitationScenes({
   reference?: SceneReference
 }): JSX.Element {
   const { t } = useTranslation('examples')
-  const [scene, setScene] = useState<CitationScene | SourceScene>(
-    kind === 'sources' ? 'mixed' : 'web'
-  )
   const [revision, setRevision] = useState(0)
   const scenes = kind === 'sources' ? SOURCE_SCENES : SCENES
-  const selected = scenes.find((item) => item.id === scene) ?? scenes[0]
-  const code = instanceCode(
-    'CitationSample',
-    './Citations',
-    kind === 'sources' ? { kind, sourceScene: scene } : { kind, scene }
-  )
   return (
-    <Scene
-      controls={
-        <div
-          role="group"
-          aria-label={t('citationPreview.scenes')}
-          className="flex flex-wrap items-center gap-[var(--vds-space-2)]"
-        >
-          {scenes.map((item) => (
-            <Button
-              key={item.id}
-              size="sm"
-              variant={scene === item.id ? 'primary' : 'outline'}
-              aria-pressed={scene === item.id}
-              onClick={() => setScene(item.id)}
-            >
-              {t(item.labelKey)}
-            </Button>
-          ))}
-        </div>
-      }
-      description={t(selected.descriptionKey)}
-      code={code}
-      label={t(selected.labelKey)}
-      reference={reference}
-      onReset={() => setRevision((value) => value + 1)}
-      testId="citation-scene"
-    >
-      <CitationSample
-        key={`${scene}-${revision}`}
-        kind={kind}
-        scene={scene === 'mixed' || scene === 'repeated' ? undefined : scene}
-        sourceScene={scene === 'repeated' ? 'repeated' : 'mixed'}
+    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+      <ExampleControls onReset={() => setRevision((value) => value + 1)} />
+      <ExampleGrid
+        examples={scenes.map((item) => {
+          const title = bilingualTitle(t(item.labelKey), t(item.labelKey, { lng: 'en' }))
+          const code = instanceCode(
+            'CitationSample',
+            './Citations',
+            kind === 'sources' ? { kind, sourceScene: item.id } : { kind, scene: item.id }
+          )
+          return {
+            id: item.id,
+            title,
+            description: t(item.descriptionKey),
+            code,
+            wide: false,
+            reference: reference?.(() => [title], code),
+            preview: (
+              <CitationSample
+                key={`${item.id}-${revision}`}
+                kind={kind}
+                scene={item.id === 'mixed' || item.id === 'repeated' ? undefined : item.id}
+                sourceScene={item.id === 'repeated' ? 'repeated' : 'mixed'}
+              />
+            ),
+          }
+        })}
       />
-    </Scene>
+    </div>
   )
 }

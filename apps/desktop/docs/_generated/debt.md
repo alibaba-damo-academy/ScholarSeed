@@ -17,7 +17,7 @@ Total: 15.
 
 ## Style debt
 
-Total: 214.
+Total: 175.
 
 | File | Raw color | Fixed Tailwind color | Visual inline style |
 | --- | ---: | ---: | ---: |
@@ -39,7 +39,7 @@ Total: 214.
 | `src/renderer/src/shell/layout.ts` | 1 | 0 | 0 |
 | `src/renderer/src/shell/Pending.tsx` | 0 | 0 | 7 |
 | `src/renderer/src/shell/workbench.css` | 26 | 0 | 0 |
-| `src/renderer/src/styles.css` | 49 | 0 | 0 |
+| `src/renderer/src/styles.css` | 10 | 0 | 0 |
 
 ## Architecture debt
 
