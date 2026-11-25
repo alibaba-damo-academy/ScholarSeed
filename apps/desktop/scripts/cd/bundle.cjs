@@ -7,7 +7,7 @@ const wheelCache = require('./wheels.cjs')
 const { timed, timedAsync } = require('../../../../scripts/shared/timing.cjs')
 const assembly = require('./assembly.cjs')
 const compression = require('./compression.cjs')
-const { ARCHIVES_DIRECTORY, runtimeTreeEvidence, runtimeComponent, freezeRuntimeManifest } = require('./windows-runtime.cjs')
+const { ARCHIVES_DIRECTORY, runtimeTreeEvidence, runtimeComponent, restoreReviewedArchive, freezeRuntimeManifest } = require('./windows-runtime.cjs')
 const { artifact: texliveArtifact, probe: probeTexlive, PLATFORM_DIRECTORY, stageVerifiedTexlive } = require('../../runtime/texlive.cjs')
 const { artifact: powershellArtifact, probe: probePowerShell, stageVerifiedPowerShell } = require('../../runtime/powershell.cjs')
 const { SKILL_PYTHON_MODULE, skillPythonLauncherPath, writeSkillPythonLauncher } = require('../../runtime/python.cjs')
@@ -340,7 +340,8 @@ async function packWindowsComponents(context, args, environment) {
   }
   const fullInventory = archives.map((archive, index) => {
     const entry = context.componentCache?.entries[kinds[index]]
-    return entry ? cache.reuse(archive, entry.fullInventory) : cache.measure(python, archive, environment, kinds[index], true)
+    return entry ? cache.reuse(archive, entry.fullInventory) : restoreReviewedArchive(kinds[index], archive,
+      cache.measure(python, archive, environment, kinds[index], true), python, environment)
   })
   const measured = fullInventory.map(cache.summary)
   if (!Array.isArray(measured) || measured.length !== 3 ||
