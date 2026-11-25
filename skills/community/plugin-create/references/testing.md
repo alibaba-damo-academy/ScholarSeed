@@ -8,6 +8,8 @@ For a UI result, record the expected conversation entry, placement of the full r
 
 Use authorized task samples when available. Otherwise, simulate data with the shapes, content lengths, and edge cases that matter in actual use. Before delivery, run the generated artifact with these inputs wherever the available environment supports it. For a display component, load the built entry with this data and inspect the rendered result. Check that the user can read the expected answer and follow the evidence locator when the task calls for it. Fix observed defects, rebuild, and rerun the affected checks. Record the inputs, observed results, and any checks the environment could not exercise. Record installed-workflow verification separately.
 
+If the workflow transforms or compares values from multiple sources, exercise the actual data path with distinguishable source values and different units where applicable. Check that each original value, unit, and source locator stay associated through processing and in the applicable displays and exports. Check derived values against their independently expected results.
+
 If the workflow computes an aggregate, use one eligible sample and one sample with overlapping inputs to exercise [aggregation eligibility](evidence.md#check-aggregation-eligibility). Check the expected total or separate results in the actual output, including displays and exports where applicable.
 
 For a display component, inspect the candidate render against the applicable [layout guidance](DESIGN.md). Record the rendering conditions and any target width that remains unverified.
