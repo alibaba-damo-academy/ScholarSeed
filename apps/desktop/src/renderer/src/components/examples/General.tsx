@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { RotateCw, Link2 } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { RotateCw, Link2, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   Button,
@@ -20,12 +20,16 @@ import {
   SelectContent,
   SelectItem,
   Label,
+  Spinner,
   type IconButtonProps,
 } from '../ui'
 import { IconFont } from '../primitive/Iconfont'
 import { instanceCode, type SceneReference } from './Scene'
 import { bilingualTitle, ExampleChoice, ExampleControls, ExampleGrid } from './Example'
 import { applyTheme } from '../../theme'
+const IconLibraryExamples = lazy(() =>
+  import('./Icons').then((module) => ({ default: module.IconLibraryExamples }))
+)
 
 export const GENERAL_SCENES = {
   'icon-button': ['primary', 'secondary', 'neutral', 'ghost'],
@@ -236,33 +240,13 @@ export function GeneralSample({
       </div>
     )
   if (kind === 'icon-font')
-    return scene === 'buttons' ? (
-      <div className="flex flex-wrap gap-[var(--vds-space-2)]" data-testid="general-sample">
-        <Button icon={<IconFont type="line-tool-appendix" />}>{t('attachments.add')}</Button>
-        <Button icon={<IconFont type="line-operation-filter-shape" />} variant="outline">
-          {t('attachments.filter')}
-        </Button>
-        <Button icon={<IconFont type="line-tool-setting" />} variant="secondary">
-          {t('attachments.settings')}
-        </Button>
-      </div>
-    ) : (
-      <div className="flex flex-wrap gap-[var(--vds-space-3)]" data-testid="general-sample">
-        <span className="grid size-12 place-items-center rounded-[var(--vds-radius-4)] bg-[var(--vds-surface-muted)] text-[var(--vds-text-primary)]">
-          <IconFont type="line-tool-setting" className="text-[length:calc(var(--vds-icon-6)*2)]" />
-        </span>
-        <span className="grid size-12 place-items-center rounded-[var(--vds-radius-4)] bg-[var(--vds-help-light-bg-default)] text-[var(--vds-help-text-primary)]">
-          <IconFont type="a-line-status-help" className="text-[length:calc(var(--vds-icon-6)*2)]" />
-        </span>
-        <span className="grid size-12 place-items-center rounded-[var(--vds-radius-4)] bg-[var(--vds-success-light-bg-default)] text-[var(--vds-success-text-primary)]">
-          <IconFont
-            type="line-operation-select"
-            className="text-[length:calc(var(--vds-icon-6)*2)]"
-          />
-        </span>
-        <span className="grid size-12 place-items-center rounded-[var(--vds-radius-4)] bg-[var(--vds-warning-light-bg-default)] text-[var(--vds-warning-text-primary)]">
-          <IconFont type="line-tool-flash" className="text-[length:calc(var(--vds-icon-6)*2)]" />
-        </span>
+    return (
+      <div
+        className="flex items-center gap-[var(--vds-space-6)] text-[var(--vds-text-primary)]"
+        data-testid="general-sample"
+      >
+        <IconFont type="line-operation-search" className="!text-[length:var(--vds-icon-8)]" />
+        <Search className="size-[var(--vds-icon-8)]" />
       </div>
     )
   if (kind === 'theme')
@@ -362,6 +346,12 @@ export function GeneralScenes({
       else document.documentElement.dataset.theme = previous
     }
   }, [kind])
+  if (kind === 'icon-font')
+    return (
+      <Suspense fallback={<Spinner />}>
+        <IconLibraryExamples reference={reference} />
+      </Suspense>
+    )
   const values = kind === 'theme' ? [scene] : GENERAL_SCENES[kind]
   return (
     <div className="grid min-w-0 gap-[var(--vds-space-4)]">
