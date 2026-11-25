@@ -317,10 +317,20 @@ test('owned target creation is opt-in and rejects unregistered targets', async (
       closed.push(tabId)
     },
   }
-  for (const owned of [undefined, context]) {
+  const cleanupFailure = {
+    ...context,
+    closeTarget: async (tabId: string) => {
+      await context.closeTarget(tabId)
+      throw new Error('cleanup failed')
+    },
+  }
+  for (const owned of [undefined, context, cleanupFailure]) {
+    const logs: string[] = []
     const server = new WebSocketServer({ host: '127.0.0.1', port: 0 })
     await once(server, 'listening')
-    server.on('connection', (connection) => acceptCdpClient(connection, registry, () => {}, owned))
+    server.on('connection', (connection) =>
+      acceptCdpClient(connection, registry, (line) => logs.push(line), owned)
+    )
     const client = new WebSocket(`ws://127.0.0.1:${(server.address() as { port: number }).port}`)
     try {
       await once(client, 'open')
@@ -331,6 +341,10 @@ test('owned target creation is opt-in and rejects unregistered targets', async (
       const [data] = await response
       const result = JSON.parse(String(data))
       assert.equal(result.error.message, owned ? 'unknown_target' : 'unsupported_cdp_method')
+      assert.equal(
+        logs.includes('[browser-cdp] created target cleanup failed'),
+        owned === cleanupFailure
+      )
       if (!owned) {
         const attachment = once(client, 'message')
         client.send(JSON.stringify({ id: 2, method: 'Target.attachToBrowserTarget' }))
@@ -342,8 +356,8 @@ test('owned target creation is opt-in and rejects unregistered targets', async (
       await new Promise<void>((resolve) => server.close(() => resolve()))
     }
   }
-  assert.deepEqual(created, ['about:blank'])
-  assert.deepEqual(closed, ['unregistered'])
+  assert.deepEqual(created, ['about:blank', 'about:blank'])
+  assert.deepEqual(closed, ['unregistered', 'unregistered'])
 })
 
 test('owned browser sessions create only scoped targets and detach without closing pages', async () => {

@@ -487,7 +487,11 @@ export function acceptCdpClient(
                 if (!targetId) throw new Error('unknown_target')
                 result = { targetId }
               } catch (error) {
-                await ownedContext.closeTarget(tabId)
+                try {
+                  await ownedContext.closeTarget(tabId)
+                } catch {
+                  log('[browser-cdp] created target cleanup failed')
+                }
                 throw error
               }
               break
