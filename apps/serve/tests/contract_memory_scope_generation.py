@@ -1,6 +1,7 @@
 """Regression checks for single-call, independently scoped memory generation."""
 
 import asyncio
+import json
 import tempfile
 import unittest
 from copy import deepcopy
@@ -505,6 +506,47 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         result = await self.service.ingest(self.owner, self.a, self.snapshot("A"))
         self.assertEqual(1, self.model.extractions)
         self.assertEqual(result["scope_revisions"], {"global": 1, "project": 1})
+
+    async def test_overview_examples_match_the_scope_sent_to_the_model(self):
+        with patch.object(self.model, "complete", wraps=self.model.complete) as complete:
+            result = await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+        self.assertTrue(result["overview_published"])
+        observed = []
+        for call in complete.await_args_list:
+            system, payload, _, purpose = call.args
+            if purpose != "overview":
+                continue
+            global_scope = payload["entries"][0]["dimension"] == "personal_background"
+            observed.append(global_scope)
+            expected = (
+                {"personal_background"}
+                if global_scope
+                else set(model.DIMENSIONS) - {"personal_background"}
+            )
+            definitions = {
+                line[2:].split(":", 1)[0] for line in system.splitlines() if line.startswith("- ")
+            }
+            self.assertEqual(definitions, expected)
+            sample = system.split("Complete example (fictional, not actual evidence):\n")[
+                1
+            ].splitlines()
+            entries = json.loads(sample[0].removeprefix("Input: "))["entries"]
+            output = json.loads(sample[1].removeprefix("Output: "))
+            dimensions = {entry["id"]: entry["dimension"] for entry in entries}
+            self.assertEqual(set(dimensions.values()), expected)
+            overview.validate(
+                output,
+                output["store_revision"],
+                dimensions,
+                {e["id"]: e["memory"] for e in entries},
+            )
+            if not global_scope:
+                self.assertTrue(
+                    any(
+                        work["title"] is None and work["research_focus"] for work in output["works"]
+                    )
+                )
+        self.assertCountEqual(observed, [True, False])
 
     async def test_project_overview_can_finish_while_global_overview_waits(self):
         global_started = asyncio.Event()
