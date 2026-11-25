@@ -1,135 +1,122 @@
-import { useRef, useState, type ReactNode } from 'react'
-import { Copy } from 'lucide-react'
+import { Children, Fragment, cloneElement, isValidElement, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SceneHeaderContext } from './context'
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  TabsContent,
-  CopyButton,
-} from '../ui'
+import { ExampleCard } from './Example'
+import { componentNameKeys, wideComponentExamples } from './catalog'
 
-export function ExampleCode({ code }: { code: string }): ReactNode {
-  return (
-    <pre className="m-0 w-full min-w-0 max-w-full whitespace-pre-wrap break-words font-[var(--vds-font-mono)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
-      <code>{code}</code>
-    </pre>
-  )
+export { ExampleCode } from './Example'
+
+export function selectedContent(children: ReactNode, id: string): ReactNode {
+  for (const child of Children.toArray(children)) {
+    if (!isValidElement<{ id?: string; children?: ReactNode; className?: string }>(child)) continue
+    if (child.type === 'section' && child.props.id === id) {
+      return cloneElement(child, {
+        className: 'grid min-w-0 gap-[var(--vds-space-4)]',
+        children: Children.toArray(child.props.children).filter(
+          (item) => !isValidElement(item) || item.type !== 'h2'
+        ),
+      })
+    }
+    if (child.props.children) {
+      const nested = selectedContent(child.props.children, id)
+      if (nested)
+        return typeof child.type === 'string' || child.type === Fragment
+          ? nested
+          : cloneElement(child, { children: nested })
+    }
+  }
+  return null
 }
 
 export function Showcase({
+  componentId = '',
   title,
   description,
-  descriptionClassName,
-  previewOnly = false,
   sample,
   code,
   children,
-  usageLabel,
   reference,
   usageReference,
-  writeCode,
 }: {
+  componentId?: string
   title: string
   description: string
-  descriptionClassName?: string
-  previewOnly?: boolean
   sample: ReactNode
   code: string
   children: ReactNode
-  usageLabel: string
   reference?: ReactNode
   usageReference?: (selected: () => string[]) => ReactNode
-  writeCode?: (text: string) => Promise<void>
 }): ReactNode {
   const { t } = useTranslation('examples')
-  const [mode, setMode] = useState('preview')
-  const [sceneHeader, setSceneHeader] = useState<HTMLDivElement | null>(null)
+  const name = Object.hasOwn(componentNameKeys, componentId)
+    ? t(componentNameKeys[componentId as keyof typeof componentNameKeys])
+    : title
   const usage = useRef<HTMLDivElement>(null)
+  const wide =
+    wideComponentExamples.has(componentId) ||
+    componentId.startsWith('markdown-') ||
+    componentId.startsWith('openui-')
+  const content = selectedContent(children, componentId) ?? children
   const selectedUsage = () =>
-    [
-      ...(usage.current?.querySelectorAll(
+    Array.from(
+      usage.current?.querySelectorAll(
         '[role="tab"][aria-selected="true"], button[aria-pressed="true"]'
-      ) ?? []),
-    ]
+      ) ?? []
+    )
       .filter((element) => element.getClientRects().length > 0)
       .map((element) => element.textContent?.trim() ?? '')
       .filter(Boolean)
-  const previewContent = (
-    <div
-      className="mx-auto grid min-h-40 w-full max-w-4xl content-center justify-items-stretch"
-      data-testid="component-core"
-    >
-      {sample}
-    </div>
-  )
   return (
-    <SceneHeaderContext.Provider value={sceneHeader}>
+    <div
+      className="grid min-w-0 content-start gap-[var(--vds-space-8)]"
+      data-testid="component-detail"
+    >
       <div
-        className="grid min-w-0 content-start gap-[var(--vds-space-6)]"
-        data-testid="component-detail"
+        className={
+          wide
+            ? 'grid min-w-0 gap-[var(--vds-space-5)]'
+            : 'grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,calc(var(--vds-layout-reading-width)/3)),1fr))] items-start gap-[var(--vds-space-5)]'
+        }
       >
-        <Card className="!gap-0 !p-0 !shadow-none overflow-hidden">
-          <Tabs value={mode} onValueChange={setMode} className="!gap-0">
-            <div className="group/component relative bg-[var(--vds-bg-page)] p-[var(--vds-space-6)]">
-              <div className="pointer-events-none absolute bottom-[var(--vds-space-2)] right-[var(--vds-space-2)] z-[var(--vds-z-local-control)] opacity-0 group-hover/component:pointer-events-auto group-hover/component:opacity-[var(--vds-opacity-full)] group-focus-within/component:pointer-events-auto group-focus-within/component:opacity-[var(--vds-opacity-full)]">
-                {reference}
-              </div>
-              {previewOnly ? (
-                previewContent
-              ) : (
-                <TabsContent value="preview">{previewContent}</TabsContent>
-              )}
-              {!previewOnly && (
-                <TabsContent value="code">
-                  <CopyButton
-                    data-testid="component-copy-code"
-                    value={code}
-                    writeText={writeCode}
-                    icon={<Copy className="size-[var(--vds-icon-8)]" />}
-                  />
-                  <div className="max-h-96 overflow-auto">
-                    <ExampleCode code={code} />
-                  </div>
-                </TabsContent>
-              )}
-            </div>
-            <div className="grid gap-[var(--vds-space-3)] border-t border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] p-[var(--vds-space-5)]">
-              <div className="flex flex-wrap items-start justify-between gap-[var(--vds-space-4)]">
-                <CardTitle>{title}</CardTitle>
-                {!previewOnly && (
-                  <TabsList aria-label={t('shell.preview')}>
-                    <TabsTrigger value="preview">{t('shell.preview')}</TabsTrigger>
-                    <TabsTrigger value="code">{t('shell.code')}</TabsTrigger>
-                  </TabsList>
-                )}
-              </div>
-              <CardDescription className={descriptionClassName}>{description}</CardDescription>
-            </div>
-          </Tabs>
-        </Card>
-        <Card className="!bg-[var(--vds-surface-muted)] !shadow-none">
-          <CardHeader className="!flex flex-row flex-wrap items-center justify-between">
-            <CardTitle>{usageLabel}</CardTitle>
-            <div ref={setSceneHeader} data-testid="scene-header-controls" />
-          </CardHeader>
-          <CardContent
-            ref={usage}
-            className="group/usage relative min-h-80 [&>div]:min-h-0 [&>div>section]:!border-0 [&>div>section]:!bg-transparent [&>div>section]:!p-0 [&>div>section]:!shadow-none [&>div>section>h2]:hidden"
-          >
-            {children}
-            <div className="pointer-events-none absolute bottom-[var(--vds-space-2)] right-[var(--vds-space-2)] z-[var(--vds-z-local-control)] opacity-0 group-hover/usage:pointer-events-auto group-hover/usage:opacity-[var(--vds-opacity-full)] group-focus-within/usage:pointer-events-auto group-focus-within/usage:opacity-[var(--vds-opacity-full)]">
-              {usageReference?.(selectedUsage)}
-            </div>
-          </CardContent>
-        </Card>
+        <header className="grid min-w-0 gap-[var(--vds-space-3)]">
+          <h1 className="m-0 [font-family:var(--vds-font-serif)] text-[length:var(--vds-font-headline)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-headline)] !text-[color:var(--vds-brand-text-primary)]">
+            {name}
+          </h1>
+          <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+            {description}
+          </p>
+        </header>
+        <section className="min-w-0" aria-label={t('detail.preview')}>
+          <ExampleCard
+            basic
+            example={{
+              id: componentId + ':basic',
+              title,
+              preview: (
+                <div
+                  className={
+                    wide
+                      ? 'grid w-full min-w-0 [&>div]:min-w-0 [&>div]:max-w-full'
+                      : 'flex min-w-0 items-center justify-center [&>div]:min-w-0 [&>div]:max-w-full'
+                  }
+                >
+                  {sample}
+                </div>
+              ),
+              code,
+              reference,
+            }}
+          />
+        </section>
       </div>
-    </SceneHeaderContext.Provider>
+      <section className="grid min-w-0 gap-[var(--vds-space-4)]" aria-label={t('detail.examples')}>
+        <h2 className="m-0 [font-family:var(--vds-font-serif)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] !text-[color:var(--vds-brand-text-primary)]">
+          {t('detail.examples')}
+        </h2>
+        <div ref={usage} className="grid min-w-0 gap-[var(--vds-space-4)]">
+          {content}
+        </div>
+        {usageReference?.(selectedUsage)}
+      </section>
+    </div>
   )
 }

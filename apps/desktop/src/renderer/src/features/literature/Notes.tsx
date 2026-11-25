@@ -98,6 +98,7 @@ function LiteratureNotesContent({
 
   const {
     draft,
+    editorRevision,
     selectedId,
     isNew,
     status,
@@ -290,10 +291,14 @@ function LiteratureNotesContent({
       <div className="flex h-full min-h-0 flex-col gap-[var(--vds-space-2)] p-[var(--vds-space-3)]">
         {headerExport}
         {generationError}
-        <NoteSources itemId={itemId} text={draft.text} provenance={selected?.provenance}>
+        <NoteSources
+          key={`${itemId}:${editorRevision}`}
+          itemId={itemId}
+          text={draft.text}
+          provenance={selected?.provenance}
+        >
           {(sources) => (
             <NoteEditor
-              key={selectedId ?? 'new'}
               initialMode={generation.note?.id === selectedId ? 'preview' : 'edit'}
               sources={sources}
               navigation={

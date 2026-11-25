@@ -95,8 +95,6 @@ PDF_SELECTION_NOTICE = (
 )
 PDF_MAX_OMITTED_REGIONS = 64
 LITERATURE_MAX_OMITTED_REGIONS_PER_PAGE = 16
-GLOBAL_LITERATURE_SCOPE = "global_literature_catalogue"
-PROJECT_LITERATURE_SCOPE = "project_literature"
 CITATION_EVIDENCE_UNAVAILABLE = "citation_evidence_unavailable"
 CITATION_MISSING_REASONS = frozenset(
     (
@@ -1074,7 +1072,7 @@ class CitationService:
         return {
             "ok": True,
             "state": "ready",
-            "scope": (PROJECT_LITERATURE_SCOPE if snapshot.project_id else GLOBAL_LITERATURE_SCOPE),
+            "scope": reading.scope,
             "notice": PDF_UNTRUSTED_NOTICE,
             "coverage_notice": PDF_LAYOUT_NOTICE,
             "ref_id": request.ref_id,

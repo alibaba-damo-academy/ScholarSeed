@@ -11,6 +11,7 @@ import { ASSISTANT_CONTEXT_REVISION_CONFLICT } from './contracts/assistant'
 import {
   sanitizeSelectionPrompts,
   selectionPromptsEqual,
+  type SelectionPromptAction,
   type SelectionPrompts,
 } from '../../prompts'
 import { assistantFailureDetail } from './features/assistant/failure'
@@ -156,12 +157,15 @@ import type {
 } from './model'
 import { findSessionNode, removeSessionNode, upsertSessionNode } from './tree'
 import { effectiveSessionModelKey, selectableCatalogModelKey } from './catalog'
+import { declaredEffortValues, reasoningPreference } from './reasoning'
 import {
   PREPARATION_INSTANCE_CHANGED_ERROR,
   PREPARATION_SUPERSEDED_ERROR,
   RuntimePreparationController,
   preparationContextMatches,
   preparationResultMatches,
+  runtimePreparationForegroundFailure,
+  runtimePreparationRequestFailure,
   type PreparationContext,
   type PreparationSnapshot,
 } from './preparation'
@@ -571,7 +575,7 @@ export interface AppState {
   languageMode: PreferenceLanguageMode
   editorRuntimeRevision: number
   languageSwitch: LanguageSwitchState | null
-  skillCenterTarget: { name?: string } | null
+  skillCenterTarget: { name?: string; section?: 'connectors' } | null
   sidebarOpen: boolean
   /** Whether the first durable session snapshot has seeded the local read ledger. */
   sessionActivityInitialized: boolean
@@ -1373,9 +1377,10 @@ type LanguageSwitchRequestResult =
 export interface Actions extends AssistantIngress {
   /** 外观与界面语言（PRD「偏好设置」）。两者都落盘，重启后保持。 */
   saveSelectionPrompts: (prompts: SelectionPrompts) => Promise<void>
+  saveSelectionPrompt: (action: SelectionPromptAction, prompt: string) => Promise<boolean>
   clearTaskMessages: (dismissals: Record<string, number>) => Promise<void>
   setLiteratureAiModel: (action: LiteratureAiModelAction, modelKey: string) => void
-  setTheme: (theme: Theme) => void
+  setTheme: (theme: Theme) => Promise<boolean>
   setPdfSelectionToolbarEnabled: (enabled: boolean) => void
   setLang: (
     mode: PreferenceLanguageMode,
@@ -1385,7 +1390,8 @@ export interface Actions extends AssistantIngress {
   cancelLanguageSwitch: () => void
   setAutoDownloadUpdates: (enabled: boolean) => void
   setAutoSave: (enabled: boolean) => Promise<boolean>
-  setFormatOnSave: (enabled: boolean) => void
+  setSoundAlerts: (enabled: boolean) => Promise<boolean>
+  setFormatOnSave: (enabled: boolean) => Promise<boolean>
   setEditorWordWrap: (enabled: boolean) => void
   setShortcutOverride: (id: ShortcutCommandId, binding: PreferenceShortcutBinding | null) => void
   resetShortcutOverride: (id: ShortcutCommandId) => void
@@ -1447,6 +1453,7 @@ export interface Actions extends AssistantIngress {
   captureSettingsSurface: () => () => boolean
   /** 先抓当前窗口截图、再打开问题反馈弹窗; 截图失败静默降级 (弹窗照常打开)。 */
   openFeedback: () => Promise<void>
+  selectDraftModel: (id: string) => Promise<boolean>
   applyModelCatalog: (catalog: ModelsResp | null) => void
   setPersonalProfiles: (profiles: PersonalApiProfilesResp | null) => void
   renameSessionTitle: (id: string, title: string, titleFallback?: SessionTitleFallback) => void
@@ -1506,7 +1513,10 @@ export interface Actions extends AssistantIngress {
   ) => void
   /** 打开一个由文献域持久化的 AI 检索任务。 */
   openLiteratureResult: (result: LiteratureResultReference) => void
-  openLiteratureSearch: (task: LiteratureSearchTask) => void
+  openLiteratureSearch: (
+    task: LiteratureSearchTask,
+    options?: { preserveProject?: boolean }
+  ) => void
   /** 按服务端创建时间恢复持久化 AI 检索标签。 */
   restoreLiteratureSearches: (tasks: LiteratureSearchTask[]) => void
 
@@ -3014,6 +3024,13 @@ export function StoreProvider({
           { selectionPrompts },
           PREFERENCE_SUBMISSION_SOURCE.prompts
         ),
+      saveSelectionPrompt: (action, prompt) => {
+        const writer = preferenceWriter.current!
+        return writer.submitConfirmed(
+          { selectionPrompts: { ...writer.current().selectionPrompts, [action]: prompt } },
+          PREFERENCE_SUBMISSION_SOURCE.prompts
+        )
+      },
       setLiteratureAiModel: (action, modelKey) =>
         setState((current) => {
           const literatureAiModels = sanitizeLiteratureAiModels({
@@ -3027,8 +3044,10 @@ export function StoreProvider({
           return { ...current, literatureAiModels }
         }),
       setTheme: (theme) => {
+        const writer = preferenceWriter.current!
+        if (writer.isFrozen()) return Promise.resolve(false)
         const previous = stateRef.current
-        if (previous.theme === theme) return
+        if (previous.theme === theme) return writer.submitConfirmed({ theme })
         perception.current?.action({
           project_id: '',
           context_project_id: previous.homeSelectedProjectId ?? '',
@@ -3039,6 +3058,7 @@ export function StoreProvider({
           after: { value: theme },
         })
         setState((current) => (current.theme === theme ? current : { ...current, theme }))
+        return writer.submitConfirmed({ theme })
       },
       setPdfSelectionToolbarEnabled: (enabled) =>
         setState((current) =>
@@ -3136,10 +3156,22 @@ export function StoreProvider({
         setState((current) => (current.autoSave === autoSave ? current : { ...current, autoSave }))
         return writer.submitConfirmed({ autoSave })
       },
-      setFormatOnSave: (formatOnSave) =>
+      setSoundAlerts: (soundAlerts) => {
+        const writer = preferenceWriter.current!
+        if (writer.isFrozen()) return Promise.resolve(false)
+        setState((current) =>
+          current.soundAlerts === soundAlerts ? current : { ...current, soundAlerts }
+        )
+        return writer.submitConfirmed({ soundAlerts })
+      },
+      setFormatOnSave: (formatOnSave) => {
+        const writer = preferenceWriter.current!
+        if (writer.isFrozen()) return Promise.resolve(false)
         setState((current) =>
           current.formatOnSave === formatOnSave ? current : { ...current, formatOnSave }
-        ),
+        )
+        return writer.submitConfirmed({ formatOnSave })
+      },
       setEditorWordWrap: (editorWordWrap) =>
         setState((current) =>
           current.editorWordWrap === editorWordWrap ? current : { ...current, editorWordWrap }
@@ -6452,6 +6484,16 @@ export function StoreProvider({
               ...latest,
               activeTab: id,
               mainView: navigationView,
+              ...(options?.returnToExpandedAssistantOnClose
+                ? {
+                    workbenchLayout: {
+                      ...latest.workbenchLayout,
+                      open: true,
+                      taskTab: false,
+                      conversationFull: false,
+                    },
+                  }
+                : {}),
               aiPanel: { ...latest.aiPanel, cover: false },
             }),
             { action: 'tab' }
@@ -6535,11 +6577,14 @@ export function StoreProvider({
           },
           { action: 'result' }
         ),
-      openLiteratureSearch: (task) =>
+      openLiteratureSearch: (task, options) =>
         setState(
           (current) => {
             const view = task.origin === 'discovery' ? 'discovery' : 'literature'
-            const projectId = view === 'discovery' ? null : current.homeSelectedProjectId
+            const projectId =
+              view === 'discovery' && !options?.preserveProject
+                ? null
+                : current.homeSelectedProjectId
             current = switchPageAssistant(current, view, projectId, composerDraft.current!)
             const tab = literatureSearchTab(task.id, task.query, projectId, task.origin)
             const tabs = openLiteratureSearchTabs(current.tabs, [{ ...task, projectId }])
@@ -7245,6 +7290,51 @@ export function StoreProvider({
           }
         })
       },
+      selectDraftModel: async (modelId) => {
+        const initial = stateRef.current
+        const model = initial.catalog.models.find((item) => item.key === modelId)
+        if (initial.activeSession || !model || model.disabled) return false
+        const effort = reasoningPreference(model, initial.reasoningPreferences)
+        const preparation = prepareModel(modelId, true)
+        const selectionGeneration = stateRef.current.modelSelectionGeneration
+        const selectionCurrent = (): boolean => {
+          const current = stateRef.current
+          return (
+            current.activeSession === null &&
+            current.model === modelId &&
+            current.draftGeneration === initial.draftGeneration &&
+            current.serviceInstanceId === initial.serviceInstanceId &&
+            current.modelSelectionGeneration === selectionGeneration &&
+            current.homeSelectedProjectId === initial.homeSelectedProjectId
+          )
+        }
+        try {
+          const operation = await preparation
+          if (!selectionCurrent()) return false
+          if (operation.state !== 'applied') {
+            setState((current) => ({
+              ...current,
+              foregroundError: runtimePreparationForegroundFailure(operation) ?? null,
+            }))
+            return false
+          }
+          if (declaredEffortValues(model).includes(effort)) {
+            await rememberEffort(modelId, effort)
+          }
+          return selectionCurrent()
+        } catch (error) {
+          if (
+            selectionCurrent() &&
+            !(error instanceof Error && error.message === PREPARATION_SUPERSEDED_ERROR)
+          ) {
+            setState((current) => ({
+              ...current,
+              foregroundError: runtimePreparationRequestFailure(error),
+            }))
+          }
+          return false
+        }
+      },
       applyModelCatalog: (catalog) =>
         setState((current) => {
           if (!catalog || catalog.service_instance_id !== current.serviceInstanceId) return current
@@ -7294,6 +7384,8 @@ export function StoreProvider({
       beginNavigation,
       literatureText,
       persistAssistantContext,
+      prepareModel,
+      rememberEffort,
       draftKey,
       rememberSessionDraft,
       resourceI18n,

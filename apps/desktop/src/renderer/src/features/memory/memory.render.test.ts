@@ -79,6 +79,7 @@ test('memory settings use saved switches, real documents and scoped confirmation
   let authenticated = true
   let memoryReads = 0
   let allowPerceptionRead = false
+  let captureEnabled = false
   let unreadable = false
   const files = [
     {
@@ -98,9 +99,12 @@ test('memory settings use saved switches, real documents and scoped confirmation
     },
   ]
   let perceptionCleared = false
+  let healthyProjectAvailable = true
+  let healthyProjectCleared = false
   let emptyLibraries = false
   let cleared = false
   let rejectClear = true
+  let rejectProjectClear = true
   const writes: string[] = []
   await page.route(origin + '/**', async (route) => {
     const request = route.request()
@@ -128,14 +132,31 @@ test('memory settings use saved switches, real documents and scoped confirmation
     if (path.startsWith('/api/serve/perception/')) {
       if (path.endsWith('/groups') && !allowPerceptionRead)
         return route.fulfill({ status: 503, json: { error: 'unavailable' } })
-      if (path.endsWith('/settings'))
-        return route.fulfill({ json: { enabled: false, delivery_scope: 'fixture' } })
-      if (path.endsWith('/clear')) perceptionCleared = true
+      if (path.endsWith('/settings')) {
+        if (request.method() === 'PUT') captureEnabled = request.postDataJSON().enabled
+        return route.fulfill({ json: { enabled: captureEnabled, delivery_scope: 'fixture' } })
+      }
+      if (path.endsWith('/groups/B/clear') && rejectProjectClear)
+        return route.fulfill({ status: 409, json: { detail: 'memory_file_changed' } })
+      if (path.endsWith('/groups/global/clear')) perceptionCleared = true
       return route.fulfill({
         json: {
           enabled,
-          captureEnabled: false,
+          captureEnabled,
           groups: [
+            {
+              id: 'A',
+              scope: 'project',
+              name: 'Project A',
+              path: '/A/',
+              entries: [
+                {
+                  ...entry,
+                  updatedAt: 0,
+                  source: { kind: 'file', object_id: 'one', project_id: 'A' },
+                },
+              ],
+            },
             {
               id: 'global',
               scope: 'global',
@@ -202,9 +223,20 @@ test('memory settings use saved switches, real documents and scoped confirmation
       })
     }
     if (request.method() === 'DELETE') {
+      if (path.endsWith('/projects/B/library')) {
+        if (rejectProjectClear) {
+          return route.fulfill({
+            status: 503,
+            contentType: 'text/plain',
+            body: 'Service Unavailable',
+          })
+        }
+        healthyProjectCleared = true
+        return route.fulfill({ json: { ok: true } })
+      }
       if (rejectClear) {
         rejectClear = false
-        return route.fulfill({ status: 500, json: { error: 'clear_failed' } })
+        return route.fulfill({ status: 409, json: { error: 'memory_library_busy' } })
       }
       cleared = true
       return route.fulfill({ json: { ok: true } })
@@ -214,6 +246,22 @@ test('memory settings use saved switches, real documents and scoped confirmation
         ok: true,
         enabled,
         groups: [
+          {
+            id: 'A',
+            scope: 'project',
+            name: 'Project A',
+            path: '/A/',
+            entries: [],
+            unavailable: true,
+          },
+          {
+            id: 'B',
+            scope: 'project',
+            name: 'Project B',
+            path: '/B/',
+            entries: healthyProjectCleared ? [] : [entry],
+            unavailable: !healthyProjectAvailable,
+          },
           {
             id: 'global',
             scope: 'global',
@@ -249,6 +297,30 @@ test('memory settings use saved switches, real documents and scoped confirmation
   const global = page.getByTestId('memory-global-switch')
   await expect(global).toBeChecked()
   await expect(global).toBeEnabled()
+  await expect(page.getByTestId('memory-capture-switch')).toBeEnabled()
+  await expect(page.getByTestId('memory-clear-A')).toBeDisabled()
+  await page.getByTestId('memory-clear-B').click()
+  await expect(page.getByTestId('memory-clear-confirm')).toBeEnabled()
+  healthyProjectAvailable = false
+  await expect(page.getByTestId('memory-clear-confirm')).toBeDisabled({ timeout: 10000 })
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(page.getByTestId('memory-group-row-B')).toContainText('temporarily unreadable')
+  healthyProjectAvailable = true
+  await expect(page.getByTestId('memory-clear-B')).toBeEnabled({ timeout: 10000 })
+  await page.getByTestId('memory-clear-B').click()
+  await page.getByTestId('memory-clear-confirm').click()
+  const projectResult = page.getByRole('alertdialog').getByRole('alert')
+  await expect(projectResult).toContainText('Clear results for Project B')
+  await expect(projectResult).toContainText(
+    'Perception memory library could not be cleared. A memory file changed'
+  )
+  await expect(projectResult).toContainText(
+    'Clear status unknown for Conversation memory library. The service returned HTTP 503.'
+  )
+  rejectProjectClear = false
+  await page.getByTestId('memory-clear-confirm').click()
+  await expect(page.getByTestId('memory-clear-B')).toBeDisabled()
+  await expect(page.getByTestId('memory-clear-A')).toBeDisabled()
   await page.getByTestId('memory-local-directory-global').click()
   assert.deepEqual(await page.evaluate('window.pathActions'), [
     ['authorize', 'external', '/memory/'],
@@ -305,7 +377,13 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await page.getByTestId('memory-clear-global').click()
   await page.getByTestId('memory-clear-confirm').click()
   await expect(page.getByRole('alertdialog')).toBeVisible()
-  await expect(page.getByRole('alertdialog')).toContainText('Unable to update memory')
+  const clearResult = page.getByRole('alertdialog').getByRole('alert')
+  await expect(clearResult).toContainText('Clear results for Global memory')
+  await expect(clearResult).toContainText('Perception memory library cleared.')
+  await expect(clearResult).toContainText('Conversation memory library')
+  await expect(clearResult).toContainText(
+    'Wait for active conversations or memory tasks to finish.'
+  )
   assert.equal(cleared, false)
   await expect(page.getByTestId('memory-clear-confirm')).toBeEnabled()
   await page.getByTestId('memory-clear-confirm').click()
@@ -317,6 +395,12 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await expect(page.getByTestId('memory-document-content')).not.toContainText('Observed reading')
   await page.keyboard.press('Escape')
   await page.getByTestId('memory-files-back').click()
+  await page.getByTestId('memory-capture-switch').click()
+  await expect(page.getByTestId('memory-capture-switch')).toBeChecked()
+  await page.getByTestId('memory-project-switch').click()
+  await expect(page.getByTestId('memory-project-switch')).not.toBeChecked()
+  assert.equal(captureEnabled, true)
+  assert.equal(enabled.project, false)
   emptyLibraries = true
   await expect(page.getByTestId('memory-global-empty')).toHaveText('No global memories yet')
   await expect(page.getByTestId('memory-project-empty')).toHaveText('No project memories yet')
@@ -327,11 +411,18 @@ test('memory settings use saved switches, real documents and scoped confirmation
   await expect(page.getByTestId('memory-document-content')).toHaveCount(0)
   await expect(page.getByTestId('session-memory')).toHaveCount(0)
   assert.deepEqual(writes, [
+    'POST /api/serve/perception/groups/B/clear',
+    'DELETE /api/serve/memory/projects/B/library',
+    'POST /api/serve/perception/groups/B/clear',
+    'DELETE /api/serve/memory/projects/B/library',
     'PUT /api/serve/memory/settings',
     'PUT /api/serve/perception/modes',
     'POST /api/serve/perception/groups/global/clear',
     'DELETE /api/serve/memory/global/library',
     'POST /api/serve/perception/groups/global/clear',
     'DELETE /api/serve/memory/global/library',
+    'PUT /api/serve/perception/settings',
+    'PUT /api/serve/memory/settings',
+    'PUT /api/serve/perception/modes',
   ])
 })

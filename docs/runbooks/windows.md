@@ -4,6 +4,12 @@ This page records problems encountered in Windows development, startup, and trou
 
 Use the [build guide](build.md), [development entry point](development.md#toolchain-and-support-entry-points), and actual Owner source as the authority for versions, toolchain sources, and build mechanisms. Real-product checks follow the [Desktop debugging engineering specification](development.md).
 
+Current Windows build caches, Python source-build staging, and development dependency
+leases no longer audit or rewrite ACLs. Shared writable directories are accepted subject
+to actual filesystem access and the remaining integrity checks. ACL failures in the
+historical cases below describe the policy at that time; installer acceptance and native
+product permission checks remain separate.
+
 ## 1. First Identify Which Layer Is Stuck
 
 | Last observed symptom | Check first | What you must not conclude from it |

@@ -29,6 +29,7 @@ export interface MemoryEntry {
   updatedAt: string
 }
 export interface MemoryGroup {
+  unavailable?: boolean
   id: string
   scope: MemoryScope
   name: string
@@ -62,7 +63,8 @@ export interface MemoryState {
   captureEnabled?: boolean
   setCaptureEnabled?(enabled: boolean): void | Promise<void>
   busy?: boolean
-  error?: boolean
+  captureReady: boolean
+  librariesReady: boolean
   sessionChanges?(sessionId: string, signal?: AbortSignal): Promise<MemoryGroup[]>
 }
 // A missing provider keeps unconnected production surfaces hidden.

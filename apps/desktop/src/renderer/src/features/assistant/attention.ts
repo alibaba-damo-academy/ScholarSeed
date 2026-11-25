@@ -33,8 +33,10 @@ export function useAttention(): AttentionSnapshot {
   return useSyncExternalStore(subscribe, () => snapshot)
 }
 
-async function readAttention(ids?: string[]): Promise<void> {
-  const current = snapshot
+async function readAttention(
+  ids?: string[],
+  current: Pick<AttentionSnapshot, 'epoch' | 'revision'> = snapshot
+): Promise<AttentionSnapshot> {
   if (!current.epoch) throw new Error('Attention snapshot unavailable')
   const response = await apiFetch(`${ATTENTION_PATH}/${ids ? 'read' : 'read-all'}`, {
     method: 'POST',
@@ -49,22 +51,29 @@ async function readAttention(ids?: string[]): Promise<void> {
   if (!response.ok) throw new Error(`Attention read failed: ${response.status}`)
   const next = attentionSnapshot(await response.json())
   if (current.epoch === snapshot.epoch) publish(next)
+  return next
 }
 
-export function markAllAttentionRead(): Promise<void> {
-  return readAttention()
+export async function markAllAttentionRead(
+  fence?: Pick<AttentionSnapshot, 'epoch' | 'revision'>
+): Promise<AttentionSnapshot> {
+  return readAttention(undefined, fence)
+}
+
+export async function readAttentionSnapshot(): Promise<AttentionSnapshot> {
+  const response = await apiFetch(ATTENTION_PATH, {
+    cache: 'no-store',
+    timeoutMs: REQUEST_TIMEOUT_MS,
+  })
+  if (!response.ok) throw new Error(`Attention snapshot failed: ${response.status}`)
+  return attentionSnapshot(await response.json())
 }
 
 export async function markInteractionAttentionRead(
   sessionId: string,
   requestId: string
 ): Promise<void> {
-  const response = await apiFetch(ATTENTION_PATH, {
-    cache: 'no-store',
-    timeoutMs: REQUEST_TIMEOUT_MS,
-  })
-  if (!response.ok) throw new Error(`Attention snapshot failed: ${response.status}`)
-  const current = attentionSnapshot(await response.json())
+  const current = await readAttentionSnapshot()
   if (snapshot.epoch && current.epoch !== snapshot.epoch) return
   publish(current)
   const ids = current.items

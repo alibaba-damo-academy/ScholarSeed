@@ -925,6 +925,44 @@ class LiteratureStoreTests(unittest.TestCase):
         )
         self.assertEqual(repository.filtered_total(q=str(self.item.year)), 1)
 
+    def test_list_filters_pdf_availability_before_pagination(self) -> None:
+        repository = LiteratureRepository()
+        repository.save(self.item, self.project.id)
+        repository.save(replace(self.item, id="metadata"), self.project.id)
+        repository.save(replace(self.item, id="foreign"), self.other_project.id)
+        attachment = Path(self.temporary.name) / "paper.pdf"
+        attachment.write_bytes(b"%PDF-1.4")
+        repository.add_attachment(
+            self.item.id,
+            attachment.name,
+            str(attachment),
+            revision=sha256(attachment.read_bytes()).hexdigest(),
+            kind="pdf",
+            media_type=PDF_MEDIA_TYPE,
+        )
+
+        app = FastAPI()
+        app.state.content = self.content
+        register_global_routes(app)
+        client = TestClient(app)
+        for scope in ({}, {"project_id": self.project.id}):
+            for mode, expected in (
+                ("with_pdf", (self.item.id,)),
+                ("without_pdf", ("metadata",) if scope else ("metadata", "foreign")),
+            ):
+                with self.subTest(scope=scope, mode=mode):
+                    params = {**scope, "attachment": mode, "page_size": 1, "sort": "title"}
+                    ids = []
+                    for page in range(1, len(expected) + 2):
+                        response = client.get(
+                            "/api/v1/literatures", params={**params, "page": page}
+                        )
+                        self.assertEqual(response.status_code, 200, response.text)
+                        payload = response.json()
+                        self.assertEqual(payload["total"], len(expected))
+                        ids.extend(item["id"] for item in payload["items"])
+                    self.assertCountEqual(ids, expected)
+
     def test_attachment_sort_groups_by_presence_and_keeps_the_original_order(self) -> None:
         """曲别针列排序：有附件的整组提前，组内仍是列表原始序。
 

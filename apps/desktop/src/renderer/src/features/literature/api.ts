@@ -353,7 +353,7 @@ export async function listAllLiteratures(
   }
 }
 export const getLiterature = (id: string, projectId?: string): Promise<LiteratureDetail> =>
-  request(`/literatures/${encodeURIComponent(id)}`, undefined, { project_id: projectId })
+  request(`/literatures/${encodeURIComponent(id)}`, { cache: 'no-store' }, { project_id: projectId })
 export const updateLiterature = (
   id: string,
   update: LiteratureUpdate,

@@ -639,7 +639,7 @@ export function Outputs(): React.JSX.Element {
                         <Button
                           variant="ghost"
                           className="min-w-0 flex-1 overflow-hidden !justify-start !px-[var(--vds-space-1)]"
-                          onClick={() => void act.openSession(session.session_id)}
+                          onClick={() => void act.openSession(session.session_id, undefined, 'task')}
                         >
                           <MessageCircle />
                           <EllipsisText wrapperClassName="min-w-0 flex-1" tooltipPortalled>

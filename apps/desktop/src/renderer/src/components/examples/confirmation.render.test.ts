@@ -52,14 +52,43 @@ const plugin: Plugin = {
       import {createLocalization} from '/@fs/${path.resolve(ROOT, '../../localization/engine.ts')}'
       import {resources} from '/@fs/${path.resolve(ROOT, '../../localization/resources.ts')}'
       import {ConfirmationExample} from '/components/examples/Confirmation.tsx'
+      import {ButtonScenes} from '/components/examples/Buttons.tsx'
+      import {FieldScenes} from '/components/examples/Fields.tsx'
+      import {ExampleGrid} from '/components/examples/Example.tsx'
+      import {ExampleNavigationContext} from '/components/examples/context.ts'
       import {Showcase} from '/components/examples/Showcase.tsx'
       import {LiteratureAuthorizationCard} from '/features/literature/Scope.tsx'
       import {TooltipProvider} from '/components/ui'
       import '/styles.css'
       const localization = createLocalization('zh', resources, {report: () => undefined})
+      const AtomicInstance = React.lazy(async () => {
+        await import('/browser.ts')
+        const {AtomicExample,ToggleExamples,ComponentSample,ConversationMaterialExample} = await import('/components/examples/ComponentsPage.tsx')
+        const {OpenUIScenes} = await import('/components/examples/OpenUI.tsx')
+        const {ProcessingScenes} = await import('/components/examples/Processing.tsx')
+        const {StoreProvider} = await import('/store.tsx')
+        const {ToastProvider} = await import('/components/ui')
+        return {default: () => {
+          const query = new URLSearchParams(location.search)
+          const sample = query.has('processing')
+            ? React.createElement(ProcessingScenes, {kind:'plan', renderMaterial:(material,scene) => React.createElement(ConversationMaterialExample,{material,initialState:scene,compact:true})})
+            : query.has('upstream')
+            ? query.has('scenes') ? React.createElement(OpenUIScenes, {name:query.get('upstream')}) : React.createElement(ComponentSample, {id:'openui-'+query.get('upstream')})
+            : query.has('toggle-examples') ? React.createElement(ToggleExamples) : React.createElement(AtomicExample, {id:query.get('instance') ?? 'collapsible:0'})
+          return React.createElement(ToastProvider, null, React.createElement(StoreProvider, {assistantSources: []}, sample))
+        }}
+      })
       function Showroom() {
+        if (location.search.includes('atomic-instance')) return React.createElement(React.Suspense, null, React.createElement(AtomicInstance))
+        if (location.search.includes('unequal')) return React.createElement(ExampleGrid, {examples: [
+          {id:'tall',title:'Tall',description:'Detailed sample',code:'<div />',preview:React.createElement('div', null, Array.from({length:12},(_,index) => React.createElement('p',{key:index},'Sample line ' + index)))},
+          {id:'short',title:'Short',description:'Compact sample',code:'<span />',preview:React.createElement('span',null,'Compact')},
+        ]})
+        if (location.search.includes('layout')) return React.createElement(ExampleNavigationContext.Provider, {
+          value: {writeCode: async text => {window.copiedCode = text}},
+        }, location.search.includes('fields') ? React.createElement(FieldScenes, {kind: new URLSearchParams(location.search).get('kind')}) : React.createElement(ButtonScenes))
         return React.createElement(Showcase, {
-          previewOnly: true, title: 'Confirmation', description: 'Usage', code: '', usageLabel: 'Examples',
+          componentId: 'conversation-confirmation', title: 'Confirmation', description: 'Usage', code: '',
           sample: React.createElement('p', {'data-testid': 'basic-sample'}, 'Basic sample'),
         }, React.createElement(ConfirmationExample))
       }
@@ -84,12 +113,285 @@ const plugin: Plugin = {
       response.end(
         await server.transformIndexHtml(
           '/confirmation-example.html',
-          '<div id="root"></div><script type="module">import "confirmation-example"</script>'
+          '<!doctype html><div id="root"></div><script type="module">import "confirmation-example"</script>'
         )
       )
     })
   },
 }
+
+test(
+  'two-column example cards stretch their preview canvases to the same row height',
+  { timeout: 90_000 },
+  async (context) => {
+    const fixture = await renderFixture(ROOT, {
+      launch: () => chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL }),
+      create: (config) => createServer({ ...config, plugins: [...(config.plugins ?? []), plugin] }),
+    })
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    await page.setViewportSize({ width: 1040, height: 840 })
+    await page.goto(new URL('/confirmation-example.html?showroom&unequal', fixture.url).href)
+    const cards = page.getByTestId('component-example-card')
+    await expect(cards).toHaveCount(2)
+    for (const mode of ['preview', 'code']) {
+      if (mode === 'code')
+        await cards.first().getByRole('tab', { name: '查看代码', exact: true }).click()
+      const [first, second] = await Promise.all([
+        cards.first().boundingBox(),
+        cards.last().boundingBox(),
+      ])
+      assert.ok(first && second && first.x < second.x)
+      assert.equal(first.y, second.y)
+      assert.equal(first.height, second.height)
+      const canvases = page.getByTestId('example-stage')
+      const [left, right] = await Promise.all([
+        canvases.first().boundingBox(),
+        canvases.last().boundingBox(),
+      ])
+      assert.ok(left && right)
+      assert.equal(left.y + left.height, right.y + right.height)
+    }
+    await page.setViewportSize({ width: 360, height: 840 })
+    const [top, bottom] = await Promise.all([
+      cards.first().boundingBox(),
+      cards.last().boundingBox(),
+    ])
+    assert.ok(top && bottom && top.y < bottom.y)
+    assert.equal(top.x, bottom.x)
+    assert.ok(top.x + top.width <= 360)
+  }
+)
+
+test(
+  'copied atomic instances retain real controlled interactions without the workbench shell',
+  { timeout: 90_000 },
+  async (context) => {
+    const fixture = await renderFixture(ROOT, {
+      launch: () => chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL }),
+      create: (config) => createServer({ ...config, plugins: [...(config.plugins ?? []), plugin] }),
+    })
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.goto(
+      new URL('/confirmation-example.html?showroom&atomic-instance', fixture.url).href
+    )
+    const trigger = page.getByRole('button', { name: '展开查看详细信息', exact: true })
+    await expect(trigger).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByTestId('component-detail')).toHaveCount(0)
+    await expect(page.getByTestId('component-example-card')).toHaveCount(0)
+    await expect(page.getByText('这是可折叠的内容区域。', { exact: true })).toBeHidden()
+    await trigger.click()
+    await expect(page.getByText('这是可折叠的内容区域。', { exact: true })).toBeVisible()
+    await trigger.click()
+    await expect(page.getByText('这是可折叠的内容区域。', { exact: true })).toBeHidden()
+    await page.goto(
+      new URL('/confirmation-example.html?showroom&atomic-instance&instance=dialog:0', fixture.url)
+        .href
+    )
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.getByTestId('component-example-card')).toHaveCount(0)
+    await page.goto(
+      new URL('/confirmation-example.html?showroom&atomic-instance&toggle-examples', fixture.url)
+        .href
+    )
+    const cards = page.getByTestId('component-example-card')
+    await expect(cards).toHaveCount(4)
+    await page
+      .getByRole('tablist', { name: '尺寸', exact: true })
+      .getByRole('tab', { name: '小尺寸', exact: true })
+      .click()
+    await page.getByRole('combobox', { name: '状态', exact: true }).click()
+    await page.getByRole('option', { name: '禁用', exact: true }).click()
+    await expect(
+      cards.first().getByRole('button', { name: '切换斜体', exact: true })
+    ).toBeDisabled()
+    await cards.first().getByRole('tab', { name: '查看代码', exact: true }).click()
+    await expect(cards.first().getByTestId('scene-code')).toContainText('size="sm"')
+    await expect(cards.first().getByTestId('scene-code')).toContainText('state="disabled"')
+    await page.getByRole('button', { name: '重置', exact: true }).click()
+    await expect(cards.first().getByTestId('scene-code')).toContainText('state="normal"')
+    for (const name of ['Button', 'Input', 'SelectItem']) {
+      await page.goto(
+        new URL('/confirmation-example.html?showroom&atomic-instance&upstream=' + name, fixture.url)
+          .href
+      )
+      await expect(
+        page.locator('[data-upstream-preview][data-component="' + name + '"]')
+      ).toBeVisible()
+      await expect(page.getByText('未建设', { exact: true })).toHaveCount(0)
+    }
+    await page.goto(
+      new URL(
+        '/confirmation-example.html?showroom&atomic-instance&upstream=Button&scenes',
+        fixture.url
+      ).href
+    )
+    await expect(cards).toHaveCount(1)
+    await expect(page.getByRole('button', { name: '编辑 JSON', exact: true })).toBeVisible()
+    await cards.first().getByRole('tab', { name: '查看代码', exact: true }).click()
+    await expect(cards.first().getByTestId('scene-code')).toContainText(
+      'OpenUIPreview name="Button"'
+    )
+    assert.deepEqual(errors, [])
+  }
+)
+
+test(
+  'processing state controls update the actual plan preview and copied configuration',
+  { timeout: 90_000 },
+  async (context) => {
+    const fixture = await renderFixture(ROOT, {
+      launch: () => chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL }),
+      create: (config) => createServer({ ...config, plugins: [...(config.plugins ?? []), plugin] }),
+    })
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    await page.goto(
+      new URL('/confirmation-example.html?showroom&atomic-instance&processing', fixture.url).href
+    )
+    const card = page.getByTestId('component-example-card')
+    const preview = card.getByTestId('conversation-preview')
+    await expect(preview).toBeVisible({ timeout: 30_000 })
+    await expect(preview.getByRole('button', { name: '已完成 执行步骤', exact: true })).toBeHidden()
+    await page
+      .getByRole('tablist', { name: '状态', exact: true })
+      .getByRole('tab', { name: '已完成', exact: true })
+      .click()
+    await expect(
+      preview.getByRole('button', { name: '已完成 执行步骤', exact: true })
+    ).toBeVisible()
+    await card.getByRole('tab', { name: '查看代码', exact: true }).click()
+    await expect(card.getByTestId('scene-code')).toContainText('initialState="completed"')
+    await page.getByRole('button', { name: '重置', exact: true }).click()
+    await expect(card.getByTestId('scene-code')).toContainText('initialState="running"')
+    await card.getByRole('tab', { name: '组件预览', exact: true }).click()
+    await expect(preview.getByRole('button', { name: '已完成 执行步骤', exact: true })).toBeHidden()
+  }
+)
+
+test(
+  'field examples share real size and state controls without removing supported forms',
+  { timeout: 90_000 },
+  async (context) => {
+    const fixture = await renderFixture(ROOT, {
+      launch: () => chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL }),
+      create: (config) => createServer({ ...config, plugins: [...(config.plugins ?? []), plugin] }),
+    })
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    for (const [kind, count] of Object.entries({
+      input: 5,
+      textarea: 3,
+      select: 4,
+      checkbox: 2,
+      radio: 3,
+      switch: 3,
+      slider: 3,
+      loading: 4,
+      'input-otp': 3,
+    })) {
+      await page.goto(
+        new URL('/confirmation-example.html?showroom&layout&fields&kind=' + kind, fixture.url).href
+      )
+      const cards = page.getByTestId('component-example-card')
+      await expect(cards).toHaveCount(count)
+      if (kind === 'loading') continue
+      const state = page.getByRole('combobox', { name: '状态', exact: true })
+      await state.click()
+      await page.getByRole('option', { name: '禁用', exact: true }).click()
+      const first = cards.first()
+      const controls = first
+        .getByTestId('example-preview')
+        .locator(
+          'input, textarea, select, button[role="radio"], button[role="checkbox"], button[role="switch"], button[role="combobox"]'
+        )
+      await expect(controls.first()).toBeDisabled()
+      await first.getByRole('tab', { name: '查看代码', exact: true }).click()
+      await expect(first.getByTestId('scene-code')).toContainText('state="disabled"')
+      await expect(first.getByTestId('scene-code')).toContainText('kind="' + kind + '"')
+      await page.getByRole('button', { name: '重置', exact: true }).click()
+      await expect(first.getByTestId('scene-code')).toContainText('state="normal"')
+    }
+    assert.deepEqual(errors, [])
+  }
+)
+
+test(
+  'example cards align headings, preserve descriptions and copy the selected configuration',
+  { timeout: 90_000 },
+  async (context) => {
+    const fixture = await renderFixture(ROOT, {
+      launch: () => chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL }),
+      create: (config) => createServer({ ...config, plugins: [...(config.plugins ?? []), plugin] }),
+    })
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    await page.setViewportSize({ width: 1040, height: 840 })
+    await page.goto(new URL('/confirmation-example.html?showroom&layout', fixture.url).href)
+    const cards = page.getByTestId('component-example-card')
+    await expect(cards).toHaveCount(11)
+    const card = page.locator('[data-example-id="primary"]')
+    const heading = card.getByRole('heading')
+    const tabs = card.getByRole('tablist')
+    assert.equal((await tabs.boundingBox())?.height, 28)
+    const description = card.locator('p').first()
+    const descriptionText = description.locator('[data-slot="ellipsis-text"]')
+    await expect(descriptionText).toHaveCSS('white-space', 'nowrap')
+    await page.setViewportSize({ width: 640, height: 840 })
+    await expect(descriptionText).toHaveAttribute('data-overflowing', 'true')
+    await descriptionText.hover()
+    await expect(page.getByRole('tooltip')).toHaveText(await descriptionText.innerText())
+    await page.setViewportSize({ width: 1040, height: 840 })
+    const bounds = await Promise.all([
+      heading.boundingBox(),
+      tabs.boundingBox(),
+      description.boundingBox(),
+    ])
+    assert.ok(bounds.every(Boolean))
+    const [titleBounds, tabsBounds, descriptionBounds] = bounds as {
+      x: number
+      y: number
+      width: number
+      height: number
+    }[]
+    assert.ok(
+      Math.abs(titleBounds.y + titleBounds.height / 2 - tabsBounds.y - tabsBounds.height / 2) < 1
+    )
+    assert.ok(descriptionBounds.y >= tabsBounds.y + tabsBounds.height)
+    assert.ok(descriptionBounds.x + descriptionBounds.width >= tabsBounds.x + tabsBounds.width - 1)
+    const dimensions = page.getByRole('tablist', { name: '尺寸', exact: true })
+    const state = page.getByRole('combobox', { name: '状态', exact: true })
+    const reset = page.getByRole('button', { name: '重置', exact: true })
+    for (const control of [dimensions, state, reset])
+      assert.equal((await control.boundingBox())?.height, 28)
+    await dimensions.getByRole('tab', { name: '小号 · 28', exact: true }).click()
+    await state.click()
+    await page.getByRole('option', { name: '禁用', exact: true }).click()
+    await expect(card.getByRole('button', { name: '保存修改', exact: true })).toBeDisabled()
+    await card.getByRole('tab', { name: '查看代码', exact: true }).click()
+    const code = card.getByTestId('scene-code')
+    await expect(code).toContainText('size="sm"')
+    await expect(code).toContainText('state="disabled"')
+    const copy = card.getByRole('button', { name: '复制代码', exact: true })
+    await copy.hover()
+    await expect(page.getByRole('tooltip', { name: '复制代码', exact: true })).toBeVisible()
+    await copy.click()
+    assert.equal(
+      await page.evaluate(() => (window as unknown as { copiedCode: string }).copiedCode),
+      await code.innerText()
+    )
+    await reset.click()
+    await expect(code).toContainText('size="standard"')
+    await expect(code).toContainText('state="normal"')
+    await page.getByRole('tab', { name: '内容构成', exact: true }).click()
+    await expect(cards).toHaveCount(10)
+  }
+)
 
 test(
   'file approval and recovery use custom confirmation without changing decisions',
@@ -239,8 +541,8 @@ test(
 )
 
 test(
-  'confirmation showroom keeps its basic sample and stage height across modes',
-  { timeout: 60_000 },
+  'confirmation detail preserves its basic preview and independently documents every variant',
+  { timeout: 90_000 },
   async (context) => {
     const fixture = await renderFixture(ROOT, {
       create: (config) => createServer({ ...config, plugins: [...(config.plugins ?? []), plugin] }),
@@ -248,62 +550,31 @@ test(
     })
     context.after(() => fixture.close())
     const page = await fixture.page(context)
+    await page.setViewportSize({ width: 1040, height: 840 })
     await page.goto(new URL('/confirmation-example.html?showroom', fixture.url).href)
     await expect(page.getByTestId('basic-sample')).toBeVisible()
-    const variants = page.getByRole('group', { name: '确认卡片类型', exact: true })
-    const root = variants.locator('..')
-    const stage = root.locator(':scope > div').last()
-    const initialHeight = (await stage.boundingBox())!.height
-    assert.ok(initialHeight > 192)
-    const description = await root.locator(':scope > p').boundingBox()
-    assert.equal((await stage.boundingBox())!.y - description!.y - description!.height, 16)
-    for (const label of ['普通权限', '高风险权限', '权限详情', '带勾选功能', '自定义内容']) {
-      await variants.getByRole('button', { name: label, exact: true }).click()
-      assert.equal((await stage.boundingBox())!.height, initialHeight)
-      await root.getByRole('tab', { name: '查看代码', exact: true }).click()
-      await expect(root.locator('pre code')).toContainText('export function Example')
-      const gutter = await root
-        .getByTestId('confirmation-example-scroll')
-        .evaluate((element) => (element as HTMLElement).offsetWidth - element.clientWidth)
-      assert.equal(gutter, 0)
-      const bounds = await stage.evaluate((element) => {
-        const viewport = element.querySelector('[data-testid="confirmation-example-scroll"]')!
-        const outer = element.getBoundingClientRect()
-        const inner = viewport.getBoundingClientRect()
-        return {
-          contained: inner.top >= outer.top && inner.bottom <= outer.bottom,
-          clipped: getComputedStyle(element).overflow === 'hidden',
-        }
-      })
-      assert.deepEqual(bounds, { contained: true, clipped: true })
-      assert.ok(
-        await root
-          .getByTestId('confirmation-example-scroll')
-          .evaluate((element) => element.scrollHeight > element.clientHeight)
+    const basic = await page.getByTestId('component-basic-preview').boundingBox()
+    const content = await page.getByTestId('basic-sample').boundingBox()
+    assert.ok(basic && content && content.width > basic.width * 0.75)
+    await expect(page.getByTestId('component-example-card')).toHaveCount(5)
+    const normal = page.locator('[data-example-id="normal"]')
+    await normal.getByRole('tab', { name: '查看代码', exact: true }).click()
+    await expect(normal.getByTestId('scene-code')).toContainText('ConfirmationCard')
+    await expect(page.getByTestId('basic-sample')).toBeVisible()
+    await normal.getByRole('tab', { name: '组件预览', exact: true }).click()
+    await expect(normal.getByRole('group', { name: '请求权限', exact: true })).toBeVisible()
+    for (const card of await page.getByTestId('component-example-card').all()) {
+      assert.equal(
+        await card.evaluate((element) => element.scrollWidth <= element.clientWidth),
+        true
       )
-      await expect(page.getByTestId('basic-sample')).toBeVisible()
-      assert.equal((await stage.boundingBox())!.height, initialHeight)
-      await root.getByRole('tab', { name: '组件预览', exact: true }).click()
     }
-    await variants.getByRole('button', { name: '带勾选功能', exact: true }).click()
-    await root.getByTestId('hil-question-toggle').click()
-    await expect(root.getByRole('checkbox').first()).toBeVisible()
-    const card = await root.locator('[data-confirmation-header]').locator('..').boundingBox()
-    assert.ok(card!.width > (await stage.boundingBox())!.width / 2)
-    assert.ok(card!.height < initialHeight)
-    assert.equal((await stage.boundingBox())!.height, initialHeight)
-    await root.getByRole('button', { name: '拒绝', exact: true }).click()
-    assert.equal((await stage.boundingBox())!.height, initialHeight)
-    await root.getByRole('button', { name: '重置交互演示', exact: true }).focus()
-    await page.keyboard.press('Enter')
-    await expect(root.getByRole('button', { name: '确认授权', exact: true })).toBeVisible()
-    assert.equal((await stage.boundingBox())!.height, initialHeight)
   }
 )
 
 test(
-  'confirmation material shares four variants, collapsed selection and custom content',
-  { timeout: 60_000 },
+  'confirmation variants keep selection, independent decisions and reset interactions',
+  { timeout: 90_000 },
   async (context) => {
     const fixture = await renderFixture(ROOT, {
       create: (config) => createServer({ ...config, plugins: [...(config.plugins ?? []), plugin] }),
@@ -314,40 +585,35 @@ test(
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
     await page.goto(new URL('/confirmation-example.html', fixture.url).href)
-    await expect(page.getByRole('button', { name: '带勾选功能', exact: true }))
-      .toBeVisible()
-      .catch((error) => {
-        throw new Error(`${error.message}\n${errors.join('\n')}`)
-      })
-    const toggle = page.getByTestId('hil-question-toggle')
+    const selection = page.locator('[data-example-id="selection"]')
+    const toggle = selection.getByTestId('hil-question-toggle')
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await expect(page.getByRole('checkbox')).toHaveCount(0)
+    await expect(selection.getByRole('checkbox')).toHaveCount(0)
     await toggle.focus()
     await page.keyboard.press('Enter')
-    await page.getByTestId('hil-subset-all-0').click()
-    await expect(page.getByRole('button', { name: '确认授权', exact: true })).toBeDisabled()
-    await expect(page.getByRole('button', { name: '拒绝', exact: true })).toBeEnabled()
-    await page.getByTestId('hil-subset-paper-0-paper-a').click()
+    await selection.getByTestId('hil-subset-all-0').click()
+    await expect(selection.getByRole('button', { name: '确认授权', exact: true })).toBeDisabled()
+    await expect(selection.getByRole('button', { name: '拒绝', exact: true })).toBeEnabled()
+    await selection.getByTestId('hil-subset-paper-0-paper-a').click()
     await toggle.click()
     await toggle.click()
-    await expect(page.getByTestId('hil-subset-paper-0-paper-a')).toBeChecked()
-    for (const label of ['普通权限', '高风险权限']) {
-      await page.getByRole('button', { name: label, exact: true }).click()
-      await expect(page.getByRole('group', { name: '请求权限', exact: true })).toBeVisible()
-    }
-    await expect(page.locator('svg.lucide-triangle-alert')).toBeVisible()
-    await page.getByRole('button', { name: '自定义内容', exact: true }).click()
-    await expect(page.getByRole('group', { name: '请求文件访问权限', exact: true })).toBeVisible()
-    await expect(page.getByText('~/Documents/组会材料/研究简报.md', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: '允许本次访问', exact: true }).click()
-    await expect(page.getByRole('group', { name: '请求文件访问权限', exact: true })).toHaveCount(0)
-    await page.getByRole('button', { name: '重置交互演示', exact: true }).click()
-    await expect(page.getByRole('group', { name: '请求文件访问权限', exact: true })).toBeVisible()
-    await page.setViewportSize({ width: 480, height: 720 })
-    const bounds = await page
-      .getByRole('group', { name: '请求文件访问权限', exact: true })
-      .boundingBox()
-    assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 480)
+    await expect(selection.getByTestId('hil-subset-paper-0-paper-a')).toBeChecked()
+    await expect(page.locator('[data-example-id="high"] svg.lucide-triangle-alert')).toBeVisible()
+    const custom = page.locator('[data-example-id="custom"]')
+    await expect(
+      custom.getByText('~/Documents/组会材料/研究简报.md', { exact: true })
+    ).toBeVisible()
+    await custom.getByRole('button', { name: '允许本次访问', exact: true }).click()
+    await expect(custom.getByRole('group', { name: '请求文件访问权限', exact: true })).toHaveCount(
+      0
+    )
+    await expect(selection.getByTestId('hil-subset-paper-0-paper-a')).toBeChecked()
+    await page.getByRole('button', { name: '重置', exact: true }).click()
+    await expect(custom.getByRole('group', { name: '请求文件访问权限', exact: true })).toBeVisible()
+    await expect(selection.getByTestId('hil-question-toggle')).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    )
     assert.deepEqual(errors, [])
   }
 )

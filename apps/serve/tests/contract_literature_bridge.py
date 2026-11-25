@@ -56,6 +56,8 @@ from service.platform.bridge import (
     ANNOTATIONS_OPERATION,
     BRIDGE_REQUESTS,
     FULLTEXT_AUTHORIZATION_MAX_REFS,
+    LITERATURE_L1_OPERATION,
+    LITERATURE_L1_ROUTE,
     LITERATURE_MAX_PAGE_RANGE,
     LITERATURE_REQUESTS,
     LITERATURE_RESULT_ROUTE,
@@ -63,6 +65,7 @@ from service.platform.bridge import (
     PDF_ROUTE_PREFIX,
     LiteratureAnnotations,
     LiteratureKnowledge,
+    LiteratureL1,
     LiteratureList,
     LiteratureRead,
 )
@@ -296,6 +299,7 @@ class LiteratureBridgeContracts(unittest.TestCase):
             self.repository,
             PaperCards(self.repository.database),
             self.attachment_records,
+            project_filter=lambda project_id: "" if project_id == "overview" else project_id,
         )
         self.analysis = AnalysisStore(self.repository.database)
         self.evidence._analysis = self.analysis
@@ -1095,6 +1099,7 @@ class LiteratureBridgeContracts(unittest.TestCase):
                 ANNOTATIONS_OPERATION,
                 "result",
                 "review",
+                LITERATURE_L1_OPERATION,
                 "acquire",
                 "import",
                 "receipt",
@@ -1116,6 +1121,10 @@ class LiteratureBridgeContracts(unittest.TestCase):
             (LiteratureRead, LITERATURE_ROUTE_PREFIX + "read"),
         )
         self.assertEqual(BRIDGE_REQUESTS[("literature", "result")].route, LITERATURE_RESULT_ROUTE)
+        l1_request = BRIDGE_REQUESTS[("literature", LITERATURE_L1_OPERATION)]
+        self.assertEqual(
+            (l1_request.request_type, l1_request.route), (LiteratureL1, LITERATURE_L1_ROUTE)
+        )
         self.assertEqual(BRIDGE_REQUESTS[("pdf", "read")].route, PDF_ROUTE_PREFIX + "read")
         self.assertEqual(
             BRIDGE_REQUESTS[("literature", ANNOTATIONS_OPERATION)].route,
@@ -1442,6 +1451,25 @@ class LiteratureBridgeContracts(unittest.TestCase):
             )["sources"],
             [],
         )
+
+    def test_overview_lists_and_reads_project_papers_with_session_provenance(self) -> None:
+        self.citations.snapshot = replace(self.citations.snapshot, project_id="overview")
+        self.citations.service._project = lambda _session: "overview"
+        catalog = self.citations.service.literature_list("session", "snapshot", LiteratureList())
+        self.assertEqual(catalog["scope"], "global_literature_catalogue")
+        self.assertEqual(
+            {item["ref_id"] for item in catalog["sources"]},
+            {"literature:paper", "literature:foreign"},
+        )
+        read = self.citations.service.literature_read(
+            "session",
+            "snapshot",
+            LiteratureRead(ref_id="literature:foreign", start_page=1, end_page=1),
+        )
+        self.assertEqual(read["scope"], catalog["scope"])
+        receipts = read["pending_pages"][0]["receipts"]
+        self.assertTrue(receipts)
+        self.assertEqual({receipt["project_id"] for receipt in receipts}, {"overview"})
 
     def test_global_catalog_exposes_l1_and_missing_fallback_without_extracting(self) -> None:
         self.citations.snapshot = replace(self.citations.snapshot, project_id=None)

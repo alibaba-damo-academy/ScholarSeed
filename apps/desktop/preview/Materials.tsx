@@ -12,6 +12,7 @@ import { ConversationDirectory } from '../src/renderer/src/components/examples/D
 import { ExampleNavigationContext } from '../src/renderer/src/components/examples/context'
 import { businessMenuItems, exampleMenuItems, primitiveMenuItems } from '../src/renderer/src/components/examples/catalog'
 import { conversationEntries } from '../src/renderer/src/components/examples/navigation'
+import { openUIEntries, openUITitle } from '../src/renderer/src/components/examples/OpenUI'
 import { PREVIEW_INSTANCE_PARAMETER } from '../src/pdfe.ts'
 import type { PdfeTranslate } from './collaboration'
 
@@ -80,6 +81,7 @@ function MaterialPage({ children }: { children: React.ReactNode }): React.JSX.El
 
 export function PdfeMaterialsProvider({ children, translate }: { children: React.ReactNode; translate: PdfeTranslate }): React.JSX.Element {
   const { t } = useTranslation('examples')
+  const { t: officialText } = useTranslation('official')
   const definition = currentCategory()
   const category = definition.id
   const key = STORAGE_PREFIX + new URLSearchParams(window.location.search).get(PREVIEW_INSTANCE_PARAMETER) + ':' + category
@@ -92,8 +94,15 @@ export function PdfeMaterialsProvider({ children, translate }: { children: React
   }
   const [initialExample] = useState(() => sessionStorage.getItem(key + ':mode') === 'list' ? remembered() : 'category-overview')
   const value = useMemo(() => {
-    const description = (id: string) => id in descriptionKeys ? t(descriptionKeys[id as keyof typeof descriptionKeys]) : t('prototype.unbuiltDescription')
-    const reference = (id: string, usage?: () => string[], code?: string) => <ComponentReferenceButton reference={{ sceneId: definition.scene, componentId: id, title: items.find(item => item.id === id) ? t(items.find(item => item.id === id)!.labelKey) : id, description: description(id), code }} usage={usage} translate={translate} />
+    const title = (id: string) => {
+      const upstream = openUIEntries.find(item => item.id === id)
+      const item = items.find(item => item.id === id)
+      return upstream ? openUITitle(upstream.name, officialText) : item ? t(item.labelKey) : id
+    }
+    const description = (id: string) => openUIEntries.some(item => item.id === id)
+      ? t('detail.upstreamPurpose', {name:title(id)})
+      : id in descriptionKeys ? t(descriptionKeys[id as keyof typeof descriptionKeys]) : t('prototype.unbuiltDescription')
+    const reference = (id: string, usage?: () => string[], code?: string) => <ComponentReferenceButton reference={{ sceneId: definition.scene, componentId: id, title: title(id), description: description(id), code }} usage={usage} translate={translate} />
     const toolbar = (activeId: string, onSelect: (id: string) => void) => <div className="flex min-w-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)]" data-testid="component-view-toolbar">
       <Tabs value={activeId === 'category-overview' ? 'overview' : 'list'} onValueChange={mode => onSelect(mode === 'overview' ? 'category-overview' : remembered())}>
         <TabsList aria-label={translate('materialsViewMode')}>
@@ -133,7 +142,7 @@ export function PdfeMaterialsProvider({ children, translate }: { children: React
       </Page>,
       renderDirectory: (activeId: string, onSelect: (id: string) => void) => <MaterialDirectory key={category} category={category} activeId={activeId} onSelect={onSelect} translate={translate} />,
     }
-  }, [category, translate, definition, key, t, initialExample])
+  }, [category, translate, definition, key, t, officialText, initialExample])
   if (new URLSearchParams(window.location.search).get('scene') === 'components-principles') return <MaterialPage><DesignPrinciples translate={translate} /></MaterialPage>
   if (new URLSearchParams(window.location.search).get('scene') === 'components-colors') return <MaterialPage><ColorManagement translate={translate} /></MaterialPage>
   return <ExampleNavigationContext.Provider value={value}>{children}</ExampleNavigationContext.Provider>
