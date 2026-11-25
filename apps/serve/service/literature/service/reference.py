@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from service.content.domain.model import ContentError
 from service.literature.persistence.store import LiteratureRepository
+from service.literature.schema import LiteratureItem
 from service.literature.service.pdf import LiteraturePdf
-from service.platform.content import ContentPort
+from service.platform.content import BuiltinProjectRole, ContentPort
 from service.platform.excerpts import (
     ExcerptSourceError,
     ExcerptSourceKind,
@@ -29,16 +30,27 @@ class LiteratureReferenceService:
         self._repository = repository or LiteratureRepository()
         self._pdf = LiteraturePdf(self._repository)
 
+    def project_filter(self, project_id: str) -> str:
+        """The built-in literature overview reads the personal global catalogue."""
+        if (
+            project_id
+            and self._content.builtin_project_roles().get(project_id)
+            is BuiltinProjectRole.LITERATURE
+        ):
+            return ""
+        return project_id
+
+    def find_item(self, project_id: str, source_id: str) -> LiteratureItem | None:
+        items = self._repository.list(ids=(source_id,), project_id=self.project_filter(project_id))
+        return next(iter(items), None)
+
     def resolve(
         self,
         project_id: str,
         source_id: str,
         expected_document_revision: str | None = None,
     ) -> ExcerptSourceRef:
-        item = next(
-            (entry for entry in self._repository.view(project_id).items if entry.id == source_id),
-            None,
-        )
+        item = self.find_item(project_id, source_id)
         if item is None:
             raise ExcerptSourceError(LITERATURE_NOT_FOUND)
         if not item.has_pdf:
