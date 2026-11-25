@@ -48,6 +48,10 @@ class ScheduleStore:
                 status TEXT NOT NULL, session_id TEXT, error TEXT
             )""")
             connection.execute(f"DROP INDEX IF EXISTS {SINGLE_RUN_INDEX}")
+            connection.execute(
+                f"CREATE INDEX IF NOT EXISTS scheduled_history_order "
+                f"ON {RUN_TABLE}(owner, started_at DESC, id DESC)"
+            )
         return database
 
     @contextmanager
@@ -95,6 +99,50 @@ class ScheduleStore:
                 (owner, HISTORY_LIMIT),
             ).fetchall()
         return {"tasks": [self.task(row) for row in tasks], "runs": [dict(row) for row in runs]}
+
+    def history(
+        self,
+        project_id: str,
+        owner: str,
+        task_id: str | None,
+        status: RunState | None,
+        before: tuple[float, str] | None,
+        limit: int,
+    ) -> list[dict]:
+        conditions = ["owner=?"]
+        values: list[str | float] = [owner]
+        if before:
+            conditions.append("(started_at, id) < (?, ?)")
+            values.extend(before)
+        if task_id is not None:
+            conditions.append("task_id=?")
+            values.append(task_id)
+        if status == RunState.FAILED:
+            conditions.append("status IN (?,?)")
+            values.extend([RunState.FAILED, RunState.MISSED])
+        elif status:
+            conditions.append("status=?")
+            values.append(status)
+        with self._reader(project_id) as connection:
+            if connection is None:
+                return []
+            rows = connection.execute(
+                f"SELECT * FROM {RUN_TABLE} WHERE {' AND '.join(conditions)} "
+                "ORDER BY started_at DESC, id DESC LIMIT ?",
+                (*values, limit),
+            )
+            return [dict(row) for row in rows]
+
+    def history_tasks(self, project_id: str, owner: str) -> list[dict]:
+        with self._reader(project_id) as connection:
+            if connection is None:
+                return []
+            rows = connection.execute(
+                f"SELECT task_id, name, MAX(started_at) AS latest FROM {RUN_TABLE} "
+                "WHERE owner=? GROUP BY task_id ORDER BY latest DESC, task_id",
+                (owner,),
+            )
+            return [{"task_id": row["task_id"], "name": row["name"]} for row in rows]
 
     def groups(self, project_id: str, owner: str) -> list[dict]:
         if not self.exists(project_id):
