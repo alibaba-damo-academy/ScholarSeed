@@ -81,8 +81,8 @@ const plugin: Plugin = {
       function Showroom() {
         if (location.search.includes('atomic-instance')) return React.createElement(React.Suspense, null, React.createElement(AtomicInstance))
         if (location.search.includes('unequal')) return React.createElement(ExampleGrid, {examples: [
-          {id:'tall',title:'Tall',description:'Detailed sample',code:'<div />',preview:React.createElement('div', null, Array.from({length:12},(_,index) => React.createElement('p',{key:index},'Sample line ' + index)))},
-          {id:'short',title:'Short',description:'Compact sample',code:'<span />',preview:React.createElement('span',null,'Compact')},
+          {id:'tall',wide:true,title:'Tall',description:'Detailed sample',code:'<div />',preview:React.createElement('div', null, Array.from({length:12},(_,index) => React.createElement('p',{key:index},'Sample line ' + index)))},
+          {id:'short',wide:true,title:'Short',description:'Compact sample',code:'<span />',preview:React.createElement('span',null,'Compact')},
         ]})
         if (location.search.includes('layout')) return React.createElement(ExampleNavigationContext.Provider, {
           value: {writeCode: async text => {window.copiedCode = text}},
@@ -90,7 +90,8 @@ const plugin: Plugin = {
         return React.createElement(Showcase, {
           componentId: 'conversation-confirmation', title: 'Confirmation', description: 'Usage', code: '',
           sample: React.createElement('p', {'data-testid': 'basic-sample'}, 'Basic sample'),
-        }, React.createElement(ConfirmationExample))
+          reference: React.createElement('span', {'data-testid': 'basic-reference'}, 'Reference'),
+        }, location.search.includes('classified') ? React.createElement(ButtonScenes) : location.search.includes('configured') ? React.createElement(FieldScenes,{kind:'input'}) : React.createElement(ConfirmationExample,{reference:() => React.createElement('span',{'data-testid':'usage-reference'},'Reference')}))
       }
       function LongSelection() {
         const papers = Array.from({length: 30}, (_, index) => ({id: String(index), label: 'Paper ' + index}))
@@ -556,6 +557,22 @@ test(
     const basic = await page.getByTestId('component-basic-preview').boundingBox()
     const content = await page.getByTestId('basic-sample').boundingBox()
     assert.ok(basic && content && content.width > basic.width * 0.75)
+    const title = await page.getByRole('heading', { level: 1 }).boundingBox()
+    assert.ok(title && basic.x > title.x + title.width)
+    assert.equal(basic.y, title.y)
+    await expect(page.getByTestId('basic-reference')).toHaveCount(0)
+    await expect(page.getByTestId('usage-reference')).toHaveCount(0)
+    await expect(page.getByTestId('component-copy-code')).toHaveCount(6)
+    const usageHeading = page.getByRole('heading', { name: '使用示例', exact: true })
+    const reset = page.getByRole('button', { name: '重置', exact: true })
+    const [usageBounds, resetBounds] = await Promise.all([
+      usageHeading.boundingBox(),
+      reset.boundingBox(),
+    ])
+    assert.ok(usageBounds && resetBounds)
+    assert.ok(
+      Math.abs(usageBounds.y + usageBounds.height / 2 - resetBounds.y - resetBounds.height / 2) < 1
+    )
     await expect(page.getByTestId('component-example-card')).toHaveCount(5)
     const normal = page.locator('[data-example-id="normal"]')
     await normal.getByRole('tab', { name: '查看代码', exact: true }).click()
@@ -569,6 +586,31 @@ test(
         true
       )
     }
+    await page.goto(new URL('/confirmation-example.html?showroom&classified', fixture.url).href)
+    const category = await page
+      .getByRole('tablist', { name: '示例分类', exact: true })
+      .boundingBox()
+    const categoryReset = await page
+      .getByRole('button', { name: '重置', exact: true })
+      .boundingBox()
+    assert.ok(category && categoryReset && categoryReset.y >= category.y + category.height)
+    await page.goto(new URL('/confirmation-example.html?showroom&configured', fixture.url).href)
+    await expect(
+      page
+        .getByTestId('component-example-controls')
+        .getByRole('button', { name: '重置', exact: true })
+    ).toBeVisible()
+    const configuredHeading = await page
+      .getByRole('heading', { name: '使用示例', exact: true })
+      .boundingBox()
+    const configuredReset = await page
+      .getByRole('button', { name: '重置', exact: true })
+      .boundingBox()
+    assert.ok(
+      configuredHeading &&
+        configuredReset &&
+        configuredReset.y > configuredHeading.y + configuredHeading.height
+    )
   }
 )
 

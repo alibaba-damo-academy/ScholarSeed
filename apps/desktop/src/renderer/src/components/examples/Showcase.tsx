@@ -1,7 +1,8 @@
-import { Children, Fragment, cloneElement, isValidElement, useRef, type ReactNode } from 'react'
+import { Children, Fragment, cloneElement, isValidElement, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ExampleCard } from './Example'
 import { componentNameKeys, wideComponentExamples } from './catalog'
+import { ExampleResetTargetContext } from './context'
 
 export { ExampleCode } from './Example'
 
@@ -35,7 +36,6 @@ export function Showcase({
   code,
   children,
   reference,
-  usageReference,
 }: {
   componentId?: string
   title: string
@@ -50,33 +50,18 @@ export function Showcase({
   const name = Object.hasOwn(componentNameKeys, componentId)
     ? t(componentNameKeys[componentId as keyof typeof componentNameKeys])
     : title
-  const usage = useRef<HTMLDivElement>(null)
+  const [resetTarget, setResetTarget] = useState<HTMLDivElement | null>(null)
   const wide =
     wideComponentExamples.has(componentId) ||
     componentId.startsWith('markdown-') ||
     componentId.startsWith('openui-')
   const content = selectedContent(children, componentId) ?? children
-  const selectedUsage = () =>
-    Array.from(
-      usage.current?.querySelectorAll(
-        '[role="tab"][aria-selected="true"], button[aria-pressed="true"]'
-      ) ?? []
-    )
-      .filter((element) => element.getClientRects().length > 0)
-      .map((element) => element.textContent?.trim() ?? '')
-      .filter(Boolean)
   return (
     <div
       className="grid min-w-0 content-start gap-[var(--vds-space-8)]"
       data-testid="component-detail"
     >
-      <div
-        className={
-          wide
-            ? 'grid min-w-0 gap-[var(--vds-space-5)]'
-            : 'grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,calc(var(--vds-layout-reading-width)/3)),1fr))] items-start gap-[var(--vds-space-5)]'
-        }
-      >
+      <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,calc(var(--vds-layout-reading-width)/3)),1fr))] items-start gap-[var(--vds-space-5)]">
         <header className="grid min-w-0 gap-[var(--vds-space-3)]">
           <h1 className="m-0 [font-family:var(--vds-font-serif)] text-[length:var(--vds-font-headline)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-headline)] !text-[color:var(--vds-brand-text-primary)]">
             {name}
@@ -109,13 +94,15 @@ export function Showcase({
         </section>
       </div>
       <section className="grid min-w-0 gap-[var(--vds-space-4)]" aria-label={t('detail.examples')}>
-        <h2 className="m-0 [font-family:var(--vds-font-serif)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] !text-[color:var(--vds-brand-text-primary)]">
-          {t('detail.examples')}
-        </h2>
-        <div ref={usage} className="grid min-w-0 gap-[var(--vds-space-4)]">
-          {content}
+        <div className="flex min-w-0 items-center justify-between gap-[var(--vds-space-3)]">
+          <h2 className="m-0 [font-family:var(--vds-font-serif)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] !text-[color:var(--vds-brand-text-primary)]">
+            {t('detail.examples')}
+          </h2>
+          <div ref={setResetTarget} />
         </div>
-        {usageReference?.(selectedUsage)}
+        <ExampleResetTargetContext.Provider value={resetTarget}>
+          <div className="grid min-w-0 gap-[var(--vds-space-4)]">{content}</div>
+        </ExampleResetTargetContext.Provider>
       </section>
     </div>
   )
