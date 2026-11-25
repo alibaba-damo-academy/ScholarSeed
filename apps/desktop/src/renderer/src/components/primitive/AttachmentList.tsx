@@ -96,7 +96,7 @@ export function AttachmentList({
             : presentation === 'inline'
               ? ATTACHMENTS_INLINE_CLASS_NAME
               : ATTACHMENTS_CLASS_NAME,
-        onRemove && (layout === 'row' ? 'py-[var(--vds-space-1)]' : 'p-[var(--vds-space-1)]')
+        onRemove && 'p-[var(--vds-space-1)]'
       )}
     >
       {localRefs.map(({ ref, index }) => {
