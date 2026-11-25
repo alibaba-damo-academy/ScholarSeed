@@ -60,7 +60,12 @@ class PaperCardContracts(unittest.TestCase):
         self.cards = PaperCards(self.repository.database)
         self.fixture = fixtures.CitationContracts()
         self.fixture.setUp()
-        self.evidence = LiteratureEvidenceService(self.fixture.indexes, self.repository, self.cards)
+        self.evidence = LiteratureEvidenceService(
+            self.fixture.indexes,
+            self.repository,
+            self.cards,
+            project_filter=lambda project_id: project_id,
+        )
         self.fixture.service._literature = self.evidence
         self.fixture.snapshot = replace(self.fixture.snapshot, items=())
 
