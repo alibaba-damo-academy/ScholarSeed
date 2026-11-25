@@ -7,7 +7,7 @@ const security = require('../security.cjs')
 
 const source = fs.readFileSync(path.join(__dirname, '../permissions.cjs'), 'utf8')
 
-// A Windows process-boundary unit test; native ACL acceptance lives in lease.test.cjs.
+// Windows process-boundary tests for installer acceptance ACL helpers.
 function boundary(environment, execute) {
   const exports = { exports: {} }
   const dependencies = {
@@ -59,4 +59,11 @@ test('ACL child still propagates permission failures', () => {
   const failure = new Error('foreign private state owner')
   const permissions = boundary({ SystemRoot: 'C:\\Windows' }, () => { throw failure })
   assert.throws(() => permissions.assertWindowsPermissions('C:\\private'), error => error === failure)
+})
+
+test('installer ACL helpers reject untrusted SystemRoot before executing commands', () => {
+  for (const SystemRoot of ['', 'relative', 'C:\\Windows\\..', '\\\\server\\Windows']) {
+    const permissions = boundary({ SystemRoot }, () => assert.fail('must not execute a command'))
+    assert.throws(() => permissions.assertWindowsPermissions('unused'), /OS-provided SystemRoot/)
+  }
 })
