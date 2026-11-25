@@ -109,6 +109,7 @@ export function ReferencePicker({
   const { t } = useTranslation('components')
   const { t: layoutText } = useTranslation('layout')
   const modal = Boolean(onCancel)
+  const showTypeColumn = sourceId !== 'session'
   const immediate = !modal && sourceId === 'session'
   const firstTaskRef = React.useRef<HTMLButtonElement>(null)
   const taskSearchRef = React.useRef<HTMLInputElement>(null)
@@ -691,7 +692,7 @@ export function ReferencePicker({
         )}
         {modal && !initialLoading && displayedCandidates.length > 0 ? (
           <Table
-            className={`${LIBRARY_TABLE_CLASS} self-start min-w-[var(--vds-library-material-width)]`}
+            className={`${LIBRARY_TABLE_CLASS} self-start ${showTypeColumn ? 'min-w-[var(--vds-library-material-width)]' : ''}`}
           >
             <TableHeader>
               <TableRow>
@@ -707,7 +708,7 @@ export function ReferencePicker({
                     {layoutText('fileName')}
                   </div>
                 </TableHead>
-                <TableHead>{layoutText('fileType')}</TableHead>
+                {showTypeColumn && <TableHead>{layoutText('fileType')}</TableHead>}
                 <TableHead>{layoutText('fileSource')}</TableHead>
                 <TableHead>{layoutText('updatedAt')}</TableHead>
               </TableRow>
@@ -790,11 +791,13 @@ export function ReferencePicker({
                         </Button>
                       </div>
                     </TableCell>
-                    <TableCell>
-                      {item.kind === 'dir'
-                        ? layoutText('folderType')
-                        : resource?.fileType || fileType || '—'}
-                    </TableCell>
+                    {showTypeColumn && (
+                      <TableCell>
+                        {item.kind === 'dir'
+                          ? layoutText('folderType')
+                          : resource?.fileType || fileType || '—'}
+                      </TableCell>
+                    )}
                     <TableCell>
                       {source === 'imported'
                         ? layoutText('sourceImported')
