@@ -519,3 +519,25 @@ class ReportNamingTests(unittest.TestCase):
         atomic_write_json(self.run / archived["reading_outcome"], outcome)
         with self.assertRaisesRegex(ValueError, "manifest identity"):
             run_state.report_catalog(self.run, state)
+
+    def test_archived_outcome_names_round_with_missing_manifest_path(self):
+        self.context_reading()
+        state = run_state.read_state(self.run)
+        record = run_state.record_report_review(
+            self.run, "refine", feedback="Another query", decision_source="user_explicit"
+        )
+        review = read_json(record)
+        archived = review["archived_artifacts"]
+        atomic_write_json(self.run / OUTCOME_FILE, read_json(self.run / archived["reading_outcome"]))
+        for omitted in (False, True):
+            with self.subTest(omitted=omitted):
+                if omitted:
+                    del archived["download_manifest"]
+                else:
+                    archived["download_manifest"] = None
+                atomic_write_json(record, review)
+                with self.assertRaisesRegex(ValueError, "round 1 requires a download manifest path"):
+                    run_state.report_catalog(self.run, state)
+        del archived["reading_outcome"]
+        atomic_write_json(record, review)
+        self.assertEqual(run_state.report_catalog(self.run, state)[2], [str(self.run / OUTCOME_FILE)])
