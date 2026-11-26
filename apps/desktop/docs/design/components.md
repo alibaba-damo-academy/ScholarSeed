@@ -53,6 +53,28 @@ and Small, with an independent required-field control.
 
 ## Navigation and Input Examples
 
+`Input`, `PasswordInput`, `SearchBox` and `Textarea` support optional `showCount`
+with `maxLength`. The count stays inside the control, reserves editing space, and
+remains visible alongside external error messages. Controlled and uncontrolled
+values update the count through the same API. Project creation/editing uses this
+shared capability instead of separate count overlays.
+
+The data-display examples use seven Badge states (including `info`) and five Tag
+tones, with independent size/content or close controls. The Badge composition
+shows all seven states together. Badge `appearance="filled"` provides the stronger
+filled surfaces from the reference image; the default subtle appearance preserves
+existing consumers. `Card` adds `emphasis` and `plain` surfaces while
+preserving existing consumers of `bordered`, `elevated`, `flat` and `tinted`.
+Example shadows are off by default. Removing Page, Attachments and Markdown from
+the atomic directory does not remove their public APIs or conversation examples.
+
+The table examples share `LibraryGridHeader` and `LibraryGridRow` with the actual
+literature list. Selection, nested attachments, fixed-column scrolling and
+pagination operate on isolated scientific Mock records. Chart examples reuse the
+conversation chart samples and palette. Vertical dividers in the typography
+examples are four pixels shorter than the inherited font size. Independent
+resize handles update visible pane geometry, with pointer and keyboard support.
+
 `Breadcrumb size="small"` preserves its existing default. `large` uses the settings
 header's subhead typography. `TabsList appearance` supports `standard` (default),
 `lightweight` (neutral reading controls), and `navigation` (underlined categories).
