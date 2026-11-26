@@ -732,12 +732,23 @@ async function start(): Promise<void> {
     })
     view.webContents.on('before-input-event', (event, input) => {
       if (
-        role === 'product' &&
-        window.isFocused() &&
+        (role === 'controls' && dock === 'docked' ? windows.get('product') : window)?.isFocused() &&
         matchesFeedbackShortcut(input, process.platform)
       ) {
+        const product = views.get('product')?.webContents
+        if (
+          navigating ||
+          !product ||
+          product.isDestroyed() ||
+          product.getURL() !== pdfeTargetUrl(manifest, target, 'product').href
+        )
+          return
         event.preventDefault()
-        view.webContents.send(FEEDBACK_SHORTCUT_CHANNEL)
+        if (role === 'controls') {
+          windows.get('product')?.focus()
+          product.focus()
+        }
+        product.send(FEEDBACK_SHORTCUT_CHANNEL)
         return
       }
       if (

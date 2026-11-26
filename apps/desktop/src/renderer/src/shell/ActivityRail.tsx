@@ -321,7 +321,7 @@ export function ActivityRail({
         </div>
       </nav>
 
-      {state.feedbackOpen && (
+      {state.feedbackOpen && !window.pdfe?.onFeedbackRequested && (
         <Feedback
           phone={profile?.phone || ''}
           sessionId={state.activeSession}

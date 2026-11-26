@@ -93,8 +93,11 @@ export function Recorder(): React.JSX.Element {
   const { t } = useTranslation('components')
   const { state, act, set } = useApp()
   const internalEnabled = window.scholarseed.feedbackRecorderEnabled
+  const onFeedbackRequested = window.pdfe?.onFeedbackRequested
   const diagnosticsAvailable = !window.pdfe?.submitFeedback
-  const { authenticated } = useAccountAccess(state.backendReady && internalEnabled)
+  const { authenticated } = useAccountAccess(
+    internalEnabled && (state.backendReady || Boolean(onFeedbackRequested))
+  )
   const rootRef = React.useRef<HTMLDivElement>(null)
   const leaseRef = React.useRef<RecorderLease | null>(null)
   const sessionRef = React.useRef<RecordingSession | null>(null)
@@ -567,7 +570,6 @@ export function Recorder(): React.JSX.Element {
       })
   }, [act, phase, state.feedbackOpen, t])
 
-  const onFeedbackRequested = window.pdfe?.onFeedbackRequested
   React.useEffect(
     () => onFeedbackRequested?.(openFeedbackForm),
     [onFeedbackRequested, openFeedbackForm]
