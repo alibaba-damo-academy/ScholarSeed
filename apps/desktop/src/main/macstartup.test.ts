@@ -11,6 +11,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  statfsSync,
   writeFileSync,
 } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -20,6 +21,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { pathToFileURL } from 'node:url'
 import ts from 'typescript'
+import { assertUpdateSpace } from './download.ts'
 import { InstallationProgress } from './installation.ts'
 import { ActivationCandidateChanged } from './update-authorization.ts'
 import { retryUpdate } from './retry.ts'
@@ -477,6 +479,7 @@ async function restoredRecord(home: string, bytes: string) {
 for (const next of [
   'same',
   'newer',
+  'low-disk-space',
   'after-preparation-failure',
   'without-cached-acknowledgement',
   'before-native-grant',
@@ -552,6 +555,7 @@ for (const next of [
         size: bytes.length,
         sha512: createHash('sha512').update(bytes).digest('hex'),
       }
+      let requiredSpace = BigInt(archive.size)
       const meta = {
         id: next === 'same' ? restored.handoff.candidate : 'newer-candidate',
         version: next === 'same' ? restored.handoff.version : '0.3.3',
@@ -663,7 +667,7 @@ for (const next of [
         }),
         authorizeActivation: async () => () => undefined,
         assertSquirrelInstallSpace: () => undefined,
-        assertSquirrelPreparationSpace: () => undefined,
+        assertSquirrelPreparationSpace: () => assertUpdateSpace(fixture.home, requiredSpace),
         logTiming: () => undefined,
         persistUpdateLog: (message: string) => diagnostics.push(message),
         updateLog: undefined,
@@ -783,6 +787,16 @@ for (const next of [
         )
         decision = await startup.admit()
         assert.equal(decision.admission, 'failed')
+      }
+      if (next === 'low-disk-space') {
+        const { blocks, bsize } = statfsSync(fixture.home, { bigint: true })
+        requiredSpace = blocks * bsize + 1n
+        const failed = await prepare()
+        assert.equal(failed.ok, false)
+        assert.equal(failed.errorFallback, 'storage_exhausted')
+        assert.equal(checks, 0)
+        assert.deepEqual(readFileSync(archivePath), bytes)
+        requiredSpace = BigInt(archive.size)
       }
       const result = await prepare()
       assert.equal(result.ok, true, diagnostics.join(''))

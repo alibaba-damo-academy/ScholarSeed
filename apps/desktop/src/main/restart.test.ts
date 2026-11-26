@@ -159,13 +159,19 @@ const preparationWorker = ts.transpileModule(
   { compilerOptions: { target: ts.ScriptTarget.ES2022 } }
 ).outputText
 
-for (const outcome of ['ready', 'manual-ready', 'missing-receipt', 'candidate-replaced'] as const) {
+for (const outcome of [
+  'ready',
+  'manual-ready',
+  'missing-receipt',
+  'storage-exhausted',
+  'candidate-replaced',
+] as const) {
   test(`macOS waits for a current native receipt before publishing restart readiness: ${outcome}`, async () => {
     const release = candidate('202610131000')
-    const phases: UpdateSnapshot['phase'][] = []
+    const snapshots: UpdateSnapshot[] = []
     let current = true
     let ready = false
-    const manual = outcome === 'manual-ready'
+    const manual = outcome === 'manual-ready' || outcome === 'storage-exhausted'
     let request: { id: string; allowInteraction: boolean } | undefined
     let finishNative!: () => void
     const nativeGate = new Promise<void>((resolve) => {
@@ -185,7 +191,7 @@ for (const outcome of ['ready', 'manual-ready', 'missing-receipt', 'candidate-re
       process: { platform: 'darwin' },
       WINDOWS_PLATFORM: 'win32',
       publishUpdateProgress: () => {},
-      publishUpdateSnapshot: (next: UpdateSnapshot) => phases.push(next.phase),
+      publishUpdateSnapshot: (next: UpdateSnapshot) => snapshots.push(next),
       pushLog: () => {},
       requireDesktopWorkbench: () => {},
       retainedUpdateReady: () => null,
@@ -206,6 +212,8 @@ for (const outcome of ['ready', 'manual-ready', 'missing-receipt', 'candidate-re
           request = { id, allowInteraction }
           nativeStarted()
           await nativeGate
+          if (outcome === 'storage-exhausted')
+            return { ok: false, errorFallback: 'storage_exhausted' }
           return { ok: true }
         },
         macPreparationReady: () => ready,
@@ -221,14 +229,22 @@ for (const outcome of ['ready', 'manual-ready', 'missing-receipt', 'candidate-re
     })
     await started
     assert.deepEqual(request, { id: release.id, allowInteraction: manual })
-    assert.equal(phases.includes('ready'), false)
+    assert.ok(snapshots.every((snapshot) => snapshot.phase !== 'ready'))
     current = outcome !== 'candidate-replaced'
-    ready = outcome !== 'missing-receipt'
+    ready = outcome !== 'missing-receipt' && outcome !== 'storage-exhausted'
     finishNative()
-    const expectedReady = outcome === 'ready' || manual
+    const expectedReady = outcome === 'ready' || outcome === 'manual-ready'
     assert.equal(await pending, expectedReady)
+    const phases = snapshots.map((snapshot) => snapshot.phase)
     assert.equal(phases.includes('ready'), expectedReady)
-    assert.equal(phases.includes('failed'), outcome === 'missing-receipt')
+    assert.equal(
+      phases.includes('failed'),
+      outcome === 'missing-receipt' || outcome === 'storage-exhausted'
+    )
+    if (outcome === 'storage-exhausted') {
+      assert.equal(snapshots.at(-1)?.errorOrigin, 'preparation')
+      assert.equal(snapshots.at(-1)?.errorFallback, 'storage_exhausted')
+    }
   })
 }
 
