@@ -1,5 +1,6 @@
 import type { ConvItem, Thread } from '../../model'
 import { USER_INTERRUPT_REASON } from '../../model.ts'
+import { RESEARCH_SOURCES } from './Sources.ts'
 
 export const TOOL_MATERIAL_STATES = [
   'running',
@@ -11,7 +12,10 @@ export const TOOL_MATERIAL_STATES = [
 ] as const
 export type ToolMaterialState = (typeof TOOL_MATERIAL_STATES)[number]
 type SampleText = (
-  key: `conversation.toolSample.${'request' | 'intro' | 'next' | 'readResult' | 'searchResult' | 'failure' | 'answer' | 'partial' | 'queryOne' | 'queryTwo' | 'queryThree' | 'resultTitle'}`
+  key:
+    | `conversation.toolSample.${'request' | 'intro' | 'next' | 'readResult' | 'searchResult' | 'failure' | 'answer' | 'partial' | 'queryOne' | 'queryTwo' | 'queryThree' | 'resultTitle'}`
+    | (typeof RESEARCH_SOURCES)[number]['titleKey']
+    | 'processTemplate.searchQuery'
 ) => string
 const SAMPLE_TURN = 'material-tools-turn'
 export type RecordContent = 'tool' | 'authorization' | 'clarification' | 'compression' | 'search'
@@ -55,6 +59,12 @@ type RecordTextKey =
   | 'processTemplate.cohort'
   | 'processTemplate.cohortQuestion'
   | 'processTemplate.cohortAnswer'
+  | `processTemplate.authorizationStates.${RecordStatus}`
+  | `processTemplate.toolStates.${RecordStatus}`
+  | `processTemplate.searchStates.${RecordStatus}`
+
+const ANALYSIS_COMMAND =
+  'python scripts/analyze_rna_seq.py --input data/counts.tsv --output results/differential-expression'
 
 export function recordMaterial(
   options: { content: RecordContent; status: RecordStatus; outcome: RecordOutcome },
@@ -85,13 +95,34 @@ export function recordMaterial(
   let records = sample.conversation!.filter(
     (item) => item.kind === (content === 'search' ? 'web_search' : 'tool')
   )
+  if (content === 'tool')
+    records = [
+      {
+        kind: 'tool',
+        itemId: 'record-analysis',
+        toolId: 'record-analysis',
+        turnId: SAMPLE_TURN,
+        name: 'exec_command',
+        status: status === 'success' ? 'done' : status === 'error' ? 'error' : 'cancelled',
+        input: { command: ANALYSIS_COMMAND },
+        result: text(`processTemplate.toolStates.${status}`),
+        startedAt: now - SAMPLE_TIMING.total,
+        completedAt: now,
+      },
+    ]
   if (content === 'search' && status !== 'success')
-    records.push({
-      kind: 'status',
-      itemId: 'record-search-status',
-      turnId: SAMPLE_TURN,
-      text: text(`processTemplate.${status}`),
-    })
+    records = [
+      ...records.map((item) =>
+        item.kind === 'web_search' ? { ...item, results: [], resultCount: 0 } : item
+      ),
+      {
+        kind: 'status',
+        itemId: 'record-search-status',
+        turnId: SAMPLE_TURN,
+        text: text(`processTemplate.searchStates.${status}`),
+        tone: 'tension',
+      },
+    ]
   if (content === 'compression')
     records = [
       {
@@ -100,6 +131,8 @@ export function recordMaterial(
         turnId: SAMPLE_TURN,
         text: text(`processTemplate.compressionStates.${status}`),
         compactionPhase: status === 'success' ? 'completed' : 'failed',
+        tone: status === 'success' ? 'inference' : 'tension',
+        retainOnHistoryRefresh: true,
       },
     ]
   if (content === 'authorization' || content === 'clarification')
@@ -111,13 +144,11 @@ export function recordMaterial(
         requestId: `record-${content}`,
         hilKind: content === 'authorization' ? 'command_approval' : 'question',
         title: text(`processTemplate.requests.${content}`),
-        command:
-          content === 'authorization'
-            ? 'python scripts/analyze_rna_seq.py --input data/counts.tsv --output results/differential-expression'
-            : undefined,
-        hilState: status === 'expired' ? 'stale' : status === 'error' ? 'failed' : 'resolved',
+        command: content === 'authorization' ? ANALYSIS_COMMAND : undefined,
+        hilState: status === 'expired' ? 'stale' : status === 'error' ? 'cancelled' : 'resolved',
         resolved: text(`processTemplate.${status}`),
         ...(status === 'expired' ? { resolvedMessage: { kind: 'stale' as const } } : {}),
+        ...(status === 'error' ? { resolvedMessage: { kind: 'cancelled' as const } } : {}),
         ...(content === 'clarification'
           ? {
               questions: [
@@ -133,6 +164,30 @@ export function recordMaterial(
           : {}),
       },
     ]
+  // Permission requests disappear from real transcript history. The subsequent
+  // tool row carries execution/denial; an expired request never executes a tool.
+  if (content === 'authorization')
+    records.push(
+      status === 'expired'
+        ? {
+            kind: 'status',
+            itemId: 'record-authorization-expired',
+            turnId: SAMPLE_TURN,
+            text: text('processTemplate.authorizationStates.expired'),
+          }
+        : {
+            kind: 'tool',
+            itemId: 'record-authorized-command',
+            toolId: 'record-authorized-command',
+            turnId: SAMPLE_TURN,
+            name: 'exec_command',
+            status: status === 'success' ? 'done' : 'cancelled',
+            input: { command: ANALYSIS_COMMAND },
+            result: text(`processTemplate.authorizationStates.${status}`),
+            startedAt: now - SAMPLE_TIMING.total,
+            completedAt: now,
+          }
+    )
   return {
     ...sample,
     running: false,
@@ -164,14 +219,6 @@ export function recordMaterial(
   }
 }
 const SAMPLE_TIMING = { total: 23_000, first: 1_000, second: 10_000 } as const
-const SAMPLE_RESULT_IDS = [
-  'structure',
-  'dynamics',
-  'experiments',
-  'benchmark',
-  'review',
-  'limitations',
-] as const
 
 export function toolMaterial(
   state: ToolMaterialState,
@@ -229,18 +276,12 @@ export function toolMaterial(
     status: 'done',
     action: {
       type: 'search',
-      queries: [
-        text('conversation.toolSample.queryOne'),
-        text('conversation.toolSample.queryTwo'),
-        text('conversation.toolSample.queryThree'),
-      ],
+      queries: [text('processTemplate.searchQuery')],
     },
-    query: text('conversation.toolSample.queryOne'),
-    results: SAMPLE_RESULT_IDS.map((id, index) => ({
-      ...(index === SAMPLE_RESULT_IDS.length - 1
-        ? {}
-        : { title: `${text('conversation.toolSample.resultTitle')} ${index + 1}` }),
-      url: `https://example.org/research/${id}`,
+    query: text('processTemplate.searchQuery'),
+    results: RESEARCH_SOURCES.map((source, index) => ({
+      ...(index === RESEARCH_SOURCES.length - 1 ? {} : { title: text(source.titleKey) }),
+      url: source.url,
     })),
     startedAt: startedAt + SAMPLE_TIMING.first,
     completedAt: startedAt + SAMPLE_TIMING.second,

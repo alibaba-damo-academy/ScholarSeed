@@ -342,6 +342,15 @@ Once an existing family is identified, read its implementation and types directl
 
 ## Feedback and Overlay Presentation
 
+Execution-record specimens use the real `Stream` transcript projection. Terminal
+command permissions are hidden in production history, so the authorization
+sample includes the subsequent tool result, or an expiry notice without tool
+execution. Confirmed clarification answers use the production read-only replay;
+cancelled and expired questions retain their corresponding terminal states.
+Record specimens omit the unrelated composer and grow with expanded content.
+Public link examples and web-search results use verified destinations from
+`components/examples/Sources.ts`, with matching publication titles for results.
+
 Avatar sizes XS/S/M/L/XL/XXL map to 20/24/28/32/36/40px and share a 1px
 `border-default` outline. The example size controls show the size name; their
 hover/focus hints show the pixel value. The bundled portrait sample comes from

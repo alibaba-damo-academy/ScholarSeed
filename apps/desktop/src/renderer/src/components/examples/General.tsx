@@ -1,4 +1,5 @@
 import { sizeOptions } from './Sizes'
+import { LONG_RESEARCH_URL, PAPER_URL, PROJECT_URL } from './Sources'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { RotateCw, Link2, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -163,8 +164,6 @@ const GENERAL_STATES = {
 const ICON_SIZES = ['xs', 'sm', 'md', 'lg'] as const
 const STATES = ['normal', 'disabled', 'loading', 'selected'] as const
 type GeneralState = (typeof STATES)[number]
-const URL =
-  'https://example.com/research?query=long-address-without-spaces-and-with-original-query-parameters&source=component-preview#result'
 
 export function GeneralSample({
   kind,
@@ -216,13 +215,15 @@ export function GeneralSample({
     return (
       <div className="min-w-0" data-testid="general-sample">
         <Link
-          href={scene === 'external' ? 'https://example.com/' : scene === 'long' ? URL : '#link'}
+          href={
+            scene === 'external' ? PROJECT_URL : scene === 'long' ? LONG_RESEARCH_URL : PAPER_URL
+          }
           target={scene === 'external' ? '_blank' : undefined}
           disabled={state === 'disabled'}
           icon={scene === 'icon' ? <Link2 /> : undefined}
         >
           {scene === 'long'
-            ? URL
+            ? LONG_RESEARCH_URL
             : t(
                 scene === 'external'
                   ? 'link.newTab'
