@@ -6,6 +6,11 @@ import { Recorder } from './Recorder'
 export function feedbackRecorderFeature(): FeatureModule {
   return {
     id: 'feedback-recorder',
-    globalSurfaces: [{ id: 'feedback-recorder', render: () => <Recorder /> }]
+    globalSurfaces: [
+      {
+        id: 'feedback-recorder',
+        render: () => (window.pdfe?.onFeedbackRequested ? null : <Recorder />),
+      },
+    ],
   }
 }

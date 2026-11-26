@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   LibraryAction,
+  LibraryGridRow,
+  LibraryGridHeader,
   LIBRARY_HEADER_ACTION_CLASS,
   LibraryLoading,
   LibrarySelectionChange,
@@ -11,6 +13,7 @@ import {
   LibraryToolbarTarget,
 } from '../../components/business/Library'
 import { Groups } from './Groups'
+import { hasNewLiteratureVersion } from './Versions'
 import { RowTags, TagFilter } from './Tags'
 import { listLiteratureCollections, type LibraryCollection } from './api'
 
@@ -151,8 +154,6 @@ const CHIP_CLASS = 'shrink-0 max-w-none'
 const MORE_CHIP_CLASS = 'shrink-0 max-w-none tabular-nums'
 // 行元素类名: 既是样式钩子, 也是「这次按下是否落在行上」的判定依据, 只此一处定义。
 const ROW_SELECTOR_CLASS = 'lit-row'
-const ROW_CLASS =
-  'lit-row relative grid min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--vds-library-table-narrow-min-width),var(--literature-grid-width))] items-center min-h-[var(--vds-library-row-height)] text-[length:var(--vds-font-body-lv2)] border-b border-[var(--vds-divider-default)] cursor-default bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] hover:bg-[var(--vds-bg-gray-hover)] [[data-theme=dark]_&]:hover:bg-[var(--vds-bg-gray-hover)] [&.is-focused]:bg-[var(--vds-bg-gray-hover)] [[data-theme=dark]_&]:[&.is-focused]:bg-[var(--vds-bg-gray-hover)] [&.is-selected]:bg-[var(--vds-brand-light-bg-default)] [[data-theme=dark]_&]:[&.is-selected]:bg-[var(--vds-brand-light-bg-default)] [&>span]:px-[calc(var(--vds-library-table-cell-padding-inline)+var(--vds-space-2)*2+var(--vds-border-width-1))] [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap'
 const ATTACHMENT_ROW_CLASS =
   'lit-attachment-row flex min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--vds-library-table-narrow-min-width),var(--literature-grid-width))] min-h-[var(--vds-library-attachment-row-min-height)] cursor-pointer items-center gap-[var(--vds-space-2)] bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] py-0 pr-[var(--vds-library-attachment-row-padding-inline-end)] pl-[var(--vds-library-attachment-row-padding-inline-start)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-primary)] font-[var(--vds-fw-regular)] [&+.lit-row]:border-t [&+.lit-row]:border-[var(--vds-divider-default)] [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap'
 const STICKY_CELLS_CLASS = String.raw`lit-sticky-cells sticky left-0 z-[var(--vds-z-local-decoration)] grid h-full grid-cols-[var(--vds-library-sticky-cells-columns)] items-center gap-[var(--vds-library-sticky-cells-gap)] bg-inherit px-[var(--vds-library-sticky-cells-padding-inline)] [&_.vds-checkbox\_\_label]:hidden [&_.vds-checkbox]:min-h-[var(--vds-control-height-xs)]`
@@ -396,6 +397,11 @@ function Row({
         <span className="inline-flex max-w-full items-center gap-[var(--vds-space-2)] align-middle">
           {primaryAttachment ? <FileFormatIcon name={primaryAttachment.name} /> : null}
           <span className="truncate font-[var(--vds-fw-regular)]">{item.title}</span>
+          {hasNewLiteratureVersion(item) ? (
+            <Badge tone="brand" className="shrink-0">
+              {literature('versions.newVersion')}
+            </Badge>
+          ) : null}
         </span>
       </EllipsisText>
     ) : key === 'creator' ? (
@@ -481,8 +487,8 @@ function Row({
     )
   return (
     <LiteratureRowMenu actions={menu} item={item} projectId={projectId}>
-      <div
-        className={`${ROW_CLASS} group/literature font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] [&_.vds-tag]:!font-[var(--vds-fw-regular)] [&_.vds-tag>span]:!text-[var(--vds-text-tertiary)]${checked ? ' is-selected' : ''}${focused ? ' is-focused' : ''}`}
+      <LibraryGridRow
+        className={`group/literature font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] [&_.vds-tag]:!font-[var(--vds-fw-regular)] [&_.vds-tag>span]:!text-[var(--vds-text-tertiary)]${checked ? ' is-selected' : ''}${focused ? ' is-focused' : ''}`}
         style={{ gridTemplateColumns: grid }}
         data-index={entryIndex}
         ref={rowRef}
@@ -497,7 +503,6 @@ function Row({
         <div className={STICKY_CELLS_CLASS}>
           <span
             className={`size-[var(--vds-library-unread-indicator-size)] rounded-full${isNew ? ' is-on bg-[var(--vds-brand-bg-default)]' : ''}`}
-            title={isNew ? literature('list.newImport') : undefined}
           />
           <span
             onClick={(event) => event.stopPropagation()}
@@ -530,7 +535,7 @@ function Row({
           </span>
         </div>
         {columns.filter((column) => column.visible).map((column) => cell(column.key))}
-      </div>
+      </LibraryGridRow>
     </LiteratureRowMenu>
   )
 }
@@ -590,10 +595,7 @@ function ZoteroTreeNode({
             if (node.key === ZOTERO_LIBRARY_ROOT_KEY) onToggleUnfiled(checked)
           }}
         />
-        <span
-          className="min-w-0 flex-1 truncate text-xs text-[var(--vds-text-primary)]"
-          title={node.name}
-        >
+        <span className="min-w-0 flex-1 truncate text-xs text-[var(--vds-text-primary)]">
           {node.name}
         </span>
         <span className="flex-none text-[11px] text-[var(--vds-text-secondary)]">
@@ -684,7 +686,7 @@ export function LiteratureList({
     selected,
     focusedId,
     focusedAttachmentId,
-    readingRequest,
+    detailRequest,
     itemsReady,
     reload,
     importRequest,
@@ -718,7 +720,13 @@ export function LiteratureList({
   /** 列表取数只认查询内容: 见 literatureQueryKey 的说明。 */
   const queryKey = useMemo(() => literatureQueryKey(query), [query])
   const [items, setItems] = useState<LiteratureSummary[]>(() => catalogue.getSnapshot().items)
-  const [search, setSearch] = useState(query.q ?? '')
+  const appliedSearch = query.q ?? ''
+  const [previousAppliedSearch, setPreviousAppliedSearch] = useState(appliedSearch)
+  const [search, setSearch] = useState(appliedSearch)
+  if (previousAppliedSearch !== appliedSearch) {
+    setPreviousAppliedSearch(appliedSearch)
+    setSearch(appliedSearch)
+  }
   // 导入落点 = 左侧当前选择; PDF / Bib-RIS / Zotero 三条渠道共用这一份推导。
   const destination = importDestination(query)
   const importDestinationOverride = useRef<typeof destination | null>(null)
@@ -1731,10 +1739,7 @@ export function LiteratureList({
                         size: 15,
                         strokeWidth: 1.8,
                       })}
-                      <strong
-                        className="block min-w-0 truncate text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]"
-                        title={record.name}
-                      >
+                      <strong className="block min-w-0 truncate text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
                         {record.name}
                       </strong>
                     </div>
@@ -1768,10 +1773,7 @@ export function LiteratureList({
                   />
                 ) : null}
                 {record.title ? (
-                  <p
-                    className="m-0 mt-[var(--vds-space-3)] truncate text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]"
-                    title={record.title}
-                  >
+                  <p className="m-0 mt-[var(--vds-space-3)] truncate text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
                     <span className="text-[var(--vds-text-secondary)]">
                       {literature('pdfImport.title')}
                     </span>
@@ -2170,10 +2172,7 @@ export function LiteratureList({
             style={{ '--literature-grid-width': `${gridWidth}px` } as React.CSSProperties}
             ref={tableScroll}
           >
-            <div
-              className="lit-table-head sticky top-0 z-[var(--vds-z-local-top)] h-[var(--vds-library-header-height)] relative grid min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--vds-library-table-narrow-min-width),var(--literature-grid-width))] items-center border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-hover)] text-[var(--vds-text-tertiary)] text-[length:var(--vds-font-body-lv2)] [&>span]:px-[var(--vds-library-table-cell-padding-inline)] [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap"
-              style={{ gridTemplateColumns: grid }}
-            >
+            <LibraryGridHeader style={{ gridTemplateColumns: grid }}>
               <div className={STICKY_HEADER_CELLS_CLASS}>
                 <span />
                 <Checkbox
@@ -2255,7 +2254,7 @@ export function LiteratureList({
                   />
                 </span>
               ))}
-            </div>
+            </LibraryGridHeader>
             {loading ? (
               projectPresentation ? (
                 <LibraryLoading />
@@ -2479,14 +2478,14 @@ export function LiteratureList({
             noteProjectId={scopeProjectId}
             id={focusedId ?? retainedFocus.current.id}
             attachmentId={focusedId ? focusedAttachmentId : retainedFocus.current.attachmentId}
-            intent={readingRequest?.id === focusedId ? readingRequest : detailIntent}
+            intent={detailRequest?.id === focusedId ? detailRequest : detailIntent}
             onClose={() => {
               catalogue.focus(null)
               setDetailIntent(null)
             }}
             onIntentConsumed={() => {
               clearDetailIntent()
-              catalogue.consumeReadingRequest()
+              catalogue.consumeDetailRequest()
             }}
             onItemUpdated={updateVisibleItem}
           />

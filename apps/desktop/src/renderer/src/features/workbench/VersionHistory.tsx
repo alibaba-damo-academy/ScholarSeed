@@ -687,13 +687,6 @@ export function VersionHistory({
                               variant="secondary"
                               size="sm"
                               disabled={readOnly || current}
-                              title={
-                                readOnly
-                                  ? t('history.gitReadOnly')
-                                  : current
-                                    ? t('history.currentRestoreDisabled')
-                                    : undefined
-                              }
                               onClick={() => void restore(version)}
                             >
                               {t('history.restore')}

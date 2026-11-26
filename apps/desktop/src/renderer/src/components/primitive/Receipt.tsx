@@ -55,7 +55,6 @@ export function ArtifactOpenButton({
       size={size}
       variant="outline"
       className={options ? '!rounded-e-none' : undefined}
-      title={label}
       disabled={busy}
       data-testid="artifact-open-default"
       onClick={onOpen}
@@ -330,7 +329,7 @@ export function Receipt({
         'group/receipt relative box-border w-full min-w-0 overflow-hidden [--vds-card-radius:var(--vds-radius-6)] [--receipt-background:var(--vds-artifact-card-bg)] !bg-[var(--receipt-background)] active:[--receipt-background:var(--vds-artifact-card-pressed)] [&:has([aria-expanded=true])]:[--receipt-background:var(--vds-artifact-card-pressed)] !shadow-none',
         stacked ? 'flex flex-col' : headerLayout,
         previewInside && expanded && 'pb-[var(--vds-space-3)]',
-        compact && '!border-[var(--vds-divider-default)]',
+        compact && '!border-[var(--vds-card-border)]',
         className
       )}
     >

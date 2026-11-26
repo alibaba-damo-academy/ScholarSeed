@@ -132,7 +132,9 @@ import {
   updateCandidateKey,
 } from '../../../../updates'
 import {
+  FILE_VERSION_MAX_COUNT,
   FILE_VERSION_MAX_SIZE_MB,
+  FILE_VERSION_MIN_COUNT,
   FILE_VERSION_MIN_SIZE_MB,
   fileVersionSettingsChanges,
   fileVersionSizeKb,
@@ -226,8 +228,6 @@ const PHONE_PATTERN = /^1[3-9]\d{9}$/
 const NICKNAME_MAX = 64
 const API_KEY_NAME_MAX = 64
 const FILE_VERSION_SCAN_REFRESH_MS = 300
-const FILE_VERSION_MIN_COUNT = 1
-const FILE_VERSION_MAX_COUNT = 1000
 // Keep the existing advanced policy UI implemented, but hide its product entry until it is enabled here.
 const FILE_VERSION_ADVANCED_CONFIGURATION_ENABLED = false
 const CONTACT_MAIL = 'info.scholarseed@list.alibaba-inc.com'
@@ -2216,9 +2216,6 @@ function AccountPage({
     setForm('password')
   }
   const profileActionDisabled = loadState !== 'ready'
-  const profileActionTitle = profileActionDisabled
-    ? t('accountPanel.account.profileActionUnavailable')
-    : undefined
 
   // 未登录: 这一页只剩一个动作。个人信息 / 手机号 / 重置密码 / 切换账号都要凭据,
   // 照常摆出来只会得到一排点不动的按钮, 外加一行骗人的「已登录」。
@@ -2338,7 +2335,6 @@ function AccountPage({
                 className={PROFILE_NAME_CLASS_NAME}
                 data-testid="account-edit-nickname"
                 disabled={profileActionDisabled}
-                title={profileActionTitle}
                 onClick={() => setEditingName(true)}
               >
                 {displayName}
@@ -2358,7 +2354,6 @@ function AccountPage({
               size="sm"
               variant="outline"
               disabled={profileActionDisabled}
-              title={profileActionTitle}
               data-testid="account-change-phone-open"
               onClick={() => setForm(form === 'phone' ? null : 'phone')}
             >
@@ -2410,7 +2405,6 @@ function AccountPage({
               size="sm"
               variant="outline"
               disabled={busy || profileActionDisabled}
-              title={busy ? undefined : profileActionTitle}
               data-testid="account-switch"
               onClick={() => void performLogout()}
             >
@@ -2801,7 +2795,7 @@ function formatContextBadge(tokens: number): string {
 const CHATGPT_PROVIDER_ID = 'chatgpt-oauth'
 const CUSTOM_PROVIDER_ID = 'custom'
 type ModelPageFailure = {
-  messageKey: 'models.loadFailed' | 'models.deleteFailed'
+  messageKey: 'models.loadFailed' | 'models.deleteFailed' | 'models.saveUnconfirmed'
 }
 
 const WIRE_API_CHOICES = [
@@ -3102,6 +3096,15 @@ function ModelServicePage({
     const result = ready.id
       ? await updatePersonalApiProfile(ready.id, inputOf(ready))
       : await createPersonalApiProfile(inputOf(ready))
+    if (!result.ok && (result.code === 'network_failure' || result.code === 'request_timeout')) {
+      setError({ messageKey: 'models.saveUnconfirmed' })
+      try {
+        await reconcileInventory(revision, getPersonalApiProfiles, settle)
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
     setBusy(false)
     if (!result.ok) {
       // 落库失败多为后端连接校验拒绝; 走分类弹窗, 底部不再渲染原始英文/JSON。
@@ -3291,21 +3294,29 @@ function ModelServicePage({
     setBusy(true)
     setError('')
     const result = await deletePersonalApiProfile(id)
-    if (!result) setError({ messageKey: 'models.deleteFailed' })
+    let removed = result?.profiles.every((profile) => profile.id !== id) ?? false
     if (result) {
       revision.next()
       absorb(result)
       setLoadState('ready')
     } else {
-      await reconcileInventory(revision, getPersonalApiProfiles, settle, () => {
-        setLoadState('ready')
-      })
+      await reconcileInventory(
+        revision,
+        getPersonalApiProfiles,
+        (inventory) => {
+          settle(inventory)
+          removed = inventory.profiles.every((profile) => profile.id !== id)
+        },
+        () => setLoadState('ready')
+      )
     }
+    if (!removed) setError({ messageKey: 'models.deleteFailed' })
     const ticket = revision.next()
     void getModels().then((catalog) => {
       if (revision.current(ticket)) act.applyModelCatalog(catalog)
     })
     setBusy(false)
+    if (!removed) return
     setForm((current) => (current && current.id === id ? null : current))
     setSelectedId((current) => (current === id ? '' : current))
   }
@@ -4474,7 +4485,7 @@ function ModelConfigurationPage(): React.JSX.Element {
 
 function NotificationsPage(): React.JSX.Element {
   const { t: accountText } = useTranslation('account')
-  const { state, set } = useApp()
+  const { state, act } = useApp()
   const { t } = useTranslation('components')
   const [clearing, setClearing] = React.useState(false)
   const [failureCode, setFailureCode] = React.useState<'read' | 'settings' | null>(null)
@@ -4540,7 +4551,7 @@ function NotificationsPage(): React.JSX.Element {
             checked={state.soundAlerts}
             testid="notification-sound"
             label={t('accountPanel.notificationsPage.sound')}
-            onChange={(soundAlerts) => set({ soundAlerts })}
+            onChange={act.setSoundAlerts}
           />
         </SettingsRow>
       </div>
@@ -5096,12 +5107,7 @@ function PermissionsPage(): React.JSX.Element {
           >
             {accountText('sharing.private')}
           </button>
-          <button
-            type="button"
-            className={SHARING_SEGMENT_BUTTON_CLASS_NAME}
-            disabled
-            title={t('accountPanel.permissions.uploadDisabled')}
-          >
+          <button type="button" className={SHARING_SEGMENT_BUTTON_CLASS_NAME} disabled>
             {accountText('sharing.improve')}
           </button>
         </div>

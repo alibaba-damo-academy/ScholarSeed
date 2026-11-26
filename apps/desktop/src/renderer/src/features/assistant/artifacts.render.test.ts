@@ -587,7 +587,7 @@ test('directory cards locate the live source only while it is available', async 
     await openContext()
     await page.getByRole('menuitem', { name: '打开', exact: true }).click()
     const dialog = page.getByRole('dialog')
-    const openSource = dialog.getByRole('button', { name: '在访达中打开源文件夹' })
+    const openSource = dialog.getByRole('button', { name: '访达中打开', exact: true })
     await openSource.click()
     await expect
       .poll(() =>

@@ -139,10 +139,7 @@ export function Conversation(): React.JSX.Element {
                       resuming && CONVERSATION_HEADER_BUSY_DOT_CLASS_NAME
                     )}
                   />
-                  <span
-                    className={CONVERSATION_HEADER_TITLE_CLASS_NAME}
-                    title={sessionDisplayTitle(thread, assistantText)}
-                  >
+                  <span className={CONVERSATION_HEADER_TITLE_CLASS_NAME}>
                     {displayHeaderTitle(sessionDisplayTitle(thread, assistantText))}
                   </span>
                   <span className={CONVERSATION_HEADER_META_CLASS_NAME}>

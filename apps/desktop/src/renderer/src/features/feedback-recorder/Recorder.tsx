@@ -59,13 +59,13 @@ import {
 import { Review } from './Review'
 import {
   FEEDBACK_CAPTURE_ERROR,
+  FEEDBACK_LIMITS,
   FEEDBACK_RECORDER_START_EVENT,
   FEEDBACK_SHORTCUT,
   type FeedbackCaptureError,
 } from '../../../../feedback'
 import { compositeFeedbackScreenshot } from './utils'
 
-const SCREENSHOT_LIMIT = 5
 const EMPTY_ANNOTATIONS: readonly Annotation[] = []
 
 type AnnotationContext =
@@ -93,8 +93,11 @@ export function Recorder(): React.JSX.Element {
   const { t } = useTranslation('components')
   const { state, act, set } = useApp()
   const internalEnabled = window.scholarseed.feedbackRecorderEnabled
+  const onFeedbackRequested = window.pdfe?.onFeedbackRequested
   const diagnosticsAvailable = !window.pdfe?.submitFeedback
-  const { authenticated } = useAccountAccess(state.backendReady && internalEnabled)
+  const { authenticated } = useAccountAccess(
+    internalEnabled && (state.backendReady || Boolean(onFeedbackRequested))
+  )
   const rootRef = React.useRef<HTMLDivElement>(null)
   const leaseRef = React.useRef<RecorderLease | null>(null)
   const sessionRef = React.useRef<RecordingSession | null>(null)
@@ -315,8 +318,8 @@ export function Recorder(): React.JSX.Element {
   }
 
   const capture = React.useCallback(async (): Promise<void> => {
-    if (!session || session.screenshots.length >= SCREENSHOT_LIMIT) {
-      setError(t('feedbackRecorder.errors.screenshotLimit'))
+    if (!session || session.screenshots.length >= FEEDBACK_LIMITS.images) {
+      setError(t('feedback.limit', { count: FEEDBACK_LIMITS.images }))
       return
     }
     const stepId = latestStepRef.current?.stepId
@@ -556,7 +559,7 @@ export function Recorder(): React.JSX.Element {
       ? FEEDBACK_SHORTCUT.macLabel
       : FEEDBACK_SHORTCUT.otherLabel
 
-  const openFeedbackForm = (): void => {
+  const openFeedbackForm = React.useCallback((): void => {
     if (shortcutBusy.current || state.feedbackOpen || phase !== 'idle') return
     shortcutBusy.current = true
     void act
@@ -565,10 +568,15 @@ export function Recorder(): React.JSX.Element {
       .finally(() => {
         shortcutBusy.current = false
       })
-  }
+  }, [act, phase, state.feedbackOpen, t])
+
+  React.useEffect(
+    () => onFeedbackRequested?.(openFeedbackForm),
+    [onFeedbackRequested, openFeedbackForm]
+  )
 
   const entry =
-    entryHost || (phase === 'idle' && !state.feedbackOpen) ? (
+    !onFeedbackRequested && (entryHost || (phase === 'idle' && !state.feedbackOpen)) ? (
       <TooltipProvider>
         <Tooltip anchorRef={entryRef} portalled side={entryHost ? 'right' : 'left'}>
           <TooltipTrigger asChild>

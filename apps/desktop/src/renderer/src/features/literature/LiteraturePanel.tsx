@@ -57,6 +57,7 @@ import {
   EllipsisText,
   IconButton,
   Input,
+  ScrollArea,
   SearchBox,
   semanticTagColor,
   semanticTagColorFor,
@@ -722,7 +723,7 @@ export function LiteraturePanel(): React.JSX.Element {
   }
   return (
     <aside
-      className="lit-side box-border w-full h-full flex flex-none flex-col overflow-hidden px-[var(--vds-space-4)] pt-[var(--vds-space-5)] bg-[var(--vds-bg-gray-default)] text-[var(--vds-text-primary)] gap-[var(--vds-space-4)] [--lit-muted:var(--vds-text-tertiary)] [--lit-green:var(--vds-brand-bg-default)] [--lit-muted-bg:var(--vds-bg-gray-default)] [--lit-text:var(--vds-text-primary)] [--lit-line:var(--vds-divider-default)]"
+      className="lit-side group/literature-panel box-border w-full h-full flex flex-none flex-col overflow-hidden px-[var(--vds-space-4)] pt-[var(--vds-space-5)] bg-[var(--vds-bg-gray-default)] text-[var(--vds-text-primary)] gap-[var(--vds-space-4)] [--lit-muted:var(--vds-text-tertiary)] [--lit-green:var(--vds-brand-bg-default)] [--lit-muted-bg:var(--vds-bg-gray-default)] [--lit-text:var(--vds-text-primary)] [--lit-line:var(--vds-divider-default)]"
       data-testid="literature-panel"
       data-ob="literature"
     >
@@ -813,7 +814,11 @@ export function LiteraturePanel(): React.JSX.Element {
           />
         ) : null}
       </div>
-      <div className="lit-side-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-[var(--vds-space-4)]">
+      <ScrollArea
+        overlay
+        className="-mr-[var(--vds-space-4)] flex-1 [--vds-overlay-scrollbar-size:var(--vds-space-2)] [&>[role=scrollbar]]:invisible group-hover/literature-panel:[&>[role=scrollbar]]:visible [&_[data-scroll-thumb]]:right-0 [&_[data-scroll-thumb]]:!w-[5px]"
+        viewportClassName="lit-side-scroll h-full pr-[var(--vds-space-4)] [&>div]:content-start [&>div]:pb-[var(--vds-space-4)]"
+      >
         <Collapsible
           className={PANEL_COLLAPSIBLE_CLASS_NAME}
           open={libraryOpen}
@@ -1332,7 +1337,7 @@ export function LiteraturePanel(): React.JSX.Element {
             </div>
           )}
         </div>
-      </div>
+      </ScrollArea>
       {editTarget ? (
         <CollectionEditor
           key={`${editTarget.id}:${editTarget.mode}`}

@@ -6,9 +6,11 @@ import {
   Layers2,
   ListTree,
   MailQuestionMark,
+  MessageCircle,
   Search,
   SearchX,
   X,
+  type LucideIcon,
 } from 'lucide-react'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
@@ -19,7 +21,8 @@ import type { AssistantBrowseNode, AssistantSourceBrowse } from '../../contracts
 import { renderFeedback } from '../../contracts/feedback'
 import { fetchResourceCandidatePage, RESOURCE_CONTEXT_KIND } from '../../features/assistant/api'
 import { candidateLabel, useAssistantContextText } from '../../features/assistant/text'
-import { Icon } from '../../icons'
+import { Icon, type IconName } from '../../icons'
+import { selectFirstMenuItem } from './Selection'
 import { FileFormatIcon } from '../primitive'
 import { LIBRARY_TABLE_CLASS } from './Library'
 import { fetchResourceListing } from '../../features/resources/api'
@@ -32,7 +35,16 @@ import {
   BreadcrumbSeparator,
   Button,
   Checkbox,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogPortal,
+  DialogTitle,
   DropdownMenuArrow,
+  DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   EllipsisText,
   EmptyState,
   IconButton,
@@ -49,6 +61,116 @@ import {
 
 const REFERENCE_PAGE_SIZE = 10
 const REFERENCE_SELECT_ALL_KEY = 'a'
+
+const sourceIcons: Partial<Record<IconName, LucideIcon>> = {
+  folder: Folder,
+  books: BookOpenText,
+  quote: MessageCircle,
+}
+
+export function isReferenceLibrary(sourceId: string): boolean {
+  return sourceId === RESOURCE_CONTEXT_KIND || sourceId === 'literature'
+}
+
+export function ReferenceMenuEntry({
+  sourceId,
+  icon,
+  label,
+  open,
+  onOpenChange,
+  onLibrarySelect,
+  onLibraryFocus,
+  submenuClassName,
+  children,
+}: {
+  sourceId: string
+  icon: IconName
+  label: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onLibrarySelect: () => void
+  onLibraryFocus: () => void
+  submenuClassName?: string
+  children: React.ReactNode
+}): React.JSX.Element {
+  const SourceIcon = sourceIcons[icon]
+  const entry = (
+    <>
+      {SourceIcon ? <SourceIcon size={15} /> : <Icon name={icon} size={15} />}
+      <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+    </>
+  )
+  const testId = `composer-add-${sourceId}-context`
+  if (isReferenceLibrary(sourceId))
+    return (
+      <DropdownMenuItem data-testid={testId} onFocus={onLibraryFocus} onSelect={onLibrarySelect}>
+        {entry}
+      </DropdownMenuItem>
+    )
+  return (
+    <DropdownMenuSub open={open} onOpenChange={onOpenChange}>
+      <DropdownMenuSubTrigger data-testid={testId} openOnHover>
+        {entry}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent
+        coordinateNavigation
+        data-testid="composer-plus-submenu"
+        className={submenuClassName}
+        onKeyDown={selectFirstMenuItem}
+      >
+        <div
+          className="max-h-[var(--vds-composer-reference-picker-max-height)] min-h-0 w-[var(--vds-composer-selection-width)] flex-none overflow-hidden bg-[var(--bg-2)]"
+          data-testid="ai-context-picker"
+        >
+          {children}
+        </div>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  )
+}
+
+export function ReferenceLibraryDialog({
+  sourceId,
+  onClose,
+  nested = false,
+  children,
+}: {
+  sourceId: string
+  onClose: () => void
+  nested?: boolean
+  children: React.ReactNode
+}): React.JSX.Element {
+  const { t } = useTranslation('assistant')
+  const title = t(
+    sourceId === RESOURCE_CONTEXT_KIND
+      ? 'referencePicker.resourcesTitle'
+      : 'referencePicker.literatureTitle'
+  )
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <DialogPortal>
+        <DialogContent
+          headerLayout="aligned"
+          aria-label={title}
+          aria-describedby={undefined}
+          className={`!flex h-[var(--vds-feedback-dialog-height)] !w-[var(--vds-feedback-dialog-width)] min-h-0 flex-col ${nested ? '!z-[var(--vds-z-dialog-nested)]' : ''}`}
+          overlayClassName={nested ? '!z-[var(--vds-z-dialog-nested-overlay)]' : undefined}
+          data-testid="reference-library-dialog"
+        >
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+          </DialogHeader>
+          {children}
+        </DialogContent>
+      </DialogPortal>
+    </Dialog>
+  )
+}
 
 function TruncatedTitleTooltip({
   children,
@@ -109,7 +231,8 @@ export function ReferencePicker({
   const { t } = useTranslation('components')
   const { t: layoutText } = useTranslation('layout')
   const modal = Boolean(onCancel)
-  const immediate = sourceId === 'session'
+  const showTypeColumn = sourceId !== 'session'
+  const immediate = !modal && sourceId === 'session'
   const firstTaskRef = React.useRef<HTMLButtonElement>(null)
   const taskSearchRef = React.useRef<HTMLInputElement>(null)
   const taskFocused = React.useRef(false)
@@ -494,7 +617,6 @@ export function ReferencePicker({
           (event.target.isContentEditable || event.target.closest('input, textarea') !== null)
         if (
           modal &&
-          !immediate &&
           !editing &&
           !event.defaultPrevented &&
           (event.metaKey || event.ctrlKey) &&
@@ -692,7 +814,7 @@ export function ReferencePicker({
         )}
         {modal && !initialLoading && displayedCandidates.length > 0 ? (
           <Table
-            className={`${LIBRARY_TABLE_CLASS} self-start min-w-[var(--vds-library-material-width)]`}
+            className={`${LIBRARY_TABLE_CLASS} self-start ${showTypeColumn ? 'min-w-[var(--vds-library-material-width)]' : ''}`}
           >
             <TableHeader>
               <TableRow>
@@ -708,7 +830,7 @@ export function ReferencePicker({
                     {layoutText('fileName')}
                   </div>
                 </TableHead>
-                <TableHead>{layoutText('fileType')}</TableHead>
+                {showTypeColumn && <TableHead>{layoutText('fileType')}</TableHead>}
                 <TableHead>{layoutText('fileSource')}</TableHead>
                 <TableHead>{layoutText('updatedAt')}</TableHead>
               </TableRow>
@@ -791,11 +913,13 @@ export function ReferencePicker({
                         </Button>
                       </div>
                     </TableCell>
-                    <TableCell>
-                      {item.kind === 'dir'
-                        ? layoutText('folderType')
-                        : resource?.fileType || fileType || '—'}
-                    </TableCell>
+                    {showTypeColumn && (
+                      <TableCell>
+                        {item.kind === 'dir'
+                          ? layoutText('folderType')
+                          : resource?.fileType || fileType || '—'}
+                      </TableCell>
+                    )}
                     <TableCell>
                       {source === 'imported'
                         ? layoutText('sourceImported')

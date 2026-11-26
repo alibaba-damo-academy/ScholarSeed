@@ -1,13 +1,22 @@
 import { retryUpdate, transientUpdateFailure, UpdateTransportError } from './retry.ts'
 import { assertDownloadSpace, assertUpdateSpace, downloadWithProgress } from './download.ts'
+import { rebuildMacUpdateZip } from './maccomponents.ts'
+import { macComponentDiagnostic } from './maccomponentfailure.ts'
+import { reclaimMacComponentCache } from './maccomponentcache.ts'
 import {
   archiveApplicationArguments,
+  assertSquirrelArchiveSize,
   MACOS_ARCHIVE_TIMEOUT_MS,
   MACOS_DITTO,
   preflightApplicationArchive,
   UpdateArchiveLimitError,
 } from './archive.ts'
-import { desktopDirectoryMaintenance, desktopDirectoryWriter } from './writer'
+import {
+  desktopDirectoryMaintenance,
+  desktopDirectoryNative,
+  desktopDirectoryWriter,
+} from './writer'
+import { SuccessorUpdater, type SuccessorBridge } from './successor.ts'
 import {
   captureRecord,
   sameRecord,
@@ -48,14 +57,19 @@ import { InstallationProgress } from './installation.ts'
 import type { ObservedUpdateLaunch, UpdateLaunchContext } from './relaunch.ts'
 import {
   SquirrelInstallation,
+  SquirrelSourceVerificationRetry,
   discardOnTerminalSquirrelFailure,
   readSquirrelHandoff,
   decodeSquirrelHandoff,
   abandonedSquirrelRequest,
   squirrelPublisherExited,
+  squirrelJobLabel,
   sameSquirrelBinding,
   type SquirrelArchive,
   type SquirrelHandoff,
+  type SquirrelUpdater,
+  type SquirrelRecordMutation,
+  squirrelRecordWriter,
   type SquirrelNativeCapture,
   type SquirrelNativeRequest,
   type SquirrelLaunchCleanup,
@@ -69,6 +83,8 @@ import {
   settleSquirrelStartup,
   inspectSquirrelIdle,
   inspectFinishedSquirrelRequest,
+  inspectCancelledSquirrelPreparation,
+  inspectRestoredSquirrelInstallation,
   inspectLegacySquirrelPublisher,
   squirrelPreparedDevice,
   squirrelNativeRequestAbsent,
@@ -97,7 +113,7 @@ import {
   PREVIEW_STATE_SCHEMA,
 } from './preview.ts'
 import type { PreviewContext } from './preview.ts'
-import { isPreviewUpdateChannel } from '../updates.ts'
+import { isPreviewUpdateChannel, MACOS_UPDATE_ZIP } from '../updates.ts'
 import type { PreviewUpdatePolicy, PreviewUpdateLine } from '../updates.ts'
 import type { PreparationCheckpoint } from './preparation.ts'
 
@@ -111,7 +127,12 @@ import {
   type OfflineNotarization,
 } from './notarization.ts'
 import { readMachArchitectures } from './macho.ts'
-import { PreparedArchive, PreparedArtifactChangedError, preparedIdentity } from './prepared.ts'
+import {
+  PreparedArchive,
+  PreparedArtifactChangedError,
+  PublishedZipDigestMismatch,
+  preparedIdentity,
+} from './prepared.ts'
 import { systemCacheDir } from './cachedir.ts'
 import {
   MACOS_HDIUTIL,
@@ -124,6 +145,7 @@ import type { UpdateArtifactEntry } from './staging.ts'
 import { requireCommandAsync, runCommandAsync, type CommandOptions } from './subprocess.ts'
 import {
   UPDATE_PATH_PREFIX,
+  appendMacUpdateFormat,
   buildUpdateCheckUrl,
   desktopArchType,
   identityMismatches,
@@ -172,7 +194,7 @@ const nativeNotarization: OfflineNotarization | undefined =
 
 const macLaunchObserver =
   process.platform === MACOS_PLATFORM
-    ? (require('./repair.node') as {
+    ? (require('./repair.node') as SuccessorBridge & {
         observedLaunch(configuration: string): boolean
         abandonPreparation(configuration: string): boolean
         open(configuration: string): Qualification
@@ -188,6 +210,9 @@ const MACOS_SIGNATURE_COMMAND_TIMEOUT_MS = 180_000
 // 结构化事件行的 schema 版本（提案 §5.1 字段契约）。
 const UPDATE_EVENT_SCHEMA_VERSION = 1
 const READY_STATE_FILE = 'ready.json'
+const ALTERNATE_READY_STATE_FILE = 'ready.next.json'
+const READY_STATE_LIMIT = 64 * 1024
+const SUCCESSOR_HANDOFF_FILE = 'squirrel.pending.json'
 const ANNOUNCED_STATE_FILE = 'announced.json'
 // 部分文件比远端对象还大时服务端回这个；留着它只会每次都 416，必须删掉从头下。
 // 协议级诊断串，不是界面文案：渲染层把它们当错误详情透出，翻译归属在展示侧。
@@ -376,7 +401,7 @@ export async function validatePreviewCandidate(
   if (!previewCandidateAllowed(candidate, log))
     throw new Error('Preview candidate is outside the selected range')
   const revision = previewRevision
-  const fresh = await getDownloadInfo(candidate.id, log, signal)
+  const fresh = await getDownloadInfo(candidate.id, log, signal, candidate)
   if (revision !== previewRevision || !samePreviewArtifact(candidate, fresh))
     throw new Error('Preview candidate changed during validation')
   validatedPreviewCandidates.set(candidate.id, structuredClone(fresh))
@@ -595,7 +620,7 @@ export async function checkForUpdate(
   const version = app.getVersion()
   const policy = previewUpdatesEnabled(log) ? getPreviewUpdatePolicy(log) : null
   const revision = previewRevision
-  const url = new URL(buildUpdateCheckUrl(config, version, targetArchType))
+  const url = new URL(buildUpdateCheckUrl(config, version, targetArchType, policy?.target))
   if (policy) appendPreviewContext(url, currentPreviewContext(log))
   const raw = await getJson(url.toString(), log, signal)
   const result = monotonicUpdateResult(
@@ -707,19 +732,43 @@ function packageDownloadUrl(config: DesktopUpdateConfig, id: string): URL {
 export async function getDownloadInfo(
   id: string,
   log: LogSink,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  selected?: LatestVersionMeta,
+  forDownload = false
 ): Promise<DownloadInfo> {
   const targetArchType = archType()
   if (!targetArchType) throw new Error('unsupported desktop target')
   const config = resolveDesktopConfig(log)
   const preview = previewUpdatesEnabled(log)
   const url = packageDownloadUrl(config, id)
+  const target = selected ?? (preview ? getPreviewUpdatePolicy(log).target : undefined)
+  let requestComponents = appendMacUpdateFormat(url, config, targetArchType, target, forDownload)
+  let manifestFallback: ReturnType<typeof macComponentDiagnostic> | undefined
   if (preview) appendPreviewContext(url, currentPreviewContext(log))
   const revision = previewRevision
-  const raw = await retryUpdate(() => getJson(url.toString(), log, signal), signal)
-  const info = parseDownloadInfo(raw, config, targetArchType, id)
+  const raw = await retryUpdate(
+    () => getJson(url.toString(), log, signal),
+    signal,
+    (_attempt, error) => {
+      // Optional storage metadata may time out even when the selected full ZIP is available.
+      if (requestComponents) {
+        manifestFallback = macComponentDiagnostic(error, 'manifest-request')
+        requestComponents = false
+        url.searchParams.delete('macos_components')
+      }
+    }
+  )
+  const info = parseDownloadInfo(raw, config, targetArchType, id, requestComponents)
   if (preview && (revision !== previewRevision || !previewCandidateAllowed(info, log)))
     throw new Error('Preview download is outside the selected range')
+  signal?.throwIfAborted()
+  if (manifestFallback)
+    logUpdateEvent(log, {
+      phase: 'download',
+      event: 'zip-components-fallback',
+      updateId: id,
+      ...manifestFallback,
+    })
   return info
 }
 
@@ -751,27 +800,36 @@ function updateCacheDir(): string {
   return directory
 }
 
-async function pruneInactiveMacCache(log: LogSink): Promise<void> {
-  if (process.platform !== MACOS_PLATFORM || macHandoffCommitted()) return
+function inactiveMacCache(active: string): string | null {
+  if (process.platform !== MACOS_PLATFORM || macHandoffCommitted()) return null
   const root = updateCacheRoot()
-  const active = updateCacheDir()
-  const inactive = active === root ? join(root, PREVIEW_CANDIDATE_DIRNAME) : root
+  const preview = join(root, PREVIEW_CANDIDATE_DIRNAME)
+  if (active !== root && active !== preview) return null
+  const inactive = active === root ? preview : root
+  const location = lstatSync(inactive, { throwIfNoEntry: false })
+  if (
+    !location?.isDirectory() ||
+    realpathSync(inactive) !== inactive ||
+    location.dev !== statSync(active).dev
+  )
+    return null
+  const mounted = readdirSync(inactive, { withFileTypes: true }).some(
+    (entry) =>
+      entry.isDirectory() &&
+      updateArtifactKind(entry.name) === 'mount' &&
+      readdirSync(join(inactive, entry.name)).length > 0
+  )
+  return mounted ? null : inactive
+}
+
+async function pruneInactiveMacCache(log: LogSink, signal?: AbortSignal): Promise<void> {
+  if (process.platform !== MACOS_PLATFORM) return
   try {
-    if (!existsSync(inactive)) return
-    const location = lstatSync(inactive)
-    if (!location.isDirectory() || realpathSync(inactive) !== inactive) return
+    const inactive = inactiveMacCache(updateCacheDir())
+    if (!inactive) return
+    const location = statSync(inactive)
     const cutoff = Date.now() - INACTIVE_UPDATE_CACHE_RETENTION_MS
-    const entries = readdirSync(inactive, { withFileTypes: true })
-    if (
-      entries.some(
-        (entry) =>
-          entry.isDirectory() &&
-          updateArtifactKind(entry.name) === 'mount' &&
-          readdirSync(join(inactive, entry.name)).length > 0
-      )
-    )
-      return
-    for (const entry of entries) {
+    for (const entry of readdirSync(inactive, { withFileTypes: true })) {
       const kind = updateArtifactKind(entry.name)
       if (!(kind === 'payload' && entry.isFile()) && !(kind === 'prepared' && entry.isDirectory()))
         continue
@@ -781,13 +839,29 @@ async function pruneInactiveMacCache(log: LogSink): Promise<void> {
       if ((kind === 'payload' && info.isFile()) || (kind === 'prepared' && info.isDirectory()))
         await removeUpdateArtifact(path)
     }
+    const cache = join(inactive, 'mac-components')
+    if (existsSync(cache))
+      await reclaimMacComponentCache(
+        desktopDirectoryNative(),
+        cache,
+        signal ?? new AbortController().signal,
+        cutoff
+      )
   } catch (error) {
     log(`[update] inactive cache cleanup deferred: ${String(error)}\n`)
   }
 }
 
 function stagedInstallerPath(meta: LatestVersionMeta): string {
-  return join(updateCacheDir(), stagedInstallerName(meta.version, meta.build_number))
+  return join(
+    updateCacheDir(),
+    stagedInstallerName(
+      meta.version,
+      meta.build_number,
+      process.platform,
+      meta.artifact_kind === MACOS_UPDATE_ZIP
+    )
+  )
 }
 
 /**
@@ -959,6 +1033,7 @@ interface UpdateEventFields {
   httpStatus?: number
   expectedBytes?: number
   receivedBytes?: number
+  reusedBytes?: number
   writtenBytes?: number
   updateId?: string
   fromVersion?: string
@@ -1111,7 +1186,7 @@ async function plistValue(
   )
 }
 
-async function verifyMountedApplication(
+async function verifyUpdateApplication(
   appPath: string,
   meta: LatestVersionMeta,
   config: DesktopUpdateConfig,
@@ -1210,8 +1285,8 @@ async function verifyMountedApplication(
     )
   } catch (error) {
     if (error instanceof UpdateVerifyError) throw error
-    // 取消必须原样向上传播：绝不把 abort 误判成签名失败后继续 ditto/重启。
-    if (signal?.aborted) throw error
+    // Normalize cancellation from both command probes and the native ticket verifier.
+    signal?.throwIfAborted()
     // 校验工具缺失（codesign ENOENT）＝本机无法执行校验，非签名不可信（引导手动下载而非官方渠道重取）。
     if ((error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') {
       throw new UpdateVerifyError(
@@ -1293,7 +1368,15 @@ async function verifyMountedNotarization(
 }
 
 let squirrel: SquirrelInstallation | null = null
-let macPrepared: { receipt: PreparedArchive; workspace: string } | null = null
+let activeSuccessorUpdater: SuccessorUpdater | undefined
+let activeReadyAlternate: boolean | undefined
+let successorPreparing = false
+let activeMacFailure: (() => void) | undefined
+interface MacPreparedApplication {
+  receipt: PreparedArchive
+  workspace?: string
+}
+let macPrepared: MacPreparedApplication | null = null
 let macLaunchCleanup: SquirrelLaunchCleanup | undefined
 let macPreparationEpoch = 0
 
@@ -1326,24 +1409,82 @@ export function macPreparationReady(meta: LatestVersionMeta): boolean {
   }
 }
 
-function assertSquirrelInstallSpace(
+async function ensureMacUpdateSpace(
+  destination: string,
+  check: () => void,
+  signal?: AbortSignal,
+  options: { volume?: string; preserveActiveCache?: boolean } = {}
+): Promise<void> {
+  try {
+    check()
+  } catch (pressure) {
+    if ((pressure as NodeJS.ErrnoException).code !== 'ENOSPC') throw pressure
+    const cleanupSignal = signal ?? new AbortController().signal
+    cleanupSignal.throwIfAborted()
+    const active = dirname(destination)
+    if (options.volume && statSync(options.volume).dev !== statSync(active).dev) throw pressure
+
+    // An assembly holds the active cache lock and still needs its verified objects.
+    const lanes = options.preserveActiveCache ? ['inactive'] : ['inactive', 'active']
+    for (const lane of lanes) {
+      try {
+        const directory = lane === 'inactive' ? inactiveMacCache(active) : active
+        if (!directory) continue
+        await reclaimMacComponentCache(
+          desktopDirectoryNative(),
+          join(directory, 'mac-components'),
+          cleanupSignal,
+          Infinity
+        )
+      } catch {
+        // A damaged or inaccessible cache is optional. Recheck even after a partial cleanup.
+      }
+      cleanupSignal.throwIfAborted()
+      try {
+        check()
+        return
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOSPC') throw error
+      }
+    }
+    throw pressure
+  }
+}
+
+async function assertSquirrelPreparationSpace(
   archive: SquirrelArchive,
   expandedBytes: number,
-  nativePrepared: boolean,
-  prepared?: SquirrelNativeCapture
-): void {
+  allowInteraction: boolean,
+  destination: string,
+  signal: AbortSignal
+): Promise<void> {
   const application = resolve(dirname(process.execPath), '..', '..')
   const expanded = BigInt(expandedBytes)
-  if (nativePrepared) {
-    const preparedDevice = squirrelPreparedDevice(prepared)
-    if (preparedDevice === undefined || preparedDevice !== statSync(dirname(application)).dev)
-      assertUpdateSpace(application, expanded)
-    return
+  const volumes = new Map<number, { path: string; bytes: bigint }>()
+  const reserve = (path: string, bytes: bigint) => {
+    const device = statSync(path).dev
+    const previous = volumes.get(device)
+    if (previous) previous.bytes += bytes
+    else volumes.set(device, { path, bytes })
+    return device
   }
-  const cache = systemCacheDir()
-  const sameVolume = statSync(cache).dev === statSync(application).dev
-  assertUpdateSpace(cache, BigInt(archive.size) + expanded + (sameVolume ? expanded : 0n))
-  if (!sameVolume) assertUpdateSpace(application, expanded)
+  reserve(systemCacheDir(), BigInt(archive.size) + expanded)
+  // Background preparation runs in the user domain. An interactive helper may
+  // run as root, whose private support directory is owned by that helper.
+  const candidateDevice = allowInteraction ? undefined : reserve(app.getPath('appData'), expanded)
+  if (candidateDevice !== statSync(dirname(application)).dev)
+    reserve(dirname(application), expanded)
+  for (const { path, bytes } of volumes.values())
+    await ensureMacUpdateSpace(destination, () => assertUpdateSpace(path, bytes), signal, {
+      volume: path,
+    })
+}
+
+function assertSquirrelInstallSpace(expandedBytes: number, prepared?: SquirrelNativeCapture): void {
+  const application = resolve(dirname(process.execPath), '..', '..')
+  const target = dirname(application)
+  if (squirrelPreparedDevice(prepared) !== statSync(target).dev)
+    assertUpdateSpace(target, BigInt(expandedBytes))
 }
 
 /** Mount lifetime is owned here, including failures and cancellation. The caller
@@ -1505,12 +1646,15 @@ export async function macStartupAdmission(
           undefined,
           {
             candidate: expected.candidate,
-            observedLaunch: (source, target) => {
-              const { cleanup } = repairNativePaths({
-                cache,
-                bundleId: config.bundleId,
-                applicationSupport: app.getPath('appData'),
-              })
+            observedLaunch: (source, target, alternate) => {
+              const { cleanup } = repairNativePaths(
+                {
+                  cache,
+                  bundleId: config.bundleId,
+                  applicationSupport: app.getPath('appData'),
+                },
+                alternate
+              )
               return (
                 macLaunchObserver?.observedLaunch(JSON.stringify({ cleanup, source, target })) ===
                 true
@@ -1735,6 +1879,299 @@ export function macHandoffReady(): boolean {
   return process.platform === MACOS_PLATFORM && !!squirrel?.ready
 }
 
+export function onActiveMacUpdateFailure(listener: () => void): void {
+  activeMacFailure = listener
+}
+
+export function canPrepareMacSuccessor(): boolean {
+  if (!macHandoffReady() || !macLaunchObserver?.prepareSuccessor) return false
+  const ready = readReadyState()
+  return !!ready && macPreparationReady(ready.meta)
+}
+
+/** Keep the currently installable request selected until the successor has its own native receipt. */
+export async function prepareMacSuccessor(
+  candidate: LatestVersionMeta,
+  onProgress: (progress: UpdateProgress) => void,
+  log: LogSink,
+  signal: AbortSignal,
+  canPromote: () => boolean
+): Promise<StartUpdateResult> {
+  const active = squirrel
+  const retained = readReadyState()
+  if (
+    successorPreparing ||
+    !active ||
+    !retained ||
+    !macLaunchObserver?.prepareSuccessor ||
+    !macPreparationReady(retained.meta) ||
+    !canPrepareMacUpdateWithoutInteraction() ||
+    isNewerRelease(
+      { version: retained.meta.version, buildNumber: retained.meta.build_number },
+      { version: candidate.version, buildNumber: candidate.build_number }
+    ) !== true
+  )
+    return { ok: false, errorFallback: 'preparation_failed' }
+
+  const canonical = squirrelHandoffPath()
+  const previous = readSquirrelHandoff(canonical)
+  if (!previous || previous.state !== 'downloaded' || previous.candidate !== retained.meta.id)
+    return { ok: false, errorFallback: 'preparation_failed' }
+  const alternate = !previous.alternate
+  const checkSelection = () => {
+    signal.throwIfAborted()
+    if (
+      !canPromote() ||
+      squirrel !== active ||
+      canonical !== squirrelHandoffPath() ||
+      !macPreparationReady(retained.meta)
+    )
+      throw new Error('Active macOS installation changed during successor preparation')
+  }
+  successorPreparing = true
+  const port = new SuccessorUpdater(macLaunchObserver, alternate)
+  let discardStaged: (() => void) | undefined
+  let readyWriteAttempted = false
+  let portReleaseFailed = false
+  let pending: SquirrelInstallation | undefined
+  let progress: InstallationProgress | undefined
+  let promoted = false
+  const disposePort = (updater?: SuccessorUpdater) => {
+    try {
+      updater?.dispose()
+    } catch (error) {
+      if (updater === port) portReleaseFailed = true
+      logUpdateLine(log, `[update] successor handle disposal failed: ${String(error)}\n`)
+    }
+  }
+  const cancel = () => {
+    disposePort(port)
+    pending?.detach()
+  }
+  try {
+    checkSelection()
+    const staged = await stageUpdate(candidate, onProgress, log, signal, retained)
+    if (!staged.ok) return { ok: false, error: staged.error, errorFallback: staged.errorFallback }
+    const { ready, prepared } = staged
+    const workspace = prepared?.workspace
+    if (workspace && ready.archive) {
+      const remainingFiles = captureSuccessorFiles(ready.path, workspace, ready.archive.path)
+      discardStaged = () => {
+        mutateMacRecord(canonical)(() => {
+          const present = remainingFiles()
+          if (present)
+            discardUnselectedSuccessor(
+              canonical,
+              previous,
+              ready,
+              workspace,
+              present,
+              readyWriteAttempted,
+              log
+            )
+        })
+      }
+    }
+    checkSelection()
+    if (!workspace || !ready.archive || !prepared?.receipt.matches(candidate, ready.archive))
+      throw new Error('Successor archive not ready')
+    progress = new InstallationProgress(
+      (value) => onProgress({ ...value, phase: 'preparing' }),
+      signal,
+      (event) => logUpdateEvent(log, { ...event, updateId: candidate.id })
+    )
+    const archive = await revalidateMacArchive(prepared, ready, progress, log, signal)
+    checkSelection()
+    await assertSquirrelPreparationSpace(
+      archive,
+      prepared.receipt.expandedBytes,
+      false,
+      ready.path,
+      signal
+    )
+    checkSelection()
+    pending = newMacInstallation(
+      port,
+      join(workspace, SUCCESSOR_HANDOFF_FILE),
+      candidate,
+      log,
+      true
+    )
+    signal.addEventListener('abort', cancel, { once: true })
+    await pending.prepare(
+      archive,
+      {
+        candidate: candidate.id,
+        buildNumber: candidate.build_number,
+        version: candidate.version,
+        state: 'requested',
+        at: Date.now(),
+        ...(alternate ? { alternate: true } : {}),
+      },
+      async () => {
+        const grant = await retryUpdate(() => authorizeActivation(candidate, log, signal), signal)
+        return () => {
+          checkSelection()
+          grant()
+        }
+      },
+      false,
+      undefined,
+      macZipSourceVerifier(candidate, progress, log)
+    )
+    checkSelection()
+    if (
+      squirrelPreparedDevice(pending.preparedCandidate()) === undefined ||
+      !pending.matches(archive, {
+        candidate: candidate.id,
+        buildNumber: candidate.build_number,
+        version: candidate.version,
+      })
+    )
+      throw new Error('Successor native readiness was revoked')
+    // A crash before the handoff CAS still selects the previous ready file. After it,
+    // startup resolves both the native state and the staged payload from the new slot.
+    pending.promoteTo(
+      canonical,
+      mutateMacRecord(canonical),
+      previous,
+      () => {
+        checkSelection()
+        readyWriteAttempted = true
+        writeReadyState(ready, alternate)
+      },
+      () => captureRecord(canonical, TERMINAL_RECORD_LIMITS.handoff, [process.getuid!()]).bytes
+    )
+    const oldPort = activeSuccessorUpdater
+    squirrel = pending
+    macPrepared = prepared
+    activeReadyAlternate = alternate
+    activeSuccessorUpdater = port
+    promoted = true
+    active.detach()
+    disposePort(oldPort)
+    logUpdateEvent(log, {
+      phase: 'macos-install',
+      event: 'successor-selected',
+      updateId: candidate.id,
+      result: 'ok',
+    })
+    return { ok: true, mode: 'auto' }
+  } catch (error) {
+    logUpdateLine(log, `[update] successor preparation failed: ${String(error)}\n`)
+    if (signal.aborted) return { ok: false, cancelled: true }
+    if (error instanceof SquirrelSourceVerificationRetry)
+      return { ok: false, errorFallback: 'install_notarization_indeterminate' }
+    if (error instanceof UpdateVerifyError)
+      return { ok: false, errorFallback: updateInstallFallback(error) }
+    if (error instanceof UpdateArchiveLimitError)
+      return { ok: false, errorFallback: 'install_archive_limit' }
+    return { ok: false, errorFallback: 'preparation_failed' }
+  } finally {
+    signal.removeEventListener('abort', cancel)
+    if (!promoted) {
+      cancel()
+      if (!portReleaseFailed) {
+        try {
+          discardStaged?.()
+        } catch (error) {
+          logUpdateLine(log, `[update] successor cleanup deferred: ${String(error)}\n`)
+        }
+      }
+    }
+    progress?.dispose()
+    successorPreparing = false
+  }
+}
+
+function captureSuccessorFiles(installer: string, workspace: string, archive: string) {
+  const identity = (path: string, allowMissing: boolean) => {
+    const directory = path === workspace
+    const stat = lstatSync(path, { bigint: true, throwIfNoEntry: false })
+    if (!stat && allowMissing && !directory) return undefined
+    if (!stat || (directory ? !stat.isDirectory() : !stat.isFile()))
+      throw new Error('Unexpected successor artifact type')
+    // Creating the handoff sidecar changes directory timestamps.
+    return `${stat.dev}:${stat.ino}:${directory ? stat.birthtimeNs : stat.ctimeNs}`
+  }
+  const captured = new Map(
+    [...new Set([workspace, installer, archive])].map((path) => [path, identity(path, false)])
+  )
+  return () => {
+    const present = new Set<string>()
+    for (const [path, expected] of captured) {
+      const current = identity(path, true)
+      if (current === undefined) continue
+      if (current !== expected) return undefined
+      present.add(path)
+    }
+    return present
+  }
+}
+
+function discardUnselectedSuccessor(
+  canonical: string,
+  previous: SquirrelHandoff,
+  ready: ReadyState,
+  workspace: string,
+  present: ReadonlySet<string>,
+  readyWriteAttempted: boolean,
+  log: LogSink
+): void {
+  // A promotion write may have reached disk even if its acknowledgement failed.
+  // Re-read the selection under its publication lock before retiring any files.
+  const selected = readSquirrelHandoff(canonical)
+  if (
+    !selected ||
+    canonical !== squirrelHandoffPath() ||
+    selected.alternate !== previous.alternate ||
+    selected.candidate !== previous.candidate ||
+    selected.binding?.requestId !== previous.binding?.requestId ||
+    selected.sourcePid !== process.pid ||
+    previous.sourcePid !== process.pid ||
+    ready.meta.id === selected.candidate ||
+    ready.path !== stagedInstallerPath(ready.meta) ||
+    workspace !== preparedApplicationDirectory(ready.meta) ||
+    ready.archive?.path !==
+      (ready.meta.artifact_kind === MACOS_UPDATE_ZIP
+        ? ready.path
+        : join(workspace, 'application.zip'))
+  )
+    return
+  const sidecar = join(workspace, SUCCESSOR_HANDOFF_FILE)
+  const lock = join(workspace, SQUIRREL_HANDOFF_LOCK)
+  const owner = readSquirrelHandoff(sidecar)
+  if (owner && (owner.sourcePid !== process.pid || owner.candidate !== ready.meta.id)) return
+  if (!owner && existsSync(lock)) return
+  const expected = Buffer.from(`${JSON.stringify(ready)}\n`)
+  for (const standby of [false, true]) {
+    const path = readyStatePath(standby ? !previous.alternate : !!previous.alternate)
+    try {
+      const stored = readRecord(path, Math.max(expected.length, READY_STATE_LIMIT))
+      if (standby && readyWriteAttempted && stored.equals(expected)) rmSync(path)
+      else {
+        const other: ReadyState = JSON.parse(stored.toString('utf8'))
+        if (
+          (!standby && other.meta?.id !== selected.candidate) ||
+          typeof other.path !== 'string' ||
+          typeof other.archive?.path !== 'string' ||
+          other.path === ready.path ||
+          other.archive.path === ready.archive.path
+        )
+          return
+      }
+    } catch (error) {
+      if (!standby || (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+  }
+  if (present.has(ready.path)) removeStaleInstaller(ready.path, log)
+  if (ready.archive.path !== ready.path && present.has(ready.archive.path))
+    rmSync(ready.archive.path, { force: true })
+  // Native preparation uses a separate record lock in this workspace. Its
+  // control files follow normal cache retirement; only remove an empty root.
+  if (!owner) rmdirSync(workspace)
+}
+
 /** Only selects a startup notice. The consumed handoff still forbids backend startup. */
 export async function macStartupStatus(log: LogSink): Promise<SquirrelStartupStatus> {
   try {
@@ -1761,8 +2198,10 @@ export async function syncMacUpdateDiagnostics(log: LogSink): Promise<void> {
   if (process.platform !== MACOS_PLATFORM) return
   const config = resolveDesktopConfig(log)
   try {
-    for (const item of await shipItDiagnostics(systemCacheDir(), config.bundleId))
-      persistUpdateLog(`[update] ShipIt ${item.name}\n${item.text}\n`)
+    for (const item of await shipItDiagnostics(systemCacheDir(), config.bundleId)) {
+      const detail = 'error' in item ? `Unable to read ShipIt logs: ${item.error}` : item.text
+      persistUpdateLog(`[update] ShipIt ${item.name}\n${detail}\n`)
+    }
     await updateLog?.flush()
   } catch (error) {
     logUpdateLine(log, `[update] ShipIt diagnostics unavailable: ${String(error)}\n`)
@@ -1779,6 +2218,7 @@ export function startMacDeferredCleanup(log: LogSink): void {
       packaged: app.isPackaged,
       application: resolve(dirname(process.execPath), '..', '..'),
       bundle: resolveDesktopConfig(log).bundleId,
+      applicationSupport: app.getPath('appData'),
     },
     (line) => logUpdateLine(log, line)
   ).catch(() => {
@@ -1820,12 +2260,7 @@ export async function quitMacUpdate(log: LogSink, beforeCommit: () => void): Pro
         })
       )
         throw new Error('Squirrel candidate changed before installation authorization')
-      assertSquirrelInstallSpace(
-        staged.archive!,
-        receipt.expandedBytes,
-        true,
-        squirrel.preparedCandidate()
-      )
+      assertSquirrelInstallSpace(receipt.expandedBytes, squirrel.preparedCandidate())
       guard()
       squirrel.quitAndInstall()
     }
@@ -1833,7 +2268,7 @@ export async function quitMacUpdate(log: LogSink, beforeCommit: () => void): Pro
 }
 
 function preparedApplicationDirectory(meta: LatestVersionMeta): string {
-  return join(updateCacheDir(), `${stagedInstallerName(meta.version, meta.build_number)}.prepared`)
+  return `${stagedInstallerPath(meta)}.prepared`
 }
 
 async function prepareDmg(
@@ -1842,7 +2277,7 @@ async function prepareDmg(
   installation: InstallationProgress,
   log: LogSink,
   cached?: SquirrelArchive
-): Promise<NonNullable<typeof macPrepared>> {
+): Promise<MacPreparedApplication> {
   if (process.platform !== MACOS_PLATFORM || !app.isPackaged)
     throw new Error('automatic update requires a packaged macOS application')
   meta = Object.freeze({ ...meta })
@@ -1860,7 +2295,7 @@ async function prepareDmg(
         cached,
         (verify) =>
           withMountedDmg(dmgPath, installation, log, async (source) => {
-            await verifyMountedApplication(
+            await verifyUpdateApplication(
               source,
               meta,
               resolveDesktopConfig(log),
@@ -1902,7 +2337,7 @@ async function prepareDmg(
       archive,
       () =>
         withMountedDmg(dmgPath, installation, log, async (source) => {
-          await verifyMountedApplication(
+          await verifyUpdateApplication(
             source,
             meta,
             resolveDesktopConfig(log),
@@ -1911,7 +2346,11 @@ async function prepareDmg(
             'source'
           )
           const budget = await preflightApplicationArchive({ path: source, fs: physicalFs }, signal)
-          assertUpdateSpace(directory, BigInt(Math.max(budget.expanded, budget.metadata)))
+          await ensureMacUpdateSpace(
+            dmgPath,
+            () => assertUpdateSpace(directory, BigInt(Math.max(budget.expanded, budget.metadata))),
+            signal
+          )
           installation.step('copying', MACOS_ARCHIVE_TIMEOUT_MS)
           await runLoggedCommand(
             log,
@@ -1933,8 +2372,15 @@ async function prepareDmg(
   }
 }
 
-function readyStatePath(): string {
-  return join(candidateStateDirectory(), READY_STATE_FILE)
+function readyStatePath(alternate = false): string {
+  return join(candidateStateDirectory(), alternate ? ALTERNATE_READY_STATE_FILE : READY_STATE_FILE)
+}
+
+function selectedReadyAlternate(): boolean {
+  return (
+    process.platform === MACOS_PLATFORM &&
+    (activeReadyAlternate ?? readSquirrelHandoff(squirrelHandoffPath())?.alternate === true)
+  )
 }
 
 /**
@@ -1945,18 +2391,28 @@ function readyStatePath(): string {
  */
 export function readReadyState(): ReadyState | null {
   try {
-    const value = JSON.parse(readFileSync(readyStatePath(), 'utf8')) as ReadyState
+    const value = JSON.parse(
+      readFileSync(readyStatePath(selectedReadyAlternate()), 'utf8')
+    ) as ReadyState
     const meta = value.meta
     if (meta && readRejectedUpdate()?.id === meta.id) return null
     if (typeof value.path !== 'string' || !meta || typeof meta.sha512 !== 'string') return null
+    const zip = meta.artifact_kind === MACOS_UPDATE_ZIP
+    if (meta.artifact_kind !== undefined && (process.platform !== MACOS_PLATFORM || !zip))
+      return null
     if (value.path !== stagedInstallerPath(meta)) return null
     if (typeof meta.file_size !== 'number' || meta.file_size <= 0) return null
     if (!existsSync(value.path) || statSync(value.path).size !== meta.file_size) return null
     if (process.platform === MACOS_PLATFORM) {
       const archive = value.archive
+      const expectedArchive = zip
+        ? value.path
+        : join(preparedApplicationDirectory(meta), 'application.zip')
       if (
         !archive ||
-        archive.path !== join(preparedApplicationDirectory(meta), 'application.zip') ||
+        archive.path !== expectedArchive ||
+        (zip &&
+          (archive.size !== meta.file_size || archive.sha512 !== meta.sha512.toLowerCase())) ||
         !/^[a-f0-9]{128}$/i.test(archive.sha512) ||
         !Number.isSafeInteger(archive.size) ||
         archive.size <= 0 ||
@@ -1970,15 +2426,16 @@ export function readReadyState(): ReadyState | null {
   }
 }
 
-function writeReadyState(ready: ReadyState): void {
-  const path = readyStatePath()
+function writeReadyState(ready: ReadyState, alternate = false): void {
+  const path = readyStatePath(alternate)
   writeJson(path, ready)
 }
 
 export function clearReadyState(): void {
   macPreparationEpoch += 1
   macPrepared = null
-  rmSync(readyStatePath(), { force: true })
+  rmSync(readyStatePath(selectedReadyAlternate()), { force: true })
+  activeReadyAlternate = undefined
 }
 
 /**
@@ -2097,10 +2554,12 @@ export function supersedeStagedUpdate(candidate: LatestVersionMeta | null, log: 
 async function discardPreparedApplications(
   log: LogSink,
   keep: string,
-  retained: readonly string[] = []
+  retained: readonly string[] = [],
+  active?: ReadyState
 ): Promise<void> {
   if (process.platform !== MACOS_PLATFORM) return
-  if (macHandoffCommitted()) throw new Error('Squirrel handoff requires recovery')
+  if (macHandoffCommitted() && !(active && macPreparationReady(active.meta)))
+    throw new Error('Squirrel handoff requires recovery')
   for (const entry of readdirSync(updateCacheDir(), { withFileTypes: true })) {
     if (!entry.isDirectory() || updateArtifactKind(entry.name) !== 'prepared') continue
     if (entry.name === keep || retained.includes(entry.name)) continue
@@ -2111,7 +2570,7 @@ async function discardPreparedApplications(
 
 /** stageUpdate 的结果：要么停在「已就绪」，要么带着「部分包是否保留」失败。 */
 export type StageUpdateResult =
-  | { ok: true; ready: ReadyState }
+  | { ok: true; ready: ReadyState; prepared?: MacPreparedApplication }
   | {
       ok: false
       error?: string
@@ -2127,18 +2586,19 @@ export type StageUpdateResult =
  * 用户决定什么时候中断手头的科研工作（PRD 第 7/8 条）。
  */
 export async function stageUpdate(
-  id: string,
+  candidate: LatestVersionMeta,
   onProgress: (progress: UpdateProgress) => void,
   log: LogSink,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  retained?: ReadyState
 ): Promise<StageUpdateResult> {
   const previousPreparation = macPrepared
   const previousReady = process.platform === MACOS_PLATFORM ? readReadyState() : null
-  if (previousReady?.meta.id === id && macArchiveReady(previousReady, previousReady.meta))
+  if (previousReady && macArchiveReady(previousReady, candidate))
     return { ok: true, ready: previousReady }
   try {
     // Only the preparation owner calls this after its previous worker has drained.
-    if (macHandoffCommitted())
+    if (macHandoffCommitted() && !(retained && macPreparationReady(retained.meta)))
       return {
         ok: false,
         errorFallback: 'activation_recovery_required',
@@ -2152,8 +2612,12 @@ export async function stageUpdate(
   }
   let info: DownloadInfo
   try {
-    info = await getDownloadInfo(id, log, signal)
+    info = await getDownloadInfo(candidate.id, log, signal, candidate, true)
+    if (!samePreviewArtifact(candidate, info))
+      throw new Error('Download artifact differs from the selected update')
     signal?.throwIfAborted()
+    if (retained && stagedInstallerPath(info) === retained.path)
+      throw new Error('Successor release identity changed')
   } catch (error) {
     return {
       ok: false,
@@ -2162,14 +2626,28 @@ export async function stageUpdate(
       resumable: false,
     }
   }
+  if (info.artifact_kind === MACOS_UPDATE_ZIP) {
+    try {
+      assertSquirrelArchiveSize(info.file_size)
+    } catch (error) {
+      if (!(error instanceof UpdateArchiveLimitError)) throw error
+      return {
+        ok: false,
+        errorFallback: 'install_archive_limit',
+        errorOrigin: 'preparation',
+        resumable: false,
+      }
+    }
+  }
   const destination = stagedInstallerPath(info)
   try {
     await discardPreparedApplications(
       log,
       basename(preparedApplicationDirectory(info)),
-      previousReady ? [basename(preparedApplicationDirectory(previousReady.meta))] : []
+      previousReady ? [basename(preparedApplicationDirectory(previousReady.meta))] : [],
+      retained
     )
-    await pruneInactiveMacCache(log)
+    await pruneInactiveMacCache(log, signal)
     signal?.throwIfAborted()
   } catch (error) {
     return { ok: false, error: String(error), errorOrigin: 'preparation', resumable: false }
@@ -2180,30 +2658,91 @@ export async function stageUpdate(
     previousReady ? [basename(previousReady.path)] : []
   )
   onProgress({ phase: 'downloading', percent: 0, receivedBytes: 0 })
+  const { download_url, macos_zip_components, ...meta } = info
   try {
-    if (process.platform === MACOS_PLATFORM) assertDownloadSpace(destination, info.file_size)
     const downloadStartedAt = Date.now()
-    await retryUpdate(
-      () =>
-        downloadWithProgress(
-          info.download_url,
+    const report = (percent: number, receivedBytes: number) =>
+      onProgress({ phase: 'downloading', percent, receivedBytes })
+    let assembled = false
+    let componentFallback = false
+    if (
+      macos_zip_components &&
+      meta.artifact_kind === MACOS_UPDATE_ZIP &&
+      !existsSync(destination)
+    ) {
+      try {
+        const transfer = await rebuildMacUpdateZip({
+          native: desktopDirectoryNative(),
+          downloadUrl: download_url,
+          components: macos_zip_components,
+          expected: meta,
+          cacheDirectory: join(dirname(destination), 'mac-components'),
           destination,
-          info.file_size,
-          (percent, receivedBytes) => onProgress({ phase: 'downloading', percent, receivedBytes }),
+          checkSpaceAfterPruning: (check, activeSignal) =>
+            ensureMacUpdateSpace(destination, check, activeSignal, { preserveActiveCache: true }),
+          signal,
+          onProgress: report,
+        })
+        assembled = true
+        logUpdateEvent(log, {
+          phase: 'download',
+          event: 'zip-components',
+          updateId: meta.id,
+          receivedBytes: transfer.downloadedBytes,
+          reusedBytes: transfer.reusedBytes,
+        })
+      } catch (error) {
+        signal?.throwIfAborted()
+        componentFallback = true
+        logUpdateEvent(log, {
+          phase: 'download',
+          event: 'zip-components-fallback',
+          updateId: meta.id,
+          ...macComponentDiagnostic(error),
+        })
+      }
+    }
+    if (!assembled) {
+      if (process.platform === MACOS_PLATFORM)
+        await ensureMacUpdateSpace(
+          destination,
+          () => assertDownloadSpace(destination, info.file_size),
           signal
-        ),
-      signal,
-      (attempt) => logUpdateEvent(log, { phase: 'download', event: 'transient-retry', attempt })
-    )
+        )
+      const fetchArchive = (url: string) =>
+        retryUpdate(
+          () => downloadWithProgress(url, destination, info.file_size, report, signal),
+          signal,
+          (attempt) => logUpdateEvent(log, { phase: 'download', event: 'transient-retry', attempt })
+        )
+      try {
+        await fetchArchive(download_url)
+      } catch (error) {
+        signal?.throwIfAborted()
+        if (
+          !componentFallback ||
+          !(error instanceof UpdateTransportError) ||
+          (error.status !== 401 && error.status !== 403)
+        )
+          throw error
+        // A slow component transfer can outlive all URLs issued with its manifest.
+        const renewed = await getDownloadInfo(candidate.id, log, signal, candidate)
+        if (!samePreviewArtifact(candidate, renewed))
+          throw new Error('Download artifact differs from the selected update', { cause: error })
+        signal?.throwIfAborted()
+        await fetchArchive(renewed.download_url)
+      }
+    }
     logTiming(log, `downloaded installer (${info.file_size} bytes)`, downloadStartedAt)
     onProgress({ phase: 'verifying' })
-    const verifyStartedAt = Date.now()
-    const actual = await sha512OfFile(destination, signal)
-    logTiming(log, `downloaded installer SHA-512 (${info.file_size} bytes)`, verifyStartedAt)
-    if (actual.toLowerCase() !== info.sha512.toLowerCase()) {
-      // 完整但哈希不对：续传救不了它，删掉让下一次从头下。
-      rmSync(destination, { force: true })
-      throw new Error('SHA-512 differs from release metadata')
+    if (info.artifact_kind !== MACOS_UPDATE_ZIP) {
+      const verifyStartedAt = Date.now()
+      const actual = await sha512OfFile(destination, signal)
+      logTiming(log, `downloaded installer SHA-512 (${info.file_size} bytes)`, verifyStartedAt)
+      if (actual.toLowerCase() !== info.sha512.toLowerCase()) {
+        rmSync(destination, { force: true })
+        throw new Error('SHA-512 differs from release metadata')
+      }
     }
   } catch (error) {
     // 下载失败保留部分文件，「重试下载」才是真的从断点继续而不是从头再来。
@@ -2214,10 +2753,8 @@ export async function stageUpdate(
       resumable: downloadResumable(destination, info.file_size),
     }
   }
-  // 签名下载链接是短期的、安装阶段也用不到，不落盘。
-  const { download_url: _downloadUrl, ...meta } = info
   let archive: SquirrelArchive | undefined
-  let prepared: NonNullable<typeof macPrepared> | null = null
+  let prepared: MacPreparedApplication | null = null
   if (process.platform === MACOS_PLATFORM) {
     const preparation = new InstallationProgress(
       (progress) => onProgress({ ...progress, phase: 'preparing' }),
@@ -2226,16 +2763,33 @@ export async function stageUpdate(
         logUpdateEvent(log, { ...event, fromVersion: app.getVersion(), toVersion: meta.version })
     )
     try {
-      const cached =
-        previousReady?.archive && preparedIdentity(previousReady.meta) === preparedIdentity(meta)
-          ? previousReady.archive
-          : undefined
-      prepared = await prepareDmg(destination, meta, preparation, log, cached)
+      if (meta.artifact_kind === MACOS_UPDATE_ZIP) {
+        const startedAt = Date.now()
+        prepared = { receipt: await PreparedArchive.fromReleaseZip(meta, destination, signal) }
+        if (retained) {
+          // The published ZIP is the payload itself. Only its standby handoff needs a workspace.
+          const workspace = preparedApplicationDirectory(meta)
+          await removeUpdateArtifact(workspace)
+          mkdirSync(workspace, { recursive: true, mode: 0o700 })
+          prepared.workspace = workspace
+        }
+        logTiming(log, `downloaded ZIP SHA-512 and structure (${meta.file_size} bytes)`, startedAt)
+      } else {
+        const cached =
+          previousReady?.archive && preparedIdentity(previousReady.meta) === preparedIdentity(meta)
+            ? previousReady.archive
+            : undefined
+        prepared = await prepareDmg(destination, meta, preparation, log, cached)
+      }
       archive = prepared.receipt.archive
       signal?.throwIfAborted()
     } catch (error) {
-      if (prepared) await removeUpdateArtifact(prepared.workspace)
+      if (prepared?.workspace) await removeUpdateArtifact(prepared.workspace)
       persistUpdateLog(`[update] macOS preparation failed: ${String(error)}\n`)
+      if (error instanceof PublishedZipDigestMismatch) {
+        removeStaleInstaller(destination, log)
+        return { ok: false, error: String(error), errorOrigin: 'download', resumable: false }
+      }
       if (!signal?.aborted && error instanceof UpdateArchiveLimitError) {
         return {
           ok: false,
@@ -2258,10 +2812,17 @@ export async function stageUpdate(
     }
   }
   const ready: ReadyState = { at: Date.now(), path: destination, meta, archive }
+  if (retained) {
+    // Only the native downloaded receipt can select this payload for restart.
+    return { ok: true, ready, prepared: prepared ?? undefined }
+  }
   try {
     signal?.throwIfAborted()
     writeReadyState(ready)
-    if (prepared) macPrepared = prepared
+    if (prepared) {
+      macPrepared = prepared
+      activeReadyAlternate = false
+    }
   } catch (error) {
     const published = readReadyState()
     if (
@@ -2272,12 +2833,14 @@ export async function stageUpdate(
       macPrepared = prepared
     } else {
       macPrepared = previousPreparation
-      if (prepared) await removeUpdateArtifact(prepared.workspace)
+      if (prepared?.workspace) await removeUpdateArtifact(prepared.workspace)
     }
     return { ok: false, error: String(error), errorOrigin: 'preparation', resumable: true }
   }
-  if (previousReady && previousReady.meta.id !== ready.meta.id) {
+  if (previousReady && previousReady.path !== ready.path) {
     removeStaleInstaller(previousReady.path, log)
+  }
+  if (previousReady && preparedApplicationDirectory(previousReady.meta) !== prepared?.workspace) {
     try {
       await removeUpdateArtifact(preparedApplicationDirectory(previousReady.meta))
     } catch (error) {
@@ -2328,11 +2891,14 @@ async function abandonMacPreparation(
     request.target.path !== application
   )
     return false
-  const { nativeState, cleanup, preparation } = repairNativePaths({
-    bundleId,
-    cache,
-    applicationSupport: app.getPath('appData'),
-  })
+  const { nativeState, cleanup, preparation } = repairNativePaths(
+    {
+      bundleId,
+      cache,
+      applicationSupport: app.getPath('appData'),
+    },
+    handoff.alternate
+  )
   const writer = desktopDirectoryWriter(dirname(path))
   let abandoned = false
   try {
@@ -2368,11 +2934,15 @@ function qualifyMacRetry(
   log: LogSink
 ): Qualification | undefined {
   const { bundleId } = resolveDesktopConfig(log)
-  const { nativeState, cleanup, preparation } = repairNativePaths({
-    bundleId,
-    cache: systemCacheDir(),
-    applicationSupport: app.getPath('appData'),
-  })
+  const { nativeState, cleanup, preparation } = repairNativePaths(
+    {
+      bundleId,
+      cache: systemCacheDir(),
+      applicationSupport: app.getPath('appData'),
+    },
+    dirname(dirname(failure.source.path)) ===
+      join(systemCacheDir(), squirrelJobLabel(bundleId, true))
+  )
   let holder: Qualification | undefined
   try {
     holder = macLaunchObserver?.open(
@@ -2407,6 +2977,108 @@ function qualifyMacRetry(
   return undefined
 }
 
+function mutateMacRecord(path: string): SquirrelRecordMutation {
+  return (operation) => {
+    const writer = desktopDirectoryWriter(dirname(path))
+    try {
+      writer.withRecordLock(SQUIRREL_HANDOFF_LOCK, () =>
+        operation(squirrelRecordWriter((bytes) => writer.replace(basename(path), bytes)))
+      )
+    } finally {
+      writer.close()
+    }
+  }
+}
+
+function newMacInstallation(
+  port: SquirrelUpdater,
+  path: string,
+  meta: LatestVersionMeta,
+  log: LogSink,
+  standby: boolean
+): SquirrelInstallation {
+  const instance = new SquirrelInstallation(
+    port,
+    path,
+    (event, errorCode) => {
+      logUpdateEvent(log, {
+        phase: 'macos-install',
+        event,
+        errorCode,
+        updateId: meta.id,
+        toVersion: meta.version,
+      })
+      if (squirrel === instance) {
+        macLaunchCleanup = discardOnTerminalSquirrelFailure(event, macLaunchCleanup)
+        if (event === 'native-error') activeMacFailure?.()
+      }
+    },
+    undefined,
+    (identity, verifySource) =>
+      bindSquirrelRequest(
+        systemCacheDir(),
+        resolveDesktopConfig(log).bundleId,
+        resolve(dirname(process.execPath), '..', '..'),
+        identity,
+        app.getPath('appData'),
+        verifySource
+      ),
+    mutateMacRecord(path),
+    standby
+  )
+  return instance
+}
+
+function revalidateMacArchive(
+  prepared: MacPreparedApplication,
+  staged: ReadyState,
+  installation: InstallationProgress,
+  log: LogSink,
+  signal: AbortSignal
+): Promise<SquirrelArchive> {
+  return retryUpdate(
+    () =>
+      prepared.receipt.revalidate(
+        () =>
+          withMountedDmg(staged.path, installation, log, (source) =>
+            verifyMountedNotarization(source, log, installation, 'source')
+          ),
+        signal
+      ),
+    signal
+  )
+}
+
+function macZipSourceVerifier(
+  meta: LatestVersionMeta,
+  installation: InstallationProgress,
+  log: LogSink
+) {
+  if (meta.artifact_kind !== MACOS_UPDATE_ZIP) return undefined
+  return async (source: string) => {
+    const { signal } = installation
+    try {
+      await verifyUpdateApplication(
+        source,
+        meta,
+        resolveDesktopConfig(log),
+        log,
+        installation,
+        'staged'
+      )
+      signal?.throwIfAborted()
+    } catch (error) {
+      if (signal?.aborted && error === signal.reason)
+        throw new SquirrelSourceVerificationRetry('ZIP source verification paused', {
+          cause: error,
+        })
+      if (error instanceof UpdateVerifyError && error.kind === 'notarization-indeterminate')
+        throw new SquirrelSourceVerificationRetry(error.message, { cause: error })
+      throw error
+    }
+  }
+}
+
 /** Verify the staged candidate and obtain the bound, unauthorized native receipt. */
 export async function prepareMacUpdate(
   expectedId: string,
@@ -2422,8 +3094,18 @@ export async function prepareMacUpdate(
     return { ok: false, error: NO_STAGED_UPDATE }
   if (signal.aborted) return { ok: false, cancelled: true }
   if (macPreparationReady(staged.meta)) return { ok: true, mode: 'auto' }
-  if (macHandoffCommitted()) return { ok: false, errorFallback: 'activation_recovery_required' }
-  if (!allowInteraction && !canPrepareMacUpdateWithoutInteraction()) {
+  const handoffIdentity = {
+    version: staged.meta.version,
+    buildNumber: staged.meta.build_number,
+    candidate: staged.meta.id,
+  }
+  const retryingVerification = macHandoffCommitted()
+  if (
+    retryingVerification &&
+    !squirrel?.canRetrySourceVerification(staged.archive, handoffIdentity)
+  )
+    return { ok: false, errorFallback: 'activation_recovery_required' }
+  if (!retryingVerification && !allowInteraction && !canPrepareMacUpdateWithoutInteraction()) {
     logUpdateLine(log, '[update] macOS native preparation needs an explicit user action\n')
     return { ok: false, errorFallback: 'preparation_failed' }
   }
@@ -2442,28 +3124,23 @@ export async function prepareMacUpdate(
   )
   try {
     installation.step('package')
-    const startedAt = Date.now()
-    const frozen = await retryUpdate(
-      () =>
-        prepared.receipt.revalidate(
-          () =>
-            withMountedDmg(staged.path, installation, log, (source) =>
-              verifyMountedNotarization(source, log, installation, 'source')
-            ),
-          signal
-        ),
-      signal
-    )
-    const handoffIdentity = {
-      version: staged.meta.version,
-      buildNumber: staged.meta.build_number,
-      candidate: staged.meta.id,
+    // A verification retry uses the already byte-bound native extraction.
+    let frozen = prepared.receipt.archive
+    if (!retryingVerification) {
+      const startedAt = Date.now()
+      frozen = await revalidateMacArchive(prepared, staged, installation, log, signal)
+      await assertSquirrelPreparationSpace(
+        frozen,
+        prepared.receipt.expandedBytes,
+        allowInteraction,
+        staged.path,
+        signal
+      )
+      logTiming(log, 'final ZIP and current source trust recheck', startedAt)
     }
-    assertSquirrelInstallSpace(frozen, prepared.receipt.expandedBytes, false)
-    logTiming(log, 'final ZIP and current source trust recheck', startedAt)
     logUpdateEvent(log, {
       phase: 'macos-install',
-      event: 'reuse-prepared-archive',
+      event: retryingVerification ? 'retry-native-source-verification' : 'reuse-prepared-archive',
       updateId: staged.meta.id,
     })
     // Background identity is byte-bound; native Squirrel must validate the actual
@@ -2471,7 +3148,8 @@ export async function prepareMacUpdate(
     // The pinned feed verifies the full final ZIP before and during every transfer.
     // A receipt grants no installation authorization.
     signal?.throwIfAborted()
-    const failureRecord = startup?.admission === 'failed' ? startup.evidence?.record : null
+    const failureRecord =
+      !retryingVerification && startup?.admission === 'failed' ? startup.evidence?.record : null
     const prior = failureRecord ? decodeSquirrelHandoff(failureRecord.bytes) : null
     const legacyPublisherAbsent = () =>
       app.hasSingleInstanceLock() && inspectLegacySquirrelPublisher()
@@ -2516,22 +3194,21 @@ export async function prepareMacUpdate(
         macLaunchCleanup = discardOnTerminalSquirrelFailure(event, macLaunchCleanup)
       },
       undefined,
-      (identity) =>
+      (identity, verifySource) =>
         bindSquirrelRequest(
           systemCacheDir(),
           resolveDesktopConfig(log).bundleId,
           resolve(dirname(process.execPath), '..', '..'),
           identity,
-          app.getPath('appData')
+          app.getPath('appData'),
+          verifySource
         ),
       (operation) => {
         const path = squirrelHandoffPath()
         const writer = desktopDirectoryWriter(dirname(path))
         try {
           writer.withRecordLock(SQUIRREL_HANDOFF_LOCK, () =>
-            operation((handoff) =>
-              writer.replace(basename(path), Buffer.from(`${JSON.stringify(handoff)}\n`))
-            )
+            operation(squirrelRecordWriter((bytes) => writer.replace(basename(path), bytes)))
           )
         } finally {
           try {
@@ -2542,6 +3219,7 @@ export async function prepareMacUpdate(
           }
         }
       },
+      false,
       (current) => {
         const evidence = startup?.evidence
         if (
@@ -2573,7 +3251,7 @@ export async function prepareMacUpdate(
         return { source, target, binding }
       }
     )
-    installation.step('helper')
+    if (!retryingVerification) installation.step('helper')
     await squirrel.prepare(
       frozen,
       {
@@ -2616,22 +3294,28 @@ export async function prepareMacUpdate(
           guard()
         }
       },
-      allowInteraction
+      allowInteraction,
+      undefined,
+      macZipSourceVerifier(staged.meta, installation, log)
     )
     if (!macPreparationReady(staged.meta))
       throw new Error('Mac update native readiness is required')
     installation.finish('handoff')
     return { ok: true, mode: 'auto' }
   } catch (error) {
-    installation.finish(
-      signal?.aborted && (!macHandoffCommitted() || macHandoffReady()) ? 'cancelled' : 'failed'
-    )
+    const cancelled =
+      signal.aborted &&
+      (!macHandoffCommitted() ||
+        macHandoffReady() ||
+        squirrel?.canRetrySourceVerification(staged.archive, handoffIdentity))
+    installation.finish(cancelled ? 'cancelled' : 'failed')
     persistUpdateLog(`[update] native preparation failed: ${String(error)}\n`)
     if (error instanceof ActivationCandidateChanged)
       return await revokeMacCandidate(staged.meta, log)
     if (error instanceof PreparedArtifactChangedError) macPrepared = null
-    if (signal?.aborted && (!macHandoffCommitted() || macHandoffReady()))
-      return { ok: false, cancelled: true }
+    if (cancelled) return { ok: false, cancelled: true }
+    if (error instanceof SquirrelSourceVerificationRetry)
+      return { ok: false, errorFallback: 'install_notarization_indeterminate' }
     if (error instanceof UpdateVerifyError)
       return { ok: false, errorFallback: updateInstallFallback(error) }
     if (error instanceof UpdateArchiveLimitError)
@@ -2688,12 +3372,7 @@ export async function installStagedUpdate(
   )
   let handoffReady = false
   try {
-    assertSquirrelInstallSpace(
-      staged.archive,
-      receipt.expandedBytes,
-      true,
-      squirrel?.preparedCandidate()
-    )
+    assertSquirrelInstallSpace(receipt.expandedBytes, squirrel?.preparedCandidate())
     installation.step('saving')
     macLaunchCleanup = await prepareLaunch(staged.meta)
     await commitWithActivation(

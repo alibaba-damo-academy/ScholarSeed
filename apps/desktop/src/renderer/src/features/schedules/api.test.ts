@@ -24,6 +24,8 @@ function probe() {
   const context = {
     exports: {},
     AbortSignal,
+    URLSearchParams,
+    ALL_FILTER: 'all',
     setTimeout,
     projectRuns,
     schedulePayload,
@@ -50,6 +52,40 @@ function probe() {
   )
   return { api: context.exports as typeof Api, requests, statuses }
 }
+
+test('history pages skip hidden sessions and continue from the last visible row', async () => {
+  const { api, requests, statuses } = probe()
+  const controller = new AbortController()
+  const pending = api.loadRunPage('project', 'old', 'failed', null, controller.signal)
+  const batch = (count: number, offset: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      ...run(String(index + offset)),
+      started_at: 100 - offset - index,
+    }))
+  assert.match(requests[0].path, /task_id=old/)
+  assert.match(requests[0].path, /status=failed/)
+  requests[0].reply({ runs: batch(21, 0), tasks: [{ task_id: 'old', name: 'Old task' }] })
+  await tick()
+  statuses[0].reply(
+    statuses[0].ids.slice(1).map((id) => ({ ...session(id), archived: id === '1' }))
+  )
+  await tick()
+  assert.match(requests[1].path, /before=20&before_time=80/)
+  requests[1].reply({ runs: batch(2, 21), tasks: [] })
+  await tick()
+  statuses[1].reply(statuses[1].ids.map(session))
+  const first = await pending
+  assert.equal(first.runs.length, 20)
+  assert.equal(first.next?.id, '21')
+  const next = api.loadRunPage('project', 'old', 'failed', first.next, controller.signal)
+  assert.match(requests[2].path, /before=21&before_time=79/)
+  requests[2].reply({ runs: batch(1, 22), tasks: [] })
+  await tick()
+  statuses[2].reply([session('22')])
+  const last = await next
+  assert.equal(last.next, null)
+  assert.equal(last.runs[0].id, '22')
+})
 
 test('concurrent schedule consumers share the complete read, without caching later polls', async () => {
   const { api, requests, statuses } = probe()
@@ -122,4 +158,18 @@ test('a successful save separates new reads from old in-flight data and protects
   requests[0].reply({ tasks: [task], runs: [] })
   await old
   assert.equal(api.cachedSchedules('project')?.tasks[0].revision, 2)
+})
+
+test('a failed pinned model run reports the model error before opening a conversation', async () => {
+  const { api, requests } = probe()
+  const pending = api.waitForScheduleRun('project', 'run')
+  const failed = assert.rejects(pending, /schedule_model_unavailable/)
+  await tick()
+  requests[0].reply({
+    tasks: [task],
+    runs: [
+      { ...run('run'), status: 'failed', session_id: null, error: 'schedule_model_unavailable' },
+    ],
+  })
+  await failed
 })

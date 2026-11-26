@@ -3,6 +3,7 @@ import { openSystemPath, type SystemPathResult } from '../../api.ts'
 
 import type { MemoryGroup, MemoryScope } from './context'
 import { memoryFiles, type MemoryFile } from './files.ts'
+import { MemoryRequestError as SessionMemoryError } from './errors.ts'
 
 /** Open a path supplied by the memory library, including roots outside a project. */
 export async function openMemoryPath(path: string): Promise<SystemPathResult> {
@@ -29,15 +30,34 @@ export interface MemoryDocumentSource {
   renderKind?: string
 }
 
+export class MemoryDocumentError extends Error {
+  constructor(
+    readonly code:
+      | 'memory_document_not_found'
+      | 'memory_document_unreadable'
+      | 'memory_document_content_unavailable'
+  ) {
+    super(code)
+  }
+}
+
+function windowsMemoryPath(path: string): string | undefined {
+  if (/^(?:[a-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)/i.test(path)) return path.replaceAll('\\', '/')
+}
+
 export async function loadMemoryDocument(source: MemoryDocumentSource): Promise<MemoryFile> {
   const libraries = await getMemoryLibraries()
-  const file = libraries.groups
-    .flatMap((group) => memoryFiles(group))
-    .find((file) => file.path === source.path)
-  if (!file) throw new Error('memory_document_not_found')
-  if (file.status === 'unreadable') throw new Error('memory_document_unreadable')
+  const files = libraries.groups.flatMap((group) => memoryFiles(group))
+  let file = files.find((candidate) => candidate.path === source.path)
+  const windowsPath = windowsMemoryPath(source.path)
+  if (!file && windowsPath) {
+    const matches = files.filter((candidate) => windowsMemoryPath(candidate.path) === windowsPath)
+    if (matches.length === 1) file = matches[0]
+  }
+  if (!file) throw new MemoryDocumentError('memory_document_not_found')
+  if (file.status === 'unreadable') throw new MemoryDocumentError('memory_document_unreadable')
   const text = file.text ?? file.content
-  if (text === undefined) throw new Error('memory_document_content_unavailable')
+  if (text === undefined) throw new MemoryDocumentError('memory_document_content_unavailable')
   return { ...file, text }
 }
 
@@ -85,11 +105,7 @@ export function setMemoryPreferences(
   return memoryRequest('/api/serve/memory/settings', 'PUT', { [`${scope}_enabled`]: enabled })
 }
 
-export class SessionMemoryError extends Error {
-  constructor(readonly code: string) {
-    super(code)
-  }
-}
+export { SessionMemoryError }
 
 function sessionMemoryPath(sessionId: string): string {
   return `/api/serve/memory/sessions/${encodeURIComponent(sessionId)}`
@@ -129,10 +145,12 @@ async function memoryRequest<T>(
   if (response.status === 401) {
     window.dispatchEvent(new CustomEvent('scholarseed:auth-required'))
   }
+  if (!response.ok) throw await SessionMemoryError.fromResponse(response)
   const result = await response.json()
-  if (!response.ok || result.ok === false) {
+  if (result.ok === false) {
     throw new SessionMemoryError(
-      typeof result.error === 'string' ? result.error : 'memory_request_failed'
+      typeof result.error === 'string' ? result.error : 'memory_request_failed',
+      response.status
     )
   }
   return result as T

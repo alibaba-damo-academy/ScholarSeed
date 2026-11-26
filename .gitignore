@@ -57,6 +57,7 @@ coverage/
 .pnpm-debug.log
 
 # Common build/dependency outputs
+/output/
 **/target/
 **/build/
 **/dist/

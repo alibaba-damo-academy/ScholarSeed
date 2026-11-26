@@ -13,9 +13,16 @@ import sqlite3
 import sys
 import time
 import uuid
-from collections.abc import Awaitable, Callable, Iterable
-from contextlib import AbstractContextManager, ExitStack, asynccontextmanager, contextmanager
+from collections.abc import Awaitable, Callable, Iterable, Iterator
+from contextlib import (
+    AbstractContextManager,
+    ExitStack,
+    asynccontextmanager,
+    contextmanager,
+    nullcontext,
+)
 from dataclasses import asdict, dataclass, field, replace
+from datetime import datetime
 from enum import StrEnum
 from functools import partial
 from pathlib import Path, PureWindowsPath
@@ -47,6 +54,7 @@ from service.assistant.service.resources import AssistantResourceService
 from service.capabilities.api.admission import register_skill_admission
 from service.capabilities.api.management import register_skill_management
 from service.capabilities.service.components import ComponentRegistry
+from service.capabilities.service.maintenance import ComponentMaintenance
 from service.chat.api.artifacts import register_artifact_routes
 from service.chat.api.browser import register_browser_routes
 from service.chat.api.browserhistory import register_browser_history_routes
@@ -66,6 +74,7 @@ from service.chat.api.workbench_tools import workbench_tool_router
 from service.chat.constants import SESSION_PROJECT_NOT_REGISTERED_ERROR
 from service.chat.persistence import journal
 from service.chat.persistence.artifacts import ArtifactSchema, SessionArtifactStore
+from service.chat.persistence.attention import AttentionStore
 from service.chat.persistence.catalog import SessionCatalogStore, SessionPrincipal, SessionSchema
 from service.chat.persistence.events import EventSchema, ProductEventStore
 from service.chat.persistence.projects import PROJECTS_KEY
@@ -276,6 +285,7 @@ from service.perception.files import FILE_NAMES as PERCEPTION_FILE_NAMES
 from service.perception.files import publish_directory as publish_perception_directory
 from service.perception.policy import MAX_CONTEXT_CHARS, SOURCE_FILE_MISSING, TURN_EXTRACTION_BUDGET
 from service.perception.queries import MemoryQueries
+from service.perception.refresh import LiteratureRefresh
 from service.perception.store import MemorySchema as PerceptionSchema
 from service.perception.store import MemoryStore as PerceptionStore
 from service.perception.workspace import WorkspaceMemory
@@ -566,9 +576,11 @@ def _storage_native(
     raise LeaseError("ERR_LEASE_UNSUPPORTED")
 
 
-def maintain_session_storage_offline() -> bool | None:
-    """Run one bounded batch under the normal cross-process directory authority."""
-    with session_storage_phase("directory_qualification"):
+@contextmanager
+def _offline_service_storage(
+    phase: Callable[[str], AbstractContextManager[object]],
+) -> Iterator[None]:
+    with phase("directory_qualification"):
         coordination_path = coordination_root()
         coordinator = str(coordination_path)
         native: (
@@ -580,17 +592,28 @@ def maintain_session_storage_offline() -> bool | None:
         native.release(pin)
         domains = Domains(native, coordinator, (str(SERVICE_DIR.absolute()),), maintenance=True)
     try:
-        with session_storage_phase("directory_occupancy"):
+        with phase("directory_occupancy"):
             domains.occupy()
         with domains.mutation():
-            with session_storage_phase("offline_probe"):
-                required = inspect_session_storage(SESSION_CATALOG_DB)
-            if required is not True:
-                return required
-            return maintain_session_storage(SESSION_CATALOG_DB)
+            yield
     finally:
-        with session_storage_phase("directory_release"):
+        with phase("directory_release"):
             domains.close()
+
+
+def maintain_session_storage_offline() -> bool | None:
+    """Run one bounded batch under the normal cross-process directory authority."""
+    with _offline_service_storage(session_storage_phase):
+        with session_storage_phase("offline_probe"):
+            required = inspect_session_storage(SESSION_CATALOG_DB)
+        if required is not True:
+            return required
+        return maintain_session_storage(SESSION_CATALOG_DB)
+
+
+def maintain_component_storage_offline() -> bool:
+    with _offline_service_storage(nullcontext):
+        return ComponentRegistry(SERVICE_COMPONENTS_DATABASE).maintain_storage()
 
 
 def _product_enabled(product: str, domain: str) -> bool:
@@ -2691,7 +2714,10 @@ def create_app(
         else:
             home = SCHOLARSEED_HOME.absolute()
             for private_root in dict.fromkeys(
-                (home, *runtime_discovery.private_configuration_roots(home))
+                (
+                    home,
+                    *runtime_discovery.private_configuration_roots(home),
+                )
             ):
                 prepare_private_root(native, coordinator, private_root)
     with startup_phase("storage.seed"):
@@ -2746,8 +2772,9 @@ def create_app(
             coordinator,
             (str(SCHOLARSEED_HOME.absolute()), str(SERVICE_DIR.absolute())),
             inspect_initial,
-            lambda state: startup_storage_needs_write(state)
-            or state.catalog.has_pending_operations,
+            lambda state: (
+                startup_storage_needs_write(state) or state.catalog.has_pending_operations
+            ),
             lambda state: initialize_startup_storage(
                 state,
                 project_failed=seed.project_failures.__setitem__,
@@ -3721,6 +3748,11 @@ def create_app(
     previous_lifespan = app.router.lifespan_context
     storage_check = SessionStorageCheck(activities, SESSION_CATALOG_DB)
     app.state.session_service.bind_storage_check(storage_check.request)
+    component_maintenance = ComponentMaintenance(
+        app.state.skill_catalog.components,
+        activities,
+        lambda session_id: app.state.session_catalog.get(session_id) is not None,
+    )
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
@@ -3729,12 +3761,14 @@ def create_app(
             admission.start(activities.workbench_changed)
             async with previous_lifespan(application):
                 probe = asyncio.create_task(storage_check.run())
+                component_task = asyncio.create_task(component_maintenance.run())
                 storage_check.request()
                 try:
                     yield
                 finally:
                     storage_check.stop()
-                    await probe
+                    component_maintenance.stop()
+                    await asyncio.gather(probe, component_task)
                     await close_storage_and_operations()
         finally:
             try:
@@ -4098,7 +4132,7 @@ def _compose_app(
     session_context = SessionContextProvider(history)
     answer_source = ProductAnswerSource(
         app.state.product_events,
-        ComponentRegistry(SERVICE_COMPONENTS_DATABASE).answer_markdown,
+        app.state.skill_catalog.components.answer_markdown,
     )
     app.state.answer_source = answer_source
     annotation_service = AnswerAnnotationService(assistant_store, answer_source)
@@ -4169,7 +4203,11 @@ def _compose_app(
     app.router.lifespan_context = with_pdf_indexes
     literature_analysis = AnalysisStore(literature_repository.database)
     literature_evidence = LiteratureEvidenceService(
-        pdf_indexes, literature_repository, records=attachment_records, analysis=literature_analysis
+        pdf_indexes,
+        literature_repository,
+        records=attachment_records,
+        analysis=literature_analysis,
+        project_filter=literature_references.project_filter,
     )
     app.state.assistant_citations = CitationService(
         answer_source,
@@ -4229,6 +4267,10 @@ def _compose_app(
     publications = PublicationService(content)
     app.state.session_service.bind_deletion(
         SessionDeletion(content, publications, events=app.state.product_events).delete
+    )
+    components = app.state.skill_catalog.components
+    app.state.session_service.bind_card_deletion(
+        components.prepare_session_deletion, components.deleted_session
     )
     app.state.runtime_service.bind_publications(publications)
     app.state.artifact_service.bind_content(content)
@@ -4406,6 +4448,28 @@ def _compose_app(
     )
     app.state.perception = perception_service
 
+    if app.state.ownership_axis == OWNERSHIP_AXIS_MACHINE:
+        perception_lifespan = app.router.lifespan_context
+
+        @asynccontextmanager
+        async def with_literature_refresh(application: FastAPI):
+            async with perception_lifespan(application):
+                refresh = LiteratureRefresh(
+                    activities,
+                    lambda: memory_access.actor(LOCAL_USER_ID),
+                    lambda: perception_service.last_literature_update(LOCAL_USER_ID),
+                    lambda user_id: perception_service.refresh_literature(LOCAL_USER_ID, user_id),
+                    datetime.now().astimezone(),
+                )
+                task = asyncio.create_task(refresh.run(), name="literature-memory-refresh")
+                try:
+                    yield
+                finally:
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+
+        app.router.lifespan_context = with_literature_refresh
+
     def perception_owner(principal_id: str) -> str:
         axis = str(getattr(app.state, OWNERSHIP_AXIS_STATE, "") or OWNERSHIP_AXIS_DEFAULT)
         return owner_id_for(principal_id, axis)
@@ -4432,7 +4496,7 @@ def _compose_app(
     def memory_summary(session_id, project_id, question, literature_ids):
         return session_memory.file_evidence(session_id)
 
-    async def prepare_memory(session_id, body, user_id, model_key):
+    async def prepare_memory(session_id, _body, user_id, model_key):
         try:
             memory_access.bind(memory_owner(session_id), user_id)
         except PermissionError:
@@ -4440,24 +4504,27 @@ def _compose_app(
         record = app.state.session_catalog.get(session_id)
         if record is None:
             return
-        selected = list(body.get("selected_literature_ids") or [])
-        active = body.get("active_document") or {}
-        if isinstance(active, dict) and active.get("kind") == "literature":
-            selected.append(str(active.get("source_id") or active.get("literature_id") or ""))
-        selected.extend(
-            ref.source_id
-            for ref in app.state.assistant.selection(session_id).refs
-            if ref.kind is ContextRefKind.LITERATURE
-        )
         project = project_for_session(session_id)
+        if project is None:
+            return
+        owner = perception_owner(record.principal_id)
+        if not perception_service.mode_enabled(owner, "project"):
+            return
+        objects = [
+            ("artifact", row["object_id"])
+            for row in perception_service.for_project(project.id).store.objects(owner)
+            if row["kind"] == "artifact"
+        ]
+        if not objects:
+            return
         with activities.enter(ActivityDomain.MODEL):
             try:
                 await perception_service.generate_summary(
-                    perception_owner(record.principal_id),
+                    owner,
                     user_id=user_id,
                     model_key=model_key,
-                    project_id=project.id if project else "",
-                    objects=None,
+                    project_id=project.id,
+                    objects=objects,
                     force=False,
                     session_id=session_id,
                     budget_seconds=TURN_EXTRACTION_BUDGET,
@@ -4645,6 +4712,7 @@ def _compose_app(
         app.state.assistant_citations,
         app.state.fulltext_authorizer,
         PdfMaterializer(content),
+        fetch_public_pdf=web_fetcher.fetch_pdf,
         activities=activities,
     )
     library_projection = LibraryLinkProjection(
@@ -4743,7 +4811,7 @@ def _compose_app(
     browser_history_router = register_browser_history_routes(
         app, app.state.session_service, app.state.browser_host_client, activities=activities
     )
-    schedule_store = ScheduleStore(content)
+    schedule_store = ScheduleStore(content, app.state.model_service.is_model_selectable)
     scheduler = Scheduler(
         schedule_store,
         ScheduledExecution(
@@ -4754,6 +4822,8 @@ def _compose_app(
             app.state.runtime_service.toolchain,
         ),
     )
+    catalog.project_changed = scheduler.project_changed
+    app.state.system_resumed = scheduler.system_resumed
     schedule_router = mount_schedule_bridge(
         app, schedule_store, scheduler, app.state.session_service, activities
     )
@@ -4834,6 +4904,7 @@ def _compose_app(
         schedule_store,
         scheduler,
         ScheduledConversations(schedule_store, app.state.session_service).open,
+        AttentionStore(app.state.session_catalog).completed_turn_summaries,
     )
     register_resource_routes(app)
     app.state.resource_search = ResourceSearchService(
@@ -4855,7 +4926,12 @@ def _compose_app(
         retention=resource_retention,
         supervisor=version_supervisor,
     )
-    register_global_routes(app, catalogue_repository=literature_repository)
+    register_global_routes(
+        app,
+        catalogue_repository=literature_repository,
+        preview_model=direct_model,
+        preview_activities=activities,
+    )
     register_papermeta_routes(app)
     register_hotpapers_routes(app)
     literature_pdf = LiteraturePdf(literature_repository)
@@ -4891,6 +4967,7 @@ def _compose_app(
                 (snapshot := citation_snapshot(session_id, turn_id)) is not None
                 and snapshot.search_scope is SearchScope.WEB
             ),
+            select_model=app.state.model_service.title_model_key,
         )
     )
     direct_actions = AssistantActionService(

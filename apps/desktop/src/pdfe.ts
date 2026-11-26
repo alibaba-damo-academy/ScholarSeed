@@ -17,6 +17,8 @@ export const PDFE_CHANNEL = {
   copyComponent: 'scholarseed:pdfe-copy-component',
   captureScreenshot: 'scholarseed:pdfe-capture-screenshot',
   captureFeedbackScreenshot: 'scholarseed:pdfe-capture-feedback-screenshot',
+  openFeedback: 'scholarseed:pdfe-open-feedback',
+  feedbackRequested: 'scholarseed:pdfe-feedback-requested',
   submitFeedback: 'scholarseed:pdfe-submit-feedback',
   screenshotCaptured: 'scholarseed:pdfe-screenshot-captured',
   restart: 'scholarseed:pdfe-restart',
@@ -139,6 +141,9 @@ export interface PdfeNativeBridge {
   copyComponent?: (text: string) => Promise<void>
   captureScreenshot?: () => Promise<void>
   captureFeedbackScreenshot?: () => Promise<FeedbackScreenshotResult>
+  openFeedback?: () => Promise<void>
+  onFeedbackRequested?: (callback: () => void) => () => void
+  onFeedbackShortcut?: (callback: () => void) => () => void
   submitFeedback?: (request: FeedbackSubmissionRequest) => Promise<FeedbackSubmissionResult>
   onScreenshotCaptured?: (callback: (capture: PdfeScreenshot) => void) => () => void
   restart?: () => Promise<void>

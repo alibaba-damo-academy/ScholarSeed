@@ -32,6 +32,7 @@ export function ReplyCopy({
       size="xs"
       variant="ghostIcon"
       idleLabel={components('stream.copyReply')}
+      tooltip
       writeText={writeClipboard}
       getValue={() =>
         replyCopyText(

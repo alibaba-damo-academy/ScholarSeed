@@ -1,3 +1,4 @@
+import type { ProjectDraftQuestion } from '../../contracts/assistant'
 import { captureWorkbenchTurn } from '../../workbench-turn'
 import { pageProjectRole } from '../../features/workbench/scope'
 import { draftSessionTitle } from '../../session'
@@ -8,24 +9,14 @@ import {
   renderFeedback,
   runtimePreparationBusyFeedback,
   stopFailureFeedback,
+  type FeedbackDescriptor,
 } from '../../contracts/feedback'
 import React from 'react'
+import { flushSync } from 'react-dom'
 import { ComposerConfirmationContext } from './confirmation'
 import { saveFollowUpPreference, useFollowUpPreference } from './followup'
 import { useTranslation } from 'react-i18next'
-import {
-  ArrowUp,
-  CornerDownRight,
-  MoreHorizontal,
-  BookOpenText,
-  Database,
-  Folder,
-  LogIn,
-  Plus,
-  MessageCircle,
-  X,
-  type LucideIcon,
-} from 'lucide-react'
+import { ArrowUp, CornerDownRight, MoreHorizontal, Database, LogIn, Plus, X } from 'lucide-react'
 import {
   activeThread,
   activeDocumentForTurn,
@@ -39,7 +30,7 @@ import type { AppState, SessionSurface, ComposerReference } from '../../store'
 import { effectiveSessionModelKey, hasSelectableModel } from '../../catalog'
 import { modelSelectionBlocked } from '../../modelselection'
 import { CLOUD_PAGE_ANCHORS, cloudPageUrl, creditsBlockBuiltInModel } from '../../account'
-import { Icon, type IconName } from '../../icons'
+import { Icon } from '../../icons'
 import type {
   CollaborationMode,
   FollowUpMode,
@@ -103,7 +94,12 @@ import {
 import { LoginPrompt } from './LoginPrompt'
 import { modelDefaultEffort, reasoningPreference } from '../../reasoning'
 
-import { ReferencePicker } from './References'
+import {
+  isReferenceLibrary,
+  ReferenceLibraryDialog,
+  ReferenceMenuEntry,
+  ReferencePicker,
+} from './References'
 import { SkillAdd } from './Skills'
 import {
   SkillSelection,
@@ -164,7 +160,7 @@ import {
   canContinueFailedTurn,
   canOfferTurnRecovery,
   effectiveReadiness,
-  hasCurrentTurnCapabilityFailure,
+  currentTurnNeedsCompatibleContinuation,
   isResourceFinalizing,
   permissionModeFeedback,
   permissionModeNeedsConfirmation,
@@ -176,6 +172,7 @@ import {
   canCancelQueuedMessage,
   canEditQueuedMessage,
   confirmQueuedOutcome,
+  confirmedQueuedSendFailure,
   hasAcceptedMessageAwaitingRuntime,
   QUEUED_MESSAGE_SAFE_ERRORS,
   QUEUE_PRESENTATION_MESSAGE_KEYS,
@@ -187,14 +184,21 @@ import {
   queuedMessageHasUnknownOpen,
   queuedWithdrawalFeedback,
   queuedMessageFromPayload,
+  queuedSendReceiptUnknown,
+  queuedSendStillUnconfirmed,
   settleOptimisticQueuedMessage,
   shouldOptimisticallyPresentUserMessage,
   shouldPresentQueuedMessage,
+  unconfirmedQueuedSend,
   upsertQueuedMessage,
 } from '../../queue'
-import { mergeQueuedOutbox, releaseQueuedOutbox, retainQueuedOutbox } from '../../outbox'
+import {
+  acknowledgeQueuedOutboxMessage,
+  mergeQueuedOutbox,
+  releaseQueuedOutbox,
+  retainQueuedOutbox,
+} from '../../outbox'
 import { useDocumentWorkspace } from '../../features/workbench/workspace'
-import { RESOURCE_CONTEXT_KIND } from '../../features/assistant/api'
 import {
   ANSWER_ANNOTATION_LOCATION,
   locateAnswerAnnotation,
@@ -202,11 +206,6 @@ import {
 import {
   Alert,
   AlertDialog,
-  Dialog,
-  DialogContent,
-  DialogPortal,
-  DialogHeader,
-  DialogTitle,
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
@@ -219,9 +218,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   EmptyState,
   IconButton,
@@ -240,24 +236,14 @@ import aiThinking from '../../assets/ai-thinking.gif'
 const AT_CONTEXT_SEARCH_DELAY_MS = 150
 const COMPOSER_FOCUS_INTERRUPTS = ['beforeinput', 'keydown', 'pointerdown'] as const
 const CREDITS_EXHAUSTED_NOTICE_ID = 'composer-credits-exhausted-notice'
-// Sentinel root-row kind: unlike the other rows it never becomes `atKind` text —
-// selecting it triggers the native file picker immediately instead of a sub-search.
-const PLUS_MENU_SOURCE_ICONS: Partial<Record<IconName, LucideIcon>> = {
-  folder: Folder,
-  books: BookOpenText,
-  quote: MessageCircle,
-}
-
-function plusMenuSourceIcon(icon: IconName): React.JSX.Element {
-  const SourceIcon = PLUS_MENU_SOURCE_ICONS[icon]
-  return SourceIcon ? <SourceIcon size={15} /> : <Icon name={icon} size={15} />
-}
 
 // 权限模式选择器 (对话框下方图标控件, 对齐 opentui Shift+Tab / webui mode-chip; 经 serve
 // /sessions/{sid}/mode 读写)。模式清单以后端 enabled_modes 为准; 此表只是前端文案。
 // 需求文档 2.1.2 ④: 菜单只展示三档权限；完全访问权限需二次确认。
 type ModeTone = 'neutral' | 'accent' | 'danger'
 type ModeMeta = { label: string; hint: string; tone: ModeTone }
+type QueuedReceiptCheck =
+  { status: 'observed' | 'absent' | 'unknown' } | { status: 'failed'; message: QueuedMessage }
 
 const PERMISSION_MODE_OPTIONS: GlobalPermissionMode[] = ['ask', 'safe_auto', 'bypassPermissions']
 const PERMISSION_MODE_ICON_TYPES: Record<string, string> = {
@@ -328,8 +314,7 @@ const referenceTrayClass = 'mt-[5px] overflow-visible'
 const referenceTrayScrollerClass =
   'flex w-max min-w-full flex-nowrap items-center gap-[var(--vds-composer-attachment-gap)] py-[var(--vds-space-1)] pl-[var(--vds-space-0)] pr-[var(--vds-space-1)]'
 const PLUS_MENU_PAGE_SIZE = COMPOSER_SELECTION_PAGE_SIZE
-const contextPaneClass =
-  'max-h-[var(--vds-composer-reference-picker-max-height)] min-h-0 w-[268px] flex-none overflow-hidden bg-[var(--bg-2)]'
+
 const composerTextareaClass = (
   home: boolean,
   surface: SessionSurface,
@@ -553,7 +538,7 @@ export function ComposerQueue({
                       </Button>
                     ) : null}
                     {queued.state === 'outcome_unknown'
-                      ? !unknownOpen && confirmUnknownAction
+                      ? !unknownOpen && !queuedSendReceiptUnknown(queued) && confirmUnknownAction
                       : cancelAction}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -879,7 +864,27 @@ export function Composer({
   const [submittingMessage, setSubmittingMessage] = React.useState(false)
   const [loginPromptOpen, setLoginPromptOpen] = React.useState(false)
   const [draggingFiles, setDraggingFiles] = React.useState(false)
-  const [queuedActionId, setQueuedActionId] = React.useState<string | null>(null)
+  const queuedActions = React.useRef(new Map<string, string>())
+  const [queuedActionIds, setQueuedActionIds] = React.useState<ReadonlyMap<string, string>>(
+    () => new Map()
+  )
+  const queuedActionId = sidNow ? (queuedActionIds.get(sidNow) ?? null) : null
+  const [queuedReceiptReview, setQueuedReceiptReview] = React.useState<{
+    sessionId: string
+    observed: QueuedMessage
+  } | null>(null)
+  const receiptReviewOpen = Boolean(
+    queuedReceiptReview?.sessionId === sidNow &&
+    confirmedQueuedSendFailure(
+      queuedMessages.find(
+        (message) => message.queuedMessageId === queuedReceiptReview.observed.queuedMessageId
+      ),
+      queuedReceiptReview.observed
+    )
+  )
+  React.useLayoutEffect(() => {
+    setQueuedReceiptReview(null)
+  }, [sidNow, state.mainView, state.activeTab, state.serviceInstanceId])
   const [plusMenuOpen, setPlusMenuOpen] = React.useState(false)
   const [menuEntry, setMenuEntry] = React.useState<'plus' | 'skills'>('plus')
   React.useEffect(() => {
@@ -1261,23 +1266,12 @@ export function Composer({
           hasContent,
         }))
   let sendButtonLabel: string = t('composer.sendMessage')
-  let sendButtonHint: string | undefined
   if (editing) {
     sendButtonLabel = t('composer.editQueued')
   } else if (resourceFinalizing) {
     sendButtonLabel = t('composer.enqueue')
   } else if (running || interrupting) {
     sendButtonLabel = RUNNING_SEND_HINT_TITLE
-  } else if (creditBlocked) {
-    sendButtonHint = t('composer.creditsExhaustedTitle')
-  } else if (!modelAvailable) {
-    sendButtonHint = t(
-      authenticated ? 'composer.noModelAuthenticatedSendTitle' : 'composer.noModelSendTitle'
-    )
-  } else if (!runtimeReady) {
-    sendButtonHint = t('composer.runtimeNotReady')
-  } else if (launching) {
-    sendButtonHint = t('composer.creating')
   }
   const setPendingRefs = React.useCallback(
     (patch: React.SetStateAction<ComposerReference[]>) => {
@@ -2686,13 +2680,111 @@ export function Composer({
     })
   }
 
+  const queueSurfaceCurrent = (current: AppState, sessionId: string): boolean =>
+    current.activeSession === sessionId &&
+    current.mainView === state.mainView &&
+    current.activeTab === state.activeTab &&
+    current.serviceInstanceId === state.serviceInstanceId
+
+  const showQueueFeedback = (sessionId: string, foregroundError: FeedbackDescriptor): void => {
+    set((current) => (queueSurfaceCurrent(current, sessionId) ? { foregroundError } : {}))
+  }
+
+  const runQueuedAction = async <T,>(
+    sessionId: string,
+    queuedMessageId: string,
+    action: () => Promise<T>
+  ): Promise<T | undefined> => {
+    const pending = queuedActions.current
+    if (pending.has(sessionId)) return
+    pending.set(sessionId, queuedMessageId)
+    setQueuedActionIds(new Map(pending))
+    try {
+      return await action()
+    } finally {
+      pending.delete(sessionId)
+      setQueuedActionIds(new Map(pending))
+    }
+  }
+
+  const applyQueueList = (
+    sessionId: string,
+    messages: NonNullable<Awaited<ReturnType<typeof listQueuedMessages>>>
+  ): void => {
+    const thread = getSnapshot().threads[sessionId]
+    if (!thread) return
+    const previous = thread.queuedMessages
+    const authoritative = messages.map(queuedMessageFromPayload)
+    const queuedMessages = mergeQueuedOutbox(sessionId, authoritative, false, previous)
+    flushSync(() => {
+      patchThread(sessionId, (current) =>
+        current.queuedMessages === previous ? { queuedMessages } : current
+      )
+    })
+    if (getSnapshot().threads[sessionId]?.queuedMessages === queuedMessages)
+      mergeQueuedOutbox(sessionId, authoritative, true, previous)
+  }
+
   const refreshQueuedMessages = async (sessionId: string): Promise<boolean> => {
     const authoritative = await listQueuedMessages(sessionId)
     if (authoritative === null) return false
-    patchThread(sessionId, {
-      queuedMessages: mergeQueuedOutbox(sessionId, authoritative.map(queuedMessageFromPayload)),
-    })
+    applyQueueList(sessionId, authoritative)
     return true
+  }
+
+  const publishQueuedReceipt = (
+    sessionId: string,
+    previous: QueuedMessage,
+    next: QueuedMessage
+  ): boolean => {
+    flushSync(() => {
+      patchThread(sessionId, (current) => {
+        const messages = current.queuedMessages ?? []
+        return messages.includes(previous)
+          ? { queuedMessages: upsertQueuedMessage(messages, next) }
+          : current
+      })
+    })
+    return getSnapshot().threads[sessionId]?.queuedMessages?.includes(next) === true
+  }
+
+  const checkQueuedSendReceipt = async (
+    sessionId: string,
+    pending: QueuedMessage
+  ): Promise<QueuedReceiptCheck> => {
+    const authoritative = await listQueuedMessages(sessionId)
+    if (authoritative === null) return { status: 'unknown' }
+    const observed = authoritative.find(
+      (item) => item.queued_message_id === pending.queuedMessageId
+    )
+    if (!observed) return { status: 'absent' }
+    const receipt = queuedMessageFromPayload(observed)
+    if (queuedSendStillUnconfirmed(pending, receipt)) {
+      const failed = confirmedQueuedSendFailure(pending, receipt)
+      return failed ? { status: 'failed', message: failed } : { status: 'unknown' }
+    }
+    const local = getSnapshot().threads[sessionId]?.queuedMessages?.find(
+      (message) => message.queuedMessageId === pending.queuedMessageId
+    )
+    if (local && queuedSendReceiptUnknown(local)) {
+      const acknowledged = acknowledgeQueuedOutboxMessage(sessionId, receipt, local, false)
+      if (publishQueuedReceipt(sessionId, local, acknowledged) && acknowledged === receipt)
+        releaseQueuedOutbox(sessionId, acknowledged.queuedMessageId)
+    }
+    return { status: 'observed' }
+  }
+
+  const acceptQueuedReceiptReview = (): void => {
+    const review = queuedReceiptReview
+    const snapshot = getSnapshot()
+    setQueuedReceiptReview(null)
+    if (!review || !queueSurfaceCurrent(snapshot, review.sessionId)) return
+    const local = snapshot.threads[review.sessionId]?.queuedMessages?.find(
+      (message) => message.queuedMessageId === review.observed.queuedMessageId
+    )
+    const confirmed = confirmedQueuedSendFailure(local, review.observed)
+    if (local && confirmed && publishQueuedReceipt(review.sessionId, local, confirmed))
+      releaseQueuedOutbox(review.sessionId, confirmed.queuedMessageId)
   }
 
   const steerQueued = async (message: QueuedMessage): Promise<void> => {
@@ -2705,8 +2797,7 @@ export function Composer({
     )
       return
     const sessionId = sidNow
-    setQueuedActionId(message.queuedMessageId)
-    try {
+    await runQueuedAction(sessionId, message.queuedMessageId, async () => {
       const result = await postSide(
         sessionId,
         message.queuedMessageId,
@@ -2715,16 +2806,15 @@ export function Composer({
       )
       await refreshQueuedMessages(sessionId)
       if (!result?.ok) {
-        set({
-          foregroundError: feedback(
+        showQueueFeedback(
+          sessionId,
+          feedback(
             'components',
             result?.unknownOutcome ? 'composer.queueUnknown' : 'composer.steerFailed'
-          ),
-        })
+          )
+        )
       }
-    } finally {
-      setQueuedActionId(null)
-    }
+    })
   }
 
   const editQueued = (message: QueuedMessage): void => {
@@ -2738,14 +2828,10 @@ export function Composer({
   const resolveNotSendable = async (sessionId: string, queuedMessageId: string): Promise<void> => {
     const authoritative = await listQueuedMessages(sessionId)
     if (authoritative === null) {
-      set({ foregroundError: feedback('components', 'composer.checkFailed') })
+      showQueueFeedback(sessionId, feedback('components', 'composer.checkFailed'))
       return
     }
-    const syncQueue = (): void => {
-      patchThread(sessionId, {
-        queuedMessages: mergeQueuedOutbox(sessionId, authoritative.map(queuedMessageFromPayload)),
-      })
-    }
+    const syncQueue = (): void => applyQueueList(sessionId, authoritative)
     const queued = authoritative.find((item) => item.queued_message_id === queuedMessageId)
     if (!queued) {
       const reconciliation = await reconcileQueuedMessage(sessionId, queuedMessageId)
@@ -2757,10 +2843,10 @@ export function Composer({
       }
       if (!reconciliation?.ok || reconciliation.outcome !== 'not_applied') {
         syncQueue()
-        set({ foregroundError: feedback('components', 'composer.checkFailed') })
+        showQueueFeedback(sessionId, feedback('components', 'composer.checkFailed'))
         return
       }
-      const local = (activeThread(state).queuedMessages ?? []).find(
+      const local = getSnapshot().threads[sessionId]?.queuedMessages?.find(
         (item) => item.queuedMessageId === queuedMessageId
       )
       if (local) {
@@ -2779,7 +2865,7 @@ export function Composer({
         return
       }
     }
-    set({ foregroundError: feedback('components', 'composer.notSubmitted') })
+    showQueueFeedback(sessionId, feedback('components', 'composer.notSubmitted'))
   }
 
   const retractQueuedMessage = async (queuedMessageId: string): Promise<void> => {
@@ -2802,8 +2888,7 @@ export function Composer({
       }))
       return
     }
-    setQueuedActionId(queuedMessageId)
-    try {
+    await runQueuedAction(sessionId, queuedMessageId, async () => {
       const result = await deleteQueuedMessage(sessionId, queuedMessageId)
       if (result.ok) {
         releaseQueuedOutbox(sessionId, queuedMessageId)
@@ -2816,10 +2901,8 @@ export function Composer({
         return
       }
       await refreshQueuedMessages(sessionId)
-      set({ foregroundError: queuedWithdrawalFeedback(result) })
-    } finally {
-      setQueuedActionId(null)
-    }
+      showQueueFeedback(sessionId, queuedWithdrawalFeedback(result))
+    })
   }
 
   const sendQueued = async (queuedMessageId: string): Promise<void> => {
@@ -2841,143 +2924,196 @@ export function Composer({
       !recoveryAvailable
     )
       return
-    setQueuedActionId(queuedMessageId)
-    if (queued.serverPresent === false) {
-      const result = await postTurn(sessionId, queued.input, state.collaborationMode, {
-        clientUserMessageId: queuedMessageId,
-        workbenchBinding: captureWorkbenchTurn(),
-        assistantContextRevision: queued.assistantContextRevision,
-        activeDocument: queued.activeDocument,
-        selectedLiteratureIds: queued.selectedLiteratureIds,
-        serviceInstanceId: getSnapshot().serviceInstanceId ?? undefined,
-      })
-      if (!isComposerSubmissionAccepted(result)) {
-        set({ foregroundError: feedback('components', 'composer.resendFailed') })
-        setQueuedActionId(null)
-        return
+    await runQueuedAction(sessionId, queuedMessageId, async () => {
+      const pending = unconfirmedQueuedSend(queued)
+      const replacePending = (replacement: QueuedMessage): void => {
+        patchThread(sessionId, (current) => ({
+          queuedMessages: (current.queuedMessages ?? []).map((message) =>
+            message.queuedMessageId === queuedMessageId && queuedSendReceiptUnknown(message)
+              ? replacement
+              : message
+          ),
+        }))
       }
-      releaseQueuedOutbox(sessionId, queuedMessageId)
-    } else {
-      const result = await sendQueuedMessage(
-        sessionId,
-        queuedMessageId,
-        getSnapshot().serviceInstanceId
-      )
-      if (!result?.ok) {
-        if (isQueuedMessageNotSendable(result?.error)) {
-          await resolveNotSendable(sessionId, queuedMessageId)
-          setQueuedActionId(null)
+      retainQueuedOutbox(sessionId, pending)
+      patchThread(sessionId, (current) => ({
+        queuedMessages: upsertQueuedMessage(current.queuedMessages ?? [], pending),
+      }))
+      if (queued.serverPresent === false) {
+        const result = await postTurn(sessionId, queued.input, state.collaborationMode, {
+          clientUserMessageId: queuedMessageId,
+          workbenchBinding: captureWorkbenchTurn(),
+          assistantContextRevision: queued.assistantContextRevision,
+          activeDocument: queued.activeDocument,
+          selectedLiteratureIds: queued.selectedLiteratureIds,
+          serviceInstanceId: getSnapshot().serviceInstanceId ?? undefined,
+        })
+        if (!isComposerSubmissionAccepted(result)) {
+          if (
+            result?.code === MODEL_SELECTION_UNCONFIRMED ||
+            isComposerSubmissionRejectedBeforeEnqueue(result)
+          ) {
+            const current = getSnapshot().threads[sessionId]?.queuedMessages?.find(
+              (message) => message.queuedMessageId === queuedMessageId
+            )
+            if (current && queuedSendReceiptUnknown(current)) {
+              retainQueuedOutbox(sessionId, queued)
+              replacePending(queued)
+            }
+            showQueueFeedback(sessionId, feedback('components', 'composer.resendFailed'))
+          } else {
+            showQueueFeedback(sessionId, feedback('components', 'composer.queueCheckUnknown'))
+          }
           return
         }
-        await refreshQueuedMessages(sessionId)
-        set({
-          foregroundError: feedback('components', 'composer.pendingFailed', {
-            error: result?.applicationFailure
-              ? requestFailureFeedback(result.applicationFailure)
-              : queuedMessageErrorText(result?.error ?? '', queued.state, t),
-          }),
-        })
-        setQueuedActionId(null)
-        return
+      } else {
+        const result = await sendQueuedMessage(
+          sessionId,
+          queuedMessageId,
+          getSnapshot().serviceInstanceId
+        )
+        if (!result?.ok) {
+          if (result?.unknownOutcome) {
+            if ((await checkQueuedSendReceipt(sessionId, pending)).status !== 'observed') {
+              showQueueFeedback(sessionId, feedback('components', 'composer.queueCheckUnknown'))
+            }
+            return
+          }
+          releaseQueuedOutbox(sessionId, queuedMessageId)
+          replacePending(queued)
+          if (isQueuedMessageNotSendable(result?.error)) {
+            await resolveNotSendable(sessionId, queuedMessageId)
+            return
+          }
+          await refreshQueuedMessages(sessionId)
+          showQueueFeedback(
+            sessionId,
+            feedback('components', 'composer.pendingFailed', {
+              error: result?.applicationFailure
+                ? requestFailureFeedback(result.applicationFailure)
+                : queuedMessageErrorText(result?.error ?? '', queued.state, t),
+            })
+          )
+          return
+        }
       }
-    }
-    const refreshed = await refreshQueuedMessages(sessionId)
-    if (!refreshed) {
-      set({
-        foregroundError: feedback('components', 'composer.queueRefreshFailed'),
+      releaseQueuedOutbox(sessionId, queuedMessageId)
+      replacePending({
+        ...queued,
+        state: queued.serverPresent === false ? 'queued' : 'waiting_resources',
+        serverPresent: true,
+        safeErrorCode: undefined,
+        safeErrorDetails: undefined,
       })
-    }
-    await act.loadAiContext(sessionId)
-    setQueuedActionId(null)
+      if (!(await refreshQueuedMessages(sessionId))) {
+        showQueueFeedback(sessionId, feedback('components', 'composer.queueRefreshFailed'))
+      }
+      void act.loadAiContext(sessionId)
+    })
   }
 
   const reconcileQueued = async (queuedMessageId: string): Promise<void> => {
     const sessionId = sidNow ?? ''
     if (!sessionId || queuedActionId) return
-    setQueuedActionId(queuedMessageId)
-    const result = await reconcileQueuedMessage(sessionId, queuedMessageId)
-    if (!result?.ok || !result.outcome) {
-      set({ foregroundError: feedback('components', 'composer.checkFailed') })
-      setQueuedActionId(null)
-      return
-    }
-    if (result.outcome === 'applied') {
-      releaseQueuedOutbox(sessionId, queuedMessageId)
-      patchThread(sessionId, (thread) => ({
-        queuedMessages: (thread.queuedMessages ?? []).filter(
-          (message) => message.queuedMessageId !== queuedMessageId
-        ),
-      }))
-      set({ foregroundError: feedback('components', 'composer.submissionRecovered') })
-    } else if (result.outcome === 'not_applied') {
-      const localMessage = (activeThread(state).queuedMessages ?? []).find(
-        (message) => message.queuedMessageId === queuedMessageId
-      )
-      if (!result.message && localMessage) {
-        retainQueuedOutbox(sessionId, {
-          ...localMessage,
-          state: 'failed',
-          safeErrorCode: QUEUED_MESSAGE_SAFE_ERRORS.SUBMISSION_NOT_APPLIED,
-          serverPresent: false,
-        })
+    await runQueuedAction(sessionId, queuedMessageId, async () => {
+      const latestQueuedMessage = (): QueuedMessage | undefined =>
+        getSnapshot().threads[sessionId]?.queuedMessages?.find(
+          (message) => message.queuedMessageId === queuedMessageId
+        )
+      const pending = latestQueuedMessage()
+      if (pending && queuedSendReceiptUnknown(pending)) {
+        const receipt = await checkQueuedSendReceipt(sessionId, pending)
+        if (receipt.status === 'observed') {
+          void act.loadAiContext(sessionId)
+          return
+        }
+        if (receipt.status === 'unknown') {
+          showQueueFeedback(sessionId, feedback('components', 'composer.queueCheckUnknown'))
+          return
+        }
+        if (receipt.status === 'failed') {
+          if (queueSurfaceCurrent(getSnapshot(), sessionId))
+            setQueuedReceiptReview({ sessionId, observed: receipt.message })
+          return
+        }
       }
-      patchThread(sessionId, (thread) => ({
-        queuedMessages: (thread.queuedMessages ?? []).map((message) =>
-          message.queuedMessageId !== queuedMessageId
-            ? message
-            : result.message
-              ? queuedMessageFromPayload(result.message)
-              : {
-                  ...message,
-                  state: 'failed',
-                  safeErrorCode: QUEUED_MESSAGE_SAFE_ERRORS.SUBMISSION_NOT_APPLIED,
-                  serverPresent: false,
-                }
-        ),
-      }))
-    } else {
-      const localMessage = (activeThread(state).queuedMessages ?? []).find(
-        (message) => message.queuedMessageId === queuedMessageId
-      )
-      const reconciled = result.message
-        ? queuedMessageFromPayload(result.message)
-        : localMessage
-          ? {
-              ...localMessage,
-              ...(result.reason === QUEUED_MESSAGE_SAFE_ERRORS.SESSION_OPEN_UNKNOWN
-                ? { retryBlockedErrorCode: result.reason }
-                : {
-                    safeErrorCode:
-                      result.reason || QUEUED_MESSAGE_SAFE_ERRORS.TURN_OUTCOME_UNCONFIRMED,
-                  }),
-            }
-          : null
-      if (reconciled?.serverPresent === false) retainQueuedOutbox(sessionId, reconciled)
-      patchThread(sessionId, (thread) => ({
-        queuedMessages: (thread.queuedMessages ?? []).map((message) =>
-          message.queuedMessageId === queuedMessageId && reconciled ? reconciled : message
-        ),
-      }))
-    }
-    await refreshQueuedMessages(sessionId)
-    await act.loadAiContext(sessionId)
-    setQueuedActionId(null)
+      const result = await reconcileQueuedMessage(sessionId, queuedMessageId)
+      if (!result?.ok || !result.outcome) {
+        showQueueFeedback(sessionId, feedback('components', 'composer.checkFailed'))
+        return
+      }
+      if (result.outcome === 'applied') {
+        releaseQueuedOutbox(sessionId, queuedMessageId)
+        patchThread(sessionId, (thread) => ({
+          queuedMessages: (thread.queuedMessages ?? []).filter(
+            (message) => message.queuedMessageId !== queuedMessageId
+          ),
+        }))
+        showQueueFeedback(sessionId, feedback('components', 'composer.submissionRecovered'))
+      } else if (result.outcome === 'not_applied') {
+        const localMessage = latestQueuedMessage()
+        const restored = result.message
+          ? queuedMessageFromPayload(result.message)
+          : localMessage
+            ? {
+                ...localMessage,
+                state: 'failed' as const,
+                safeErrorCode: QUEUED_MESSAGE_SAFE_ERRORS.SUBMISSION_NOT_APPLIED,
+                serverPresent: false,
+              }
+            : null
+        if (restored?.serverPresent === false) retainQueuedOutbox(sessionId, restored)
+        else releaseQueuedOutbox(sessionId, queuedMessageId)
+        patchThread(sessionId, (thread) => ({
+          queuedMessages: (thread.queuedMessages ?? []).map((message) =>
+            message.queuedMessageId === queuedMessageId && restored ? restored : message
+          ),
+        }))
+      } else {
+        const localMessage = latestQueuedMessage()
+        const reconciled = result.message
+          ? queuedMessageFromPayload(result.message)
+          : localMessage
+            ? {
+                ...localMessage,
+                ...(result.reason === QUEUED_MESSAGE_SAFE_ERRORS.SESSION_OPEN_UNKNOWN
+                  ? { retryBlockedErrorCode: result.reason }
+                  : {
+                      safeErrorCode: queuedSendReceiptUnknown(localMessage)
+                        ? localMessage.safeErrorCode
+                        : result.reason || QUEUED_MESSAGE_SAFE_ERRORS.TURN_OUTCOME_UNCONFIRMED,
+                    }),
+              }
+            : null
+        if (reconciled?.serverPresent === false) retainQueuedOutbox(sessionId, reconciled)
+        patchThread(sessionId, (thread) => ({
+          queuedMessages: (thread.queuedMessages ?? []).map((message) =>
+            message.queuedMessageId === queuedMessageId && reconciled ? reconciled : message
+          ),
+        }))
+      }
+      await refreshQueuedMessages(sessionId)
+      void act.loadAiContext(sessionId)
+    })
   }
 
   const confirmQueuedUnknown = async (queued: QueuedMessage): Promise<void> => {
     const sessionId = sidNow ?? ''
-    if (!sessionId || queuedActionId || queuedMessageHasUnknownOpen(queued)) return
-    setQueuedActionId(queued.queuedMessageId)
-    try {
+    if (
+      !sessionId ||
+      queuedActionId ||
+      queuedMessageHasUnknownOpen(queued) ||
+      queuedSendReceiptUnknown(queued)
+    )
+      return
+    await runQueuedAction(sessionId, queued.queuedMessageId, async () => {
       const error = await confirmQueuedOutcome({
         confirm: () => confirmUnknownTurn(sessionId, queued.nativeTurnId || queued.queuedMessageId),
         refreshQueue: () => refreshQueuedMessages(sessionId),
         refreshContext: () => act.loadAiContext(sessionId),
       })
-      if (error) set({ foregroundError: error })
-    } finally {
-      setQueuedActionId(null)
-    }
+      if (error) showQueueFeedback(sessionId, error)
+    })
   }
 
   const openCreditsPage = async (): Promise<void> => {
@@ -3014,6 +3150,30 @@ export function Composer({
     !selectedSkillsReady ||
     !contextReady ||
     Boolean(thread.running || thread.status === 'running' || thread.status === 'waiting')
+  const draftQuestion = React.useRef<(request: ProjectDraftQuestion) => Promise<boolean>>(
+    async () => false
+  )
+  draftQuestion.current = async ({ target, referenceIds, message }) => {
+    const current = act.captureContextTarget()
+    if (
+      nextTurnDisabled ||
+      nonConversationSurfaceOpen ||
+      current.sessionId !== null ||
+      target.sessionId !== null ||
+      !target.projectId ||
+      current.projectId !== target.projectId ||
+      current.draftScope !== target.draftScope ||
+      composerDraft.getSnapshot().trim() ||
+      pendingRefs.length ||
+      !referenceIds.length ||
+      pendingContextRefs.length !== referenceIds.length ||
+      pendingContextRefs.some(
+        (ref) => ref.kind !== 'literature' || !referenceIds.includes(ref.ref_id)
+      )
+    )
+      return false
+    return submit(message, [], true)
+  }
   const nextTurn = React.useRef({ sessionId: thread.sessionId, disabled: nextTurnDisabled, submit })
   nextTurn.current = { sessionId: thread.sessionId, disabled: nextTurnDisabled, submit }
   React.useLayoutEffect(
@@ -3021,6 +3181,7 @@ export function Composer({
       composerSubmission.register({
         sessionId: thread.sessionId,
         disabled: nextTurnDisabled,
+        submitDraftQuestion: (request) => draftQuestion.current(request),
         submit: (message) => {
           const current = nextTurn.current
           if (current.disabled || current.sessionId !== thread.sessionId)
@@ -3075,10 +3236,10 @@ export function Composer({
     <>
       {header?.({
         continueTurn: () =>
-          continueDisabled || hasCurrentTurnCapabilityFailure(thread)
+          continueDisabled || currentTurnNeedsCompatibleContinuation(thread)
             ? Promise.resolve(false)
             : submit(t('stream.continueTaskPrompt'), [], true),
-        continueDisabled: continueDisabled || hasCurrentTurnCapabilityFailure(thread),
+        continueDisabled: continueDisabled || currentTurnNeedsCompatibleContinuation(thread),
       })}
       {notice}
       <div
@@ -3089,6 +3250,32 @@ export function Composer({
         )}
       >
         <LoginPrompt open={loginPromptOpen} onOpenChange={setLoginPromptOpen} />
+        <AlertDialog
+          open={receiptReviewOpen}
+          onOpenChange={(open) => {
+            if (!open) setQueuedReceiptReview(null)
+          }}
+        >
+          <AlertDialogPortal>
+            <AlertDialogContent data-testid="queued-receipt-review">
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t('composer.reviewFailedReceiptTitle')}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {t('composer.reviewFailedReceiptDetail')}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t('composer.cancel')}</AlertDialogCancel>
+                <AlertDialogAction
+                  data-testid="queued-receipt-review-accept"
+                  onClick={acceptQueuedReceiptReview}
+                >
+                  {t('composer.reviewFailedReceiptAccept')}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialogPortal>
+        </AlertDialog>
         <div
           ref={inputBoxRef}
           data-ob={state.homeSelectedProjectId ? PROJECT_GUIDE_ANCHORS.composer : undefined}
@@ -3417,8 +3604,8 @@ export function Composer({
                     if (!open) {
                       setMenuEntry('plus')
                       if (
-                        openingReferenceSourceRef.current === RESOURCE_CONTEXT_KIND ||
-                        openingReferenceSourceRef.current === 'literature'
+                        openingReferenceSourceRef.current &&
+                        isReferenceLibrary(openingReferenceSourceRef.current)
                       )
                         return
                       openingReferenceSourceRef.current = null
@@ -3488,31 +3675,22 @@ export function Composer({
                         {/* 资料引用进入 Session 上下文队列；上面的“添加本地文件”仍是
                         本轮 typed attachment，两种语义不能合并成一套假状态。 */}
                         {availableContextSources.map((source) => {
-                          if (source.id === RESOURCE_CONTEXT_KIND || source.id === 'literature')
-                            return (
-                              <DropdownMenuItem
-                                key={source.id}
-                                data-testid={`composer-add-${source.id}-context`}
-                                onFocus={closePlusSubmenus}
-                                onSelect={() => {
-                                  setReferenceDialogSource(source.id)
-                                  setPlusMenuOpen(false)
-                                  openSourceSubmenu(source)
-                                }}
-                              >
-                                {plusMenuSourceIcon(source.icon)}
-                                <span>
-                                  {t('composer.referenceSource', { source: source.label })}
-                                </span>
-                              </DropdownMenuItem>
-                            )
                           const sourceOpen =
                             state.aiPanel.contextPickerOpen &&
                             state.aiPanel.contextPickerSource === source.id
                           return (
-                            <DropdownMenuSub
+                            <ReferenceMenuEntry
                               key={source.id}
+                              sourceId={source.id}
+                              icon={source.icon}
+                              label={t('composer.referenceSource', { source: source.label })}
                               open={sourceOpen}
+                              onLibraryFocus={closePlusSubmenus}
+                              onLibrarySelect={() => {
+                                setReferenceDialogSource(source.id)
+                                setPlusMenuOpen(false)
+                                openSourceSubmenu(source)
+                              }}
                               onOpenChange={(open) => {
                                 if (open) openSourceSubmenu(source)
                                 else if (sourceOpen) {
@@ -3522,45 +3700,26 @@ export function Composer({
                                 }
                               }}
                             >
-                              <DropdownMenuSubTrigger
-                                data-testid={`composer-add-${source.id}-context`}
-                                openOnHover
-                              >
-                                {plusMenuSourceIcon(source.icon)}
-                                <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left">
-                                  {t('composer.referenceSource', {
-                                    source: source.label,
-                                  })}
-                                </span>
-                              </DropdownMenuSubTrigger>
-                              <DropdownMenuSubContent
-                                coordinateNavigation
-                                data-testid="composer-plus-submenu"
-                                onKeyDown={selectFirstMenuItem}
-                              >
-                                <div className={contextPaneClass} data-testid="ai-context-picker">
-                                  <ReferencePicker
-                                    browse={source.browse}
-                                    candidates={state.aiPanel.contextCandidates}
-                                    emptyLabel={renderFeedback(i18n, source.emptyLabel)}
-                                    loading={state.aiPanel.contextCandidatesLoading}
-                                    key={source.id}
-                                    onQueryChange={setReferenceQuery}
-                                    onConfirm={async (candidates) => {
-                                      const result = await act.addContexts(candidates)
-                                      if (result.accepted_ref_ids.length === 0) return
-                                      setPlusMenuOpen(false)
-                                      act.closeAiContextPicker()
-                                      restoreComposerFocus()
-                                    }}
-                                    projectId={assistantProject(state).projectId}
-                                    query={referenceQuery}
-                                    sourceId={source.id}
-                                    sourceLabel={source.label}
-                                  />
-                                </div>
-                              </DropdownMenuSubContent>
-                            </DropdownMenuSub>
+                              <ReferencePicker
+                                browse={source.browse}
+                                candidates={state.aiPanel.contextCandidates}
+                                emptyLabel={renderFeedback(i18n, source.emptyLabel)}
+                                loading={state.aiPanel.contextCandidatesLoading}
+                                key={source.id}
+                                onQueryChange={setReferenceQuery}
+                                onConfirm={async (candidates) => {
+                                  const result = await act.addContexts(candidates)
+                                  if (result.accepted_ref_ids.length === 0) return
+                                  setPlusMenuOpen(false)
+                                  act.closeAiContextPicker()
+                                  restoreComposerFocus()
+                                }}
+                                projectId={assistantProject(state).projectId}
+                                query={referenceQuery}
+                                sourceId={source.id}
+                                sourceLabel={source.label}
+                              />
+                            </ReferenceMenuEntry>
                           )
                         })}
                       </ComposerMenuEntries>
@@ -3581,7 +3740,6 @@ export function Composer({
                       variant="ghost"
                       size="content"
                       aria-label={modeControlLabel}
-                      title={modeControlLabel}
                       data-testid="mode-chip"
                       disabled={modeChanging}
                       aria-busy={modeChanging}
@@ -3791,7 +3949,6 @@ export function Composer({
                         aria-haspopup="listbox"
                         data-testid="collaboration-mode-select"
                         disabled={running || launching}
-                        title={t('composer.collaborationHint')}
                         variant="ghost"
                         size="content"
                         unstyled
@@ -3881,7 +4038,6 @@ export function Composer({
                     size={surface === 'assistant' ? 'md' : 'icon'}
                     unstyled
                     className={`${sendButtonClass(surface, canSend, launching || submittingMessage)}${inline ? ' order-4' : ''}`}
-                    title={sendButtonHint ?? sendButtonLabel}
                   >
                     {launching || submittingMessage ? (
                       <Spinner imageSrc={aiThinking} size="sm" aria-hidden="true" />
@@ -3903,7 +4059,7 @@ export function Composer({
                     size="icon"
                     unstyled
                     className={`${stopButtonClass(interrupting)}${inline ? ' order-4' : ''}`}
-                    title={interrupting ? t('composer.stopping') : t('composer.stop')}
+                    aria-label={interrupting ? t('composer.stopping') : t('composer.stop')}
                   >
                     <Icon name="stop" size={20} sw={2} fill="currentColor" color="currentColor" />
                   </Button>
@@ -3924,56 +4080,29 @@ export function Composer({
         >
           {t('composer.aiGeneratedDisclaimer')}
         </p>
-        <Dialog
-          open={Boolean(dialogSource)}
-          onOpenChange={(open) => {
-            if (!open) closeReferenceDialog()
-          }}
-        >
-          <DialogPortal>
-            {dialogSource && (
-              <DialogContent
-                headerLayout="aligned"
-                aria-label={assistantText(
-                  dialogSource.id === RESOURCE_CONTEXT_KIND
-                    ? 'referencePicker.resourcesTitle'
-                    : 'referencePicker.literatureTitle'
-                )}
-                className="!flex h-[var(--vds-feedback-dialog-height)] !w-[var(--vds-feedback-dialog-width)] min-h-0 flex-col"
-                data-testid="reference-library-dialog"
-              >
-                <DialogHeader>
-                  <DialogTitle>
-                    {assistantText(
-                      dialogSource.id === RESOURCE_CONTEXT_KIND
-                        ? 'referencePicker.resourcesTitle'
-                        : 'referencePicker.literatureTitle'
-                    )}
-                  </DialogTitle>
-                </DialogHeader>
-                <ReferencePicker
-                  key={`${dialogSource.id}:${assistantProject(state).projectId}`}
-                  candidates={state.aiPanel.contextCandidates}
-                  emptyLabel={dialogSource.emptyLabel}
-                  loading={state.aiPanel.contextCandidatesLoading}
-                  onQueryChange={setReferenceQuery}
-                  onCancel={closeReferenceDialog}
-                  onConfirm={async (candidates) => {
-                    const result = await act.addContexts(candidates)
-                    if (result.accepted_ref_ids.length > 0) {
-                      closeReferenceDialog()
-                      restoreComposerFocus()
-                    }
-                  }}
-                  projectId={assistantProject(state).projectId}
-                  query={referenceQuery}
-                  sourceId={dialogSource.id}
-                  sourceLabel={dialogSource.label}
-                />
-              </DialogContent>
-            )}
-          </DialogPortal>
-        </Dialog>
+        {dialogSource && (
+          <ReferenceLibraryDialog sourceId={dialogSource.id} onClose={closeReferenceDialog}>
+            <ReferencePicker
+              key={`${dialogSource.id}:${assistantProject(state).projectId}`}
+              candidates={state.aiPanel.contextCandidates}
+              emptyLabel={dialogSource.emptyLabel}
+              loading={state.aiPanel.contextCandidatesLoading}
+              onQueryChange={setReferenceQuery}
+              onCancel={closeReferenceDialog}
+              onConfirm={async (candidates) => {
+                const result = await act.addContexts(candidates)
+                if (result.accepted_ref_ids.length > 0) {
+                  closeReferenceDialog()
+                  restoreComposerFocus()
+                }
+              }}
+              projectId={assistantProject(state).projectId}
+              query={referenceQuery}
+              sourceId={dialogSource.id}
+              sourceLabel={dialogSource.label}
+            />
+          </ReferenceLibraryDialog>
+        )}
         {state.skillUploadOpen && (
           <SkillAdd
             onClose={() => set({ skillUploadOpen: false })}

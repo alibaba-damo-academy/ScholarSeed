@@ -38,6 +38,7 @@
       "emptyHint": "Choose another discipline or view all papers."
     },
     "hot": {
+      "authorSummary": "{{author}} et al.",
       "filter": "Filter categories",
       "allCategories": "All categories",
       "allSubcategories": "All",
@@ -1121,6 +1122,7 @@
     "referenceBasis": "Citation method",
     "referenceDetails": "Citation basis details",
     "referenceOpenFailed": "Could not open this reference",
+    "referenceUnavailable": "{{reference}} (source unavailable)",
     "fulltextReference": "Full-text citation",
     "abstractReference": "Abstract citation",
     "citedMaterials_one": "{{count}} paper cited",
@@ -1135,7 +1137,11 @@
     "checkColumn": "Verification type",
     "issueColumn": "Unresolved issue",
     "statusColumn": "Verification status",
-    "priority": { "urgent": "High", "attention": "Needs attention", "low": "Low" },
+    "priority": {
+      "urgent": "High",
+      "attention": "Needs attention",
+      "low": "Low"
+    },
     "researchScope": "Research scope",
     "receipt": "Review verification",
     "unreadable": "This review snapshot cannot be read. Open the original artifact instead.",
@@ -1537,5 +1543,62 @@
     "title": "AI reading",
     "needsPdf": "An available PDF is required",
     "needsPdfDescription": "Add or download the full text in Attachments before generating a reading."
+  },
+  "versions": {
+    "title": "Literature versions",
+    "newVersion": "New version",
+    "description": "Preview what changed or switch the current version.",
+    "import": "Upload PDF",
+    "currentVersion": "{{name}} (current)",
+    "source": "Original version",
+    "target": "Target version",
+    "compareSideBySide": "Compare versions",
+    "openSource": "Open original PDF",
+    "preview": "Version overview",
+    "regeneratePreview": "Regenerate",
+    "activate": "Set as current",
+    "activated": "Current version updated. Both PDFs are still available.",
+    "noVersions": "Link a PDF version to get started.",
+    "working": "Working…",
+    "error": "Unable to complete the action. Retry or reopen the preview to refresh it.",
+    "comparison": {
+      "points": "Version changes",
+      "noPassages": "No source passage is available for this change.",
+      "unavailable": "The corresponding PDF passage is unavailable."
+    },
+    "summary": {
+      "title": "Update preview",
+      "unavailable": "Readable text from both versions is needed to assess the update and its impact.",
+      "unchanged": "No substantive changes to the methods, main results, or conclusions were found in the readable text.",
+      "generationFailed": "The update preview could not be generated. Return to the version list to try again.",
+      "coreLabel": "Core content revised",
+      "extensionLabel": "Mainly additional validation",
+      "uncertainLabel": "Core impact unclear",
+      "categories": {
+        "method": "Method",
+        "result": "Result",
+        "conclusion": "Conclusion"
+      },
+      "coreChange": "The new version revises key material in “{{topic}}”.",
+      "caseWithAppendix": "The new version adds a case study on “{{topic}}” and a technical appendix that supports it.",
+      "caseChange": "The new version adds a case study on “{{topic}}”, extending the work to another application.",
+      "topicChange": "The new version adds a discussion of “{{topic}}”.",
+      "unclearChange": "The readable text has changed, but the passages that could be aligned do not yet support a summary of the main update.",
+      "coreImpact": "The revision concerns a method, definition, or conclusion. Check the two versions to understand its implications.",
+      "extensionImpact": "The matched definitions or conclusions show no substantive rewrite. The main visible change is additional validation.",
+      "uncertainImpact": "The passages that could be aligned do not establish whether the core method or conclusions changed."
+    },
+    "sectionSeparator": ", ",
+    "reviewNotes": "Review the notes that cite the original version: {{notes}}.",
+    "check": "Fetch new version",
+    "metadataOnly": "Fetch the new PDF to preview changes.",
+    "checkState": {
+      "found": "A newer arXiv version was found.",
+      "unavailable": "Could not check arXiv. Try again later.",
+      "unsupported": "This item has no confirmed arXiv version.",
+      "unchanged": "No newer arXiv version was found.",
+      "cached": "Using the recent arXiv check."
+    },
+    "reviewReading": "Review the AI reading generated from the original version."
   }
 }

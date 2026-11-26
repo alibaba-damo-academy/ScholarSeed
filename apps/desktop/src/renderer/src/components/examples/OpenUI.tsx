@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   upstreamCollection,
@@ -6,6 +6,8 @@ import {
 } from '../../../../../../../packages/ui/preview/upstream'
 import { Preview } from '../../../../../../../packages/ui/preview/page'
 import { LABEL_KEYS } from './labels'
+import { bilingualTitle, ExampleGrid } from './Example'
+import { instanceCode, type SceneReference } from './Scene'
 import {
   Alert,
   AlertDescription,
@@ -20,6 +22,59 @@ export const openUIEntries = upstreamEntries.map((entry) => ({
   ...entry,
   id: `${PREFIX}${entry.name}`,
 }))
+
+export function openUITitle(
+  name: string,
+  translate: ReturnType<typeof useTranslation<'official'>>['t']
+): string {
+  const key = LABEL_KEYS[name as keyof typeof LABEL_KEYS]
+  return bilingualTitle(key ? translate(key) : name, name)
+}
+
+export function OpenUISample({ name }: { name: string }): JSX.Element {
+  const entry = upstreamEntries.find((entry) => entry.name === name)
+  const [action, setAction] = useState('')
+  const Render = upstreamCollection.render
+  if (!entry || !('initial' in entry)) throw new Error(`OpenUI sample missing: ${name}`)
+  return (
+    <div className="grid min-w-0 gap-[var(--vds-space-3)]">
+      <Render name={name} data={entry.initial} onAction={setAction} surface="conversation" />
+      {action && (
+        <output className="break-words text-[length:var(--vds-font-caption)] text-[var(--vds-text-secondary)]">
+          {action}
+        </output>
+      )}
+    </div>
+  )
+}
+
+export function OpenUIScenes({
+  name,
+  reference,
+}: {
+  name: string
+  reference?: SceneReference
+}): JSX.Element {
+  const { t } = useTranslation('examples')
+  const { t: officialText } = useTranslation('official')
+  const title = openUITitle(name, officialText)
+  const code = instanceCode('OpenUIPreview', './OpenUI', { name })
+  return (
+    <ExampleGrid
+      examples={[
+        {
+          id: name,
+          title,
+          description: t('detail.upstreamUsage'),
+          wide: true,
+          code,
+          reference: reference?.(() => [title], code),
+          preview: <OpenUIPreview name={name} />,
+        },
+      ]}
+    />
+  )
+}
 
 export function OpenUIDirectory({
   activeId,

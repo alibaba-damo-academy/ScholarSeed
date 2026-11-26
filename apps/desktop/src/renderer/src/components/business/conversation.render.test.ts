@@ -5,6 +5,7 @@ import { chromium, expect } from '@playwright/test'
 import { renderFixture } from '../../../../test-helpers/render.ts'
 import { WORKSPACE_WINDOW_MINIMUM, WORKSPACE_WINDOW_SIZE } from '../../../../window.ts'
 import { SKILLS_PATH } from '../../../../skills.ts'
+import { ANSWER_SOURCES_CHANGED_EVENT } from '../../contracts/citations.ts'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const FIXTURE = '/components/business/conversation.render.fixture.html'
@@ -166,6 +167,271 @@ test('conversation initialization replaces the empty page only after loading end
   }
   await page.getByRole('button', { name: '已完成回答', exact: true }).click()
   await expect(page.getByTestId('task-initialization')).toHaveCount(0)
+})
+
+test('startup presentation waits for the transcript to become readable', async (context) => {
+  const fixture = await renderFixture(ROOT, {
+    launch: () => chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL }),
+  })
+  context.after(() => fixture.close())
+
+  const noHeight = '.conversation-stream { height: 0 !important; padding-block: 0 !important }'
+  const hidden = '[data-testid="conversation-content"] { visibility: hidden }'
+  const offscreen = '.conversation-stream { transform: translateX(-200vw) }'
+  const mask = `body:has([data-message-kind="agent"])::after {
+    content: ''; position: fixed; inset: 0; z-index: 1000; background: white;
+  }`
+  const cases = [
+    { name: 'zero-height viewport', style: noHeight },
+    { name: 'hidden transcript', style: hidden },
+    { name: 'off-screen transcript', style: offscreen },
+    { name: 'full-window mask', style: mask },
+    { name: 'local popover leaves the transcript usable', style: mask, shrinkMask: true },
+    { name: 'inert transcript', inert: true },
+    { name: 'recovery exits before layout', style: noHeight, leave: 'Leave recovery' },
+    { name: 'transcript unmounts before layout', style: noHeight, leave: 'Unmount transcript' },
+    { name: 'unobscured transcript' },
+    { name: 'empty conversation', empty: true },
+  ]
+  for (const { name, style, inert, leave, empty, shrinkMask } of cases) {
+    await context.test(name, async (subtest) => {
+      const page = await fixture.page(subtest)
+      const afterFrames = () =>
+        page.evaluate(
+          () =>
+            new Promise<void>((resolve) => {
+              let remaining = 8
+              const next = () => {
+                if (--remaining === 0) resolve()
+                else requestAnimationFrame(next)
+              }
+              requestAnimationFrame(next)
+            })
+        )
+      await page.goto(
+        new URL(`${FIXTURE}?startupPresentation=${empty ? 'empty' : 'history'}`, fixture.url).href,
+        { waitUntil: 'domcontentloaded' }
+      )
+      const blocker = style ? await page.addStyleTag({ content: style }) : null
+      const stream = page.locator('.conversation-stream')
+      if (inert) await stream.evaluate((element) => element.setAttribute('inert', ''))
+      const column = page.getByTestId('conversation-content')
+      const transcript = empty ? column : column.getByText('Recovered transcript')
+      const readable = page.getByLabel('Readable sessions')
+      const focus = page.getByRole('textbox', { name: 'Focus probe' })
+      await page.getByRole('button', { name: 'Present recovered conversation' }).click()
+      await expect(transcript).toBeAttached()
+      if (style === noHeight)
+        assert.equal(await stream.evaluate(({ clientHeight }) => clientHeight), 0)
+      if (style || inert) {
+        await afterFrames()
+        await expect(readable).toHaveText('none')
+      }
+      if (leave) await page.getByRole('button', { name: leave }).click()
+      await focus.focus()
+      if (shrinkMask && blocker) {
+        const bounds = await column.boundingBox()
+        assert.ok(bounds)
+        await blocker.evaluate((element, { x, y, width, height }) => {
+          element.textContent = `body::after { content: ''; position: fixed; z-index: 1000;
+              left: ${x + width / 2 - 36}px; top: ${y + height / 2 - 12}px;
+              width: 72px; height: 24px; background: white; }`
+        }, bounds)
+        assert.equal(
+          await column.evaluate((element) => {
+            const rect = element.getBoundingClientRect()
+            return element.contains(
+              document.elementFromPoint((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2)
+            )
+          }),
+          false
+        )
+      } else {
+        await blocker?.evaluate((element) => {
+          element.parentNode?.removeChild(element)
+        })
+      }
+      if (inert) await stream.evaluate((element) => element.removeAttribute('inert'))
+
+      if (leave) {
+        await afterFrames()
+        await expect(readable).toHaveText('none')
+      } else {
+        await expect(transcript).toBeVisible()
+        await expect(readable).toHaveText('conversation-layout')
+        await afterFrames()
+        await expect(readable).toHaveText('conversation-layout')
+      }
+      await expect(focus).toBeFocused()
+    })
+  }
+})
+
+function turnSourceResult(turnId: string) {
+  return {
+    answer_id: turnId,
+    markdown: '',
+    sources: [
+      {
+        kind: 'project',
+        number: 1,
+        source_kind: 'resource',
+        project_id: 'fixture',
+        path: 'resources/source.txt',
+        url: 'resources/source.txt',
+        citation_urls: [],
+        title: `Source of ${turnId}`,
+      },
+    ],
+  }
+}
+
+test('turn sources follow the conversation viewport, refresh when visible, and cancel on exit', async (context) => {
+  const fixture = await renderFixture(ROOT, {
+    launch: () => chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL }),
+  })
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  const requests = new Map<string, number>()
+  let holdOldTurn = false
+  const pending = Promise.withResolvers<void>()
+  await page.addInitScript(() => {
+    const fetchRequest = window.fetch
+    let oldTurnCalls = 0
+    window.fetch = (input, init) => {
+      if (String(input).endsWith('/turns/turn-0/sources')) {
+        const call = ++oldTurnCalls
+        init?.signal?.addEventListener('abort', () => {
+          document.body.dataset.oldTurnRequestAborted = String(call)
+        })
+      }
+      return fetchRequest(input, init)
+    }
+  })
+  await page.route('**/api/assistant/sessions/*/turns/*/sources', async (route) => {
+    const turnId = new URL(route.request().url()).pathname.split('/').at(-2)!
+    requests.set(turnId, (requests.get(turnId) ?? 0) + 1)
+    if (holdOldTurn && turnId === 'turn-0') {
+      await pending.promise
+      return
+    }
+    await route.fulfill({ json: turnSourceResult(turnId) })
+  })
+  const calls = (turnId: string): number => requests.get(turnId) ?? 0
+  const invalidate = () =>
+    page.evaluate((event) => window.dispatchEvent(new Event(event)), ANSWER_SOURCES_CHANGED_EVENT)
+  try {
+    await page.goto(new URL(`${FIXTURE}?turnSourceViewport`, fixture.url).href)
+    await page.getByRole('button', { name: '来源历史' }).click()
+    const navigation = page.getByTestId('turn-navigation')
+    const content = page.getByTestId('conversation-content')
+    const oldTurn = content.getByText('公开问题 0', { exact: true })
+    const lastTurn = content.getByText('公开问题 19', { exact: true })
+    const lastAnswer = page.locator('[data-message-item-id="agent-19"]')
+    const lastSources = page.locator(
+      '[data-message-item-id="agent-19"] + div [data-answer-source-list]'
+    )
+    await expect(lastSources).toBeVisible()
+    await expect(oldTurn).not.toBeInViewport()
+    assert.equal(calls('turn-0'), 0)
+    const answerBottom = await lastAnswer
+      .getByText(/^公开历史 19/)
+      .evaluate((node) => node.getBoundingClientRect().bottom)
+    const sourceTop = await lastSources.evaluate((node) => node.getBoundingClientRect().top)
+    const copyTop = await lastSources
+      .locator('..')
+      .getByRole('button', { name: '复制消息' })
+      .evaluate((node) => node.getBoundingClientRect().top)
+    assert.ok(answerBottom <= sourceTop && sourceTop < copyTop)
+
+    await navigation.getByRole('button').first().press('Enter')
+    await expect(oldTurn).toBeInViewport()
+    await expect.poll(() => calls('turn-0')).toBe(1)
+    const oldFooter = page.locator(
+      '[data-message-item-id="card-only-turn"] + div [data-answer-source-list]'
+    )
+    await expect(oldFooter).toBeInViewport()
+
+    const previousLast = calls('turn-19')
+    await navigation.getByRole('button').last().press('Enter')
+    await expect(oldTurn).not.toBeInViewport()
+    await expect(lastTurn).toBeInViewport()
+    await invalidate()
+    await expect.poll(() => calls('turn-19')).toBe(previousLast + 1)
+    assert.equal(calls('turn-0'), 1)
+
+    await navigation.getByRole('button').first().press('Enter')
+    await expect.poll(() => calls('turn-0')).toBe(2)
+    holdOldTurn = true
+    await invalidate()
+    await expect.poll(() => calls('turn-0')).toBe(3)
+    await invalidate()
+    await expect(page.locator('body')).toHaveAttribute('data-old-turn-request-aborted', '3')
+    await expect.poll(() => calls('turn-0')).toBe(4)
+    await page.getByRole('button', { name: '退出来源会话' }).click()
+    await expect(page.locator('body')).toHaveAttribute('data-old-turn-request-aborted', '4')
+  } finally {
+    pending.resolve()
+  }
+})
+
+test('turn sources bound concurrent reads and discard offscreen turns awaiting a slot', async (context) => {
+  const fixture = await renderFixture(ROOT, {
+    launch: () => chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL }),
+  })
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.setViewportSize({ width: 1400, height: 1800 })
+  const release = Promise.withResolvers<void>()
+  const requested: string[] = []
+  await page.route('**/api/assistant/sessions/*/turns/turn-*/sources', async (route) => {
+    const turnId = new URL(route.request().url()).pathname.split('/').at(-2)!
+    requested.push(turnId)
+    await release.promise
+    await route.fulfill({ json: turnSourceResult(turnId) })
+  })
+  const visit = async (index: number) => {
+    await page.getByTestId('turn-navigation-entry').nth(index).press('Enter')
+    const question = page
+      .getByTestId('conversation-content')
+      .getByText(`公开问题 ${index}`, { exact: true })
+    await expect(question).toBeInViewport()
+  }
+  try {
+    await page.goto(new URL(`${FIXTURE}?turnSourceViewport`, fixture.url).href)
+    await page.getByRole('button', { name: '来源历史' }).click()
+    await expect.poll(() => requested.length).toBeGreaterThanOrEqual(2)
+    const initial = requested.slice()
+    await visit(10)
+    await visit(0)
+    assert.equal(requested.length, 2)
+    assert.deepEqual(requested, initial)
+    assert.equal(requested.includes('turn-10'), false)
+
+    release.resolve()
+    const cardSources = page.locator(
+      '[data-message-item-id="card-only-turn"] + div [data-answer-source-list]'
+    )
+    await expect(cardSources).toBeVisible()
+    assert.equal(requested.includes('turn-10'), false)
+    await visit(10)
+    const middleSources = page.locator(
+      '[data-message-item-id="agent-10"] + div [data-answer-source-list]'
+    )
+    await expect(middleSources).toBeVisible()
+    assert.equal(requested.filter((id) => id === 'turn-10').length, 1)
+
+    // Returning to a turn whose read was in flight when it left reuses its completed result.
+    const tail = initial[0]
+    const tailIndex = Number(tail.slice('turn-'.length))
+    await visit(tailIndex)
+    await expect(
+      page.locator(`[data-message-item-id="agent-${tailIndex}"] + div [data-answer-source-list]`)
+    ).toBeVisible()
+    assert.equal(requested.filter((id) => id === tail).length, 1)
+  } finally {
+    release.resolve()
+  }
 })
 
 test('runtime notice is hidden only after its own failure card enters the rendered stream', async (context) => {
@@ -877,6 +1143,10 @@ test('tool details hide previews, retain batch timing, reveal the caret on hover
   await expect(caret).toHaveCSS('opacity', '1')
   await trigger.click()
   const cards = tool.getByTestId('execution-io')
+  await expect(cards.first().locator('pre')).toHaveText('cat research.md')
+  await expect(tool.getByText('bash', { exact: true })).toHaveCount(0)
+  await expect(tool.getByTitle('bash', { exact: true })).toHaveCount(0)
+  await expect(tool.getByText('退出码：0', { exact: true })).toHaveCount(0)
   const short = cards.first().locator('.vds-scroll-area')
   const long = cards.last().locator('.vds-scroll-area')
   await expect(short).toHaveAttribute('data-fade-bottom', 'false')
@@ -1164,10 +1434,19 @@ test(
     ).toBeVisible()
     await toolRecord.click()
     await page
-      .getByRole('button', { name: 'Command 失败 · 此工具步骤未成功完成。', exact: true })
+      .getByRole('button', { name: '终端命令 失败 · 命令未成功完成。', exact: true })
       .click()
     await page.getByRole('button', { name: '技术详情', exact: true }).click()
-    await expect(page.getByText('Failed command', { exact: true })).toBeVisible()
+    const failedStep = page.locator('[data-message-item-id="failed-step"]')
+    const output = failedStep.getByText('Failed command', { exact: true })
+    const exitCode = failedStep.getByText('退出码：2', { exact: true })
+    await expect(failedStep.getByText('bash', { exact: true })).toHaveCount(0)
+    await expect(failedStep.getByTitle('bash', { exact: true })).toHaveCount(0)
+    await expect(output).toBeVisible()
+    await expect(exitCode).toBeVisible()
+    const outputBox = await output.boundingBox()
+    const exitCodeBox = await exitCode.boundingBox()
+    assert.ok(outputBox && exitCodeBox && exitCodeBox.y >= outputBox.y + outputBox.height)
     await page.getByRole('button', { name: '无计划工具间隙', exact: true }).click()
     await expect(processes).toHaveCount(1)
     await expect(triggers).toHaveCount(0)
@@ -1195,7 +1474,7 @@ test('batch timing retains its own wall clock, disclosure metadata and empty his
     if (duration) {
       await expect(batch).toContainText(`用时${duration}`)
       await expect(batch).toHaveAttribute('aria-label', `执行工具 2 次，用时${duration}`)
-      await expect(batch).toHaveAttribute('title', new RegExp(`用时${duration}$`))
+      await expect(batch).not.toHaveAttribute('title')
       await batch.click()
       await page.getByTestId('tool-run-step').first().locator(':scope > button').click()
       await batch.click()

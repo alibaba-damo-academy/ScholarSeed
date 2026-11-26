@@ -517,7 +517,6 @@ function MarkdownHeader({
                   value="preview"
                   data-testid="markdown-open-preview"
                   disabled={Boolean(session?.lightweightText)}
-                  title={session?.lightweightText ? t('markdown.largeHint') : undefined}
                 >
                   {t('markdown.preview')}
                 </SelectItem>
@@ -525,11 +524,6 @@ function MarkdownHeader({
                   value="edit"
                   data-testid="markdown-open-editor"
                   disabled={visualDisabled}
-                  title={
-                    visualDisabled
-                      ? t(session?.lightweightText ? 'markdown.largeHint' : 'markdown.readonly')
-                      : undefined
-                  }
                 >
                   {t('markdown.edit')}
                 </SelectItem>
@@ -1422,7 +1416,7 @@ function MarkdownVisualEditor({
         if (readOnly || !crepeReadyRef.current || crepeRef.current !== crepe) return
         commitVisualEdit(crepe.getMarkdown())
       },
-      beforeSave: async () => {
+      beforeSave: async (signal) => {
         if (readOnly || !formatOnSave) return
         const current = workspace.getSnapshot().sessions[sessionId]
         if (!current || current.text === null) return
@@ -1433,6 +1427,7 @@ function MarkdownVisualEditor({
           text: source,
           savedBytes: current.savedBytes,
         })
+        if (signal?.aborted || crepeRef.current !== crepe) return
         if (result.status === 'failed') {
           toast({ title: t('formatOnSaveFailed'), tone: 'warning' })
           return

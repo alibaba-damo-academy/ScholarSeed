@@ -33,6 +33,7 @@ export const LIBRARY_HEADER_ACTION_CLASS =
 export const LibraryToolbarTarget = createContext<HTMLElement | null | undefined>(undefined)
 export const LibraryToolbarTrailing = createContext<React.ReactNode>(null)
 export const LibrarySelectionChange = createContext<((selected: boolean) => void) | null>(null)
+const LibraryActionsCollapsed = createContext(false)
 
 export function LibraryLoading(): React.JSX.Element {
   return (
@@ -47,45 +48,48 @@ export const LibraryAction = React.forwardRef<
   (
     { label, collapsible = true, showChevron = true, icon = <Plus />, className, ...props },
     ref
-  ) => (
-    <Tooltip content={label} disabled={!collapsible} portalled side="bottom">
-      <Button
-        {...props}
-        ref={ref}
-        aria-label={label}
-        icon={icon}
-        className={[
-          'relative overflow-hidden',
-          collapsible &&
-            'group-data-[compact=true]/library-toolbar:aspect-square group-data-[compact=true]/library-toolbar:!px-0 group-data-[search-open=true]/library-toolbar:aspect-square group-data-[search-open=true]/library-toolbar:!px-0',
-          className,
-        ]
-          .filter(Boolean)
-          .join(' ')}
-      >
-        <span
-          data-library-action-label={collapsible ? '' : undefined}
-          className={
-            collapsible
-              ? 'w-max group-data-[compact=true]/library-toolbar:absolute group-data-[compact=true]/library-toolbar:invisible group-data-[search-open=true]/library-toolbar:absolute group-data-[search-open=true]/library-toolbar:invisible'
-              : undefined
-          }
+  ) => {
+    const collapsed = useContext(LibraryActionsCollapsed)
+    return (
+      <Tooltip content={label} disabled={!collapsible || !collapsed} portalled side="bottom">
+        <Button
+          {...props}
+          ref={ref}
+          aria-label={label}
+          icon={icon}
+          className={[
+            'relative overflow-hidden',
+            collapsible &&
+              'group-data-[compact=true]/library-toolbar:aspect-square group-data-[compact=true]/library-toolbar:!px-0 group-data-[search-open=true]/library-toolbar:aspect-square group-data-[search-open=true]/library-toolbar:!px-0',
+            className,
+          ]
+            .filter(Boolean)
+            .join(' ')}
         >
-          {label}
-        </span>
-        {showChevron && (
-          <ChevronDown
-            data-library-action-chevron
+          <span
+            data-library-action-label={collapsible ? '' : undefined}
             className={
               collapsible
-                ? 'group-data-[compact=true]/library-toolbar:hidden group-data-[search-open=true]/library-toolbar:hidden'
+                ? 'w-max group-data-[compact=true]/library-toolbar:absolute group-data-[compact=true]/library-toolbar:invisible group-data-[search-open=true]/library-toolbar:absolute group-data-[search-open=true]/library-toolbar:invisible'
                 : undefined
             }
-          />
-        )}
-      </Button>
-    </Tooltip>
-  )
+          >
+            {label}
+          </span>
+          {showChevron && (
+            <ChevronDown
+              data-library-action-chevron
+              className={
+                collapsible
+                  ? 'group-data-[compact=true]/library-toolbar:hidden group-data-[search-open=true]/library-toolbar:hidden'
+                  : undefined
+              }
+            />
+          )}
+        </Button>
+      </Tooltip>
+    )
+  }
 )
 
 LibraryAction.displayName = 'LibraryAction'
@@ -226,7 +230,6 @@ export function LibraryToolbar({
       variant="outline"
       size="md"
       label={t('refreshLibrary')}
-      title={t('refreshLibrary')}
       disabled={refreshing}
       loading={refreshing}
       icon={<RefreshCcw />}
@@ -344,7 +347,12 @@ export function LibraryToolbar({
     </div>
   )
   if (target === null) return <></>
-  return target ? createPortal(toolbar, target) : toolbar
+  const actions = (
+    <LibraryActionsCollapsed.Provider value={compact || (disclosureSearch && expanded)}>
+      {toolbar}
+    </LibraryActionsCollapsed.Provider>
+  )
+  return target ? createPortal(actions, target) : actions
 }
 
 export function LibraryFilter({
@@ -373,7 +381,6 @@ export function LibraryFilter({
           size="md"
           className={`${LIBRARY_HEADER_ACTION_CLASS} max-w-full whitespace-nowrap`}
           aria-label={label}
-          title={options.find((option) => option.value === value)?.label}
         >
           <span className="min-w-0 truncate">{label}</span>
           <Funnel
@@ -413,5 +420,40 @@ export function LibraryFilter({
         {loading && <Spinner size="sm" />}
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/** Presentational rows shared by the library and component examples. */
+export function LibraryGridRow({
+  className,
+  ...props
+}: React.ComponentPropsWithRef<'div'>): React.JSX.Element {
+  return (
+    <div
+      className={[
+        'lit-row relative grid min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--vds-library-table-narrow-min-width),var(--literature-grid-width))] items-center min-h-[var(--vds-library-row-height)] text-[length:var(--vds-font-body-lv2)] border-b border-[var(--vds-divider-default)] cursor-default bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] hover:bg-[var(--vds-bg-gray-hover)] [[data-theme=dark]_&]:hover:bg-[var(--vds-bg-gray-hover)] [&.is-focused]:bg-[var(--vds-bg-gray-hover)] [[data-theme=dark]_&]:[&.is-focused]:bg-[var(--vds-bg-gray-hover)] [&.is-selected]:bg-[var(--vds-brand-light-bg-default)] [[data-theme=dark]_&]:[&.is-selected]:bg-[var(--vds-brand-light-bg-default)] [&>span]:px-[calc(var(--vds-library-table-cell-padding-inline)+var(--vds-space-2)*2+var(--vds-border-width-1))] [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      {...props}
+    />
+  )
+}
+
+export function LibraryGridHeader({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>): React.JSX.Element {
+  return (
+    <div
+      className={[
+        'lit-table-head sticky top-0 z-[var(--vds-z-local-top)] h-[var(--vds-library-header-height)] relative grid min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--vds-library-table-narrow-min-width),var(--literature-grid-width))] items-center border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-hover)] text-[var(--vds-text-tertiary)] text-[length:var(--vds-font-body-lv2)] [&>span]:px-[var(--vds-library-table-cell-padding-inline)] [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      {...props}
+    />
   )
 }

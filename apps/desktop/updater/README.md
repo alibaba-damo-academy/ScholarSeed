@@ -3,7 +3,7 @@
 ## Sandbox private ownership
 
 The installed helper has a separate `--sandbox-home` entry, not an extension of
-the update or `group` request. It accepts only reviewed 0.165.0 execution whose
+the update or `group` request. It accepts only reviewed 0.171.0 execution whose
 path and entry hash match this build's authenticated runtime manifest. The
 component's upstream version must match the requested execution version exactly;
 a reviewed component for the other version cannot substitute for it. The
@@ -130,10 +130,12 @@ are never delegated. Windows installation, UAC
 consent/cancellation, full native setup and conversation recovery require real
 Windows acceptance; cross-compilation and deterministic tests do not prove them.
 
-The 0.165.0 admission follows the bounded upstream source comparison recorded in
-the [Codex Adapter compatibility notes](../../../packages/adapters/codex/README.md#windows-01650-沙箱适配).
+The 0.171.0 admission follows the bounded upstream source comparison recorded in
+the [Codex Adapter compatibility notes](../../../packages/adapters/codex/README.md#windows-01710-沙箱适配).
 Windows acceptance for this version remains pending; the additional exact version does not relax UAC or directory qualification.
 Credential maintenance is the bounded change described above.
+
+中文：当前辅助程序仅接受已审查的官方 0.171.0，并严格核对已认证组件版本、入口摘要和原始用户身份；本次不放宽 ACL、目录资格或 UAC，Windows 真机验收仍待完成。
 
 Recovery ancestor qualification additionally accepts allow ACEs limited to FILE_TRAVERSE
 and SYNCHRONIZE, applying only to that directory (an inherited marker is allowed,
@@ -559,6 +561,16 @@ Serve's business marker, bounded failure handling and typed diagnostic failure
 handling belong to the [Serve lifecycle contract](../../../docs/architecture/serve.md#confirmed-update-shutdown-preparation).
 Ordinary quiesce, idle maintenance and normal suspension retain their existing
 Trace checkpoint requirements.
+
+When Serve confirms it retained no maintenance, the exact `prepare_update`
+receipts `00 01` and `00 02` identify insufficient storage space and an
+unavailable import-task database, respectively. Desktop resumes preference
+writes, preserves the live workbench and any still-verified candidate, and
+shows the localized reason with the restart action available for retry.
+
+Serve 确认未保留维护状态后，`prepare_update` 的精确回执 `00 01` 和 `00 02`
+分别表示存储空间不足和导入任务数据库不可用。桌面端恢复偏好写入，保留当前工作台
+和仍通过验证的更新候选，并显示本地化原因，保留可重试的重启动作。
 
 Preparation does not close the live sessions. Cancellation before backend shutdown
 may resume the exact successful generation; unknown preparation outcomes never

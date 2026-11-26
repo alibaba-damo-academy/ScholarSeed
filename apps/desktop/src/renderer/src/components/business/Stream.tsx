@@ -74,6 +74,7 @@ import {
   CircleX,
   X,
   Hammer,
+  ScrollText,
 } from 'lucide-react'
 import { streamingTextClassName } from '../../design/motion'
 import aiThinking from '../../assets/ai-thinking.gif'
@@ -88,7 +89,7 @@ import { useSkillNames, type SkillNames } from './skillnames'
 import { MessageActions, UserMessageText } from './Message'
 import { userMessageTime } from './utils'
 import { LoginPrompt } from './LoginPrompt'
-import { commandOutcome } from '../../command'
+import { commandInputText, commandOutcome } from '../../command'
 import { activeThread, useApp, type ComposerReference } from '../../store'
 import type {
   ConvCard,
@@ -155,6 +156,7 @@ import {
   normalizeToolName,
   projectHistory,
   projectHistorySnapshot,
+  recordHistoryCommit,
   removeOptimisticUserMessage,
   resolveHilItem,
 } from '../../transcript'
@@ -200,6 +202,7 @@ import { isImageAttachment } from '../../features/assistant/utils'
 import { AnnotatedAnswer } from '../../features/assistant/Annotations'
 import { loadAnswerImage } from '../../features/assistant/pictures'
 import { TurnCitationSources } from '../../features/assistant/Citations'
+import { createTurnSourceViewport } from '../../features/assistant/viewport'
 import {
   ARTIFACT_DESCRIPTION_CLASS,
   ARTIFACT_ICON_CLASS,
@@ -216,6 +219,7 @@ import { SessionReference } from '../../features/assistant/SessionReference'
 import { WebSearchRecord } from './Retrieval'
 import {
   ToolExecution,
+  ExecutionActivityStatus,
   ExecutionBatch,
   ExecutionProcess,
   ExecutionStatus as ActivityStatusIcon,
@@ -575,6 +579,38 @@ interface MessageEditing {
   setActive: (itemId: string, editing: boolean) => void
 }
 
+function startupTranscriptReadable(
+  stream: HTMLDivElement | null,
+  column: HTMLDivElement | null
+): boolean {
+  if (
+    !stream?.clientHeight ||
+    !stream.clientWidth ||
+    !column ||
+    column.closest('[inert]') ||
+    !column.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+  )
+    return false
+
+  const document = column.ownerDocument
+  const viewport = document.documentElement
+  const streamBounds = stream.getBoundingClientRect()
+  const columnBounds = column.getBoundingClientRect()
+  const left = Math.max(0, streamBounds.left, columnBounds.left)
+  const top = Math.max(0, streamBounds.top, columnBounds.top)
+  const width = Math.min(viewport.clientWidth, streamBounds.right, columnBounds.right) - left
+  const height = Math.min(viewport.clientHeight, streamBounds.bottom, columnBounds.bottom) - top
+  if (width <= 0 || height <= 0) return false
+
+  const reachesColumn = (x: number, y: number): boolean =>
+    column.contains(document.elementFromPoint(left + x * width, top + y * height))
+  // A local popup can cover the center while the rest of the transcript remains usable.
+  return (
+    reachesColumn(0.5, 0.5) ||
+    [0.25, 0.75].some((x) => reachesColumn(x, 0.25) || reachesColumn(x, 0.75))
+  )
+}
+
 export function Stream({
   home = false,
   emptyContent,
@@ -600,7 +636,7 @@ export function Stream({
 }): React.JSX.Element {
   const { t, i18n } = useTranslation('components')
   const { t: conversation } = useTranslation('conversation')
-  const { state, set, patchThread, getSnapshot } = useApp()
+  const { state, set, patchThread, getSnapshot, act } = useApp()
   const thread = activeThread(state)
   const [recoveryChecking, setRecoveryChecking] = useState(false)
   const [failedRecovery, setFailedRecovery] = useState<RecoveryCheckIdentity | null>(null)
@@ -612,6 +648,7 @@ export function Stream({
     state.activeSession === null && state.turnLaunch
       ? [state.turnLaunch.optimisticUserMessage]
       : thread.conversation
+  useLayoutEffect(() => recordHistoryCommit(conv), [conv])
   const hasSkillReferences = conv.some(
     (item) => item.kind === 'user' && item.refs?.some((reference) => reference.type === 'skill')
   )
@@ -631,6 +668,24 @@ export function Stream({
   const [navigationGutter, setNavigationGutter] = useState(0)
   const [hoveredNavigationIndex, setHoveredNavigationIndex] = useState<number | null>(null)
   const columnRef = useRef<HTMLDivElement>(null)
+  const sourceViewport = useMemo(createTurnSourceViewport, [thread.id, thread.sessionId])
+  useEffect(() => {
+    const root = streamRef.current
+    const column = columnRef.current
+    if (root && column) return sourceViewport.observe(home ? null : root, column)
+  }, [home, sourceViewport])
+  const answerTextVersions = useMemo(() => {
+    const turns = new Map<string, string[]>()
+    for (const item of conv) {
+      if (item.kind !== 'agent' || !item.turnId) continue
+      const fragments = turns.get(item.turnId) ?? []
+      fragments.push(item.text)
+      turns.set(item.turnId, fragments)
+    }
+    return new Map(
+      Array.from(turns, ([turnId, fragments]) => [turnId, JSON.stringify(fragments)] as const)
+    )
+  }, [conv])
   const focusSpacerRef = useRef<HTMLDivElement>(null)
   const focusBoundsRef = useRef<(() => DOMRect | null) | null>(null)
   const focusedSessionRef = useRef<string | null>(null)
@@ -643,6 +698,7 @@ export function Stream({
   // Turn 终态事件是停止工作态的唯一依据。中途 assistant 文本之后仍可能继续执行
   // 不需要单独展示的活动（例如 web_fetch），因此不能根据最后一条文本隐藏运行标签。
   const busy = thread.running === true || thread.status === 'running' || thread.status === 'waiting'
+  const historyActivity = useRef<{ sessionId: string | null; busy: boolean } | null>(null)
   const admitting =
     state.turnLaunch !== null || hasQueuedMessageAwaitingRuntime(thread.queuedMessages ?? [])
   const cardArtifacts = useCardArtifacts(conv)
@@ -846,11 +902,8 @@ export function Stream({
       <TurnCitationSources
         sessionId={thread.sessionId}
         turnId={turnId}
-        text={JSON.stringify(
-          currentConv.flatMap((item) =>
-            item.turnId === turnId && item.kind === 'agent' ? [item.text] : []
-          )
-        )}
+        viewport={sourceViewport}
+        textVersion={answerTextVersions.get(turnId) ?? '[]'}
       />
     ) : null
   const sessionRef = useRef(thread.sessionId)
@@ -1204,30 +1257,51 @@ export function Stream({
     updateScrollToBottomVisibility()
   }, [conv, showWorking, updateScrollToBottomVisibility])
 
-  const historyActivity = useRef<{ sessionId: string | null; busy: boolean } | null>(null)
+  useLayoutEffect(() => {
+    const sessionId = thread.sessionId
+    if (
+      home ||
+      !sessionId ||
+      !thread.startupHistoryLoaded ||
+      state.startupTaskRecovery !== 'presenting'
+    )
+      return
+    // Presentation can outlast the first paint. Its owner bounds the wait and revokes it on exit.
+    let frame = requestAnimationFrame(function checkReadable() {
+      if (startupTranscriptReadable(streamRef.current, columnRef.current)) {
+        act.startupTaskReadable(sessionId)
+        return
+      }
+      frame = requestAnimationFrame(checkReadable)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [
+    act.startupTaskReadable,
+    home,
+    state.startupTaskRecovery,
+    thread.sessionId,
+    thread.startupHistoryLoaded,
+  ])
+
   useEffect(() => {
     const sessionId = thread.sessionId
     const previous = historyActivity.current
     historyActivity.current = { sessionId, busy }
-    // Opening/reconnecting belongs to live.ts; refresh here only after a turn finishes.
-    if (!sessionId || busy || previous?.sessionId !== sessionId || !previous.busy)
-      return () => undefined
-    let current = true
-    void getHistoryWithTodos(sessionId).then((history) => {
-      if (!current || sessionRef.current !== sessionId || !history) return
+    if (!sessionId || busy || previous?.sessionId !== sessionId || !previous.busy) return
+    const controller = new AbortController()
+    void getHistoryWithTodos(sessionId, 'transcript', controller.signal).then((history) => {
+      if (controller.signal.aborted || sessionRef.current !== sessionId || !history) return
       patchThread(thread.id, (active) =>
         active.sessionId === sessionId
           ? {
-              conversation: projectHistorySnapshot(history, active.conversation),
+              conversation: projectHistorySnapshot(history, active.conversation, 'transcript'),
               planSnapshots: projectPlanSnapshots(history.activity_events, active.planSnapshots),
             }
           : {}
       )
     })
-    return () => {
-      current = false
-    }
-  }, [busy, patchThread, thread.id, thread.sessionId])
+    return () => controller.abort()
+  }, [busy, patchThread, thread.id, thread.sessionId, thread.startupHistoryLoaded])
 
   const rewindPrompt = async (anchor: number): Promise<string | null> => {
     const sessionId = thread.sessionId
@@ -1302,7 +1376,6 @@ export function Stream({
       data-testid="scroll-to-bottom"
       data-scroll-control-inline={scrollControlPlacement ? true : undefined}
       aria-label={t('stream.bottom')}
-      title={t('stream.bottom')}
       onClick={() => {
         followScroll.resume()
         scrollToBottom(window.matchMedia(REDUCED_MOTION_QUERY).matches ? 'auto' : 'smooth')
@@ -3232,10 +3305,11 @@ function ToolStep({
     none: 'toolOutcome.toolFailed',
     noMatches: 'toolOutcome.noMatches',
   } as const
-  const outcomeText =
-    item.status === 'error' ? conversation(outcomeKey[outcome], { code: item.exitCode ?? 0 }) : ''
+  const outcomeText = item.status === 'error' ? conversation(outcomeKey[outcome]) : ''
+  const name = normalizeToolName(item.name)
   const summary = item.status !== 'error' ? toolInputSummary(item) : ''
   const action = activityAction(item)
+  const command = action === 'command' ? commandInputText(item.input) : undefined
   const duration = compactDurationLabel(
     item.startedAt,
     item.status === 'running' ? now : item.completedAt,
@@ -3248,7 +3322,7 @@ function ToolStep({
       itemId={item.toolId}
       turnId={item.turnId}
       data={{
-        name: normalizeToolName(item.name),
+        name: name.toLowerCase() === 'bash' ? undefined : name,
         label: toolLabel(item, conversation),
         status: displayStatus,
         statusLabel: item.recoveredBy
@@ -3276,7 +3350,7 @@ function ToolStep({
           : undefined,
         preview: item.status === 'done' ? toolPreview(item) : undefined,
         duration: duration ?? undefined,
-        input: item.input != null ? toolValue(item.input) : undefined,
+        input: command ?? (item.input != null ? toolValue(item.input) : undefined),
         output: item.result != null && item.result !== '' ? item.result : undefined,
         exitCode: typeof item.exitCode === 'number' ? item.exitCode : undefined,
       }}
@@ -5314,7 +5388,6 @@ function HilCard({
                     type="button"
                     data-testid={`hil-permission-${option.id}`}
                     data-hil-decision={option.id}
-                    title={info.caption}
                     disabled={submitting}
                     onClick={() =>
                       answerPermission(option.id, info.short, {
@@ -6429,7 +6502,6 @@ function HilCard({
                             'border-[var(--border)] bg-transparent font-normal text-[var(--text)]'
                           )
                     )}
-                    title={oi.caption !== oi.short ? oi.caption : undefined}
                     onClick={() =>
                       answerPermission(o.id, t('stream.hil.allowedScope', { scope: oi.short }), {
                         kind: 'allowedScope',
@@ -6641,7 +6713,7 @@ function Reentry({ item }: { item: Extract<ConvItem, { kind: 'reentry' }> }): Re
   )
 }
 
-function UserBubble({
+export function UserBubble({
   item,
   messageEditing,
   forkAnchor,
@@ -6649,6 +6721,7 @@ function UserBubble({
   running,
   onRewind,
   sentAt,
+  actions,
 }: {
   item: Extract<ConvItem, { kind: 'user' }>
   messageEditing: MessageEditing
@@ -6657,6 +6730,7 @@ function UserBubble({
   running: boolean
   onRewind: (anchor: number) => Promise<string | null>
   sentAt?: number
+  actions?: React.ReactNode
 }): React.JSX.Element {
   const { t, i18n: localization } = useTranslation('components')
   const { t: assistantText } = useTranslation('assistant')
@@ -7137,7 +7211,6 @@ function UserBubble({
                 )}
                 onClick={() => setConfirming(true)}
                 data-testid="rewind-prompt"
-                title={t('stream.rewindHere')}
                 aria-label={t('stream.rewindHere')}
               >
                 <Icon name="rewind" size={13} />
@@ -7196,6 +7269,7 @@ function UserBubble({
           </div>
           {hasMessageText && item.text && (
             <MessageActions alignEnd>
+              {actions}
               {sentAt !== undefined && Number.isFinite(sentAt) && (
                 <time
                   dateTime={new Date(sentAt).toISOString()}
@@ -7923,6 +7997,34 @@ function StatusLine({
   const { t: conversation } = useTranslation('conversation')
   const { state } = useApp()
   const userStopped = isUserStoppedStatus(item)
+  if (item.compactionPhase) {
+    const running = item.compactionPhase === 'started'
+    return (
+      <ExecutionActivityStatus
+        testId="context-compaction"
+        busy={running}
+        label={
+          typeof item.text === 'string' ? item.text : formatRuntimeStatus(item.text, conversation)
+        }
+        icon={
+          running ? (
+            <Spinner
+              aria-hidden="true"
+              size="sm"
+              className="!size-[var(--vds-icon-7)] motion-reduce:animate-none"
+            />
+          ) : item.compactionPhase === 'failed' ? (
+            <TriangleAlert
+              aria-hidden="true"
+              className="size-[var(--vds-icon-7)] text-[var(--vds-warning-text-primary)]"
+            />
+          ) : (
+            <ScrollText aria-hidden="true" className="size-[var(--vds-icon-7)]" />
+          )
+        }
+      />
+    )
+  }
   if (
     typeof item.displayMessage === 'object' &&
     item.displayMessage?.ns === 'components' &&
@@ -7951,37 +8053,46 @@ function StatusLine({
         className="mt-[var(--vds-space-1)] mb-[var(--vds-stream-stopped-margin-bottom)] w-full"
       />
     )
+  const description = item.displayMessage
+    ? renderFeedback(i18n, item.displayMessage)
+    : item.runtimeNotice
+      ? conversation('runtime.legacyNotice', {
+          detail: conversation('runtime.nonterminal'),
+        })
+      : typeof item.text === 'string'
+        ? item.text
+        : formatRuntimeStatus(item.text, conversation)
+  const hasIcon = showIcon && !item.hideIcon
+  const { actionSessionId } = item
+  if (item.runtimeAction === 'retry_session_resume' && actionSessionId)
+    return (
+      <Alert
+        action={
+          <Button
+            size="sm"
+            variant="outline"
+            data-testid="session-resume-retry"
+            disabled={activeThread(state).readOnly}
+            onClick={() => requestSessionResume(actionSessionId)}
+          >
+            {t('stream.reconnect')}
+          </Button>
+        }
+        actionLayout="responsive"
+        className="mb-[var(--vds-space-5)] w-full"
+        description={description}
+        icon={hasIcon ? undefined : false}
+        layout="stacked"
+        tone="warning"
+      />
+    )
   return (
     <div
       className="mb-[var(--vds-space-5)] flex flex-wrap items-start gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-stream-content-line-height)] text-[var(--vds-text-secondary)]"
       role="status"
     >
-      {showIcon && !item.hideIcon ? (
-        <IconFont type="fill-status-tips" className="shrink-0 leading-[22px]" />
-      ) : null}
-      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        {item.displayMessage
-          ? renderFeedback(i18n, item.displayMessage)
-          : item.runtimeNotice
-            ? conversation('runtime.legacyNotice', {
-                detail: conversation('runtime.nonterminal'),
-              })
-            : typeof item.text === 'string'
-              ? item.text
-              : formatRuntimeStatus(item.text, conversation)}
-      </span>
-      {item.runtimeAction === 'retry_session_resume' && item.actionSessionId ? (
-        <Button
-          size="sm"
-          variant="secondary"
-          data-testid="session-resume-retry"
-          disabled={activeThread(state).readOnly}
-          className="shrink-0"
-          onClick={() => requestSessionResume(item.actionSessionId ?? '')}
-        >
-          {t('stream.reconnect')}
-        </Button>
-      ) : null}
+      {hasIcon ? <IconFont type="fill-status-tips" className="shrink-0 leading-[22px]" /> : null}
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{description}</span>
     </div>
   )
 }
@@ -8184,7 +8295,9 @@ function ErrorCard({
               >
                 {continueUnknown
                   ? t('stream.continuePending')
-                  : item.failure?.kind === 'connection' || item.failure?.kind === 'unknown'
+                  : item.failure?.kind === 'connection' ||
+                      item.failure?.kind === 'unknown' ||
+                      item.failure?.kind === 'output_limit'
                     ? t('stream.continueInterrupted')
                     : conversation('failure.retry')}
               </Button>

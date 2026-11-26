@@ -1,3 +1,4 @@
+import { useTaskCenter } from '../components/business/taskCenterContext'
 import React, {
   useCallback,
   useEffect,
@@ -26,6 +27,7 @@ import { NodeMenu } from '../features/resources/NodeMenu'
 import { GlobalSearch } from '../features/search/GlobalSearch'
 import { searchIsBlocked, searchShortcut } from '../features/search/keyboard'
 import { HomeOverview } from '../features/home/HomeOverview'
+import { useMemory } from '../features/memory/context'
 import { Workbench } from '../features/workbench/Workbench'
 import { DocumentDragProvider } from '../features/workbench/Dragging'
 import { documentWorkspaces } from '../features/workbench/workspace'
@@ -148,7 +150,14 @@ export function WorkbenchShell(): React.JSX.Element {
     window.sessionStorage.setItem(ACTIVITY_RAIL_COLLAPSED_STORAGE_KEY, String(collapsed))
     setRailCollapsed(collapsed)
   }
-  const { state, act, set, getSnapshot } = useApp()
+  const { state, act, set, getSnapshot, composerSubmission } = useApp()
+  const memory = useMemory()
+  const memoryPreferences = useRef(memory)
+  useLayoutEffect(() => {
+    memoryPreferences.current = memory
+  }, [memory])
+  const getMemoryPreferences = useCallback(() => memoryPreferences.current, [])
+  const { setOpen: setMessageCenterOpen } = useTaskCenter()
   const { t, i18n } = useTranslation('shell')
   const presentedSettingsDocument = usePresentedModalDocument()
   const viewContext = useRef<WorkbenchContext>({
@@ -183,8 +192,11 @@ export function WorkbenchShell(): React.JSX.Element {
         set,
         currentContext,
         presentedSettingsDocument,
+        submitDraftQuestion: composerSubmission.submitDraftQuestion,
+        setMessageCenterOpen,
+        getMemoryPreferences,
       }),
-    [act, getSnapshot, set, currentContext, presentedSettingsDocument]
+    [act, getSnapshot, set, currentContext, presentedSettingsDocument, composerSubmission, setMessageCenterOpen, getMemoryPreferences]
   )
   const toolActions = useRef(workbenchTools)
   const registeredPageTools = useMemo(() => pageToolRegistry(document), [])
@@ -206,6 +218,7 @@ export function WorkbenchShell(): React.JSX.Element {
     const bridge = window.scholarseed?.workbenchTools
     if (bridge) return connectWorkbenchToolBridge(bridge, () => toolActions.current)
   }, [])
+  const activeLibraryCategory = state.tabs.find((tab) => tab.id === state.activeTab)?.libraryCategory
   useLayoutEffect(() => () => registeredPageTools.dispose(), [registeredPageTools])
   useLayoutEffect(() => {
     registeredPageTools.update(workbenchPageTools(workbenchTools))
@@ -214,7 +227,10 @@ export function WorkbenchShell(): React.JSX.Element {
     workbenchTools,
     state.homeSelectedProjectId,
     state.activeTab,
+    state.activeSession,
     state.mainView,
+    activeLibraryCategory,
+    state.workbenchLayout.open,
     currentPdfIsReady,
   ])
   useEffect(() => {

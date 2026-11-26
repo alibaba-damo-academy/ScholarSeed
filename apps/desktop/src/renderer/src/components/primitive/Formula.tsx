@@ -176,7 +176,6 @@ export function Formula({
         {caption ? (
           <span
             data-testid="formula-caption"
-            title={caption}
             className="min-w-0 truncate [font-weight:var(--vds-fw-regular)]"
           >
             {caption}
@@ -316,12 +315,7 @@ export function AnswerFormula({
     return rendered ? (
       <span className="inline" dangerouslySetInnerHTML={{ __html: rendered.html }} />
     ) : (
-      <span
-        className="font-[var(--vds-font-code)] text-[var(--vds-text-secondary)]"
-        title={t('answer.formulaError')}
-      >
-        {source}
-      </span>
+      <span className="font-[var(--vds-font-code)] text-[var(--vds-text-secondary)]">{source}</span>
     )
   const raw = sourceView || !rendered
   return (
@@ -329,10 +323,7 @@ export function AnswerFormula({
       <div className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)]">
         <div className={CARD_HEADER}>
           {title && (
-            <figcaption
-              title={title}
-              className="mr-auto min-w-0 truncate [font-weight:var(--vds-fw-regular)]"
-            >
+            <figcaption className="mr-auto min-w-0 truncate [font-weight:var(--vds-fw-regular)]">
               {title}
             </figcaption>
           )}

@@ -1057,6 +1057,7 @@ class CodexRuntimeSession:
         config = session_thread_config(
             self._enabled_capabilities,
             frozenset(tool.name for tool in self._request.service_tools),
+            native_plan_enabled=self._request.native_plan_enabled,
         )
         if not native_web_search_supported(intent):
             config[CODEX_WEB_SEARCH_MODE_KEY] = CODEX_WEB_SEARCH_DISABLED_MODE
@@ -1500,6 +1501,7 @@ class CodexRuntimeSession:
             submission_attempts=request.submission_attempts,
             retry_observer=observe_retry if request.retry_authorizer is not None else None,
             output_schema=request.output_schema,
+            artifact_directory=request.artifact_directory,
         )
         self._generation_submitted = True
         self._active_command_id = request.command_id

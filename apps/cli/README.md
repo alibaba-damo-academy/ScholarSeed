@@ -75,3 +75,13 @@ Run `node apps/desktop/scripts/cd/cli.cjs --check` from the repository root to
 test and stage the command with the reviewed Go SDK. Hosts with an approved
 Go module mirror can supply `GOPROXY`. Module versions and contents remain
 bound by `go.mod` and `go.sum`.
+
+CLI preparation retains downloaded modules independently of temporary build output.
+An explicit absolute `GOMODCACHE` takes precedence; otherwise the build-cache Owner
+selects `build/go-modules/<policy-key>` under the existing cache root, keyed by SDK,
+target and both dependency declarations. Identical checkouts can reuse this cache;
+cleanup removes only the build session. `GOCACHE` remains the separate Go object cache.
+Cached modules are verified before and after compilation, and changed dependency
+declarations prevent publication. Caller `GOPROXY` overrides are preserved; checksum
+verification stays enabled. Configure an approved proxy in the launch process rather
+than changing machine-wide Go configuration.

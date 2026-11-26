@@ -94,7 +94,11 @@ import {
   type PdfRecords,
 } from './api'
 import { useWorkspaceController, selectionViewport, useDocumentWorkspace } from './workspace'
-import { documentSelectionReveal } from './workspace'
+import {
+  PDF_PASSAGE_REQUEST_KEY,
+  documentSelectionReveal,
+  type PdfPassageRequest,
+} from './workspace'
 import {
   PDF_COMMENT_TOOL,
   PDF_COPY_FEEDBACK_DURATION_MS,
@@ -103,7 +107,13 @@ import {
 } from './pdf/Tools'
 import { PdfAnnotations } from './pdf/Annotations'
 import { PdfUndoHistory } from './pdf/history'
-import { PdfPageSlot, type PdfFocus, type PdfFocusTarget } from './pdf/Page'
+import {
+  PdfPageSlot,
+  revealPdfPassages,
+  type PdfFocus,
+  type PdfFocusTarget,
+  type PdfPassageLocation,
+} from './pdf/Page'
 import { pdfPlainText } from './pdf/utils'
 import { PdfAnnotation, PdfCommentDraft } from './pdf/Annotation'
 import { documentSelectionInteractionProps } from './focus'
@@ -390,6 +400,7 @@ export function PdfDocument({
   const readingPrevious = useRef({ page: 1, scrollTop: 0, scrollLeft: 0 })
   useEffect(() => () => readingObserver?.flush(), [readingObserver])
   const reading = tab?.viewState
+  const passageRequest = reading?.[PDF_PASSAGE_REQUEST_KEY] as PdfPassageRequest | undefined
   const translationRatio = translationWidthRatio(reading?.[PDF_TRANSLATION_WIDTH_STATE_KEY])
   const translationResize = useRef<PdfTranslationResize | null>(null)
   const isLiterature = session?.source.kind === 'literature'
@@ -476,9 +487,9 @@ export function PdfDocument({
   )
   const [outline, setOutline] = useState<PdfOutlineItem[]>([])
   const [sidecar, setSidecar] = useState<PdfRecordSnapshot | null>(null)
-  const nativeSourcesKey = JSON.stringify(
+  const nativeSources =
     sidecar?.source_revision === session?.revision ? sidecar?.records.native_annotations : undefined
-  )
+  const nativeSourcesKey = nativeSources?.length ? JSON.stringify(nativeSources) : undefined
   const undoHistory = useMemo(() => new PdfUndoHistory(), [session?.documentId, session?.revision])
   const currentUndoHistory = useRef(undoHistory)
   currentUndoHistory.current = undoHistory
@@ -746,6 +757,25 @@ export function PdfDocument({
     }
   }, [active, session?.documentId, session?.revision])
 
+  const preserveReadingPosition = useCallback((): void => {
+    const viewport = viewportRef.current
+    const pageNumber = readingRef.current?.page
+    const page = viewport?.querySelector<HTMLElement>(`[data-testid="pdf-page-${pageNumber}"]`)
+    if (!viewport || !page || typeof pageNumber !== 'number') return
+    const frame = viewport.getBoundingClientRect()
+    const bounds = page.getBoundingClientRect()
+    if (bounds.width <= 0 || bounds.height <= 0) return
+    const clientX = Math.max(bounds.left, Math.min(bounds.right, frame.left + frame.width / 2))
+    const clientY = Math.max(bounds.top, Math.min(bounds.bottom, frame.top + frame.height / 3))
+    zoomAnchorRef.current = {
+      page: pageNumber,
+      x: (clientX - bounds.left) / bounds.width,
+      y: (clientY - bounds.top) / bounds.height,
+      clientX,
+      clientY,
+    }
+  }, [])
+
   useLayoutEffect(() => {
     const host = viewportRef.current
     if (!host) return
@@ -900,6 +930,7 @@ export function PdfDocument({
         return
       }
     }
+    if (focus?.kind === 'passage') return
     if (focus && focus.kind !== 'citation') {
       requestFocus(focus)
       return
@@ -960,6 +991,40 @@ export function PdfDocument({
     if (!page || !pageCount) return
     requestFocus({ kind: 'citation', page })
   }, [citation, pageCount, requestFocus])
+
+  useEffect(() => {
+    if (!active || !passageRequest || !pageCount) return
+    const page = pageNumber(passageRequest.page, pageCount)
+    const segments = passageRequest.segments?.filter((segment) => segment.page >= 1 && segment.page <= pageCount)
+    const expected = segments?.length ? segments : [{ page, text: passageRequest.text }]
+    let cancelled = false
+    void Promise.all(expected.map((segment) => loadPage(segment.page))).then((loaded) => {
+      const viewState = controller.getSnapshot().tabs[tabId]?.viewState
+      if (cancelled || !loaded.every(Boolean) || viewState?.[PDF_PASSAGE_REQUEST_KEY] !== passageRequest) return
+      // Fit the target page before scrolling, especially when the old page has a comment rail.
+      readingIntent.current = 0
+      const next: Record<string, unknown> = { ...viewState, page }
+      delete next[PDF_PASSAGE_REQUEST_KEY]
+      controller.setTabViewState(tabId, next)
+      const locations = new Map<number, PdfPassageLocation>()
+      requestFocus({
+        kind: 'passage',
+        page,
+        segments: expected,
+        onLocate(sequence, matchedPage, location) {
+          locations.set(matchedPage, location)
+          const viewport = viewportRef.current
+          if (!viewport || locations.size !== expected.length) return
+          revealPdfPassages(viewport, [...locations.values()], () => {
+            setFocus((current) => (current?.sequence === sequence ? undefined : current))
+          })
+        },
+      })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [active, controller, loadPage, pageCount, passageRequest, requestFocus, tabId])
 
   const consumedAnnotationFocus = useRef<AnnotationFocus | undefined>(undefined)
   useEffect(() => {
@@ -1752,13 +1817,17 @@ export function PdfDocument({
     if (!host) return
     if (selections.length && selectionDragSpan === null) window.getSelection()?.removeAllRanges()
     const elements = Array.from(host.querySelectorAll<HTMLElement>('.vds-pdf-page'))
-    const page = mostVisiblePage(
-      elements.map((element) => {
-        const { top, bottom } = element.getBoundingClientRect()
-        return { page: Number(element.dataset.page), top, bottom }
-      }),
-      host.getBoundingClientRect()
-    )
+    const userScroll = Date.now() < readingIntent.current
+    if (userScroll && focus?.kind === 'passage') setFocus(undefined)
+    const page = focus?.kind === 'passage' && !userScroll
+      ? focus.page
+      : mostVisiblePage(
+          elements.map((element) => {
+            const { top, bottom } = element.getBoundingClientRect()
+            return { page: Number(element.dataset.page), top, bottom }
+          }),
+          host.getBoundingClientRect()
+        )
     if (page && selectionDragSpan)
       setSelectionDragSpan((current) =>
         current && current.focus !== page ? { ...current, focus: page } : current
@@ -1772,7 +1841,7 @@ export function PdfDocument({
       'scroll',
       readingPrevious.current,
       position,
-      Date.now() < readingIntent.current
+      userScroll
     )
     readingPrevious.current = position
     if (page && page !== readingRef.current?.page) update({ page })
@@ -1812,23 +1881,6 @@ export function PdfDocument({
     cropStart.current = undefined
     setCropBox(null)
   }, [])
-  const preserveReadingPosition = (): void => {
-    const viewport = viewportRef.current
-    const page = viewport?.querySelector<HTMLElement>(`[data-testid="pdf-page-${currentPage}"]`)
-    if (!viewport || !page) return
-    const frame = viewport.getBoundingClientRect()
-    const bounds = page.getBoundingClientRect()
-    if (bounds.width <= 0 || bounds.height <= 0) return
-    const clientX = Math.max(bounds.left, Math.min(bounds.right, frame.left + frame.width / 2))
-    const clientY = Math.max(bounds.top, Math.min(bounds.bottom, frame.top + frame.height / 3))
-    zoomAnchorRef.current = {
-      page: currentPage,
-      x: (clientX - bounds.left) / bounds.width,
-      y: (clientY - bounds.top) / bounds.height,
-      clientX,
-      clientY,
-    }
-  }
   const toggleNavigation = (): void => {
     const viewport = viewportRef.current
     const constrained = constrainedNavigationRef.current
@@ -2142,6 +2194,7 @@ export function PdfDocument({
         }
         closeLabel={t('reading.close')}
         expanded={expandedPanel === activeDocumentPanel.id}
+        floating={activeDocumentPanel.floating}
         inline={resizableDocumentPanel}
         icon={activeDocumentPanel.icon ?? <NotepadText size={16} />}
         testId={`document-panel-${activeDocumentPanel.id}`}
@@ -2155,7 +2208,8 @@ export function PdfDocument({
           documentPanels.toggle(activeDocumentPanel.id)
         }}
         onToggleExpanded={
-          activeDocumentPanel.headerActions && !activeDocumentPanel.resizable
+          activeDocumentPanel.floating ||
+          (activeDocumentPanel.headerActions && !activeDocumentPanel.resizable)
             ? undefined
             : () => {
                 preserveReadingPosition()
@@ -2585,7 +2639,6 @@ export function PdfDocument({
                             <TabsTrigger
                               value="search"
                               aria-label={t('searchTab')}
-                              title={t('searchTab')}
                               className="ml-auto min-w-0 flex-none px-[var(--vds-space-2)]! whitespace-nowrap"
                             >
                               <Icon name="search" size={15} />
@@ -2942,7 +2995,7 @@ export function PdfDocument({
                 >
                   <div
                     data-testid="pdf-pages-track"
-                    className={`box-border min-h-full${rightPanelOpen && !readingPanelOpen ? ' min-w-[calc(100%+var(--vds-layout-pdf-panel-width))] pr-[var(--vds-layout-pdf-panel-width)]' : ' min-w-full'}`}
+                    className={`box-border min-h-full${rightPanelOpen && !readingPanelOpen && !activeDocumentPanel?.floating ? ' min-w-[calc(100%+var(--vds-layout-pdf-panel-width))] pr-[var(--vds-layout-pdf-panel-width)]' : ' min-w-full'}`}
                   >
                     {!pageCount && loadError === null && (
                       <div className="px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] [overflow-wrap:anywhere]">
@@ -2971,9 +3024,12 @@ export function PdfDocument({
                           }
                           search={query}
                           focus={
-                            focus?.page === number &&
-                            (focus.kind !== 'citation' ||
-                              citationPages?.some((target) => target.page === number))
+                            focus &&
+                            (focus.kind === 'passage'
+                              ? focus.segments.some((segment) => segment.page === number)
+                              : focus.page === number &&
+                                (focus.kind !== 'citation' ||
+                                  citationPages?.some((target) => target.page === number)))
                               ? focus
                               : undefined
                           }

@@ -69,6 +69,7 @@ from service.identity.utils import (  # noqa: E402
     OWNERSHIP_AXIS_STATE,
 )
 from service.platform.activity import Activities  # noqa: E402
+from service.platform.latency import RequestPhases  # noqa: E402
 from service.workbench.domain.model import WorkbenchFormatPolicy  # noqa: E402
 
 PASS = 0
@@ -179,19 +180,14 @@ class _Events:
         return ()
 
     @staticmethod
-    def activity_snapshot(_session_id: str) -> list[dict[str, object]]:
-        return []
-
-    @staticmethod
-    def turn_activity_snapshot(_session_id: str) -> dict[str, object]:
-        return {}
-
-    @staticmethod
-    def decorate_history(
-        _session_id: str,
+    def history_snapshot(
+        session_id: str,
         turns: list[dict[str, object]],
-    ) -> list[dict[str, object]]:
-        return turns
+        *,
+        phases: RequestPhases | None = None,
+        compact_activity: bool = False,
+    ) -> tuple[list[dict[str, object]], list[dict[str, object]], list[dict[str, object]]]:
+        return turns, [], []
 
     async def open(self, _session_id: str, _from_seq: int):
         # 空循环让本函数成为 async generator, 又不必用恒假条件。
@@ -739,7 +735,7 @@ async def test_directory_preparation_yields_and_keeps_lock(workspace: Path) -> N
             await asyncio.sleep(0.02)
             check(
                 "cancelled create retains serialization until disk work ends",
-                not opened.done() and service._open_lock.locked(),
+                not opened.done() and service._operations._active == 1,
             )
         finally:
             release.set()
@@ -747,7 +743,7 @@ async def test_directory_preparation_yields_and_keeps_lock(workspace: Path) -> N
                 await opened
             except asyncio.CancelledError:
                 pass
-        check("directory completion releases serialization", not service._open_lock.locked())
+        check("directory completion releases serialization", service._operations._active == 0)
 
 
 def main() -> int:

@@ -64,6 +64,7 @@ declare module 'i18next' {
             "markAllRead": "全部标为已读"
         },
         "models": {
+            "saveUnconfirmed": "保存结果尚未确认。请先核对连接列表再决定是否重新保存，当前编辑内容已保留。",
             "loadFailed": "模型服务加载失败，请重试。",
             "deleteFailed": "删除该端点失败",
             "enabledCount": "{{enabled}} / {{total}} 已启用",
@@ -164,6 +165,8 @@ declare module 'i18next' {
             "launcherMaintenanceRequired": "已安装的启动器需要升级。请正常退出书深，从官方渠道下载最新安装器并安装到原目录，然后重新打开。应用内更新不能替换此启动器。",
             "preparationConnectionClosed": "更新准备连接已断开，请重试准备。",
             "preparationFailed": "无法准备更新，请重试准备。",
+            "preflightStorageFull": "磁盘空间不足，无法检查本地导入任务。请释放磁盘空间后重试更新。",
+            "preflightImportStoreUnavailable": "书深无法检查本地导入任务数据库。请检查磁盘剩余空间和数据目录写入权限，再重试更新。若仍失败，请重启书深。",
             "installationInProgress": "更新正在安装。书深将自动退出以完成安装，请稍候再打开。",
             "installationFailed": "更新安装失败。请退出并重新打开书深；若仍无法启动，请重新安装最新版本，并在反馈中附上更新诊断日志。",
             "activationRecoveryRequired": "更新交接结果尚未确认。请退出并重新打开书深；若仍出现此提示，请从官网下载最新版本重新安装，并在反馈中附上更新诊断日志。",
@@ -463,7 +466,7 @@ declare module 'i18next' {
             "directorySnapshot": "发布时的只读目录快照；源目录后续修改或删除不会改变此版本。点击文件在工作台查看。",
             "directoryLabel": "只读目录快照",
             "directoryReadOnly": "只读快照",
-            "directoryOpenSourceMac": "在访达中打开源文件夹",
+            "directoryOpenSourceMac": "访达中打开",
             "directoryOpenSource": "打开源文件夹",
             "directoryLoading": "正在读取目录快照…",
             "directoryEmpty": "此目录快照为空。",
@@ -618,6 +621,8 @@ declare module 'i18next' {
             "loading": "上下文仍在加载，请稍后再试。",
             "updated": "上下文已被其他窗口更新，已同步最新版本。",
             "saveFailed": "上下文保存失败：{{detail}}",
+            "saveReconciled": "未收到保存确认。已重新读取上下文，请核对当前选择。",
+            "saveUnconfirmed": "未能确认保存结果，请重新读取上下文。",
             "syncFailed": "资料已更新，但当前上下文同步失败：{{detail}}",
             "loadFailed": "上下文加载失败，请重试。",
             "initializeFailed": "新会话上下文初始化失败，请重试。",
@@ -1271,6 +1276,7 @@ declare module 'i18next' {
             "createFailed": "无法创建项目，请重试。",
             "folderBusy": "所选文件夹或其上级、下级目录可能已被其他项目占用。请选择其他文件夹，或移除占用目录的项目后重试。",
             "saveFailed": "保存失败",
+            "outcomeUnconfirmed": "暂时无法确认项目操作结果。请先在项目列表中核对，再决定是否重试。",
             "removeFailed": "移除失败",
             "created": "已创建项目 {{name}}",
             "renamed": "已重命名为 {{name}}",
@@ -1505,7 +1511,6 @@ declare module 'i18next' {
             },
             "errors": {
                 "reportTooLarge": "操作记录仍超过 2 MiB，反馈尚未提交。请减少操作步骤后重试；这不是截图大小限制。",
-                "screenshotLimit": "本次反馈最多添加 5 张截图。",
                 "capture_failed": "页面截图失败，请重试。",
                 "capture_empty": "页面截图为空，请重试。",
                 "capture_too_large": "页面截图超过大小限制。",
@@ -1963,6 +1968,9 @@ declare module 'i18next' {
             "itemNamed": "{{kind}}：{{name}}",
             "unknownError": "未知错误",
             "queueCheckUnknown": "消息入队结果暂时无法确认，请在待处理消息中检查发送结果。",
+            "reviewFailedReceiptTitle": "核对待处理消息",
+            "reviewFailedReceiptDetail": "服务端仍显示上一次失败，本次重发结果尚未确认。采用当前记录后，可以另行选择重发或撤回。",
+            "reviewFailedReceiptAccept": "采用当前记录",
             "resourceWaitTimeout": "等待运行资源超时，消息已保留，请重新发送。",
             "resourceWaitBlocked": "上一轮仍有后台任务运行，消息已保留。请先终止后台任务或重启会话后再发送。",
             "resourceWaitPendingHil": "上一轮仍有待回答的问题，消息已保留。请先处理问题卡，再重新发送。",
@@ -2579,6 +2587,8 @@ declare module 'i18next' {
                 "probeSuggestionNotFound": "请检查 Base URL 是否填写完整（例如到版本号为止），然后重新测试连接。",
                 "probeReasonStatus": "端点返回错误状态 {{status}}",
                 "probeSuggestionStatus": "请检查服务地址与 API Key，或稍后重试。",
+                "probeReasonTimeout": "模型端点未在时限内返回完整响应。",
+                "probeSuggestionTimeout": "请检查端点状态，再重新测试连接。",
                 "probeReasonNetwork": "无法连接到该服务地址",
                 "probeSuggestionNetwork": "请检查网络与 Base URL 后重试。",
                 "probeReasonProtocol": "该连接声明的接口协议不受支持",
@@ -2589,6 +2599,8 @@ declare module 'i18next' {
                 "probeSuggestionNoModels": "请手动填写模型名，或确认服务地址支持模型列表接口。",
                 "probeReasonModelRejected": "模型 {{model}} 在该端点调用失败，上游返回：{{upstream}}",
                 "probeSuggestionModelRejected": "请更换模型后重试，或确认该端点与模型支持 Responses 协议。",
+                "probeReasonInvalidResponse": "模型配置服务返回了无效响应（HTTP {{status}}）",
+                "probeSuggestionInvalidResponse": "请稍后重新读取模型配置。",
                 "probeReasonGeneric": "连接测试未通过",
                 "probeSuggestionGeneric": "请检查服务地址与 API Key 后重试。",
                 "apiNo": "不修改则留空"
@@ -2831,6 +2843,7 @@ declare module 'i18next' {
             "autoDownload": "自动下载更新",
             "autoDownloadHelp": "在后台下载并准备新版本，完成后由你选择重启。关闭后可手动下载。",
             "confirmRestartTitle": "确认重启并更新？",
+            "confirmRestartLatestReady": "确认时将安装已准备就绪的最新版本。",
             "confirmRestartDetail": "更新会重启应用，并中断所有项目中正在运行的任务。重启后可点击「继续」或发送新消息接着处理；继续时会先检查已有结果，避免重复执行。建议等任务完成后再更新。",
             "confirmRestart": "仍然重启并更新",
             "confirmRestartFailed": "未能发起更新，请稍后重试。",
@@ -3260,7 +3273,7 @@ declare module 'i18next' {
             "commandNotFound": "命令中的程序或语句不存在。",
             "permissionDenied": "当前步骤没有执行权限。",
             "fileMissing": "要查找的文件或目录不存在。",
-            "nonzero": "命令未成功完成（退出码 {{code}}）。",
+            "nonzero": "命令未成功完成。",
             "unknown": "命令未成功完成，原因尚不明确。",
             "toolFailed": "此工具步骤未成功完成。",
             "failedHelp": "此步骤可能影响任务结果；AI 可以继续尝试处理。原始信息仅供排查。",
@@ -3454,6 +3467,10 @@ declare module 'i18next' {
                 "message": "ChatGPT 订阅连接不支持此请求使用的能力。",
                 "action": "请切换到支持该能力的模型来源，或新建不使用该能力的任务；保持当前请求不变并点击继续仍会失败。任务历史已保留。"
             },
+            "historyContent": {
+                "message": "当前模型无法接收这段对话中的部分历史内容。",
+                "action": "请切换模型，或通过「降级接续」将可见文字带入新任务。"
+            },
             "subscriptionLimit": {
                 "message": "ChatGPT 订阅额度已用完，本次生成已停止。",
                 "action": "已生成的内容、本轮问题和上下文已保留。等待订阅额度重置，或切换到其他模型来源后重新发起生成。"
@@ -3464,6 +3481,10 @@ declare module 'i18next' {
             "title": "回答生成失败",
             "frame": "模型服务返回了无法识别的错误。",
             "runtime": "请求未能到达 Codex Runtime。",
+            "outputLimit": {
+                "message": "本次生成已达到模型输出上限。",
+                "action": "已生成内容、本轮问题和上下文已保留。可继续任务生成剩余内容，或切换模型后继续。"
+            },
             "quota": {
                 "message": "模型限流",
                 "action": "请稍后重试或切换模型。"
@@ -3543,8 +3564,9 @@ declare module 'i18next' {
             "skill": "使用技能 {{name}}"
         },
         "context": {
-            "compacting": "正在整理上下文…",
-            "compacted": "上下文已压缩，正在继续执行"
+            "compacting": "正在压缩上下文…",
+            "compacted": "上下文已自动压缩",
+            "compactionIncomplete": "上下文整理未完成。"
         },
         "artifactFailure": {
             "missing": "文件不存在，未能展示产物。",
@@ -3657,7 +3679,7 @@ declare module 'i18next' {
             "overviewTitle": "记忆概览",
             "dimensions": {
                 "personal_context": "个人背景",
-                "collaboration_process": "协作方式",
+                "collaboration_arrangements": "协作方式",
                 "research_question": "研究关注",
                 "research_implementation": "研究安排与进展",
                 "output_requirements": "内容与表达要求"
@@ -3678,101 +3700,1608 @@ declare module 'i18next' {
         }
     },
     "examples": {
+        "processTemplate": {
+            "reviewEmptyTitle": "尚未生成科研综述",
+            "reviewEmptyDescription": "暂无可供综述的文献，请调整检索条件或补充研究材料。",
+            "researchErrorTitle": "科研资料获取失败",
+            "paperTitles": {
+                "item0": "单细胞 RNA 测序解析肺癌免疫细胞异质性",
+                "item1": "空间转录组揭示肿瘤边缘的免疫排斥",
+                "item2": "多组学整合识别治疗响应相关细胞状态",
+                "item3": "批次校正对稀有免疫细胞识别的影响",
+                "item4": "组织切片分辨率与空间邻域推断",
+                "item5": "T 细胞受体谱系与克隆扩增关联分析",
+                "item6": "肿瘤相关巨噬细胞的代谢状态转换",
+                "item7": "细胞通讯模型的配体受体验证",
+                "item8": "病理图像与转录组联合表征",
+                "item9": "独立队列中的细胞注释迁移评估",
+                "item10": "差异表达分析中的样本层级伪重复",
+                "item11": "空间解卷积的参考图谱选择",
+                "item12": "免疫检查点治疗前后的细胞状态轨迹",
+                "item13": "低质量样本过滤对通路富集的影响",
+                "item14": "多中心数据中的生存分析校准",
+                "item15": "蛋白表达与 RNA 信号的一致性核验",
+                "item16": "肿瘤微环境图神经网络的外部验证",
+                "item17": "预印本文献筛选与版本追踪策略",
+                "item18": "公开数据集的患者重叠与泄漏审计",
+                "item19": "可复现单细胞分析环境与计算成本"
+            },
+            "paperNotes": {
+                "item0": "核对免疫细胞分群与患者间差异",
+                "item1": "比较肿瘤中心和边缘的浸润特征",
+                "item2": "保留治疗响应标签与时间点",
+                "item3": "检查稀有群体是否被过度校正",
+                "item4": "报告切片厚度及空间分辨率",
+                "item5": "区分克隆扩增与细胞数量变化",
+                "item6": "与代谢通路和蛋白标记交叉验证",
+                "item7": "优先保留具有实验验证的相互作用",
+                "item8": "按患者划分训练和验证数据",
+                "item9": "报告迁移后的未知细胞比例",
+                "item10": "统计检验以患者为独立单位",
+                "item11": "比较参考谱与组织来源的匹配度",
+                "item12": "保留治疗时间点和配对关系",
+                "item13": "记录过滤阈值与敏感性分析",
+                "item14": "报告校准曲线与外部验证指标",
+                "item15": "单独标记 RNA 与蛋白不一致的结果",
+                "item16": "评估跨中心泛化而非仅内部准确率",
+                "item17": "关联修订版本与纳入排除原因",
+                "item18": "检查数据集间患者身份重复",
+                "item19": "记录依赖锁定、随机种子与运行时间"
+            },
+            "researchError": "文献来源暂不可用，已保留筛选条件，请稍后重试。",
+            "reviewHeadings": {
+                "item0": "研究范围与纳入标准",
+                "item1": "数据质控与整合",
+                "item2": "细胞状态与空间邻域",
+                "item3": "统计验证与复现",
+                "item4": "局限与后续研究"
+            },
+            "reviewSummaries": {
+                "item0": "聚焦肺癌免疫微环境，按患者、治疗阶段与材料来源记录纳入边界。",
+                "item1": "比较质控阈值和批次校正，保留稀有细胞并检查患者重叠。",
+                "item2": "结合细胞注释、克隆谱系与空间邻域，区分相关线索和因果证据。",
+                "item3": "采用患者层级统计和独立队列验证，记录代码环境与计算预算。",
+                "item4": "示例材料尚未核验全文，需补充实验验证并追踪预印本更新。"
+            },
+            "records": "执行记录",
+            "research": "科研结果与综述",
+            "content": "执行内容",
+            "execution": "执行状态",
+            "feedback": "反馈状态",
+            "status": "状态",
+            "success": "成功",
+            "error": "异常",
+            "expired": "过期",
+            "completed": "已完成",
+            "interrupted": "已中断",
+            "failed": "已失败",
+            "running": "进行中",
+            "paused": "待继续",
+            "tool": "工具执行",
+            "authorization": "授权",
+            "clarification": "澄清",
+            "compression": "上下文压缩",
+            "search": "网页检索",
+            "info": "提示类",
+            "warning": "警示类",
+            "withAction": "含操作按钮",
+            "overviewType": "概览类型",
+            "schedule": "定时任务",
+            "sources": "任务引用来源",
+            "artifacts": "产物",
+            "memory": "记忆",
+            "display": "显示内容",
+            "normal": "默认",
+            "overflow": "超出",
+            "empty": "空态",
+            "fullOverview": "对话内任务概览面板",
+            "count": "数据量",
+            "twenty": "20 条",
+            "five": "5 条",
+            "cohort": "研究队列",
+            "cohortQuestion": "差异表达分析应使用哪个队列？",
+            "cohortAnswer": "使用治疗前基线队列，排除低质量样本。",
+            "sampleNotice": "科研场景示例数据，仅用于布局与交互演示。",
+            "researchTitle": "单细胞多组学与肿瘤微环境：方法与验证",
+            "researchIntent": "比较细胞注释、批次校正与空间验证方法，整理可复现实验边界。",
+            "requests": {
+                "tool": "对 RNA-seq 计数矩阵执行质控，并生成差异表达分析报告。",
+                "authorization": "授权分析脚本读取计数矩阵并写入研究结果目录。",
+                "clarification": "开始生存分析前，请确认患者队列的纳入标准。",
+                "compression": "整理单细胞分析长对话，保留样本筛选条件与实验决策。",
+                "search": "检索空间转录组在肿瘤免疫微环境中的应用与验证方法。"
+            },
+            "outcomes": {
+                "completed": "本轮处理已完成，研究记录与中间结果已保留。",
+                "interrupted": "已停止当前轮次，可核对现有结果后继续。",
+                "failed": "本轮执行失败，请核对输入数据和运行环境。"
+            },
+            "compressionStates": {
+                "success": "上下文已压缩，保留队列定义、统计方法与待办事项。",
+                "error": "压缩失败，原始上下文仍保留。",
+                "expired": "压缩请求已过期，等待下一次上下文整理。"
+            },
+            "alert": {
+                "info": {
+                    "title": "发现可恢复的研究记录",
+                    "description": "检测到上次未完成的文献筛选草稿，可恢复筛选条件后继续。",
+                    "action": "恢复草稿"
+                },
+                "warning": {
+                    "title": "外部文献服务暂时限流",
+                    "description": "已保存当前检索进度，稍后可继续获取其余文献。",
+                    "action": "继续检索"
+                },
+                "error": {
+                    "title": "差异表达分析失败",
+                    "description": "计数矩阵缺少样本分组列，请补充元数据后重试。",
+                    "action": "重试分析"
+                }
+            },
+            "overviewRows": {
+                "schedule": {
+                    "item0": "每周一 09:00 · 肿瘤免疫研究进展",
+                    "item1": "每月 1 日 · 更新空间组学综述",
+                    "item2": "周五 16:00 · 复核预印本",
+                    "item3": "每日 08:30 · 单细胞方法追踪",
+                    "item4": "每周三 · 整理实验组会",
+                    "item5": "每月 15 日 · 更新数据集",
+                    "item6": "周日 · 汇总待阅读全文"
+                },
+                "sources": {
+                    "item0": "实验方案 v3.pdf",
+                    "item1": "TCGA-LUAD 临床队列",
+                    "item2": "空间转录组技术路线.md",
+                    "item3": "PubMed 检索式与纳入标准",
+                    "item4": "10x Visium 质控记录",
+                    "item5": "免疫细胞标注参考表",
+                    "item6": "统计分析计划.R"
+                },
+                "artifacts": {
+                    "item0": "差异表达分析报告.md",
+                    "item1": "通路富集结果.csv",
+                    "item2": "细胞类型注释.tsv",
+                    "item3": "样本质控图.png",
+                    "item4": "研究组会汇报.pptx",
+                    "item5": "生存分析.R",
+                    "item6": "可复现环境.yml"
+                },
+                "memory": {
+                    "item0": "研究背景 · 肿瘤免疫微环境",
+                    "item1": "协作约定 · 报告附复现命令",
+                    "item2": "表达偏好 · 优先中文摘要",
+                    "item3": "研究重点 · 空间邻域与免疫浸润",
+                    "item4": "当前进度 · 等待独立队列验证",
+                    "item5": "方法偏好 · 报告效应量与置信区间",
+                    "item6": "数据约束 · 排除低质量样本"
+                }
+            }
+        },
+        "conversationTemplate": {
+            "imageGeneration": "量子态制备与纠错电路图",
+            "paperReference": "文献引用",
+            "fileReference": "文件引用",
+            "paperQuote": "综述草案将方法分为序列表示、几何约束与生成建模三类，计划在低同源序列子集上核对精度与失败案例；该段为研究方案示例。",
+            "fileQuote": "实验记录要求按序列家族固定训练与测试划分，保存去重阈值、随机种子及结构质量筛选规则。",
+            "webQuote": "数据库使用笔记提示先核对结构条目的版本、缺失残基与实验方法，再确定是否纳入比较集合。",
+            "secondFileQuote": "消融计划保留相同的数据划分与计算预算，分别去除几何约束和模板输入，记录各组的误差分布。",
+            "clarificationRequest": "准备复现低同源蛋白质结构预测基线。请先确认本轮关注的目标、需要交付的材料，以及计算资源和数据使用限制。",
+            "imageProtein": "蛋白质结构与精度评估图",
+            "imageWeather": "全球天气预测误差分析图",
+            "imageDepth": "人类与推理模型偏好评测图",
+            "readStructure": "读取结构文件并运行分析",
+            "replaceResults": "重新生成并替换评测结果",
+            "fileTypes": "文件类型",
+            "fileCounts": "文件数量",
+            "multipleFiles": "多个文件",
+            "artifactMixed": "文件与图片混排",
+            "slides": "蛋白质结构预测组会.pptx",
+            "paper": "结构验证方案.pdf",
+            "markerTypes": "标记类型",
+            "sourcesFooter": "消息流底部引用来源",
+            "inlineMarkers": "对话内引用标记",
+            "citedAnswer": "结构预测方案需同时比较序列表示与几何约束，并记录数据划分、评价指标和复现条件。",
+            "validationAnswer": "实验记录还应核对检索来源、原始数据与多个评估文档。",
+            "questionTypes": "问题类型",
+            "singleChoice": "单选",
+            "multipleChoice": "多选",
+            "textQuestion": "填写",
+            "clarificationFlow": "澄清全流程",
+            "clarificationFlowDescription": "依次回答研究重点、输出形式和补充要求，核对答案后提交；仅更新本地示例。",
+            "permissionTypes": "权限类型",
+            "displayContent": "展示内容",
+            "beforeConfirm": "确认前",
+            "afterConfirm": "确认后",
+            "expired": "已过期",
+            "authorizationFlow": "对话内文献授权流程",
+            "authorizationRequest": "请精读以下三篇研究文献，提取方法、评测数据与可复现性信息。继续前，请确认本次任务可访问的文献范围。",
+            "paperStructure": "蛋白质结构预测方法综述.pdf",
+            "paperForecast": "全球中期天气预测评测.pdf",
+            "paperDepth": "单目深度估计实验记录.pdf",
+            "authorizationAllowed": "已确认本次任务可读取选中的 {{count}} 篇文献，下一步提取研究方法和证据。此处仅演示授权流程。",
+            "authorizationDenied": "本次文献访问已拒绝，不继续读取；可重置示例后调整范围。"
+        },
+        "researchSamples": {
+            "question": "研究问题：请比较蛋白质结构预测中序列表示、几何约束与扩散建模三条技术路线，重点说明各自解决什么问题。",
+            "scope": "检索范围：以近年的方法论文、公开评测和可复现实验为线索。请记录检索日期；预印本与经过同行评审的版本分开列出。",
+            "methods": "方法梳理：分别整理输入特征、模型结构、训练目标和推理流程；相似的方法先归为一组，再说明关键差异。",
+            "data": "数据核对：记录训练集、验证集与测试集的来源和截止日期，检查同源序列、重复结构及时间划分可能带来的信息泄漏。",
+            "metrics": "评价指标：同时关注结构精度、置信度、推理耗时和计算资源。不同数据集上的数值不要直接放在同一排名里比较。",
+            "controls": "对照实验：优先寻找同一数据划分、相近计算预算下的基线；对缺少消融实验的结论注明证据不足。",
+            "uncertainty": "不确定性：区分单次运行结果与多随机种子统计，保留置信区间、失败案例，以及作者报告的适用边界。",
+            "evidence": "证据追踪：为每项核心判断保留论文题目、章节、图表编号和原文摘录。摘要支持的结论不要写成已验证的完整实验结果。",
+            "limitations": "局限讨论：单体与复合物、静态结构与构象变化分别讨论；不能仅凭一个公开榜单推断真实实验条件下的表现。",
+            "reproducibility": "复现准备：检查代码仓库、权重许可、依赖版本与运行参数。未公开的训练细节列入待确认事项。",
+            "output": "期望产出：先给出方法对照表，再写研究脉络、争议点和证据缺口；最后列出值得精读的论文及推荐阅读顺序。",
+            "nextStep": "下一步：从一个可复现的轻量基线开始，设计数据泄漏检查与消融方案。本消息是研究任务示例，不包含已完成的实验结论。",
+            "annotationDesign": "实验设计草案建议按序列家族划分数据，并保留独立的时间外测试集。",
+            "annotationEvidence": "综述表中的推理时间来自不同硬件设置，尚不能据此判断方法的计算效率。",
+            "commentDesign": "请检查同源序列是否跨集合，并把去重阈值写入复现实验记录。",
+            "commentEvidence": "补充 GPU 型号、批大小和输入长度后，再比较单样本推理耗时。",
+            "selectionPurpose": "研究目的 · 引言",
+            "selectionData": "数据划分 · 方法",
+            "selectionValidation": "验证方案 · 实验",
+            "quotePurpose": "本研究拟考察几何先验能否改善低同源序列条件下的结构预测；当前摘录说明研究目标，尚不代表实验结论。",
+            "quoteData": "拟以蛋白质家族为单位划分训练与评测数据，避免近重复序列同时进入两个集合；划分清单需要随实验版本保存。",
+            "quoteValidation": "验证计划包含多随机种子重复、去除几何约束的消融组，以及独立测试集上的误差分布分析。"
+        },
+        "messageExamples": {
+            "regular": "常规消息",
+            "edit": "编辑文字消息",
+            "editDescription": "复用真实会话的消息编辑器，编辑、取消后检查消息展示。",
+            "localEdit": "此处仅演示本地消息编辑，不创建真实任务分支。"
+        },
+        "contextExamples": {
+            "categories": "示例分类",
+            "types": "引用类型",
+            "states": "状态",
+            "description": "{{type}}在{{state}}时的组件展示与交互。",
+            "items": {
+                "image": "图片",
+                "file": "文件",
+                "annotation": "注释",
+                "selection": "划词",
+                "skill": "技能引用",
+                "session": "消息引用",
+                "images": "多图片",
+                "files": "多文件",
+                "mixed": "所有类型混排"
+            }
+        },
+        "detail": {
+            "upstreamPurpose": "用于在会话生成的界面中组合{{name}}。",
+            "upstreamUsage": "用于调整示例数据并比较对话与画布中的真实呈现，保留原有 JSON 编辑与交互操作。",
+            "combinationNames": {
+                "primarySecondary": "主次操作",
+                "normalPrimary": "核心与普通操作",
+                "ghostPrimary": "主操作与弱操作",
+                "dangerPair": "危险操作组合"
+            },
+            "combinationUsage": {
+                "primarySecondary": "用于区分同一区域内的主要动作与次要动作。",
+                "normalPrimary": "用于在常规工具旁突出核心操作。",
+                "ghostPrimary": "用于突出主要动作，并降低辅助操作的视觉权重。",
+                "dangerPair": "用于区分不可逆操作与安全退出操作。"
+            },
+            "save": "保存",
+            "download": "下载文献",
+            "newProject": "新建项目",
+            "cancel": "取消",
+            "confirm": "确定",
+            "delete": "删除",
+            "submit": "提交",
+            "names": {
+                "link": "链接/Link",
+                "label-form": "标签与表单/Label/Form",
+                "alert": "提示/Alert",
+                "alert-dialog": "提示弹窗/AlertDialog",
+                "progress-avatar": "进度与头像/Progress/Avatar",
+                "calendar": "日历/Calendar",
+                "carousel": "轮播/Carousel",
+                "chart": "图表/Chart",
+                "empty-copy": "空状态与复制按钮/EmptyState/CopyButton",
+                "ellipsis-text": "省略文本/EllipsisText",
+                "floating-toolbar": "浮动工具栏/FloatingToolbar",
+                "loading-overlay": "加载遮罩/LoadingOverlay",
+                "table-pagination": "表格与分页/Table/Pagination",
+                "breadcrumb": "面包屑 Breadcrumb",
+                "collapsible": "折叠/Collapsible",
+                "tabs": "标签页/Tabs",
+                "accordion": "手风琴/Accordion",
+                "scroll-area": "滚动区域/ScrollArea",
+                "slider": "滑块/Slider",
+                "input-otp": "验证码输入/InputOTP",
+                "command": "命令面板/Command",
+                "context-menu": "右键菜单/ContextMenu",
+                "dialog": "对话框/Dialog",
+                "dropdown-menu": "下拉菜单/DropdownMenu",
+                "hover-card": "悬浮卡片/HoverCard",
+                "menubar": "菜单栏/Menubar",
+                "navigation-menu": "导航菜单/NavigationMenu",
+                "navigation-tabs": "页签导航/NavigationTabs",
+                "popover": "弹出层/Popover",
+                "resizable": "可调整尺寸/Resizable",
+                "toggle-group": "切换与切换组/Toggle/ToggleGroup",
+                "tooltip": "工具提示/Tooltip",
+                "toast": "通知/Toast",
+                "sheet-drawer": "侧边面板与抽屉/Sheet/Drawer",
+                "button": "按钮/Button",
+                "icon-button": "图标按钮/IconButton",
+                "input": "输入框/Input",
+                "badge": "徽标/Badge",
+                "tag": "标签/Tag",
+                "card": "卡片/Card",
+                "divider": "分割线/Divider",
+                "switch": "开关/Switch",
+                "checkbox": "复选框/Checkbox",
+                "radio": "单选框/Radio",
+                "textarea": "多行输入/Textarea",
+                "select": "选择器/Select",
+                "loading": "加载/Loading",
+                "theme": "主题色/Theme",
+                "token-swatches": "令牌色板/TokenSwatches",
+                "attachments": "附件/Attachments",
+                "icon-font": "图标库/Icons",
+                "markdown": "Markdown 渲染/Markdown",
+                "transition-progress": "过渡进度/Progress",
+                "account-panel": "账号面板/AccountPanel",
+                "chrome": "窗口框架/Chrome",
+                "composer": "输入框/Composer",
+                "feedback": "反馈/Feedback",
+                "file-context-menu": "文件菜单/FileContextMenu",
+                "model-menu": "模型菜单/ModelMenu",
+                "project-form": "项目表单/ProjectForm",
+                "research-context": "研究上下文/ResearchContext",
+                "session-artifacts": "会话产物/SessionArtifacts",
+                "session-context-menu": "会话菜单/SessionContextMenu",
+                "session-title": "会话标题/SessionTitle",
+                "sidebar": "侧边栏/Sidebar",
+                "skill-refs": "技能引用/SkillRefs",
+                "status-strip": "状态条/StatusStrip",
+                "stream": "消息流/Stream",
+                "task-monitor": "任务监控/TaskMonitor",
+                "todo-panel": "待办面板/TodoPanel",
+                "workspace-files": "项目文件/WorkspaceFiles",
+                "page": "页面布局/Page",
+                "image-preview": "图片预览/ImagePreview",
+                "conversation-messages": "消息/Message",
+                "conversation-images": "图片/Images",
+                "conversation-files": "文件/Files",
+                "conversation-context": "引用与上下文/Context",
+                "conversation-artifact-files": "文件产物/FileArtifacts",
+                "conversation-artifact-images": "图片产物/ImageArtifacts",
+                "conversation-citation-sources": "引用来源/Sources",
+                "conversation-citation-markers": "引用标记/Citations",
+                "conversation-confirmation": "确认卡片/Confirmation",
+                "conversation-approval": "授权确认/Approval",
+                "conversation-clarify": "澄清卡片/Clarification",
+                "conversation-tools": "工具执行/ToolExecution",
+                "conversation-plan": "执行计划/Plan",
+                "conversation-exceptions": "异常与中断/Exceptions",
+                "conversation-results": "科研结果与综述",
+                "conversation-review": "文献综述/LiteratureReview",
+                "conversation-canvas": "画布/Canvas",
+                "conversation-openui": "生成界面/OpenUI",
+                "conversation-artifacts": "conversation-artifacts",
+                "conversation-citations": "conversation-citations",
+                "conversation-processing": "conversation-processing",
+                "prototype-overview": "总览与通用约定/Overviewandconventions",
+                "markdown-text": "文本（标题 / 正文）/Text(headings/body)",
+                "markdown-lists": "列表/Lists",
+                "markdown-quotes": "引用段落/Blockquotes",
+                "markdown-links": "链接/Links",
+                "markdown-images": "图片/Images",
+                "markdown-formulas": "公式/Formulas",
+                "markdown-tables": "表格/Tables",
+                "markdown-charts": "图表/Charts",
+                "markdown-citations": "来源引用/Sourcecitations",
+                "markdown-code": "代码/Code",
+                "markdown-mermaid": "Mermaid/Mermaid",
+                "markdown-divider": "分隔线/Thematicbreak",
+                "conversation-references": "对话内引用/ConversationReferences"
+            },
+            "classification": "示例分类",
+            "linkTypes": "链接类型",
+            "iconTypes": "图标类型",
+            "appearance": "表现形式",
+            "content": "内容构成",
+            "text": "纯文本/Text",
+            "iconText": "图标与文本/Icon with text",
+            "icon": "纯图标/Icon",
+            "preview": "01 组件预览",
+            "examples": "使用示例",
+            "combinations": "组合示例",
+            "reset": "重置"
+        },
+        "businessPreview": {
+            "account-panel": {
+                "account": {
+                    "label": "通用设置",
+                    "description": "用于设置通用偏好与任务跟进方式。"
+                },
+                "developer": {
+                    "label": "开发者密钥",
+                    "description": "查看开发者密钥列表及现有管理操作。"
+                }
+            },
+            "chrome": {
+                "navigation": {
+                    "label": "账号与版本入口",
+                    "description": "查看侧栏底部原有的账号和版本更新入口。"
+                }
+            },
+            "composer": {
+                "draft": {
+                    "label": "带附件草稿",
+                    "description": "展示包含文本和附件的输入草稿。"
+                },
+                "empty": {
+                    "label": "空白输入",
+                    "description": "展示没有草稿和附件时的输入框。"
+                },
+                "draftText": "请基于这些附件总结研究问题、方法和主要结论"
+            },
+            "feedback": {
+                "form": {
+                    "label": "反馈表单",
+                    "description": "直接在预览区域查看反馈表单，提交仍遵循原有交互。"
+                }
+            },
+            "file-context-menu": {
+                "fileName": "protein-folding-summary.md",
+                "directoryName": "outputs",
+                "file": {
+                    "label": "文件菜单",
+                    "description": "右键文件查看打开、复制路径等现有操作。"
+                },
+                "directory": {
+                    "label": "文件夹菜单",
+                    "description": "右键文件夹查看目录可用的上下文操作。"
+                }
+            },
+            "model-menu": {
+                "subscriptionModel": "gpt-5.6-sol",
+                "apiModel": "gpt-5.6-luna",
+                "provider": "Codex",
+                "selection": {
+                    "label": "模型选择",
+                    "description": "打开模型菜单查看模型与推理选项。"
+                }
+            },
+            "project-form": {
+                "edit": {
+                    "label": "编辑项目",
+                    "description": "直接查看现有项目的编辑表单。"
+                },
+                "create": {
+                    "label": "新建项目",
+                    "description": "直接查看新建项目的名称、描述和目录字段。"
+                }
+            },
+            "research-context": {
+                "directions": {
+                    "label": "研究方向",
+                    "description": "展开或收起会话的研究方向信息。"
+                },
+                "directionsText": "## Research context\n\n**Session research directions:**\n- 结构预测模型的误差来源\n- 扩散模型与 MSA 弱依赖方法对比\n- 复合物预测在药物发现中的应用边界"
+            },
+            "session-artifacts": {
+                "files": {
+                    "label": "任务概览",
+                    "description": "查看会话产物分组及原有文件操作。"
+                }
+            },
+            "session-context-menu": {
+                "recent": {
+                    "label": "最近会话",
+                    "description": "右键最近会话，查看该会话可用操作。"
+                },
+                "project": {
+                    "label": "项目内会话",
+                    "description": "右键项目内会话，查看项目上下文中的操作。"
+                }
+            },
+            "session-title": {
+                "standard": {
+                    "label": "标准标题",
+                    "description": "查看会话标题及其编辑交互。"
+                },
+                "long": {
+                    "label": "长标题",
+                    "description": "查看长会话标题在受限区域内的展示和编辑。"
+                },
+                "longText": "蛋白质折叠领域近三年研究进展、代表论文与不同预测方法的完整对比分析"
+            },
+            "sidebar": {
+                "navigation": {
+                    "label": "项目与会话导航",
+                    "description": "查看侧边栏中的项目、会话和原有导航交互。"
+                }
+            },
+            "skill-refs": {
+                "text": {
+                    "label": "文本引用",
+                    "description": "查看组件原有的只读文本技能引用。"
+                },
+                "card": {
+                    "label": "卡片引用",
+                    "description": "查看组件原有卡片变体，可移除并重新添加。"
+                },
+                "restore": "重新添加技能"
+            },
+            "status-strip": {
+                "running": {
+                    "label": "任务运行中",
+                    "description": "查看运行中的后台任务状态，点击可展开详情。"
+                },
+                "completed": {
+                    "label": "任务已完成",
+                    "description": "查看后台任务完成后的状态。"
+                }
+            },
+            "stream": {
+                "history": {
+                    "label": "会话消息流",
+                    "description": "查看已有消息、思考和工具调用组成的会话消息流。"
+                }
+            },
+            "task-monitor": {
+                "panel": {
+                    "label": "任务监控侧栏",
+                    "description": "查看独立侧栏中的待办信息，可收起后重新打开。"
+                },
+                "restore": "重新打开任务监控"
+            },
+            "workspace-files": {
+                "files": {
+                    "label": "项目文件",
+                    "description": "查看项目文件列表及已有文件导航操作。"
+                }
+            }
+        },
+        "atomicPreview": {
+            "dimensions": {
+                "small": "小尺寸",
+                "standard": "标准尺寸",
+                "large": "大尺寸"
+            },
+            "marks": {
+                "appearance": "外观",
+                "tone": "颜色"
+            },
+            "samples": {
+                "filled": "已填写内容",
+                "mixed": "部分子项已选",
+                "biography": "我是一名前端开发者，热爱创建用户友好的界面和体验。专注于 React、TypeScript 和现代前端技术栈。",
+                "disabledText": "这是一个禁用状态的文本框示例。",
+                "brandDeepRD": "DeepRD",
+                "brandVeda": "Veda",
+                "ratioWide": "16:9",
+                "shortcutCommandP": "⌘P",
+                "shortcutCommandB": "⌘B",
+                "shortcutCommandS": "⌘S",
+                "shortcutCommandK": "⌘K",
+                "shortcutCommandN": "⌘N",
+                "shortcutCommandO": "⌘O",
+                "shortcutShiftCommandN": "⇧⌘N",
+                "shortcutCommandH": "⌘H",
+                "shortcutCommandM": "⌘M",
+                "shortcutCommandC": "⌘C",
+                "shortcutCommandX": "⌘X",
+                "shortcutCommandV": "⌘V",
+                "shortcutShiftCommandQ": "⇧⌘Q",
+                "shortcutCommandT": "⌘T",
+                "shortcutCommandZ": "⌘Z",
+                "shortcutShiftCommandZ": "⇧⌘Z",
+                "pdfType": "PDF",
+                "pdfFilename": "document.pdf",
+                "pdfSize": "245 KB",
+                "imageType": "IMG",
+                "imageFilename": "photo.jpg",
+                "imageSize": "1.2 MB",
+                "qq": "QQ",
+                "frameworkHandle": "@shadcn",
+                "frameworkInitials": "SC",
+                "frameworkDescription": "由 @vercel 创建并维护的 React 框架。",
+                "frameworkJoined": "加入于 2021 年 12 月",
+                "hostingName": "Vercel",
+                "hostingInitials": "VL",
+                "hostingHandle": "@vercel",
+                "hostingDescription": "Vercel 为前端开发者提供平台，让创作者在灵感涌现时快速、可靠地构建产品。",
+                "hostingFollowers": "2.3 千关注者",
+                "hostingStars": "1.2 千星标",
+                "hostingLocation": "加利福尼亚州旧金山",
+                "hostingDomain": "vercel.com",
+                "exampleLibrary": "DI-FEBase",
+                "cardBordered": "Bordered",
+                "cardFlat": "Flat",
+                "cardElevated": "Elevated",
+                "cardParts": "CardHeader / Title / Description"
+            },
+            "attachments": {
+                "v0": {
+                    "label": "图片附件",
+                    "description": "用于浏览和管理图片附件。"
+                },
+                "v1": {
+                    "label": "文件附件",
+                    "description": "用于浏览和管理文件附件。"
+                },
+                "v2": {
+                    "label": "引用上下文",
+                    "description": "用于浏览和管理引用上下文。"
+                }
+            },
+            "image-preview": {
+                "v0": {
+                    "label": "图片预览",
+                    "description": "用于打开图片查看器并切换图片。"
+                }
+            },
+            "markdown": {
+                "v0": {
+                    "label": "正文渲染",
+                    "description": "用于展示带有代码、公式等内容的正文。"
+                }
+            },
+            "transition-progress": {
+                "v0": {
+                    "label": "会话过渡",
+                    "description": "用于会话内容恢复期间显示加载反馈。"
+                },
+                "v1": {
+                    "label": "工作区过渡",
+                    "description": "用于准备工作区期间显示加载反馈。"
+                },
+                "v2": {
+                    "label": "错误反馈",
+                    "description": "用于过渡失败时说明原因并提供恢复入口。"
+                },
+                "v3": {
+                    "label": "发送中",
+                    "description": "用于提交期间显示进行中状态并防止重复操作。"
+                }
+            },
+            "alert": {
+                "v3": {
+                    "label": "带操作提示",
+                    "description": "用于提示需要用户选择恢复或忽略的状态。"
+                },
+                "v0": {
+                    "label": "警示类（蓝色）",
+                    "description": "用于告知需关注的信息。"
+                },
+                "v1": {
+                    "label": "提示类（橙色）",
+                    "description": "用于提示需谨慎处理的状态。"
+                },
+                "v2": {
+                    "label": "错误类（红色）",
+                    "description": "用于说明阻止继续操作的错误。"
+                }
+            },
+            "carousel": {
+                "v0": {
+                    "label": "基础轮播",
+                    "description": "用于逐项浏览一组内容。"
+                },
+                "v1": {
+                    "label": "多项轮播",
+                    "description": "用于同时浏览多项相邻内容。"
+                },
+                "v2": {
+                    "label": "内容轮播",
+                    "description": "用于浏览包含文字与操作的轮播内容。"
+                },
+                "v3": {
+                    "label": "垂直轮播",
+                    "description": "用于上下切换纵向排列的轮播内容。"
+                }
+            },
+            "chart": {
+                "v0": {
+                    "label": "柱状图",
+                    "description": "用于比较不同类别的数值。"
+                },
+                "v1": {
+                    "label": "折线图",
+                    "description": "用于观察连续数据随时间的变化。"
+                },
+                "v2": {
+                    "label": "面积图",
+                    "description": "用于观察连续数据的总量与变化趋势。"
+                }
+            },
+            "collapsible": {
+                "v0": {
+                    "label": "基础折叠",
+                    "description": "用于展开或收起次要内容。"
+                },
+                "v1": {
+                    "label": "按钮触发",
+                    "description": "用于通过明确按钮切换折叠内容。"
+                },
+                "v2": {
+                    "label": "设置分组",
+                    "description": "用于按分组展开关联设置。"
+                }
+            },
+            "command": {
+                "v0": {
+                    "label": "命令列表",
+                    "description": "用于搜索并执行列表中的命令。"
+                },
+                "v1": {
+                    "label": "命令弹窗",
+                    "description": "用于通过弹窗快速搜索并执行命令。"
+                }
+            },
+            "context-menu": {
+                "v0": {
+                    "label": "基础右键菜单",
+                    "description": "用于对目标内容执行相关操作。"
+                },
+                "v1": {
+                    "label": "分组右键菜单",
+                    "description": "用于组织较多的上下文操作。"
+                }
+            },
+            "dialog": {
+                "v0": {
+                    "label": "基础对话框",
+                    "description": "用于在独立浮层中完成任务。"
+                },
+                "v1": {
+                    "label": "提示类弹窗",
+                    "description": "用于展示提示信息并等待用户确认。"
+                },
+                "v2": {
+                    "label": "危险类弹窗",
+                    "description": "用于强调高风险操作并要求明确确认。"
+                },
+                "v3": {
+                    "label": "警告类弹窗",
+                    "description": "用于说明操作风险并等待用户选择。"
+                },
+                "v4": {
+                    "label": "隐藏关闭入口",
+                    "description": "用于要求通过明确操作关闭的对话框。"
+                }
+            },
+            "dropdown-menu": {
+                "v0": {
+                    "label": "基础菜单",
+                    "description": "用于展开一组常用操作。"
+                },
+                "v1": {
+                    "label": "操作菜单",
+                    "description": "用于按语义组织更多操作。"
+                },
+                "v2": {
+                    "label": "紧凑菜单",
+                    "description": "用于空间有限的更多操作入口。"
+                }
+            },
+            "hover-card": {
+                "v0": {
+                    "label": "基础悬浮卡片",
+                    "description": "用于悬停时补充目标的详细信息。"
+                },
+                "v1": {
+                    "label": "资料卡片",
+                    "description": "用于悬停时预览对象资料。"
+                }
+            },
+            "menubar": {
+                "v0": {
+                    "label": "菜单栏",
+                    "description": "用于组织桌面界面的分组菜单操作。"
+                }
+            },
+            "popover": {
+                "v0": {
+                    "label": "基础弹出层",
+                    "description": "用于在触发点附近补充内容。"
+                },
+                "v1": {
+                    "label": "表单弹出层",
+                    "description": "用于在局部浮层中编辑少量字段。"
+                },
+                "v2": {
+                    "label": "受控弹出层",
+                    "description": "用于由页面状态控制弹出层的开启与关闭。"
+                }
+            },
+            "resizable": {
+                "v0": {
+                    "label": "独立拖拽",
+                    "description": "用于拖动手柄并读取位移。"
+                },
+                "v1": {
+                    "label": "水平分栏",
+                    "description": "用于拖拽调整左右区域宽度。"
+                },
+                "v2": {
+                    "label": "固定侧栏",
+                    "description": "用于保留固定侧栏并调整相邻区域。"
+                }
+            },
+            "toggle-group": {
+                "v0": {
+                    "label": "独立切换",
+                    "description": "用于开启或关闭一个独立选项。"
+                },
+                "v1": {
+                    "label": "外观变体",
+                    "description": "用于通过次要与描边外观区分切换入口。"
+                },
+                "v2": {
+                    "label": "多选切换",
+                    "description": "用于同时启用多个格式或选项。"
+                },
+                "v3": {
+                    "label": "单选切换",
+                    "description": "用于从互斥选项中选择一个值。"
+                },
+                "v4": {
+                    "label": "禁用",
+                    "description": "用于展示不可操作的切换选项。"
+                }
+            },
+            "tooltip": {
+                "v0": {
+                    "label": "工具提示",
+                    "description": "用于悬停或键盘聚焦时补充简短说明。"
+                }
+            },
+            "toast": {
+                "v3": {
+                    "label": "带操作提示",
+                    "description": "用于通知结果后提供撤销等后续操作。"
+                },
+                "trigger": "预览通知",
+                "v0": {
+                    "label": "警示类（蓝色）",
+                    "description": "用于短暂通知需关注的信息。"
+                },
+                "v1": {
+                    "label": "提示类（橙色）",
+                    "description": "用于短暂提示需谨慎处理的状态。"
+                },
+                "v2": {
+                    "label": "错误类（红色）",
+                    "description": "用于短暂通知操作失败。"
+                }
+            },
+            "sheet-drawer": {
+                "v0": {
+                    "label": "边缘面板",
+                    "description": "用于从窗口边缘展开补充内容或操作。"
+                }
+            },
+            "badge": {
+                "v0": {
+                    "label": "基础徽标",
+                    "description": "用于展示一般分类，可调整外观和尺寸。"
+                },
+                "v1": {
+                    "label": "语义徽标",
+                    "description": "用于表达品牌、成功、警示或错误等状态。"
+                },
+                "v2": {
+                    "label": "圆点徽标",
+                    "description": "用于以紧凑圆点表示一般或错误状态。"
+                },
+                "v3": {
+                    "label": "可移除徽标",
+                    "description": "用于移除已选分类，支持不同尺寸。"
+                },
+                "v4": {
+                    "label": "长文本徽标",
+                    "description": "用于在有限宽度内展示较长的分类名。"
+                }
+            },
+            "tag": {
+                "v0": {
+                    "label": "基础标签",
+                    "description": "用于标记一般分类，可调整外观和尺寸。"
+                },
+                "v1": {
+                    "label": "语义标签",
+                    "description": "用于表达品牌、成功、警示或错误等状态。"
+                },
+                "v2": {
+                    "label": "可关闭标签",
+                    "description": "用于移除已选分类，支持不同尺寸。"
+                },
+                "v3": {
+                    "label": "页签标签",
+                    "description": "用于展示可关闭的页签标识。"
+                },
+                "v4": {
+                    "label": "长文本标签",
+                    "description": "用于在有限宽度内展示较长的标签。"
+                }
+            },
+            "page": {
+                "v0": {
+                    "label": "页面布局",
+                    "description": "用于组合页面标题、说明、操作与正文。"
+                }
+            },
+            "card": {
+                "v0": {
+                    "label": "边框卡片",
+                    "description": "用于通过边框区分内容单元。"
+                },
+                "v1": {
+                    "label": "平面卡片",
+                    "description": "用于轻量展示关联内容。"
+                },
+                "v2": {
+                    "label": "浮起卡片",
+                    "description": "用于通过阴影强调独立内容层级。"
+                },
+                "v3": {
+                    "label": "容器卡片",
+                    "description": "用于组合有统一间距和圆角的内容区域。"
+                }
+            },
+            "label-form": {
+                "v0": {
+                    "label": "必填标签",
+                    "description": "用于标记必填字段。"
+                },
+                "v1": {
+                    "label": "禁用可选标签",
+                    "description": "用于说明当前不可编辑的可选字段。"
+                },
+                "v2": {
+                    "label": "信息展示字段",
+                    "description": "用于展示只读信息。"
+                },
+                "v3": {
+                    "label": "简洁输入标签",
+                    "description": "用于为简洁表单标记字段名称。"
+                },
+                "v4": {
+                    "label": "带前缀输入",
+                    "description": "用于在输入框内展示关联标签。"
+                },
+                "v5": {
+                    "label": "校验说明",
+                    "description": "用于解释校验错误与填写要求。"
+                }
+            },
+            "alert-dialog": {
+                "v0": {
+                    "label": "警示类（蓝色）",
+                    "description": "用于展示需确认的信息。"
+                },
+                "v1": {
+                    "label": "提示类（橙色）",
+                    "description": "用于说明操作风险并等待确认。"
+                },
+                "v2": {
+                    "label": "错误类（红色）",
+                    "description": "用于强调危险或不可逆操作并要求确认。"
+                }
+            },
+            "progress-avatar": {
+                "v0": {
+                    "label": "线性进度",
+                    "description": "用于展示任务完成比例。"
+                },
+                "v1": {
+                    "label": "环形进度",
+                    "description": "用于在紧凑区域展示完成比例。"
+                },
+                "v2": {
+                    "label": "不确定进度",
+                    "description": "用于提示无法预估剩余时间的任务。"
+                },
+                "v3": {
+                    "label": "成功进度",
+                    "description": "用于展示成功语义的任务进度。"
+                },
+                "v4": {
+                    "label": "隐藏百分比",
+                    "description": "用于仅通过进度条展示完成程度。"
+                },
+                "v5": {
+                    "label": "头像",
+                    "description": "用于展示用户标识，通过尺寸选项切换小、标准和大头像。"
+                },
+                "v6": {
+                    "label": "标准头像",
+                    "description": "用于在常规布局中识别用户。"
+                },
+                "v7": {
+                    "label": "大头像",
+                    "description": "用于在资料区域突出用户标识。"
+                }
+            },
+            "calendar": {
+                "v0": {
+                    "label": "日期选择",
+                    "description": "用于浏览月份并选择日期。"
+                }
+            },
+            "empty-copy": {
+                "v0": {
+                    "label": "空状态操作",
+                    "description": "用于暂无内容时说明原因并提供下一步操作。"
+                },
+                "v1": {
+                    "label": "紧凑空状态",
+                    "description": "用于空间有限的区域中提示暂无内容。"
+                },
+                "v2": {
+                    "label": "面板空状态",
+                    "description": "用于独立面板中展示空内容提示。"
+                },
+                "v3": {
+                    "label": "复制按钮",
+                    "description": "用于复制内容并显示复制结果反馈。"
+                }
+            },
+            "ellipsis-text": {
+                "multilineSample": "这是一段用于验证多行省略效果的较长文本。示例会在限定的两行内展示内容，超出的文字应当显示省略效果。悬停时仍可查看完整内容，确保用户能够获取未展示的信息。",
+                "v0": {
+                    "label": "普通文本",
+                    "description": "用于完整展示能在当前宽度内容纳的短文本。"
+                },
+                "v1": {
+                    "label": "尾部省略",
+                    "description": "用于在宽度不足时保留文本开头并省略尾部。"
+                },
+                "v2": {
+                    "label": "多行省略",
+                    "description": "用于在限定行数内展示较长文本。"
+                }
+            },
+            "loading-overlay": {
+                "v0": {
+                    "label": "区域加载",
+                    "description": "用于加载期间覆盖当前区域并阻止重复操作。"
+                }
+            },
+            "table-pagination": {
+                "v0": {
+                    "label": "数据表格",
+                    "description": "用于按列展示结构化记录。"
+                },
+                "v1": {
+                    "label": "分页",
+                    "description": "用于在多页记录之间切换。"
+                }
+            },
+            "breadcrumb": {
+                "v0": {
+                    "label": "面包屑",
+                    "description": "用于展示当前位置并返回上级路径。"
+                }
+            },
+            "tabs": {
+                "v0": {
+                    "label": "内容切换",
+                    "description": "用于在同一区域切换相关内容面板。"
+                }
+            },
+            "accordion": {
+                "v0": {
+                    "label": "单项展开",
+                    "description": "用于一次聚焦一个可展开的信息分组。"
+                },
+                "v1": {
+                    "label": "多项展开",
+                    "description": "用于同时查看多个可展开的信息分组。"
+                }
+            },
+            "scroll-area": {
+                "v0": {
+                    "label": "双向滚动",
+                    "description": "用于浏览超出容器宽度或高度的内容。"
+                }
+            },
+            "navigation-menu": {
+                "v0": {
+                    "label": "导航菜单",
+                    "description": "用于在关联页面与导航入口之间跳转。"
+                }
+            },
+            "navigation-tabs": {
+                "v0": {
+                    "label": "页签导航",
+                    "description": "用于切换、关闭和管理多个工作页签。"
+                },
+                "v1": {
+                    "label": "页签菜单",
+                    "description": "用于从菜单中选择已打开的页签。"
+                },
+                "v2": {
+                    "label": "下划线导航",
+                    "description": "用于以轻量下划线标记当前导航项。"
+                }
+            },
+            "floating-toolbar": {
+                "v0": {
+                    "label": "浮动操作",
+                    "description": "用于在内容附近集中展示相关操作。"
+                }
+            },
+            "divider": {
+                "v0": {
+                    "label": "上下分割",
+                    "description": "用于通过水平分割线区分上方和下方内容。"
+                },
+                "v1": {
+                    "label": "左右分割",
+                    "description": "用于通过垂直分割线区分左侧和右侧内容。"
+                }
+            },
+            "loading": {
+                "v0": {
+                    "label": "加载占位",
+                    "description": "用于在内容准备期间提供整体加载反馈。"
+                },
+                "v1": {
+                    "label": "小型加载图标",
+                    "description": "用于在紧凑区域提示加载。"
+                },
+                "v2": {
+                    "label": "标准加载图标",
+                    "description": "用于提示正在加载。"
+                },
+                "v3": {
+                    "label": "大型加载图标",
+                    "description": "用于突出正在加载的区域。"
+                },
+                "v4": {
+                    "label": "图像加载图标",
+                    "description": "用于通过指定图像提示加载。"
+                },
+                "v5": {
+                    "label": "骨架占位",
+                    "description": "用于保留预期内容布局。"
+                }
+            },
+            "input": {
+                "v0": {
+                    "label": "标准输入",
+                    "description": "用于标准表单中的单行文本填写。"
+                },
+                "v1": {
+                    "label": "普通输入",
+                    "description": "用于紧凑布局中的文本填写。"
+                },
+                "v2": {
+                    "label": "已填写",
+                    "description": "用于展示已有值并允许继续编辑。"
+                },
+                "v3": {
+                    "label": "密码",
+                    "description": "用于隐藏敏感输入并允许切换可见性。"
+                },
+                "v4": {
+                    "label": "禁用",
+                    "description": "用于当前条件下不允许编辑的字段。"
+                },
+                "v5": {
+                    "label": "错误提示",
+                    "description": "用于校验失败时在字段旁说明修正原因。"
+                },
+                "v6": {
+                    "label": "搜索",
+                    "description": "用于输入关键词筛选内容。"
+                },
+                "v7": {
+                    "label": "带操作搜索",
+                    "description": "用于搜索框需要附加刷新操作的场景。"
+                }
+            },
+            "slider": {
+                "v0": {
+                    "label": "单值",
+                    "description": "用于连续调整一个数值。"
+                },
+                "v1": {
+                    "label": "范围",
+                    "description": "用于设置上下限组成的数值区间。"
+                },
+                "v2": {
+                    "label": "步进",
+                    "description": "用于按固定步长调整数值。"
+                },
+                "v3": {
+                    "label": "禁用",
+                    "description": "用于展示当前不可调整的数值。"
+                }
+            },
+            "input-otp": {
+                "v0": {
+                    "label": "数字验证码",
+                    "description": "用于分格输入数字验证码，并展示输入说明。"
+                },
+                "v1": {
+                    "label": "文本验证码",
+                    "description": "用于按组输入字母或数字组成的短码。"
+                },
+                "v2": {
+                    "label": "校验错误",
+                    "description": "用于验证码校验失败时提示重新输入。"
+                },
+                "v3": {
+                    "label": "受控输入",
+                    "description": "用于由页面状态管理短码输入值。"
+                }
+            },
+            "switch": {
+                "v0": {
+                    "label": "关闭",
+                    "description": "用于可由用户开启的二元设置。"
+                },
+                "v1": {
+                    "label": "开启",
+                    "description": "用于已开启且允许关闭的设置。"
+                },
+                "v2": {
+                    "label": "文字开关",
+                    "description": "用于需要在控件内明确显示开关文字的设置。"
+                },
+                "v3": {
+                    "label": "图标开关",
+                    "description": "用于通过图标区分开启与关闭状态。"
+                },
+                "v4": {
+                    "label": "禁用关闭",
+                    "description": "用于当前不允许开启的设置。"
+                },
+                "v5": {
+                    "label": "禁用开启",
+                    "description": "用于已开启但当前不允许更改的设置。"
+                }
+            },
+            "checkbox": {
+                "v0": {
+                    "label": "未选中",
+                    "description": "用于独立选择一个选项。"
+                },
+                "v1": {
+                    "label": "已选中",
+                    "description": "用于展示已选中且可取消的选项。"
+                },
+                "v2": {
+                    "label": "禁用",
+                    "description": "用于当前不可选择的选项。"
+                },
+                "v3": {
+                    "label": "部分选中",
+                    "description": "用于一组子项中仅部分被选中的父级状态。"
+                },
+                "v4": {
+                    "label": "小尺寸部分选中",
+                    "description": "用于紧凑列表中的部分选中状态。"
+                },
+                "v5": {
+                    "label": "小尺寸选中",
+                    "description": "用于紧凑列表中的已选中状态。"
+                },
+                "v6": {
+                    "label": "小尺寸禁用",
+                    "description": "用于紧凑列表中的不可选状态。"
+                }
+            },
+            "radio": {
+                "v0": {
+                    "label": "未选中",
+                    "description": "用于一组互斥选项中的待选项。"
+                },
+                "v1": {
+                    "label": "已选中",
+                    "description": "用于展示当前生效的单选项。"
+                },
+                "v2": {
+                    "label": "首行对齐",
+                    "description": "用于多行标签与单选控件首行对齐。"
+                },
+                "v3": {
+                    "label": "禁用未选中",
+                    "description": "用于当前不可选择的单选项。"
+                },
+                "v4": {
+                    "label": "禁用已选中",
+                    "description": "用于当前不可更改的已选项。"
+                },
+                "v5": {
+                    "label": "单选组",
+                    "description": "用于在多个互斥选项之间切换。"
+                }
+            },
+            "textarea": {
+                "v0": {
+                    "label": "普通文本域",
+                    "description": "用于输入多行文本。"
+                },
+                "v1": {
+                    "label": "带标签文本域",
+                    "description": "用于需要明确字段名称的多行输入。"
+                },
+                "v2": {
+                    "label": "已填写",
+                    "description": "用于编辑已有的长文本内容。"
+                },
+                "v3": {
+                    "label": "禁用",
+                    "description": "用于展示当前不可编辑的多行内容。"
+                }
+            },
+            "select": {
+                "v0": {
+                    "label": "标准选择",
+                    "description": "用于在标准表单中选择单项。"
+                },
+                "v1": {
+                    "label": "下拉选择",
+                    "description": "用于通过下拉列表选择选项。"
+                },
+                "v2": {
+                    "label": "内容宽度选择",
+                    "description": "用于根据选项内容调整下拉列表宽度。"
+                },
+                "v3": {
+                    "label": "工具栏选择",
+                    "description": "用于在工具栏中切换选项。"
+                }
+            }
+        },
+        "iconCatalog": {
+            "title": "完整图标库",
+            "description": "展示项目内的 68 个 IconFont 图标。点击图标可复制组件用法或 type；字形线宽固定。",
+            "search": "搜索图标名称…",
+            "copyMode": "点击复制",
+            "copyCode": "复制代码",
+            "copyType": "复制 type",
+            "copyIcon": "复制 {{name}}",
+            "total_other": "共 {{count}} 个图标",
+            "filtered": "显示 {{visible}} / {{total}} 个图标",
+            "empty": "没有找到匹配的图标",
+            "lucideDescription": "展示当前项目安装版本的完整 Lucide 图标集。可搜索、分页浏览，并调整图标大小和线宽；复制用法包含当前参数。",
+            "copyName": "复制名称",
+            "size": "图标大小",
+            "strokeWidth": "线宽",
+            "sizeValue": "{{value}} px",
+            "strokeValue": "strokeWidth = {{value}}（以 24 × 24 视图为基准，随图标大小缩放）",
+            "pages": "Lucide 图标分页",
+            "pairTitle": "{{icon}}px 图标 + {{text}}px 文字",
+            "pairLabel": "搜索内容",
+            "pairDescription": "按设计规范将图标与文字垂直居中，分别展示 IconFont 和 Lucide 的搭配。",
+            "iconfont": "IconFont",
+            "lucide": "Lucide"
+        },
+        "generalPreview": {
+            "variants": "典型变体",
+            "labels": {
+                "primary": "主要操作",
+                "secondary": "次要操作",
+                "neutral": "中性操作",
+                "ghost": "轻量操作",
+                "text": "文字链接",
+                "icon": "图标链接",
+                "external": "新窗口打开",
+                "long": "长地址",
+                "semantic": "语义图标",
+                "buttons": "图文按钮",
+                "light": "浅色主题",
+                "dark": "深色主题",
+                "all": "完整色板",
+                "brand": "品牌色",
+                "success": "成功色",
+                "warning": "警示色",
+                "error": "错误色",
+                "help": "提示色"
+            },
+            "descriptions": {
+                "primary": "用醒目的底色突出常用图标操作，可调整尺寸与状态。",
+                "secondary": "用于辅助图标操作，保持适度的视觉强调。",
+                "neutral": "以中性底色提供紧凑的图标入口。",
+                "ghost": "用于工具栏等轻量操作，支持正常、禁用、加载和选中状态。",
+                "text": "用于内容中的普通跳转，可切换禁用状态。",
+                "icon": "在文字旁增加图标，辅助表达链接用途。",
+                "external": "新标签页打开外部链接，点击会离开当前展示上下文。",
+                "long": "保留完整地址与查询参数，检查长文本的换行表现。",
+                "semantic": "保留设置、提示、成功和警示四种图标及其语义颜色。",
+                "buttons": "展示附件、筛选和设置图标与按钮文字的组合。",
+                "light": "在浅色主题中查看卡片、进度、提示、按钮、语义颜色和表面层级。",
+                "dark": "对照相同内容在深色主题中的颜色与层级；离开示例后恢复原主题。",
+                "all": "并排查看原有品牌、成功、警示、错误和提示五种色板。",
+                "brand": "查看品牌色板，表达主要操作与品牌强调。",
+                "success": "查看成功色板，表达完成与正向结果。",
+                "warning": "查看警示色板，表达需要谨慎处理的状态。",
+                "error": "查看错误色板，表达失败与异常。",
+                "help": "查看提示色板，表达说明与辅助信息。"
+            },
+            "states": {
+                "normal": "正常",
+                "disabled": "禁用",
+                "loading": "加载中",
+                "selected": "选中"
+            },
+            "sizes": {
+                "mini": "极小",
+                "xs": "紧凑",
+                "sm": "小号",
+                "md": "常规",
+                "lg": "大号"
+            },
+            "colors": {
+                "brand": "品牌",
+                "success": "成功",
+                "warning": "警示",
+                "error": "错误",
+                "help": "提示"
+            }
+        },
+        "buttonPreview": {
+            "variants": "按钮典型变体",
+            "sizes": "尺寸对照",
+            "controls": {
+                "size": "尺寸",
+                "state": "状态",
+                "icon": "带图标"
+            },
+            "sizeLabels": {
+                "xs": "紧凑",
+                "sm": "小号",
+                "md": "常规",
+                "standard": "标准",
+                "lg": "大号"
+            },
+            "stateLabels": {
+                "normal": "正常",
+                "disabled": "禁用",
+                "loading": "加载中"
+            },
+            "labels": {
+                "primary": "主要操作",
+                "secondary": "次要操作",
+                "neutral": "中性操作",
+                "outline": "描边操作",
+                "ghost": "轻量操作",
+                "destructive": "危险操作",
+                "warning": "警示操作",
+                "text": "纯文本",
+                "iconText": "文本＋图标",
+                "icon": "仅图标",
+                "multiline": "多行内容",
+                "dropzone": "文件选择区域",
+                "navigation": "长名称导航"
+            },
+            "descriptions": {
+                "primary": "用于页面最重要的操作，通过尺寸、状态和图标选项查看不同呈现。",
+                "secondary": "用于与主要操作配合的辅助操作，保留清晰的可点击感。",
+                "neutral": "以中性底色承载普通操作，减少对主要操作的视觉竞争。",
+                "outline": "使用清晰边框强调可点击区域，适合取消、返回等辅助操作。",
+                "ghost": "减少底色和边框干扰，适合工具栏与内容中的轻量操作。",
+                "destructive": "使用危险色强调删除、移除等高风险操作。",
+                "warning": "使用警示色提示需要谨慎执行的操作。",
+                "icon": "用于含义明确、空间有限的快捷操作，比较带底色与无底色形式。",
+                "multiline": "按钮高度随内容变化，适合需要标题与补充文字的多行操作。",
+                "dropzone": "用虚线区域强调文件选择入口；此处仅展示按钮外观，不执行文件选择或上传。",
+                "text": "仅以文字说明操作，适合含义清晰的动作入口。纯图标操作请使用图标按钮 IconButton。",
+                "iconText": "文字说明操作，图标辅助识别，适合需要增强辨识度的动作入口。",
+                "navigation": "用于展示较长的项目或页面名称，超出可用宽度时省略，搭配图标和下拉箭头作为导航入口。"
+            },
+            "actions": {
+                "save": "保存修改",
+                "report": "查看研究报告",
+                "reportHelp": "包含图表与分析结论",
+                "saving": "正在保存",
+                "preview": "预览效果",
+                "cancel": "取消",
+                "more": "更多操作",
+                "details": "查看详情",
+                "delete": "删除文件",
+                "pause": "暂停任务",
+                "choose": "选择研究资料",
+                "chooseHelp": "PDF、图片或文档 · 外观示例"
+            }
+        },
         "coreAttachmentTitle": "研究资料.pdf",
         "canvasCoreDescription": "展示可交互的画布内容，承载会话中的结构化结果。",
         "openuiCoreDescription": "展示会话生成的结构化界面，组合表单、图表与内容组件。",
         "designDescriptions": {
-            "conversation-messages": "呈现用户输入与助手回复，保持消息层级和阅读顺序清晰。",
-            "conversation-context": "在发送前管理注释、划词、技能与对话引用，在发送后查看引用详情。",
-            "conversation-artifacts": "展示生成的文件与成果，并提供打开入口。",
-            "conversation-citations": "关联回答与证据来源，便于查看和核对引用。",
-            "conversation-confirmation": "在执行需要授权的操作前，说明请求内容并由用户确认。",
-            "conversation-clarify": "通过问题和选项澄清用户意图，保留补充输入。",
-            "conversation-processing": "展示工具执行、任务计划和异常反馈。",
-            "conversation-results": "组织检索结果，帮助用户比较和继续查看。",
-            "conversation-review": "呈现文献综述与研究材料。",
-            "button": "触发明确操作，区分主要动作与次要动作。",
-            "icon-button": "在紧凑区域提供有明确名称的图标操作。",
-            "input": "输入单行文本，支持提示与校验。",
-            "textarea": "输入多行内容，适合描述、反馈与备注。",
-            "checkbox": "选择一个或多个相互独立的选项。",
-            "radio": "从一组互斥选项中选择一项。",
-            "switch": "即时开启或关闭一项设置。",
-            "select": "从折叠的选项列表中选择一个值。",
-            "tabs": "在同一区域切换相关内容视图。",
-            "card": "组合关联的标题、内容与操作。",
-            "alert": "提供持久的状态提示与恢复说明。",
-            "badge": "用紧凑标记表达状态或数量。",
-            "tag": "标记分类、筛选条件或内容属性。",
-            "divider": "分隔内容分组，保持阅读层次。",
-            "link": "通过明确的文字入口访问目标地址。",
-            "label-form": "为字段提供标签、提示与校验说明。",
-            "progress-avatar": "显示进度与身份信息。",
-            "calendar": "以日历形式查看和选择日期。",
-            "carousel": "在同一位置浏览一组图片或内容。",
-            "chart": "使用可视化图形比较数据与变化。",
-            "empty-copy": "在没有内容时解释原因并提供下一步。",
-            "ellipsis-text": "在空间受限时展示长文本并保留完整信息。",
-            "floating-toolbar": "为当前选区提供就近的上下文操作。",
-            "loading-overlay": "在处理期间说明加载状态。",
-            "table-pagination": "组织结构化数据，并按页浏览。",
-            "aspect-breadcrumb": "展示层级位置与内容比例。",
-            "collapsible": "按需展开或收起一段补充内容。",
-            "accordion": "按分组展开内容，适合逐项查看。",
-            "scroll-area": "为受限区域提供一致的滚动体验。",
-            "slider": "在连续范围中调整数值。",
-            "input-otp": "按位输入验证码等短字符串。",
-            "command": "通过检索快速定位操作或选项。",
-            "context-menu": "通过上下文菜单访问当前对象的操作。",
-            "dialog": "在独立对话框中完成聚焦任务。",
-            "alert-dialog": "在重要或不可逆操作前进行确认。",
-            "dropdown-menu": "在紧凑入口中组织一组操作。",
-            "hover-card": "在悬停或聚焦时展示补充信息。",
-            "menubar": "组织应用中连续的菜单操作。",
-            "navigation-menu": "在不同页面或内容区域之间导航。",
-            "navigation-tabs": "切换、关闭和整理已打开的内容。",
-            "popover": "在触发位置附近展示轻量内容或操作。",
-            "resizable": "调整相邻面板的空间分配。",
-            "toggle-group": "在一组紧凑选项间切换状态。",
-            "tooltip": "为控件补充简短说明。",
-            "toast": "在不打断任务的情况下反馈操作结果。",
-            "sheet-drawer": "从边缘展开补充内容或操作。",
-            "page": "统一页面标题、说明、操作和内容分区。",
-            "loading": "通过加载指示和骨架说明内容正在准备。",
-            "theme": "检验同一组件在不同主题下的语义与可读性。",
-            "token-swatches": "查看共享的语义颜色与设计变量。",
-            "image-preview": "查看图片内容及其细节。",
-            "attachments": "展示附加文件和图片，便于发送前核对。",
-            "icon-font": "使用统一图标表达操作和内容类型。",
-            "markdown": "渲染带结构和格式的文本内容。",
-            "transition-progress": "平滑地反馈任务进度变化。",
-            "account-panel": "展示账户资料与偏好设置。",
-            "chrome": "组织工作区的窗口框架与全局操作。",
-            "composer": "编辑消息并附加任务上下文。",
-            "feedback": "收集用户对当前结果的反馈。",
-            "file-context-menu": "提供文件相关的上下文操作。",
-            "model-menu": "选择当前任务使用的模型。",
-            "project-form": "填写和修改项目的基本信息。",
-            "research-context": "查看当前研究任务关联的上下文。",
-            "session-artifacts": "汇总当前会话生成的成果。",
-            "session-context-menu": "访问会话的重命名与管理操作。",
-            "session-title": "查看和修改会话标题。",
-            "sidebar": "组织项目和任务的导航入口。",
-            "skill-refs": "展示当前输入关联的技能。",
-            "status-strip": "集中展示当前运行状态。",
-            "stream": "按顺序展示会话消息与执行过程。",
-            "task-monitor": "跟踪后台任务的运行情况。",
-            "todo-panel": "查看任务计划与各步骤状态。",
-            "workspace-files": "浏览工作区内的文件。",
-            "conversation-images": "在发送前管理图片附件，在发送后查看图片与来源。",
-            "conversation-files": "在发送前管理文件附件，在发送后查看文件与文件夹。",
-            "conversation-artifact-files": "展示生成的文件与文件夹，提供打开与导入入口。",
-            "conversation-artifact-images": "展示生成的图片，支持分组浏览与大图预览。",
-            "conversation-citation-sources": "汇总回答引用的网页、文献与文件，展开查看来源详情。",
-            "conversation-citation-markers": "在正文中关联证据来源，悬停查看引用内容。",
-            "conversation-tools": "展示工具执行状态，支持展开处理过程、工具组与输入输出。",
-            "conversation-plan": "展示执行计划的步骤、进度和完成状态。",
-            "conversation-exceptions": "按警示、提示和错误分类展示异常与中断状态。"
+            "conversation-messages": "用于呈现用户输入与助手回复，保持消息层级和阅读顺序清晰。",
+            "conversation-context": "用于在发送前管理注释、划词、技能与对话引用，在发送后查看引用详情。",
+            "conversation-artifacts": "用于展示生成的文件与成果，并提供打开入口。",
+            "conversation-citations": "用于关联回答与证据来源，便于查看和核对引用。",
+            "conversation-confirmation": "用于在执行需要授权的操作前，说明请求内容并由用户确认。",
+            "conversation-clarify": "用于通过问题和选项澄清用户意图，保留补充输入。",
+            "conversation-processing": "用于展示工具执行、任务计划和异常反馈。",
+            "conversation-results": "用于组织检索结果，帮助用户比较和继续查看。",
+            "conversation-review": "用于呈现文献综述与研究材料。",
+            "button": "用于触发明确操作，区分主要动作与次要动作。",
+            "icon-button": "用于在紧凑区域提供有明确名称的图标操作。",
+            "input": "用于输入单行文本，支持提示与校验。",
+            "textarea": "用于输入多行内容，适合描述、反馈与备注。",
+            "checkbox": "用于选择一个或多个相互独立的选项。",
+            "radio": "用于从一组互斥选项中选择一项。",
+            "switch": "用于即时开启或关闭一项设置。",
+            "select": "用于从折叠的选项列表中选择一个值。",
+            "tabs": "用于在同一区域切换相关内容视图。",
+            "card": "用于组合关联的标题、内容与操作。",
+            "alert": "用于提供持久的状态提示与恢复说明。",
+            "badge": "用于用紧凑标记表达状态或数量。",
+            "tag": "用于标记分类、筛选条件或内容属性。",
+            "divider": "用于分隔内容分组，保持阅读层次。",
+            "link": "用于通过明确的文字入口访问目标地址。",
+            "label-form": "用于为字段提供标签、提示与校验说明。",
+            "progress-avatar": "用于显示进度与身份信息。",
+            "calendar": "用于以日历形式查看和选择日期。",
+            "carousel": "用于在同一位置浏览一组图片或内容。",
+            "chart": "用于使用可视化图形比较数据与变化。",
+            "empty-copy": "用于在没有内容时解释原因并提供下一步。",
+            "ellipsis-text": "用于在空间受限时展示长文本并保留完整信息。",
+            "floating-toolbar": "用于为当前选区提供就近的上下文操作。",
+            "loading-overlay": "用于在处理期间说明加载状态。",
+            "table-pagination": "用于组织结构化数据，并按页浏览。",
+            "breadcrumb": "用于展示当前位置的层级路径，并支持返回上级页面。",
+            "collapsible": "用于按需展开或收起一段补充内容。",
+            "accordion": "用于按分组展开内容，适合逐项查看。",
+            "scroll-area": "用于为受限区域提供一致的滚动体验。",
+            "slider": "用于在连续范围中调整数值。",
+            "input-otp": "用于按位输入验证码等短字符串。",
+            "command": "用于通过检索快速定位操作或选项。",
+            "context-menu": "用于通过上下文菜单访问当前对象的操作。",
+            "dialog": "用于在独立对话框中完成聚焦任务。",
+            "alert-dialog": "用于在重要或不可逆操作前进行确认。",
+            "dropdown-menu": "用于在紧凑入口中组织一组操作。",
+            "hover-card": "用于在悬停或聚焦时展示补充信息。",
+            "menubar": "用于组织应用中连续的菜单操作。",
+            "navigation-menu": "用于在不同页面或内容区域之间导航。",
+            "navigation-tabs": "用于切换、关闭和整理已打开的内容。",
+            "popover": "用于在触发位置附近展示轻量内容或操作。",
+            "resizable": "用于调整相邻面板的空间分配。",
+            "toggle-group": "用于在一组紧凑选项间切换状态。",
+            "tooltip": "用于为控件补充简短说明。",
+            "toast": "用于在不打断任务的情况下反馈操作结果。",
+            "sheet-drawer": "用于从边缘展开补充内容或操作。",
+            "page": "用于统一页面标题、说明、操作和内容分区。",
+            "loading": "用于通过加载指示和骨架说明内容正在准备。",
+            "theme": "用于同一组组件读取 CSS token，切换页面主题后自动映射为浅色或深色。",
+            "token-swatches": "用于查看共享的语义颜色与设计变量。",
+            "image-preview": "用于查看图片内容及其细节。",
+            "attachments": "用于展示附加文件和图片，便于发送前核对。",
+            "icon-font": "汇集 IconFont 与 Lucide 图标，支持浏览、搜索与复制；Lucide 可调整大小和线宽。",
+            "markdown": "用于渲染带结构和格式的文本内容。",
+            "transition-progress": "用于平滑地反馈任务进度变化。",
+            "account-panel": "用于展示账户资料与偏好设置。",
+            "chrome": "用于组织工作区的窗口框架与全局操作。",
+            "composer": "用于编辑消息并附加任务上下文。",
+            "feedback": "用于收集用户对当前结果的反馈。",
+            "file-context-menu": "用于提供文件相关的上下文操作。",
+            "model-menu": "用于选择当前任务使用的模型。",
+            "project-form": "用于填写和修改项目的基本信息。",
+            "research-context": "用于查看当前研究任务关联的上下文。",
+            "session-artifacts": "用于汇总当前会话生成的成果。",
+            "session-context-menu": "用于访问会话的重命名与管理操作。",
+            "session-title": "用于查看和修改会话标题。",
+            "sidebar": "用于组织项目和任务的导航入口。",
+            "skill-refs": "用于展示当前输入关联的技能。",
+            "status-strip": "用于集中展示当前运行状态。",
+            "stream": "用于按顺序展示会话消息与执行过程。",
+            "task-monitor": "用于跟踪后台任务的运行情况。",
+            "todo-panel": "用于查看任务计划与各步骤状态。",
+            "workspace-files": "用于浏览工作区内的文件。",
+            "conversation-images": "用于在发送前管理图片附件，在发送后查看图片与来源。",
+            "conversation-files": "用于在发送前管理文件附件，在发送后查看文件与文件夹。",
+            "conversation-artifact-files": "用于展示生成的文件与文件夹，提供打开与导入入口。",
+            "conversation-artifact-images": "用于展示生成的图片，支持分组浏览与大图预览。",
+            "conversation-citation-sources": "用于汇总回答引用的网页、文献与文件，展开查看来源详情。",
+            "conversation-citation-markers": "用于在正文中关联证据来源，悬停查看引用内容。",
+            "conversation-tools": "用于展示工具执行状态，支持展开处理过程、工具组与输入输出。",
+            "conversation-plan": "用于展示执行计划的步骤、进度和完成状态。",
+            "conversation-exceptions": "用于按警示、提示和错误分类展示异常与中断状态。"
         },
         "confirmation": {
             "details": "权限详情",
@@ -3847,9 +5376,9 @@ declare module 'i18next' {
             "review": "科研综述"
         },
         "processingPreview": {
-            "title": "处理过程",
+            "title": "过程与产物",
             "exceptions": "异常与中断",
-            "scenes": "处理过程场景",
+            "scenes": "过程与产物场景",
             "labels": {
                 "running": "进行中",
                 "completed": "已完成",
@@ -3983,7 +5512,7 @@ declare module 'i18next' {
             "floating-toolbar": "浮动工具栏 FloatingToolbar",
             "loading-overlay": "加载遮罩 LoadingOverlay",
             "table-pagination": "表格与分页 Table/Pagination",
-            "aspect-breadcrumb": "宽高比与面包屑 AspectRatio/Breadcrumb",
+            "breadcrumb": "面包屑 Breadcrumb",
             "collapsible": "折叠 Collapsible",
             "tabs": "标签页 Tabs",
             "accordion": "手风琴 Accordion",
@@ -4020,7 +5549,7 @@ declare module 'i18next' {
             "theme": "主题色 Theme",
             "token-swatches": "令牌色板 TokenSwatches",
             "attachments": "附件 Attachments",
-            "icon-font": "图标字体 IconFont",
+            "icon-font": "图标库 Icons",
             "markdown": "Markdown 渲染 Markdown",
             "transition-progress": "过渡进度 Progress",
             "account-panel": "账号面板 AccountPanel",
@@ -4031,7 +5560,7 @@ declare module 'i18next' {
             "model-menu": "模型菜单 ModelMenu",
             "project-form": "项目表单 ProjectForm",
             "research-context": "研究上下文 ResearchContext",
-            "session-artifacts": "会话产物 SessionArtifacts",
+            "session-artifacts": "任务概览 SessionArtifacts",
             "session-context-menu": "会话菜单 SessionContextMenu",
             "session-title": "会话标题 SessionTitle",
             "sidebar": "侧边栏 Sidebar",
@@ -4255,9 +5784,9 @@ declare module 'i18next' {
         },
         "ellipsis": {
             "title": "EllipsisText",
-            "normal": "普通文本",
+            "normal": "完整显示，不弹出提示",
             "short": "短标题",
-            "overflow": "超长文本",
+            "overflow": "超出宽度，省略并提示全文",
             "documentTitle": "Multimodal Fusion and Vision-Language Models for Robot Learning.md",
             "portalled": "下方左对齐 Portal Tooltip",
             "analysisTitle": "Experimental records and comparative analysis with long-form document naming.md"
@@ -4659,7 +6188,7 @@ declare module 'i18next' {
             "workspace": "工作区",
             "colors": "背景、边框和正文色",
             "sync": "资料同步",
-            "applied": "主题变量已在局部预览内生效。",
+            "applied": "主题变量已在页面中生效。",
             "healthy": "状态正常",
             "primary": "主操作",
             "secondary": "次操作",
@@ -4819,6 +6348,27 @@ declare module 'i18next' {
             "open": "打开图片预览"
         },
         "markdownExamples": {
+            "composition": {
+                "title": "蛋白质结构预测复现实验记录",
+                "description": "以下数值、配置与结论均为科研场景 Mock，用于演示 Markdown 排版，不代表真实实验结果。",
+                "chartTitle": "三种配置的结构偏差对比（Mock）",
+                "configuration": "实验配置",
+                "deviation": "结构偏差",
+                "samples": {
+                    "text": "# 蛋白质结构预测：复现实验记录\n\n## 研究问题\n比较三种推理配置的结构偏差，并记录可复现所需的输入、环境和评价方法。\n\n### 材料与边界\n本次演示包含 **3 个配置**、同一条示例序列和统一评价流程。*所有测量值均为 Mock*，尚未进行独立数据验证。\n\n**关键发现：** 在此合成样本中，加入序列信息和结构松弛后，结构偏差从 3.8 Å 降至 2.7 Å。",
+                    "lists": "- 输入材料：示例蛋白序列 `target.fasta`\n- 控制变量：固定随机种子、依赖版本与评价参考\n- 比较配置：Baseline、MSA、MSA + Relax\n\n1. 校验序列与参考结构的残基对应关系。\n2. 分别运行三种配置并保存中间产物。\n3. 汇总结构偏差，再开展独立序列验证。\n\n- [x] 整理演示数据与配置清单\n- [x] 记录评价公式与输出格式\n- [ ] 在真实独立样本上检验稳定性",
+                    "quotes": "> 实验记录约定：先记录输入和环境，再解释评价值。\n>\n> > 复核提醒：本页合成结果仅用于排版展示，不能作为方法优劣的研究证据。",
+                    "links": "材料入口：[复现实验方案（示例）](https://example.org/protocols/protein-reproduction)。\n\n本地资料：[数据集清单](./datasets.tsv)、[运行配置](./configs/inference.yml)。这些路径仅用于展示科研记录中的链接形式。",
+                    "images": "![蛋白质结构预测示意图](./structure-figure.png)\n\n图 1：用于实验记录布局的结构预测示意图；图片与本页合成评价值不构成真实实验对应关系。",
+                    "formulas": "以结构偏差 $d$ 表示预测坐标与参考坐标的均方根差：\n\n$$\nd = \\sqrt{\\frac{1}{N}\\sum_{i=1}^{N}\\left\\|\\mathbf{x}_i-\\mathbf{y}_i\\right\\|^2}\n$$\n\n其中 $N$ 为已对齐的残基数，$\\mathbf{x}_i$ 与 $\\mathbf{y}_i$ 分别表示预测和参考坐标。",
+                    "tables": "| 配置 | 结构偏差（Å） | 运行时间（分钟） | 复核状态 |\n| --- | ---: | ---: | --- |\n| Baseline | 3.8 | 4.2 | 演示数据 |\n| MSA | 3.1 | 7.6 | 演示数据 |\n| MSA + Relax | 2.7 | 9.3 | 演示数据 |\n\n注：三行均为不同配置的 Mock 测量值，未经过真实运行。",
+                    "charts": "三种配置的结构偏差见图表，数值与上方表格一致。",
+                    "citations": "实验记录应保留评价条件与材料来源，便于追溯每一步的假设与限制。[1](https://example.org/research)\n\n这里的引用标记演示原有来源组件，不表示已阅读或核验真实论文。",
+                    "code": "读取合成评价值时，使用变量 `deviations` 保留三个配置的顺序：\n\n```python\nfrom statistics import mean\n\n# Synthetic values for the layout example only.\ndeviations = [3.8, 3.1, 2.7]\nprint(f\"Mean deviation: {mean(deviations):.1f} Å\")\n```\n\n```text\nMean deviation: 3.2 Å\n```\n\n实际复现时，应由真实评价程序输出结果，避免手工填写实验结论。",
+                    "mermaid": "```mermaid\nflowchart LR\n  A[校验示例序列] --> B[固定环境与随机种子]\n  B --> C[运行三种配置]\n  C --> D[统一坐标对齐与评价]\n  D --> E[保存记录与复核差异]\n```",
+                    "divider": "---\n\n**下一步：** 使用独立序列重复流程，报告误差分布与失败案例，并将真实测量值替换到记录中。"
+                }
+            },
             "title": "Markdown",
             "sceneLabel": "Markdown 场景",
             "types": {
@@ -5084,6 +6634,259 @@ declare module 'i18next' {
                     "sidebar": "展示同一份综述的大纲、文献引用和核对问题，保留原有未检查状态。"
                 }
             }
+        },
+        "atomicRevision": {
+            "copyShortcut": "⌘C",
+            "downloadShortcut": "⌘D",
+            "bibtex": "BibTeX",
+            "ris": "RIS",
+            "markdown": "Markdown",
+            "tab": "选项卡",
+            "large": "大",
+            "allResearch": "全部",
+            "discovery": "发现与证据",
+            "design": "研究设计",
+            "analysis": "数据分析",
+            "modeling": "建模仿真",
+            "experiments": "实验验证",
+            "fieldSizes": {
+                "sm": "小",
+                "md": "标准",
+                "standard": "大"
+            },
+            "error": "错误",
+            "menuTitles": {
+                "basic": "空间转录组细胞定位方案",
+                "submenu": "肿瘤免疫文献引用导出",
+                "shortcuts": "单细胞 RNA 测序质控笔记",
+                "icons": "多组学整合分析补充材料",
+                "checkboxes": "CRISPR 筛选结果阅读视图",
+                "checkboxIcons": "蛋白质结构预测资料集",
+                "radio": "免疫检查点响应队列文献",
+                "radioIcons": "跨组织细胞图谱研究清单",
+                "destructive": "待排除的低质量测序样本",
+                "avatar": "科研协作账号（Mock）",
+                "complex": "阿尔茨海默病多中心研究项目",
+                "groups": "微生物组协作资料"
+            },
+            "method": "研究方法",
+            "methodOptions": {
+                "singleCell": "单细胞 RNA 测序",
+                "spatial": "空间转录组",
+                "proteomics": "质谱蛋白组学",
+                "metabolomics": "靶向代谢组学",
+                "cohort": "前瞻性队列",
+                "caseControl": "病例对照研究",
+                "validation": "独立队列验证",
+                "replication": "跨实验室复现"
+            },
+            "include": "纳入可获得原始测序数据的研究",
+            "mixed": "部分数据已复核，待补充 3 个样本的批次信息",
+            "manualReview": "人工复核",
+            "autoScreen": "自动初筛",
+            "radioDescription": "按预注册方案进行双人独立筛选，意见不一致的文献提交第三人复核",
+            "switchLabels": {
+                "v0": "订阅课题相关的新发表文献",
+                "v2": "分析完成后发送提醒",
+                "v3": "记录数据质控异常"
+            },
+            "sliderLabels": {
+                "v0": "文献相似度阈值（%）",
+                "v1": "样本质量评分区间",
+                "v2": "每批处理的文献数量"
+            },
+            "project": "研究项目",
+            "study": "肿瘤免疫图谱",
+            "protocol": "实验方案",
+            "readingNavigation": "文献阅读导航",
+            "outline": "大纲",
+            "notes": "笔记",
+            "references": "参考文献",
+            "outlineContent": "单细胞与空间转录组整合分析：研究背景、样本设计、细胞注释和验证方法。",
+            "notesContent": "已整理 24 条方法笔记，其中 6 条标记为待复核。",
+            "referencesContent": "本研究关联 18 篇参考文献，包含队列研究、方法论文与数据资源。",
+            "lightweight": "轻量 Tab",
+            "standard": "标准 Tab",
+            "navigation": "导航 Tab",
+            "content": "内容类型",
+            "text": "仅文字",
+            "icon": "仅图标",
+            "both": "图标文字",
+            "tabCount": "页签数量",
+            "multiple": "多页签",
+            "newDocument": "新建页签",
+            "paper": "空间转录组分析方案",
+            "researcher": "研究协作账号（Mock）",
+            "copy": "复制文献链接",
+            "download": "下载补充材料",
+            "remove": "从演示集合移除",
+            "collaboration": "协作",
+            "share": "分享阅读笔记",
+            "readOnly": "修改原始数据（只读）",
+            "export": "导出引用",
+            "view": "阅读视图",
+            "showAbstract": "展示摘要",
+            "showKeywords": "展示关键词",
+            "sort": "排序方式",
+            "byDate": "按发表日期",
+            "byTitle": "按文献标题",
+            "rightClick": "右键此处查看文献操作",
+            "openMenu": "打开菜单",
+            "mockAction": "演示操作：{{action}}，未修改真实资料。",
+            "menuHelp": "按 shadcn 示例分类，使用科研文献 Mock；可操作菜单项，右键菜单需在演示区域内右键。",
+            "counter": "字数限制",
+            "labelSize": "标签尺寸",
+            "required": "是否必填",
+            "small": "小",
+            "medium": "中",
+            "normalSwitch": "默认开关",
+            "normal": "普通",
+            "primary": "主要",
+            "single": "单选",
+            "multipleSelection": "多选",
+            "componentType": "组件类型",
+            "componentStyle": "组件样式",
+            "characterCount": "{{count}} / {{limit}}",
+            "on": "展示",
+            "off": "隐藏",
+            "researchTitle": "研究课题名称",
+            "researchPlaceholder": "例如：空间转录组的免疫微环境分析",
+            "objective": "研究目标",
+            "objectivePlaceholder": "说明研究问题、样本范围和预期产物",
+            "objectiveSample": "比较肿瘤核心与边缘区域的免疫细胞分布，记录批次差异与样本排除条件。",
+            "construction": "建设中",
+            "commandTitle": "搜索研究资料",
+            "commandPlaceholder": "搜索文献、实验方案或笔记…",
+            "commandEmpty": "未找到匹配的研究资料",
+            "commandOpen": "打开搜索面板",
+            "papers": "文献",
+            "protocols": "实验方案",
+            "toolbar": "文献工具栏",
+            "readerNavigation": "文献导航栏",
+            "dateSelection": "日期选择",
+            "zoom": "缩放",
+            "today": "今天",
+            "week": "本周",
+            "month": "本月",
+            "sampleField": "科研项目表单",
+            "fieldDescription": "填写研究课题与样本筛选目标。",
+            "label": "标签",
+            "form": "表单",
+            "selected": "已选择：{{value}}",
+            "documents": {
+                "library": "文献库",
+                "protocol": "肿瘤免疫研究方案",
+                "rna": "单细胞 RNA 测序质控",
+                "spatial": "空间转录组细胞定位",
+                "immune": "免疫检查点响应队列",
+                "figures": "差异表达图表",
+                "review": "多组学研究综述"
+            },
+            "menuVariants": {
+                "basic": "基础",
+                "submenu": "子菜单",
+                "shortcuts": "快捷键",
+                "icons": "图标",
+                "checkboxes": "复选框",
+                "checkboxIcons": "复选框图标",
+                "radio": "单选组",
+                "radioIcons": "单选图标",
+                "destructive": "危险操作",
+                "avatar": "头像",
+                "complex": "复杂菜单",
+                "groups": "分组"
+            }
+        },
+        "displayRevision": {
+            "status": "徽标状态",
+            "style": "样式",
+            "size": "尺寸",
+            "small": "小",
+            "medium": "标准",
+            "display": "展示类型",
+            "textOnly": "文字",
+            "dotText": "圆点+文字",
+            "leading": "图标前置",
+            "trailing": "图标后置",
+            "closable": "支持关闭",
+            "yes": "是",
+            "no": "否",
+            "neutral": "中性",
+            "info": "信息",
+            "success": "成功",
+            "warning": "警告",
+            "danger": "异常",
+            "loading": "加载",
+            "brand": "品牌",
+            "notStarted": "未开始",
+            "pending": "待处理",
+            "completed": "已完成",
+            "confirm": "待确认",
+            "failed": "失败",
+            "processing": "处理中",
+            "enhanced": "AI 增强",
+            "tagNeutral": "待筛选文献",
+            "tagSuccess": "同行评议",
+            "tagWarning": "需核对方法",
+            "tagDanger": "数据缺失",
+            "tagBrand": "肿瘤免疫",
+            "emphasis": "强调卡片",
+            "plain": "普通卡片",
+            "elevated": "浮起卡片",
+            "shadow": "展示阴影",
+            "recommend": "推荐研究方向",
+            "recommendBody": "整合单细胞与空间转录组证据，分析肿瘤微环境中的免疫排斥。",
+            "taskTitle": "每周追踪 CRISPR 筛选新文献",
+            "taskBody": "每周一 09:00 · PubMed 与 bioRxiv · 最近一次检索新增 8 篇",
+            "citationTitle": "空间转录组揭示肿瘤免疫细胞的组织定位",
+            "citationBody": "研究设计：配对肿瘤切片，结合单细胞注释与空间邻域分析。",
+            "horizontal": "上下分割",
+            "vertical": "左右分割",
+            "research": "研究摘要",
+            "methods": "实验方法",
+            "results": "结果分析",
+            "selection": "开启选择",
+            "checkbox": "复选框",
+            "radio": "单选框",
+            "tree": "树形数据",
+            "fixed": "锁列滚动",
+            "pagination": "显示分页",
+            "title": "文献标题",
+            "authors": "作者",
+            "year": "年份",
+            "journal": "期刊",
+            "selected": "已选择 {{count}} 篇",
+            "attachment": "补充数据与分析代码",
+            "expand": "展开附件",
+            "collapse": "收起附件",
+            "choose": "选择文献 {{title}}",
+            "all": "选择本页文献",
+            "basic": "基础轮播",
+            "multiple": "多项展示",
+            "verticalCarousel": "纵向轮播",
+            "loop": "循环轮播",
+            "paper1": "单细胞图谱解析肺癌免疫细胞异质性",
+            "paper2": "空间多组学识别免疫治疗响应相关细胞状态",
+            "paper3": "CRISPR 扰动筛选发现 T 细胞耗竭调控因子",
+            "paper4": "蛋白组学揭示肿瘤代谢适应机制",
+            "paper5": "多中心队列评估微生物组与治疗结局",
+            "paper6": "图神经网络预测药物组合响应",
+            "paper7": "长读长测序解析肿瘤转录本多样性",
+            "paper8": "液体活检纵向监测微小残留病灶",
+            "scrollVertical": "纵向滚动",
+            "scrollHorizontal": "横向滚动",
+            "scrollBoth": "双向滚动",
+            "independent": "独立拖拽",
+            "split": "会话与工作台",
+            "sidebar": "目录与文献阅读",
+            "drag": "拖动调整区域宽度",
+            "offset": "拖拽偏移：{{count}} px",
+            "conversation": "科研会话",
+            "workbench": "文献工作台",
+            "protocol": "实验方案",
+            "chart": "图表类型",
+            "previousSlide": "上一项",
+            "nextSlide": "下一项"
         }
     },
     "foundation": {
@@ -5366,6 +7169,7 @@ declare module 'i18next' {
                 "emptyHint": "可以选择其他学科，或查看全部论文。"
             },
             "hot": {
+                "authorSummary": "{{author}} et al.",
                 "filter": "筛选类目",
                 "allCategories": "全部学科",
                 "allSubcategories": "全部",
@@ -6425,6 +8229,7 @@ declare module 'i18next' {
             "referenceBasis": "引用方式",
             "referenceDetails": "引用依据说明",
             "referenceOpenFailed": "暂时无法打开这篇文献",
+            "referenceUnavailable": "{{reference}}（来源不可用）",
             "fulltextReference": "全文引用",
             "abstractReference": "摘要引用",
             "citedMaterials_other": "共引用 {{count}} 篇论文",
@@ -6839,6 +8644,63 @@ declare module 'i18next' {
             "title": "AI 解读",
             "needsPdf": "需要可用的 PDF 全文",
             "needsPdfDescription": "请先在附件页添加或下载全文，再生成 AI 解读。"
+        },
+        "versions": {
+            "title": "文献版本",
+            "newVersion": "有新版本",
+            "description": "可以查看新版变化或切换当前版本。",
+            "import": "本地上传",
+            "currentVersion": "{{name}}（当前）",
+            "source": "原版本",
+            "target": "目标版本",
+            "compareSideBySide": "对比阅读",
+            "openSource": "打开原版 PDF",
+            "preview": "更新前瞻",
+            "regeneratePreview": "重新生成",
+            "activate": "设为当前版本",
+            "activated": "已切换当前版本，两版 PDF 均可查看。",
+            "noVersions": "关联一份新版 PDF 后即可管理版本。",
+            "working": "正在处理…",
+            "error": "操作未完成。请重试，或重新打开预览以刷新结果。",
+            "comparison": {
+                "points": "文献更新",
+                "noPassages": "暂无可定位的原文段落。",
+                "unavailable": "对应 PDF 暂不可定位。"
+            },
+            "summary": {
+                "title": "更新前瞻",
+                "unavailable": "两版都需要有可读取的正文，才能判断主要更新及其影响。",
+                "unchanged": "在两版可读正文中未发现方法、主要结果或结论有实质变化。",
+                "generationFailed": "未能生成更新前瞻。可以返回文献版本重试。",
+                "coreLabel": "涉及核心内容",
+                "extensionLabel": "以补充验证为主",
+                "uncertainLabel": "核心影响待确认",
+                "categories": {
+                    "method": "方法",
+                    "result": "结果",
+                    "conclusion": "结论"
+                },
+                "coreChange": "新版改写了「{{topic}}」中的关键内容。",
+                "caseWithAppendix": "新版增加了「{{topic}}」这一验证案例，并补充了相应的技术附录。",
+                "caseChange": "新版增加了「{{topic}}」这一验证案例，扩充了原有工作的应用场景。",
+                "topicChange": "新版增加了关于「{{topic}}」的论述。",
+                "unclearChange": "两版可读正文有变化，可对齐的内容暂不足以概括主要改动。",
+                "coreImpact": "变化涉及方法、定义或结论，值得对照原文核对其含义。",
+                "extensionImpact": "已对齐的关键定义或结论未见实质改写，当前可见的主要变化是补充验证。",
+                "uncertainImpact": "从目前可对齐的内容，还无法判断变化是否影响论文的核心方法或结论。"
+            },
+            "sectionSeparator": "、",
+            "reviewNotes": "这些笔记引用了原版本，可以复核。{{notes}}",
+            "check": "抓取新版",
+            "metadataOnly": "抓取新版 PDF 后可查看前瞻。",
+            "checkState": {
+                "found": "发现 arXiv 新版。",
+                "unavailable": "暂时无法检查 arXiv，请稍后重试。",
+                "unsupported": "此条目没有明确的 arXiv 版号。",
+                "unchanged": "暂未发现 arXiv 新版。",
+                "cached": "已查看最近的 arXiv 检查结果。"
+            },
+            "reviewReading": "原版本已有 AI 解读，可以复核。"
         }
     },
     "memory": {
@@ -6854,15 +8716,35 @@ declare module 'i18next' {
         "requestFailed": "记忆操作未完成，请刷新查看当前状态。",
         "fileSummary": "{{count}} 个记忆文件 · 更新于 {{date}}",
         "empty": "暂无记忆",
-        "noProjects": "创建项目后，可在这里查看对应的项目记忆。",
-        "openDirectory": "打开{{name}}目录",
+        "noProjects": "暂无项目记忆",
+        "noGlobalMemory": "暂无全局记忆",
         "clear": "清空{{name}}",
         "clearTitle": "清空{{name}}？",
         "clearDescription": "清空此范围的记忆正文和会话引用，已清空的文件记忆条目不会被自动恢复。原始会话和研究资料保留。",
         "clearConfirm": "清空记忆",
+        "clearResultTitle": "“{{name}}”的清空结果",
+        "perceptionLibrary": "感知记忆库",
+        "conversationLibrary": "会话记忆库",
+        "clearSucceeded": "{{library}}已清空。",
+        "clearFailed": "{{library}}清空失败。{{reason}}",
+        "clearUnconfirmed": "{{library}}的清空结果尚未确认。{{reason}}",
+        "clearBusy": "有会话或记忆任务正在使用这个库，请在任务结束后重试。",
+        "clearInvalidFile": "记忆文档的格式异常，请检查文件后重试。",
+        "clearFileChanged": "清除期间记忆文件发生变化，请刷新后重试。",
+        "clearFileTooLarge": "记忆文件超出大小限制，请检查文件后重试。",
+        "clearProjectUnavailable": "当前无法访问这个项目，请检查项目是否可用。",
+        "clearScopeUnavailable": "当前账号无法访问此范围的记忆文档。",
+        "clearSignIn": "登录状态已失效，请重新登录后检查清空结果。",
+        "clearPermission": "服务拒绝访问，请检查账号和文件权限。",
+        "clearHttpError": "服务返回 HTTP {{status}}，请刷新查看库的当前状态。",
+        "clearTimeout": "等待服务响应超时，请刷新查看库的当前状态。",
+        "clearConnection": "与服务的连接失败，请恢复连接后检查库的当前状态。",
+        "clearUnknown": "未收到有效的清空结果，请刷新查看库的当前状态。",
         "cancel": "取消",
         "filesTitle": "{{name}} · 记忆文件",
-        "filesDescription": "点击文件名预览，右侧图标在本地打开。",
+        "filePath": "文件路径：{{path}}",
+        "view": "查看",
+        "viewProjectMemory": "查看{{name}}的记忆",
         "files": "记忆文件",
         "sessionDescription": "本次会话新增和修改的记忆",
         "background": "个人背景",
@@ -6941,6 +8823,13 @@ declare module 'i18next' {
             "message": "退出书深并继续安装？",
             "detail": "正在执行的任务将停止。书深会先保存待写入的设置并关闭后台进程，再允许安装器替换程序。项目和历史记录将保留。",
             "confirm": "退出并安装"
+        },
+        "taskRecovery": {
+            "title": "书深任务恢复",
+            "message": "书深在打开上次任务时无响应。",
+            "detail": "你可以回到首页，再从任务列表打开该任务。正在运行的后台任务会继续执行。",
+            "reopen": "重新打开到首页",
+            "wait": "继续等待"
         },
         "updateRecovery": {
             "title": "书深更新恢复",
@@ -7437,6 +9326,8 @@ declare module 'i18next' {
             "cancelRestored": "已取消生成，已恢复上次解读。",
             "configure": "配置模型",
             "retry": "重试",
+            "checkSubmission": "检查状态",
+            "checkSubmissionFailed": "仍无法确认本次解读的状态，可以稍后再查。",
             "explain": "解释",
             "translate": "翻译",
             "figure": "图表解释",
@@ -7549,7 +9440,8 @@ declare module 'i18next' {
                 "translation_alignment_missing": "译文缺少逐句对照，请重试。",
                 "translation_sentence_incomplete": "逐句译文不完整，请重试。",
                 "task_missing": "任务不存在",
-                "task_unresolved": "暂时无法确认翻译任务状态。为避免重复生成，已暂停自动重试；请等待服务恢复后再检查结果。",
+                "task_unresolved": "暂时无法确认 PDF AI 任务状态。为避免重复生成，已暂停自动重试。请在服务恢复后检查结果。",
+                "service_instance_changed": "应用服务已重启，这次 PDF AI 操作未受理。请重试。",
                 "pdf_input_unsupported": "当前模型未声明支持 PDF 文件输入，请在设置 → 模型服务确认能力或切换模型。",
                 "image_input_unsupported": "当前模型未声明支持图片输入，请切换支持图片的模型。",
                 "generation_failed": "生成失败，请检查模型连接并重试。",
@@ -8421,6 +10313,7 @@ declare module 'i18next' {
             "acceptAll": "接受全部"
         },
         "finalizations": {
+            "checkingFiles": "正在检查文件变更…",
             "notReadyTitle": "文件审阅快照未就绪",
             "refresh": "刷新审阅快照状态",
             "refreshAction": "刷新状态",
@@ -8779,6 +10672,10 @@ declare module 'i18next' {
         "dateFormat": "YYYY-MM-DD",
         "chooseDate": "选择执行日期",
         "interval": "间隔分钟数",
+        "intervalRequired": "请填写间隔分钟数",
+        "intervalMinimum": "值必须大于或等于 {{min}}",
+        "intervalMaximum": "值必须小于或等于 {{max}}",
+        "intervalInteger": "请输入整数分钟数",
         "minutes": "分",
         "hourMinute": "每小时执行分钟",
         "hourlyAt": "每小时第 {{minute}} 分",
@@ -8787,6 +10684,7 @@ declare module 'i18next' {
         "cronPlaceholder": "0 9 * * 1-5",
         "cronHelp": "五段：分 时 日 月 星期。支持数字、*、逗号、范围和步长；星期 0 或 7 为周日。",
         "invalidCron": "请填写有效的五段 Cron 表达式，例如 0 9 * * 1-5。",
+        "modelRequired": "请选择可用模型。登录账号或配置自己的模型连接后即可选择。",
         "invalidPlan": "计划时间已过期、不存在或无可执行日期，请调整后重试。",
         "shortMonth": "没有该日期的月份将跳过，不会提前执行。",
         "timezoneLabel": "时区",
@@ -8827,6 +10725,7 @@ declare module 'i18next' {
         "sections": "定时任务视图",
         "myTasks": "我的定时任务",
         "history": "执行记录",
+        "historyEnd": "已到末页",
         "overviewDescriptions": {
             "running": "任务执行中，结果生成后将在此显示。",
             "completed": "任务执行完成，可进入对话查看结果。",
@@ -8911,6 +10810,13 @@ declare module 'i18next' {
             "projects": "首页",
             "returnHome": "返回项目中心",
             "skipToContent": "跳转到主要内容"
+        },
+        "taskRecovery": {
+            "restoring": "正在恢复上次的任务…",
+            "restoringView": "正在恢复上次打开的页面…",
+            "skip": "跳过恢复",
+            "skipped": "已跳过上次任务的恢复，可从任务列表重新打开。",
+            "skippedView": "已跳过上次页面的恢复，可手动重新打开。"
         },
         "errorBoundary": {
             "title": "页面遇到了一些问题",
@@ -9786,6 +11692,8 @@ declare module 'i18next' {
         "request": {
             "authentication": "请登录后重试。",
             "http": "模型连接请求失败（HTTP {{status}}）。",
+            "timeout": "请求超时。",
+            "invalidResponse": "模型配置服务返回了无效响应（HTTP {{status}}）。",
             "network": "无法连接模型配置服务，请稍后重试。"
         },
         "listSeparator": "、",
@@ -10230,6 +12138,8 @@ declare module 'i18next' {
             "unsaved": "未保存",
             "filePath": "文件路径",
             "saving": "保存中…",
+            "saveUnconfirmed": "保存结果待确认，编辑内容已保留。",
+            "checkSave": "核对保存结果",
             "externalChange": "文件已被外部修改",
             "saveFailed": "保存失败",
             "ignored": "未加入版本管理",
@@ -10247,6 +12157,8 @@ declare module 'i18next' {
             "loading": "正在打开 {{title}}…",
             "loadFailed": "无法打开 {{title}}。",
             "loadFailureDetail": "{{message}}（{{code}}）",
+            "memoryDocumentNotFound": "找不到记忆文档。",
+            "memoryDocumentUnreadable": "无法读取记忆文档。",
             "loadFailureUnknown": "文档加载失败，请重试。",
             "readPermissionDenied": "没有权限读取此文件，请恢复文件读取权限后重试。",
             "readFailed": "无法读取此文件，请检查文件是否可访问后重试。",
@@ -10543,6 +12455,7 @@ declare module 'i18next' {
             "diagnostic": "{{message}} {{detail}}"
         },
         "tabs": {
+            "newTabTooltip": "新建页签",
             "newTab": "新标签页",
             "projectFiles": "项目文件",
             "projectExplorer": "项目资源管理器",

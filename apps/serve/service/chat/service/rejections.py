@@ -24,12 +24,18 @@ from enum import Enum
 from http import HTTPStatus
 from typing import Any, Mapping
 
-from scholarseed_runtime.contract.incident import RuntimeRetryability
+from scholarseed_runtime.contract.incident import (
+    MODEL_HISTORY_CONTENT_UNSUPPORTED_CODE,
+    RuntimeRetryability,
+)
 from service.chat.service.streams import (
     CODEX_INVALID_PROMPT,
     CONTENT_SAFETY_BLOCKED,
     CONTENT_SAFETY_MESSAGE,
+    OUTPUT_LIMIT_CODE,
+    OUTPUT_LIMIT_MESSAGE,
     RESPONSE_FAILED,
+    RESPONSE_INCOMPLETE,
     StreamEnd,
 )
 from service.chat.service.transport import TransportFailureCategory
@@ -146,6 +152,20 @@ TRANSIENT_PROVIDER_CODES = frozenset(
 # 头部 5xx 耗尽由上方 HTTP 状态集合单独恢复；流内 200 的瞬时 5xx 码走 TRANSIENT_PROVIDER_CODES。
 # 键一律 casefold（匹配时 ``code.casefold()``）。
 PRODUCT_PROVIDER_REJECTIONS: Mapping[str, RejectionPolicy] = {
+    MODEL_HISTORY_CONTENT_UNSUPPORTED_CODE: RejectionPolicy(
+        retryability=RuntimeRetryability.TERMINAL,
+        http_status=HTTPStatus.BAD_REQUEST,
+        message=RejectionMessage.FIXED,
+        safe_message="The selected model cannot accept part of this conversation's history.",
+        product_code=MODEL_HISTORY_CONTENT_UNSUPPORTED_CODE,
+        subscription_visible=True,
+    ),
+    OUTPUT_LIMIT_CODE: RejectionPolicy(
+        retryability=RuntimeRetryability.USER_RETRYABLE,
+        http_status=HTTPStatus.OK,
+        message=RejectionMessage.FIXED,
+        safe_message=OUTPUT_LIMIT_MESSAGE,
+    ),
     SUBSCRIPTION_CAPABILITY_UNSUPPORTED_CODE: RejectionPolicy(
         retryability=RuntimeRetryability.TERMINAL,
         http_status=HTTPStatus.BAD_REQUEST,
@@ -375,12 +395,15 @@ def terminal_provider_failure(fields: Mapping[str, Any]) -> dict[str, Any]:
     # 终态帧不可解析时 terminal 为空，但 bridge 观测到结构化上游错误后已升格
     # PROVIDER_ERROR（completions 的 settle / 合成终态分支）；此时仍须放行白名单码，
     # 否则订阅额度耗尽这类确定性拒绝会塌进通用失败文案。
-    if downstream.get("terminal_event") != RESPONSE_FAILED and not (
+    if downstream.get("terminal_event") not in (RESPONSE_FAILED, RESPONSE_INCOMPLETE) and not (
         fields.get("upstream_end") == StreamEnd.PROVIDER_ERROR.value
         and downstream.get("error_code")
     ):
         return {}
     code = str(downstream.get("error_code") or "")
+    if code.casefold() == MODEL_HISTORY_CONTENT_UNSUPPORTED_CODE:
+        # A provider stream cannot establish this locally diagnosed HTTP rejection.
+        return {}
     error_type = str(downstream.get("error_type") or "")
     policy = PRODUCT_PROVIDER_REJECTIONS.get(code.casefold())
     if policy is None:
