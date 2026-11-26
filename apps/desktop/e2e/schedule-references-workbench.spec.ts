@@ -82,16 +82,16 @@ test('a long literature picker scrolls inside the schedule editor', async ({}, t
     await expect(editor.getByRole('button', { name: 'Create task', exact: true })).toBeInViewport({
       ratio: 1,
     })
-    const formBody = editor.getByTestId('schedule-editor-body')
-    await formBody.hover()
-    await page.mouse.wheel(0, 5000)
-    await expect(attachment.getByText(title, { exact: true })).toBeInViewport()
-    await editor.screenshot({
-      path: join(runtime.artifacts, 'schedule-editor-references-bottom.png'),
-    })
-    await page.mouse.wheel(0, -5000)
+    const tray = editor.getByTestId('schedule-attachment-tray')
+    const previous = tray.getByRole('button', { name: 'Scroll attachments left' })
+    const next = tray.getByRole('button', { name: 'Scroll attachments right' })
+    await expect(previous).toHaveCount(0)
+    await next.click()
+    await expect(previous).toBeVisible()
+    await previous.click()
+    await expect(previous).toHaveCount(0)
     await expect(editor.getByRole('textbox', { name: 'Task name' })).toBeInViewport({ ratio: 1 })
-    await editor.screenshot({ path: join(runtime.artifacts, 'schedule-editor-references-top.png') })
+    await editor.screenshot({ path: join(runtime.artifacts, 'schedule-editor-reference-tray.png') })
   } finally {
     await desktop.attachArtifacts()
   }
