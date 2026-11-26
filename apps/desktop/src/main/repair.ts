@@ -11,8 +11,11 @@ import {
 import {
   captureRecord,
   orphanSource,
+  readContextRequest,
   retirementOperation,
   TERMINAL_RECORD_LIMITS,
+  observeAbsentRecord,
+  sameRecord,
 } from './terminal.ts'
 import { decodeUpdateLaunch, updateLaunchContextPath, updateStorageIdentities } from './relaunch.ts'
 import {
@@ -104,6 +107,8 @@ export interface UpdateRepairScope {
   expectedTeam: string
   selection?: TerminalRestorationOptions['selection']
   recovery?: 'orphan' | 'retire'
+  resumeRequestId?: string
+  automatic?: true
 }
 
 export function repairNativePaths(
@@ -124,11 +129,42 @@ export function repairNativePaths(
 
 function matchesNativePaths(scope: UpdateRepairScope, recorded: TerminalRestorationOptions) {
   if (!validSquirrelBundleId(scope.bundleId)) return false
-  return [false, true].some((alternate) =>
-    Object.entries(repairNativePaths(scope, alternate)).every(
-      ([key, path]) => recorded[key as keyof ReturnType<typeof repairNativePaths>] === path
-    )
+  return [false, true].some(
+    (alternate) =>
+      (!recorded.contextRequest ||
+        recorded.contextRequest.otherSlot.path ===
+          repairNativePaths(scope, !alternate).nativeState) &&
+      Object.entries(repairNativePaths(scope, alternate)).every(
+        ([key, path]) => recorded[key as keyof ReturnType<typeof repairNativePaths>] === path
+      )
   )
+}
+
+function locateContextRequest(
+  scope: UpdateRepairScope,
+  context: ReturnType<typeof decodeUpdateLaunch>,
+  uid: number
+) {
+  const slots = [false, true].map((alternate) => repairNativePaths(scope, alternate))
+  const occupied = slots.flatMap((slot, index) => {
+    try {
+      return [
+        {
+          index,
+          slot,
+          state: captureRecord(slot.nativeState, TERMINAL_RECORD_LIMITS.product, [uid]),
+        },
+      ]
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+      throw error
+    }
+  })
+  if (occupied.length !== 1) throw new Error('ERR_UPDATE_REPAIR_STATE')
+  const { index, slot, state } = occupied[0]
+  const otherSlot = observeAbsentRecord(slots[1 - index].nativeState, uid)
+  const contextRequest = readContextRequest(state, context, otherSlot)
+  return { ...slot, contextRequest, requestId: contextRequest.binding.requestId }
 }
 
 export async function verifyRepairApplication(
@@ -137,16 +173,14 @@ export async function verifyRepairApplication(
   team: string,
   runtime: TerminalRestorationRuntime
 ) {
+  const path = join(application, 'Contents', 'Resources', 'product.json')
+  const owners = [0, runtime.uid]
+  const record = captureRecord(path, TERMINAL_RECORD_LIMITS.product, owners)
   await runtime.verifyApplication(application, bundle, team)
-  const product = JSON.parse(
-    captureRecord(
-      join(application, 'Contents', 'Resources', 'product.json'),
-      TERMINAL_RECORD_LIMITS.product,
-      [0, runtime.uid]
-    ).bytes.toString('utf8')
-  )
+  const product = JSON.parse(record.bytes.toString('utf8'))
   if (
-    product.update_repair_protocol !== UPDATE_REPAIR_PROTOCOL ||
+    !sameRecord(path, record, TERMINAL_RECORD_LIMITS.product, owners) ||
+    product?.update_repair_protocol !== UPDATE_REPAIR_PROTOCOL ||
     product.bundle_id !== bundle ||
     product.expected_team_id !== team ||
     product.release_lane !== 'distribution'
@@ -225,7 +259,11 @@ export async function repairInstalledUpdate(
   scope: UpdateRepairScope,
   runtime: TerminalRestorationRuntime
 ) {
-  if (runtime.platform !== 'darwin' || scope.application === scope.repairApplication)
+  if (
+    runtime.platform !== 'darwin' ||
+    scope.application === scope.repairApplication ||
+    (scope.automatic && scope.recovery === 'retire')
+  )
     throw new Error('ERR_UPDATE_REPAIR_SCOPE')
   try {
     for (const path of [
@@ -250,7 +288,14 @@ export async function repairInstalledUpdate(
   } catch (error) {
     throw new Error('ERR_UPDATE_REPAIR_SCOPE', { cause: error })
   }
-  await runtime.verifyApplication(scope.repairApplication, scope.bundleId, scope.expectedTeam)
+  if (scope.automatic)
+    await verifyRepairApplication(
+      scope.repairApplication,
+      scope.bundleId,
+      scope.expectedTeam,
+      runtime
+    )
+  else await runtime.verifyApplication(scope.repairApplication, scope.bundleId, scope.expectedTeam)
   const common = {
     application: scope.application,
     coordinator: scope.coordinator,
@@ -261,6 +306,9 @@ export async function repairInstalledUpdate(
     { ...common, selection: scope.selection },
     runtime.uid
   )
+  const resuming = options !== null
+  if (scope.resumeRequestId !== undefined && options?.requestId !== scope.resumeRequestId)
+    throw new Error('ERR_UPDATE_REPAIR_STATE')
   if (options && options.recovery !== (scope.recovery ?? 'orphan'))
     throw new Error('ERR_UPDATE_REPAIR_SCOPE')
   if (options && !matchesNativePaths(scope, options)) throw new Error('ERR_UPDATE_REPAIR_SCOPE')
@@ -287,35 +335,47 @@ export async function repairInstalledUpdate(
       throw new Error('ERR_UPDATE_REPAIR_SCOPE')
     if (!context && !scope.selection) throw new Error('ERR_UPDATE_REPAIR_SELECTION_REQUIRED')
     const handoffPath = squirrelHandoffRecordPath(context?.home ?? scope.selection!.home)
-    let handoffBytes: Buffer
-    let handoff: ReturnType<typeof decodeSquirrelHandoff>
+    let handoffBytes: Buffer | undefined
     try {
       handoffBytes = captureRecord(handoffPath, TERMINAL_RECORD_LIMITS.handoff, [runtime.uid]).bytes
-      handoff = decodeSquirrelHandoff(handoffBytes)
     } catch (error) {
-      throw new Error('ERR_UPDATE_REPAIR_STATE', { cause: error })
+      if (
+        (error as NodeJS.ErrnoException).code !== 'ENOENT' ||
+        !context ||
+        scope.recovery === 'retire'
+      )
+        throw new Error('ERR_UPDATE_REPAIR_STATE', { cause: error })
     }
-    const binding =
-      scope.recovery === 'retire' ? retirementOperation(handoffBytes) : handoff.binding
-    if (
-      !binding ||
-      ![
-        'requested',
-        'failed',
-        ...(scope.recovery === 'retire' ? ['installing', 'downloaded'] : []),
-      ].includes(handoff.state)
-    )
-      throw new Error('ERR_UPDATE_REPAIR_STATE')
+    let transaction
+    if (handoffBytes) {
+      const handoff = decodeSquirrelHandoff(handoffBytes)
+      const binding =
+        scope.recovery === 'retire' ? retirementOperation(handoffBytes) : handoff.binding
+      if (
+        !binding ||
+        ![
+          'requested',
+          'failed',
+          ...(scope.recovery === 'retire' ? ['installing', 'downloaded'] : []),
+        ].includes(handoff.state)
+      )
+        throw new Error('ERR_UPDATE_REPAIR_STATE')
+      transaction = { ...repairNativePaths(scope, handoff.alternate), requestId: binding.requestId }
+    } else {
+      transaction = locateContextRequest(scope, context!, runtime.uid)
+    }
     options = {
       ...common,
-      ...repairNativePaths(scope, handoff.alternate),
+      ...transaction,
       handoff: handoffPath,
-      requestId: binding.requestId,
       recovery: scope.recovery ?? 'orphan',
       ...(scope.selection ? { selection: scope.selection } : {}),
     }
   }
-  const result = await applyTerminalRecovery(options, runtime)
+  const result = await applyTerminalRecovery(options, runtime, {
+    requireIntent: resuming,
+    automatic: scope.automatic,
+  })
   await runtime.verifyApplication(scope.application, scope.bundleId, scope.expectedTeam)
   return {
     ...result,

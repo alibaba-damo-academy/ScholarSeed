@@ -392,6 +392,44 @@ test('both update entry points explain native preparation disk pressure and retr
   }
 })
 
+test('active native installation shows a waiting status without retry or feedback on both surfaces', async () => {
+  for (const query of ['', '?about']) {
+    await withFixture(async (page) => {
+      await page.evaluate(() =>
+        Reflect.get(window, 'updateFixture').publish({
+          phase: 'failed',
+          errorOrigin: 'preparation',
+          errorFallback: 'activation_pending',
+        })
+      )
+      if (!query) await page.getByTestId('activity-update').click()
+      const status = page.getByTestId(query ? 'version-status' : 'update-panel-hint')
+      await expect(status).toContainText('正在等待上一次更新完成')
+      await page.evaluate(() => Reflect.get(window, 'updateFixture').language('en'))
+      await expect(status).toContainText('Waiting for the previous update to finish')
+      if (!query)
+        await expect(page.getByTestId('update-panel-title')).toHaveText('Installing the update')
+      for (const id of [
+        'update-panel-error',
+        'update-panel-action',
+        'update-panel-retry-hint',
+        'update-recovery-feedback',
+        'version-install',
+        'version-download',
+        'version-check',
+        'update-overlay',
+      ])
+        await expect(page.getByTestId(id)).toHaveCount(0)
+      await page.evaluate(() =>
+        Reflect.get(window, 'updateFixture').publish({
+          errorFallback: 'activation_recovery_required',
+        })
+      )
+      await expect(page.getByTestId('update-recovery-feedback')).toBeVisible()
+    }, query)
+  }
+})
+
 test('update installation shows source and staged steps, elapsed time, cancellation and restart in both languages', async () => {
   await withFixture(async (page) => {
     const now = new Date('2026-09-28T03:56:20Z')

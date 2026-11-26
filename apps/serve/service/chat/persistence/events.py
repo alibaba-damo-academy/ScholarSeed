@@ -1509,6 +1509,13 @@ class ProductEventStore:
                     if kind == PRODUCT_EVENT_TURN_COMPLETED and vendor_turn_id
                     else None
                 )
+                answer = str(message.payload.get("delta") or "") if message else ""
+                if answer.strip():
+                    connection.execute(
+                        f"UPDATE {SESSION_CATALOG_TABLE} SET last_final_reply_at = ? "
+                        "WHERE session_id = ? AND (last_final_reply_at IS NULL OR last_final_reply_at < ?)",
+                        (timestamp, session_id, timestamp),
+                    )
                 attention.project(
                     connection,
                     session_id=session_id,
@@ -1518,7 +1525,7 @@ class ProductEventStore:
                     payload=payload,
                     source_seq=product_seq,
                     created_at=timestamp,
-                    summary=str(message.payload.get("delta") or "") if message else "",
+                    summary=answer,
                     logical_turn_id=(
                         str(binding_event.payload.get("client_turn_id") or vendor_turn_id or "")
                         if binding_event

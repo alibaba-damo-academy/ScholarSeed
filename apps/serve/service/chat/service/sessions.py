@@ -2137,6 +2137,7 @@ class SessionService:
         cursor: str = "",
         archived: bool = False,
         include_last_agent_reply: bool = False,
+        order_by_reply: bool = False,
         timing: SessionListTiming | None = None,
     ) -> dict[str, Any]:
         error_type = ""
@@ -2153,6 +2154,7 @@ class SessionService:
                 cursor=cursor,
                 archived=archived,
                 include_last_agent_reply=include_last_agent_reply,
+                order_by_reply=order_by_reply,
                 timing=timing,
             )
             sessions = []
@@ -2199,6 +2201,7 @@ class SessionService:
         cursor: str,
         archived: bool,
         include_last_agent_reply: bool,
+        order_by_reply: bool,
         timing: SessionListTiming | None = None,
     ) -> tuple[builtins.list[SessionListEntry], int, str | None]:
         bounded = min(SESSION_LIST_MAX_LIMIT, max(1, int(limit or SESSION_LIST_DEFAULT_LIMIT)))
@@ -2233,6 +2236,7 @@ class SessionService:
                 limit=scan_limit + 1,
                 after=parse_session_list_cursor(cursor),
                 archived=archived,
+                order_by_reply=order_by_reply,
             )
         selected = []
         scanned = 0
@@ -2282,7 +2286,7 @@ class SessionService:
         if scanned and scanned < len(rows):
             anchor = rows[scanned - 1]
             next_cursor = session_list_cursor(
-                anchor.updated_at,
+                anchor.reply_order_at if order_by_reply else anchor.updated_at,
                 anchor.session_id,
                 anchor.pinned if scope is SessionListScope.PROJECT else None,
             )

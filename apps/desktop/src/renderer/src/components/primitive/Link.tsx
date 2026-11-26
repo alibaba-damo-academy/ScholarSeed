@@ -22,7 +22,7 @@ export function Link({
     <SemanticLink
       {...anchorProps}
       href={url}
-      icon={compact ? <Link2 /> : undefined}
+      icon={<Link2 />}
       rel="noopener noreferrer"
       onClick={(event) => {
         event.preventDefault()
