@@ -4096,7 +4096,7 @@ declare module 'i18next' {
                 "conversation-citations": "conversation-citations",
                 "conversation-processing": "conversation-processing",
                 "prototype-overview": "总览与通用约定/Overviewandconventions",
-                "markdown-text": "文本（标题 / 正文）/Text(headings/body)",
+                "markdown-text": "文本/Text",
                 "markdown-lists": "列表/Lists",
                 "markdown-quotes": "引用段落/Blockquotes",
                 "markdown-links": "链接/Links",
@@ -6386,7 +6386,7 @@ declare module 'i18next' {
             "title": "Markdown",
             "sceneLabel": "Markdown 场景",
             "types": {
-                "text": "文本（标题 / 正文）",
+                "text": "文本",
                 "lists": "列表",
                 "quotes": "引用段落",
                 "links": "链接",
@@ -6415,7 +6415,7 @@ declare module 'i18next' {
             },
             "scenes": {
                 "text": {
-                    "headings": "标题层级",
+                    "headings": "标题",
                     "paragraphs": "正文段落",
                     "emphasis": "强调样式"
                 },
