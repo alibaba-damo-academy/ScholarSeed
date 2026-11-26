@@ -54,7 +54,7 @@ export const descriptionKeys = {
   'floating-toolbar': 'designDescriptions.floating-toolbar',
   'loading-overlay': 'designDescriptions.loading-overlay',
   'table-pagination': 'designDescriptions.table-pagination',
-  'aspect-breadcrumb': 'designDescriptions.aspect-breadcrumb',
+  breadcrumb: 'designDescriptions.breadcrumb',
   collapsible: 'designDescriptions.collapsible',
   accordion: 'designDescriptions.accordion',
   'scroll-area': 'designDescriptions.scroll-area',
