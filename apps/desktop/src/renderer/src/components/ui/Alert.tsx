@@ -87,7 +87,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
     const iconAlignment = closable
       ? cx(
           '!w-[var(--icon-7)] [&_.iconfont]:!text-[length:var(--icon-7)]',
-          title ? '!h-[var(--lh-body-lv2)]' : '!h-[var(--icon-7)]'
+          title ? '!h-[var(--lh-body-lv2)]' : '!h-[var(--lh-body-lv1)]'
         )
       : undefined
     const titleNode = title ? (
@@ -178,6 +178,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
         <div
           className={cx(
             alertContentClassName,
+            !title && !children && '!min-h-[var(--lh-body-lv1)]',
             'font-[var(--fw-regular)] text-[var(--text-secondary)]'
           )}
         >

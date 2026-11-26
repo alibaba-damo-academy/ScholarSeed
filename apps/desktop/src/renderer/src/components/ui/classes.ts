@@ -70,7 +70,7 @@ export type LabelVariant = 'form' | 'display'
 /** Shared search surface used by project search and command examples. */
 export const searchPanelClassName =
   'flex flex-col gap-[var(--space-4)] w-[var(--global-search-panel-width)] max-h-[var(--global-search-panel-max-height)] pb-[var(--space-3)] border border-[var(--border-default)] rounded-[var(--radius-8)] bg-[var(--bg-white-default)] shadow-[var(--global-search-panel-shadow)]'
-export type AvatarSize = ComponentSize
+export type AvatarSize = ComponentSize | 'xs' | 'xl'
 export type LoadingOverlayTone = 'default' | 'muted'
 export type PaginationItem = number | 'ellipsis-left' | 'ellipsis-right'
 export type RadioGroupOrientation = 'horizontal' | 'vertical'
@@ -162,10 +162,6 @@ const BUTTON_STYLE_VARIANT_CLASS_NAMES: Record<ButtonVariant, string> = {
 }
 const BADGE_BASE_CLASS_NAME =
   'inline-flex max-w-full items-center whitespace-nowrap border border-solid border-transparent rounded-[var(--radius-10)] [font-family:var(--font-main)] font-[var(--fw-regular)]'
-const BADGE_SIZE_CLASS_NAMES: Record<BadgeSize, string> = {
-  sm: 'h-[var(--badge-height-sm)] px-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)]',
-  md: 'h-[var(--badge-height-md)] px-[var(--space-3)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)]',
-}
 const BADGE_FILLED_CLASS_NAMES = {
   neutral: '![background:var(--other-overlay-2)]',
   info: '![background:var(--notice-light-bg-hover)]',
@@ -270,11 +266,13 @@ const DIVIDER_ORIENTATION_CLASS_NAMES: Record<DividerOrientation, string> = {
     'w-[var(--divider-size)] min-h-[var(--divider-min-height)] self-stretch [margin:var(--divider-margin-vertical)]',
 }
 const AVATAR_BASE_CLASS_NAME =
-  'inline-grid shrink-0 place-items-center overflow-hidden rounded-[var(--radius-circle)] bg-[var(--avatar-background)] text-[var(--avatar-color)] [font-family:var(--font-main)] font-medium'
+  'inline-grid shrink-0 place-items-center overflow-hidden rounded-[var(--radius-circle)] border border-[var(--border-default)] bg-[var(--avatar-background)] text-[var(--avatar-color)] [font-family:var(--font-main)] font-medium'
 const AVATAR_SIZE_CLASS_NAMES: Record<AvatarSize, string> = {
+  xs: 'size-[var(--avatar-size-xs)] text-[length:var(--font-caption)]',
   sm: 'size-[var(--avatar-size-sm)] text-[length:var(--font-caption)]',
   md: 'size-[var(--avatar-size-md)] text-[length:var(--font-body-lv1)]',
   lg: 'size-[var(--avatar-size-lg)] text-[length:var(--font-body-lv2)]',
+  xl: 'size-[var(--avatar-size-xl)] text-[length:var(--font-body-lv2)]',
 }
 const SPINNER_BASE_CLASS_NAME =
   '![display:inline-block] [border:var(--border-width-2)_solid_var(--other-overlay-2)] ![border-top-color:currentColor] [border-radius:var(--radius-circle)] animate-[vds-spin_0.8s_linear_infinite]'
@@ -833,12 +831,11 @@ export function badgeStyleClassName({
           : tone
   return cx(
     BADGE_BASE_CLASS_NAME,
-    BADGE_SIZE_CLASS_NAMES[size],
+    TAG_SIZE_CLASS_NAMES[size === 'sm' ? 'small' : 'default'],
+    size === 'sm' ? '!rounded-[var(--radius-2)]' : '!rounded-[var(--radius-3)]',
     BADGE_TONE_CLASS_NAMES[visualTone],
-    filled &&
-      '![border-color:transparent] !rounded-[var(--radius-3)] ![font-weight:var(--fw-medium)]',
-    filled && BADGE_FILLED_CLASS_NAMES[visualTone],
-    filled && size === 'md' && '!text-[length:var(--font-body-lv2)]'
+    filled && '![border-color:transparent]',
+    filled && BADGE_FILLED_CLASS_NAMES[visualTone]
   )
 }
 
@@ -1578,7 +1575,7 @@ export function toastClassName({
 export function toastStyleClassName(): string {
   return [
     // 流式排列(非绝对堆叠): 多条提示由 Toaster 的 flex gap 统一上下间距。
-    'relative grid [grid-template-columns:auto_minmax(0,1fr)_auto] items-start [gap:10px]',
+    'relative grid [grid-template-columns:auto_minmax(0,1fr)_auto] items-start gap-[var(--space-1)]',
     // 不设 min-height: 单行提示高度随内容收缩, 上下 padding 保持对称。
     '[padding:var(--space-3)_var(--space-4)] overflow-hidden',
     '[border:var(--border-width-1)_solid_var(--border-default)] [border-radius:var(--toast-radius)]',
@@ -1667,7 +1664,7 @@ export const dialogFooterClassName =
 export const dialogTitleClassName =
   'vds-dialog__title [margin:0] text-[length:var(--font-subhead)] leading-[var(--lh-subhead)] [font-weight:var(--fw-medium)] break-words'
 export const dialogDescriptionClassName =
-  'vds-dialog__description [margin:0] text-[var(--text-secondary)] text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] break-words'
+  'vds-dialog__description [margin:0] font-[var(--fw-regular)] text-[var(--text-secondary)] text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] break-words'
 export const dialogCloseClassName =
   'vds-dialog__close absolute [top:var(--space-2)] [right:var(--space-2)]'
 export const sheetOverlayClassName =

@@ -165,6 +165,10 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 :root[data-theme='light']` | single |
 | `--avatar-size-sm` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--avatar-size-xl` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--avatar-size-xs` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
 | `--badge-height-md` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--badge-height-sm` | `src/renderer/src/design/theme.css` · `:root,
@@ -458,6 +462,18 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--diagram-viewer-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--dialog-list-max-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--dialog-responsive-lg` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--dialog-viewport-inset` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--dialog-width-lg` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--dialog-width-max` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--dialog-width-md` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--dialog-width-sm` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--discovery-abstract-line` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--discovery-abstract-size` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -983,9 +999,29 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--literature-search-query-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--literature-search-result-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--literature-search-row-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--loading-font-md` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--loading-font-sm` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--loading-gap-horizontal` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--loading-gap-vertical` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--loading-icon-md` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--loading-icon-sm` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--loading-line-md` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--loading-line-sm` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
 | `--loading-overlay-preview-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--loading-overlay-z-index` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--loading-skeleton-md` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--loading-skeleton-sm` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--markdown-katex-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--markdown-slash-menu-group-gap` | `src/renderer/src/design/layout.css` · `:root` | single |

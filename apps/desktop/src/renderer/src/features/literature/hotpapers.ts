@@ -17,6 +17,7 @@ export interface HotPaper {
   venue_name: string
   venue_id: string
   venue_score?: number
+  one_line_interpretation?: { en: string; zh: string }
 }
 
 export interface HotRelatedPaper {
@@ -79,6 +80,16 @@ export function hotPaperYear(pubdate: string): number | null {
 
 export function hotPaperDate(pubdate: string): string {
   return pubdate.trim().slice(0, 10).replaceAll('-', '.')
+}
+
+/** Localized one-line interpretation; falls back to the other language, null when absent. */
+export function hotPaperInterpretation(paper: HotPaper, language: HotLanguage): string | null {
+  const interpretation = paper.one_line_interpretation
+  if (!interpretation) return null
+  const primary = interpretation[language]?.trim()
+  if (primary) return primary
+  const fallback = interpretation[language === 'zh' ? 'en' : 'zh']?.trim()
+  return fallback || null
 }
 
 function arxivId(id: string): string {

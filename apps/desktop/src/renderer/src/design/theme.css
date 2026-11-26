@@ -148,7 +148,7 @@
   --alert-content-gap: var(--space-1);
   --progress-gap: var(--space-1);
   --progress-height: var(--space-2);
-  --progress-track: var(--bg-gray-default);
+  --progress-track: var(--other-overlay-2);
   --progress-value-color: var(--brand-bg-default);
   --progress-value-image: none;
   --carousel-indicator-track: var(--fill-5);
@@ -192,9 +192,30 @@
   --update-hero-glow-size: 110px;
   --update-note-dot-size: 4px;
   --update-notes-dot-size: 5px;
+  --avatar-size-xs: 20px;
   --avatar-size-sm: 24px;
-  --avatar-size-md: 32px;
-  --avatar-size-lg: 40px;
+  --avatar-size-md: 28px;
+  --avatar-size-lg: 32px;
+  --avatar-size-xl: 36px;
+  --dialog-width-sm: 360px;
+  --dialog-width-md: 480px;
+  --dialog-width-lg: 640px;
+  --dialog-width-max: 960px;
+  --dialog-viewport-inset: 24px;
+  --dialog-responsive-lg: min(
+    var(--dialog-width-lg),
+    calc(100vw - var(--dialog-viewport-inset) * 2)
+  );
+  --loading-gap-horizontal: 6px;
+  --loading-gap-vertical: 8px;
+  --loading-icon-sm: 14px;
+  --loading-icon-md: 16px;
+  --loading-font-sm: 12px;
+  --loading-font-md: 14px;
+  --loading-line-sm: 18px;
+  --loading-line-md: 20px;
+  --loading-skeleton-sm: 16px;
+  --loading-skeleton-md: 24px;
   --avatar-background: var(--brand-light-bg-default);
   --avatar-color: var(--brand-text-primary);
   --empty-state-gap: var(--space-3);
@@ -335,8 +356,8 @@
   --toast-content-gap: var(--space-3);
   --toast-text-gap: var(--space-1);
   --toast-indicator-width: var(--space-1);
-  /* 与弹窗(Dialog)关闭按钮同尺寸: ghostIcon 默认 32px 盒 + 14px 字形 */
-  --toast-close-size: var(--control-height-md);
+  /* Compact toast close hit area; the glyph aligns with the first title line. */
+  --toast-close-size: var(--control-height-xs);
   --toast-shadow: var(--shadow-2-center);
   --sheet-overlay-z-index: var(--z-sheet-overlay);
   --sheet-z-index: var(--z-sheet);
@@ -409,7 +430,7 @@
   --button-outline-bg-default: var(--other-overlay-1);
   --button-outline-bg-hover: var(--other-overlay-2);
   --button-outline-bg-active: var(--other-overlay-3);
-  --progress-track: var(--bg-gray-default);
+  --progress-track: var(--other-overlay-2);
   --progress-value-color: var(--brand-bg-default);
   --avatar-background: var(--brand-light-bg-default);
   --avatar-color: var(--brand-text-primary);

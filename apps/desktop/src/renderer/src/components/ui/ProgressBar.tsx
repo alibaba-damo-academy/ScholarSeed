@@ -205,7 +205,7 @@ export const Progress = forwardRef<HTMLDivElement, ProgressProps>(
             ) : null}
           </div>
           {showPercentage ? (
-            <span className="vds-progress-card__percent shrink-0 rounded-[var(--radius-2)] bg-[var(--brand-light-bg-default)] px-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--brand-text-primary)]">
+            <span className="vds-progress-card__percent shrink-0 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
               {Math.round(normalizedValue)}%
             </span>
           ) : null}
