@@ -6,7 +6,10 @@ import { CHART_KINDS } from '../ui/statistics.ts'
 import { chartExamples } from '../../../../../../../packages/ui/preview/samples/charts.mjs'
 
 test('Markdown replaces the legacy body and chart directory entries', () => {
-  assert.equal(conversationSections.find((section) => section.id === 'markdown')?.items.length, 12)
+  assert.deepEqual(
+    conversationSections.find((section) => section.id === 'markdown')?.items.map((item) => item.id),
+    ['markdown']
+  )
   assert.ok(
     !conversationEntries.some((item) =>
       ['conversation-body', 'conversation-chart'].includes(item.id)
@@ -53,18 +56,7 @@ test('conversation directory merges permission and literature confirmation into 
       'conversation-citation-markers',
       'conversation-confirmation',
       'conversation-clarify',
-      'markdown-text',
-      'markdown-lists',
-      'markdown-quotes',
-      'markdown-links',
-      'markdown-images',
-      'markdown-formulas',
-      'markdown-tables',
-      'markdown-charts',
-      'markdown-citations',
-      'markdown-code',
-      'markdown-mermaid',
-      'markdown-divider',
+      'markdown',
       'session-artifacts',
       'conversation-tools',
       'conversation-plan',
@@ -76,35 +68,7 @@ test('conversation directory merges permission and literature confirmation into 
   )
   assert.deepEqual(
     conversationEntries.slice(1).map((entry) => entry.number),
-    [
-      '01',
-      '02',
-      '03',
-      '04',
-      '05',
-      '06',
-      '07',
-      '08',
-      '09',
-      '10',
-      '11',
-      '12',
-      '13',
-      '14',
-      '15',
-      '16',
-      '17',
-      '18',
-      '19',
-      '20',
-      '22',
-      '23',
-      '24',
-      '25',
-      '26',
-      '27',
-      '28',
-    ]
+    ['01', '02', '03', '04', '05', '06', '07', '08', '09', '22', '23', '24', '25', '26', '27', '28']
   )
 })
 
