@@ -28,6 +28,7 @@ from service.platform.bridge import (
 )
 from service.platform.grants import BridgeGrant
 from service.platform.vocabulary import (
+    BRIDGE_CONTEXT_ENV,
     BRIDGE_INVOCATION_HEADER,
     BRIDGE_SESSION_HEADER,
     BRIDGE_TOKEN_HEADER,
@@ -74,6 +75,7 @@ def scoped_bridge_caller(
     if (
         transform_token is None
         and isinstance(grant, BridgeGrant)
+        and grant.context_env == BRIDGE_CONTEXT_ENV
         and grant.session_id == caller.id
         and grant.authenticates(owner, token)
     ):

@@ -3880,6 +3880,15 @@ def _compose_app(
     resource_imports = ResourceImportJobService(
         content, ImportJobStore(RESOURCE_IMPORTS_DB), activities=activities
     )
+
+    def output_run_starts(
+        project_path: str, owner: str, session_ids: tuple[str, ...]
+    ) -> dict[str, float]:
+        project = content.project_for_path(project_path)
+        if project is None:
+            return {}
+        return schedule_store.starts_for_sessions(project.id, owner, session_ids)
+
     app = create_chat_app(
         workspace,
         settings=settings,
@@ -3894,6 +3903,7 @@ def _compose_app(
         runtime_discovery=runtime_discovery,
         notifications=changes,
         runtime_descriptors=runtime_descriptors,
+        output_run_starts=output_run_starts,
     )
 
     def memory_document_directory(owner: str, namespace: str) -> Path | None:

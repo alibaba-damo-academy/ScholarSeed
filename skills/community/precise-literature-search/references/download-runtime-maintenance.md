@@ -29,7 +29,12 @@ provides a private lease pool for this profile. Its slot records identify the
 run, lease, Desktop generation and registered download worker. CDP endpoints,
 credentials and scratch paths are not stored in these records. The paper-dl
 library cache and working files stay in temporary directories.
-The Skill does not write to `~/.paper-dl` or request broader permissions.
+The Skill does not write to `~/.paper-dl`. When the sandbox restricts Desktop
+loopback, submit the confirmed batch's bundled download command for one-time
+host approval before its first execution. Approval covers the command and its
+children, not just the port. Do not request it for a custom downloader or a
+later batch on the strength of this confirmation. With sufficient access, run
+normally; if required approval is denied or unavailable, do not start the batch.
 Contention within one instance waits at most 30 seconds; do not attach to
 another run or switch profiles.
 

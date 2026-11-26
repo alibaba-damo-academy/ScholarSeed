@@ -62,7 +62,7 @@ test('off switches retain their track outline in explicit and system dark themes
       assert.match(outline, /inset/)
       assert.equal(outline.includes('rgba(255, 255, 255, 0)'), theme === 'light')
       const popoverBorder = await control.evaluate((element) =>
-        getComputedStyle(element).getPropertyValue('--vds-pophover-default').trim()
+        getComputedStyle(element).getPropertyValue('--pophover-default').trim()
       )
       assert.ok(outline.startsWith(popoverBorder))
       const bounds = await control.boundingBox()
@@ -164,7 +164,7 @@ test('ScrollArea horizontal controls follow overflow and scroll in both directio
     await expect(previous).toHaveCount(0)
     await expect(next).toBeVisible()
     await area.evaluate((element) => {
-      element.style.setProperty('--vds-scroll-area-horizontal-fade', 'var(--vds-bg-white-default)')
+      element.style.setProperty('--scroll-area-horizontal-fade', 'var(--bg-white-default)')
     })
     expect(await gradientStart(next)).not.toBe(defaultFade)
     await next.click()
@@ -452,7 +452,7 @@ test('split resizing follows screen direction for either sized panel and clamps 
           const width = await split.evaluate(
             (element, side) =>
               Number.parseFloat(
-                (element as HTMLElement).style.getPropertyValue(`--vds-resizable-${side}-width`)
+                (element as HTMLElement).style.getPropertyValue(`--resizable-${side}-width`)
               ),
             sizedPanel
           )
@@ -816,9 +816,7 @@ test('percentage split preserves half width with pixel minimum bounds', async ()
     const split = page.getByTestId('render-resizable-mixed-units')
     const right = page.getByTestId('render-resizable-mixed-right').locator('..')
     assert.equal(
-      await split.evaluate((element) =>
-        element.style.getPropertyValue('--vds-resizable-right-width')
-      ),
+      await split.evaluate((element) => element.style.getPropertyValue('--resizable-right-width')),
       '50%'
     )
     assert.equal(await right.evaluate((element) => getComputedStyle(element).width), '450px')
@@ -1221,6 +1219,27 @@ test('update consecutive builds keep the workspace focused without acknowledging
     expect(
       await page.evaluate(async () => (await window.scholarseed.getUpdateState()).announcedKey)
     ).toBe('0.2.1-4')
+  }, '/components/update.render.fixture.html')
+})
+
+test('an unresolved update opens editable feedback without retrying the installation', async () => {
+  await withFixture(async (page) => {
+    await page.evaluate(() =>
+      Reflect.get(window, 'updateFixture').publish({
+        phase: 'ready',
+        errorOrigin: 'install',
+        errorFallback: 'activation_recovery_required',
+      })
+    )
+    await page.getByTestId('activity-update').click()
+    await expect(page.getByTestId('update-panel-retry-hint')).toHaveCount(0)
+    await expect(page.getByTestId('update-panel-action')).toHaveCount(0)
+    await page.getByTestId('update-recovery-feedback').click()
+    const description = page.getByTestId('feedback-description')
+    await expect(description).toHaveValue(/activation_recovery_required/)
+    await description.fill('additional details')
+    await expect(description).toHaveValue('additional details')
+    await expect(page.getByTestId('update-actions')).toBeEmpty()
   }, '/components/update.render.fixture.html')
 })
 
@@ -2420,7 +2439,7 @@ test('subagent detail tokens preserve readable typography and wrap long commands
   await withFixture(async (page) => {
     await page.locator('#root').evaluate(
       (root, sample) => {
-        root.innerHTML = `<div data-testid="detail-panel" style="width:${sample.width}px;font-size:20px"><div class="${sample.stackClass}" data-testid="detail-stack"><div class="${sample.labelClass}" data-testid="detail-label">执行命令</div><div class="font-[family-name:var(--vds-font-code)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]" data-testid="detail-command"></div><div data-testid="detail-text">普通活动摘要</div></div></div>`
+        root.innerHTML = `<div data-testid="detail-panel" style="width:${sample.width}px;font-size:20px"><div class="${sample.stackClass}" data-testid="detail-stack"><div class="${sample.labelClass}" data-testid="detail-label">执行命令</div><div class="font-[family-name:var(--font-code)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]" data-testid="detail-command"></div><div data-testid="detail-text">普通活动摘要</div></div></div>`
         root.querySelector('[data-testid="detail-command"]')!.textContent = sample.command
       },
       { stackClass, labelClass, width: PANEL_WIDTH, command: LONG_COMMAND }
@@ -2433,9 +2452,9 @@ test('subagent detail tokens preserve readable typography and wrap long commands
         const style = getComputedStyle(element)
         return {
           fontSize: style.fontSize,
-          expectedSize: style.getPropertyValue('--vds-font-body-lv1').trim(),
+          expectedSize: style.getPropertyValue('--font-body-lv1').trim(),
           lineHeight: style.lineHeight,
-          expectedHeight: style.getPropertyValue('--vds-lh-body-lv1').trim(),
+          expectedHeight: style.getPropertyValue('--lh-body-lv1').trim(),
           margin: parseFloat(style.marginLeft),
         }
       })
@@ -2546,7 +2565,7 @@ test('floating composer fills its available width while normal conversation stay
       for (const inline of [false, true]) {
         await page.locator('#root').evaluate(
           (root, layout) => {
-            root.innerHTML = `<div data-testid="composer-width-host" style="width:${layout.width}px;padding-inline:var(--vds-conversation-scrollbar-width)"><div data-testid="composer-width-column" class="${layout.className}">Composer</div></div>`
+            root.innerHTML = `<div data-testid="composer-width-host" style="width:${layout.width}px;padding-inline:var(--conversation-scrollbar-width)"><div data-testid="composer-width-column" class="${layout.className}">Composer</div></div>`
           },
           { width, className: columnClass(false, inline) }
         )
@@ -2590,7 +2609,7 @@ test('conversation and controls share a centered capped column at every panel wi
       for (const height of TRANSCRIPT_HEIGHTS) {
         await page.locator('#root').evaluate(
           (root, layout) => {
-            root.innerHTML = `<div data-layout="panel" style="width:${layout.width}px"><div class="${layout.streamClass}" style="height:${layout.viewportHeight}px;overflow-y:auto;padding-inline:var(--vds-conversation-inline-gutter)"><div data-layout="transcript" class="${layout.columnClass}" style="height:${layout.height}px">Transcript</div></div><div class="${layout.controlsClass}"><div style="padding-inline:var(--vds-conversation-inline-gutter)"><div data-layout="composer" class="${layout.columnClass}">Composer</div></div></div></div>`
+            root.innerHTML = `<div data-layout="panel" style="width:${layout.width}px"><div class="${layout.streamClass}" style="height:${layout.viewportHeight}px;overflow-y:auto;padding-inline:var(--conversation-inline-gutter)"><div data-layout="transcript" class="${layout.columnClass}" style="height:${layout.height}px">Transcript</div></div><div class="${layout.controlsClass}"><div style="padding-inline:var(--conversation-inline-gutter)"><div data-layout="composer" class="${layout.columnClass}">Composer</div></div></div></div>`
           },
           {
             width,
@@ -2921,7 +2940,7 @@ test('EllipsisText caps long tooltip content and keeps it scrollable', async () 
         clientHeight: element.clientHeight,
         maxHeight: style.maxHeight,
         tokenHeight: getComputedStyle(document.documentElement)
-          .getPropertyValue('--vds-tooltip-max-height')
+          .getPropertyValue('--tooltip-max-height')
           .trim(),
         overflowY: style.overflowY,
         pointerEvents: style.pointerEvents,
@@ -3601,7 +3620,7 @@ test('ui primitives render accessible DOM and dispatch user events', async () =>
     const aspectRatio = page.getByTestId('render-aspect-ratio')
     await assert.equal(
       await aspectRatio.evaluate((element) =>
-        getComputedStyle(element).getPropertyValue('--vds-aspect-ratio').trim()
+        getComputedStyle(element).getPropertyValue('--aspect-ratio').trim()
       ),
       '1.3333333333333333'
     )
@@ -4458,7 +4477,7 @@ test('ui primitives render accessible DOM and dispatch user events', async () =>
       await page.getByTestId('render-toaster-position').evaluate((element) => {
         const styles = window.getComputedStyle(element)
         const rootStyles = window.getComputedStyle(document.documentElement)
-        return Number(styles.zIndex) > Number(rootStyles.getPropertyValue('--vds-z-modal').trim())
+        return Number(styles.zIndex) > Number(rootStyles.getPropertyValue('--z-modal').trim())
       }),
       true
     )
@@ -4842,7 +4861,7 @@ test('alert dialog close button is opt-in and cancels with keyboard focus restor
     const dangerIcon = confirmation.locator('[data-slot="dialog-tone-icon"]')
     const expectedColor = await dangerIcon.evaluate((element) => {
       const probe = document.createElement('span')
-      probe.style.color = 'var(--vds-error-bg-default)'
+      probe.style.color = 'var(--error-bg-default)'
       element.append(probe)
       const color = getComputedStyle(probe).color
       probe.remove()

@@ -599,10 +599,8 @@ export function Recorder(): React.JSX.Element {
                 style={floating.style}
                 size="md"
                 variant="primary"
-                className="pointer-events-auto fixed bottom-[var(--vds-space-4)] right-[var(--vds-space-4)] touch-none cursor-pointer !rounded-full !border-[var(--vds-tooltip-bg)] ![background:var(--vds-tooltip-bg)] !text-[var(--vds-tooltip-color)] shadow-[var(--vds-shadow-sm)] hover:shadow-[var(--vds-shadow-focus)] will-change-transform"
-                icon={
-                  <span className="text-[length:var(--vds-font-headline)] leading-none">?</span>
-                }
+                className="pointer-events-auto fixed bottom-[var(--space-4)] right-[var(--space-4)] touch-none cursor-pointer !rounded-full !border-[var(--tooltip-bg)] ![background:var(--tooltip-bg)] !text-[var(--tooltip-color)] shadow-[var(--shadow-1-center)] hover:shadow-[var(--shadow-focus)] will-change-transform"
+                icon={<span className="text-[length:var(--font-headline)] leading-none">?</span>}
                 label={t('feedbackRecorder.entry')}
                 title={undefined}
                 data-testid="feedback-recorder-entry"
@@ -615,11 +613,9 @@ export function Recorder(): React.JSX.Element {
             )}
           </TooltipTrigger>
           <TooltipContent>
-            <span className="flex items-center gap-[var(--vds-space-3)]">
+            <span className="flex items-center gap-[var(--space-3)]">
               <span>{t('feedbackRecorder.entry')}</span>
-              <span className="opacity-[var(--vds-feedback-capture-preview-opacity)]">
-                {shortcut}
-              </span>
+              <span className="opacity-[var(--feedback-capture-preview-opacity)]">{shortcut}</span>
             </span>
           </TooltipContent>
         </Tooltip>
@@ -629,7 +625,7 @@ export function Recorder(): React.JSX.Element {
   return createPortal(
     <div
       ref={rootRef}
-      className="pointer-events-none fixed inset-0 z-[var(--vds-z-feedback-recorder)]"
+      className="pointer-events-none fixed inset-0 z-[var(--z-feedback-recorder)]"
       {...{
         [FOCUS_SCOPE_EXTENSION_ATTRIBUTE]: '',
         [RECORDER_ROOT_ATTRIBUTE]: 'root',
@@ -740,8 +736,8 @@ export function Recorder(): React.JSX.Element {
         >
           <DialogPortal>
             <DialogContent
-              className="!z-[var(--vds-z-feedback-recorder-dialog)]"
-              overlayClassName="!z-[var(--vds-z-feedback-recorder-overlay)]"
+              className="!z-[var(--z-feedback-recorder-dialog)]"
+              overlayClassName="!z-[var(--z-feedback-recorder-overlay)]"
               data-feedback-recorder-root="done"
             >
               <DialogHeader>

@@ -28,10 +28,9 @@ from service.chat.persistence.catalog import (
     SessionCatalogStore,
     SessionPrincipal,
 )
-from service.chat.persistence.utils import begin_write
+from service.chat.persistence.utils import ATTENTION_COMPLETED_KIND, ATTENTION_TABLE, begin_write
 from service.persistence.project import reader, sql_tokens, table_clauses
 
-ATTENTION_TABLE = "session_attention"
 ATTENTION_CLOCK_TABLE = "session_attention_clock"
 ATTENTION_CLOCK_ID = 1
 ATTENTION_PROJECTION_TRIGGERS = ("attention_title_changed", "attention_session_deleted")
@@ -66,7 +65,7 @@ ATTENTION_SENSITIVE = re.compile(
 
 class AttentionKind(str, Enum):
     WAITING = "waiting"
-    COMPLETED = "completed"
+    COMPLETED = ATTENTION_COMPLETED_KIND
     FAILED = "failed"
 
 

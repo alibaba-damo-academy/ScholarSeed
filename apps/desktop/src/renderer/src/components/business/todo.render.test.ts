@@ -181,8 +181,8 @@ test(
           await expect(elapsed).toHaveCSS('font-weight', '400')
           const typography = await elapsed.evaluate((element) => {
             const probe = document.createElement('span')
-            probe.style.fontSize = 'var(--vds-font-body-lv1)'
-            probe.style.color = 'var(--vds-text-tertiary)'
+            probe.style.fontSize = 'var(--font-body-lv1)'
+            probe.style.color = 'var(--text-tertiary)'
             element.append(probe)
             const expected = getComputedStyle(probe)
             const actual = getComputedStyle(element)
@@ -211,7 +211,7 @@ test(
             const mark = toggle.getByTestId('todo-mark-done')
             const successColor = await toggle.evaluate((element) => {
               const probe = document.createElement('span')
-              probe.style.color = 'var(--vds-success-text-primary)'
+              probe.style.color = 'var(--success-text-primary)'
               element.append(probe)
               const color = getComputedStyle(probe).color
               probe.remove()

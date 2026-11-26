@@ -42,6 +42,7 @@ const pluginQuestion = new URLSearchParams(location.search).has('pluginQuestion'
 const copyCollapse = new URLSearchParams(location.search).get('copyCollapse')
 const cancelledQuestion = new URLSearchParams(location.search).get('cancelledQuestion')
 const batchTiming = new URLSearchParams(location.search).get('batchTiming')
+const subtaskState = new URLSearchParams(location.search).get('subtaskState') ?? 'completed'
 const turnSourceViewport = new URLSearchParams(location.search).has('turnSourceViewport')
 const startupPresentation = new URLSearchParams(location.search).get('startupPresentation')
 const publicComponents = new Map(
@@ -389,6 +390,75 @@ export function Fixture(): React.JSX.Element {
               ...(outcome === 'running' || outcome === undefined ? {} : { completedAt: 126000 }),
             },
           },
+        },
+      },
+    })
+  }
+  const openSubtasks = (): void => {
+    const turnId = 'named-tasks'
+    const running = subtaskState === 'running'
+    const stopped = subtaskState === 'interrupted' || subtaskState === 'unconfirmed'
+    const attempt = (id: string, title: string, start: number, end: number): ConvItem => ({
+      kind: 'native_activity',
+      activityId: id,
+      activityType: 'subagent_activity',
+      category: 'collaboration',
+      status: running ? 'running' : stopped ? 'error' : 'done',
+      nativeStatus: subtaskState,
+      details: {},
+      turnId,
+      startedAt: start,
+      completedAt: running ? undefined : end,
+      subtask: { id: title, title, attempt_id: id },
+      progress: [
+        {
+          itemId: `${id}-step`,
+          eventSeq: 1,
+          activity: 'message',
+          phase: 'completed',
+          observedAt: end,
+          summary: `${id} activity evidence`,
+        },
+      ],
+    })
+    const conversation: ConvItem[] = [
+      {
+        kind: 'tool',
+        toolId: 'ordinary',
+        name: 'Read',
+        status: 'done',
+        turnId,
+        startedAt: 20000,
+        completedAt: 90000,
+        result: 'ordinary tool details',
+      },
+      ...(subtaskState === 'retry'
+        ? [
+            {
+              ...attempt('earlier-search', 'Search papers', 100, 600),
+              turnId: 'earlier-turn',
+              status: 'error',
+              nativeStatus: 'interrupted',
+            } as ConvItem,
+          ]
+        : []),
+      attempt('search', 'Search papers', 1000, 5000),
+      attempt('figure', 'Generate figures', 2000, 9000),
+    ]
+    const outcome = running ? 'running' : stopped ? 'interrupted' : 'completed'
+    set({
+      activeSession: SESSION_ID,
+      threads: {
+        [SESSION_ID]: {
+          id: SESSION_ID,
+          sessionId: SESSION_ID,
+          title: 'Named tasks',
+          lastSeq: 0,
+          running,
+          status: running ? 'running' : 'done',
+          turnOutcomes: { [turnId]: outcome },
+          turnTimings: { [turnId]: { startedAt: 0, ...(running ? {} : { completedAt: 100000 }) } },
+          conversation,
         },
       },
     })
@@ -893,6 +963,7 @@ export function Fixture(): React.JSX.Element {
         <Button onClick={() => openRecovery(false)}>文件无法读取</Button>
         <Button onClick={() => openRecovery(true)}>没有文件夹权限</Button>
         <Button onClick={() => openProcesses('running')}>分段执行</Button>
+        <Button onClick={openSubtasks}>Named subtasks</Button>
         <Button
           onClick={() =>
             set({
@@ -1036,7 +1107,7 @@ createRoot(document.getElementById('root')!).render(
         <PublicComponentsContext.Provider value={publicComponents}>
           <StoreProvider assistantSources={[]}>
             {new URLSearchParams(location.search).has('project-source') ? (
-              <div className="max-w-[var(--vds-assistant-citation-panel-width)]">
+              <div className="max-w-[var(--assistant-citation-panel-width)]">
                 <ProjectSourceLink
                   name="TH167-甲-完整的原始无页码文本与复核记录-长文件名.txt"
                   onOpen={() => {

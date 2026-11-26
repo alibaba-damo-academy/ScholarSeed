@@ -3,9 +3,9 @@
 
 ## Scope / Non-goals
 
-**Required — Border colors:** Throughout the ScholarSeed client, reserve the border token (`--vds-border-default`) exclusively for input outlines, button outlines, and white card outlines. All other neutral outlines and separators—including table frames and rows, lists, panel boundaries, and non-white or transparent cards—use the divider token (`--vds-divider-default`), never the border token. Apply this rule in light, dark, and system themes. See the [foundations specification](docs/design/foundations.md).
+**Required — Border colors:** Throughout the ScholarSeed client, reserve the border token (`--border-default`) exclusively for input outlines, button outlines, and white card outlines. All other neutral outlines and separators—including table frames and rows, lists, panel boundaries, and non-white or transparent cards—use the divider token (`--divider-default`), never the border token. Apply this rule in light, dark, and system themes. See the [foundations specification](docs/design/foundations.md).
 
-**Required — Font weights:** Throughout the ScholarSeed client, use regular 400 by default and medium 500 for bold or emphasized text. Font weights of 600 or above are prohibited in every UI state, including titles, navigation, controls, overlays, and conversation Markdown. Use `--vds-fw-regular` and `--vds-fw-medium`; do not introduce heavier numeric values, CSS `bold`/`bolder`, or semibold/bold utility classes. See the [font-weight foundation](docs/design/foundations.md#font-weights).
+**Required — Font weights:** Throughout the ScholarSeed client, use regular 400 by default and medium 500 for bold or emphasized text. Font weights of 600 or above are prohibited in every UI state, including titles, navigation, controls, overlays, and conversation Markdown. Use `--fw-regular` and `--fw-medium`; do not introduce heavier numeric values, CSS `bold`/`bolder`, or semibold/bold utility classes. See the [font-weight foundation](docs/design/foundations.md#font-weights).
 
 Public requirements, tokens, component contracts and the design-to-code map are maintained in this
 checkout. Private design-platform access is optional; omitted raw evidence is not a development
@@ -36,7 +36,7 @@ as facts about the current version without verification.
 
 ## Current / Required / Gap / Advisory
 
-- **current**: Design reports show warm backgrounds and surfaces, deep-green brand actions, and layered neutral text; the existing implementation uses `--vds-*` and `components/ui`.
+- **current**: Design reports show warm backgrounds and surfaces, deep-green brand actions, and layered neutral text; the existing implementation uses `--*` and `components/ui`.
 - **required**: Choose existing tokens based on the specific layer, state, and semantics. Exact values and differences are in the foundations specification. Keep design attributes, screenshot observations, code facts, and implementation recommendations distinct.
 - **gap**: Evidence is still missing for candidate-version decisions, some internal component parameters, dark mode, and narrow-window states. Completing design analysis does not mean visual reconstruction is complete.
 - **advisory**: Distinguish work areas with backgrounds and surfaces, and emphasize primary actions with the brand color. Organize headings, body copy, and supporting information using the existing text hierarchy; confirm use cases against evidence for each design.
@@ -108,7 +108,7 @@ default plan in the following order:
 1. **Inventory evidence**: Read the current page source, host scroll boundaries, `design-map`, and available MasterGo layers; mark sizes, states, dark mode, or narrow-window behavior without real evidence as `gap` or “inferred.”
 2. **Choose a skeleton**: Select a composition type from the [Vibe Coding page contract](docs/design/vibe-coding.md#业务无关的页面类型), prefer `Page`, `PageHeader`, `PageBody`, and `PageSection`, and do not create product-bound page templates.
 3. **Find components**: First run `npm run ui-find Q="<意图>"` or use `ui-component-reuse`; reuse components through the `components/ui` barrel. If a capability is missing, extend it under its owner and update the registry, examples, and tests.
-4. **Implement the visual design**: Use `--vds-*` tokens or component props for spacing, fonts, colors, corner radii, shadows, and stacking. Choose stacking from semantic tokens in `design/zindex.css`; change gates verify that tokens actually exist. Pages must not add theme aliases, bare numeric z-index values, fixed visual values, or a second scroll container.
+4. **Implement the visual design**: Use `--*` tokens or component props for spacing, fonts, colors, corner radii, shadows, and stacking. Choose stacking from semantic tokens in `design/zindex.css`; change gates verify that tokens actually exist. Pages must not add theme aliases, bare numeric z-index values, fixed visual values, or a second scroll container.
 5. **Verify and record**: Run applicable `docs:check`, `npm test`, and `typecheck` checks, and verify screenshots and interactions through the real Desktop/dev:web flow. Update the design-map and MasterGo ledger, recording passes, baseline failures, and unresolved gaps separately.
 
 This checklist is a development entry point and does not replace domain specifications; parameters,

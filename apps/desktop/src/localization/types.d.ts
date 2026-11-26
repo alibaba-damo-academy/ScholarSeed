@@ -169,7 +169,10 @@ declare module 'i18next' {
             "preflightImportStoreUnavailable": "书深无法检查本地导入任务数据库。请检查磁盘剩余空间和数据目录写入权限，再重试更新。若仍失败，请重启书深。",
             "installationInProgress": "更新正在安装。书深将自动退出以完成安装，请稍候再打开。",
             "installationFailed": "更新安装失败。请退出并重新打开书深；若仍无法启动，请重新安装最新版本，并在反馈中附上更新诊断日志。",
-            "activationRecoveryRequired": "更新交接结果尚未确认。请退出并重新打开书深；若仍出现此提示，请从官网下载最新版本重新安装，并在反馈中附上更新诊断日志。",
+            "activationPending": "正在等待上一次更新完成，书深会自动检查安装状态。",
+            "activationRecoveryRequired": "书深尚未确认上一次安装的结果，已暂停本次更新。你可以在这里反馈问题。",
+            "reportIssue": "反馈更新问题",
+            "handoffReport": "书深因无法确认上一次安装结果，已暂停我的更新（activation_recovery_required）。",
             "activationCandidateChanged": "此更新已发生变化，已停止重试旧更新包。请重新检查更新。",
             "activationUnavailable": "当前版本尚不支持应用此更新。",
             "preparationUnverified": "更新准备状态已失效，请重新准备更新。",
@@ -3269,7 +3272,7 @@ declare module 'i18next' {
         },
         "sandbox": {
             "toolProbeFailed": "Windows 安全运行环境的内置工具检查失败，消息尚未发送。请提交问题反馈，并附上工具检查日志以便定位原因。",
-            "policyRejected": "Windows 安全运行环境未通过安全检查。请提交问题反馈以检查安装和权限；重复授权无法解决此问题。",
+            "policyRejected": "Windows 安全运行环境未通过安全检查。请联系管理员检查安装和目录权限，或提交问题反馈并附上诊断日志。",
             "setupCancelled": "Windows 安全运行环境的系统授权已取消。请重新发送，并在系统请求时完成授权。",
             "passwordPolicyRejected": "Windows 拒绝了沙箱账户密码（错误 2245）：密码不符合系统策略。消息尚未发送，已停止自动重试。可主动重新发送以再次初始化；若仍失败，请联系管理员核查密码策略或提交反馈，不要降低安全策略。"
         },
@@ -3298,6 +3301,14 @@ declare module 'i18next' {
             "duration": "本轮用时 {{duration}}"
         },
         "subagent": {
+            "priorAttempt": "第 {{number}} 次执行",
+            "attemptStatus": {
+                "running": "执行中",
+                "interrupted": "已中断",
+                "failed": "失败",
+                "completed": "已完成",
+                "unconfirmed": "状态待确认"
+            },
             "running": "执行中",
             "numbered": "子代理 {{number}}",
             "named": "子代理 · {{name}}",
@@ -3312,6 +3323,8 @@ declare module 'i18next' {
             },
             "waiting": "等待回应",
             "elapsed": "已运行 {{duration}}",
+            "duration": "用时 {{duration}}",
+            "observedDuration": "已观测 {{duration}}",
             "lastObserved": "最近确认：{{activity}} · {{age}}前",
             "action": {
                 "message": "生成回复",
@@ -3706,6 +3719,9 @@ declare module 'i18next' {
         }
     },
     "examples": {
+        "directory": {
+            "markdown": "正文"
+        },
         "processTemplate": {
             "reviewEmptyTitle": "尚未生成科研综述",
             "reviewEmptyDescription": "暂无可供综述的文献，请调整检索条件或补充研究材料。",
@@ -3813,7 +3829,7 @@ declare module 'i18next' {
             "requests": {
                 "tool": "对 RNA-seq 计数矩阵执行质控，并生成差异表达分析报告。",
                 "authorization": "授权分析脚本读取计数矩阵并写入研究结果目录。",
-                "clarification": "开始生存分析前，请确认患者队列的纳入标准。",
+                "clarification": "开始差异表达分析前，请确认研究队列。",
                 "compression": "整理单细胞分析长对话，保留样本筛选条件与实验决策。",
                 "search": "检索空间转录组在肿瘤免疫微环境中的应用与验证方法。"
             },
@@ -3821,6 +3837,22 @@ declare module 'i18next' {
                 "completed": "本轮处理已完成，研究记录与中间结果已保留。",
                 "interrupted": "已停止当前轮次，可核对现有结果后继续。",
                 "failed": "本轮执行失败，请核对输入数据和运行环境。"
+            },
+            "searchQuery": "空间转录组 肿瘤免疫微环境",
+            "toolStates": {
+                "success": "RNA-seq 质控和差异表达分析已完成，报告已保存至 results/differential-expression。",
+                "error": "分析失败：样本元数据缺少 group 分组列，请补充后重试。",
+                "expired": "分析请求在执行前已过期，未生成报告。"
+            },
+            "searchStates": {
+                "success": "网页检索已完成。",
+                "error": "网页检索失败，未获取来源结果，请重新检索。",
+                "expired": "检索请求已过期，未获取来源结果。"
+            },
+            "authorizationStates": {
+                "success": "授权后命令已执行完成，分析结果已写入 results/differential-expression。",
+                "error": "授权已拒绝，分析命令未执行。",
+                "expired": "授权请求在确认前已过期，分析命令未执行。"
             },
             "compressionStates": {
                 "success": "上下文已压缩，保留队列定义、统计方法与待办事项。",
@@ -4001,11 +4033,11 @@ declare module 'i18next' {
                 "label-form": "标签与表单/Label/Form",
                 "alert": "提示/Alert",
                 "alert-dialog": "提示弹窗/AlertDialog",
-                "progress-avatar": "进度与头像/Progress/Avatar",
+                "progress-avatar": "Progress",
                 "calendar": "日历/Calendar",
                 "carousel": "轮播/Carousel",
                 "chart": "图表/Chart",
-                "empty-copy": "空状态与复制按钮/EmptyState/CopyButton",
+                "empty-copy": "EmptyState",
                 "ellipsis-text": "省略文本/EllipsisText",
                 "floating-toolbar": "浮动工具栏/FloatingToolbar",
                 "loading-overlay": "加载遮罩/LoadingOverlay",
@@ -4092,7 +4124,7 @@ declare module 'i18next' {
                 "conversation-citations": "conversation-citations",
                 "conversation-processing": "conversation-processing",
                 "prototype-overview": "总览与通用约定/Overviewandconventions",
-                "markdown-text": "文本（标题 / 正文）/Text(headings/body)",
+                "markdown-text": "文本/Text",
                 "markdown-lists": "列表/Lists",
                 "markdown-quotes": "引用段落/Blockquotes",
                 "markdown-links": "链接/Links",
@@ -4104,7 +4136,9 @@ declare module 'i18next' {
                 "markdown-code": "代码/Code",
                 "markdown-mermaid": "Mermaid/Mermaid",
                 "markdown-divider": "分隔线/Thematicbreak",
-                "conversation-references": "对话内引用/ConversationReferences"
+                "conversation-references": "对话内引用/ConversationReferences",
+                "avatar": "Avatar",
+                "onboarding-dialog": "OnboardingDialog"
             },
             "classification": "示例分类",
             "linkTypes": "链接类型",
@@ -5112,9 +5146,9 @@ declare module 'i18next' {
                 "secondary": "用于辅助图标操作，保持适度的视觉强调。",
                 "neutral": "以中性底色提供紧凑的图标入口。",
                 "ghost": "用于工具栏等轻量操作，支持正常、禁用、加载和选中状态。",
-                "text": "用于内容中的普通跳转，可切换禁用状态。",
-                "icon": "在文字旁增加图标，辅助表达链接用途。",
-                "external": "新标签页打开外部链接，点击会离开当前展示上下文。",
+                "text": "打开 arXiv 论文摘要页，查看《Attention Is All You Need》。",
+                "icon": "使用真实的简短网址打开 arXiv，图标与网址并排显示。",
+                "external": "在新标签页打开 ScholarSeed 开源项目，保留当前组件预览。",
                 "long": "保留完整地址与查询参数，检查长文本的换行表现。",
                 "semantic": "保留设置、提示、成功和警示四种图标及其语义颜色。",
                 "buttons": "展示附件、筛选和设置图标与按钮文字的组合。",
@@ -5494,9 +5528,9 @@ declare module 'i18next' {
         "link": {
             "title": "链接 Link",
             "description": "使用主题链接色，不显示下划线，保留键盘焦点样式；打开方式由调用方决定。",
-            "default": "普通链接",
+            "default": "阅读《Attention Is All You Need》",
             "icon": "带图标的链接",
-            "newTab": "在新标签页打开",
+            "newTab": "在新标签页访问 ScholarSeed",
             "disabled": "暂不可用的链接"
         },
         "title": "Veda Design System",
@@ -5509,11 +5543,11 @@ declare module 'i18next' {
             "label-form": "标签与表单 Label/Form",
             "alert": "提示 Alert",
             "alert-dialog": "提示弹窗 AlertDialog",
-            "progress-avatar": "进度与头像 Progress/Avatar",
+            "progress-avatar": "进度 Progress",
             "calendar": "日历 Calendar",
             "carousel": "轮播 Carousel",
             "chart": "图表 Chart",
-            "empty-copy": "空状态与复制按钮 EmptyState/CopyButton",
+            "empty-copy": "空状态 EmptyState",
             "ellipsis-text": "省略文本 EllipsisText",
             "floating-toolbar": "浮动工具栏 FloatingToolbar",
             "loading-overlay": "加载遮罩 LoadingOverlay",
@@ -5557,7 +5591,7 @@ declare module 'i18next' {
             "attachments": "附件 Attachments",
             "icon-font": "图标库 Icons",
             "markdown": "Markdown 渲染 Markdown",
-            "transition-progress": "过渡进度 Progress",
+            "transition-progress": "客户端过渡加载 Client transition",
             "account-panel": "账号面板 AccountPanel",
             "chrome": "窗口框架 Chrome",
             "composer": "输入框 Composer",
@@ -5577,7 +5611,9 @@ declare module 'i18next' {
             "todo-panel": "待办面板 TodoPanel",
             "workspace-files": "项目文件 WorkspaceFiles",
             "page": "页面布局 Page",
-            "image-preview": "图片预览"
+            "image-preview": "图片预览",
+            "avatar": "头像 Avatar",
+            "onboarding-dialog": "引导对话框 OnboardingDialog"
         },
         "groups": {
             "ui": "基础组件",
@@ -6378,7 +6414,7 @@ declare module 'i18next' {
             "title": "Markdown",
             "sceneLabel": "Markdown 场景",
             "types": {
-                "text": "文本（标题 / 正文）",
+                "text": "文本",
                 "lists": "列表",
                 "quotes": "引用段落",
                 "links": "链接",
@@ -6407,7 +6443,7 @@ declare module 'i18next' {
             },
             "scenes": {
                 "text": {
-                    "headings": "标题层级",
+                    "headings": "标题",
                     "paragraphs": "正文段落",
                     "emphasis": "强调样式"
                 },
@@ -6802,6 +6838,332 @@ declare module 'i18next' {
                 "complex": "复杂菜单",
                 "groups": "分组"
             }
+        },
+        "composerPreview": {
+            "modes": {
+                "compact": "窄屏模式",
+                "wide": "宽屏模式",
+                "floating": "悬浮模式",
+                "bubble": "气泡模式"
+            },
+            "modeLabel": "输入框表现形式",
+            "descriptions": {
+                "compact": "用于侧边会话、分屏会话。",
+                "wide": "用于主会话、独立工作区。",
+                "floating": "用于阅读工作区，默认位于右下角。",
+                "bubble": "用于划词提问、局部上下文输入。"
+            },
+            "controls": {
+                "content": "内容状态",
+                "disabled": "输入状态",
+                "running": "任务状态",
+                "disclaimer": "底部 AI 声明",
+                "expanded": "展开状态",
+                "title": "任务标题",
+                "free": "悬浮位置",
+                "quote": "引用区域"
+            },
+            "values": {
+                "empty": "空白",
+                "text": "带文本",
+                "attachment": "带附件",
+                "reference": "带引用",
+                "mixed": "混合内容",
+                "disabled": {
+                    "yes": "禁用",
+                    "no": "默认"
+                },
+                "running": {
+                    "yes": "执行中",
+                    "no": "待发送"
+                },
+                "disclaimer": {
+                    "yes": "显示",
+                    "no": "隐藏"
+                },
+                "expanded": {
+                    "yes": "展开",
+                    "no": "收起"
+                },
+                "title": {
+                    "yes": "显示",
+                    "no": "隐藏"
+                },
+                "free": {
+                    "yes": "自由拖动",
+                    "no": "默认右下角"
+                },
+                "quote": {
+                    "yes": "显示",
+                    "no": "隐藏"
+                }
+            },
+            "drag": "拖动输入框（方向键移动）",
+            "source": "研究笔记",
+            "quoteText": "蛋白质折叠模型通过学习序列与结构之间的关系预测三维构象。",
+            "usage": "使用现有输入框及其上下文、权限和模型选择能力。",
+            "selection": "内容：{{content}}。",
+            "collapse": "收起输入框",
+            "expand": "展开输入框",
+            "ready": "示例已就绪"
+        },
+        "displayRevision": {
+            "status": "徽标状态",
+            "style": "样式",
+            "size": "尺寸",
+            "small": "小",
+            "medium": "标准",
+            "display": "展示类型",
+            "textOnly": "文字",
+            "dotText": "圆点+文字",
+            "leading": "图标前置",
+            "trailing": "图标后置",
+            "closable": "支持关闭",
+            "yes": "是",
+            "no": "否",
+            "neutral": "中性",
+            "info": "信息",
+            "success": "成功",
+            "warning": "警告",
+            "danger": "异常",
+            "loading": "加载",
+            "brand": "品牌",
+            "notStarted": "未开始",
+            "pending": "待处理",
+            "completed": "已完成",
+            "confirm": "待确认",
+            "failed": "失败",
+            "processing": "处理中",
+            "enhanced": "AI 增强",
+            "tagNeutral": "待筛选文献",
+            "tagSuccess": "同行评议",
+            "tagWarning": "需核对方法",
+            "tagDanger": "数据缺失",
+            "tagBrand": "肿瘤免疫",
+            "emphasis": "强调卡片",
+            "plain": "普通卡片",
+            "elevated": "浮起卡片",
+            "shadow": "展示阴影",
+            "recommend": "推荐研究方向",
+            "recommendBody": "整合单细胞与空间转录组证据，分析肿瘤微环境中的免疫排斥。",
+            "taskTitle": "每周追踪 CRISPR 筛选新文献",
+            "taskBody": "每周一 09:00 · PubMed 与 bioRxiv · 最近一次检索新增 8 篇",
+            "citationTitle": "空间转录组揭示肿瘤免疫细胞的组织定位",
+            "citationBody": "研究设计：配对肿瘤切片，结合单细胞注释与空间邻域分析。",
+            "horizontal": "上下分割",
+            "vertical": "左右分割",
+            "research": "研究摘要",
+            "methods": "实验方法",
+            "results": "结果分析",
+            "selection": "开启选择",
+            "checkbox": "复选框",
+            "radio": "单选框",
+            "tree": "树形数据",
+            "fixed": "锁列滚动",
+            "pagination": "显示分页",
+            "title": "文献标题",
+            "authors": "作者",
+            "year": "年份",
+            "journal": "期刊",
+            "selected": "已选择 {{count}} 篇",
+            "attachment": "补充数据与分析代码",
+            "expand": "展开附件",
+            "collapse": "收起附件",
+            "choose": "选择文献 {{title}}",
+            "all": "选择本页文献",
+            "basic": "基础轮播",
+            "multiple": "多项展示",
+            "verticalCarousel": "纵向轮播",
+            "loop": "循环轮播",
+            "paper1": "单细胞图谱解析肺癌免疫细胞异质性",
+            "paper2": "空间多组学识别免疫治疗响应相关细胞状态",
+            "paper3": "CRISPR 扰动筛选发现 T 细胞耗竭调控因子",
+            "paper4": "蛋白组学揭示肿瘤代谢适应机制",
+            "paper5": "多中心队列评估微生物组与治疗结局",
+            "paper6": "图神经网络预测药物组合响应",
+            "paper7": "长读长测序解析肿瘤转录本多样性",
+            "paper8": "液体活检纵向监测微小残留病灶",
+            "scrollVertical": "纵向滚动",
+            "scrollHorizontal": "横向滚动",
+            "scrollBoth": "双向滚动",
+            "independent": "独立拖拽",
+            "split": "会话与工作台",
+            "sidebar": "目录与文献阅读",
+            "drag": "拖动调整区域宽度",
+            "offset": "拖拽偏移：{{count}} px",
+            "conversation": "科研会话",
+            "workbench": "文献工作台",
+            "protocol": "实验方案",
+            "chart": "图表类型",
+            "previousSlide": "上一项",
+            "nextSlide": "下一项"
+        },
+        "researchSources": {
+            "item0": "Integrating microarray-based spatial transcriptomics and single-cell RNA-seq reveals tissue architecture in pancreatic ductal adenocarcinomas",
+            "item1": "Spatial charting of single-cell transcriptomes in tissues",
+            "item2": "Single-cell spatial landscapes of the lung tumour immune microenvironment",
+            "item3": "High resolution mapping of the tumor microenvironment using integrated single-cell, spatial and in situ analysis",
+            "item4": "Spatially resolved transcriptomics reveals the architecture of the tumor-microenvironment interface",
+            "item5": "Spatially Informed Cell Type Deconvolution for Spatial Transcriptomics"
+        },
+        "sizeStandard": {
+            "xs": "XS",
+            "s": "S",
+            "m": "M",
+            "l": "L",
+            "xl": "XL",
+            "xxl": "XXL",
+            "xxxl": "XXXL",
+            "xxxxl": "XXXXL"
+        },
+        "feedbackTemplate": {
+            "hideOverlay": "关闭遮罩层",
+            "showOverlay": "显示遮罩层",
+            "profileHandle": "@scholarseed",
+            "openDialog": "打开对话框",
+            "openDetails": "查看技能详情",
+            "restartGuidance": "重新查看引导",
+            "openPopover": "查看辅助信息",
+            "openTranslation": "打开翻译设置",
+            "showAlert": "重新显示{{type}}",
+            "openAlertDialog": "打开提示弹窗",
+            "yes": "是",
+            "no": "否",
+            "type": "类型",
+            "informationType": "信息类型",
+            "project": "新建项目",
+            "projectName": "项目名称",
+            "projectDescription": "项目描述（选填）",
+            "skill": "面向大众的科学传播",
+            "metadata": "GitHub · @wu-yc · 版本 1.0.1",
+            "skillDescription": "将研究成果转化为通俗易懂的摘要与解释，同时保留关键证据和研究局限。",
+            "evidence": "使用明确、简洁的语言描述研究发现，并区分已知证据、研究限制以及尚未验证的信息。",
+            "install": "安装",
+            "saved": "示例操作已完成",
+            "welcomeTitle": "欢迎使用书深",
+            "welcomeDescription": "你的 AI 科研工作区。从文献阅读到研究写作，让每一个想法都有迹可循。",
+            "featureTitle": "让 AI 解读图表",
+            "featureDescription": "点击图表解读，再选择论文中的图表。AI 将帮助你理解图表中的对比关系、阅读方式及研究结论。",
+            "visual": "图片 / 动效占位",
+            "next": "下一步",
+            "start": "开始使用",
+            "done": "我知道了",
+            "skip": "跳过",
+            "underline": "下划线",
+            "highlight": "高亮",
+            "comment": "评论",
+            "import": "导入到资源",
+            "selectionLead": "随着大语言模型的发展，",
+            "selection": "人工智能能够为科研工作提供更高效的辅助工具。",
+            "translation": "全文翻译设置",
+            "fullTranslation": "全文翻译",
+            "automatic": "自动翻译",
+            "language": "语言设置",
+            "chinese": "中文",
+            "english": "英语",
+            "portrait": "黑白人像头像",
+            "noContent": "暂无内容",
+            "noFiles": "暂无相关文件",
+            "thinking": "正在思考…",
+            "loading": "正在加载…",
+            "controls": {
+                "withTitle": "含标题",
+                "withAction": "含行动点",
+                "closable": "支持关闭",
+                "withImage": "带图",
+                "withSteps": "带步骤",
+                "arrow": "气泡指示方位"
+            },
+            "sizes": {
+                "sm": "S",
+                "md": "M",
+                "lg": "L",
+                "max": "最大"
+            },
+            "avatarSizes": {
+                "xs": "XS",
+                "sm": "S",
+                "md": "M",
+                "lg": "L",
+                "xl": "XL"
+            },
+            "categories": {
+                "standard": "普通加载",
+                "conversation": "会话加载",
+                "skeleton": "骨架加载",
+                "pdfSelection": "划词工具条",
+                "chatSelection": "对话内悬浮气泡"
+            },
+            "arrows": {
+                "none": "无",
+                "topLeft": "左上",
+                "topRight": "右上",
+                "bottomLeft": "左下",
+                "bottomRight": "右下",
+                "leftTop": "左侧上方",
+                "leftBottom": "左侧下方",
+                "rightTop": "右侧上方",
+                "rightBottom": "右侧下方"
+            },
+            "scenes": {
+                "info": "信息",
+                "warning": "警告",
+                "danger": "危险",
+                "linear": "线性进度",
+                "ring": "环形进度",
+                "indeterminate": "不确定进度",
+                "success": "成功进度",
+                "portrait": "人像头像",
+                "fallback": "文字回退",
+                "full": "完整空状态",
+                "simple": "简洁空状态",
+                "minimal": "极简空状态",
+                "text": "纯文本浮动栏",
+                "icons": "纯图标浮动栏",
+                "mixed": "混合浮动栏",
+                "basic": "基础对话框",
+                "form": "表单对话框",
+                "detail": "详情对话框",
+                "welcome": "欢迎引导",
+                "feature": "功能引导",
+                "hover": "基础悬浮卡片",
+                "popover": "基础弹出层",
+                "tooltip": "操作提示",
+                "horizontal": "水平对齐",
+                "vertical": "垂直对齐",
+                "icon": "仅图标",
+                "conversation": "会话加载",
+                "skeleton": "骨架加载",
+                "pdfSelection": "划词工具条",
+                "chatSelection": "对话内悬浮气泡"
+            },
+            "descriptions": {
+                "alert": "页面内的状态说明，可配置行动点与标题。",
+                "alert-dialog": "信息和警告使用确认，危险操作使用危险按钮；描述使用常规字重。",
+                "progress-avatar": "展示确定、不确定、环形和完成进度。",
+                "avatar": "六档带描边头像，图片不可用时显示文字回退。",
+                "empty-copy": "完整、简洁与极简布局，适应不同层级的空内容区域。",
+                "floating-toolbar": "复用真实页面的浮动工具栏，操作反馈保留在当前示例。",
+                "dialog": "复用对话框与表单组件，支持关闭按钮和四档宽度。",
+                "onboarding-dialog": "欢迎与功能引导，支持视觉区和连续步骤。",
+                "hover-card": "展示与触发内容相关的补充说明。",
+                "popover": "提供点击展开的辅助操作和翻译设置。",
+                "tooltip": "概览默认展示提示，保留悬停、焦点和 Escape 关闭行为。",
+                "loading": "普通加载用于通用等待；会话加载仅用于 AI 会话；骨架贴合实际内容结构。"
+            },
+            "compositions": {
+                "pdfSelection": "划词工具条",
+                "chatSelection": "对话内悬浮气泡",
+                "translation": "全文翻译设置",
+                "overlay": "加载遮罩"
+            },
+            "avatarHints": {
+                "xs": "20px",
+                "sm": "24px",
+                "md": "28px",
+                "lg": "32px",
+                "xl": "36px"
+            }
         }
     },
     "foundation": {
@@ -7092,6 +7454,7 @@ declare module 'i18next' {
                 "noMatches": "未找到匹配的类目",
                 "openPaper": "打开《{{name}}》",
                 "abstract": "论文摘要",
+                "interpretationPlaceholder": "暂无解读",
                 "related": "相关论文",
                 "relatedLoading": "正在加载相关论文…",
                 "relatedEmpty": "暂无相关论文",
@@ -8258,6 +8621,7 @@ declare module 'i18next' {
                 "scopeDescription": "是否允许下载、读取并使用以下文献，仅允许在本任务和已展示范围内读取全文。",
                 "adjustScope": "调整授权范围",
                 "scopeCount": "共 {{count}} 篇",
+                "scopeSelectedCount": "选中 {{count}} 篇 / {{total}} 篇",
                 "rejectDescription": "不读取全文，并停止本次全文处理。",
                 "preciseHeader": "精准检索授权",
                 "preciseQuestion": "是否允许下载、读取并使用已展示文献的全文作为证据？",
@@ -8756,15 +9120,22 @@ declare module 'i18next' {
             "unconfirmed": "无法确认更新结果及更新进程是否已停止，书深没有自动重启。在更新进程可能仍然运行时，请勿再次更新或修复安装。请携带下方诊断信息联系支持人员。现有研究数据未被删除。"
         },
         "admissionRecovery": {
+            "resumeRetirement": "上次手动清理旧更新记录时操作中断。要继续完成上次清理并打开原工作区吗？",
+            "resumeRepair": "继续上次清理",
+            "repairStopped": "这次修复未能重新打开书深",
+            "repairReportDetail": "报告会向书深支持团队提供应用版本、系统平台与架构、修复停在哪一步、是否已修改或提交更新记录，以及错误代码。",
+            "repairSend": "发送修复报告",
+            "repairSent": "支持团队已收到报告。反馈编号如下。",
+            "repairUnsent": "报告未能送达。可以稍后重新打开官方安装映像。",
             "title": "书深启动恢复",
             "message": "暂时无法安全启动书深",
             "detail": "更新可能尚未完成，或启动安全校验未通过。工作台尚未启动，更新记录已保留，数据目录未切换。请确认更新安装已结束后重试；若仍失败，请复制诊断信息并联系支持人员。",
             "retry": "重试启动",
             "copy": "复制诊断信息",
             "quit": "退出",
-            "installing": "书深正在安装更新，本次打开已退出，避免阻塞安装。请等待更新后自动打开。诊断可在 macOS“控制台”搜索 ScholarSeedStartup；请勿删除更新记录。",
-            "restoring": "更新失败后的恢复交接尚未结束，本次打开已退出。请等待更新进程结束后重新打开；若仍无法启动，请在 macOS“控制台”搜索 ScholarSeedStartup 并联系支持人员。",
-            "unconfirmed": "无法确认更新是否已结束，本次打开已安全退出，更新记录和研究数据已保留。请在 macOS“控制台”搜索 ScholarSeedStartup 并联系支持人员；在确认更新进程停止前，请勿再次更新、覆盖安装或删除更新记录。"
+            "installing": "书深正在安装更新，完成后会自动打开。",
+            "restoring": "书深正在恢复之前的版本。如果应用一直没有重新打开，请打开最新的官方 macOS 安装映像，双击里面的书深，检查已有安装。",
+            "unconfirmed": "书深暂时无法确认上一次更新结果，已退出并保留研究数据和更新记录。请打开最新的官方 macOS 安装映像，双击里面的书深，检查已有安装。"
         },
         "browserDownload": {
             "recoveryTitle": "浏览器下载需要处理",
@@ -11904,6 +12275,9 @@ declare module 'i18next' {
             "remove": "移除图片 {{name}}",
             "scrollPrevious": "向左查看图片",
             "scrollNext": "向右查看图片"
+        },
+        "onboarding": {
+            "progress": "第 {{current}} 步，共 {{total}} 步"
         }
     },
     "workbench": {

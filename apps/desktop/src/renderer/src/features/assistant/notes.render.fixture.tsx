@@ -13,7 +13,7 @@ await localization.init({ lng: 'zh', resources: { zh: { assistant, ui } } })
 function Probe(): React.JSX.Element {
   const [comment, setComment] = useState('原有注释')
   return (
-    <div className="p-[var(--vds-space-10)]">
+    <div className="p-[var(--space-10)]">
       <AnnotationBadgeNote
         annotation={{ id: 'note', previewText: '选区原文', comment }}
         ariaLabel="编辑注释"

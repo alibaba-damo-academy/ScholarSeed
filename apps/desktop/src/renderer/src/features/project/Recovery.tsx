@@ -93,7 +93,7 @@ export function CreationRecoveryPanel({
         ? t('recovery.needsRecovery')
         : t('recovery.failed')
   return (
-    <section className="grid gap-[var(--vds-space-3)]" aria-label={t('recovery.title')}>
+    <section className="grid gap-[var(--space-3)]" aria-label={t('recovery.title')}>
       {rows.length > 0 && (
         <Alert tone="info">
           <AlertTitle>{t('recovery.title')}</AlertTitle>
@@ -109,12 +109,12 @@ export function CreationRecoveryPanel({
       {rows.map((row) => (
         <Card
           key={row.operation}
-          className="grid gap-[var(--vds-space-2)]"
+          className="grid gap-[var(--space-2)]"
           data-testid="creation-recovery"
         >
           <h3>{row.project.display_name}</h3>
           <p className="break-all">{row.project.dir_root}</p>
-          <div className="flex flex-wrap gap-[var(--vds-space-2)]">
+          <div className="flex flex-wrap gap-[var(--space-2)]">
             <Button
               disabled={loading || busy !== null || row.outcome.state !== 'failed'}
               loading={busy === row.operation}

@@ -541,7 +541,7 @@ function SelectionActions({
     .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id))
   const Actions = pdf ? PdfSelectionActions : React.Fragment
   const toolbarActions = (
-    <div className="contents [--vds-control-padding-sm:0_calc(var(--vds-space-1)*1.5)]">
+    <div className="contents [--control-padding-sm:0_calc(var(--space-1)*1.5)]">
       <Actions>
         {selection.locator.kind === 'calc' && (
           <Badge>
@@ -554,7 +554,7 @@ function SelectionActions({
             {item.id === ADD_CONTEXT_ACTION_ID && index < orderedActions.length - 1 && (
               <Divider
                 orientation="vertical"
-                className="!self-center !min-h-0 !h-[var(--vds-lh-body-lv1)] [--vds-divider-margin-vertical:0_var(--vds-space-1)]"
+                className="!self-center !min-h-0 !h-[var(--lh-body-lv1)] [--divider-margin-vertical:0_var(--space-1)]"
               />
             )}
           </React.Fragment>
@@ -574,9 +574,9 @@ function SelectionActions({
       data-testid="selection-action-host"
       data-resized={Boolean(geometry?.height)}
       data-ob="pdf-selection"
-      className={`vds-selection-actions group/pdf-selection fixed z-[var(--vds-z-floating-panel)] flex w-max max-w-[calc(100vw-24px)] flex-col [&>[role=toolbar]:empty]:hidden ${
+      className={`vds-selection-actions group/pdf-selection fixed z-[var(--z-floating-panel)] flex w-max max-w-[calc(100vw-24px)] flex-col [&>[role=toolbar]:empty]:hidden ${
         pdf
-          ? 'min-h-0 !rounded-[var(--vds-radius-6)] [&>[role=toolbar]]:!flex-nowrap [&>[role=toolbar]]:overflow-x-auto [&>[role=toolbar]]:!gap-[var(--vds-space-half)] [&>[role=toolbar]]:!px-[var(--vds-space-3)] [&>[role=toolbar]]:!py-[var(--vds-space-2)]'
+          ? 'min-h-0 !rounded-[var(--radius-6)] [&>[role=toolbar]]:!flex-nowrap [&>[role=toolbar]]:overflow-x-auto [&>[role=toolbar]]:!gap-[var(--space-half)] [&>[role=toolbar]]:!px-[var(--space-3)] [&>[role=toolbar]]:!py-[var(--space-2)]'
           : 'min-h-[46px]'
       }`}
       style={{

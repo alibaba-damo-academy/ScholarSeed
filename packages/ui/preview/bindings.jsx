@@ -104,7 +104,7 @@ function FileCitationGroup({ entries, resolutions, sources = [], onOpen }) {
     groups.set(key, group)
   }
   return (
-    <span className="inline-flex max-w-full flex-wrap gap-[var(--vds-space-1)]">
+    <span className="inline-flex max-w-full flex-wrap gap-[var(--space-1)]">
       {[...groups].map(([key, group]) => (
         <Conversation.CitationLink
           key={key}
@@ -286,7 +286,7 @@ export function Bound({ name, contract, data, onAction, surface = 'conversation'
                     />
                   </UI.DropdownMenuTrigger>
                   <UI.DropdownMenuContent
-                    className={preview ? '!z-[var(--vds-z-modal-nested-flyout)]' : undefined}
+                    className={preview ? '!z-[var(--z-modal-nested-flyout)]' : undefined}
                   >
                     {preview ? (
                       <UI.DropdownMenuItem onSelect={() => {

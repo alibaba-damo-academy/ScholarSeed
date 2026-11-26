@@ -9,6 +9,7 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
 from service.memory.api.routes import SessionMemoryJobs
 from service.memory.persistence.store import MemoryStore
@@ -17,6 +18,7 @@ from service.memory.service.binding import SessionMemory
 from service.memory.service.reflection import MemoryReflection
 from service.memory.service.synchronization import MemorySynchronization
 from service.platform.activity import Activities
+from service.platform.parent_control import ParentControl
 
 from . import contract_memory_scope_generation as fixtures
 
@@ -147,10 +149,12 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
     async def test_upgrade_backfills_and_a_wakeup_wins_over_stale_scan(self):
         self.session("old")
         with closing(sqlite3.connect(self.store.path)) as db:
+            db.execute("DROP TABLE memory_update_resumptions")
             db.execute("DROP TABLE memory_idle_schedule")
             db.commit()
         MemoryStore.ensure_schema(self.store.path)
         (row,) = self.versions.scan_page("", 0, False, 5)
+        self.assertFalse(row["resume_update"])
         self.versions.apply_activity(7, [(100, "old")])
         self.versions.finish_checks([(None, "old", row["generation"])])
         self.assertFalse(self.versions.scan_page("", 99, False, 5))
@@ -469,6 +473,108 @@ class ScanningContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(fixture.bindings.session_jobs(fixture.owner, fixture.a, "a")), 1)
         self.assertGreater(fixture.store.revision(fixture.owner, "global"), 0)
         self.assertGreater(fixture.store.revision(fixture.owner, fixture.a), 0)
+
+    async def test_update_resumes_interrupted_generation_on_first_eligible_scan(self):
+        fixture = fixtures.ScopeGenerationTest()
+        fixture.setUp()
+        for function, args, kwargs in fixture._cleanups:
+            self.addCleanup(function, *args, **kwargs)
+        fixture._cleanups.clear()
+        self.session("a", 2)
+        self.data["a"]["messages"][0]["text"] = "Background | Research topic"
+        memory = SessionMemory(
+            fixture.service,
+            fixture.bindings,
+            lambda *_: "A",
+            settings=lambda: {"global": True, "project": True},
+        )
+        memory.bind("a", fixture.owner, None)
+        memory.versions.checkpoint("daily_reflection", "2026-11-19")
+
+        def worker():
+            jobs = SessionMemoryJobs(fixture.service, fixture.bindings, Activities())
+            sync = MemorySynchronization(
+                self.sessions, self.sync.events, memory, fixture.bindings, jobs.submit
+            )
+            scanner = MemoryReflection(
+                sync,
+                jobs,
+                memory,
+                self.sessions,
+                scan_events=self.sync.events,
+                scan_access=lambda rows: {
+                    row["session_id"]: self.data[row["session_id"]]["access"] for row in rows
+                },
+            )
+            self.addAsyncCleanup(jobs.aclose)
+            return jobs, sync, scanner
+
+        jobs, sync, scanner = worker()
+        submitted = sync.generate("a", fixture.owner)
+        await scanner.prepare_for_update()
+        self.assertEqual(jobs.latest(fixture.owner, fixture.a, "a")["state"], "interrupted")
+        self.assertEqual(fixture.model.extractions, 0)
+        restarted, _, scanner = worker()
+        self.data["a"]["access"] = False
+        await scanner.tick(self.now)
+        self.assertFalse(restarted.tasks)
+        self.data["a"]["access"] = True
+        self.data["a"]["status"]["running"] = True
+        await scanner.tick(self.now)
+        self.assertFalse(restarted.tasks)
+        self.data["a"]["status"]["running"] = False
+        await scanner.tick(self.now)
+        await asyncio.gather(*tuple(restarted.tasks))
+        latest = restarted.latest(fixture.owner, fixture.a, "a")
+        self.assertNotEqual(latest["job_id"], submitted["job_id"])
+        self.assertEqual(latest["state"], "completed")
+        await scanner.tick(self.now)
+        self.assertEqual(fixture.model.extractions, 1)
+        self.assertEqual(len(fixture.bindings.session_jobs(fixture.owner, fixture.a, "a")), 2)
+
+    async def test_cancelling_an_update_restarts_the_stopped_scanner(self):
+        interrupted = asyncio.Event()
+        scanning = asyncio.Event()
+
+        async def scan():
+            scanning.set()
+            try:
+                await asyncio.Future()
+            finally:
+                interrupted.set()
+
+        self.worker.cancel_jobs = AsyncMock()
+        gate = self.worker.activities
+
+        async def prepare(_generation):
+            await self.scanner.prepare_for_update()
+
+        control = ParentControl(
+            gate, prepare_update=prepare, resume_update=lambda _generation: self.scanner.start()
+        )
+        with patch.object(self.scanner, "tick", scan):
+            self.scanner.start()
+            try:
+                await asyncio.wait_for(scanning.wait(), 2)
+                receipt = await control._command(
+                    {"operation": "prepare_update", "generation": None}
+                )
+                self.assertEqual(receipt[:1], b"\x01")
+                self.assertTrue(interrupted.is_set())
+                self.assertIsNone(self.scanner.task)
+                self.worker.cancel_jobs.assert_awaited_once_with(for_update=True)
+                scanning.clear()
+                self.assertEqual(
+                    await control._command(
+                        {"operation": "resume", "generation": receipt[1:].decode()}
+                    ),
+                    b"\x01",
+                )
+                await asyncio.wait_for(scanning.wait(), 2)
+                self.assertFalse(self.worker.closed)
+            finally:
+                await self.scanner.stop()
+                await control.aclose()
 
 
 if __name__ == "__main__":

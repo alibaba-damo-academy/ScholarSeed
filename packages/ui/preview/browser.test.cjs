@@ -1415,8 +1415,8 @@ test('wide tables and long formulas scroll inside the answer instead of widening
         probe.remove()
         return color
       }, token)
-    assert.equal(rowBackground, await resolvedFill('--vds-bg-white-default'))
-    assert.equal(headerBackground, await resolvedFill('--vds-bg-gray-hover'))
+    assert.equal(rowBackground, await resolvedFill('--bg-white-default'))
+    assert.equal(headerBackground, await resolvedFill('--bg-gray-hover'))
     const before = await first.boundingBox()
     const headerBefore = await table.locator('thead th').first().boundingBox()
     await scroll.evaluate((element) => {
@@ -1480,7 +1480,7 @@ test('the Tabulation vertical scrollbar stays below the sticky header', async ()
     const viewport = table.getByTestId('table-scroll')
     const viewportBefore = await viewport.boundingBox()
     const inset = await viewport.evaluate(element =>
-      Number.parseFloat(getComputedStyle(element).getPropertyValue('--vds-scroll-area-track-inset'))
+      Number.parseFloat(getComputedStyle(element).getPropertyValue('--scroll-area-track-inset'))
     )
     assert.ok(Math.abs(track.y - (headerBefore.y + headerBefore.height + inset)) < 2)
     await verticalBar.press('End')
@@ -1605,7 +1605,7 @@ test('registered OpenUI charts share the original plot frame and preserve every 
       await expect(plot.getByTestId('plot-header')).toContainText(data.title)
       const figure = plot.getByRole('tabpanel', { name: '查看图形', exact: true })
       await expect(figure).toBeVisible()
-      const colors = await figure.locator('[stroke^="var(--vds-chart-series-"], [fill^="var(--vds-chart-series-"], [style*="var(--vds-chart-series-"]').count()
+      const colors = await figure.locator('[stroke^="var(--chart-series-"], [fill^="var(--chart-series-"], [style*="var(--chart-series-"]').count()
       assert.ok(colors > 0, `${name} uses the shared chart palette`)
       await plot.getByTestId('plot-header').hover()
       await plot.getByRole('tab', { name: '查看原始数据', exact: true }).click()

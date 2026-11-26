@@ -108,7 +108,7 @@ function ImageResource({
       onValueChange={(mode) => saveView(mode === 'fit' ? fitImage(natural, viewport) : ACTUAL_SIZE)}
     >
       <div
-        className="flex shrink-0 flex-wrap items-center justify-center gap-[var(--vds-space-2)] border-b border-[var(--vds-line-2)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[var(--vds-text-7)] [font-variant-numeric:tabular-nums]"
+        className="flex shrink-0 flex-wrap items-center justify-center gap-[var(--space-2)] border-b border-[var(--line-2)] bg-[var(--bg-gray-default)] px-[var(--space-3)] py-[var(--space-2)] text-[var(--text-7)] [font-variant-numeric:tabular-nums]"
         role="toolbar"
         aria-label={imageText('image.toolbar')}
       >
@@ -122,7 +122,7 @@ function ImageResource({
             onClick={() => saveView(zoomImage(view, view.scale / IMAGE_ZOOM_FACTOR))}
           />
           <output
-            className="inline-flex h-[var(--vds-control-height-sm)] min-w-[calc(2*var(--vds-space-9))] items-center justify-center rounded-[var(--vds-radius-4)] border border-[var(--vds-fill-6)] bg-[var(--vds-surface-raised)] px-[var(--vds-space-2)] text-[var(--vds-text-primary)]"
+            className="inline-flex h-[var(--control-height-sm)] min-w-[calc(2*var(--space-9))] items-center justify-center rounded-[var(--radius-4)] border border-[var(--fill-6)] bg-[var(--surface-raised)] px-[var(--space-2)] text-[var(--text-primary)]"
             data-testid="image-zoom"
             aria-label={imageText('image.zoom')}
           >
@@ -138,7 +138,7 @@ function ImageResource({
           />
           <Divider
             orientation="vertical"
-            className="!self-center !min-h-0 !h-[var(--vds-lh-body-lv1)] [--vds-divider-margin-vertical:0_var(--vds-space-2)]"
+            className="!self-center !min-h-0 !h-[var(--lh-body-lv1)] [--divider-margin-vertical:0_var(--space-2)]"
           />
         </div>
         <TabsList aria-label={imageText('image.zoom')}>
@@ -159,7 +159,7 @@ function ImageResource({
       <TabsContent
         value={displayMode}
         ref={viewportRef}
-        className="relative flex min-h-0 min-w-0 flex-1 cursor-grab items-center justify-center overflow-hidden !bg-[var(--vds-bg-gray-default)] [touch-action:none] [user-select:none] data-[dragging=true]:cursor-grabbing [&>img]:pointer-events-none [&>img]:absolute [&>img]:left-1/2 [&>img]:top-1/2 [&>img]:max-h-none [&>img]:max-w-none [&>img]:[transform-origin:center]"
+        className="relative flex min-h-0 min-w-0 flex-1 cursor-grab items-center justify-center overflow-hidden !bg-[var(--bg-gray-default)] [touch-action:none] [user-select:none] data-[dragging=true]:cursor-grabbing [&>img]:pointer-events-none [&>img]:absolute [&>img]:left-1/2 [&>img]:top-1/2 [&>img]:max-h-none [&>img]:max-w-none [&>img]:[transform-origin:center]"
         data-testid="image-viewport"
         data-scale={view.scale}
         data-pan-x={view.x}

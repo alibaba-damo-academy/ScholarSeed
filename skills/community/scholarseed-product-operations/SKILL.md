@@ -1,6 +1,6 @@
 ---
 name: scholarseed-product-operations
-version: "2026.11.25+1"
+version: "2026.11.26+3"
 description: >-
   Use ScholarSeed product operations, conversation components, local code execution
   and project edits. Covers resources/PDFs, retrieval, history, delivery/imports,
@@ -9,7 +9,7 @@ description: >-
   operate the workbench, or for choosing displayed rows even if no card was requested.
   Skip for self-contained text answers unrelated to product usage.
 metadata:
-  version: "2026.11.25+1"
+  version: "2026.11.26+3"
 ---
 
 # ScholarSeed Product Operations
@@ -24,6 +24,7 @@ Do not load Bridge merely to run local code or use the native plan tool.
 | Intent | Read directly |
 | --- | --- |
 | Run code or install dependencies, including research/data work | [Execution](references/execution.md) |
+| Delegate independent work or coordinate a bounded subagent queue | [Delegation](references/delegation.md) |
 | Edit project files, test or maintain a repository | [Project](references/project.md) |
 | Recover a denied tool call | [Recovery](references/recovery.md) |
 | Read/manage project resources | [Resources](references/scholarseed-cli/guides/resources.md) |

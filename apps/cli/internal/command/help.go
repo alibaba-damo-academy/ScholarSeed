@@ -23,6 +23,9 @@ func describe(op catalog.Operation) string {
 		fmt.Fprintf(&out, "\n%s\n", op.Guidance)
 	}
 	fmt.Fprintln(&out, "\nBefore running\n  Use a current ScholarSeed turn. Serve checks access, current state and the requested resources when you execute the command.")
+	if op.ContextEnv != "" {
+		fmt.Fprintf(&out, "  This operation uses only the host-issued read-only context at %s (or --context-file). A generic Bridge context cannot authorize it.\n", op.ContextEnv)
+	}
 	if op.Scope == "current_project" {
 		fmt.Fprintln(&out, "  Open a conversation in the target project.")
 	} else if op.Scope != "domain_checked" {

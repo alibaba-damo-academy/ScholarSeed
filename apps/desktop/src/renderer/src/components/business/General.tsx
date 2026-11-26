@@ -54,7 +54,7 @@ export function GeneralSettings(): React.JSX.Element {
           </Tabs>
         </SettingsField>
       </SettingsGroup>
-      <p className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+      <p className="text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
         {preference.loading
           ? t('followUp.loading')
           : preference.saving

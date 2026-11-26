@@ -294,6 +294,48 @@ Automated protection has three layers: `tests/contract_codex_adapter.py` checks 
 <a id="验证"></a>
 ## Verification
 
+`CodexRuntimeSession.observe_actor` implements Runtime's optional
+`RuntimeActorObservation` protocol. It verifies the target below the attached
+native root through scoped descendant listings and actual parent identities,
+then inspects the actor's loaded execution descendants through the existing
+native activity reader. Parent and sibling activity does not make the actor
+active. A native turn or background terminal in the actor's tree establishes
+active execution. An unchanged idle observation returns `inactive`; logical
+terminal outcomes remain product-owned. Missing ownership, unavailable native
+state, unloaded threads, changed actor ancestry/tree, or a changed generation
+or execution revision returns `unknown` with a safe diagnostic. The observation
+revision tracks actor-subtree execution and session provenance changes separately
+from ordinary text, reasoning, tool-output and usage deltas. Existing activity
+and drain revisions retain every notification. The returned watermark covers the
+latest admitted event, including concurrent content deltas. New sibling activity
+does not invalidate a stable target; target descendants and ancestry are rechecked.
+Cancellation propagates.
+The read uses the attached Host and generation and cannot start a replacement
+process. `tests/contract_codex_activity.py` covers these deterministic boundaries.
+
+`CodexRuntimeSession.observe_actor` 实现 Runtime 的可选协议
+`RuntimeActorObservation`。它通过限定原生根的后代列表及实际父线程身份验证目标，
+再复用原生活性读取器检查该 actor 已加载的执行后代。父线程和旁支活跃不使目标
+变为活跃。目标树中的原生 turn 或后台终端证明执行活跃，稳定的空闲观测返回
+`inactive`，逻辑终态由产品维护。归属缺失、原生状态不可用、线程未加载、actor
+祖先链及子树变化，以及代次或执行修订号变化均返回带安全诊断的 `unknown`。
+观测修订号跟踪 actor 子树执行和会话来源变化，普通文本、思考、工具输出和用量增量
+单独处理；原有活性及排空修订号仍保留每一条通知。返回水位覆盖最新已入队事件，
+包括并发到达的内容增量。旁支新增执行不使稳定目标失效，目标后代及祖先链仍会复核。
+取消继续向上传播。
+查询复用已附着的 Host 和代次，不启动替代进程。
+`tests/contract_codex_activity.py` 覆盖这些确定性边界。
+
+| Platform | Actor observation behavior | Acceptance |
+| --- | --- | --- |
+| macOS | Generation-pinned native metadata RPCs on the existing attachment | Deterministic contracts verified locally; real product acceptance remains required |
+| Windows | The same native RPC and ownership contracts | Native Windows product acceptance remains pending |
+
+| 平台 | Actor 观测行为 | 验收 |
+| --- | --- | --- |
+| macOS | 在已有附件上执行固定代次的原生元数据 RPC | 本机确定性契约已验证，仍需真实产品验收 |
+| Windows | 使用相同的原生 RPC 和归属契约 | 原生 Windows 产品验收待完成 |
+
 `tests/contract_codex_adapter.py` checks ABI mapping and capability declarations; `tests/contract_codex_isolation.py` checks discovery isolation using a real App Server and hostile parent directories; Serve contracts check product projection. Contract tests cannot replace acceptance of real Electron conversations, tool calls, and official session recovery.
 
 The Windows sandbox resource port `prepare(local_group, *, cwd)` must carry the cwd for this execution.

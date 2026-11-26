@@ -62,7 +62,7 @@ function PreviewFixture(): React.JSX.Element {
     <I18nextProvider i18n={localization}>
       <ToastProvider>
         <StoreContext.Provider value={store}>
-          <main className="grid gap-[var(--vds-space-4)] p-[var(--vds-space-4)]">
+          <main className="grid gap-[var(--space-4)] p-[var(--space-4)]">
             <section data-testid="preview-consumer">
               {expanded ? (
                 <LiteratureSearchView

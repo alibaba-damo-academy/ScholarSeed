@@ -117,8 +117,8 @@ export function WindowCloseContent({
           aria-labelledby={titleId}
           aria-describedby={descriptionId}
           data-testid="window-close-dialog"
-          className="no-drag !z-[var(--vds-z-window-close)] [font-family:var(--vds-font-main)] max-h-[calc(100dvh-var(--vds-space-6)*2)] overflow-y-auto"
-          overlayClassName="no-drag !z-[var(--vds-z-window-close-overlay)]"
+          className="no-drag !z-[var(--z-window-close)] [font-family:var(--font-main)] max-h-[calc(100dvh-var(--space-6)*2)] overflow-y-auto"
+          overlayClassName="no-drag !z-[var(--z-window-close-overlay)]"
         >
           <DialogHeader>
             <DialogTitle id={titleId}>{t('tray.closeTitle')}</DialogTitle>

@@ -37,8 +37,8 @@ test('the shared feedback entry remains in the activity rail outside native PDFE
     recorderSource,
     /phase === 'idle' \? FLOATING_EDGE_MARGIN_PX : FLOATING_PANEL_MARGIN_PX/
   )
-  assert.match(recorderSource, /right-\[var\(--vds-space-4\)\]/)
+  assert.match(recorderSource, /right-\[var\(--space-4\)\]/)
   assert.match(recorderSource, /entryHost \|\| \(phase === 'idle' && !state.feedbackOpen\)/)
-  assert.match(recorderSource, /background:var\(--vds-tooltip-bg\)/)
+  assert.match(recorderSource, /background:var\(--tooltip-bg\)/)
   assert.doesNotMatch(recorderSource, /vds-error/)
 })

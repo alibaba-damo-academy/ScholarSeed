@@ -4,13 +4,13 @@
   const wrap = { minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere" };
   const detailsStyle = {
     ...wrap,
-    marginInlineStart: "var(--vds-space-3)",
-    color: "var(--vds-text-secondary)"
+    marginInlineStart: "var(--space-3)",
+    color: "var(--text-secondary)"
   };
   const actionStyle = {
     ...wrap,
     height: "auto",
-    minHeight: "var(--vds-control-height-md)",
+    minHeight: "var(--control-height-md)",
     whiteSpace: "normal",
     textAlign: "center"
   };
@@ -72,10 +72,10 @@
     const actions = state.data.actions ?? ["confirm"];
     const primaryAction = actions.includes("finish") ? "finish" : "confirm";
     return element("section", {
-      className: "grid gap-[var(--vds-space-3)]", "aria-label": state.data.title, style: wrap
+      className: "grid gap-[var(--space-3)]", "aria-label": state.data.title, style: wrap
     },
       state.data.lead && element("h3", {
-        style: { ...wrap, fontSize: "var(--vds-font-subhead)", lineHeight: "var(--vds-lh-subhead)", fontWeight: "var(--vds-fw-medium)" }
+        style: { ...wrap, fontSize: "var(--font-subhead)", lineHeight: "var(--lh-subhead)", fontWeight: "var(--fw-medium)" }
       }, state.data.lead),
       state.data.description && element("p", { style: detailsStyle }, state.data.description),
       ...(state.data.choices ?? []).map(choice => element("div", { key: choice.id, style: wrap },
@@ -84,11 +84,11 @@
           onCheckedChange: () => choose(choice.id)
         }, element("span", { style: wrap }, choice.label)),
         choice.values?.length ? element("dl", {
-          style: { ...detailsStyle, display: "flex", flexWrap: "wrap", gap: "var(--vds-space-2) var(--vds-space-4)" }
+          style: { ...detailsStyle, display: "flex", flexWrap: "wrap", gap: "var(--space-2) var(--space-4)" }
         }, choice.values.map((fact, index) => element("div", { key: index, style: wrap },
           element("dt", null, fact.label),
           element("dd", {
-            style: { ...wrap, margin: 0, color: "var(--vds-text-primary)", fontVariantNumeric: "tabular-nums", fontWeight: "var(--vds-fw-medium)" }
+            style: { ...wrap, margin: 0, color: "var(--text-primary)", fontVariantNumeric: "tabular-nums", fontWeight: "var(--fw-medium)" }
           }, fact.value)))) : null,
         choice.description && element("p", { style: detailsStyle }, choice.description),
         choice.evidence && element("details", { style: detailsStyle },
@@ -103,7 +103,7 @@
         role: !saving && feedback === "saveFailed" ? "alert" : "status"
       }, text[saving ? "saving" : feedback]),
       !pending && element("p", { role: "status" }, text[state.status] ?? text.unknown),
-      element("div", { className: "flex flex-wrap justify-end gap-[var(--vds-space-2)]" },
+      element("div", { className: "flex flex-wrap justify-end gap-[var(--space-2)]" },
         element(Button, {
           variant: "secondary", size: "md", style: actionStyle,
           disabled: !pending || saving, onClick: save

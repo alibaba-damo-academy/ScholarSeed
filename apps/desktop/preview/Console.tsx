@@ -39,8 +39,8 @@ import { isPreviewLoginMode, PREVIEW_LOGIN, type PreviewAccountBootstrap, type P
 const PREVIEW_NAMESPACE = 'preview'
 const PREVIEW_PAGE_PARAMETER = 'page'
 const PREVIEW_CONSOLE_ROOT_ID = 'scholarseed-preview-console'
-const CONSOLE_PANEL_CLASS = 'grid min-h-0 min-w-0 grid-cols-1 content-start gap-[var(--vds-space-4)] overflow-auto break-words text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]'
-const SECTION_CLASS = 'grid min-w-0 grid-cols-1 gap-[var(--vds-space-2)]'
+const CONSOLE_PANEL_CLASS = 'grid min-h-0 min-w-0 grid-cols-1 content-start gap-[var(--space-4)] overflow-auto break-words text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]'
+const SECTION_CLASS = 'grid min-w-0 grid-cols-1 gap-[var(--space-2)]'
 const FEATURE_TARGET_PREFIX = 'pdfe-feature-target:'
 const DIAGNOSTIC_REFRESH_INTERVAL_MS = 1000
 type PreviewKey = keyof typeof zh
@@ -240,7 +240,7 @@ function PreviewConsole(): React.JSX.Element {
   return <Dialog modal={false} open onOpenChange={changeOpen}>
     <div id={PREVIEW_CONSOLE_ROOT_ID} className="h-full min-h-0 min-w-0 overflow-hidden">
         <DialogContent data-pdfe-console hideCloseButton aria-label={translate('title')} style={{ '--pdfe-navigation-width': (dock === 'docked' ? workbench.navigationWidth : window.innerWidth) + 'px', '--pdfe-header-height': PDFE_HEADER_HEIGHT + 'px' } as React.CSSProperties} className="!relative !top-auto !left-auto !h-full !w-full !max-w-none !transform-none !rounded-none !border-0 !bg-transparent !p-0 !gap-0 !shadow-none grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
-          <div className={"flex h-[var(--pdfe-header-height)] items-center border-b border-[var(--vds-border-default)] bg-[var(--vds-bg-page)] px-[var(--vds-space-5)] [&_button]:[-webkit-app-region:no-drag] " + (dock === 'docked' ? '[-webkit-app-region:drag] ' : '[-webkit-app-region:no-drag] ') + (native.platform === 'darwin' && dock === 'docked' ? 'pl-[var(--vds-workbench-window-controls-left-space)]' : '')}>
+          <div className={"flex h-[var(--pdfe-header-height)] items-center border-b border-[var(--border-default)] bg-[var(--bg-page)] px-[var(--space-5)] [&_button]:[-webkit-app-region:no-drag] " + (dock === 'docked' ? '[-webkit-app-region:drag] ' : '[-webkit-app-region:no-drag] ') + (native.platform === 'darwin' && dock === 'docked' ? 'pl-[var(--workbench-window-controls-left-space)]' : '')}>
             <div className="w-full"><PdfeHeader dock={dock} pending={pending} platform={native.platform} translate={translate} onFeedback={openFeedback ? () => void run(openFeedback) : undefined} navigationVisible={workbench.navigationVisible} onNavigation={dock === 'docked' ? () => void run(() => workbench.navigationVisible ? native.hideControls() : native.showControls()) : undefined} onHelp={() => setHelpOpen(true)} onDock={() => void run(() => native.setDock(dock === 'docked' ? 'detached' : 'docked'))} onReload={() => void run(() => native.reload())} onScreenshot={native.captureScreenshot ? () => void captureScreenshot() : undefined} onRestart={restart ? () => void run(restart) : undefined}><PdfeControls theme={theme} language={language} login={login} accountControl={accountControl} pending={pending} translate={translate} onTheme={theme => void run(() => saveAppearance({ theme }))} onLanguage={language => void run(() => saveAppearance(rendererLanguagePatch(language)))} onLogin={mode => void run(async () => {
                 const saved = await request(PREVIEW_LOGIN.path + '?' + new URLSearchParams({ [PREVIEW_INSTANCE_PARAMETER]: instance }), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode }) })
                 if (!isPreviewLoginMode(saved.login)) throw new Error('Invalid preview login control state')
@@ -248,15 +248,15 @@ function PreviewConsole(): React.JSX.Element {
                 await native.reload()
               })} /></PdfeHeader></div>
           </div>
-          <div data-testid="preview-navigation" hidden={dock === 'docked' && !workbench.navigationVisible} className="relative ml-auto min-h-0 w-[var(--pdfe-navigation-width)] border-l border-[var(--vds-border-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-5)]">
+          <div data-testid="preview-navigation" hidden={dock === 'docked' && !workbench.navigationVisible} className="relative ml-auto min-h-0 w-[var(--pdfe-navigation-width)] border-l border-[var(--border-default)] bg-[var(--bg-page)] p-[var(--space-5)]">
           {dock === 'docked' && <PdfeDivider width={workbench.navigationWidth} label={translate('resizeWorkbench')} onResize={native.resizeControls} onError={() => setError(true)} />}
-          <Tabs value={section} disabled={pending} className={'!grid h-full min-h-0 min-w-0 gap-[var(--vds-space-4)] ' + (featuresOpen || pending || error || screenshotFailed ? 'grid-rows-[auto_auto_minmax(0,1fr)]' : 'grid-rows-[auto_minmax(0,1fr)]')} onValueChange={next => {
+          <Tabs value={section} disabled={pending} className={'!grid h-full min-h-0 min-w-0 gap-[var(--space-4)] ' + (featuresOpen || pending || error || screenshotFailed ? 'grid-rows-[auto_auto_minmax(0,1fr)]' : 'grid-rows-[auto_minmax(0,1fr)]')} onValueChange={next => {
             if (iterationDraft && next !== section) return
             if (next === 'materials' && !materials && components) void run(() => reset(components.scenarios[0].id, components.id))
             else if (next === 'features' && materials) void run(() => native.openScenario(pdfeFeatureTarget(sessionStorage.getItem(featureTargetKey))))
             else setSection(next)
           }}>
-          <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
+          <div className="flex min-w-0 items-center gap-[var(--space-2)]">
           <TabsList aria-label={translate('workbenchSections')} className="!h-auto min-w-0 flex-1 !items-stretch">
             <TabsTrigger value="features" className="min-w-0 flex-1 whitespace-normal">{translate('featureSection')}</TabsTrigger>
             <TabsTrigger value="materials" data-testid="preview-components" className="min-w-0 flex-1 whitespace-normal">{translate('componentsEntry')}</TabsTrigger>
@@ -266,7 +266,7 @@ function PreviewConsole(): React.JSX.Element {
 
           </div>
           {(featuresOpen || pending || error || screenshotFailed) && <div className={SECTION_CLASS}>
-            <div className="grid min-w-0 grid-cols-3 gap-[var(--vds-space-2)]">
+            <div className="grid min-w-0 grid-cols-3 gap-[var(--space-2)]">
             {featuresOpen && iterationManifest && <PdfeIterationFilter manifest={iterationManifest} value={iteration} pending={pending} translate={translate} onChange={filter => dispatchIterations({ type: 'filter', filter })} />}
             {featuresOpen && <PdfeProgressSelect id="preview-development-status" label={translate('currentDevelopmentStatus')} value={progressFilter} onChange={setProgressFilter} translate={translate} all />}
             </div>
@@ -293,7 +293,7 @@ function PreviewConsole(): React.JSX.Element {
           </Tabs>
           </div>
             <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
-              <DialogPortal><DialogContent aria-label={translate('guide')} className="max-h-[calc(100dvh_-_var(--vds-space-6))] overflow-auto">
+              <DialogPortal><DialogContent aria-label={translate('guide')} className="max-h-[calc(100dvh_-_var(--space-6))] overflow-auto">
                 <DialogHeader><DialogTitle>{translate('guide')}</DialogTitle><DialogDescription>{translate('description')}</DialogDescription></DialogHeader>
                 <div className={SECTION_CLASS}>
                   <h2>{pdfeTitle(selectedPage, translate)} · {pdfeTitle(selectedScenario, translate)}</h2>

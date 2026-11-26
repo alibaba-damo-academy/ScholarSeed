@@ -13,6 +13,7 @@ import {
   formatInstallerSize,
   hasMoreReleaseNotes,
   isAnnouncementAcknowledged,
+  isUpdateCompletionVisible,
   isUpdateEntryVisible,
   releaseNoteLines,
   releaseNotesOf,
@@ -772,6 +773,22 @@ test('unknown native handoff outcome offers no repeat download or install action
     ),
     'download'
   )
+})
+
+test('a pending native installation is visible without a failure, completion or retry action', () => {
+  for (const candidate of [CANDIDATE, undefined]) {
+    const state = snapshot('failed', {
+      candidate,
+      errorOrigin: 'preparation',
+      errorFallback: 'activation_pending',
+      startupVerification: 'verified',
+    })
+    assert.equal(isUpdateEntryVisible(state), true)
+    assert.equal(updateEntryBadgeOf(state), 'none')
+    assert.equal(updateFailureOf(state), null)
+    assert.equal(updateActionOf(state), 'none')
+    assert.equal(isUpdateCompletionVisible(state), false)
+  }
 })
 
 test('installation occupancy reasons follow language changes and retain staged retry', async () => {

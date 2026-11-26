@@ -82,17 +82,17 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
           (closable ? (
             CLOSABLE_ICON_BY_TONE[tone]
           ) : (
-            <StatusIcon className="size-[var(--vds-icon-8)]" />
+            <StatusIcon className="size-[var(--icon-8)]" />
           )))
     const iconAlignment = closable
       ? cx(
-          '!w-[var(--vds-icon-7)] [&_.iconfont]:!text-[length:var(--vds-icon-7)]',
-          title ? '!h-[var(--vds-lh-body-lv2)]' : '!h-[var(--vds-icon-7)]'
+          '!w-[var(--icon-7)] [&_.iconfont]:!text-[length:var(--icon-7)]',
+          title ? '!h-[var(--lh-body-lv2)]' : '!h-[var(--lh-body-lv1)]'
         )
       : undefined
     const titleNode = title ? (
       <div
-        className={cx(alertTitleClassName, layout === 'stacked' && '!font-[var(--vds-fw-regular)]')}
+        className={cx(alertTitleClassName, layout === 'stacked' && '!font-[var(--fw-regular)]')}
         {...(titleSource ? { 'data-i18n-text': titleSource } : {})}
       >
         {title}
@@ -114,7 +114,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
           className={cx(
             alertAsideClassName,
             responsiveActions && 'max-w-full @max-md/alert:w-full',
-            closable && Boolean(title) && 'min-h-[var(--vds-lh-body-lv2)] self-start'
+            closable && Boolean(title) && 'min-h-[var(--lh-body-lv2)] self-start'
           )}
         >
           {action ? (
@@ -122,7 +122,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
               className={cx(
                 alertActionClassName,
                 responsiveActions &&
-                  'min-w-0 flex-wrap gap-[var(--vds-space-2)] @max-md/alert:flex-1 @max-md/alert:flex-col @max-md/alert:items-stretch'
+                  'min-w-0 flex-wrap gap-[var(--space-2)] @max-md/alert:flex-1 @max-md/alert:flex-col @max-md/alert:items-stretch'
               )}
             >
               {action}
@@ -135,7 +135,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
               onClick={onClose}
               type="button"
             >
-              <X aria-hidden="true" className="size-[var(--vds-icon-8)]" />
+              <X aria-hidden="true" className="size-[var(--icon-8)]" />
             </button>
           ) : null}
         </div>
@@ -178,7 +178,8 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
         <div
           className={cx(
             alertContentClassName,
-            'font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]'
+            !title && !children && '!min-h-[var(--lh-body-lv1)]',
+            'font-[var(--fw-regular)] text-[var(--text-secondary)]'
           )}
         >
           {children}

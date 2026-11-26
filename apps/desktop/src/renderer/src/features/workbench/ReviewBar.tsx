@@ -70,18 +70,18 @@ export function ReviewBar({
     <>
       <div
         aria-label={t('review.toolbar')}
-        className="@container/review shrink-0 border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-white-default)]"
+        className="@container/review shrink-0 border-b border-[var(--divider-default)] bg-[var(--bg-white-default)]"
         data-testid="review-bar"
         role="toolbar"
       >
         <div
-          className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-[var(--vds-space-2)] px-[var(--vds-space-3)] py-[var(--vds-space-2)]"
+          className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-[var(--space-2)] px-[var(--space-3)] py-[var(--space-2)]"
           data-testid="review-batch-actions"
         >
-          <div className="flex min-w-0 items-center gap-[var(--vds-space-1)]">
+          <div className="flex min-w-0 items-center gap-[var(--space-1)]">
             <EllipsisText
               wrapperClassName="min-w-0 flex-1"
-              className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]"
+              className="text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] text-[var(--text-primary)]"
               tooltipPortalled
             >
               {t('review.toolbar')}
@@ -96,7 +96,7 @@ export function ReviewBar({
               />
             </Tooltip>
           </div>
-          <div className="flex shrink-0 items-center justify-end gap-[var(--vds-space-1)]">
+          <div className="flex shrink-0 items-center justify-end gap-[var(--space-1)]">
             <Tooltip content={t('review.undoAll')} portalled>
               <Button
                 size="sm"
@@ -140,7 +140,7 @@ export function ReviewBar({
                 <span className="hidden @2xl/review:inline">{t('review.rejectAll')}</span>
               </Button>
             </Tooltip>
-            <Divider orientation="vertical" className="h-[var(--vds-icon-8)]" />
+            <Divider orientation="vertical" className="h-[var(--icon-8)]" />
             <Button
               size="sm"
               disabled={busy || remaining !== 0 || total === 0}
@@ -152,13 +152,13 @@ export function ReviewBar({
           </div>
         </div>
         <div
-          className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-[var(--vds-space-3)]"
+          className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-[var(--space-2)] border-t border-[var(--divider-default)] px-[var(--space-3)] py-[var(--space-3)]"
           data-testid="review-file-actions"
         >
-          <div className="grid min-w-0 grid-cols-1 gap-[var(--vds-space-1)]">
+          <div className="grid min-w-0 grid-cols-1 gap-[var(--space-1)]">
             <EllipsisText
               wrapperClassName="w-full"
-              className="font-[family-name:var(--vds-font-code)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]"
+              className="font-[family-name:var(--font-code)] text-[length:var(--font-body-lv2)] font-[var(--fw-medium)]"
               tooltipPortalled
             >
               {filePath || t('review.currentFile')}
@@ -174,7 +174,7 @@ export function ReviewBar({
               </Badge>
             </Tooltip>
           </div>
-          <div className="flex shrink-0 items-center justify-end gap-[var(--vds-space-1)]">
+          <div className="flex shrink-0 items-center justify-end gap-[var(--space-1)]">
             <Tooltip content={t('review.undo')} portalled>
               <IconButton
                 size="sm"
@@ -186,8 +186,8 @@ export function ReviewBar({
                 onClick={() => onUndo('current')}
               />
             </Tooltip>
-            <Divider orientation="vertical" className="h-[var(--vds-icon-8)]" />
-            <div className="flex shrink-0 items-center gap-[var(--vds-space-1)]">
+            <Divider orientation="vertical" className="h-[var(--icon-8)]" />
+            <div className="flex shrink-0 items-center gap-[var(--space-1)]">
               <Tooltip content={t('review.accept')} portalled>
                 <Button
                   size="sm"

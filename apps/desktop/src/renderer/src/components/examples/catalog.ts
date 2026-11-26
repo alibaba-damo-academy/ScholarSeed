@@ -1,8 +1,20 @@
+export const LAYOUT_KINDS: readonly string[] = [
+  'card',
+  'divider',
+  'table-pagination',
+  'carousel',
+  'scroll-area',
+  'resizable',
+  'chart',
+]
+
 export const exampleMenuItems = [
   { id: 'label-form', labelKey: 'menu.label-form' },
   { id: 'alert', labelKey: 'menu.alert' },
   { id: 'alert-dialog', labelKey: 'menu.alert-dialog' },
   { id: 'progress-avatar', labelKey: 'menu.progress-avatar' },
+  { id: 'avatar', labelKey: 'menu.avatar' },
+  { id: 'onboarding-dialog', labelKey: 'menu.onboarding-dialog' },
   { id: 'calendar', labelKey: 'menu.calendar' },
   { id: 'carousel', labelKey: 'menu.carousel' },
   { id: 'chart', labelKey: 'menu.chart' },
@@ -10,7 +22,6 @@ export const exampleMenuItems = [
   { id: 'link', labelKey: 'menu.link' },
   { id: 'ellipsis-text', labelKey: 'menu.ellipsis-text' },
   { id: 'floating-toolbar', labelKey: 'menu.floating-toolbar' },
-  { id: 'loading-overlay', labelKey: 'menu.loading-overlay' },
   { id: 'table-pagination', labelKey: 'menu.table-pagination' },
   { id: 'breadcrumb', labelKey: 'menu.breadcrumb' },
   { id: 'collapsible', labelKey: 'menu.collapsible' },
@@ -38,7 +49,6 @@ export const exampleMenuItems = [
   { id: 'input', labelKey: 'menu.input' },
   { id: 'badge', labelKey: 'menu.badge' },
   { id: 'tag', labelKey: 'menu.tag' },
-  { id: 'page', labelKey: 'menu.page' },
   { id: 'card', labelKey: 'menu.card' },
   { id: 'divider', labelKey: 'menu.divider' },
   { id: 'switch', labelKey: 'menu.switch' },
@@ -54,33 +64,32 @@ export const atomicExamplesUnderConstruction: ReadonlySet<string> = new Set([
   'navigation-menu',
   'menubar',
   'input-otp',
+  'collapsible',
 ])
 
 export const primitiveMenuItems = [
   { id: 'image-preview', labelKey: 'menu.image-preview' },
-  { id: 'attachments', labelKey: 'menu.attachments' },
   { id: 'icon-font', labelKey: 'menu.icon-font' },
-  { id: 'markdown', labelKey: 'menu.markdown' },
-  { id: 'transition-progress', labelKey: 'menu.transition-progress' },
 ] as const
 
 export const businessMenuItems = [
+  { id: 'transition-progress', labelKey: 'menu.transition-progress' },
   { id: 'account-panel', labelKey: 'menu.account-panel' },
   { id: 'chrome', labelKey: 'menu.chrome' },
-  { id: 'composer', labelKey: 'menu.composer' },
   { id: 'feedback', labelKey: 'menu.feedback' },
   { id: 'file-context-menu', labelKey: 'menu.file-context-menu' },
-  { id: 'model-menu', labelKey: 'menu.model-menu' },
   { id: 'project-form', labelKey: 'menu.project-form' },
   { id: 'research-context', labelKey: 'menu.research-context' },
   { id: 'session-context-menu', labelKey: 'menu.session-context-menu' },
   { id: 'session-title', labelKey: 'menu.session-title' },
   { id: 'sidebar', labelKey: 'menu.sidebar' },
-  { id: 'skill-refs', labelKey: 'menu.skill-refs' },
   { id: 'status-strip', labelKey: 'menu.status-strip' },
   { id: 'task-monitor', labelKey: 'menu.task-monitor' },
   { id: 'workspace-files', labelKey: 'menu.workspace-files' },
 ] as const
+
+/** Catalogue examples awaiting refinement; production consumers remain available. */
+export const businessExamplesUnderConstruction: ReadonlySet<string> = new Set(['task-monitor'])
 
 export const componentMenuGroups = [
   {
@@ -152,9 +161,33 @@ export const wideComponentExamples = new Set([
   'conversation-openui',
 ])
 
+/** Compact previews keep their intrinsic width inside otherwise wide categories. */
+export const contentSizedComponentExamples: ReadonlySet<string> = new Set([
+  'conversation-plan',
+  'project-form',
+])
+
+/** Transparent samples need an opaque reading surface over the brand image. */
+export const surfaceComponentExamples: ReadonlySet<string> = new Set([
+  'conversation-messages',
+  'conversation-context',
+  'conversation-images',
+  'conversation-files',
+  'conversation-citation-sources',
+  'conversation-citation-markers',
+  'conversation-tools',
+  'markdown',
+  'model-menu',
+  'research-context',
+  'skill-refs',
+  'status-strip',
+])
+
 export const componentNameKeys = {
   link: 'detail.names.link',
   'label-form': 'detail.names.label-form',
+  avatar: 'detail.names.avatar',
+  'onboarding-dialog': 'detail.names.onboarding-dialog',
   alert: 'detail.names.alert',
   'alert-dialog': 'detail.names.alert-dialog',
   'progress-avatar': 'detail.names.progress-avatar',

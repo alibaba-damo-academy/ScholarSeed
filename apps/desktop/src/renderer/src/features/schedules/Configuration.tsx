@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus } from 'lucide-react'
+import { MessageCircle, Plus } from 'lucide-react'
 import { getSkills, type Project, type SkillInfo } from '../../api'
 import type { AssistantContextCandidate, ComposerReference } from '../../contracts/assistant'
 import { renderFeedback } from '../../contracts/feedback'
@@ -9,7 +9,10 @@ import { createComposerDraftStore } from '../../draft'
 import { ComposerEditor } from '../../components/business/Editor'
 import { ComposerSkillRefs } from '../../components/business/SkillRefs'
 import { DraftAttachments } from '../assistant/Images'
+import { LiteratureAttachment } from '../assistant/Literature'
 import { ReferenceAttachment } from '../../components/primitive'
+import { AttachmentList } from '../../components/primitive/AttachmentList'
+import { Icon } from '../../icons'
 import { declaredEffortValues, modelDefaultEffort, reasoningLabel } from '../../reasoning'
 import { skillCallable, skillName } from '../../skill'
 import { composerTrigger, replaceComposerTrigger, COMPOSER_SKILL_KIND } from '../../input'
@@ -36,6 +39,7 @@ import {
   type ImportPickerTarget,
 } from '../../../../picker'
 import { SKILL_SURFACE_CONVERSATION } from '../../../../skills'
+import { OFFICE_IMAGE_MEDIA_TYPE } from '../../../../images'
 import {
   Alert,
   Dialog,
@@ -47,6 +51,7 @@ import {
   DropdownMenuTrigger,
   IconButton,
   Input,
+  ScrollArea,
 } from '../../components/ui'
 import type { ScheduleExecution } from './model'
 
@@ -73,6 +78,7 @@ export function Configuration({
   const { t, i18n } = useTranslation('components')
   const { t: scheduleText } = useTranslation('schedules')
   const { t: conversationText } = useTranslation('conversation')
+  const { t: assistantText } = useTranslation('assistant')
   const { authenticated, revision } = useAccountAccess(state.backendReady)
   const [skillOpen, setSkillOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -92,6 +98,7 @@ export function Configuration({
   const [picking, setPicking] = useState(false)
   const [error, setError] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
+  const localPreviews = useRef(new Map<string, Blob | null>())
   const input = useRef<HTMLTextAreaElement>(null)
   const composing = useRef(false)
   const draft = useMemo(() => createComposerDraftStore(prompt), [])
@@ -239,14 +246,28 @@ export function Configuration({
     setPicking(true)
     setError(false)
     try {
-      const paths = await window.scholarseed.pickImport(target)
+      const selected = window.scholarseed.pickImportPreview
+        ? await window.scholarseed.pickImportPreview(target)
+        : (await window.scholarseed.pickImport(target)).map((path) => ({
+            path,
+            imagePreview: undefined,
+          }))
       addReferences(
-        paths.map((path) => ({
-          type: target === IMPORT_PICKER_TARGET.DIRECTORY ? 'directory' : 'file',
-          id: path,
-          title: path.split(/[/\\]/).filter(Boolean).pop() || path,
-          path,
-        }))
+        selected.map(({ path, imagePreview }) => {
+          if (imagePreview !== undefined)
+            localPreviews.current.set(
+              path,
+              imagePreview.status === 'image'
+                ? new Blob([new Uint8Array(imagePreview.bytes)], { type: OFFICE_IMAGE_MEDIA_TYPE })
+                : null
+            )
+          return {
+            type: target === IMPORT_PICKER_TARGET.DIRECTORY ? 'directory' : 'file',
+            id: path,
+            title: path.split(/[/\\]/).filter(Boolean).pop() || path,
+            path,
+          }
+        })
       )
     } catch {
       setError(true)
@@ -288,9 +309,20 @@ export function Configuration({
       }}
     />
   )
+  const attachmentContexts = value.contexts.filter(
+    (entry) =>
+      !entry.anchor &&
+      (entry.kind === 'file' ||
+        entry.kind === 'resource' ||
+        entry.kind === 'dir' ||
+        entry.kind === 'literature')
+  )
+  const inlineContexts = value.contexts.filter((entry) => !attachmentContexts.includes(entry))
+  const localAttachments = value.references.filter((entry) => entry.type !== 'skill')
+
   return (
     <div
-      className="grid min-w-0 gap-[var(--vds-space-3)] rounded-[var(--vds-radius-6)] border border-[var(--vds-card-border)] bg-[var(--vds-bg-white-default)] px-[var(--vds-space-3)] py-[var(--vds-schedule-composer-padding-block)]"
+      className="grid min-w-0 gap-[var(--space-3)] rounded-[var(--radius-6)] border border-[var(--card-border)] bg-[var(--bg-white-default)] px-[var(--space-3)] py-[var(--schedule-composer-padding-block)]"
       data-testid="schedule-composer"
       onCompositionStartCapture={() => {
         composing.current = true
@@ -309,73 +341,130 @@ export function Configuration({
           disabled={disabled}
           onChange={(event) => {
             addReferences(
-              Array.from(event.target.files ?? []).map((file) => ({
-                type: 'file',
-                id: `${file.name}:${file.size}:${file.lastModified}`,
-                title: file.name,
-                path: window.scholarseed?.pathForFile?.(file) || file.name,
-              }))
+              Array.from(event.target.files ?? []).map((file) => {
+                const id = `${file.name}:${file.size}:${file.lastModified}`
+                localPreviews.current.set(id, file)
+                return {
+                  type: 'file',
+                  id,
+                  title: file.name,
+                  path: window.scholarseed?.pathForFile?.(file) || file.name,
+                }
+              })
             )
             event.target.value = ''
           }}
         />
       </div>
-      {value.references.some((entry) => entry.type !== 'skill') && (
-        <div
-          data-testid="schedule-references"
-          className="flex min-w-0 flex-wrap gap-[var(--vds-space-2)]"
+      {(localAttachments.length > 0 || attachmentContexts.length > 0) && (
+        <ScrollArea
+          className="min-w-0 [--scroll-area-horizontal-fade:var(--bg-white-default)]"
+          orientation="horizontal"
+          horizontalControls={{
+            previous: assistantText('attachments.scrollPrevious'),
+            next: assistantText('attachments.scrollNext'),
+          }}
+          viewportClassName="![scrollbar-width:none] [&::-webkit-scrollbar]:!hidden"
+          data-testid="schedule-attachment-tray"
         >
-          <DraftAttachments
-            refs={value.references.filter((entry) => entry.type !== 'skill')}
-            onRemove={
-              disabled
-                ? undefined
-                : (index) => {
-                    const entry = value.references.filter((item) => item.type !== 'skill')[index]
-                    onChange({
-                      ...value,
-                      references: value.references.filter((item) => item !== entry),
-                    })
+          <div className="flex w-max min-w-full flex-nowrap items-center gap-[var(--composer-attachment-gap)] py-[var(--space-1)] pr-[var(--space-1)]">
+            {localAttachments.length > 0 && (
+              <div data-testid="schedule-references" className="contents">
+                <DraftAttachments
+                  refs={localAttachments.map((entry) =>
+                    entry.type === 'file' && localPreviews.current.has(entry.id)
+                      ? {
+                          ...entry,
+                          localSource: { imagePreview: localPreviews.current.get(entry.id) },
+                        }
+                      : entry
+                  )}
+                  onRemove={
+                    disabled
+                      ? undefined
+                      : (index) => {
+                          const entry = localAttachments[index]
+                          localPreviews.current.delete(entry.id)
+                          onChange({
+                            ...value,
+                            references: value.references.filter((item) => item !== entry),
+                          })
+                        }
                   }
-            }
-          />
-        </div>
-      )}
-      {value.contexts.some((entry) => entry.kind === 'file' && !entry.anchor) && (
-        <div
-          className="flex min-w-0 flex-wrap gap-[var(--vds-space-2)]"
-          data-testid="schedule-context-files"
-        >
-          {value.contexts
-            .filter((entry) => entry.kind === 'file' && !entry.anchor)
-            .map((entry) => (
-              <DraftAttachments
-                key={`${entry.kind}:${entry.source_id}`}
-                refs={[
-                  {
-                    type: 'file',
-                    id: entry.source_id,
-                    path: entry.source_id,
-                    title: entry.label,
-                    previewSource: {
-                      kind: 'project',
-                      project: entry.project_id ?? project.id,
-                      path: entry.source_id,
-                    },
-                  },
-                ]}
-                onRemove={
-                  disabled
+                />
+              </div>
+            )}
+            {attachmentContexts.length > 0 && (
+              <div className="contents" data-testid="schedule-context-files">
+                {attachmentContexts.map((entry) => {
+                  const key = `${entry.kind}:${entry.source_id}`
+                  const remove = disabled
                     ? undefined
                     : () =>
                         onChange({
                           ...value,
                           contexts: value.contexts.filter((item) => item !== entry),
                         })
-                }
-              />
-            ))}
-        </div>
+                  if (entry.kind === 'literature')
+                    return (
+                      <LiteratureAttachment
+                        key={key}
+                        id={entry.source_id}
+                        referenceId={key}
+                        title={entry.label}
+                        initialFileName={entry.display_file_name}
+                        onRemove={remove}
+                      />
+                    )
+                  if (entry.kind === 'resource')
+                    return (
+                      <AttachmentList
+                        key={key}
+                        layout="contents"
+                        sourceLabel={assistantText('queue.kinds.resource')}
+                        refs={[
+                          { type: 'file', id: key, path: entry.source_id, title: entry.label },
+                        ]}
+                        onRemove={remove}
+                      />
+                    )
+                  if (entry.kind === 'dir')
+                    return (
+                      <ReferenceAttachment
+                        key={key}
+                        title={entry.label}
+                        icon={<Icon name="folder" size={12} />}
+                        label={entry.label}
+                        suffix={assistantText('panel.directoryOnDemand')}
+                        closeLabel={assistantText('panel.remove', { name: entry.label })}
+                        onClose={remove}
+                      />
+                    )
+                  return (
+                    <DraftAttachments
+                      key={key}
+                      sourceLabel={assistantText('queue.kinds.resource')}
+                      refs={[
+                        {
+                          type: 'file',
+                          id: entry.source_id,
+                          path: entry.source_id,
+                          title: entry.label,
+                          previewSource: {
+                            kind: 'project',
+                            project: entry.project_id ?? project.id,
+                            path: entry.source_id,
+                          },
+                        },
+                      ]}
+                      onRemove={remove}
+                    />
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </ScrollArea>
       )}
       <ComposerEditor
         inputRef={input}
@@ -390,8 +479,8 @@ export function Configuration({
         unstyled
         disabled={disabled}
         placeholder={scheduleText('promptPlaceholder')}
-        className="min-h-[var(--vds-schedule-composer-min-height)] w-full resize-none !overflow-y-hidden border-0 bg-transparent p-[var(--vds-space-0)] text-[var(--vds-text-primary)] outline-none"
-        typographyClassName="font-[var(--font-serif)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)]"
+        className="min-h-[var(--schedule-composer-min-height)] w-full resize-none !overflow-y-hidden border-0 bg-transparent p-[var(--space-0)] text-[var(--text-primary)] outline-none"
+        typographyClassName="font-[var(--legacy-font-serif)] text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)]"
         onChange={changePrompt}
         references={[
           ...value.references
@@ -406,35 +495,40 @@ export function Configuration({
                     })
               return {
                 key: `skill:${entry.id}`,
-                content: <ComposerSkillRefs refs={[entry]} variant="default" onRemove={remove} />,
+                content: <ComposerSkillRefs refs={[entry]} onRemove={remove} />,
                 onRemove: remove,
                 removeOnBackspace: true,
               }
             }),
-          ...value.contexts
-            .filter((entry) => entry.kind !== 'file' || entry.anchor)
-            .map((entry) => {
-              const remove = disabled
-                ? undefined
-                : () =>
-                    onChange({
-                      ...value,
-                      contexts: value.contexts.filter((item) => item !== entry),
-                    })
-              return {
-                key: `${entry.kind}:${entry.source_id}`,
-                content: (
-                  <ReferenceAttachment
-                    variant="text"
-                    label={entry.label}
-                    title={entry.label}
-                    closeLabel={scheduleText('removeReference', { name: entry.label })}
-                    onClose={remove}
-                  />
-                ),
-                onRemove: remove,
-              }
-            }),
+          ...inlineContexts.map((entry) => {
+            const remove = disabled
+              ? undefined
+              : () =>
+                  onChange({
+                    ...value,
+                    contexts: value.contexts.filter((item) => item !== entry),
+                  })
+            return {
+              key: `${entry.kind}:${entry.source_id}`,
+              content: (
+                <ReferenceAttachment
+                  variant="text"
+                  icon={
+                    entry.kind === 'session' ? (
+                      <MessageCircle size={12} strokeWidth={1.5} />
+                    ) : undefined
+                  }
+                  label={entry.label}
+                  title={entry.label}
+                  closeLabel={scheduleText('removeReference', { name: entry.label })}
+                  allowTextRemoval
+                  onClose={remove}
+                />
+              ),
+              onRemove: remove,
+              removeOnBackspace: true,
+            }
+          }),
         ]}
         onRemoveAllReferences={
           disabled
@@ -443,13 +537,11 @@ export function Configuration({
                 onChange({
                   ...value,
                   references: value.references.filter((entry) => entry.type !== 'skill'),
-                  contexts: value.contexts.filter(
-                    (entry) => entry.kind === 'file' && !entry.anchor
-                  ),
+                  contexts: attachmentContexts,
                 })
         }
       />
-      <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
+      <div className="flex flex-wrap items-center gap-[var(--space-2)]">
         <DropdownMenu
           open={menuOpen}
           onOpenChange={(open) => {
@@ -458,7 +550,6 @@ export function Configuration({
               closeReferenceSubmenu()
               setSkillOpen(false)
               setMenuEntry('plus')
-              restoreInput()
             }
           }}
         >
@@ -476,7 +567,7 @@ export function Configuration({
             key={menuEntry}
             side="top"
             coordinateNavigation
-            className="!z-[var(--vds-z-modal-nested-flyout)]"
+            className="!z-[var(--z-modal-nested-flyout)]"
             onKeyDown={selectFirstMenuItem}
           >
             {menuEntry === 'skills' ? (
@@ -493,7 +584,7 @@ export function Configuration({
                   }
                 }}
                 skills={skillMenu}
-                submenuClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+                submenuClassName="!z-[var(--z-modal-nested-flyout)]"
                 onFile={() =>
                   void pickLocal(
                     unifiedPicker ? IMPORT_PICKER_TARGET.RESOURCE : IMPORT_PICKER_TARGET.FILE
@@ -533,7 +624,7 @@ export function Configuration({
                         setSourceId((current) => (current === entry.id ? null : current))
                       }
                     }}
-                    submenuClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+                    submenuClassName="!z-[var(--z-modal-nested-flyout)]"
                   >
                     {sourceId === entry.id && picker}
                   </ReferenceMenuEntry>
@@ -542,7 +633,7 @@ export function Configuration({
             )}
           </DropdownMenuContent>
         </DropdownMenu>
-        <div className="ml-auto min-w-0 font-[var(--vds-fw-regular)]" inert={disabled}>
+        <div className="ml-auto min-w-0 font-[var(--fw-regular)]" inert={disabled}>
           <ModelMenu
             independent
             modelKey={value.model_key}
@@ -586,7 +677,7 @@ export function Configuration({
       <Dialog open={skillMarketOpen} onOpenChange={setSkillMarketOpen}>
         <DialogContent
           aria-describedby={undefined}
-          className="!max-w-[var(--vds-layout-reading-width)]"
+          className="!max-w-[var(--layout-reading-width)]"
         >
           <DialogHeader>
             <DialogTitle>{t('composer.skillMarket')}</DialogTitle>

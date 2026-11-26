@@ -96,7 +96,7 @@ function Fixture(): React.JSX.Element {
   return (
     <I18nextProvider i18n={localization}>
       <TaskCenterProvider sources={[source]}>
-        <div className="relative z-[var(--vds-z-update-entry-panel)]">
+        <div className="relative z-[var(--z-update-entry-panel)]">
           <TaskCenter />
         </div>
       </TaskCenterProvider>

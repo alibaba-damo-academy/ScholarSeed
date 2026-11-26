@@ -3,7 +3,7 @@ name: precise-literature-search
 display_name_zh: 精确文献检索
 description: Iteratively search a precise research question, present candidate papers for review and selection, download authorized full texts, verify PDFs, and synthesize evidence grounded in the verified files. Use when the user emphasizes finding specific papers to answer specific research questions that may need fulltext screening. It may run unattended when explicitly requested after this skill is selected. Do not use when the user primarily wants an autonomous narrative literature review, asks broad research questions, or simply wants to download specific papers. The host must be a ScholarSeed product session, where full-text acquisition and reading happen only through the host-authorized `scholarseed-cli` CLI, so other hosts cannot download or read full texts.
 description_zh: 围绕明确的研究问题开展迭代检索，展示候选论文供审阅和筛选，下载具有访问授权的全文，核验 PDF，并基于已核验文件中的证据形成综合分析。适用于用户强调查找特定论文来回答可能需要阅读全文才能回答的具体研究问题。选定本技能后，用户明确要求时可无人值守运行。如果用户的主要需求是自主撰写叙述性文献综述，提出宽泛的研究问题，或者下载具体文章，则不应使用本技能。宿主必须是书深（ScholarSeed）产品会话：全文获取与阅读只通过服务进程内的 `scholarseed-cli` 产品工具完成，其他宿主不能下载或阅读全文。
-version: "2026.11.26+cli.8"
+version: "2026.11.26+cli.10"
 ---
 
 # Precise Literature Search
@@ -331,9 +331,28 @@ to cancel it. On cancellation, interrupt the original active command, verify its
 child processes stopped, then use scoped browser cleanup. Do not merely stop
 polling, kill by process name, or close a browser another run may now own.
 
-At `PAID_DOWNLOAD_PENDING`, obtain separate confirmation before
-`download --confirm-non-arxiv`. A terminal `skipped` paper outside the grant is
-never retried. The downloader receives one DOI or article URL per input line.
+At `PAID_DOWNLOAD_PENDING`, obtain separate confirmation for the granted non-arXiv
+batch. Explain that the host may review this one command outside the sandbox to
+reach the embedded browser. After confirmation, submit only
+`scholarseed-skill-python "$SKILL_DIR/scripts/stage.py" download --run-dir "$RUN_DIR" --confirm-non-arxiv`:
+- If the current sandbox restricts the Desktop loopback connection, request the
+  host's native one-command approval on the **first** invocation of the bundled
+  downloader (Codex: `sandbox_permissions="require_escalated"` with a justification
+  naming this batch and the embedded browser). Do not run a failing probe, repeat
+  the download confirmation, or request a persistent command rule.
+- If already permitted, including in full access, run normally. Never request
+  elevation for a custom downloader. If approval is required but unavailable or
+  denied, leave the batch unstarted and report that the verified papers remain available.
+- If that one-time approval **succeeds** but the launcher reports
+  `bridge_context_unavailable` before the download starts, stop; do not repeat
+  the approval. Tell the user they can keep their current permissions and use
+  the verified papers, or manually switch this session to **Full Access**
+  (完全访问) and ask to retry. Full Access broadens permissions for the whole
+  session, not just this command. Never switch it for the user, suggest it
+  after a denial, or retry automatically.
+
+A terminal `skipped` paper outside the grant is never retried. The downloader
+receives one DOI or article URL per input line.
 
 Run and monitor one download command without providing terminal input. Relay new
 progress and remind the user only when a live action is reported. For CAPTCHA,

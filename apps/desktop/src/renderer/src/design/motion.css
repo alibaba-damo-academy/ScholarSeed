@@ -1,12 +1,12 @@
 :root {
-  --vds-feedback-shutter-duration: 1000ms;
-  --vds-duration-fast: 120ms;
-  --vds-duration-normal: 180ms;
-  --vds-discovery-dismiss-duration: 300ms;
-  --vds-discovery-reflow-duration: 420ms;
-  --vds-carousel-transition-duration: 500ms;
-  --vds-carousel-transition-ease: cubic-bezier(0.4, 0, 0.2, 1);
-  --vds-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --feedback-shutter-duration: 1000ms;
+  --duration-fast: 120ms;
+  --duration-normal: 180ms;
+  --discovery-dismiss-duration: 300ms;
+  --discovery-reflow-duration: 420ms;
+  --carousel-transition-duration: 500ms;
+  --carousel-transition-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
 @keyframes vds-spin {
@@ -47,7 +47,7 @@
 
 @keyframes vds-progress-indeterminate {
   to {
-    transform: translateX(var(--vds-progress-indeterminate-end));
+    transform: translateX(var(--progress-indeterminate-end));
   }
 }
 

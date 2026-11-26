@@ -59,7 +59,7 @@ export interface PdfPassageLocation {
 
 function flashReveal(node: HTMLElement): Animation {
   const time = getComputedStyle(document.documentElement)
-    .getPropertyValue('--vds-selection-reveal-duration')
+    .getPropertyValue('--selection-reveal-duration')
     .trim()
   const duration = Number.parseFloat(time) * (time.endsWith('s') && !time.endsWith('ms') ? 1000 : 1)
   node.getAnimations().forEach((animation) => animation.cancel())
@@ -81,9 +81,12 @@ export function revealPdfPassages(
   const target = bounds ?? locations[0]?.page.getBoundingClientRect()
   if (!target) return
   const visible = viewport.getBoundingClientRect()
-  const floating = viewport.closest('.vds-pdf-reader')
-    ?.querySelector('[data-pdf-floating-panel="true"]')?.getBoundingClientRect()
-  const belowPanel = floating && bounds && bounds.bottom - bounds.top <= visible.bottom - floating.bottom
+  const floating = viewport
+    .closest('.vds-pdf-reader')
+    ?.querySelector('[data-pdf-floating-panel="true"]')
+    ?.getBoundingClientRect()
+  const belowPanel =
+    floating && bounds && bounds.bottom - bounds.top <= visible.bottom - floating.bottom
   const revealTop = belowPanel ? Math.max(visible.top, floating.bottom) : visible.top
   viewport.scrollBy({
     behavior: 'instant',
@@ -117,7 +120,7 @@ function PdfPageFrame({
   ) : (
     <div
       data-pdf-page-frame
-      className="vds-pdf-page-frame relative mx-auto mb-[var(--vds-space-4)] w-max"
+      className="vds-pdf-page-frame relative mx-auto mb-[var(--space-4)] w-max"
       style={{ width: size.width, height: size.height }}
     >
       {children}
@@ -254,8 +257,8 @@ export function PdfPage({
     if (!element || thumbnail) return
     const bounds = element.getBoundingClientRect()
     const styles = getComputedStyle(element)
-    const size = Number.parseFloat(styles.getPropertyValue('--vds-control-height-sm'))
-    const gap = Number.parseFloat(styles.getPropertyValue('--vds-space-1'))
+    const size = Number.parseFloat(styles.getPropertyValue('--control-height-sm'))
+    const gap = Number.parseFloat(styles.getPropertyValue('--space-1'))
     setPinMetrics({
       size: Number.isFinite(size) ? size : 0,
       gap: Number.isFinite(gap) ? gap : 0,
@@ -512,9 +515,10 @@ export function PdfPage({
       ),
     })
   }, [ready, focus, page.pageNumber, scale])
-  const passageBounds = focus?.kind === 'passage' && passageMatch?.sequence === focus.sequence
-    ? passageMatch?.bounds
-    : undefined
+  const passageBounds =
+    focus?.kind === 'passage' && passageMatch?.sequence === focus.sequence
+      ? passageMatch?.bounds
+      : undefined
 
   const searchMarks = matches.map(({ quad, ordinal }, index) => ({
     key: `search-${index}`,
@@ -634,7 +638,7 @@ export function PdfPage({
         className={
           thumbnail
             ? 'vds-pdf-thumbnail-page relative overflow-hidden bg-white'
-            : 'vds-pdf-page relative m-0! flex-shrink-0 bg-white text-[var(--vds-static-black)] leading-none shadow-[var(--vds-shadow-2-center)]'
+            : 'vds-pdf-page relative m-0! flex-shrink-0 bg-white text-[var(--static-black)] leading-none shadow-[var(--shadow-2-center)]'
         }
         data-testid={thumbnail ? undefined : `pdf-page-${page.pageNumber}`}
         data-page={page.pageNumber}
@@ -744,14 +748,14 @@ export function PdfPage({
           />
         )}
         {!canvasReady && (
-          <span className="vds-pdf-page-placeholder pointer-events-none absolute inset-0 grid place-items-center text-[length:var(--vds-font-body-lv1)]">
+          <span className="vds-pdf-page-placeholder pointer-events-none absolute inset-0 grid place-items-center text-[length:var(--font-body-lv1)]">
             {error !== null
               ? t('pageRenderFailed', { detail: error })
               : t('page', { page: page.pageNumber })}
           </span>
         )}
         {!thumbnail && (
-          <div className="pointer-events-none absolute inset-0 z-[var(--vds-z-local-control)] overflow-visible">
+          <div className="pointer-events-none absolute inset-0 z-[var(--z-local-control)] overflow-visible">
             {visualRegions.map((region) => {
               const copying =
                 region.kind === 'formula' && copyingVisualRegionId === region.region_id
@@ -789,7 +793,7 @@ export function PdfPage({
                 <div
                   key={region.region_id}
                   data-pdf-visual-region={region.kind}
-                  className="absolute border border-dashed border-[var(--vds-border-strong)]"
+                  className="absolute border border-dashed border-[var(--border-strong)]"
                   style={{
                     left: `${region.quad[0] * 100}%`,
                     top: `${region.quad[1] * 100}%`,
@@ -799,7 +803,7 @@ export function PdfPage({
                 >
                   <div
                     data-pdf-visual-toolbar
-                    className="pointer-events-auto absolute bottom-0 right-0 flex translate-y-full gap-[var(--vds-space-1)] rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-1)] shadow-[var(--vds-shadow-raised)]"
+                    className="pointer-events-auto absolute bottom-0 right-0 flex translate-y-full gap-[var(--space-1)] rounded-[var(--radius-3)] border border-[var(--border-default)] bg-[var(--bg-white-default)] p-[var(--space-1)] shadow-[var(--shadow-raised)]"
                     onFocusCapture={() => setFocusedRegion(region.region_id)}
                     onBlurCapture={(event) => {
                       if (!event.currentTarget.contains(event.relatedTarget as Node | null))
@@ -873,7 +877,7 @@ export function PdfPage({
                   {commentsByMark.has(mark.id) && index === quads.length - 1 ? (
                     <span
                       data-thumbnail-comment
-                      className="absolute right-0 top-0 size-[var(--vds-space-2)] rounded-full bg-[var(--vds-brand-bg-default)]"
+                      className="absolute right-0 top-0 size-[var(--space-2)] rounded-full bg-[var(--brand-bg-default)]"
                     />
                   ) : null}
                 </span>
@@ -884,7 +888,7 @@ export function PdfPage({
                 key={mark.id}
                 data-thumbnail-comment
                 data-thumbnail-mark={mark.id}
-                className="absolute size-[var(--vds-space-2)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--vds-brand-bg-default)]"
+                className="absolute size-[var(--space-2)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--brand-bg-default)]"
                 style={{ left: `${mark.point[0] * 100}%`, top: `${mark.point[1] * 100}%` }}
               />
             ))}
@@ -893,13 +897,13 @@ export function PdfPage({
         {!thumbnail && (
           <div
             data-pdf-highlight-layer
-            className="pointer-events-none absolute inset-0 z-[var(--vds-z-local-control)] overflow-hidden mix-blend-darken"
+            className="pointer-events-none absolute inset-0 z-[var(--z-local-control)] overflow-hidden mix-blend-darken"
           >
             {focus?.kind === 'link' && linkTarget ? (
               <span
                 data-internal-link-target
                 data-matched-text={linkTarget.matched}
-                className={`${linkTarget.matched ? 'absolute' : 'absolute size-[var(--vds-space-3)] -translate-x-1/2 -translate-y-1/2'} rounded-[var(--vds-radius-2)] bg-[var(--vds-pdf-citation-highlight)] opacity-[var(--pdf-highlight-opacity)] outline outline-2 outline-[var(--vds-notice-border-default)]`}
+                className={`${linkTarget.matched ? 'absolute' : 'absolute size-[var(--space-3)] -translate-x-1/2 -translate-y-1/2'} rounded-[var(--radius-2)] bg-[var(--pdf-citation-highlight)] opacity-[var(--pdf-highlight-opacity)] outline outline-2 outline-[var(--notice-border-default)]`}
                 style={
                   {
                     left: `${linkTarget.quad[0] * 100}%`,
@@ -919,7 +923,7 @@ export function PdfPage({
               <span
                 key={`selection-${index}`}
                 data-pdf-selection-highlight
-                className="absolute bg-[var(--vds-notice-bg-default)] opacity-[var(--pdf-highlight-opacity)]"
+                className="absolute bg-[var(--notice-bg-default)] opacity-[var(--pdf-highlight-opacity)]"
                 style={
                   {
                     left: `${quad[0] * 100}%`,
@@ -935,7 +939,7 @@ export function PdfPage({
               <span
                 key={`reading-${index}`}
                 data-reading-highlight
-                className="absolute bg-[var(--vds-brand-light-bg-default)]"
+                className="absolute bg-[var(--brand-light-bg-default)]"
                 style={
                   {
                     left: `${quad[0] * 100}%`,
@@ -950,7 +954,7 @@ export function PdfPage({
               <span
                 key={`citation-${index}`}
                 data-citation-highlight
-                className="absolute bg-[var(--vds-pdf-citation-highlight)] opacity-[var(--pdf-highlight-opacity)]"
+                className="absolute bg-[var(--pdf-citation-highlight)] opacity-[var(--pdf-highlight-opacity)]"
                 style={
                   {
                     left: `${quad[0] * 100}%`,
@@ -965,7 +969,7 @@ export function PdfPage({
             {passageBounds ? (
               <span
                 data-testid="pdf-passage-outline"
-                className="pointer-events-none absolute border-[length:var(--vds-border-width-2)] border-dashed border-[var(--vds-notice-border-default)] opacity-0"
+                className="pointer-events-none absolute border-[length:var(--border-width-2)] border-dashed border-[var(--notice-border-default)] opacity-0"
                 style={{
                   left: `${passageBounds.left * 100}%`,
                   top: `${passageBounds.top * 100}%`,
@@ -978,7 +982,7 @@ export function PdfPage({
               <span
                 key={mark.key}
                 data-current-search={mark.currentSearch}
-                className={`absolute${mark.currentSearch ? ' outline-2 outline-[var(--vds-warning-text-primary)]' : ''}`}
+                className={`absolute${mark.currentSearch ? ' outline-2 outline-[var(--warning-text-primary)]' : ''}`}
                 style={{
                   left: `${mark.quad[0] * 100}%`,
                   top: `${mark.quad[1] * 100}%`,
@@ -1013,14 +1017,14 @@ export function PdfPage({
           </div>
         )}
         {!thumbnail && (
-          <div className="vds-pdf-annotation-layer pointer-events-none absolute inset-0 z-[var(--vds-z-local-control)] overflow-hidden">
+          <div className="vds-pdf-annotation-layer pointer-events-none absolute inset-0 z-[var(--z-local-control)] overflow-hidden">
             {links.map((link) => (
               <Button
                 unstyled
                 key={link.id}
                 aria-label={t('internalLink', { label: link.label || t('internalLinkFallback') })}
                 data-testid={`pdf-internal-link-${link.id}`}
-                className="pointer-events-auto absolute cursor-pointer rounded-[var(--vds-radius-1)] bg-transparent hover:outline hover:outline-1 hover:outline-[var(--vds-brand-border-default)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--vds-brand-border-default)]"
+                className="pointer-events-auto absolute cursor-pointer rounded-[var(--radius-1)] bg-transparent hover:outline hover:outline-1 hover:outline-[var(--brand-border-default)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand-border-default)]"
                 onClick={() => void onInternalLink?.(link.destination)}
                 style={{
                   left: `${link.rect[0] * 100}%`,
@@ -1035,7 +1039,7 @@ export function PdfPage({
                 unstyled
                 key={`${link.url}-${index}`}
                 aria-label={t('openExternalLink', { url: link.url })}
-                className="pointer-events-auto absolute cursor-pointer border-0 bg-transparent p-0 focus-visible:shadow-[var(--vds-focus-brand)]"
+                className="pointer-events-auto absolute cursor-pointer border-0 bg-transparent p-0 focus-visible:shadow-[var(--focus-brand)]"
                 data-testid={`pdf-external-link-${page.pageNumber}-${index}`}
                 onClick={(event) => {
                   event.preventDefault()
@@ -1084,7 +1088,7 @@ export function PdfPage({
                           (focus?.kind === 'annotation' && focus.id === annotation.id)
                         }
                         data-testid={`pdf-mark-${annotation.id}`}
-                        className="pointer-events-none absolute cursor-pointer data-[annotation-focused=true]:outline data-[annotation-focused=true]:outline-[var(--vds-brand-border-default)]"
+                        className="pointer-events-none absolute cursor-pointer data-[annotation-focused=true]:outline data-[annotation-focused=true]:outline-[var(--brand-border-default)]"
                         onClick={
                           index === 0
                             ? undefined
@@ -1125,7 +1129,7 @@ export function PdfPage({
                     </PopoverTrigger>
                     {renderAnnotation ? (
                       <PopoverContent
-                        className={`z-[var(--vds-z-inline-flyout)] max-w-[var(--vds-popover-available-width)]! gap-0 overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] p-0 ${expandedAnnotationResultId === annotation.id ? 'hidden' : ''}`}
+                        className={`z-[var(--z-inline-flyout)] max-w-[var(--popover-available-width)]! gap-0 overflow-hidden rounded-[var(--radius-6)] border border-[var(--border-default)] p-0 ${expandedAnnotationResultId === annotation.id ? 'hidden' : ''}`}
                       >
                         {renderAnnotation(annotation, () => setOpenAnnotation(null))}
                       </PopoverContent>
@@ -1138,7 +1142,7 @@ export function PdfPage({
         )}
         {!thumbnail && !hideCommentPins ? (
           <div
-            className="pointer-events-none absolute inset-0 z-[var(--vds-z-local-control)] overflow-visible"
+            className="pointer-events-none absolute inset-0 z-[var(--z-local-control)] overflow-visible"
             data-pdf-comment-pins
           >
             {textCommentPins.map(({ mark }, index) => (
@@ -1173,14 +1177,14 @@ export function PdfPage({
                       variant="secondary"
                       data-testid={`pdf-comment-pin-${mark.id}`}
                       title={undefined}
-                      className="!border-0 !bg-[var(--vds-other-overlay-2)] !text-[var(--vds-icon-outline-default)]"
+                      className="!border-0 !bg-[var(--other-overlay-2)] !text-[var(--icon-outline-default)]"
                       onMouseUp={(event) => event.stopPropagation()}
                     />
                   </PopoverTrigger>
                 </Tooltip>
                 <PopoverContent
                   side="right"
-                  className="z-[var(--vds-z-inline-flyout)] w-max! max-w-[var(--vds-popover-available-width)]! gap-0 overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] p-0"
+                  className="z-[var(--z-inline-flyout)] w-max! max-w-[var(--popover-available-width)]! gap-0 overflow-hidden rounded-[var(--radius-6)] border border-[var(--border-default)] p-0"
                 >
                   {renderAnnotation?.(mark, () => setOpenComment(null), 'comment')}
                 </PopoverContent>
@@ -1217,7 +1221,7 @@ export function PdfPage({
                       data-annotation-focused={focus?.kind === 'annotation' && focus.id === mark.id}
                       data-testid={`pdf-point-comment-${mark.id}`}
                       title={undefined}
-                      className="!border-0 !bg-[var(--vds-other-overlay-2)] !text-[var(--vds-icon-outline-default)] data-[annotation-focused=true]:outline data-[annotation-focused=true]:outline-[var(--vds-brand-border-default)]"
+                      className="!border-0 !bg-[var(--other-overlay-2)] !text-[var(--icon-outline-default)] data-[annotation-focused=true]:outline data-[annotation-focused=true]:outline-[var(--brand-border-default)]"
                       style={
                         {
                           '--pdf-mark-color': PDF_MARK_COLORS[mark.color],
@@ -1229,7 +1233,7 @@ export function PdfPage({
                 </Tooltip>
                 <PopoverContent
                   side="right"
-                  className="z-[var(--vds-z-inline-flyout)] w-max! max-w-[var(--vds-popover-available-width)]! gap-0 overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] p-0"
+                  className="z-[var(--z-inline-flyout)] w-max! max-w-[var(--popover-available-width)]! gap-0 overflow-hidden rounded-[var(--radius-6)] border border-[var(--border-default)] p-0"
                 >
                   {renderAnnotation?.(mark, () => setOpenAnnotation(null), 'comment')}
                 </PopoverContent>
@@ -1248,14 +1252,14 @@ export function PdfPage({
                     icon={<MessageSquareText size={16} />}
                     size="sm"
                     variant="secondary"
-                    className="pointer-events-auto absolute !border-0 !bg-[var(--vds-other-overlay-2)] !text-[var(--vds-icon-outline-default)]"
+                    className="pointer-events-auto absolute !border-0 !bg-[var(--other-overlay-2)] !text-[var(--icon-outline-default)]"
                     style={{
                       left: pins.pointPins[pointMarks.length].x,
                       top: pins.pointPins[pointMarks.length].y,
                     }}
                   />
                 </PopoverTrigger>
-                <PopoverContent className="z-[var(--vds-z-inline-flyout)] w-max! max-w-[var(--vds-popover-available-width)]! gap-0 overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] p-0">
+                <PopoverContent className="z-[var(--z-inline-flyout)] w-max! max-w-[var(--popover-available-width)]! gap-0 overflow-hidden rounded-[var(--radius-6)] border border-[var(--border-default)] p-0">
                   {renderPointComment(draftPoint, () => setDraftPoint(null))}
                 </PopoverContent>
               </Popover>
@@ -1323,7 +1327,7 @@ export function PdfPageSlot({
         className={
           pageProps.thumbnail
             ? 'vds-pdf-thumbnail-page relative overflow-hidden bg-white'
-            : 'vds-pdf-page relative m-0! flex-shrink-0 bg-white text-[var(--vds-static-black)] leading-none shadow-[var(--vds-shadow-2-center)]'
+            : 'vds-pdf-page relative m-0! flex-shrink-0 bg-white text-[var(--static-black)] leading-none shadow-[var(--shadow-2-center)]'
         }
         data-canvas-rendered="false"
         data-page={pageNumber}
@@ -1338,7 +1342,7 @@ export function PdfPageSlot({
           } as React.CSSProperties
         }
       >
-        <span className="vds-pdf-page-placeholder pointer-events-none absolute inset-0 grid place-items-center text-[length:var(--vds-font-body-lv1)]">
+        <span className="vds-pdf-page-placeholder pointer-events-none absolute inset-0 grid place-items-center text-[length:var(--font-body-lv1)]">
           {t('page', { page: pageNumber })}
         </span>
       </div>

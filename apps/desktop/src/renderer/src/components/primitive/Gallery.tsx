@@ -44,8 +44,8 @@ export interface ImagePreviewProps {
 }
 
 const CONTROL_CLASS =
-  '!size-[var(--vds-image-preview-control-size)] !min-h-0 !min-w-0 !rounded-none !border-0 ![background:var(--vds-image-preview-control-fill)] !p-0 !text-[var(--vds-static-white)] hover:![background:var(--vds-image-preview-control-hover-fill)] focus-visible:!ring-[var(--vds-static-white)]'
-const NAVIGATION_CLASS = `${CONTROL_CLASS} !size-[var(--vds-image-preview-navigation-size)] absolute top-1/2 -translate-y-1/2`
+  '!size-[var(--image-preview-control-size)] !min-h-0 !min-w-0 !rounded-none !border-0 ![background:var(--image-preview-control-fill)] !p-0 !text-[var(--static-white)] hover:![background:var(--image-preview-control-hover-fill)] focus-visible:!ring-[var(--static-white)]'
+const NAVIGATION_CLASS = `${CONTROL_CLASS} !size-[var(--image-preview-navigation-size)] absolute top-1/2 -translate-y-1/2`
 
 export function ImagePreview({
   images,
@@ -124,8 +124,8 @@ export function ImagePreview({
           hideCloseButton
           aria-label={current.name}
           data-testid={testId}
-          overlayClassName="no-drag !z-[var(--vds-z-overlay)] !bg-[var(--vds-image-preview-mask)] backdrop-blur-[var(--vds-image-preview-blur)]"
-          className="no-drag !z-[var(--vds-z-modal)] !h-full !max-h-none !w-full !max-w-none !gap-0 !rounded-none !border-0 !bg-transparent !p-0 !text-[var(--vds-static-white)] !shadow-none"
+          overlayClassName="no-drag !z-[var(--z-overlay)] !bg-[var(--image-preview-mask)] backdrop-blur-[var(--image-preview-blur)]"
+          className="no-drag !z-[var(--z-modal)] !h-full !max-h-none !w-full !max-w-none !gap-0 !rounded-none !border-0 !bg-transparent !p-0 !text-[var(--static-white)] !shadow-none"
           onClick={(event) => {
             if (event.target === event.currentTarget) onOpenChange(false)
           }}
@@ -141,11 +141,11 @@ export function ImagePreview({
             }
           }}
         >
-          <DialogTitle className="absolute left-[var(--vds-image-preview-padding)] top-[var(--vds-image-preview-padding)] !m-0 max-w-[calc(100%-var(--vds-image-preview-toolbar-width))] truncate !text-[length:var(--vds-font-body-lv1)] !font-[var(--vds-fw-regular)] !leading-[var(--vds-lh-body-lv1)] !text-[var(--vds-static-white)]">
+          <DialogTitle className="absolute left-[var(--image-preview-padding)] top-[var(--image-preview-padding)] !m-0 max-w-[calc(100%-var(--image-preview-toolbar-width))] truncate !text-[length:var(--font-body-lv1)] !font-[var(--fw-regular)] !leading-[var(--lh-body-lv1)] !text-[var(--static-white)]">
             {current.name}
           </DialogTitle>
           <div
-            className="absolute right-[var(--vds-image-preview-padding)] top-[var(--vds-space-3)] flex items-center gap-[var(--vds-space-2)] [&_button]:!size-[var(--vds-image-preview-control-size)] [&_button]:!min-h-0 [&_button]:!min-w-0 [&_button]:!rounded-none [&_button]:!border-0 [&_button]:![background:var(--vds-image-preview-control-fill)] [&_button]:!p-0 [&_button]:!text-[var(--vds-static-white)] [&_button:hover]:![background:var(--vds-image-preview-control-hover-fill)]"
+            className="absolute right-[var(--image-preview-padding)] top-[var(--space-3)] flex items-center gap-[var(--space-2)] [&_button]:!size-[var(--image-preview-control-size)] [&_button]:!min-h-0 [&_button]:!min-w-0 [&_button]:!rounded-none [&_button]:!border-0 [&_button]:![background:var(--image-preview-control-fill)] [&_button]:!p-0 [&_button]:!text-[var(--static-white)] [&_button:hover]:![background:var(--image-preview-control-hover-fill)]"
             role="toolbar"
             aria-label={t('imagePreview.toolbar')}
           >
@@ -170,7 +170,7 @@ export function ImagePreview({
           </div>
           <div
             ref={stage}
-            className="absolute inset-x-[var(--vds-image-preview-stage-inset)] bottom-[var(--vds-image-preview-stage-bottom)] top-[var(--vds-image-preview-stage-top)] flex touch-none items-center justify-center overflow-hidden"
+            className="absolute inset-x-[var(--image-preview-stage-inset)] bottom-[var(--image-preview-stage-bottom)] top-[var(--image-preview-stage-top)] flex touch-none items-center justify-center overflow-hidden"
             data-testid="image-preview-stage"
             data-scale={actual.scale}
             data-pan-x={actual.x}
@@ -186,7 +186,7 @@ export function ImagePreview({
                 src={current.src}
                 alt={current.name}
                 draggable={false}
-                className="absolute left-1/2 top-1/2 max-h-none max-w-none cursor-grab select-none rounded-[var(--vds-radius-3)] shadow-[var(--vds-shadow-2-center)]"
+                className="absolute left-1/2 top-1/2 max-h-none max-w-none cursor-grab select-none rounded-[var(--radius-3)] shadow-[var(--shadow-2-center)]"
                 style={{
                   width: size.width || undefined,
                   height: size.height || undefined,
@@ -234,7 +234,7 @@ export function ImagePreview({
                 }}
               />
             ) : failed ? (
-              <div role="alert" className="max-w-full text-center text-[var(--vds-static-white)]">
+              <div role="alert" className="max-w-full text-center text-[var(--static-white)]">
                 <p>
                   {decodeFailed ? t('imagePreview.decodeFailed') : t('imagePreview.loadFailed')}
                 </p>
@@ -246,26 +246,26 @@ export function ImagePreview({
             )}
           </div>
           <IconButton
-            className={`${NAVIGATION_CLASS} left-[var(--vds-image-preview-padding)]`}
+            className={`${NAVIGATION_CLASS} left-[var(--image-preview-padding)]`}
             label={t('imagePreview.previous')}
             icon={<ChevronLeft />}
             disabled={selected === 0}
             onClick={() => onIndexChange(selected - 1)}
           />
           <IconButton
-            className={`${NAVIGATION_CLASS} right-[var(--vds-image-preview-padding)]`}
+            className={`${NAVIGATION_CLASS} right-[var(--image-preview-padding)]`}
             label={t('imagePreview.next')}
             icon={<ChevronRight />}
             disabled={selected === images.length - 1}
             onClick={() => onIndexChange(selected + 1)}
           />
-          <div className="absolute bottom-[var(--vds-space-3)] left-1/2 flex max-w-[calc(100%-var(--vds-image-preview-stage-inset)*2)] -translate-x-1/2 flex-col items-center gap-[var(--vds-space-half)]">
+          <div className="absolute bottom-[var(--space-3)] left-1/2 flex max-w-[calc(100%-var(--image-preview-stage-inset)*2)] -translate-x-1/2 flex-col items-center gap-[var(--space-half)]">
             <ScrollArea orientation="horizontal" className="max-w-full">
               <div className="flex w-max items-center">
                 {images.map((item, itemIndex) => (
                   <Button
                     unstyled
-                    className="grid h-[var(--vds-space-5)] w-[calc(var(--vds-image-preview-dot-size)+var(--vds-space-2))] shrink-0 place-items-center rounded-[var(--vds-radius-circle)]"
+                    className="grid h-[var(--space-5)] w-[calc(var(--image-preview-dot-size)+var(--space-2))] shrink-0 place-items-center rounded-[var(--radius-circle)]"
                     key={item.id}
                     aria-label={t('imagePreview.goto', { index: itemIndex + 1 })}
                     aria-pressed={selected === itemIndex}
@@ -274,15 +274,15 @@ export function ImagePreview({
                     <span
                       className={
                         selected === itemIndex
-                          ? 'size-[var(--vds-image-preview-dot-size)] rounded-[var(--vds-radius-circle)] bg-[var(--vds-static-white)]'
-                          : 'size-[var(--vds-image-preview-dot-size)] rounded-[var(--vds-radius-circle)] bg-[var(--vds-other-white-overlay-1)]'
+                          ? 'size-[var(--image-preview-dot-size)] rounded-[var(--radius-circle)] bg-[var(--static-white)]'
+                          : 'size-[var(--image-preview-dot-size)] rounded-[var(--radius-circle)] bg-[var(--other-white-overlay-1)]'
                       }
                     />
                   </Button>
                 ))}
               </div>
             </ScrollArea>
-            <output className="whitespace-nowrap rounded-[var(--vds-radius-pill)] bg-[var(--vds-image-preview-control-bg)] px-[var(--vds-space-3)] py-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]">
+            <output className="whitespace-nowrap rounded-[var(--radius-pill)] bg-[var(--image-preview-control-bg)] px-[var(--space-3)] py-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)]">
               {t('imagePreview.position', {
                 index: selected + 1,
                 count: images.length,

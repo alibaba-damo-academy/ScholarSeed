@@ -15,7 +15,7 @@ export function TranslationPreferenceStatus({
   const text = useTranslationText()
   if (settings?.preferencesError)
     return (
-      <span role="alert" className="inline-flex flex-wrap items-center gap-[var(--vds-space-2)]">
+      <span role="alert" className="inline-flex flex-wrap items-center gap-[var(--space-2)]">
         {t(
           settings.preferencesReady
             ? 'translation.preferencesSaveFailed'
@@ -30,7 +30,7 @@ export function TranslationPreferenceStatus({
     )
   if (showProgress && (settings?.preferencesReady === false || settings?.preferencesSaving))
     return (
-      <span role="status" className="text-[var(--vds-text-secondary)]">
+      <span role="status" className="text-[var(--text-secondary)]">
         {settings.preferencesSaving ? text('saving') : ui('loading')}
       </span>
     )

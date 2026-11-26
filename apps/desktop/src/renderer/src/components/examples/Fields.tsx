@@ -1,3 +1,4 @@
+import { sizeOptions } from './Sizes'
 import { useState, type ReactNode } from 'react'
 import { RotateCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -64,11 +65,6 @@ const STATE_LABELS = {
   checked: 'atomicPreview.checkbox.v1.label',
   disabledChecked: 'atomicPreview.switch.v5.label',
 } as const
-const SIZE_LABELS = {
-  sm: 'atomicRevision.fieldSizes.sm',
-  md: 'atomicRevision.fieldSizes.md',
-  standard: 'atomicRevision.fieldSizes.standard',
-} as const
 
 export function FieldSample({
   kind,
@@ -105,9 +101,6 @@ export function FieldSample({
       : ''
   )
   const limit = kind === 'textarea' ? 300 : 80
-  const counter = showLimit
-    ? t('atomicRevision.characterCount', { count: text.length, limit })
-    : undefined
   const labelVariant = labelSize === 'small' ? 'display' : 'form'
   if (kind === 'input-otp') {
     const status = {
@@ -162,9 +155,9 @@ export function FieldSample({
     )
   if (kind === 'loading')
     return variant === 'v0' ? (
-      <LoadingFallback className="py-[var(--vds-space-4)]" />
+      <LoadingFallback className="py-[var(--space-4)]" />
     ) : variant === 'v5' ? (
-      <div className="grid gap-[var(--vds-space-3)]">
+      <div className="grid gap-[var(--space-3)]">
         <Skeleton width="80%" />
         <Skeleton height={24} />
         <Skeleton height={48} width="60%" />
@@ -178,7 +171,7 @@ export function FieldSample({
   if (kind === 'input') {
     if (variant === 'v6' || variant === 'v7')
       return (
-        <div className="grid gap-[var(--vds-space-2)]">
+        <div className="grid gap-[var(--space-2)]">
           <SearchBox
             size={size}
             disabled={disabled}
@@ -187,6 +180,7 @@ export function FieldSample({
             value={text}
             onChange={(event) => setText(event.target.value)}
             maxLength={showLimit ? limit : undefined}
+            showCount={showLimit}
             trailing={
               variant === 'v7' ? (
                 <IconButton
@@ -198,11 +192,6 @@ export function FieldSample({
               ) : undefined
             }
           />
-          {counter && (
-            <p className="m-0 text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
-              {counter}
-            </p>
-          )}
         </div>
       )
     const props = {
@@ -213,24 +202,20 @@ export function FieldSample({
       value: text,
       onChange: (event: React.ChangeEvent<HTMLInputElement>) => setText(event.target.value),
       maxLength: showLimit ? limit : undefined,
+      showCount: showLimit,
       placeholder: t(
         variant === 'v3' ? 'elements.passwordPlaceholder' : 'elements.namePlaceholder'
       ),
     }
     return (
-      <div className="grid gap-[var(--vds-space-2)]">
+      <div className="grid gap-[var(--space-2)]">
         {variant === 'v3' ? <PasswordInput {...props} /> : <Input {...props} />}
-        {counter && (
-          <p className="m-0 text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
-            {counter}
-          </p>
-        )}
       </div>
     )
   }
   if (kind === 'textarea')
     return (
-      <div className="grid gap-[var(--vds-space-2)]">
+      <div className="grid gap-[var(--space-2)]">
         <Textarea
           size={size === 'standard' ? 'lg' : size}
           disabled={disabled}
@@ -241,12 +226,8 @@ export function FieldSample({
           value={text}
           onChange={(event) => setText(event.target.value)}
           maxLength={showLimit ? limit : undefined}
+          showCount={showLimit}
         />
-        {counter && (
-          <p className="m-0 text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
-            {counter}
-          </p>
-        )}
       </div>
     )
   if (kind === 'select' && variant === 'v0')
@@ -358,7 +339,7 @@ export function FieldSample({
       />
     )
   return (
-    <div className="flex items-center gap-[var(--vds-space-2)]">
+    <div className="flex items-center gap-[var(--space-2)]">
       <Switch
         variant={variant === 'v2' ? 'text' : variant === 'v3' ? 'icon' : 'default'}
         checked={checked === true}
@@ -393,18 +374,24 @@ export function FieldScenes({
   reference?: SceneReference
 }): ReactNode {
   const { t } = useTranslation('examples')
-  const [size, setSize] = useState<FieldSize>('md')
+  const defaultSize = kind === 'textarea' ? 'sm' : kind === 'select' ? 'standard' : 'md'
+  const [size, setSize] = useState<FieldSize>(defaultSize)
   const [state, setState] = useState<FieldState>('normal')
   const [revision, setRevision] = useState(0)
   const [showLimit, setShowLimit] = useState(false)
   const [labelSize, setLabelSize] = useState<'small' | 'medium'>('medium')
   const sized = kind !== 'radio' && kind !== 'switch' && kind !== 'slider' && kind !== 'input-otp'
-  const sizes = kind === 'checkbox' ? FIELD_SIZES.slice(0, 2) : FIELD_SIZES
+  const sizes =
+    kind === 'checkbox' || kind === 'loading'
+      ? FIELD_SIZES.slice(0, 2)
+      : kind === 'textarea' || kind === 'select'
+        ? ['sm', 'standard']
+        : FIELD_SIZES
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+    <div className="grid min-w-0 gap-[var(--space-4)]">
       <ExampleControls
         onReset={() => {
-          setSize('md')
+          setSize(defaultSize)
           setState('normal')
           setShowLimit(false)
           setLabelSize('medium')
@@ -415,7 +402,17 @@ export function FieldScenes({
           <ExampleChoice
             label={t('buttonPreview.controls.size')}
             value={size}
-            options={sizes.map((value) => ({ value, label: t(SIZE_LABELS[value]) }))}
+            options={sizeOptions(
+              t,
+              kind === 'checkbox'
+                ? 'checkbox'
+                : kind === 'textarea'
+                  ? 'textarea'
+                  : kind === 'loading'
+                    ? 'loading'
+                    : 'control',
+              sizes
+            )}
             onChange={(value) => setSize(FIELD_SIZES.find((size) => size === value) ?? 'md')}
           />
         )}
@@ -447,10 +444,7 @@ export function FieldScenes({
           <ExampleChoice
             label={t('atomicRevision.labelSize')}
             value={labelSize}
-            options={['small', 'medium'].map((value) => ({
-              value,
-              label: t(value === 'small' ? 'atomicRevision.small' : 'atomicRevision.medium'),
-            }))}
+            options={sizeOptions(t, 'typography', ['small', 'medium'])}
             onChange={(value) => setLabelSize(value === 'small' ? 'small' : 'medium')}
           />
         )}
@@ -531,13 +525,10 @@ export function LabelFormScenes({ reference }: { reference?: SceneReference }): 
         <ExampleChoice
           label={t('buttonPreview.controls.size')}
           value={size}
-          options={['small', 'medium'].map((value) => ({
-            value,
-            label: t(value === 'small' ? 'atomicRevision.small' : 'atomicRevision.medium'),
-          }))}
+          options={sizeOptions(t, 'typography', ['small', 'medium'])}
           onChange={(value) => setSize(value === 'small' ? 'small' : 'medium')}
         />
-        <div className="flex items-center gap-[var(--vds-space-2)]">
+        <div className="flex items-center gap-[var(--space-2)]">
           <span>{t('atomicRevision.required')}</span>
           <Switch
             label={t('atomicRevision.required')}

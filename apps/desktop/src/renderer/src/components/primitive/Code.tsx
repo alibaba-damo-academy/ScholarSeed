@@ -11,9 +11,9 @@ import { CARD_HEADER, CARD_ACTIONS } from './utils'
 
 const COLLAPSED_LINES = 12
 const CODE_FRAME =
-  'flex max-h-[var(--vds-conversation-block-max-height)] min-w-0 flex-col overflow-hidden'
+  'flex max-h-[var(--conversation-block-max-height)] min-w-0 flex-col overflow-hidden'
 const CODE_BODY =
-  'm-0 max-w-full overflow-x-auto bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] font-[family-name:var(--vds-code-font-family)] text-[length:var(--vds-code-font-size)] leading-[var(--vds-code-line-height)] text-[var(--vds-code-text)]'
+  'm-0 max-w-full overflow-x-auto bg-[var(--bg-gray-default)] px-[var(--space-3)] py-[var(--space-2)] font-[family-name:var(--code-font-family)] text-[length:var(--code-font-size)] leading-[var(--code-line-height)] text-[var(--code-text)]'
 
 const CODE_LABELS = {
   code: 'markdown.code',
@@ -65,12 +65,12 @@ function CodeContent({
         CODE_FRAME,
         embedded
           ? 'max-w-full'
-          : 'group/conversation-card my-[var(--vds-space-3)] max-w-full rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-divider-default)]'
+          : 'group/conversation-card my-[var(--space-3)] max-w-full rounded-[var(--radius-6)] border border-solid border-[var(--divider-default)]'
       )}
     >
       {!embedded ? (
         <div className={cx(CARD_HEADER, 'shrink-0')}>
-          <span className="min-w-0 truncate [font-weight:var(--vds-fw-regular)]">
+          <span className="min-w-0 truncate [font-weight:var(--fw-regular)]">
             {language || t(CODE_LABELS[mode])}
           </span>
           {onCopy ? (
@@ -119,7 +119,7 @@ function CodeContent({
                   data-code-line={index + 1}
                   className={
                     mode === 'code'
-                      ? 'before:inline-block before:box-content before:w-[var(--vds-code-gutter)] before:pr-[var(--vds-space-3)] before:text-right before:text-[var(--vds-text-tertiary)] before:content-[attr(data-code-line)] before:select-none'
+                      ? 'before:inline-block before:box-content before:w-[var(--code-gutter)] before:pr-[var(--space-3)] before:text-right before:text-[var(--text-tertiary)] before:content-[attr(data-code-line)] before:select-none'
                       : undefined
                   }
                 >
@@ -136,11 +136,11 @@ function CodeContent({
         </code>
       </pre>
       {collapsible ? (
-        <div className="flex shrink-0 justify-between border-t border-solid border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-[var(--vds-space-1)]">
+        <div className="flex shrink-0 justify-between border-t border-solid border-[var(--divider-default)] px-[var(--space-3)] py-[var(--space-1)]">
           <Button
             variant="ghost"
             size="sm"
-            className="!border-0 !px-0 !text-[length:var(--vds-font-body-lv1)] !text-[var(--vds-text-tertiary)]"
+            className="!border-0 !px-0 !text-[length:var(--font-body-lv1)] !text-[var(--text-tertiary)]"
             aria-expanded={expanded}
             aria-controls={contentId}
             onClick={() => setExpanded((value) => !value)}
@@ -179,11 +179,11 @@ export function AnswerCode({
       data-testid="answer-code"
       className={cx(
         CODE_FRAME,
-        'group/conversation-card rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)]'
+        'group/conversation-card rounded-[var(--radius-6)] border border-[var(--divider-default)]'
       )}
     >
       <div className={cx(CARD_HEADER, 'shrink-0')}>
-        <span className="min-w-0 truncate [font-weight:var(--vds-fw-regular)]">
+        <span className="min-w-0 truncate [font-weight:var(--fw-regular)]">
           {output ? t('answer.output') : language}
         </span>
         <span className={CARD_ACTIONS}>
@@ -223,7 +223,7 @@ export function AnswerCode({
       </ScrollArea>
       {collapsible && (
         <Button
-          className="w-full shrink-0 border-t border-[var(--vds-divider-default)]"
+          className="w-full shrink-0 border-t border-[var(--divider-default)]"
           variant="ghost"
           size="sm"
           aria-expanded={expanded}

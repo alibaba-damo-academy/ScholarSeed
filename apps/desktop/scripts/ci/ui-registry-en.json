@@ -1,4 +1,10 @@
 {
+  "OnboardingDialog": {
+    "intents": ["welcome guidance", "feature guidance", "onboarding", "welcome"],
+    "use": "Welcome or feature guidance composed with Dialog; consumer owns visuals, steps and actions",
+    "avoid": "Use ordinary Dialog for forms and AlertDialog for dangerous confirmation",
+    "sourceHash": "3d2fc473052e2e81adfe6b520c6eeb1a178704ad6be3ddc4dc2e2ecaf7e50ca1"
+  },
   "ImageStrip": {
     "intents": ["image list", "horizontal image scrolling", "image pagination", "sent images"],
     "use": "Single-row list of equally sized 120px images, with 8px rounded corners and a divider-default stroke. Show sourceLabel as a source Badge at the upper left when provided; otherwise hide it. Hide the scrollbar. On hover or keyboard focus, show 24px buttons (6px radius) for available directions and scroll smoothly by the number of fully visible cards. Opening an image and handling load failures are delegated to callbacks.",
@@ -54,9 +60,9 @@
   },
   "Badge": {
     "intents": ["label", "badge", "status", "count"],
-    "use": "Short status, category, or count marker with tone and size variants. Use BadgeDot for an unsaved tab dot or an icon badge.",
+    "use": "Short status/category/count marker with tone and size variants; info represents informational status. BadgeDot decorates unsaved tabs and icon corners.",
     "avoid": "Use Tag for a dismissible label. Use Toggle or Button for a clickable filter chip.",
-    "sourceHash": "c6a5a3bd67dd047aa2ae06bb2bc99efb4fe801af346c327296c70b7e5d459ff2"
+    "sourceHash": "35366e806af8c2c4f1b0e5b5adc885254c316e585f79f9037206863448269904"
   },
   "Breadcrumb": {
     "intents": ["breadcrumb", "path navigation", "hierarchical location", "breadcrumb"],
@@ -84,9 +90,9 @@
   },
   "Card": {
     "intents": ["card", "content block", "section container", "card"],
-    "use": "Content section with border/padding and a header/content/footer structure; includes variant and padding sizes.",
+    "use": "Content section with padding and header/content/footer structure. emphasis adds an emphasized surface and plain has only a divider stroke with no fill; existing variants remain compatible.",
     "avoid": "Do not use as a full-page layout scaffold; use a layout component under shell/.",
-    "sourceHash": "0c65ee65880186afe646b301949d539643e97a999db1cda4599be0b6caeee9f5"
+    "sourceHash": "26a2b4e7da544369c16e7cb50f57038c9e34cb277638c52abdceaf8c382e02b0"
   },
   "Carousel": {
     "intents": ["carousel", "carousel", "horizontal pagination", "progress carousel"],
@@ -203,9 +209,9 @@
   },
   "Input": {
     "intents": ["input", "text field", "search field", "password field"],
-    "use": "**All** single-line inputs, including text/search/number/date types. Compose Tag in startContent to display removable tags that wrap inside the input outline. Prefer PasswordInput for password entry; it includes a visibility toggle. size=standard matches the 36px form control in the design.",
+    "use": "All single-line input types. startContent supports removable Tag composition within the outline. Prefer PasswordInput for visibility toggling. size=standard matches 36px forms. showCount with maxLength displays the character count inside the control.",
     "avoid": "Use Textarea for multiline input; InputOTP for segmented verification codes; Command for a candidate list.",
-    "sourceHash": "8307c48887954d5292651677b0eeb472cb59140b047314caaa815caf32675ae7"
+    "sourceHash": "96993ea079534a29b9f958651f37c884becec878ea376dcc35b621f099cdc44a"
   },
   "SearchBox": {
     "intents": ["search field", "input with search icon", "search input", "search box"],
@@ -346,9 +352,9 @@
   },
   "Textarea": {
     "intents": ["multiline input", "text area", "notes", "long text"],
-    "use": "Multiline text input.",
+    "use": "Multiline text input. showCount with maxLength displays a count inside the bottom-right corner while errors remain outside.",
     "avoid": "Use Input for single-line text. Rich text/editors are outside the design system's scope.",
-    "sourceHash": "c56c823fc3f9a8aee0e05b610da59e5f02d37a5357f343ef861db9197d7ff085"
+    "sourceHash": "76015d268fef85aa2436737d8f66a79d359a3eded791f24f3dd8c37a3601ca22"
   },
   "Toast": {
     "intents": ["toast", "message notification", "action feedback", "toast"],

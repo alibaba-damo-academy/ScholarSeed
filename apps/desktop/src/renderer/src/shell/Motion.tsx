@@ -75,8 +75,8 @@ export class Motion extends React.Component<MotionProps> {
     if (!before) return
     this.cancel()
     const style = getComputedStyle(this.host.current!)
-    const duration = Number.parseFloat(style.getPropertyValue('--vds-duration-normal'))
-    const easing = style.getPropertyValue('--vds-ease-standard').trim()
+    const duration = Number.parseFloat(style.getPropertyValue('--duration-normal'))
+    const easing = style.getPropertyValue('--ease-standard').trim()
     this.frames().forEach((next, key) => {
       const old = before.get(key)
       if (!old || !next.element.animate) return

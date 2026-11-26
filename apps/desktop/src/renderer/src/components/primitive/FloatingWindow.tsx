@@ -141,7 +141,7 @@ export function FloatingWindow({
           : box),
         ...(collapsed ? { height: 'auto' } : {}),
       }}
-      className="fixed z-[var(--vds-z-floating-panel)] flex flex-col overflow-hidden rounded-2xl border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] text-[var(--vds-text-primary)] shadow-xl"
+      className="fixed z-[var(--z-floating-panel)] flex flex-col overflow-hidden rounded-2xl border border-[var(--border-default)] bg-[var(--bg-white-default)] text-[var(--text-primary)] shadow-xl"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.stopPropagation()
@@ -152,7 +152,7 @@ export function FloatingWindow({
       <header
         aria-label={t('floatingWindow.move', { title })}
         tabIndex={0}
-        className={`flex shrink-0 cursor-move items-center justify-between pt-[var(--vds-space-3)] font-[var(--vds-fw-medium)]${headerSeparator ? ' border-b border-[var(--vds-divider-menu)] px-5 pb-[var(--vds-space-3)]' : ` px-[var(--vds-space-3)] [&_.vds-icon-button>span]:!text-[var(--vds-icon-outline-default)]${collapsed ? ' pb-[var(--vds-space-3)]' : ''}`}`}
+        className={`flex shrink-0 cursor-move items-center justify-between pt-[var(--space-3)] font-[var(--fw-medium)]${headerSeparator ? ' border-b border-[var(--divider-menu)] px-5 pb-[var(--space-3)]' : ` px-[var(--space-3)] [&_.vds-icon-button>span]:!text-[var(--icon-outline-default)]${collapsed ? ' pb-[var(--space-3)]' : ''}`}`}
         onKeyDown={moveByKeyboard}
         onPointerDown={(event) => begin(event, false)}
         onPointerMove={move}
@@ -167,7 +167,7 @@ export function FloatingWindow({
         }}
       >
         <span>{title}</span>
-        <span className="flex items-center gap-[var(--vds-space-1)]">
+        <span className="flex items-center gap-[var(--space-1)]">
           {collapsible && (
             <IconButton
               label={t(collapsed ? 'floatingWindow.expand' : 'floatingWindow.collapse')}
@@ -206,7 +206,7 @@ export function FloatingWindow({
       </div>
       {footer && !collapsed && (
         <footer
-          className={`flex flex-wrap justify-end gap-2 border-t border-[var(--vds-divider-menu)] px-4 py-3${plainFooter ? '' : ' bg-[var(--vds-surface-muted)]'}`}
+          className={`flex flex-wrap justify-end gap-2 border-t border-[var(--divider-menu)] px-4 py-3${plainFooter ? '' : ' bg-[var(--surface-muted)]'}`}
         >
           {footer}
         </footer>
@@ -216,7 +216,7 @@ export function FloatingWindow({
         role="separator"
         aria-label={t('floatingWindow.resize')}
         tabIndex={0}
-        className="absolute bottom-0 right-0 h-4 w-4 cursor-se-resize border-b-2 border-r-2 border-[var(--vds-divider-default)]"
+        className="absolute bottom-0 right-0 h-4 w-4 cursor-se-resize border-b-2 border-r-2 border-[var(--divider-default)]"
         onPointerDown={(event) => begin(event, true)}
         onPointerMove={move}
         onPointerUp={() => {

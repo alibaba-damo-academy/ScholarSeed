@@ -24,10 +24,10 @@ const PRESET_KEYS = {
   idea: { titleKey: 'home.ideaTitle', hintKey: 'home.ideaHint' },
   reproduce: { titleKey: 'home.reproduceTitle', hintKey: 'home.reproduceHint' },
 } as const
-const HOME_GUTTER_CLASS = 'px-[var(--conversation-inline-gutter)]'
+const HOME_GUTTER_CLASS = 'px-[var(--legacy-conversation-inline-gutter)]'
 const QUICKSTART_CARD_CLASS = [
-  'flex min-h-[108px] w-full min-w-0 flex-col gap-[9px] rounded-[var(--card-radius)]',
-  'border border-[var(--vds-card-border)] bg-[var(--bg-2)] px-[var(--vds-space-4)] py-[15px] text-left shadow-none',
+  'flex min-h-[108px] w-full min-w-0 flex-col gap-[9px] rounded-[var(--legacy-card-radius)]',
+  'border border-[var(--card-border)] bg-[var(--bg-2)] px-[var(--space-4)] py-[15px] text-left shadow-none',
   'transition-[background,box-shadow,border-color] duration-150 ease-in-out hover:bg-[var(--bg-2)] hover:shadow-[var(--shadow-card)]',
 ].join(' ')
 
@@ -77,13 +77,13 @@ function QuickStartCard({ preset }: { preset: QuickStartPreset }): React.JSX.Ele
         focusComposer({ selectionStart: 0, selectionEnd: 0 })
       }}
     >
-      <span className="flex w-full min-w-0 items-center gap-[var(--vds-space-2)] overflow-hidden text-[var(--text)] [&_svg]:w-[15px] [&_svg]:min-w-[15px] [&_svg]:basis-[15px]">
+      <span className="flex w-full min-w-0 items-center gap-[var(--space-2)] overflow-hidden text-[var(--text)] [&_svg]:w-[15px] [&_svg]:min-w-[15px] [&_svg]:basis-[15px]">
         <Icon name={preset.icon} size={15} />
-        <span className="block min-w-0 flex-1 basis-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-[var(--vds-fw-medium)]">
+        <span className="block min-w-0 flex-1 basis-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-[var(--fw-medium)]">
           {messages ? t(messages.titleKey) : preset.title}
         </span>
       </span>
-      <span className="[display:-webkit-box] overflow-hidden text-[11.5px] leading-[1.55] text-[var(--text-3)] [-webkit-box-orient:vertical] [-webkit-line-clamp:2]">
+      <span className="[display:-webkit-box] overflow-hidden text-[11.5px] leading-[1.55] text-[var(--legacy-text-3)] [-webkit-box-orient:vertical] [-webkit-line-clamp:2]">
         {messages ? t(messages.hintKey) : preset.hint}
       </span>
     </Button>
@@ -111,7 +111,7 @@ function ProjectPicker(): React.JSX.Element {
           <Button
             unstyled
             data-testid="home-project-picker"
-            className="inline-flex min-h-[30px] items-center gap-[7px] rounded-[9px] border border-[var(--border-soft)] bg-[var(--bg-2)] px-[11px] text-xs text-[var(--text-2)] transition-[background,color] duration-150 hover:bg-[var(--bg-3)] hover:text-[var(--text)] focus-visible:bg-[var(--bg-3)] focus-visible:text-[var(--text)]"
+            className="inline-flex min-h-[30px] items-center gap-[7px] rounded-[9px] border border-[var(--border-soft)] bg-[var(--bg-2)] px-[11px] text-xs text-[var(--legacy-text-2)] transition-[background,color] duration-150 hover:bg-[var(--bg-3)] hover:text-[var(--text)] focus-visible:bg-[var(--bg-3)] focus-visible:text-[var(--text)]"
           >
             <Icon name="folder" size={14} />
             <span className="max-w-60 overflow-hidden text-ellipsis whitespace-nowrap">
@@ -148,13 +148,13 @@ export function Home(): React.JSX.Element {
         <header className={`flex items-center gap-[22px] pb-[26px] ${HOME_GUTTER_CLASS}`}>
           <BrandMark />
           <div className="min-w-0">
-            <h2 className="mt-[var(--vds-space-0)] mb-[var(--vds-space-0)] font-[var(--serif-display)] text-[clamp(22px,2.8vw,28px)] leading-[1.2] font-[var(--vds-fw-medium)] tracking-[0.01em] text-[var(--text)]">
+            <h2 className="mt-[var(--space-0)] mb-[var(--space-0)] font-[var(--serif-display)] text-[clamp(22px,2.8vw,28px)] leading-[1.2] font-[var(--fw-medium)] tracking-[0.01em] text-[var(--text)]">
               {greeting}
             </h2>
-            <h2 className="mt-[2px] mb-[var(--vds-space-0)] font-[var(--serif-display)] text-[clamp(22px,2.8vw,28px)] leading-[1.2] font-[var(--vds-fw-medium)] tracking-[0.01em] text-[var(--text)]">
+            <h2 className="mt-[2px] mb-[var(--space-0)] font-[var(--serif-display)] text-[clamp(22px,2.8vw,28px)] leading-[1.2] font-[var(--fw-medium)] tracking-[0.01em] text-[var(--text)]">
               {t('home.question')}
             </h2>
-            <p className="mt-[9px] mb-[var(--vds-space-0)] text-sm leading-normal text-[var(--text-3)]">
+            <p className="mt-[9px] mb-[var(--space-0)] text-sm leading-normal text-[var(--legacy-text-3)]">
               {t('home.subtitle')}
             </p>
           </div>
@@ -163,7 +163,7 @@ export function Home(): React.JSX.Element {
         <Composer home homeExtras={<ProjectPicker />} />
 
         <div
-          className={`mt-[34px] mb-[18px] flex items-center gap-[var(--vds-space-3)] text-[10.5px] text-[var(--text-3)] ${HOME_GUTTER_CLASS}`}
+          className={`mt-[34px] mb-[18px] flex items-center gap-[var(--space-3)] text-[10.5px] text-[var(--legacy-text-3)] ${HOME_GUTTER_CLASS}`}
         >
           <span className="h-px flex-1 bg-[var(--border-soft)]" aria-hidden />
           <span>{t('home.quickStart')}</span>

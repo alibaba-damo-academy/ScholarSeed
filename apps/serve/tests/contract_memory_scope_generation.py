@@ -21,6 +21,7 @@ from service.memory.service.generation import partition_snapshot
 from service.memory.service.identifiers import RequestIdentifiers
 from service.memory.service.presentation import library_group, session_group
 from service.memory.service.reading import MemoryLibrary
+from service.memory.service.reflection import MemoryReflection
 from service.platform.activity import Activities
 from service.platform.memory import (
     MEMORY_DIMENSION_HEADINGS,
@@ -99,7 +100,11 @@ class OverviewSchemaContract(unittest.TestCase):
         check(overview.schema(1, {"r1": "research_focus"}))
 
     def test_cross_dimension_evidence_is_preserved_for_readback(self):
-        dimensions = {"r1": "research_focus", "r2": "research_focus", "r3": "collaboration_arrangements"}
+        dimensions = {
+            "r1": "research_focus",
+            "r2": "research_focus",
+            "r3": "collaboration_arrangements",
+        }
         texts = {key: f"Record {key}." for key in dimensions}
         document = self.document()
         work = document["works"][0]
@@ -698,7 +703,11 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         entries = [
             {"id": "r1", "dimension": "research_focus", "memory": "Question. | Scope: project"},
             {"id": "r2", "dimension": "research_focus", "memory": "A general interest."},
-            {"id": "r3", "dimension": "output_requirements", "memory": "方法段可含公式。适用范围：内部记录。"},
+            {
+                "id": "r3",
+                "dimension": "output_requirements",
+                "memory": "方法段可含公式。适用范围：内部记录。",
+            },
         ]
         payload = {"entries": entries, "record_update_times": {row["id"]: None for row in entries}}
         schema = overview.schema(1, {row["id"]: row["dimension"] for row in entries})
@@ -949,17 +958,101 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
     async def test_disabling_scope_cancels_queued_writer_without_leaving_library_busy(self):
         jobs = SessionMemoryJobs(self.service, self.bindings, Activities())
         submitted = jobs.submit(self.owner, self.a, "session", self.snapshot("A"), ("global",))
-        await jobs.cancel_scopes({"project"})
+        await jobs.cancel_jobs({"project"})
         self.assertEqual(
             self.bindings.job(self.owner, self.a, submitted["job_id"])["state"], "queued"
         )
-        await jobs.cancel_scopes({"global"})
+        await jobs.cancel_jobs({"global"})
         self.assertEqual(
             self.bindings.job(self.owner, self.a, submitted["job_id"])["state"], "interrupted"
         )
         self.assertFalse(LibraryAdministration(self.path).state(self.owner, self.a)["busy"])
         self.assertEqual(self.model.extractions, 0)
         await jobs.aclose()
+
+    async def test_update_interrupts_consolidation_and_joins_model_cleanup(self):
+        jobs = SessionMemoryJobs(self.service, self.bindings, Activities())
+        scanner = MemoryReflection(None, jobs, SimpleNamespace(versions=None), None)
+        entered, interrupted, release = asyncio.Event(), asyncio.Event(), asyncio.Event()
+        complete = self.model.complete
+
+        async def hold_maintenance(system, payload, schema, purpose):
+            if purpose == "maintenance":
+                entered.set()
+                try:
+                    await release.wait()
+                except asyncio.CancelledError:
+                    interrupted.set()
+                    await release.wait()
+                    raise
+            return await complete(system, payload, schema, purpose)
+
+        with patch.object(self.model, "complete", hold_maintenance):
+            running = jobs.submit(self.owner, self.a, "active", self.snapshot("A"), ("project",))
+            await asyncio.wait_for(entered.wait(), 2)
+            queued = jobs.submit(self.owner, self.a, "next", self.snapshot("B"), ("global",))
+            shutdown = asyncio.create_task(scanner.prepare_for_update())
+            try:
+                await asyncio.wait_for(interrupted.wait(), 2)
+                self.assertFalse(shutdown.done())
+                self.assertTrue(jobs.activities.snapshot().counts)
+                with self.assertRaisesRegex(ValueError, "memory_jobs_closed"):
+                    jobs.submit(self.owner, self.a, "late", self.snapshot("A"), ("project",))
+            finally:
+                release.set()
+                await shutdown
+
+        for submission in (running, queued):
+            row = self.bindings.job(self.owner, self.a, submission["job_id"])
+            self.assertEqual((row["state"], row["error"]), ("interrupted", "update_interrupted"))
+        self.assertFalse(jobs.activities.snapshot().counts)
+        self.assertFalse(LibraryAdministration(self.path).state(self.owner, self.a)["busy"])
+        restarted = SessionMemoryJobs(self.service, self.bindings, Activities())
+        retry = restarted.submit(self.owner, self.a, "active", self.snapshot("A"), ("project",))
+        await asyncio.gather(*tuple(restarted.tasks))
+        self.assertEqual(
+            self.bindings.job(self.owner, self.a, retry["job_id"])["state"], "completed"
+        )
+        self.assertEqual(self.model.extractions, 1)
+
+    async def test_update_before_first_step_preserves_interrupted_receipt(self):
+        jobs = SessionMemoryJobs(self.service, self.bindings, Activities())
+        queued = jobs.submit(self.owner, self.a, "queued", self.snapshot("A"), ("global",))
+        await jobs.cancel_jobs(for_update=True)
+        row = self.bindings.job(self.owner, self.a, queued["job_id"])
+        self.assertEqual(row["state"], "interrupted")
+        self.assertEqual(self.model.extractions, 0)
+        await jobs.aclose()
+        self.assertEqual(self.bindings.job(self.owner, self.a, queued["job_id"]), row)
+
+    async def test_interrupted_daily_reflection_can_finish_on_the_same_day(self):
+        await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+        day = "2026-11-19"
+        entered = asyncio.Event()
+
+        async def hold_model(*_args, **_kwargs):
+            entered.set()
+            await asyncio.Future()
+
+        jobs = SessionMemoryJobs(self.service, self.bindings, Activities())
+        with patch.object(self.model, "complete", hold_model):
+            jobs.submit(
+                self.owner,
+                self.a,
+                "active",
+                {"id": day, "messages": []},
+                ("project",),
+                reflection_day=day,
+            )
+            await asyncio.wait_for(entered.wait(), 2)
+            await jobs.cancel_jobs(for_update=True)
+        first = self.store.split_batch(self.owner, self.a, "reflection:" + day)
+        self.assertEqual(first["status"], "cancelled")
+        retry = await self.service.reflect(self.owner, self.a, day)
+        self.assertEqual(retry["status"], "committed")
+        self.assertNotEqual(retry["id"], first["id"])
+        replay = await self.service.reflect(self.owner, self.a, day)
+        self.assertEqual(replay["id"], retry["id"])
 
     async def test_switches_filter_maintenance_after_shared_extraction(self):
         await self.service.ingest(

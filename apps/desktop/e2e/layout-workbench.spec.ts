@@ -137,7 +137,7 @@ for (const theme of ['light', 'dark']) {
         else artwork = source!
         if (action) {
           const button = empty.getByRole('button', { name: action, exact: true })
-          await expect(button).toHaveClass(/border-color:var\(--vds-fill-6\)/)
+          await expect(button).toHaveClass(/border-color:var\(--fill-6\)/)
           if (theme === 'light') await expect(button).toHaveCSS('background-color', 'rgb(255, 255, 255)')
           await button.click()
           await expect(page.getByRole('menu')).toHaveCount(1)
@@ -195,7 +195,7 @@ for (const theme of ['light', 'dark']) {
       const group = toolbar.getByRole('button', { name: '文献分类', exact: true })
       await expect(group).toHaveCSS('width', '80px')
       const defaultPadding = await group.evaluate(element =>
-        `${parseFloat(getComputedStyle(element).getPropertyValue('--vds-space-4'))}px`
+        `${parseFloat(getComputedStyle(element).getPropertyValue('--space-4'))}px`
       )
       await expect(group).toHaveCSS('padding-left', defaultPadding)
       await expect(group).toHaveCSS('padding-right', defaultPadding)

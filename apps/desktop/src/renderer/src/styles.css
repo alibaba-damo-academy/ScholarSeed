@@ -5,6 +5,7 @@
 @source '../../../../../packages/ui/painter.tsx';
 @source '../../../../../packages/ui/preview/page.jsx';
 @source '../../../../../packages/ui/preview/bindings.jsx';
+@source not '../../../scripts/ci';
 
 * {
   box-sizing: border-box;
@@ -116,7 +117,7 @@ a:active {
 .answer-selection-preview {
   overflow: hidden;
   max-width: 300px;
-  color: var(--text-2);
+  color: var(--legacy-text-2);
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -128,7 +129,7 @@ a:active {
 }
 .answer-selection-notice {
   max-width: 280px;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-size: 11px;
 }
 .answer-annotation-marker.vds-button {
@@ -143,7 +144,7 @@ a:active {
   vertical-align: super;
 }
 .message-rewind-button {
-  color: color-mix(in srgb, var(--text-3) 82%, transparent);
+  color: color-mix(in srgb, var(--legacy-text-3) 82%, transparent);
 }
 
 @keyframes tool-run-enter {
@@ -173,7 +174,7 @@ a:active {
 }
 .turn-artifacts-label {
   margin-bottom: 7px;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-size: 10px;
   font-weight: 650;
   letter-spacing: 0.08em;
@@ -235,12 +236,12 @@ a:active {
   font-weight: 650;
 }
 .turn-artifact-meta {
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-size: 9.5px;
 }
 .turn-artifact-open {
   display: inline-flex;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
 }
 
 @container conversation-stream (max-width: 44rem) {
@@ -394,7 +395,7 @@ a:active {
 .chip {
   background: transparent;
   border: 1px solid transparent;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   border-radius: 5px;
   padding: 3px 8px;
   font-size: 10px;
@@ -404,7 +405,7 @@ a:active {
 }
 .chip:hover {
   background: var(--hover-bg);
-  color: var(--text-2);
+  color: var(--legacy-text-2);
 }
 
 /* keyframes (verbatim from comp; petSpark uses the 2nd/centered definition) */
@@ -617,7 +618,7 @@ a:active {
 .vds-control {
   border: 1px solid var(--border-soft);
   background: var(--bg-2);
-  color: var(--text-2);
+  color: var(--legacy-text-2);
   border-radius: var(--radius);
   box-shadow:
     0 1px 1.5px rgb(70 56 30 / 0.08),
@@ -632,7 +633,7 @@ a:active {
   border-radius: var(--radius);
   border: 1px solid var(--border-soft);
   background: var(--bg-2);
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   box-shadow:
     0 1px 1.5px rgb(70 56 30 / 0.08),
     inset 0 1px 0 rgb(255 255 255 / 0.45);
@@ -699,7 +700,7 @@ a:active {
   border: 1px solid var(--border-soft);
   border-radius: 8px;
   background: var(--bg);
-  color: var(--text-2);
+  color: var(--legacy-text-2);
 }
 .sidebar-project-name {
   flex: 1;
@@ -728,7 +729,7 @@ a:active {
   padding: 7px 8px;
   border: 0;
   border-radius: 7px;
-  color: var(--text-2);
+  color: var(--legacy-text-2);
   text-align: left;
 }
 .sidebar-project-option-name {
@@ -783,13 +784,13 @@ a:active {
 .projects-heading h1 {
   margin: 0;
   color: var(--text);
-  font-family: var(--font-serif);
+  font-family: var(--legacy-font-serif);
   font-size: clamp(27px, 2.5vw, 35px);
   font-weight: 500;
   letter-spacing: -0.02em;
 }
 .projects-heading > span {
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-size: 12px;
 }
 .projects-scope {
@@ -808,7 +809,7 @@ a:active {
   border: 1px solid var(--border-soft);
   border-radius: 8px;
   background: var(--bg-2);
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   box-sizing: border-box;
   -webkit-app-region: no-drag;
 }
@@ -823,7 +824,7 @@ a:active {
   font-size: 12px;
 }
 .projects-search input::placeholder {
-  color: var(--text-3);
+  color: var(--legacy-text-3);
 }
 .projects-create {
   min-height: 36px;
@@ -912,7 +913,7 @@ a:active {
 .project-card-description {
   min-height: 40px;
   margin-top: 13px;
-  color: var(--text-2);
+  color: var(--legacy-text-2);
   font-size: 11.5px;
   line-height: 1.65;
 }
@@ -920,7 +921,7 @@ a:active {
   overflow: hidden;
   margin-top: auto;
   padding: 10px 0 9px;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-family: var(--font-mono);
   font-size: 10.5px;
   text-overflow: ellipsis;
@@ -933,7 +934,7 @@ a:active {
   justify-content: space-between;
   gap: 12px;
   border-top: 1px solid var(--border-soft);
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-size: 10.5px;
 }
 .project-card-edit {
@@ -947,7 +948,7 @@ a:active {
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
 }
 .project-card-add {
   min-height: 178px;
@@ -958,11 +959,11 @@ a:active {
   gap: 9px;
   border-style: dashed;
   background: transparent;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font: inherit;
 }
 .project-card-add strong {
-  color: var(--text-2);
+  color: var(--legacy-text-2);
   font-size: 14px;
 }
 .project-card-add span {
@@ -973,7 +974,7 @@ a:active {
   min-height: 180px;
   display: grid;
   place-items: center;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-size: 12px;
 }
 @media (max-width: 860px) {
@@ -1001,7 +1002,7 @@ a:active {
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: var(--text-4);
+  color: var(--legacy-text-4);
   font-size: 12px;
   text-align: left;
   cursor: pointer;
@@ -1037,7 +1038,7 @@ a:active {
   border-bottom: 0;
   border-radius: 8px 8px 0 0;
   background: transparent;
-  color: var(--text-2);
+  color: var(--legacy-text-2);
 }
 .file-preview-tab.is-active {
   border-color: var(--border-soft);
@@ -1083,12 +1084,12 @@ a:active {
   display: grid;
   place-items: center;
   border-radius: 5px;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
 }
 .file-preview-tab-close:hover,
 .file-preview-tab-close:focus-visible {
   background: var(--hover-bg);
-  color: var(--text-2);
+  color: var(--legacy-text-2);
   outline: none;
 }
 .file-preview-tabbar-spacer {
@@ -1105,7 +1106,7 @@ a:active {
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: var(--text-2);
+  color: var(--legacy-text-2);
 }
 .file-preview-header {
   flex: none;
@@ -1132,7 +1133,7 @@ a:active {
 .file-preview-meta {
   margin-top: 3px;
   overflow: hidden;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-size: 10.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1145,7 +1146,7 @@ a:active {
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: var(--text-2);
+  color: var(--legacy-text-2);
 }
 .file-preview-body {
   flex: 1;
@@ -1267,7 +1268,7 @@ a:active {
    原先写在 Icon 组件的内联 style 里，导致外部 CSS 永远覆盖不了；
    移到这里后外观不变，但父元素/更具体的选择器可以正常覆盖。 */
 .vds-icon {
-  color: var(--text-3);
+  color: var(--legacy-text-3);
 }
 .vds-selection-action-result {
   display: grid;
@@ -1282,6 +1283,6 @@ a:active {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  color: var(--text-2);
+  color: var(--legacy-text-2);
   font-size: 13px;
 }

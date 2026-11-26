@@ -84,14 +84,14 @@ export function OverviewSample({
   const groups = type === 'all' ? types : [type]
   return (
     <div
-      className="mx-auto w-[var(--vds-task-overview-width)] max-w-full"
+      className="mx-auto w-[var(--task-overview-width)] max-w-full"
       data-testid="overview-sample"
       data-state={state}
     >
       <ScrollArea
         overlay
         shadow="auto"
-        className="max-h-[var(--vds-task-overview-max-height)]"
+        className="max-h-[var(--task-overview-max-height)]"
         verticalControls={{
           previous: t('overview.scrollUp', { ns: 'components' }),
           next: t('overview.scrollDown', { ns: 'components' }),
@@ -99,7 +99,7 @@ export function OverviewSample({
         }}
         viewportProps={{ 'aria-label': t('processTemplate.fullOverview') }}
       >
-        <div className="grid gap-[var(--vds-space-1)] py-[var(--vds-space-2)]">
+        <div className="grid gap-[var(--space-1)] py-[var(--space-2)]">
           {groups.map((kind) => {
             const Icon = icons[kind]
             const rows = OVERVIEW_KEYS[kind].map((key) => t(key))
@@ -174,7 +174,7 @@ export function OverviewScenes(): JSX.Element {
     preview: <OverviewSample key={`${type}-${state}-${revision}`} type={type} state={state} />,
   })
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-8)]">
+    <div className="grid min-w-0 gap-[var(--space-8)]">
       <ExampleCategories
         label={t('contextExamples.categories')}
         value="type"

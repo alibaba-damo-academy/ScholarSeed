@@ -77,7 +77,7 @@ export function ArchivedConversation({
         <>
           <header
             style={props.hideHeader ? { display: 'none' } : undefined}
-            className="flex h-[var(--vds-workbench-header-height)] shrink-0 items-center border-b border-[var(--vds-divider-default)] px-[var(--vds-space-4)]"
+            className="flex h-[var(--workbench-header-height)] shrink-0 items-center border-b border-[var(--divider-default)] px-[var(--space-4)]"
           >
             <EllipsisText>{sessionDisplayTitle(task, assistantText)}</EllipsisText>
           </header>

@@ -1004,7 +1004,7 @@ export function Browser({
       aria-label={t('title')}
       aria-busy={pending}
       data-testid="browser-workspace"
-      className="flex h-full min-h-0 min-w-0 flex-col bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] text-[var(--vds-text-primary)]"
+      className="flex h-full min-h-0 min-w-0 flex-col bg-[var(--bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--bg-page)] text-[var(--text-primary)]"
       onKeyDown={(event) => {
         if (
           !event.nativeEvent.isComposing &&
@@ -1065,10 +1065,10 @@ export function Browser({
           <Globe
             aria-hidden="true"
             data-testid="browser-address-icon"
-            className="pointer-events-none absolute left-[var(--vds-space-3)] top-1/2 z-[var(--vds-z-local-control)] size-[var(--vds-icon-7)] -translate-y-1/2 text-[var(--vds-text-tertiary)]"
+            className="pointer-events-none absolute left-[var(--space-3)] top-1/2 z-[var(--z-local-control)] size-[var(--icon-7)] -translate-y-1/2 text-[var(--text-tertiary)]"
           />
           <Input
-            className="min-w-0 truncate pl-[var(--vds-space-8)] !font-[var(--vds-fw-regular)] focus:text-clip"
+            className="min-w-0 truncate pl-[var(--space-8)] !font-[var(--fw-regular)] focus:text-clip"
             ref={input}
             aria-label={t('address')}
             aria-describedby={
@@ -1368,7 +1368,7 @@ export function Browser({
         {initialLoading && (
           <div
             role="status"
-            className="absolute inset-0 flex items-center justify-center gap-[var(--vds-space-2)]"
+            className="absolute inset-0 flex items-center justify-center gap-[var(--space-2)]"
           >
             <Spinner aria-label={t('loading')} />
             <span>{t('loading')}</span>

@@ -7,12 +7,12 @@
 }
 
 :root {
-  --vds-font-icon: 'iconfont';
-  --vds-font-icon-size: 16px;
-  --vds-type-caption-size: var(--vds-font-caption);
-  --vds-type-caption-line: var(--vds-lh-caption);
-  --vds-type-body-size: var(--vds-font-body-lv2);
-  --vds-type-body-line: var(--vds-lh-body-lv2);
-  --vds-type-title-size: var(--vds-font-title);
-  --vds-type-title-line: var(--vds-lh-title);
+  --font-icon: 'iconfont';
+  --font-icon-size: 16px;
+  --type-caption-size: var(--font-caption);
+  --type-caption-line: var(--lh-caption);
+  --type-body-size: var(--font-body-lv2);
+  --type-body-line: var(--lh-body-lv2);
+  --type-title-size: var(--font-title);
+  --type-title-line: var(--lh-title);
 }

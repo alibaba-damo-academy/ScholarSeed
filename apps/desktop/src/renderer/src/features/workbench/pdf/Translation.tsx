@@ -69,7 +69,7 @@ export function Translation({
       <React.Fragment key={sentence.source_id ?? `${sentence.source_text}:${index}`}>
         <span
           {...locate(sentence)}
-          className={`cursor-text box-decoration-clone focus-visible:outline-[var(--vds-border-brand)] ${sentence.heading ? 'font-[var(--vds-fw-medium)]' : ''} ${selected(sentence) ? 'bg-[var(--vds-brand-light-bg-default)]' : ''}`}
+          className={`cursor-text box-decoration-clone focus-visible:outline-[var(--border-brand)] ${sentence.heading ? 'font-[var(--fw-medium)]' : ''} ${selected(sentence) ? 'bg-[var(--brand-light-bg-default)]' : ''}`}
         >
           {sentence.translated_spans?.length &&
           sentence.translated_spans.map((span) => span.text).join('') === sentence.translated_text
@@ -89,7 +89,7 @@ export function Translation({
       return (
         <React.Fragment key={node.id}>
           <p
-            className="mb-[var(--vds-space-3)] text-justify last:mb-0"
+            className="mb-[var(--space-3)] text-justify last:mb-0"
             data-translation-paragraph={node.id}
           >
             {text(node.sentences)}
@@ -104,21 +104,21 @@ export function Translation({
         key={node.id}
         open={open}
         onOpenChange={(value) => toggle(node.id, !value)}
-        className="mb-[var(--vds-space-3)] !gap-[var(--vds-space-1)] last:mb-0"
+        className="mb-[var(--space-3)] !gap-[var(--space-1)] last:mb-0"
         data-translation-section={node.id}
       >
         <div
-          className={`group/translation-heading relative min-w-0 ${node.level > 1 ? '[--pdf-translation-heading-size:var(--vds-pdf-translation-body-font-size)]' : '[--pdf-translation-heading-size:var(--vds-pdf-translation-heading-font-size)]'}`}
+          className={`group/translation-heading relative min-w-0 ${node.level > 1 ? '[--pdf-translation-heading-size:var(--pdf-translation-body-font-size)]' : '[--pdf-translation-heading-size:var(--pdf-translation-heading-font-size)]'}`}
         >
           <div
             role="heading"
             aria-level={node.level}
-            className="min-w-0 py-[var(--vds-space-1)] text-[length:var(--pdf-translation-heading-size)] font-[var(--vds-fw-medium)] leading-[var(--vds-pdf-translation-heading-line-height)]"
+            className="min-w-0 py-[var(--space-1)] text-[length:var(--pdf-translation-heading-size)] font-[var(--fw-medium)] leading-[var(--pdf-translation-heading-line-height)]"
           >
             <span
               {...locate(node.sentences[0])}
               className={
-                selected(node.sentences[0]) ? 'bg-[var(--vds-brand-light-bg-default)]' : undefined
+                selected(node.sentences[0]) ? 'bg-[var(--brand-light-bg-default)]' : undefined
               }
             >
               {title}
@@ -130,11 +130,11 @@ export function Translation({
               icon={<ChevronDown className={open ? undefined : '-rotate-90'} />}
               size="xs"
               variant="ghostIcon"
-              className="pointer-events-none absolute right-full top-[calc(var(--vds-space-1)+var(--pdf-translation-heading-size)*var(--vds-pdf-translation-heading-line-height)/2)] -translate-y-1/2 opacity-0 group-hover/translation-heading:pointer-events-auto group-hover/translation-heading:opacity-[var(--vds-opacity-full)] group-focus-within/translation-heading:pointer-events-auto group-focus-within/translation-heading:opacity-[var(--vds-opacity-full)]"
+              className="pointer-events-none absolute right-full top-[calc(var(--space-1)+var(--pdf-translation-heading-size)*var(--pdf-translation-heading-line-height)/2)] -translate-y-1/2 opacity-0 group-hover/translation-heading:pointer-events-auto group-hover/translation-heading:opacity-[var(--opacity-full)] group-focus-within/translation-heading:pointer-events-auto group-focus-within/translation-heading:opacity-[var(--opacity-full)]"
             />
           </CollapsibleTrigger>
         </div>
-        <CollapsibleContent className="!rounded-none !border-0 !bg-transparent !p-0 !text-[var(--vds-text-primary)]">
+        <CollapsibleContent className="!rounded-none !border-0 !bg-transparent !p-0 !text-[var(--text-primary)]">
           {node.children.map(render)}
         </CollapsibleContent>
       </Collapsible>
@@ -142,14 +142,14 @@ export function Translation({
   }
   return (
     <div
-      className={`cursor-text select-text [overflow-wrap:anywhere] ${compact ? 'text-[length:var(--vds-pdf-translation-body-font-size)] font-[var(--vds-fw-regular)] leading-[var(--vds-pdf-translation-line-height)]' : 'text-sm leading-[var(--vds-pdf-reading-content-line-height)]'}`}
+      className={`cursor-text select-text [overflow-wrap:anywhere] ${compact ? 'text-[length:var(--pdf-translation-body-font-size)] font-[var(--fw-regular)] leading-[var(--pdf-translation-line-height)]' : 'text-sm leading-[var(--pdf-reading-content-line-height)]'}`}
       data-testid="translation-sentences"
     >
       {translationOutline(sentences).map(render)}
       {sentences.some((sentence) => sentence.emphasis_complete === false) && (
         <p
           role="status"
-          className="mt-[var(--vds-space-4)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
+          className="mt-[var(--space-4)] border-t border-[var(--divider-default)] pt-[var(--space-3)] text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]"
         >
           {t('translation.emphasisIncomplete')}
         </p>

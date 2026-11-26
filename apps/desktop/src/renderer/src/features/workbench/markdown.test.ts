@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
 import { codeLanguageLabel, normalizeMathDelimiters } from './mathematics.ts'
 import { createMarkdownImageResolver, ImageOperationError } from './api.ts'
@@ -84,17 +85,17 @@ test('Markdown paper always uses the full available width', () => {
 })
 
 test('visual Markdown uses one body font with distinct heading and body weights', () => {
-  assert.ok(markdownSource.includes('[--crepe-font-default:var(--vds-font-main)]'))
-  assert.ok(markdownSource.includes('[--crepe-font-title:var(--vds-font-main)]'))
-  assert.ok(markdownSource.includes('[&>.ProseMirror]:![font-family:var(--vds-font-main)]'))
+  assert.ok(markdownSource.includes('[--crepe-font-default:var(--font-main)]'))
+  assert.ok(markdownSource.includes('[--crepe-font-title:var(--font-main)]'))
+  assert.ok(markdownSource.includes('[&>.ProseMirror]:![font-family:var(--font-main)]'))
   assert.match(
     styles,
-    /\.vds-markdown-crepe \.katex \.cjk_fallback\s*\{[^}]*font-family: var\(--vds-font-main\)/su
+    /\.vds-markdown-crepe \.katex \.cjk_fallback\s*\{[^}]*font-family: var\(--font-main\)/su
   )
-  assert.ok(markdownSource.includes('[&>.ProseMirror]:![font-weight:var(--vds-fw-regular)]'))
+  assert.ok(markdownSource.includes('[&>.ProseMirror]:![font-weight:var(--fw-regular)]'))
   assert.ok(
     markdownSource.includes(
-      '[&>.ProseMirror_:is(h1,h2,h3,h4,h5,h6)]:![font-weight:var(--vds-fw-medium)]'
+      '[&>.ProseMirror_:is(h1,h2,h3,h4,h5,h6)]:![font-weight:var(--fw-medium)]'
     )
   )
 })
@@ -102,7 +103,7 @@ test('visual Markdown uses one body font with distinct heading and body weights'
 test('visual Markdown formulas follow body font size and inline line height', () => {
   assert.match(
     styles,
-    /\.vds-markdown-crepe \.ProseMirror \.katex\s*\{[^}]*font-size: var\(--vds-markdown-katex-font-size\)/su
+    /\.vds-markdown-crepe \.ProseMirror \.katex\s*\{[^}]*font-size: var\(--markdown-katex-font-size\)/su
   )
   assert.match(
     styles,
@@ -134,7 +135,7 @@ test('visual Markdown shows only document content while source mode uses an IDE 
   assert.match(monacoSource, /data-testid="source-document-toolbar"/u)
   assert.match(
     monacoSource,
-    /className="[^"]*bg-\[var\(--vds-bg-gray-default\)\][^"]*"\s+data-save-state=\{session.saveState\}\s+data-testid="source-document-toolbar"/u
+    /className="[^"]*bg-\[var\(--bg-gray-default\)\][^"]*"\s+data-save-state=\{session.saveState\}\s+data-testid="source-document-toolbar"/u
   )
   assert.match(monacoSource, /vds-code-document is-actions-external/u)
   assert.match(
@@ -308,7 +309,7 @@ test('visual Markdown editing provides the approved toolbar and slash commands',
     /\{toolbarActions\}\s*\{\(\(\) => \{[\s\S]*return modeControlHost \? createPortal\(control, modeControlHost\) : control\s*\}\)\(\)\}\s*<\/div>/
   )
   assert.match(markdownSource, /<div\s+className="vds-markdown-header[^"]*flex-nowrap[^"]*"/)
-  assert.match(markdownSource, /min-w-0 truncate[^"]*text-\[var\(--vds-text-tertiary\)\]/)
+  assert.match(markdownSource, /min-w-0 truncate[^"]*text-\[var\(--text-tertiary\)\]/)
   assert.doesNotMatch(markdownSource, /className="vds-markdown-ai-hint"/)
   assert.match(markdownSource, /grid-rows-\[auto_minmax\(0,1fr\)\]/)
   assert.match(markdownSource, /<Select\s+className="flex-none"\s+size="md"\s+value=\{viewKind\}/)
@@ -347,8 +348,8 @@ test('visual Markdown routes configurable shortcuts to native editor commands', 
 })
 
 test('Markdown toolbars use the shared S controls and design spacing', () => {
-  assert.match(markdownSource, /vds-markdown-header[^"\n]*gap-\[var\(--vds-space-2\)\]/u)
-  assert.match(monacoSource, /vds-code-actions[^"\n]*gap-\[var\(--vds-toolbar-icon-gap\)\]/u)
+  assert.match(markdownSource, /vds-markdown-header[^"\n]*gap-\[var\(--space-2\)\]/u)
+  assert.match(monacoSource, /vds-code-actions[^"\n]*gap-\[var\(--toolbar-icon-gap\)\]/u)
   assert.match(monacoSource, /vds-code-actions[^"\n]*!border-b-0/u)
   assert.match(monacoSource, /markdown-undo[^>]*variant="ghostIcon"\s+size="sm"/u)
   assert.match(
@@ -491,6 +492,154 @@ test('Markdown display cannot allocate an image after its editor is disposed', a
     assert.equal(createUrl.mock.callCount(), 0)
   } finally {
     resolver.dispose()
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
+})
+
+test('artifact Markdown images use publication identity, current revision and authenticated blob lifetime', async (t) => {
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { scholarseed: { getApiBase: () => 'http://localhost' } },
+  })
+  let revision = 'sha256:current'
+  const requests: URL[] = []
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, options?: RequestInit) => {
+    const url = new URL(String(input), 'http://localhost')
+    requests.push(url)
+    assert.equal(url.pathname, '/api/serve/sessions/source-session/artifacts/report-id/image')
+    assert.equal(url.searchParams.get('href'), './figures/F1.png')
+    assert.equal(url.searchParams.get('revision'), revision)
+    assert.equal(options?.credentials, 'include')
+    assert.ok(options?.signal instanceof AbortSignal)
+    return new Response('published image', { headers: { 'Content-Type': 'image/png' } })
+  })
+  const revoked: string[] = []
+  t.mock.method(URL, 'revokeObjectURL', (url: string) => {
+    revoked.push(url)
+  })
+  const resolver = createMarkdownImageResolver(
+    {
+      kind: 'session-artifact',
+      sessionId: 'source-session',
+      artifactId: 'report-id',
+      path: 'output/report.md',
+      absolutePath: '/untrusted/report.md',
+      revision: 'sha256:stale',
+    },
+    () => revision
+  )
+  try {
+    const first = resolver.resolve('./figures/F1.png')
+    assert.equal(first, resolver.resolve('./figures/F1.png'))
+    const firstUrl = await first
+    assert.match(firstUrl, /^blob:/)
+    assert.equal(requests.length, 1)
+    revision = 'sha256:saved'
+    const nextUrl = await resolver.resolve('./figures/F1.png')
+    assert.match(nextUrl, /^blob:/)
+    assert.notEqual(nextUrl, firstUrl)
+    assert.equal(requests.length, 2)
+    assert.equal(resolver.resolve('https://example.com/image.png'), 'https://example.com/image.png')
+    resolver.dispose()
+    assert.deepEqual(revoked, [firstUrl, nextUrl])
+  } finally {
+    resolver.dispose()
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
+})
+
+test('artifact image failures remain explicit and directory members do not use the file resource route', async (t) => {
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { scholarseed: { getApiBase: () => 'http://localhost' } },
+  })
+  const fetchImage = t.mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response('', { status: 412 })
+  )
+  const source = {
+    kind: 'session-artifact' as const,
+    sessionId: 'session',
+    artifactId: 'report',
+    path: 'report.md',
+  }
+  const resolver = createMarkdownImageResolver(source, () => 'sha256:old')
+  const directory = createMarkdownImageResolver(
+    { ...source, memberPath: 'chapters/report.md' },
+    () => 'sha256:member'
+  )
+  const invalidMember = createMarkdownImageResolver({ ...source, memberPath: '' })
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await assert.rejects(
+        Promise.resolve(resolver.resolve('./figures/F1.png')),
+        (error: unknown) => {
+          assert.ok(error instanceof ImageOperationError)
+          assert.equal(error.status, 412)
+          return true
+        }
+      )
+    }
+    assert.equal(fetchImage.mock.callCount(), 2)
+    assert.equal(directory.resolve('./figures/F1.png'), './figures/F1.png')
+    assert.equal(invalidMember.resolve('./figures/F1.png'), './figures/F1.png')
+    assert.equal(fetchImage.mock.callCount(), 2)
+  } finally {
+    resolver.dispose()
+    directory.dispose()
+    invalidMember.dispose()
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
+})
+
+test('normal session file preview factory resolves only through a published source image route', async (t) => {
+  const start = storeSource.indexOf(
+    '        let source: DocumentSource',
+    storeSource.indexOf('openFilePreview: (filePreview) =>')
+  )
+  const end = storeSource.indexOf('        const projectId = assistantProject', start)
+  assert.ok(start >= 0 && end > start)
+  const factory = new Function(
+    'filePreview',
+    'sessionId',
+    stripTypeScriptTypes(storeSource.slice(start, end)) + '; return source'
+  )
+  const source = factory({ path: 'output/review/report.md' }, 'source-session')
+  assert.equal(source.kind, 'session-file')
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { scholarseed: { getApiBase: () => 'http://localhost' } },
+  })
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, options?: RequestInit) => {
+    const url = new URL(String(input))
+    assert.equal(url.pathname, '/api/serve/sessions/source-session/files/image')
+    assert.equal(url.searchParams.get('path'), 'output/review/report.md')
+    assert.equal(url.searchParams.get('revision'), 'sha256:loaded')
+    assert.equal(url.searchParams.get('href'), './figures/F1.png')
+    assert.equal(options?.credentials, 'include')
+    calls += 1
+    return new Response('snapshot image', { headers: { 'Content-Type': 'image/png' } })
+  })
+  const resolver = createMarkdownImageResolver(source, () => 'sha256:loaded')
+  const citation = createMarkdownImageResolver({
+    ...source,
+    citation: { answerId: 'answer', answerRevision: 'answer-revision', handle: 'handle' },
+  })
+  try {
+    assert.match(await resolver.resolve('./figures/F1.png'), /^blob:/)
+    assert.equal(citation.resolve('./figures/F1.png'), './figures/F1.png')
+    assert.equal(calls, 1)
+  } finally {
+    resolver.dispose()
+    citation.dispose()
     if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow)
     else Reflect.deleteProperty(globalThis, 'window')
   }

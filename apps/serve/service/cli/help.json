@@ -220,7 +220,8 @@
   "task": {
     "summary": "Activate a shipped research task in the current conversation.",
     "operations": {
-      "activate": {"summary":"Activate a task using the exact loaded Skill identity and workspace.","result":"Returns the active task receipt and scope.","example":{"task_type":"precise_search","skill_name":"precise-literature-search","skill_version":"1.0.0","skill_path":"skills/precise-literature-search","workspace":"research/run-123"}}
+      "activate": {"summary":"Activate a task using the exact loaded Skill identity and workspace.","result":"Returns the active task receipt and scope.","example":{"task_type":"precise_search","skill_name":"precise-literature-search","skill_version":"1.0.0","skill_path":"skills/precise-literature-search","workspace":"research/run-123"}},
+      "observe": {"summary":"Observe one recorded execution using a dedicated read-only capability.","result":"Returns the exact execution observation, projected watermark and active state; unknown evidence never establishes active execution.","example":{"context":{"turn_id":"turn-123","generation":1,"lease_revision":1,"scope":"scope-123"},"key":"review.figures","execution_ref":"execution-123"}}
     }
   },
   "workbench": {

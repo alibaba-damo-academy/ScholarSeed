@@ -57,7 +57,7 @@ import {
 const NAVIGATION_AREAS_ID = 'navigation-areas'
 const TASK_TAB_ID = 'workspace-task'
 const TOPBAR_TRAILING_NAVIGATION_CLASS_NAME =
-  'vds-top-bar-navigation-trailing !w-auto me-[var(--vds-top-bar-actions-width)]'
+  'vds-top-bar-navigation-trailing !w-auto me-[var(--top-bar-actions-width)]'
 
 /** 标签种类 → 图标，保证同类标签视觉一致。 */
 const TAB_ICONS: Record<
@@ -181,7 +181,7 @@ export function TabBar({
               <Avatar
                 image={tab.favicon}
                 fallback={<Icon name="globe" size={16} />}
-                className="!size-[var(--vds-icon-8)] shrink-0 !rounded-none !bg-transparent"
+                className="!size-[var(--icon-8)] shrink-0 !rounded-none !bg-transparent"
               />
             ) : tab.kind === 'literature' ? (
               <LibraryBig size={16} strokeWidth={1.45} />
@@ -423,7 +423,7 @@ export function TabBar({
     return renderPane(
       <DocumentNavigationTabs
         aria-label={leading ? t('tabs.opened') : t('tabs.rightOpened')}
-        className={`min-w-0 flex-1 pl-[var(--vds-space-2)]${trailing ? (tabAction ? ' !flex-initial !me-0' : ` ${TOPBAR_TRAILING_NAVIGATION_CLASS_NAME}`) : ''}`}
+        className={`min-w-0 flex-1 pl-[var(--space-2)]${trailing ? (tabAction ? ' !flex-initial !me-0' : ` ${TOPBAR_TRAILING_NAVIGATION_CLASS_NAME}`) : ''}`}
         leaf={leaf}
         getTabProps={navigationTabProps}
         onClose={close}
@@ -464,7 +464,7 @@ export function TabBar({
     }
     return (
       <div
-        className="grid h-[var(--vds-workbench-header-height)] min-w-0 flex-1 overflow-hidden"
+        className="grid h-[var(--workbench-header-height)] min-w-0 flex-1 overflow-hidden"
         style={{
           gridTemplateColumns: `minmax(0, ${node.ratio}fr) ${dividerSize}px minmax(0, ${1 - node.ratio}fr)`,
         }}
@@ -472,7 +472,7 @@ export function TabBar({
         {renderSplitTabs(node.first, leading, false)}
         <div
           data-testid="navigation-split-divider"
-          className="border-b border-[var(--vds-divider-default)] bg-[var(--vds-divider-default)]"
+          className="border-b border-[var(--divider-default)] bg-[var(--divider-default)]"
         />
         {renderSplitTabs(node.second, false, trailing)}
       </div>
@@ -512,8 +512,8 @@ export function TabBar({
           aria-label={t('tabs.opened')}
           className={
             tabAction
-              ? 'pl-[var(--vds-space-2)] !flex-initial !me-0'
-              : `pl-[var(--vds-space-2)] flex-1 ${TOPBAR_TRAILING_NAVIGATION_CLASS_NAME}`
+              ? 'pl-[var(--space-2)] !flex-initial !me-0'
+              : `pl-[var(--space-2)] flex-1 ${TOPBAR_TRAILING_NAVIGATION_CLASS_NAME}`
           }
           leaf={currentRoot.kind === 'leaf' ? currentRoot : firstLeaf(currentRoot)}
           getTabProps={navigationTabProps}

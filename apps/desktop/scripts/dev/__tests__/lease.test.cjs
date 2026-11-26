@@ -75,6 +75,8 @@ test('development shutdown receipt proves interrupted Windows cleanup without we
 })
 
 test('Windows development accepts only its private final receipt and forwards explicit stop over IPC', async context => {
+  let cliPreparations = 0
+  context.mock.method(cli, 'prepareDevelopmentCLI', async () => { cliPreparations++ })
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')
   context.after(() => { Object.defineProperty(process, 'platform', platform) })
   Object.defineProperty(process, 'platform', { ...platform, value: 'win32' })
@@ -89,7 +91,7 @@ test('Windows development accepts only its private final receipt and forwards ex
     child.stdout = new (require('node:stream').PassThrough)()
     child.stderr = new (require('node:stream').PassThrough)()
     child.connected = true
-    child.send = message => { messages.push(message) }
+    child.send = (message, done) => { messages.push(message); done?.() }
     process.nextTick(() => {
       if (scenario.interrupt) process.emit('SIGINT')
       for (const message of scenario.receipts) child.emit('message', message)
@@ -117,6 +119,25 @@ test('Windows development accepts only its private final receipt and forwards ex
     assert.equal(released, scenario.release)
     assert.equal(code, scenario.release ? scenario.status : PROCESS_TREE_UNCONFIRMED_EXIT)
     assert.deepEqual(messages, scenario.interrupt ? [{ kind: 'development-stop', version: 1, signal: 'SIGINT' }] : [])
+  }
+  const name = 'SCHOLARSEED_DEVELOPMENT_SCOPE'
+  const previous = process.env[name]
+  process.env[name] = 'a8dd3128-2c67-4db2-863e-6e05e5855b9c'
+  try {
+    scenario = { receipts: [{ kind: 'development-lease-request', version: 1 }, receipt], status: 143 }
+    let admissions = 0
+    const code = await start(path.resolve(__dirname, '../supervision.mjs'), [], {
+      completion() { return { id: 'unit-lease' } },
+      release() { assert.fail('the terminating Windows runner must not reopen global admission') }
+    }, true, () => {
+      assert.equal(cliPreparations, 1)
+      admissions++
+    })
+    assert.equal(admissions, 1)
+    assert.equal(code, 143)
+  } finally {
+    if (previous === undefined) delete process.env[name]
+    else process.env[name] = previous
   }
 })
 

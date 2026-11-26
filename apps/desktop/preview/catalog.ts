@@ -803,6 +803,19 @@ const CONVERSATION_SCENARIOS: readonly PreviewScenario[] = [
   },
   {
     ...scenario(
+      'conversation-subagents',
+      zh.conversationSubagents,
+      ['running', 'disconnected', 'reconnecting', 'cancelled', 'recovered', 'completed'],
+      [zh.conversationSubagentsStart, zh.conversationSubagentsResume],
+      [zh.conversationSubagentsScope]
+    ),
+    titleKey: 'conversationSubagents',
+    expectedKeys: ['conversationSubagentsStart', 'conversationSubagentsResume'],
+    limitationKeys: ['conversationSubagentsScope'],
+    simulation: { conversation: { mode: 'subagents', disconnectAfterDeltas: 1 } },
+  },
+  {
+    ...scenario(
       'conversation-recovery',
       '断线、失败与恢复',
       ['disconnected', 'reconnecting', 'failed', 'recovered'],
@@ -2535,7 +2548,7 @@ const PRODUCT_PREVIEW_CATALOG: readonly PreviewPage[] = [
     requirementSource: REQUIREMENT_SOURCE,
     scenarios: [
       { ...scenario('components-principles', '设计原则', ['light', 'dark', 'zh', 'en', 'keyboard'], ['编辑并保存项目设计原则文档。'], ['仅修改设计原则文档。']), titleKey: 'materialsPrinciples' },
-      { ...scenario('components-colors', 'Color management', ['light', 'dark', 'zh', 'en', 'keyboard'], ['Compare and search light and dark color variables side by side.'], ['Read-only display of existing CSS tokens.']), titleKey: 'materialsColors', expectedKeys: ['colorsExpected'], limitationKeys: ['colorsLimitation'] },
+      { ...scenario('components-colors', 'Variable management', ['light', 'dark', 'zh', 'en', 'keyboard'], ['Browse CSS tokens by category and switch the local preview theme.'], ['Read-only display of existing CSS tokens.']), titleKey: 'materialsColors', expectedKeys: ['colorsExpected'], limitationKeys: ['colorsLimitation'] },
       ...(['components-states', 'components-atomic', 'components-business'] as const).map((id, index) => ({ ...scenario(
         id,
         ['会话组件', '原子组件', '业务组件'][index],

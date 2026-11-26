@@ -1,4 +1,5 @@
 import { usePortalDocument } from './portal'
+import { ChevronDown } from 'lucide-react'
 import type {
   ButtonHTMLAttributes,
   CSSProperties,
@@ -27,7 +28,6 @@ import {
   fieldClassName,
   fieldLabelClassName,
   fieldMessageClassName,
-  selectChevronClassName,
   selectClassName,
   selectCompatClassName,
   selectContentClassName,
@@ -246,6 +246,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             className={cx(
               selectClassName({ className, invalid: Boolean(error), size }),
               selectStyleClassName({ invalid: Boolean(error), size }),
+              '!pr-[var(--space-10)]',
               'peer'
             )}
             id={selectId}
@@ -260,7 +261,19 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           >
             {children}
           </select>
-          <span aria-hidden="true" className={selectChevronClassName} />
+          <ChevronDown
+            aria-hidden="true"
+            className={cx(
+              selectTriggerIconClassName,
+              'pointer-events-none absolute top-1/2 -translate-y-1/2 peer-disabled:![color:var(--text-disabled)]',
+              size === 'sm'
+                ? 'size-[var(--icon-7)] !text-[length:var(--icon-7)]'
+                : 'size-[var(--icon-8)] !text-[length:var(--icon-8)]',
+              size === 'lg'
+                ? 'right-[calc(var(--space-4)+var(--border-width-1))]'
+                : 'right-[calc(var(--space-3)+var(--border-width-1))]'
+            )}
+          />
         </span>
         {error ? (
           <span
@@ -377,10 +390,14 @@ const SelectTriggerInner = forwardRef<HTMLButtonElement, SelectTriggerProps>(
       >
         <span className={selectTriggerValueClassName}>{children}</span>
         {!hideIndicator && (
-          <IconFont
+          <ChevronDown
             aria-hidden="true"
-            className={selectTriggerIconClassName}
-            type="a-line-switch-arrow-down-s"
+            className={cx(
+              selectTriggerIconClassName,
+              context?.size === 'sm'
+                ? 'size-[var(--icon-7)] !text-[length:var(--icon-7)]'
+                : 'size-[var(--icon-8)] !text-[length:var(--icon-8)]'
+            )}
           />
         )}
       </button>
@@ -533,7 +550,7 @@ export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
               className="max-h-[inherit] [&:not(:hover)>[role=scrollbar]:not(:focus-within)]:invisible"
               viewportProps={{ 'aria-label': props['aria-label'], tabIndex: -1 }}
             >
-              <div className="grid gap-[var(--vds-space-1)] p-[var(--vds-space-1)]">{children}</div>
+              <div className="grid gap-[var(--space-1)] p-[var(--space-1)]">{children}</div>
             </ScrollArea>
           ) : (
             children
@@ -578,7 +595,7 @@ export const SelectItem = forwardRef<HTMLDivElement, SelectItemProps>(
         className={cx(
           selectItemBaseClassName,
           selected && selectItemSelectedClassName,
-          disabled && 'pointer-events-none opacity-[var(--vds-opacity-disabled)]',
+          disabled && 'pointer-events-none opacity-[var(--opacity-disabled)]',
           className
         )}
         data-value={value}

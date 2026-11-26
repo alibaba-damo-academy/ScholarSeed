@@ -11,28 +11,28 @@ import { cx } from '../ui/utils'
 import { FileContextMenu } from './FileContextMenu'
 
 const PAGE_CLASS_NAME =
-  'absolute inset-[var(--vds-space-0)] z-[var(--vds-z-workspace-files)] flex flex-col bg-[var(--vds-surface-raised)]'
+  'absolute inset-[var(--space-0)] z-[var(--z-workspace-files)] flex flex-col bg-[var(--surface-raised)]'
 const HEADER_CLASS_NAME =
   'flex min-h-[58px] items-center gap-[10px] border-b border-[var(--border-soft)] px-[20px]'
 const TITLE_WRAP_CLASS_NAME = 'min-w-0 flex-1'
-const TITLE_CLASS_NAME = 'text-[14px] font-[var(--vds-fw-medium)] text-[var(--text)]'
+const TITLE_CLASS_NAME = 'text-[14px] font-[var(--fw-medium)] text-[var(--text)]'
 const ROOT_CLASS_NAME =
-  'mt-[2px] overflow-hidden text-ellipsis whitespace-nowrap text-[10.5px] text-[var(--text-3)]'
+  'mt-[2px] overflow-hidden text-ellipsis whitespace-nowrap text-[10.5px] text-[var(--legacy-text-3)]'
 const CRUMBS_CLASS_NAME =
   'flex min-h-[42px] items-center gap-[5px] border-b border-[var(--border-soft)] px-[22px] text-[11px]'
-const CRUMB_SEPARATOR_CLASS_NAME = 'text-[var(--text-3)]'
+const CRUMB_SEPARATOR_CLASS_NAME = 'text-[var(--legacy-text-3)]'
 const MAIN_CLASS_NAME = 'min-h-0 flex-1 overflow-auto px-[20px] pb-[28px] pt-[14px]'
 const EMPTY_CLASS_NAME = 'grid min-h-full place-items-center'
 const LIST_CLASS_NAME =
   'mx-auto max-w-[920px] overflow-hidden rounded-[10px] border border-[var(--border-soft)] bg-[var(--bg-2)]'
 const ROW_CLASS_NAME =
-  'box-border flex min-h-[42px] w-full items-center gap-[9px] border-0 border-b border-[var(--border-soft)] bg-transparent px-[12px] py-[10px] text-[11.5px] text-[var(--text-2)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)]'
-const ROW_CONTAINER_CLASS_NAME = cx(ROW_CLASS_NAME, 'p-[var(--vds-space-0)]')
+  'box-border flex min-h-[42px] w-full items-center gap-[9px] border-0 border-b border-[var(--border-soft)] bg-transparent px-[12px] py-[10px] text-[11.5px] text-[var(--legacy-text-2)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)]'
+const ROW_CONTAINER_CLASS_NAME = cx(ROW_CLASS_NAME, 'p-[var(--space-0)]')
 const OPEN_BUTTON_CLASS_NAME =
-  'flex min-w-0 flex-1 items-center gap-[9px] border-0 bg-transparent px-[12px] py-[10px] text-left text-[var(--text-2)] shadow-none'
+  'flex min-w-0 flex-1 items-center gap-[9px] border-0 bg-transparent px-[12px] py-[10px] text-left text-[var(--legacy-text-2)] shadow-none'
 const FILE_NAME_CLASS_NAME =
   'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[11.5px]'
-const FILE_SIZE_CLASS_NAME = 'text-[9.5px] text-[var(--text-3)]'
+const FILE_SIZE_CLASS_NAME = 'text-[9.5px] text-[var(--legacy-text-3)]'
 
 function joinPath(base: string, name: string): string {
   return base ? `${base}/${name}` : name
@@ -234,7 +234,7 @@ export function WorkspaceFiles(): React.JSX.Element {
                     </Button>
                     {!item.dir && (
                       <Button
-                        className="mr-[var(--vds-space-2)]"
+                        className="mr-[var(--space-2)]"
                         size="sm"
                         variant="outline"
                         data-testid={`workspace-system-open-${fileTestId(relative)}`}
@@ -244,7 +244,7 @@ export function WorkspaceFiles(): React.JSX.Element {
                       </Button>
                     )}
                     <Button
-                      className="mr-[var(--vds-space-2)]"
+                      className="mr-[var(--space-2)]"
                       size="sm"
                       variant="outline"
                       data-testid={`workspace-reveal-${fileTestId(relative)}`}

@@ -23,7 +23,7 @@ export const PDF_COPY_FEEDBACK_DURATION_MS = 3_000
 export type PdfTool = PdfTextMarkStyle | typeof PDF_COMMENT_TOOL
 
 const TOOL_HOVER_CLASS_NAME =
-  'enabled:hover:![background:var(--vds-other-overlay-1)] aria-pressed:enabled:![background:var(--vds-surface-active)] aria-pressed:enabled:hover:![background:var(--vds-surface-active)]'
+  'enabled:hover:![background:var(--other-overlay-1)] aria-pressed:enabled:![background:var(--surface-active)] aria-pressed:enabled:hover:![background:var(--surface-active)]'
 
 export function PdfSelectionActions({
   children,
@@ -31,7 +31,7 @@ export function PdfSelectionActions({
   children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <div className="contents [--vds-control-padding-sm:0_calc(var(--vds-space-1)*1.5)] [&_button]:!h-[var(--vds-control-height-sm)] [&_button]:!text-[length:var(--vds-font-body-lv1)] [&_button:not(.vds-icon-button)]:!text-[var(--vds-text-primary)] [&_button_svg]:!text-[var(--vds-icon-outline-default)] [&_button_.vds-icon]:!text-[var(--vds-icon-outline-default)] [&_button[aria-pressed=true]]:!bg-[var(--vds-surface-active)] [&_.vds-icon-button]:!w-[var(--vds-control-height-sm)] [&_.vds-icon-button[aria-pressed=true]_svg]:!text-[var(--vds-text-primary)] [&_.vds-icon-button[aria-pressed=true]_.vds-icon]:!text-[var(--vds-text-primary)]">
+    <div className="contents [--control-padding-sm:0_calc(var(--space-1)*1.5)] [&_button]:!h-[var(--control-height-sm)] [&_button]:!text-[length:var(--font-body-lv1)] [&_button:not(.vds-icon-button)]:!text-[var(--text-primary)] [&_button_svg]:!text-[var(--icon-outline-default)] [&_button_.vds-icon]:!text-[var(--icon-outline-default)] [&_button[aria-pressed=true]]:!bg-[var(--surface-active)] [&_.vds-icon-button]:!w-[var(--control-height-sm)] [&_.vds-icon-button[aria-pressed=true]_svg]:!text-[var(--text-primary)] [&_.vds-icon-button[aria-pressed=true]_.vds-icon]:!text-[var(--text-primary)]">
       {children}
     </div>
   )
@@ -71,7 +71,7 @@ export function PdfSelectionMenu({
         align="end"
         aria-label={t('selectionMore')}
       >
-        <div className="flex items-center gap-[var(--vds-space-6)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)]">
+        <div className="flex items-center gap-[var(--space-6)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--font-body-lv2)] text-[var(--text-primary)]">
           <span>{t('selectionAutomatic')}</span>
           <Switch
             label={t('selectionAutomatic')}
@@ -147,13 +147,13 @@ export function PdfTools({
           <PopoverTrigger asChild>
             <IconButton
               data-pdf-color-trigger
-              className={`${TOOL_HOVER_CLASS_NAME} [&.vds-icon-button[data-pdf-color-trigger]]:!w-auto !min-w-0 !border-0 !px-[var(--vds-space-1)] !text-[var(--vds-icon-outline-default)] [&>span]:!w-auto`}
+              className={`${TOOL_HOVER_CLASS_NAME} [&.vds-icon-button[data-pdf-color-trigger]]:!w-auto !min-w-0 !border-0 !px-[var(--space-1)] !text-[var(--icon-outline-default)] [&>span]:!w-auto`}
               label={label}
               title={undefined}
               icon={
-                <span className="inline-flex items-center gap-[var(--vds-space-half)]">
+                <span className="inline-flex items-center gap-[var(--space-half)]">
                   <span
-                    className="block aspect-square size-[calc(var(--vds-space-2)+var(--vds-space-half))] shrink-0 rounded-full border border-[var(--vds-border-default)] bg-[var(--pdf-tool-color)]"
+                    className="block aspect-square size-[calc(var(--space-2)+var(--space-half))] shrink-0 rounded-full border border-[var(--border-default)] bg-[var(--pdf-tool-color)]"
                     style={
                       { '--pdf-tool-color': PDF_MARK_COLORS[selectedColor] } as React.CSSProperties
                     }
@@ -168,7 +168,7 @@ export function PdfTools({
           </PopoverTrigger>
         </Tooltip>
         <PopoverContent
-          className="grid-flow-col grid-rows-1 gap-[var(--vds-space-1)] p-[var(--vds-space-2)]"
+          className="grid-flow-col grid-rows-1 gap-[var(--space-1)] p-[var(--space-2)]"
           aria-label={label}
         >
           {PDF_MARK_PALETTE.map((color) => (
@@ -180,7 +180,7 @@ export function PdfTools({
               variant={selectedColor === color.name ? 'secondary' : 'ghost'}
               icon={
                 <span
-                  className="block aspect-square size-[calc(var(--vds-space-4)+var(--vds-space-half))] shrink-0 rounded-full border border-[var(--vds-border-default)] bg-[var(--pdf-tool-color)]"
+                  className="block aspect-square size-[calc(var(--space-4)+var(--space-half))] shrink-0 rounded-full border border-[var(--border-default)] bg-[var(--pdf-tool-color)]"
                   style={{ '--pdf-tool-color': color.hex } as React.CSSProperties}
                 />
               }
@@ -201,7 +201,7 @@ export function PdfTools({
   }
   return (
     <span
-      className="inline-flex items-center gap-[var(--vds-toolbar-icon-gap)]"
+      className="inline-flex items-center gap-[var(--toolbar-icon-gap)]"
       data-pdf-annotation-tools
     >
       {section !== 'comment' &&
@@ -242,7 +242,7 @@ export function PdfTools({
       {compact && section === 'all' && (
         <Divider
           orientation="vertical"
-          className="!self-center !min-h-0 !h-[var(--vds-lh-body-lv1)] [--vds-divider-margin-vertical:0_var(--vds-space-1)]"
+          className="!self-center !min-h-0 !h-[var(--lh-body-lv1)] [--divider-margin-vertical:0_var(--space-1)]"
         />
       )}
       {section !== 'marks' && (
@@ -264,7 +264,7 @@ export function PdfTools({
       {compact && section === 'all' && (
         <Divider
           orientation="vertical"
-          className="!self-center !min-h-0 !h-[var(--vds-lh-body-lv1)] [--vds-divider-margin-vertical:0_var(--vds-space-1)]"
+          className="!self-center !min-h-0 !h-[var(--lh-body-lv1)] [--divider-margin-vertical:0_var(--space-1)]"
         />
       )}
     </span>

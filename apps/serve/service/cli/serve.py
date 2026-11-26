@@ -451,6 +451,14 @@ def serve_main(argv: Optional[List[str]] = None) -> int:
             raise
         return None
 
+    async def prepare_update(generation: str) -> None:
+        await app.state.memory_reflection.prepare_for_update()
+        await app.state.session_service.prepare_for_update_shutdown(generation)
+
+    def resume_update(generation: str) -> None:
+        app.state.session_service.resume_after_update_shutdown(generation)
+        app.state.memory_reflection.start()
+
     ProductServer(
         uvicorn.Config(app, host=args.host, port=args.port, log_level=log_level),
         app.state.activities,
@@ -466,9 +474,9 @@ def serve_main(argv: Optional[List[str]] = None) -> int:
                 system_resumed=app.state.system_resumed,
                 interrupt_running=app.state.session_service.interrupt_running_for_update,
                 drain_attachments=app.state.runtime_service.drain_for_update,
-                prepare_update=app.state.session_service.prepare_for_update_shutdown,
+                prepare_update=prepare_update,
                 check_update_storage=check_update_storage,
-                resume_update=app.state.session_service.resume_after_update_shutdown,
+                resume_update=resume_update,
                 toolchain_complete=(
                     app.state.runtime_service.toolchain.complete if args.await_toolchain else None
                 ),

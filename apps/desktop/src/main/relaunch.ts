@@ -1,6 +1,6 @@
 // Squirrel/launchd 不保留 argv 或环境变量；只交接存储选择和显式本机 CDP 端口。
 import { createHash } from 'node:crypto'
-import { opendirSync, realpathSync, rmSync } from 'node:fs'
+import { lstatSync, opendirSync, realpathSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { beginDomains, type DomainNative } from '../../native/domains.cjs'
 import { uncertainRelease } from '../../native/reclamation.cjs'
@@ -169,19 +169,23 @@ function finishUpdateLaunch(
   expected: Buffer,
   replacement?: Buffer
 ): void {
-  const writer = acquireDirectoryWriter(native, coordinator, directory)
+  const writer = acquireDirectoryWriter(native, coordinator, directory, !replacement)
   try {
     const pin = native.pin(directory, false)
     try {
       const lock = native.acquireAt(pin, CONTEXT_LOCK, true)
       try {
+        const path = join(directory, CONTEXT_FILE)
+        const identity = lstatSync(path, { bigint: true, throwIfNoEntry: false })
         const current = native.readAt(pin, CONTEXT_FILE, MAX_BYTES)
-        if (current && !current.equals(expected))
+        if (Boolean(identity) !== Boolean(current) || (current && !current.equals(expected)))
           throw new Error('Mac update launch context changed')
         if (replacement) {
           if (!current) throw new Error('Mac update launch context missing')
-          writeRecord(join(directory, CONTEXT_FILE), replacement)
-        } else rmSync(join(directory, CONTEXT_FILE), { force: true })
+          writeRecord(path, replacement)
+        } else if (identity) {
+          writer.consume(CONTEXT_FILE, expected, String(identity.dev), String(identity.ino))
+        }
       } finally {
         native.release(lock)
       }
