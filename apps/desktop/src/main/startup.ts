@@ -35,6 +35,18 @@ function startupDocument(): string {
       :root { color-scheme: light dark; }
       * { box-sizing: border-box; }
       body { margin: 0; min-height: 100vh; display: grid; place-items: center; overflow: hidden; background: #f8f8f5; color: #171716; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }
+      ${
+        windows
+          ? ''
+          : `
+      body:not([data-failed])::before {
+        content: "";
+        position: fixed;
+        inset: 0 0 auto 84px; /* Leave room for the native window controls. */
+        height: 44px;
+        -webkit-app-region: drag;
+      }`
+      }
       main { width: min(100%, 360px); display: grid; justify-items: center; gap: 16px; text-align: center; }
       .mark { width: 46px; height: 46px; display: block; object-fit: contain; }
       h1 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
