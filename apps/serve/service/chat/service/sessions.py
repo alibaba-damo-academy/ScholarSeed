@@ -3583,6 +3583,7 @@ class SessionService:
         )
         directory = resolve_child(root, path)
         items = {}
+        publications = {}
         for artifact in artifacts:
             target = Path(artifact.canonical_path)
             if not target.is_relative_to(directory) or not target.is_file() or target.is_symlink():
@@ -3590,6 +3591,16 @@ class SessionService:
             relative = target.relative_to(directory).as_posix()
             if any(part.startswith(".") for part in Path(relative).parts):
                 continue
+            if artifact.status is ArtifactStatus.PUBLISHED:
+                publications[relative] = artifact
+            publication = publications.get(relative)
+            # Delayed file observations can describe the same published bytes.
+            if (
+                publication is not None
+                and artifact.content_sha256
+                and artifact.content_sha256 == publication.content_sha256
+            ):
+                artifact = publication
             metadata = target.stat()
             items[relative] = {
                 "name": relative,
