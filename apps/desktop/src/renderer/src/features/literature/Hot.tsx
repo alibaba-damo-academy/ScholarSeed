@@ -47,6 +47,7 @@ import {
   HOT_ALL,
   categoryLabel,
   hotPaperDate,
+  hotPaperInterpretation,
   hotSearchPaper,
   paperCategories,
   relatedSearchPaper,
@@ -254,6 +255,7 @@ function HotCard({
   const categories = paperCategories(paper, language)
   const metadata = hotSearchPaper(paper)
   const date = hotPaperDate(paper.pubdate)
+  const interpretation = hotPaperInterpretation(paper, language)
   return (
     <Card
       data-testid={`hot-paper-${paper.id}`}
@@ -306,11 +308,16 @@ function HotCard({
             {paper.title}
           </EllipsisText>
         </h2>
-        {/* Future one-sentence interpretation belongs here; retain this existing typography and truncation. */}
         <p className="relative m-0 h-[var(--lh-body-lv1)] shrink-0 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
-          <EllipsisText tooltipPortalled wrapperClassName="pointer-events-auto !block !w-full">
-            {paper.abstract}
-          </EllipsisText>
+          {interpretation ? (
+            <EllipsisText tooltipPortalled wrapperClassName="pointer-events-auto !block !w-full">
+              {interpretation}
+            </EllipsisText>
+          ) : (
+            <span className="text-[var(--text-placeholder)]">
+              {t('discovery.hot.interpretationPlaceholder')}
+            </span>
+          )}
         </p>
         <div className="relative flex min-w-0 items-center gap-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
           {paper.venue_name && (

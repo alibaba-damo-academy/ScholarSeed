@@ -79,7 +79,7 @@ const TOASTER_STYLE_CLASS_NAME = [
 ].join(' ')
 // icon 与标题首行顶对齐: 不加额外 margin, 直接随行顶排列。
 const TOAST_ICON_CLASS_NAME =
-  'vds-toast__icon [width:16px] [height:16px] [font-size:16px] [line-height:var(--lh-body-lv1)]'
+  'vds-toast__icon inline-flex w-[var(--icon-6)] h-[var(--lh-body-lv1)] items-center justify-center !text-[length:var(--icon-6)] !leading-none'
 const TOAST_ICON_TONE_CLASS_NAMES: Record<ToastTone, string> = {
   error: 'text-[var(--error-bg-default)]',
   info: 'text-[var(--notice-bg-default)]',
@@ -93,13 +93,11 @@ const TOAST_TEXT_CLASS_NAME =
   'line-clamp-2 overflow-hidden text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]'
 const TOAST_ACTION_CLASS_NAME =
   'vds-toast__action mt-[var(--space-1)] flex flex-wrap gap-[var(--space-2)]'
-// 关闭按钮与弹窗(Dialog)关闭按钮同尺寸: 32px 命中区 + 14px 字形,
-// 绝对定位右上角; top-[4px] 使字形顶边(盒顶+9px=13px)与 icon 字形顶边
-// (12px padding 行顶)齐平。字形尺寸经 IconFont style 内联下发,
-// 覆盖无层级 .iconfont 基础类的 16px(Tailwind v4 层内 utilities 压不过它)。
+// Center the compact close hit area on the first title line. IconFont's unlayered
+// vendor size is overridden explicitly to retain the compact glyph.
 const TOAST_CLOSE_CLASS_NAME =
-  'vds-toast__close absolute top-[var(--space-1)] right-[var(--space-2)] inline-grid place-items-center [width:var(--toast-close-size)] [height:var(--toast-close-size)] [padding:0] [border:0] [border-radius:var(--radius-3)] [background:transparent] [color:var(--text-tertiary)] [line-height:1] cursor-pointer hover:[background:var(--surface-hover)] hover:[color:var(--text-primary)] focus-visible:outline-none focus-visible:shadow-[var(--focus-brand)]'
-const TOAST_CLOSE_GLYPH_STYLE = { fontSize: 'var(--icon-7)' }
+  'vds-toast__close absolute top-[calc(var(--space-3)+(var(--lh-body-lv1)-var(--toast-close-size))/2)] right-[var(--space-2)] inline-grid place-items-center [width:var(--toast-close-size)] [height:var(--toast-close-size)] [padding:0] [border:0] [border-radius:var(--radius-3)] [background:transparent] [color:var(--text-tertiary)] [line-height:1] cursor-pointer hover:[background:var(--surface-hover)] hover:[color:var(--text-primary)] focus-visible:outline-none focus-visible:shadow-[var(--focus-brand)]'
+const TOAST_CLOSE_GLYPH_STYLE = { fontSize: 'var(--icon-6)' }
 // 带关闭按钮时正文预留右侧空间, 避免文本钻到按钮下方。
 const TOAST_CLOSEABLE_PADDING_CLASS_NAME =
   '[padding-right:calc(var(--space-2)+var(--toast-close-size))]'

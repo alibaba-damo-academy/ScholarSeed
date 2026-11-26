@@ -1,3 +1,4 @@
+import { FeedbackScenes, FeedbackSample, isFeedbackKind } from './Feedback'
 import type * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { ImageStrip, PortalProvider, usePortalDocument } from '../ui'
@@ -10,15 +11,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import {
-  Copy,
-  EllipsisVertical,
-  File,
-  Hammer,
-  MessageCircle,
-  Pencil,
-  TextSelect,
-} from 'lucide-react'
+import { EllipsisVertical, Hammer, MessageCircle, Pencil, TextSelect } from 'lucide-react'
 import { Icon } from '../../icons'
 
 import componentsPageSource from './ComponentsPage.tsx?raw'
@@ -150,18 +143,6 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-  Alert,
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
   Badge,
   Button,
   Calendar,
@@ -173,14 +154,6 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  CopyButton,
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   Drawer,
   DrawerClose,
   DrawerContent,
@@ -192,10 +165,8 @@ import {
   DrawerTrigger,
   EllipsisText,
   EmptyState,
-  FloatingToolbar,
   HoverCard,
   HoverCardContent,
-  HoverCardTrigger,
   IconButton,
   Input,
   Label,
@@ -218,11 +189,7 @@ import {
   NavigationMenuList,
   NavigationMenuTrigger,
   navigationMenuTriggerStyle,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
   Progress,
-  ProgressBar,
   Select,
   SelectContent,
   SelectItem,
@@ -238,10 +205,6 @@ import {
   SheetTitle,
   SheetTrigger,
   ScrollArea,
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
   Toast,
   ToggleGroup,
   ToggleGroupItem,
@@ -3069,7 +3032,10 @@ function BusinessMaterialScenes({
   kind,
   reference,
 }: {
-  kind: (typeof businessMenuItems)[number]['id'] | 'session-artifacts' | 'stream'
+  kind:
+    | Exclude<(typeof businessMenuItems)[number]['id'], 'transition-progress'>
+    | 'session-artifacts'
+    | 'stream'
   reference?: SceneReference
 }): React.JSX.Element {
   const variants = {
@@ -3304,77 +3270,6 @@ function ToastExampleMessage({
   return <>{t(messages[kind].messageKey)}</>
 }
 
-function FeedbackDialogExample({
-  tone,
-}: {
-  tone: 'info' | 'danger' | 'warning'
-}): React.JSX.Element {
-  const { t } = useTranslation('examples')
-  const labelKey =
-    tone === 'info'
-      ? 'menus.feedbackInfo'
-      : tone === 'danger'
-        ? 'menus.feedbackDanger'
-        : 'menus.feedbackWarning'
-  return (
-    <Dialog key={tone} defaultOpen modal={false}>
-      <DialogContent
-        className="!relative !left-auto !top-auto !transform-none max-w-full"
-        tone={tone}
-        hideCloseButton
-        aria-label={t(labelKey)}
-      >
-        <DialogHeader>
-          <DialogTitle>{t(labelKey)}</DialogTitle>
-          <DialogDescription>{t('menus.feedbackDescription')}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant={tone === 'danger' ? 'outline' : 'ghost'}>{t('delete.cancel')}</Button>
-          </DialogClose>
-          <DialogClose asChild>
-            <Button variant={tone === 'danger' ? 'danger' : 'primary'}>
-              {tone === 'danger' ? t('delete.confirm') : t('menus.confirm')}
-            </Button>
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function AlertDialogExample({ tone }: { tone: 'info' | 'warning' | 'danger' }): React.JSX.Element {
-  const { t } = useTranslation('examples')
-  const label = t(
-    tone === 'info'
-      ? 'menus.feedbackInfo'
-      : tone === 'warning'
-        ? 'menus.feedbackWarning'
-        : 'menus.feedbackDanger'
-  )
-  return (
-    <Specimen title={label}>
-      <AlertDialog defaultOpen>
-        <AlertDialogContent
-          tone={tone}
-          overlayClassName="hidden"
-          aria-label={label}
-          showCloseButton
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle>{label}</AlertDialogTitle>
-            <AlertDialogDescription>{t('delete.description')}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel variant="ghost">{t('delete.cancel')}</AlertDialogCancel>
-            <AlertDialogAction>{t('delete.confirm')}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </Specimen>
-  )
-}
-
 function ToastExampleControls({
   tone = 'info',
   withAction = false,
@@ -3455,8 +3350,7 @@ export function ComponentSample({ id }: { id: string }): ReactNode {
   const { t } = useTranslation('examples')
   if (id === 'badge' || id === 'tag') return <MarkSample kind={id} />
   if (LAYOUT_KINDS.includes(id)) return <LayoutSample kind={id as LayoutKind} />
-  if (id === 'alert-dialog') return <AlertDialogExample tone="info" />
-  if (id === 'dialog') return <FeedbackDialogExample tone="info" />
+  if (isFeedbackKind(id)) return <FeedbackSample kind={id} />
   if (Object.hasOwn(GENERAL_SCENES, id)) {
     const kind = id as GeneralKind
     return <GeneralSample kind={kind} scene={GENERAL_SCENES[kind][0]} />
@@ -3596,15 +3490,12 @@ export function ComponentsPage({
   const selectedOpenUIEntry =
     openUIEntries.find((item) => item.id === activeExample) ??
     (activeExample === 'conversation-openui' ? openUIEntries[0] : undefined)
-  const [floatingToolbarOffset, setFloatingToolbarOffset] = useState({ x: 0, y: 0 })
   const [openMenuGroup, setOpenMenuGroup] = useState<ComponentMenuGroupId | null>('conversation')
-  const [avatarSize, setAvatarSize] = useState<'sm' | 'md' | 'lg'>('md')
 
   const [basicCollapsibleOpen, setBasicCollapsibleOpen] = useState(false)
   const [showBookmarks, setShowBookmarks] = useState(true)
   const [showUrls, setShowUrls] = useState(false)
   const [menubarTheme, setMenubarTheme] = useState('auto')
-  const [popoverOpen, setPopoverOpen] = useState(false)
   const [themePreview, setThemePreview] = useState<Exclude<Theme, 'system'>>('light')
   const activeExampleCode = LAYOUT_KINDS.includes(activeExample)
     ? layoutExampleSource
@@ -3649,6 +3540,7 @@ export function ComponentsPage({
                           ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
                           : extractSectionCode(componentsPageSource, activeExample)
   const sceneExample =
+    isFeedbackKind(activeExample) ||
     Boolean(selectedOfficialEntry) ||
     Boolean(selectedOpenUIEntry) ||
     ['attachments', 'image-preview', 'markdown', 'transition-progress'].includes(activeExample) ||
@@ -4239,139 +4131,12 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('alert', activeExample)} id="alert">
-          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
-            {t('menu.alert')}
-          </h2>
-          {activeExample === 'alert' && (
-            <AtomicScenes
-              sampleClassName="grid gap-[var(--space-3)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'alert:0',
-                  labelKey: 'atomicPreview.alert.v0.label',
-                  descriptionKey: 'atomicPreview.alert.v0.description',
-                  sample: (
-                    <>
-                      {/* atomic:alert:0:start */}
-                      <Alert
-                        tone="info"
-                        title={t('atomicPreview.alert.v0.label')}
-                        description={t('alert.description')}
-                      />
-                      {/* atomic:alert:0:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'alert:1',
-                  labelKey: 'atomicPreview.alert.v1.label',
-                  descriptionKey: 'atomicPreview.alert.v1.description',
-                  sample: (
-                    <>
-                      {/* atomic:alert:1:start */}
-                      <Alert
-                        tone="warning"
-                        title={t('atomicPreview.alert.v1.label')}
-                        description={t('alert.description')}
-                      />
-                      {/* atomic:alert:1:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'alert:2',
-                  labelKey: 'atomicPreview.alert.v2.label',
-                  descriptionKey: 'atomicPreview.alert.v2.description',
-                  sample: (
-                    <>
-                      {/* atomic:alert:2:start */}
-                      <Alert
-                        tone="error"
-                        title={t('atomicPreview.alert.v2.label')}
-                        description={t('alert.description')}
-                      />
-                      {/* atomic:alert:2:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'alert:3',
-                  labelKey: 'atomicPreview.alert.v3.label',
-                  descriptionKey: 'atomicPreview.alert.v3.description',
-                  sample: (
-                    <>
-                      {/* atomic:alert:3:start */}
-                      <Alert
-                        tone="info"
-                        title={t('alerts.recoverTitle')}
-                        description={t('alerts.recoverDescription')}
-                        action={
-                          <>
-                            <Button size="sm" variant="ghost">
-                              {t('alerts.restore')}
-                            </Button>
-                            <Button size="sm" variant="outline">
-                              {t('alerts.ignore')}
-                            </Button>
-                          </>
-                        }
-                      />
-                      {/* atomic:alert:3:end */}
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
+          {activeExample === 'alert' && <FeedbackScenes kind="alert" reference={sceneReference} />}
         </section>
 
         <section className={exampleSectionClass('alert-dialog', activeExample)} id="alert-dialog">
-          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
-            {t('menu.alert-dialog')}
-          </h2>
           {activeExample === 'alert-dialog' && (
-            <AtomicScenes
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'alert-dialog:0',
-                  labelKey: 'atomicPreview.alert-dialog.v0.label',
-                  descriptionKey: 'atomicPreview.alert-dialog.v0.description',
-                  sample: (
-                    <>
-                      {/* atomic:alert-dialog:0:start */}
-                      <AlertDialogExample tone="info" />
-                      {/* atomic:alert-dialog:0:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'alert-dialog:1',
-                  labelKey: 'atomicPreview.alert-dialog.v1.label',
-                  descriptionKey: 'atomicPreview.alert-dialog.v1.description',
-                  sample: (
-                    <>
-                      {/* atomic:alert-dialog:1:start */}
-                      <AlertDialogExample tone="warning" />
-                      {/* atomic:alert-dialog:1:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'alert-dialog:2',
-                  labelKey: 'atomicPreview.alert-dialog.v2.label',
-                  descriptionKey: 'atomicPreview.alert-dialog.v2.description',
-                  sample: (
-                    <>
-                      {/* atomic:alert-dialog:2:start */}
-                      <AlertDialogExample tone="danger" />
-                      {/* atomic:alert-dialog:2:end */}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <FeedbackScenes kind="alert-dialog" reference={sceneReference} />
           )}
         </section>
 
@@ -4379,124 +4144,8 @@ export function ComponentsPage({
           className={exampleSectionClass('progress-avatar', activeExample)}
           id="progress-avatar"
         >
-          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
-            {t('menu.progress-avatar')}
-          </h2>
           {activeExample === 'progress-avatar' && (
-            <AtomicScenes
-              reference={sceneReference}
-              onReset={() => setAvatarSize('md')}
-              controls={
-                <ExampleChoice
-                  label={t('buttonPreview.controls.size')}
-                  value={avatarSize}
-                  options={(['sm', 'md', 'lg'] as const).map((value) => ({
-                    value,
-                    label: t(
-                      value === 'sm'
-                        ? 'atomicPreview.dimensions.small'
-                        : value === 'lg'
-                          ? 'atomicPreview.dimensions.large'
-                          : 'atomicPreview.dimensions.standard'
-                    ),
-                  }))}
-                  onChange={(value) =>
-                    setAvatarSize(value === 'sm' || value === 'lg' ? value : 'md')
-                  }
-                />
-              }
-              variants={[
-                {
-                  id: 'progress-avatar:0',
-                  labelKey: 'atomicPreview.progress-avatar.v0.label',
-                  descriptionKey: 'atomicPreview.progress-avatar.v0.description',
-                  sample: (
-                    <>
-                      {/* atomic:progress-avatar:0:start */}
-                      <ProgressBar label={t('progress.upload')} value={64} />
-                      {/* atomic:progress-avatar:0:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'progress-avatar:1',
-                  labelKey: 'atomicPreview.progress-avatar.v1.label',
-                  descriptionKey: 'atomicPreview.progress-avatar.v1.description',
-                  sample: (
-                    <>
-                      {/* atomic:progress-avatar:1:start */}
-                      <ProgressBar
-                        shape="circle"
-                        className="size-[var(--icon-10)]"
-                        label={t('progress.upload')}
-                        value={64}
-                      />
-                      {/* atomic:progress-avatar:1:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'progress-avatar:2',
-                  labelKey: 'atomicPreview.progress-avatar.v2.label',
-                  descriptionKey: 'atomicPreview.progress-avatar.v2.description',
-                  sample: (
-                    <>
-                      {/* atomic:progress-avatar:2:start */}
-                      <ProgressBar indeterminate label={t('progress.processing')} />
-                      {/* atomic:progress-avatar:2:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'progress-avatar:3',
-                  labelKey: 'atomicPreview.progress-avatar.v3.label',
-                  descriptionKey: 'atomicPreview.progress-avatar.v3.description',
-                  sample: (
-                    <>
-                      {/* atomic:progress-avatar:3:start */}
-                      <Progress
-                        color="success"
-                        subtitle={t('progress.business')}
-                        title={t('progress.intent')}
-                        value={70}
-                      />
-                      {/* atomic:progress-avatar:3:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'progress-avatar:4',
-                  labelKey: 'atomicPreview.progress-avatar.v4.label',
-                  descriptionKey: 'atomicPreview.progress-avatar.v4.description',
-                  sample: (
-                    <>
-                      {/* atomic:progress-avatar:4:start */}
-                      <Progress
-                        color="warning"
-                        showPercentage={false}
-                        subtitle={t('progress.hidden')}
-                        title={t('progress.download')}
-                        value={33}
-                      />
-                      {/* atomic:progress-avatar:4:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'progress-avatar:5',
-                  labelKey: 'atomicPreview.progress-avatar.v5.label',
-                  descriptionKey: 'atomicPreview.progress-avatar.v5.description',
-                  code: instanceCode('Avatar', '../ui', { fallback: '研', size: avatarSize }),
-                  sample: (
-                    <>
-                      {/* atomic:progress-avatar:5:start */}
-                      <Avatar fallback="研" size={avatarSize} />
-                      {/* atomic:progress-avatar:5:end */}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <FeedbackScenes kind="progress-avatar" reference={sceneReference} />
           )}
         </section>
 
@@ -4544,91 +4193,8 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('empty-copy', activeExample)} id="empty-copy">
-          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
-            {t('menu.empty-copy')}
-          </h2>
           {activeExample === 'empty-copy' && (
-            <AtomicScenes
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'empty-copy:0',
-                  labelKey: 'atomicPreview.empty-copy.v0.label',
-                  descriptionKey: 'atomicPreview.empty-copy.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:empty-copy:0:start */}
-                      <EmptyState
-                        action={<Button variant="secondary">{t('empty.new')}</Button>}
-                        description={t('empty.description')}
-                        icon="∅"
-                        title={t('empty.title')}
-                      />
-                      {/* atomic:empty-copy:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'empty-copy:1',
-                  labelKey: 'atomicPreview.empty-copy.v1.label',
-                  descriptionKey: 'atomicPreview.empty-copy.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:empty-copy:1:start */}
-                      <EmptyState variant="compact" icon={<Copy />} title={t('empty.title')} />
-                      {/* atomic:empty-copy:1:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'empty-copy:2',
-                  labelKey: 'atomicPreview.empty-copy.v2.label',
-                  descriptionKey: 'atomicPreview.empty-copy.v2.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:empty-copy:2:start */}
-                      <EmptyState
-                        variant="panel"
-                        iconTone="subtle"
-                        icon={<File />}
-                        title={t('empty.openFile')}
-                        description={t('empty.chooseTreeFile')}
-                      />
-                      {/* atomic:empty-copy:2:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'empty-copy:3',
-                  labelKey: 'atomicPreview.empty-copy.v3.label',
-                  descriptionKey: 'atomicPreview.empty-copy.v3.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:empty-copy:3:start */}
-                      <div className="flex min-w-0 flex-wrap items-center gap-[var(--space-2)]">
-                        <CopyButton value="DeepRD">{t('copy.name')}</CopyButton>
-                        <CopyButton
-                          iconOnly
-                          icon={<Copy size={14} />}
-                          size="xs"
-                          className="![--icon-button-glyph:var(--icon-7)]"
-                          variant="ghost"
-                          value="DeepRD"
-                        />
-                        <CopyButton disabled value="DeepRD">
-                          {t('copy.disabled')}
-                        </CopyButton>
-                      </div>
-                      {/* atomic:empty-copy:3:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <FeedbackScenes kind="empty-copy" reference={sceneReference} />
           )}
         </section>
 
@@ -4978,114 +4544,8 @@ export function ComponentsPage({
 
         <PortalProvider document={portalDocument}>
           <section className={exampleSectionClass('dialog', activeExample)} id="dialog">
-            <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
-              {t('menu.dialog')}
-            </h2>
             {activeExample === 'dialog' && (
-              <AtomicScenes
-                sampleClassName="flex min-w-0 flex-wrap items-center gap-[var(--space-2)]"
-                reference={sceneReference}
-                variants={[
-                  {
-                    id: 'dialog:0',
-                    labelKey: 'atomicPreview.dialog.v0.label',
-                    descriptionKey: 'atomicPreview.dialog.v0.description',
-                    sample: (
-                      <>
-                        {/* atomic:dialog:0:start */}
-                        <Dialog defaultOpen modal={false}>
-                          <DialogContent
-                            className="!relative !left-auto !top-auto !transform-none max-w-full"
-                            headerLayout="aligned"
-                            aria-label={t('menus.projectSettings')}
-                          >
-                            <DialogHeader>
-                              <DialogTitle>{t('menus.projectSettings')}</DialogTitle>
-                              <DialogDescription>{t('menus.dialogDescription')}</DialogDescription>
-                            </DialogHeader>
-                            <DialogFooter>
-                              <DialogClose asChild>
-                                <Button variant="ghost">{t('delete.cancel')}</Button>
-                              </DialogClose>
-                              <DialogClose asChild>
-                                <Button>{t('menus.confirm')}</Button>
-                              </DialogClose>
-                            </DialogFooter>
-                          </DialogContent>
-                        </Dialog>
-                        {/* atomic:dialog:0:end */}
-                      </>
-                    ),
-                  },
-                  {
-                    id: 'dialog:1',
-                    labelKey: 'atomicPreview.dialog.v1.label',
-                    descriptionKey: 'atomicPreview.dialog.v1.description',
-                    sample: (
-                      <>
-                        {/* atomic:dialog:1:start */}
-                        <FeedbackDialogExample tone="info" />
-                        {/* atomic:dialog:1:end */}
-                      </>
-                    ),
-                  },
-                  {
-                    id: 'dialog:2',
-                    labelKey: 'atomicPreview.dialog.v2.label',
-                    descriptionKey: 'atomicPreview.dialog.v2.description',
-                    sample: (
-                      <>
-                        {/* atomic:dialog:2:start */}
-                        <FeedbackDialogExample tone="danger" />
-                        {/* atomic:dialog:2:end */}
-                      </>
-                    ),
-                  },
-                  {
-                    id: 'dialog:3',
-                    labelKey: 'atomicPreview.dialog.v3.label',
-                    descriptionKey: 'atomicPreview.dialog.v3.description',
-                    sample: (
-                      <>
-                        {/* atomic:dialog:3:start */}
-                        <FeedbackDialogExample tone="warning" />
-                        {/* atomic:dialog:3:end */}
-                      </>
-                    ),
-                  },
-                  {
-                    id: 'dialog:4',
-                    labelKey: 'atomicPreview.dialog.v4.label',
-                    descriptionKey: 'atomicPreview.dialog.v4.description',
-                    sample: (
-                      <>
-                        {/* atomic:dialog:4:start */}
-                        <Dialog defaultOpen modal={false}>
-                          <DialogContent
-                            className="!relative !left-auto !top-auto !transform-none max-w-full"
-                            hideCloseButton
-                            overlayClassName="bg-black/40"
-                            aria-label={t('menus.compatibility')}
-                          >
-                            <DialogHeader>
-                              <DialogTitle>{t('menus.compatibilityTitle')}</DialogTitle>
-                              <DialogDescription>
-                                {t('menus.compatibilityDescription')}
-                              </DialogDescription>
-                            </DialogHeader>
-                            <DialogFooter>
-                              <DialogClose asChild>
-                                <Button variant="secondary">{t('menus.customClose')}</Button>
-                              </DialogClose>
-                            </DialogFooter>
-                          </DialogContent>
-                        </Dialog>
-                        {/* atomic:dialog:4:end */}
-                      </>
-                    ),
-                  },
-                ]}
-              />
+              <FeedbackScenes kind="dialog" reference={sceneReference} />
             )}
           </section>
         </PortalProvider>
@@ -5099,140 +4559,8 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('hover-card', activeExample)} id="hover-card">
-          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
-            {t('menu.hover-card')}
-          </h2>
           {activeExample === 'hover-card' && (
-            <AtomicScenes
-              sampleClassName="grid gap-[var(--space-8)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'hover-card:0',
-                  labelKey: 'atomicPreview.hover-card.v0.label',
-                  descriptionKey: 'atomicPreview.hover-card.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:hover-card:0:start */}
-                      <div>
-                        <HoverCard>
-                          <HoverCardTrigger asChild>
-                            <Button variant="link">
-                              {t('atomicPreview.samples.frameworkHandle')}
-                            </Button>
-                          </HoverCardTrigger>
-                          <HoverCardContent className="w-80 p-[var(--space-4)] block [&_.vds-examples__hover-card-row]:items-start [&_.vds-examples__hover-card-row]:justify-between">
-                            <div className="flex items-center gap-[var(--space-4)]">
-                              <Avatar>
-                                <AvatarImage
-                                  alt={t('atomicPreview.samples.frameworkHandle')}
-                                  src="https://github.com/shadcn.png"
-                                />
-                                <AvatarFallback>
-                                  {t('atomicPreview.samples.frameworkInitials')}
-                                </AvatarFallback>
-                              </Avatar>
-                              <div className="grid min-w-0 gap-[var(--space-1)]">
-                                <h4 className="m-0 text-[length:var(--font-body-lv1)] font-[var(--fw-medium)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)]">
-                                  {t('atomicPreview.samples.frameworkHandle')}
-                                </h4>
-                                <p className="m-0 mt-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)]">
-                                  {t('atomicPreview.samples.frameworkDescription')}
-                                </p>
-                                <div className="inline-flex min-w-0 items-center gap-[var(--space-1)] pt-[var(--space-2)] text-[length:var(--font-caption)] leading-[var(--lh-caption)] text-[var(--text-tertiary)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4 [&_.vds-examples__command-icon]:opacity-70">
-                                  <CommandDemoIcon name="calendar" />
-                                  <span>{t('atomicPreview.samples.frameworkJoined')}</span>
-                                </div>
-                              </div>
-                            </div>
-                          </HoverCardContent>
-                        </HoverCard>
-                      </div>
-                      {/* atomic:hover-card:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'hover-card:1',
-                  labelKey: 'atomicPreview.hover-card.v1.label',
-                  descriptionKey: 'atomicPreview.hover-card.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:hover-card:1:start */}
-                      <div>
-                        <div className="grid justify-items-center gap-[var(--space-4)] text-center">
-                          <p className="m-0 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
-                            {t('menus.hoverHelp')}
-                          </p>
-                          <HoverCard>
-                            <HoverCardTrigger asChild>
-                              <Avatar className="cursor-pointer">
-                                <AvatarImage
-                                  alt={t('atomicPreview.samples.hostingName')}
-                                  src="https://github.com/vercel.png"
-                                />
-                                <AvatarFallback>
-                                  {t('atomicPreview.samples.hostingInitials')}
-                                </AvatarFallback>
-                              </Avatar>
-                            </HoverCardTrigger>
-                            <HoverCardContent className="w-80 p-[var(--space-4)] block">
-                              <div className="grid min-w-0 gap-[var(--space-1)]">
-                                <div className="flex items-center gap-[var(--space-4)]">
-                                  <Avatar>
-                                    <AvatarImage
-                                      alt={t('atomicPreview.samples.hostingName')}
-                                      src="https://github.com/vercel.png"
-                                    />
-                                    <AvatarFallback>
-                                      {t('atomicPreview.samples.hostingInitials')}
-                                    </AvatarFallback>
-                                  </Avatar>
-                                  <div>
-                                    <h4 className="m-0 text-[length:var(--font-body-lv1)] font-[var(--fw-medium)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)]">
-                                      {t('atomicPreview.samples.hostingName')}
-                                    </h4>
-                                    <p className="m-0 mt-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
-                                      {t('atomicPreview.samples.hostingHandle')}
-                                    </p>
-                                  </div>
-                                </div>
-                                <p className="m-0 mt-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)]">
-                                  {t('atomicPreview.samples.hostingDescription')}
-                                </p>
-                                <div className="mt-[var(--space-1)] flex flex-wrap items-center gap-[var(--space-4)] [&_.vds-examples__hover-card-meta-row]:pt-0 [&_.vds-examples__hover-card-meta-row]:text-[length:var(--font-body-lv1)] [&_.vds-examples__hover-card-meta-row]:leading-[var(--lh-body-lv1)]">
-                                  <span className="inline-flex min-w-0 items-center gap-[var(--space-1)] pt-[var(--space-2)] text-[length:var(--font-caption)] leading-[var(--lh-caption)] text-[var(--text-tertiary)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4 [&_.vds-examples__command-icon]:opacity-70">
-                                    <CommandDemoIcon name="users" />
-                                    {t('atomicPreview.samples.hostingFollowers')}
-                                  </span>
-                                  <span className="inline-flex min-w-0 items-center gap-[var(--space-1)] pt-[var(--space-2)] text-[length:var(--font-caption)] leading-[var(--lh-caption)] text-[var(--text-tertiary)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4 [&_.vds-examples__command-icon]:opacity-70">
-                                    <CommandDemoIcon name="star" />
-                                    {t('atomicPreview.samples.hostingStars')}
-                                  </span>
-                                </div>
-                                <div className="inline-flex min-w-0 items-center gap-[var(--space-1)] pt-[var(--space-2)] text-[length:var(--font-caption)] leading-[var(--lh-caption)] text-[var(--text-tertiary)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4 [&_.vds-examples__command-icon]:opacity-70">
-                                  <CommandDemoIcon name="mapPin" />
-                                  {t('atomicPreview.samples.hostingLocation')}
-                                </div>
-                                <div className="inline-flex min-w-0 items-center gap-[var(--space-1)] pt-[var(--space-2)] text-[length:var(--font-caption)] leading-[var(--lh-caption)] text-[var(--text-tertiary)] [&_.vds-examples__command-icon]:mr-0 [&_.vds-examples__command-icon]:h-4 [&_.vds-examples__command-icon]:w-4 [&_.vds-examples__command-icon]:opacity-70">
-                                  <CommandDemoIcon name="link" />
-                                  <span className="underline underline-offset-2">
-                                    {t('atomicPreview.samples.hostingDomain')}
-                                  </span>
-                                </div>
-                              </div>
-                            </HoverCardContent>
-                          </HoverCard>
-                        </div>
-                      </div>
-                      {/* atomic:hover-card:1:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <FeedbackScenes kind="hover-card" reference={sceneReference} />
           )}
         </section>
 
@@ -5484,186 +4812,8 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('popover', activeExample)} id="popover">
-          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
-            {t('menu.popover')}
-          </h2>
           {activeExample === 'popover' && (
-            <AtomicScenes
-              onReset={() => {
-                setPopoverOpen(false)
-              }}
-              sampleClassName="grid gap-[var(--space-8)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'popover:0',
-                  labelKey: 'atomicPreview.popover.v0.label',
-                  descriptionKey: 'atomicPreview.popover.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:popover:0:start */}
-                      <div className="grid justify-items-center gap-[var(--space-4)] text-center">
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <Button variant="outline">{t('interaction.open')}</Button>
-                          </PopoverTrigger>
-                          <PopoverContent arrow className="w-80 text-left">
-                            <div className="grid gap-[var(--space-4)]">
-                              <div className="grid gap-[var(--space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--font-body-lv1)] [&_h4]:font-[var(--fw-medium)] [&_h4]:leading-none [&_h4]:text-[var(--text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--font-body-lv1)] [&_p]:leading-[var(--lh-body-lv1)] [&_p]:text-[var(--text-secondary)]">
-                                <h4>{t('interaction.dimensions')}</h4>
-                                <p>{t('interaction.dimensionsBody')}</p>
-                              </div>
-                              <div className="grid gap-[var(--space-2)]">
-                                <div className="grid grid-cols-[1fr_2fr] items-center gap-[var(--space-4)]">
-                                  <Label htmlFor="popover-width">{t('interaction.width')}</Label>
-                                  <Input
-                                    id="popover-width"
-                                    className="min-w-0"
-                                    defaultValue="100%"
-                                    size="sm"
-                                  />
-                                </div>
-                                <div className="grid grid-cols-[1fr_2fr] items-center gap-[var(--space-4)]">
-                                  <Label htmlFor="popover-height">{t('interaction.height')}</Label>
-                                  <Input
-                                    id="popover-height"
-                                    className="min-w-0"
-                                    defaultValue="25px"
-                                    size="sm"
-                                  />
-                                </div>
-                              </div>
-                            </div>
-                          </PopoverContent>
-                        </Popover>
-                      </div>
-                      {/* atomic:popover:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'popover:1',
-                  labelKey: 'atomicPreview.popover.v1.label',
-                  descriptionKey: 'atomicPreview.popover.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:popover:1:start */}
-                      <div className="grid justify-items-center gap-[var(--space-4)] text-center">
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <Button variant="outline" icon={<IconFont type="line-tool-setting" />}>
-                              {t('interaction.settings')}
-                            </Button>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-80 text-left">
-                            <div className="grid gap-[var(--space-4)]">
-                              <div className="grid gap-[var(--space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--font-body-lv1)] [&_h4]:font-[var(--fw-medium)] [&_h4]:leading-none [&_h4]:text-[var(--text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--font-body-lv1)] [&_p]:leading-[var(--lh-body-lv1)] [&_p]:text-[var(--text-secondary)]">
-                                <h4>{t('interaction.display')}</h4>
-                                <p>{t('interaction.displayBody')}</p>
-                              </div>
-                              <div className="grid gap-[var(--space-3)]">
-                                <label
-                                  className="flex items-center justify-between gap-[var(--space-4)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)] [&_input[type=checkbox]]:h-4 [&_input[type=checkbox]]:w-4 [&_input[type=checkbox]]:accent-[var(--brand-6)]"
-                                  htmlFor="dark-mode"
-                                >
-                                  <span>{t('interaction.dark')}</span>
-                                  <input
-                                    id="dark-mode"
-                                    title={t('interaction.dark')}
-                                    type="checkbox"
-                                  />
-                                </label>
-                                <label
-                                  className="flex items-center justify-between gap-[var(--space-4)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)] [&_input[type=checkbox]]:h-4 [&_input[type=checkbox]]:w-4 [&_input[type=checkbox]]:accent-[var(--brand-6)]"
-                                  htmlFor="notifications"
-                                >
-                                  <span>{t('interaction.notifications')}</span>
-                                  <input
-                                    defaultChecked
-                                    id="notifications"
-                                    title={t('interaction.notifications')}
-                                    type="checkbox"
-                                  />
-                                </label>
-                              </div>
-                            </div>
-                          </PopoverContent>
-                        </Popover>
-                      </div>
-                      {/* atomic:popover:1:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'popover:2',
-                  labelKey: 'atomicPreview.popover.v2.label',
-                  descriptionKey: 'atomicPreview.popover.v2.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:popover:2:start */}
-                      <div className="grid justify-items-center gap-[var(--space-4)] text-center">
-                        <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
-                          <PopoverTrigger asChild>
-                            <Button
-                              variant="outline"
-                              icon={<IconFont type="line-operation-filter-shape" />}
-                            >
-                              {t('interaction.options')}
-                            </Button>
-                          </PopoverTrigger>
-                          <PopoverContent trapFocus autoFocus className="w-80 text-left">
-                            <div className="grid gap-[var(--space-4)]">
-                              <div className="grid gap-[var(--space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--font-body-lv1)] [&_h4]:font-[var(--fw-medium)] [&_h4]:leading-none [&_h4]:text-[var(--text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--font-body-lv1)] [&_p]:leading-[var(--lh-body-lv1)] [&_p]:text-[var(--text-secondary)]">
-                                <h4>{t('interaction.advanced')}</h4>
-                                <p>{t('interaction.controlledBody')}</p>
-                              </div>
-                              <div className="grid gap-[var(--space-3)]">
-                                <label
-                                  className="flex items-center justify-between gap-[var(--space-4)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)] [&_input[type=checkbox]]:h-4 [&_input[type=checkbox]]:w-4 [&_input[type=checkbox]]:accent-[var(--brand-6)]"
-                                  htmlFor="debug-mode"
-                                >
-                                  <span>{t('interaction.debug')}</span>
-                                  <input
-                                    id="debug-mode"
-                                    title={t('interaction.debug')}
-                                    type="checkbox"
-                                  />
-                                </label>
-                                <div className="grid grid-cols-[1fr_2fr] items-center gap-[var(--space-4)]">
-                                  <Label>{t('interaction.timeout')}</Label>
-                                  <Input
-                                    className="min-w-0"
-                                    defaultValue="5000"
-                                    placeholder={t('interaction.milliseconds')}
-                                    size="sm"
-                                  />
-                                </div>
-                              </div>
-                              <div className="flex justify-end gap-[var(--space-2)]">
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => setPopoverOpen(false)}
-                                >
-                                  {t('interaction.close')}
-                                </Button>
-                                <Button size="sm" onClick={() => setPopoverOpen(false)}>
-                                  {t('interaction.apply')}
-                                </Button>
-                              </div>
-                            </div>
-                          </PopoverContent>
-                        </Popover>
-                      </div>
-                      {/* atomic:popover:2:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <FeedbackScenes kind="popover" reference={sceneReference} />
           )}
         </section>
 
@@ -5678,82 +4828,8 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('tooltip', activeExample)} id="tooltip">
-          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
-            {t('menu.tooltip')}
-          </h2>
           {activeExample === 'tooltip' && (
-            <AtomicScenes
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'tooltip:0',
-                  labelKey: 'atomicPreview.tooltip.v0.label',
-                  descriptionKey: 'atomicPreview.tooltip.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:tooltip:0:start */}
-                      <TooltipProvider>
-                        <div className="flex flex-wrap items-center gap-[var(--space-4)] [&_.vds-tooltip__content_p]:m-0 [&_.iconfont]:text-base [&_.iconfont]:leading-none">
-                          <Tooltip consumeEscape={false}>
-                            <TooltipTrigger asChild>
-                              <Button variant="outline">{t('interaction.hover')}</Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p>{t('interaction.tooltip')}</p>
-                            </TooltipContent>
-                          </Tooltip>
-
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button>{t('interaction.primary')}</Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p>{t('interaction.primaryHelp')}</p>
-                            </TooltipContent>
-                          </Tooltip>
-
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button variant="destructive">{t('delete.confirm')}</Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p>{t('interaction.irreversible')}</p>
-                            </TooltipContent>
-                          </Tooltip>
-
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button aria-label={t('interaction.copy')} size="sm" variant="ghost">
-                                <IconFont type="line-tool-appendix" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p>{t('interaction.copy')}</p>
-                            </TooltipContent>
-                          </Tooltip>
-
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <div
-                                tabIndex={0}
-                                className="inline-block cursor-help text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)] underline decoration-dotted underline-offset-[3px]"
-                              >
-                                {t('interaction.help')}
-                              </div>
-                            </TooltipTrigger>
-                            <TooltipContent className="max-w-xs">
-                              <p>{t('interaction.helpBody')}</p>
-                            </TooltipContent>
-                          </Tooltip>
-                        </div>
-                      </TooltipProvider>
-                      {/* atomic:tooltip:0:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <FeedbackScenes kind="tooltip" reference={sceneReference} />
           )}
         </section>
 
@@ -5937,59 +5013,8 @@ export function ComponentsPage({
           className={exampleSectionClass('floating-toolbar', activeExample)}
           id="floating-toolbar"
         >
-          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
-            {t('menu.floating-toolbar')}
-          </h2>
           {activeExample === 'floating-toolbar' && (
-            <AtomicScenes
-              onReset={() => {
-                setFloatingToolbarOffset({ x: 0, y: 0 })
-              }}
-              sampleClassName="min-w-0"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'floating-toolbar:0',
-                  labelKey: 'atomicPreview.floating-toolbar.v0.label',
-                  descriptionKey: 'atomicPreview.floating-toolbar.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:floating-toolbar:0:start */}
-                      <div className="grid min-h-32 place-items-center bg-[var(--surface-muted)] p-[var(--space-4)]">
-                        <FloatingToolbar
-                          moveHandle="surface"
-                          style={{
-                            transform: `translate(${floatingToolbarOffset.x}px, ${floatingToolbarOffset.y}px)`,
-                          }}
-                          onMove={(delta) =>
-                            setFloatingToolbarOffset((previous) => ({
-                              x: previous.x + delta.x,
-                              y: previous.y + delta.y,
-                            }))
-                          }
-                          actions={
-                            <>
-                              <Button size="sm" variant="ghost">
-                                {t('elements.interpret')}
-                              </Button>
-                              <Button size="sm" variant="ghost">
-                                {t('elements.translate')}
-                              </Button>
-                              <Button size="sm" variant="ghost">
-                                {t('elements.addToChat')}
-                              </Button>
-                            </>
-                          }
-                          label={t('elements.selectionActions')}
-                        />
-                      </div>
-                      {/* atomic:floating-toolbar:0:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <FeedbackScenes kind="floating-toolbar" reference={sceneReference} />
           )}
         </section>
 
@@ -6023,8 +5048,23 @@ export function ComponentsPage({
           {activeExample === 'select' && <FieldScenes kind="select" reference={sceneReference} />}
         </section>
 
+        <section className={exampleSectionClass('avatar', activeExample)} id="avatar">
+          {activeExample === 'avatar' && (
+            <FeedbackScenes kind="avatar" reference={sceneReference} />
+          )}
+        </section>
+        <section
+          className={exampleSectionClass('onboarding-dialog', activeExample)}
+          id="onboarding-dialog"
+        >
+          {activeExample === 'onboarding-dialog' && (
+            <FeedbackScenes kind="onboarding-dialog" reference={sceneReference} />
+          )}
+        </section>
         <section className={exampleSectionClass('loading', activeExample)} id="loading">
-          {activeExample === 'loading' && <FieldScenes kind="loading" reference={sceneReference} />}
+          {activeExample === 'loading' && (
+            <FeedbackScenes kind="loading" reference={sceneReference} />
+          )}
         </section>
 
         <section className={exampleSectionClass('theme', activeExample)} id="theme">

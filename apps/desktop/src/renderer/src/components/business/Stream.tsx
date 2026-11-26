@@ -2057,7 +2057,7 @@ export function ConversationControls({
 }
 
 /** 「书深正在思考」脉冲指示（后台运行但前台尚无消息时的状态动态）。 */
-function Working({
+export function Working({
   waiting,
   recovering,
 }: {
