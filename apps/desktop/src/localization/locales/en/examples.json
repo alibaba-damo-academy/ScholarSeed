@@ -3193,6 +3193,7 @@
     "nextSlide": "Next slide"
   },
   "feedbackTemplate": {
+    "profileHandle": "@scholarseed",
     "openDialog": "Open dialog",
     "openDetails": "View skill details",
     "restartGuidance": "View guidance again",
