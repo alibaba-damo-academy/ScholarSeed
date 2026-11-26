@@ -127,7 +127,26 @@ test(
         await expect(
           section.getByText(id === 'input' ? '7 / 80' : '7 / 300', { exact: true }).first()
         ).toBeVisible()
+        await section
+          .getByRole('tablist', { name: 'State', exact: true })
+          .getByRole('tab', { name: 'Error', exact: true })
+          .click()
+        await expect(
+          section.getByText(id === 'input' ? '0 / 80' : '0 / 300', { exact: true }).first()
+        ).toBeVisible()
       }
+      await open('Checkbox')
+      const checkboxes = page.locator('#checkbox')
+      await expect(
+        checkboxes.getByRole('tablist', { name: 'State', exact: true }).getByRole('tab')
+      ).toHaveCount(3)
+      await checkboxes.getByRole('tab', { name: 'Disabled', exact: true }).click()
+      await expect(checkboxes.getByRole('checkbox')).toHaveCount(3)
+      await expect(
+        checkboxes.locator('[data-example-id="checkbox:v1"]').getByRole('checkbox')
+      ).toBeChecked()
+      for (const checkbox of await checkboxes.getByRole('checkbox').all())
+        await expect(checkbox).toBeDisabled()
       await open('Select')
       await page
         .locator('#select')
