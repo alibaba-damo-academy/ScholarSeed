@@ -10,6 +10,7 @@ const { acquire } = require('../../../../../scripts/shared/lease.cjs')
 const { PROCESS_TREE_UNCONFIRMED_EXIT } = require('../../../../../scripts/shared/execution.cjs')
 const python = require('../../../../../scripts/shared/python.cjs')
 const toolchain = require('../../../../../scripts/pre/toolchain.cjs')
+const cli = require('../../cd/cli.cjs')
 const { command, desktopPythonPrefix, main, windowsShutdownConfirmed } = require('../runner.cjs')
 
 test('Desktop runner resolves locked package executables', () => {
@@ -19,6 +20,22 @@ test('Desktop runner resolves locked package executables', () => {
 test('development host is a fixed internal entry requiring the full Desktop lease', () => {
   assert.equal(command('development', []), path.resolve(__dirname, '../supervision.mjs'))
   assert.throws(() => main(['modules', 'development']), /full Desktop environment lease/)
+})
+
+test('interrupting asynchronous CLI preparation releases the lease without starting a child', async context => {
+  context.mock.method(cli, 'prepareDevelopmentCLI', async () => { process.emit('SIGINT') })
+  let spawned = false
+  let releases = 0
+  context.mock.method(childProcess, 'spawn', () => {
+    spawned = true
+    throw new Error('development must not start after cancellation')
+  })
+  delete require.cache[require.resolve('../runner.cjs')]
+  context.after(() => { delete require.cache[require.resolve('../runner.cjs')] })
+  const { start } = require('../runner.cjs')
+  assert.equal(await start('/unused/entry', [], { release() { releases++ } }, true), 130)
+  assert.equal(spawned, false)
+  assert.equal(releases, 1)
 })
 
 test('development shutdown uncertainty retains the environment lease', async context => {

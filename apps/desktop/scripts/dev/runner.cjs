@@ -98,6 +98,10 @@ async function start(entry, args, lease, prepareCLI = false) {
     if (prepareCLI) {
       await prepareDevelopmentCLI(path.resolve(process.env.SCHOLARSEED_REPO || ROOT))
     }
+    if (interrupted) {
+      lease.release()
+      return interruptCode
+    }
     child = spawn(process.execPath, [...(development ? ['--experimental-transform-types'] : []), entry, ...args], {
       cwd: DESKTOP, env: process.env, stdio: controlled ? ['ignore', 'inherit', 'inherit', 'ipc'] : 'inherit', windowsHide: true,
       detached: controlled || process.platform !== 'win32'
