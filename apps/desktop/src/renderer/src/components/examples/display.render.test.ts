@@ -133,9 +133,20 @@ test(
       const table = tables.getByRole('table')
       const firstCell = table.getByRole('row').nth(1).getByRole('cell').nth(1)
       const beforeX = (await firstCell.boundingBox())!.x
+      assert.ok((await firstCell.boundingBox())!.width <= 360)
       await table.evaluate((node) => {
         node.scrollLeft = 220
       })
+      assert.ok(await table.evaluate((node) => node.scrollLeft > 0))
+      for (const row of await table.getByRole('row').all()) {
+        const geometry = await row.evaluate((node) => ({
+          width: node.getBoundingClientRect().width,
+          scrollWidth: node.scrollWidth,
+          lastRight: node.lastElementChild!.getBoundingClientRect().right,
+          right: node.getBoundingClientRect().right,
+        }))
+        assert.ok(geometry.lastRight <= geometry.right + 1, JSON.stringify(geometry))
+      }
       assert.ok(Math.abs((await firstCell.boundingBox())!.x - beforeX) < 1)
       await tables
         .getByRole('tablist', { name: 'Show pagination', exact: true })
@@ -154,7 +165,67 @@ test(
       await expect
         .poll(() => carousel.locator('.vds-carousel__content').getAttribute('style'))
         .not.toBe(beforeTransform)
+      await page
+        .locator('#carousel')
+        .getByRole('tab', { name: 'Vertical carousel', exact: true })
+        .click()
+      const vertical = page.locator('#carousel .vds-carousel')
+      const bounds = (await vertical.boundingBox())!
+      for (const button of await vertical.getByRole('button').all()) {
+        const rect = (await button.boundingBox())!
+        assert.ok(Math.abs(rect.x + rect.width / 2 - bounds.x - bounds.width / 2) < 1)
+      }
+      const firstSlide = vertical.locator('.vds-carousel__item').first()
+      const verticalGeometry = await vertical.evaluate((node) =>
+        Array.from(
+          node.querySelectorAll(
+            '.vds-carousel__viewport,.vds-carousel__content,.vds-carousel__item'
+          )
+        )
+          .slice(0, 3)
+          .map((part) => ({
+            classes: part.className,
+            height: part.getBoundingClientRect().height,
+            style: getComputedStyle(part).height,
+            basis: getComputedStyle(part).flexBasis,
+          }))
+      )
+      assert.ok(
+        verticalGeometry[0].height >= 240,
+        JSON.stringify({
+          verticalGeometry,
+          root: await vertical.evaluate((node) => ({
+            style: node.getAttribute('style'),
+            height: getComputedStyle(node).getPropertyValue('--vds-carousel-item-height'),
+          })),
+        })
+      )
+      assert.ok(await firstSlide.evaluate((node) => node.scrollHeight <= node.clientHeight))
+      await vertical.getByRole('button', { name: /next/i }).click()
+      await expect
+        .poll(async () => {
+          const viewport = (await vertical.locator('.vds-carousel__viewport').boundingBox())!
+          const active = (await vertical.locator('.vds-carousel__item').nth(1).boundingBox())!
+          return Math.abs(active.y - viewport.y)
+        })
+        .toBeLessThan(1)
+      await page.screenshot({
+        animations: 'disabled',
+        path: resolve(evidence, 'carousel-vertical.png'),
+      })
       await open('ScrollArea')
+      const scrollSection = page.locator('#scroll-area')
+      for (const category of ['Vertical scrolling', 'Bidirectional scrolling']) {
+        await scrollSection.getByRole('tab', { name: category, exact: true }).click()
+        const viewport = scrollSection.locator('.vds-scroll-area__viewport')
+        await viewport.hover()
+        await page.mouse.wheel(0, 180)
+        await expect.poll(() => viewport.evaluate((node) => node.scrollTop)).toBeGreaterThan(0)
+        if (category === 'Bidirectional scrolling') {
+          await page.mouse.wheel(180, 0)
+          await expect.poll(() => viewport.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0)
+        }
+      }
       await page
         .locator('#scroll-area')
         .getByRole('tab', { name: 'Horizontal scrolling', exact: true })
@@ -178,7 +249,60 @@ test(
       await open('Chart')
       await expect(
         page.locator('#chart').getByRole('tablist', { name: 'Example categories' }).getByRole('tab')
-      ).toHaveCount(11)
+      ).toHaveCount(9)
+      const chartSection = page.locator('#chart')
+      await chartSection.getByRole('tab', { name: 'Grouped bar', exact: true }).click()
+      await expect(chartSection.locator('[data-testid="markdown-chart"]')).toBeVisible()
+      await chartSection.getByRole('tab', { name: 'Stacked bar', exact: true }).click()
+      await page.getByRole('button', { name: '中文', exact: true }).click()
+      const legendGeometry = await chartSection
+        .locator('.openui-chart-legend-container')
+        .evaluateAll((nodes) =>
+          nodes.map((node) => ({
+            text: node.textContent,
+            height: node.getBoundingClientRect().height,
+            bottom: node.getBoundingClientRect().bottom,
+            parentBottom: node.parentElement!.getBoundingClientRect().bottom,
+            parentHeight: getComputedStyle(node.parentElement!).height,
+            svgHeight: node.parentElement!.querySelector('svg')?.getBoundingClientRect().height,
+          }))
+        )
+      assert.ok(
+        legendGeometry.length > 0 &&
+          legendGeometry.every(
+            (legend) => legend.height > 0 && legend.bottom <= legend.parentBottom + 1
+          ),
+        JSON.stringify(legendGeometry)
+      )
+      const clippedLabels = await chartSection.locator('svg text').evaluateAll((nodes) =>
+        nodes.flatMap((node) => {
+          const bounds = node.getBoundingClientRect()
+          let parent: Element | null = node.parentElement
+          while (parent) {
+            const style = getComputedStyle(parent)
+            if (['hidden', 'clip', 'auto', 'scroll'].includes(style.overflowY)) {
+              const clip = parent.getBoundingClientRect()
+              if (bounds.bottom > clip.bottom + 1)
+                return [
+                  {
+                    text: node.textContent,
+                    bottom: bounds.bottom,
+                    clipBottom: clip.bottom,
+                    classes: parent.className,
+                  },
+                ]
+            }
+            parent = parent.parentElement
+            if (
+              parent?.hasAttribute('data-testid') &&
+              parent.getAttribute('data-testid') === 'markdown-chart'
+            )
+              break
+          }
+          return []
+        })
+      )
+      assert.deepEqual(clippedLabels, [])
       await expect(page.locator('#chart [data-testid=markdown-chart]')).toBeVisible()
       await page.screenshot({ animations: 'disabled', path: resolve(evidence, 'chart.png') })
       assert.deepEqual(errors, [])
