@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
 import { renderServers } from '../../../../test-helpers/render.ts'
-import { LONG_RESEARCH_URL, PAPER_URL, PROJECT_URL } from './Sources.ts'
+import { LONG_RESEARCH_URL, PAPER_URL, PROJECT_URL, SHORT_RESEARCH_URL } from './Sources.ts'
 
 const servers = renderServers({ after })
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..')
@@ -96,9 +96,13 @@ test(
       const links = page.locator('#link').getByTestId('general-sample').getByRole('link')
       assert.deepEqual(
         await links.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('href'))),
-        [PAPER_URL, PAPER_URL, PROJECT_URL, LONG_RESEARCH_URL]
+        [PAPER_URL, SHORT_RESEARCH_URL, PROJECT_URL, LONG_RESEARCH_URL]
       )
       await expect(links.nth(2)).toHaveAttribute('target', '_blank')
+      await expect(links.nth(0)).toHaveText('阅读《Attention Is All You Need》')
+      await expect(links.nth(1)).toHaveText(SHORT_RESEARCH_URL)
+      await expect(links.nth(2)).toHaveText('在新标签页访问 ScholarSeed')
+      await expect(links.nth(3)).toHaveText(LONG_RESEARCH_URL)
     } finally {
       await browser.close()
     }

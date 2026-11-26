@@ -1,5 +1,5 @@
 import { sizeOptions } from './Sizes'
-import { LONG_RESEARCH_URL, PAPER_URL, PROJECT_URL } from './Sources'
+import { LONG_RESEARCH_URL, PAPER_URL, PROJECT_URL, SHORT_RESEARCH_URL } from './Sources'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { RotateCw, Link2, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -216,21 +216,23 @@ export function GeneralSample({
       <div className="min-w-0" data-testid="general-sample">
         <Link
           href={
-            scene === 'external' ? PROJECT_URL : scene === 'long' ? LONG_RESEARCH_URL : PAPER_URL
+            scene === 'icon'
+              ? SHORT_RESEARCH_URL
+              : scene === 'external'
+                ? PROJECT_URL
+                : scene === 'long'
+                  ? LONG_RESEARCH_URL
+                  : PAPER_URL
           }
           target={scene === 'external' ? '_blank' : undefined}
           disabled={state === 'disabled'}
           icon={scene === 'icon' ? <Link2 /> : undefined}
         >
-          {scene === 'long'
-            ? LONG_RESEARCH_URL
-            : t(
-                scene === 'external'
-                  ? 'link.newTab'
-                  : scene === 'icon'
-                    ? 'link.icon'
-                    : 'link.default'
-              )}
+          {scene === 'icon'
+            ? SHORT_RESEARCH_URL
+            : scene === 'long'
+              ? LONG_RESEARCH_URL
+              : t(scene === 'external' ? 'link.newTab' : 'link.default')}
         </Link>
       </div>
     )
