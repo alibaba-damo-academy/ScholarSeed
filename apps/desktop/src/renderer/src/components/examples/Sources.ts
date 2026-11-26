@@ -27,6 +27,7 @@ export const RESEARCH_SOURCES = [
 ] as const
 
 export const PROJECT_URL = 'https://github.com/alibaba-damo-academy/ScholarSeed'
+export const SHORT_RESEARCH_URL = 'https://arxiv.org'
 export const PAPER_URL = 'https://arxiv.org/abs/1706.03762'
 export const LONG_RESEARCH_URL =
   'https://arxiv.org/search/?query=spatial+transcriptomics+tumor+microenvironment&searchtype=all&abstracts=show&order=-announced_date_first&size=50'

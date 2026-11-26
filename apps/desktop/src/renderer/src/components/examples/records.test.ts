@@ -56,7 +56,10 @@ test('research records keep commands and source results aligned with the selecte
     assert.equal(search.query, 'processTemplate.searchQuery')
     assert.equal(search.results.length, status === 'success' ? 6 : 0)
     assert.ok(
-      search.results.every((result) => !new URL(result.url).hostname.startsWith('example.'))
+      search.results.every(
+        (result) =>
+          typeof result.url === 'string' && !new URL(result.url).hostname.startsWith('example.')
+      )
     )
   }
 })
