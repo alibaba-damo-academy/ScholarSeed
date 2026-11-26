@@ -46,6 +46,7 @@
       "noMatches": "未找到匹配的类目",
       "openPaper": "打开《{{name}}》",
       "abstract": "论文摘要",
+      "interpretationPlaceholder": "暂无解读",
       "related": "相关论文",
       "relatedLoading": "正在加载相关论文…",
       "relatedEmpty": "暂无相关论文",
