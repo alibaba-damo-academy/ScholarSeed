@@ -61,12 +61,12 @@ export function Subjects({
           size="md"
           className={
             selected || selectedGroup
-              ? '!gap-[calc(var(--vds-space-3)/2)] !px-[var(--vds-space-2)] !font-[var(--vds-fw-regular)] !text-[length:var(--vds-font-body-lv2)] !text-[var(--vds-brand-text-primary)]'
-              : '!gap-[calc(var(--vds-space-3)/2)] !px-[var(--vds-space-2)] !font-[var(--vds-fw-regular)] !text-[length:var(--vds-font-body-lv2)] !text-[var(--vds-text-tertiary)]'
+              ? '!gap-[calc(var(--space-3)/2)] !px-[var(--space-2)] !font-[var(--fw-regular)] !text-[length:var(--font-body-lv2)] !text-[var(--brand-text-primary)]'
+              : '!gap-[calc(var(--space-3)/2)] !px-[var(--space-2)] !font-[var(--fw-regular)] !text-[length:var(--font-body-lv2)] !text-[var(--text-tertiary)]'
           }
           aria-label={t('discovery.subjects.choose')}
         >
-          <Tags className="!size-[var(--vds-icon-7)] shrink-0" aria-hidden />
+          <Tags className="!size-[var(--icon-7)] shrink-0" aria-hidden />
           {selected?.name ??
             (selectedGroup ? t(selectedGroup.labelKey) : t('discovery.subjects.allDisciplines'))}
         </Button>
@@ -74,10 +74,10 @@ export function Subjects({
       <DropdownMenuContent
         align="end"
         autoFocus={false}
-        className="w-[var(--vds-popover-width-md)]"
+        className="w-[var(--popover-width-md)]"
         aria-label={t('discovery.subjects.choose')}
       >
-        <div className="border-b border-[var(--vds-divider-default)] p-[var(--vds-space-2)]">
+        <div className="border-b border-[var(--divider-default)] p-[var(--space-2)]">
           <SearchBox
             autoFocus
             size="sm"
@@ -91,7 +91,7 @@ export function Subjects({
                   size="xs"
                   label={tc('composer.clearSearch')}
                   icon={<X />}
-                  className="!text-[var(--vds-text-tertiary)]"
+                  className="!text-[var(--text-tertiary)]"
                   onClick={() => {
                     setQuery('')
                     setPrimary('')
@@ -107,7 +107,7 @@ export function Subjects({
         </div>
         <ScrollArea
           overlay
-          className="max-h-[var(--vds-command-list-max-height)] [&>[role=scrollbar]]:opacity-0 hover:[&>[role=scrollbar]]:opacity-[var(--vds-opacity-full)]"
+          className="max-h-[var(--command-list-max-height)] [&>[role=scrollbar]]:opacity-0 hover:[&>[role=scrollbar]]:opacity-[var(--opacity-full)]"
           aria-label={t('discovery.subjects.title')}
         >
           {showAll && (
@@ -116,7 +116,7 @@ export function Subjects({
             </DropdownMenuItem>
           )}
           {!groups.length && !showAll && (
-            <p className="m-0 p-[var(--vds-space-3)] text-[var(--vds-text-tertiary)]">
+            <p className="m-0 p-[var(--space-3)] text-[var(--text-tertiary)]">
               {t('discovery.subjects.noMatches')}
             </p>
           )}
@@ -130,17 +130,17 @@ export function Subjects({
               }}
             >
               <DropdownMenuSubTrigger openOnHover showArrow={false}>
-                <ChevronLeft className="size-[var(--vds-icon-6)]" />
+                <ChevronLeft className="size-[var(--icon-6)]" />
                 <span>{t(item.labelKey)}</span>
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent
                 side="left"
                 align="start"
                 autoFocus={false}
-                className="w-[var(--vds-popover-width-md)]"
+                className="w-[var(--popover-width-md)]"
                 aria-label={t(item.labelKey)}
               >
-                <div className="border-b border-[var(--vds-divider-default)] p-[var(--vds-space-2)]">
+                <div className="border-b border-[var(--divider-default)] p-[var(--space-2)]">
                   <SearchBox
                     size="sm"
                     aria-label={t('discovery.subjects.search')}
@@ -153,7 +153,7 @@ export function Subjects({
                           size="xs"
                           label={tc('composer.clearSearch')}
                           icon={<X />}
-                          className="!text-[var(--vds-text-tertiary)]"
+                          className="!text-[var(--text-tertiary)]"
                           onClick={() => setSecondaryQuery('')}
                         />
                       )
@@ -163,7 +163,7 @@ export function Subjects({
                 </div>
                 <ScrollArea
                   overlay
-                  className="max-h-[var(--vds-command-list-max-height)] [&>[role=scrollbar]]:opacity-0 hover:[&>[role=scrollbar]]:opacity-[var(--vds-opacity-full)]"
+                  className="max-h-[var(--command-list-max-height)] [&>[role=scrollbar]]:opacity-0 hover:[&>[role=scrollbar]]:opacity-[var(--opacity-full)]"
                   aria-label={t(item.labelKey)}
                 >
                   {!groupedDisciplines(item.id).some((child) =>
@@ -171,7 +171,7 @@ export function Subjects({
                       label.toLocaleLowerCase().includes(secondaryQuery.trim().toLocaleLowerCase())
                     )
                   ) && (
-                    <p className="m-0 p-[var(--vds-space-3)] text-[var(--vds-text-tertiary)]">
+                    <p className="m-0 p-[var(--space-3)] text-[var(--text-tertiary)]">
                       {t('discovery.subjects.noMatches')}
                     </p>
                   )}
@@ -187,7 +187,7 @@ export function Subjects({
                       <DropdownMenuItem key={child.code} onSelect={() => choose(child.code)}>
                         <span>{child.name}</span>
                         {value === child.code && (
-                          <Check className="ml-auto size-[var(--vds-font-body-lv2)] text-[var(--vds-brand-text-primary)]" />
+                          <Check className="ml-auto size-[var(--font-body-lv2)] text-[var(--brand-text-primary)]" />
                         )}
                       </DropdownMenuItem>
                     ))}

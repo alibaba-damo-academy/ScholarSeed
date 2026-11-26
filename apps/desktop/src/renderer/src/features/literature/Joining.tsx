@@ -38,7 +38,7 @@ export function JoinedLabel(): React.JSX.Element {
   const { t } = useTranslation('literature')
   return (
     <span
-      className="inline-flex flex-wrap items-center gap-[var(--vds-space-1)] text-[var(--vds-text-secondary)]"
+      className="inline-flex flex-wrap items-center gap-[var(--space-1)] text-[var(--text-secondary)]"
       data-testid="literature-joined"
     >
       <Check size="1em" aria-hidden="true" />
@@ -55,12 +55,12 @@ export function JoinedIcon(): React.JSX.Element {
         role="img"
         aria-label={t('join.added')}
         tabIndex={0}
-        className="inline-flex size-[var(--vds-control-height-md)] items-center justify-center text-[var(--vds-brand-text-primary)]"
+        className="inline-flex size-[var(--control-height-md)] items-center justify-center text-[var(--brand-text-primary)]"
         data-testid="literature-joined-icon"
       >
         <IconFont
           type="line-operation-select"
-          className="!text-[length:var(--vds-icon-6)] font-[var(--vds-fw-regular)]"
+          className="!text-[length:var(--icon-6)] font-[var(--fw-regular)]"
         />
       </span>
     </Tooltip>
@@ -221,7 +221,7 @@ export function Joining({
         icon={icon}
         loading
         disabled
-        className="!size-[var(--vds-control-height-md)] !min-w-[var(--vds-control-height-md)]"
+        className="!size-[var(--control-height-md)] !min-w-[var(--control-height-md)]"
         label={label ?? t('join.button')}
         data-testid="join-library-trigger"
       />

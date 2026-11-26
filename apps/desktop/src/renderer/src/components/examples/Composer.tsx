@@ -147,7 +147,7 @@ function BubbleSample({ quote }: { quote: boolean }): ReactNode {
     [selectedText]
   )
   return (
-    <div className="p-[var(--vds-space-4)]">
+    <div className="p-[var(--space-4)]">
       <div ref={target}>
         {quote && <AssistantContextQuote label={t('composerPreview.source')} text={selectedText} />}
       </div>
@@ -211,6 +211,19 @@ function SampleContent({
       const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {}
       if (path === '/api/serve/settings/permission-mode' && method === 'POST')
         return json({ mode: body.mode })
+      if (
+        path === '/api/serve/runtime/prepare' &&
+        method === 'POST' &&
+        body.service_instance_id === session
+      )
+        return json({
+          request_id: body.request_id,
+          session_id: null,
+          model_id: body.model_id,
+          service_instance_id: session,
+          state: 'applied',
+          error: '',
+        })
       if (!path.startsWith(prefix) && !path.startsWith(assistantPrefix)) return next(input, init)
       if (path === contextPath) {
         const current = getSnapshot().aiPanel
@@ -229,6 +242,15 @@ function SampleContent({
       if (path.startsWith(assistantPrefix) && path.endsWith('/links'))
         return json({ ok: true, links: [] })
       const action = path.slice(prefix.length)
+      if (action === 'file-references/location' && method === 'GET') {
+        const referenceId = url.searchParams.get('reference_id')
+        const attachment = attachments.find(
+          (item) => item.type !== 'skill' && item.id === referenceId
+        )
+        return attachment
+          ? json({ ok: true, path: attachment.path, kind: attachment.type })
+          : json({ ok: false }, 404)
+      }
       if (action === 'mode') {
         if (method === 'POST' && ['ask', 'safe_auto', 'bypassPermissions'].includes(body.mode))
           permission = body.mode
@@ -263,6 +285,16 @@ function SampleContent({
       if (action === 'queue' && method === 'GET') return json({ messages: [] })
       if (action === 'interrupt' && method === 'POST') {
         onRunningChange?.(false)
+        set((current) => ({
+          threads: {
+            ...current.threads,
+            [session]: {
+              ...current.threads[session],
+              activeTurnId: undefined,
+              queuedMessages: [],
+            },
+          },
+        }))
         return json({ ok: true, idle: true })
       }
       if (action === 'turns' && method === 'POST') {
@@ -283,7 +315,7 @@ function SampleContent({
       }
       return json({ ok: false }, 404)
     })
-  }, [session, catalog, getSnapshot, set, onRunningChange])
+  }, [session, catalog, attachments, getSnapshot, set, onRunningChange])
   const host = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
@@ -296,7 +328,7 @@ function SampleContent({
     set({
       activeSession: session,
       backendReady: true,
-      serviceInstanceId: 'composer-material',
+      serviceInstanceId: session,
       mainView: 'home',
       model: catalog.models[0].key,
       catalog,
@@ -465,7 +497,7 @@ function SampleContent({
       <div
         data-testid="composer-sample"
         data-mode={mode}
-        className={`mx-auto w-full min-w-0 ${mode === 'compact' ? 'max-w-[var(--vds-conversation-split-min-width)]' : ''} ${!options.disclaimer ? '[&_[data-testid=composer-ai-disclaimer]]:hidden' : ''}`}
+        className={`mx-auto w-full min-w-0 ${mode === 'compact' ? 'max-w-[var(--conversation-split-min-width)]' : ''} ${!options.disclaimer ? '[&_[data-testid=composer-ai-disclaimer]]:hidden' : ''}`}
       >
         <fieldset disabled={options.disabled} className="contents">
           {composer}
@@ -475,13 +507,13 @@ function SampleContent({
   return (
     <div
       ref={host}
-      className="relative min-h-[calc(var(--vds-component-preview-height)*3)] min-w-0"
+      className="relative min-h-[calc(var(--component-preview-height)*3)] min-w-0"
       data-testid="composer-floating-workspace"
     >
       <div
         ref={panel}
         data-testid="composer-floating-panel"
-        className={`absolute bottom-[var(--vds-space-4)] right-[var(--vds-space-4)] w-[var(--vds-floating-conversation-width)] max-w-[calc(100%-var(--vds-space-8))] rounded-[var(--vds-radius-6)] bg-[var(--vds-bg-white-default)] shadow-[var(--vds-shadow-aidialog-2)] [&_.vds-ai-panel]:!bg-transparent [&_.vds-ai-head]:!h-auto [&_.vds-ai-head]:!bg-transparent [&_.vds-ai-head]:!px-[var(--vds-space-3)] [&_.vds-ai-head]:!py-[var(--vds-space-2)] [&_.vds-ai-head]:border-b-0 [&_.vds-ai-head]:relative [&_.vds-ai-head]:after:absolute [&_.vds-ai-head]:after:inset-x-[var(--vds-space-3)] [&_.vds-ai-head]:after:bottom-0 [&_.vds-ai-head]:after:h-[var(--vds-border-width-1)] [&_.vds-ai-head]:after:bg-[var(--vds-divider-menu)] [&_.vds-ai-head]:after:content-[''] [&_.vds-ai-composer-host]:!px-0 [&_[data-testid=composer-drop-zone]]:!border-0 ${!expanded ? '[&_.vds-ai-composer-host]:hidden' : ''}`}
+        className={`absolute bottom-[var(--space-4)] right-[var(--space-4)] w-[var(--floating-conversation-width)] max-w-[calc(100%-var(--space-8))] rounded-[var(--radius-6)] bg-[var(--bg-white-default)] shadow-[var(--shadow-aidialog-2)] [&_.vds-ai-panel]:!bg-transparent [&_.vds-ai-head]:!h-auto [&_.vds-ai-head]:!bg-transparent [&_.vds-ai-head]:!px-[var(--space-3)] [&_.vds-ai-head]:!py-[var(--space-2)] [&_.vds-ai-head]:border-b-0 [&_.vds-ai-head]:relative [&_.vds-ai-head]:after:absolute [&_.vds-ai-head]:after:inset-x-[var(--space-3)] [&_.vds-ai-head]:after:bottom-0 [&_.vds-ai-head]:after:h-[var(--border-width-1)] [&_.vds-ai-head]:after:bg-[var(--divider-menu)] [&_.vds-ai-head]:after:content-[''] [&_.vds-ai-composer-host]:!px-0 [&_[data-testid=composer-drop-zone]]:!border-0 ${!expanded ? '[&_.vds-ai-composer-host]:hidden' : ''}`}
         style={position ? { ...position, bottom: 'auto', right: 'auto' } : undefined}
         onPointerDown={(event) => {
           if (
@@ -617,8 +649,8 @@ export function ComposerScenes({
     setRevision((value) => value + 1)
   }
   const contentControl = (
-    <div className="flex items-center gap-[var(--vds-space-2)]">
-      <span className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+    <div className="flex items-center gap-[var(--space-2)]">
+      <span className="text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]">
         {t(CONTROL_LABELS.content.labelKey)}
       </span>
       <Select

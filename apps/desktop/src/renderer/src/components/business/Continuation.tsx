@@ -273,7 +273,7 @@ export function Continuation({ item }: { item: FailureItem }): React.JSX.Element
           <DialogContent
             aria-describedby={descriptionId}
             aria-labelledby={titleId}
-            className="max-h-[calc(100dvh-var(--vds-space-8))] overflow-y-auto"
+            className="max-h-[calc(100dvh-var(--space-8))] overflow-y-auto"
             data-testid="continuation-dialog"
             headerLayout="aligned"
           >
@@ -303,7 +303,7 @@ export function Continuation({ item }: { item: FailureItem }): React.JSX.Element
             ) : null}
             {preview ? (
               <>
-                <p className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+                <p className="text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]">
                   {t('continuation.summary', {
                     included: preview.included_messages,
                     omitted: preview.omitted_messages,

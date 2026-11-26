@@ -23,16 +23,16 @@ import { processDurationLabel } from './duration'
 type ExecutionStatusKind = Extract<ConvItem, { kind: 'tool' }>['status']
 
 const ACTIVITY_LINE_CLASS =
-  '!flex !min-h-[var(--vds-control-height-sm)] w-fit max-w-full items-center gap-[var(--vds-space-2)] text-left text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-text-tertiary)]'
+  '!flex !min-h-[var(--control-height-sm)] w-fit max-w-full items-center gap-[var(--space-2)] text-left text-[length:var(--font-body-lv2)] !font-[var(--fw-regular)] leading-[var(--lh-body-lv2)] !text-[var(--text-tertiary)]'
 const BATCH_TRIGGER_CLASS =
-  'group/activity m-0 cursor-pointer !border-0 !bg-transparent !p-0 shadow-none transition-colors duration-[var(--vds-execution-batch-transition)] hover:!bg-transparent hover:!text-[var(--vds-text-tertiary)]'
+  'group/activity m-0 cursor-pointer !border-0 !bg-transparent !p-0 shadow-none transition-colors duration-[var(--execution-batch-transition)] hover:!bg-transparent hover:!text-[var(--text-tertiary)]'
 
 function ExecutionActivityIcon({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
     <Badge
       size="sm"
       tone="neutral"
-      className="!inline-flex !size-[var(--vds-execution-disclosure-size)] shrink-0 !justify-center !rounded-[var(--vds-radius-3)] !border !border-solid !border-[var(--vds-border-default)] !bg-[var(--vds-bg-white-default)] !p-0"
+      className="!inline-flex !size-[var(--execution-disclosure-size)] shrink-0 !justify-center !rounded-[var(--radius-3)] !border !border-solid !border-[var(--border-default)] !bg-[var(--bg-white-default)] !p-0"
     >
       {children}
     </Badge>
@@ -56,7 +56,7 @@ function ExecutionActivityWarning({
       >
         <CircleAlert
           aria-hidden="true"
-          className="size-[var(--vds-icon-6)] text-[var(--vds-warning-text-primary)]"
+          className="size-[var(--icon-6)] text-[var(--warning-text-primary)]"
         />
       </span>
     </Tooltip>
@@ -83,7 +83,7 @@ export function ExecutionActivityStatus({
       role={role}
       aria-busy={busy}
       data-testid={testId}
-      className={cx(ACTIVITY_LINE_CLASS, 'my-[var(--vds-conversation-block-gap)]')}
+      className={cx(ACTIVITY_LINE_CLASS, 'my-[var(--conversation-block-gap)]')}
     >
       <ExecutionActivityIcon>{icon}</ExecutionActivityIcon>
       <span className="min-w-0">{label}</span>
@@ -137,7 +137,7 @@ export function ExecutionBatch({
       onOpenChange={onExpandedChange}
       disabled={locked}
       className={cx(
-        'group my-[var(--vds-conversation-block-gap)] min-w-0 [--vds-collapsible-content-gap:0px]',
+        'group my-[var(--conversation-block-gap)] min-w-0 [--collapsible-content-gap:0px]',
         expanded && 'is-open'
       )}
       data-testid="turn-activity"
@@ -151,7 +151,7 @@ export function ExecutionBatch({
           className={cx(
             ACTIVITY_LINE_CLASS,
             BATCH_TRIGGER_CLASS,
-            locked && 'disabled:!cursor-default disabled:!opacity-[var(--vds-opacity-full)]'
+            locked && 'disabled:!cursor-default disabled:!opacity-[var(--opacity-full)]'
           )}
           data-testid="turn-activity-trigger"
           aria-label={accessibleLabel ?? label}
@@ -177,14 +177,14 @@ export function ExecutionBatch({
       </CollapsibleTrigger>
       {summary && (
         <div
-          className="ml-[var(--vds-space-3)] min-w-0 border-l border-[var(--vds-border-default)] pl-[var(--vds-space-2)]"
+          className="ml-[var(--space-3)] min-w-0 border-l border-[var(--border-default)] pl-[var(--space-2)]"
           data-testid="execution-batch-summary"
         >
           {summary}
         </div>
       )}
-      <CollapsibleContent className="ml-[var(--vds-space-3)] !rounded-none !border-0 !bg-transparent !p-0">
-        <div className="min-w-0 border-l border-[var(--vds-divider-default)] pl-[var(--vds-space-2)]">
+      <CollapsibleContent className="ml-[var(--space-3)] !rounded-none !border-0 !bg-transparent !p-0">
+        <div className="min-w-0 border-l border-[var(--divider-default)] pl-[var(--space-2)]">
           {children}
         </div>
       </CollapsibleContent>
@@ -227,13 +227,13 @@ export function ExecutionProcess({
   if (persistent) {
     return (
       <div
-        className="mb-[var(--vds-conversation-block-gap)] min-w-0"
+        className="mb-[var(--conversation-block-gap)] min-w-0"
         data-testid="turn-process"
         data-turn-id={turnId}
       >
         {!running && (
           <div
-            className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-1)] text-[var(--vds-text-tertiary)]"
+            className="flex min-w-0 flex-wrap items-center gap-[var(--space-1)] text-[var(--text-tertiary)]"
             data-testid="turn-process-status"
           >
             <span>{t(labels[outcome ?? 'unknown'])}</span>
@@ -249,7 +249,7 @@ export function ExecutionProcess({
       open={running || reveal || expanded}
       onOpenChange={setExpanded}
       disabled={running}
-      className="mb-[var(--vds-conversation-block-gap)] !gap-0"
+      className="mb-[var(--conversation-block-gap)] !gap-0"
       data-testid="turn-process"
       data-turn-id={turnId}
     >
@@ -258,7 +258,7 @@ export function ExecutionProcess({
           <Button
             variant="ghost"
             size="content"
-            className="w-fit !justify-start !gap-[var(--vds-space-1)] !px-0 disabled:!opacity-[var(--vds-opacity-full)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)] disabled:!text-[var(--vds-text-tertiary)]"
+            className="w-fit !justify-start !gap-[var(--space-1)] !px-0 disabled:!opacity-[var(--opacity-full)] !font-[var(--fw-regular)] !text-[var(--text-tertiary)] disabled:!text-[var(--text-tertiary)]"
             data-testid="turn-process-trigger"
           >
             <span className="text-left">{t(labels[outcome ?? 'unknown'])}</span>
@@ -285,34 +285,34 @@ export function ExecutionProcess({
 }
 
 export const TOOL_RUN_STEP_STATUS_CLASS =
-  'inline-flex min-w-0 flex-1 items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]'
+  'inline-flex min-w-0 flex-1 items-center gap-[var(--space-2)] text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]'
 export const TOOL_RUN_STATUS_TONE_CLASS: Record<string, string> = {
-  'is-running': 'text-[var(--vds-execution-tone-running)]',
-  'is-done': 'text-[var(--vds-execution-tone-done)]',
-  'is-error': 'text-[var(--vds-execution-tone-error)]',
-  'is-cancelled': 'text-[var(--vds-text-tertiary)]',
+  'is-running': 'text-[var(--execution-tone-running)]',
+  'is-done': 'text-[var(--execution-tone-done)]',
+  'is-error': 'text-[var(--execution-tone-error)]',
+  'is-cancelled': 'text-[var(--text-tertiary)]',
 }
 export const TOOL_RUN_CONTENT_INNER_CLASS = 'min-h-0 overflow-hidden'
 export const TOOL_RUN_STEP_CLASS =
-  'group/step min-w-0 !gap-0 !border-0 !bg-transparent font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] [&_*:not(:where(.vds-button))]:!font-[var(--vds-fw-regular)] [&_*:not(:where(.vds-button))]:!text-[var(--vds-text-tertiary)]'
+  'group/step min-w-0 !gap-0 !border-0 !bg-transparent font-[var(--fw-regular)] text-[var(--text-tertiary)] [&_*:not(:where(.vds-button))]:!font-[var(--fw-regular)] [&_*:not(:where(.vds-button))]:!text-[var(--text-tertiary)]'
 export const TOOL_RUN_STEP_TRIGGER_CLASS =
-  'group/trigger !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)] !flex min-h-[var(--vds-control-height-sm)] w-full cursor-pointer items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] !border-0 !bg-transparent px-[var(--vds-space-2)] py-[var(--vds-space-half)] text-left text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)] transition-colors duration-[var(--vds-duration-fast)] hover:!bg-[var(--vds-surface-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[var(--vds-execution-focus-offset)] focus-visible:outline-[var(--vds-brand-text-primary)]'
+  'group/trigger !font-[var(--fw-regular)] !text-[var(--text-tertiary)] !flex min-h-[var(--control-height-sm)] w-full cursor-pointer items-center gap-[var(--space-2)] rounded-[var(--radius-4)] !border-0 !bg-transparent px-[var(--space-2)] py-[var(--space-half)] text-left text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)] transition-colors duration-[var(--duration-fast)] hover:!bg-[var(--surface-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[var(--execution-focus-offset)] focus-visible:outline-[var(--brand-text-primary)]'
 export const TOOL_RUN_STEP_NAME_CLASS =
-  'shrink-0 font-[var(--vds-fw-regular)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]'
+  'shrink-0 font-[var(--fw-regular)] text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]'
 export const TOOL_ACTIVITY_LABEL_CLASS =
-  'flex min-h-[var(--vds-control-height-sm)] min-w-0 items-center gap-[var(--vds-space-2)] !px-[var(--vds-space-2)] !py-[var(--vds-space-1)] font-[var(--vds-fw-regular)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]'
+  'flex min-h-[var(--control-height-sm)] min-w-0 items-center gap-[var(--space-2)] !px-[var(--space-2)] !py-[var(--space-1)] font-[var(--fw-regular)] text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]'
 export const TOOL_ACTIVITY_DETAIL_INSET_CLASS =
-  '!ml-[calc(var(--vds-space-2)*2+var(--vds-icon-7))] !mr-[var(--vds-space-2)] !mb-[var(--vds-space-3)]'
+  '!ml-[calc(var(--space-2)*2+var(--icon-7))] !mr-[var(--space-2)] !mb-[var(--space-3)]'
 export const TOOL_RUN_STEP_CARET_CLASS =
-  'inline-flex items-center opacity-0 group-hover/trigger:opacity-[var(--vds-opacity-full)] group-focus-visible/trigger:opacity-[var(--vds-opacity-full)] text-[var(--vds-text-tertiary)] transition-[transform,color] duration-[var(--vds-execution-caret-transition)] ease-[var(--vds-execution-ease)] motion-reduce:transition-none group-aria-expanded/trigger:rotate-90 group-aria-expanded/trigger:text-[var(--vds-text-tertiary)]'
+  'inline-flex items-center opacity-0 group-hover/trigger:opacity-[var(--opacity-full)] group-focus-visible/trigger:opacity-[var(--opacity-full)] text-[var(--text-tertiary)] transition-[transform,color] duration-[var(--execution-caret-transition)] ease-[var(--execution-ease)] motion-reduce:transition-none group-aria-expanded/trigger:rotate-90 group-aria-expanded/trigger:text-[var(--text-tertiary)]'
 export const TOOL_RUN_STEP_CONTENT_CLASS =
-  'grid min-h-0 grid-rows-[0fr] opacity-0 pointer-events-none transition-[grid-template-rows,opacity] duration-[var(--vds-execution-transition)] ease-[var(--vds-execution-ease)] motion-reduce:transition-none aria-[hidden=false]:grid-rows-[1fr] aria-[hidden=false]:opacity-[var(--vds-opacity-full)] aria-[hidden=false]:pointer-events-auto'
+  'grid min-h-0 grid-rows-[0fr] opacity-0 pointer-events-none transition-[grid-template-rows,opacity] duration-[var(--execution-transition)] ease-[var(--execution-ease)] motion-reduce:transition-none aria-[hidden=false]:grid-rows-[1fr] aria-[hidden=false]:opacity-[var(--opacity-full)] aria-[hidden=false]:pointer-events-auto'
 export const TOOL_RUN_IO_STACK_CLASS =
-  'ml-[calc(var(--vds-space-4)*2)] mr-[var(--vds-space-2)] mb-[var(--vds-space-3)] flex flex-col gap-[var(--vds-space-3)] pt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
+  'ml-[calc(var(--space-4)*2)] mr-[var(--space-2)] mb-[var(--space-3)] flex flex-col gap-[var(--space-3)] pt-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)]'
 export const TOOL_RUN_IO_LABEL_CLASS =
-  'mb-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
+  'mb-[var(--space-1)] text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)]'
 export const TOOL_RUN_IO_CLASS =
-  'm-[var(--vds-space-0)] max-h-[var(--vds-execution-detail-height)] overflow-auto rounded-[var(--vds-radius-3)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] font-[family-name:var(--vds-font-code)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]'
+  'm-[var(--space-0)] max-h-[var(--execution-detail-height)] overflow-auto rounded-[var(--radius-3)] border border-solid border-[var(--divider-default)] bg-[var(--surface-muted)] px-[var(--space-3)] py-[var(--space-2)] font-[family-name:var(--font-code)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]'
 
 const ERROR_STATUS_ICON = 'a-line-status-error'
 const STATUS_ICONS: Record<ExecutionStatusKind, string> = {
@@ -342,7 +342,7 @@ export function ExecutionStatus({ status }: { status: ExecutionStatusKind }): Re
       <Spinner
         imageSrc={aiThinking}
         size="sm"
-        className="!size-[var(--vds-icon-7)] shrink-0"
+        className="!size-[var(--icon-7)] shrink-0"
         aria-hidden="true"
       />
     )
@@ -350,11 +350,11 @@ export function ExecutionStatus({ status }: { status: ExecutionStatusKind }): Re
     <IconFont
       type={STATUS_ICONS[status]}
       className={cx(
-        'inline-flex size-[var(--vds-icon-7)] shrink-0 items-center justify-center !text-[length:var(--vds-icon-7)]',
+        'inline-flex size-[var(--icon-7)] shrink-0 items-center justify-center !text-[length:var(--icon-7)]',
         status === 'done'
-          ? '[&.iconfont]:!text-[var(--vds-success-text-primary)]'
+          ? '[&.iconfont]:!text-[var(--success-text-primary)]'
           : TOOL_RUN_STATUS_TONE_CLASS[`is-${status}`],
-        status === 'error' && '[&.iconfont]:!text-[var(--vds-error-text-primary)]'
+        status === 'error' && '[&.iconfont]:!text-[var(--error-text-primary)]'
       )}
     />
   )
@@ -374,19 +374,19 @@ export function ExecutionIO({
       <div className={TOOL_RUN_IO_LABEL_CLASS}>{label}</div>
       <div
         className={cx(
-          'overflow-hidden rounded-[var(--vds-radius-3)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)]',
-          err && 'shadow-[var(--vds-execution-error-shadow)]'
+          'overflow-hidden rounded-[var(--radius-3)] border border-solid border-[var(--divider-default)] bg-[var(--surface-muted)]',
+          err && 'shadow-[var(--execution-error-shadow)]'
         )}
       >
         <ScrollArea
           shadow="auto"
           overlay
           className={cx(
-            '!rounded-none before:!bg-[linear-gradient(to_bottom,var(--vds-bg-gray-default),transparent)] after:!bg-[linear-gradient(to_top,var(--vds-bg-gray-default),transparent)]'
+            '!rounded-none before:!bg-[linear-gradient(to_bottom,var(--bg-gray-default),transparent)] after:!bg-[linear-gradient(to_top,var(--bg-gray-default),transparent)]'
           )}
-          viewportClassName="max-h-[var(--vds-execution-detail-height)]"
+          viewportClassName="max-h-[var(--execution-detail-height)]"
         >
-          <pre className="m-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-[var(--vds-space-3)] py-[var(--vds-space-2)] font-[family-name:var(--vds-font-code)] font-[var(--vds-fw-regular)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+          <pre className="m-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-[var(--space-3)] py-[var(--space-2)] font-[family-name:var(--font-code)] font-[var(--fw-regular)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
             {text}
           </pre>
         </ScrollArea>
@@ -471,14 +471,14 @@ export function ToolExecution({
                 <Card
                   variant="flat"
                   padding="none"
-                  className="flex items-center gap-[var(--vds-space-2)] !rounded-[var(--vds-radius-3)] !border-[var(--vds-divider-default)] !bg-transparent px-[var(--vds-space-3)] py-[var(--vds-space-2)]"
+                  className="flex items-center gap-[var(--space-2)] !rounded-[var(--radius-3)] !border-[var(--divider-default)] !bg-transparent px-[var(--space-3)] py-[var(--space-2)]"
                 >
                   <p className="m-0 min-w-0 [overflow-wrap:anywhere]">{data.failure.help}</p>
                   <Button
                     variant="ghost"
                     size="xs"
                     type="button"
-                    className="shrink-0 !text-[var(--vds-brand-text-primary)]"
+                    className="shrink-0 !text-[var(--brand-text-primary)]"
                     onClick={() => setTechnicalOpen((value) => !value)}
                     aria-expanded={technicalOpen}
                   >

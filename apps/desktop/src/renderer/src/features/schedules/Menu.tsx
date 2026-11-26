@@ -10,7 +10,7 @@ import {
   IconButton,
 } from '../../components/ui'
 
-const ICON = 'size-[var(--vds-icon-8)] shrink-0'
+const ICON = 'size-[var(--icon-8)] shrink-0'
 
 export function ScheduleMenu({
   className,

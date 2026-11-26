@@ -50,14 +50,12 @@ import { scheduleLabels } from './labels'
 
 const RUN_INDICATORS = {
   running: <LoaderCircle className="motion-safe:animate-spin" />,
-  completed: (
-    <span className="size-[var(--vds-space-1)] rounded-full bg-[var(--vds-success-bg-default)]" />
-  ),
-  failed: <CircleX className="text-[var(--vds-error-text-primary)]" />,
+  completed: <span className="size-[var(--space-1)] rounded-full bg-[var(--success-bg-default)]" />,
+  failed: <CircleX className="text-[var(--error-text-primary)]" />,
   interrupted: (
     <IconFont
       type="a-line-status-warning"
-      className="!text-[length:var(--vds-icon-6)] !leading-none text-[var(--vds-warning-bg-default)]"
+      className="!text-[length:var(--icon-6)] !leading-none text-[var(--warning-bg-default)]"
     />
   ),
 }
@@ -152,23 +150,21 @@ export function Batches({
   if (!visible.length) {
     return (
       <div
-        className="flex items-center justify-between gap-[var(--vds-space-2)] px-[var(--vds-space-2)] py-[calc(var(--vds-space-1)+var(--vds-space-half))] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]"
+        className="flex items-center justify-between gap-[var(--space-2)] px-[var(--space-2)] py-[calc(var(--space-1)+var(--space-half))] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]"
         data-testid="schedule-overview-history"
       >
         <span>{t('history')}</span>
-        <span className="text-[var(--vds-text-placeholder)]">
-          {componentText('overview.empty')}
-        </span>
+        <span className="text-[var(--text-placeholder)]">{componentText('overview.empty')}</span>
       </div>
     )
   }
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-1)]" data-testid="schedule-overview-history">
+    <div className="grid min-w-0 gap-[var(--space-1)]" data-testid="schedule-overview-history">
       <div className="grid min-w-0" role="group" aria-label={t('history')}>
         {displayed.map((run, index) => (
           <div
             key={run.id}
-            className="group/batch relative flex min-w-0 items-center rounded-[var(--vds-radius-2)] after:pointer-events-none after:absolute after:inset-x-[calc(var(--vds-space-1)+var(--vds-space-half))] after:bottom-0 after:h-[var(--vds-border-width-1)] after:bg-[var(--vds-divider-menu)] data-[last=true]:after:hidden hover:bg-[var(--vds-bg-white-hover-transparent)] aria-[current=true]:bg-[var(--vds-other-overlay-1)]"
+            className="group/batch relative flex min-w-0 items-center rounded-[var(--radius-2)] after:pointer-events-none after:absolute after:inset-x-[calc(var(--space-1)+var(--space-half))] after:bottom-0 after:h-[var(--border-width-1)] after:bg-[var(--divider-menu)] data-[last=true]:after:hidden hover:bg-[var(--bg-white-hover-transparent)] aria-[current=true]:bg-[var(--other-overlay-1)]"
             aria-current={run.session_id === sessionId ? 'true' : undefined}
             data-testid="schedule-overview-run"
             data-last={index === displayed.length - 1}
@@ -176,7 +172,7 @@ export function Batches({
             {selecting && (
               <Checkbox
                 size="small"
-                className="self-start mt-[calc(var(--vds-space-1)+var(--vds-space-half)+(var(--vds-lh-body-lv1)-var(--vds-checkbox-size))/2)]"
+                className="self-start mt-[calc(var(--space-1)+var(--space-half)+(var(--lh-body-lv1)-var(--checkbox-size))/2)]"
                 aria-label={t('selectBatch', { name: label(run) })}
                 checked={chosen.includes(run)}
                 disabled={busy || !eligible.includes(run)}
@@ -190,7 +186,7 @@ export function Batches({
             <Button
               unstyled
               disabled={!run.session_id || busy}
-              className="grid min-w-0 flex-1 gap-[var(--vds-space-1)] rounded-[var(--vds-radius-2)] px-[calc(var(--vds-space-1)+var(--vds-space-half))] py-[calc(var(--vds-space-1)+var(--vds-space-half))] text-left font-[family-name:var(--vds-font-main)] focus-visible:shadow-[var(--vds-focus-brand)]"
+              className="grid min-w-0 flex-1 gap-[var(--space-1)] rounded-[var(--radius-2)] px-[calc(var(--space-1)+var(--space-half))] py-[calc(var(--space-1)+var(--space-half))] text-left font-[family-name:var(--font-main)] focus-visible:shadow-[var(--focus-brand)]"
               onClick={() => {
                 if (selecting) {
                   if (eligible.includes(run))
@@ -200,20 +196,20 @@ export function Batches({
                 } else if (run.session_id) act.openSession(run.session_id, undefined, 'task')
               }}
             >
-              <span className="flex min-w-0 items-center justify-between gap-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]">
+              <span className="flex min-w-0 items-center justify-between gap-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] text-[var(--text-secondary)]">
                 <span className="min-w-0 truncate" data-testid="schedule-overview-run-time">
                   {label(run)}
                 </span>
                 <span
                   aria-hidden="true"
-                  className={`flex size-[var(--vds-icon-6)] -translate-x-[var(--vds-space-half)] shrink-0 items-center justify-center [&_svg]:!size-full ${run.status === 'completed' ? 'invisible' : ''} ${!selecting && run.session_id ? 'group-hover/batch:invisible group-focus-within/batch:invisible' : ''}`}
+                  className={`flex size-[var(--icon-6)] -translate-x-[var(--space-half)] shrink-0 items-center justify-center [&_svg]:!size-full ${run.status === 'completed' ? 'invisible' : ''} ${!selecting && run.session_id ? 'group-hover/batch:invisible group-focus-within/batch:invisible' : ''}`}
                 >
                   {RUN_INDICATORS[runStatus(run)]}
                 </span>
               </span>
               <span className="sr-only">{scheduleLabels(t).statuses[runStatus(run)]}</span>
               <span
-                className="block min-w-0 truncate text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-placeholder)]"
+                className="block min-w-0 truncate text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] text-[var(--text-placeholder)]"
                 data-testid="schedule-overview-run-description"
               >
                 {(run.summary && markdownSummary(run.summary)) || descriptions[run.status]}
@@ -226,7 +222,7 @@ export function Batches({
                     icon={<EllipsisVertical />}
                     size="xs"
                     variant="ghostIcon"
-                    className="absolute top-[calc((var(--vds-lh-body-lv1)-var(--vds-icon-6))/2)] right-[var(--vds-space-1)] opacity-0 group-hover/batch:opacity-[var(--vds-opacity-full)] group-focus-within/batch:opacity-[var(--vds-opacity-full)] data-[state=open]:opacity-[var(--vds-opacity-full)] [&_svg]:!size-[var(--vds-icon-6)]"
+                    className="absolute top-[calc((var(--lh-body-lv1)-var(--icon-6))/2)] right-[var(--space-1)] opacity-0 group-hover/batch:opacity-[var(--opacity-full)] group-focus-within/batch:opacity-[var(--opacity-full)] data-[state=open]:opacity-[var(--opacity-full)] [&_svg]:!size-[var(--icon-6)]"
                     label={t('batchActions', { name: label(run) })}
                   />
                 </DropdownMenuTrigger>
@@ -282,7 +278,7 @@ export function Batches({
           </div>
         ))}
         {selecting ? (
-          <div className="flex items-center gap-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-2)]">
+          <div className="flex items-center gap-[var(--space-2)] border-t border-[var(--divider-default)] pt-[var(--space-2)]">
             <Checkbox
               size="small"
               aria-label={t('selectAllBatches')}
@@ -298,7 +294,7 @@ export function Batches({
                 setSelected(checked ? eligible.map((run) => run.id) : [])
               }
             />
-            <span className="flex-1 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
+            <span className="flex-1 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)]">
               {t('selectedBatches', { count: chosen.length })}
             </span>
             <Tooltip content={t('cancelSelection')}>
@@ -317,7 +313,7 @@ export function Batches({
             </Tooltip>
             <Tooltip content={t('archiveSelected', { count: chosen.length })}>
               <IconButton
-                icon={<Archive className="text-[var(--vds-error-text-primary)]" />}
+                icon={<Archive className="text-[var(--error-text-primary)]" />}
                 size="xs"
                 variant="ghostIcon"
                 label={t('archiveSelected', { count: chosen.length })}
@@ -332,7 +328,7 @@ export function Batches({
             <Button
               variant="ghost"
               size="xs"
-              className="!h-[var(--vds-task-overview-row-height)] w-full !justify-start !px-[var(--vds-space-2)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)] hover:!bg-transparent"
+              className="!h-[var(--task-overview-row-height)] w-full !justify-start !px-[var(--space-2)] !font-[var(--fw-regular)] !text-[var(--text-tertiary)] hover:!bg-transparent"
               aria-expanded={expanded}
               onClick={() => setExpanded(!expanded)}
             >

@@ -38,13 +38,13 @@ export function OfficialDirectory({
 }): JSX.Element {
   const { t } = useTranslation('official')
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-3)]" data-testid="official-directory">
+    <div className="grid min-w-0 gap-[var(--space-3)]" data-testid="official-directory">
       {sections.map((section) => {
         const groupKey = GROUP_KEYS[section.id as keyof typeof GROUP_KEYS]
         const group = groupKey ? t(groupKey) : t('missingGroup')
         return (
           <div role="group" aria-label={group} key={section.id} data-category={section.id}>
-            <h3 className="mb-[var(--vds-space-1)] mt-[var(--vds-space-2)] px-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] font-[var(--vds-fw-medium)] text-[var(--vds-text-tertiary)]">
+            <h3 className="mb-[var(--space-1)] mt-[var(--space-2)] px-[var(--space-2)] text-[length:var(--font-caption)] font-[var(--fw-medium)] text-[var(--text-tertiary)]">
               {group}
             </h3>
             {section.items.map((entry) => {
@@ -64,13 +64,13 @@ export function OfficialDirectory({
                     data-aliases={JSON.stringify(entry.aliases)}
                     data-scene-number={number}
                     className={cx(
-                      '!flex w-full min-w-0 items-start justify-start gap-[var(--vds-space-2)] !whitespace-normal rounded-[var(--vds-radius-3)] px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-left text-[length:var(--vds-font-body-lv1)]',
-                      id === activeId && 'bg-[var(--vds-surface-muted)]'
+                      '!flex w-full min-w-0 items-start justify-start gap-[var(--space-2)] !whitespace-normal rounded-[var(--radius-3)] px-[var(--space-2)] py-[var(--space-2)] text-left text-[length:var(--font-body-lv1)]',
+                      id === activeId && 'bg-[var(--surface-muted)]'
                     )}
                   >
                     <span
                       aria-hidden
-                      className="shrink-0 font-[var(--vds-font-code)] text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]"
+                      className="shrink-0 font-[var(--font-code)] text-[length:var(--font-caption)] text-[var(--text-tertiary)]"
                     >
                       {number}
                     </span>

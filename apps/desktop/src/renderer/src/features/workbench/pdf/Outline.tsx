@@ -28,7 +28,7 @@ function OutlineBranch({
       className={
         depth === 0
           ? 'm-0 grid w-full list-none p-0'
-          : 'm-0 grid min-w-0 list-none py-0 pl-[var(--vds-pdf-outline-inset)] pr-0'
+          : 'm-0 grid min-w-0 list-none py-0 pl-[var(--pdf-outline-inset)] pr-0'
       }
     >
       {items.map((item, index) => {
@@ -38,7 +38,7 @@ function OutlineBranch({
             variant="ghost"
             size="content"
             aria-disabled={item.page === null}
-            className="!h-[var(--vds-pdf-outline-row-height)] min-w-0 flex-1 justify-start overflow-hidden rounded-[var(--vds-radius-4)] !px-[var(--vds-pdf-outline-inset)] !py-0 text-left text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] whitespace-nowrap! aria-disabled:cursor-not-allowed aria-disabled:text-[var(--vds-text-disabled)] aria-disabled:hover:bg-transparent"
+            className="!h-[var(--pdf-outline-row-height)] min-w-0 flex-1 justify-start overflow-hidden rounded-[var(--radius-4)] !px-[var(--pdf-outline-inset)] !py-0 text-left text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] whitespace-nowrap! aria-disabled:cursor-not-allowed aria-disabled:text-[var(--text-disabled)] aria-disabled:hover:bg-transparent"
             data-outline-depth={depth}
             data-testid={`pdf-outline-row-${itemPath}`}
             onClick={() => {

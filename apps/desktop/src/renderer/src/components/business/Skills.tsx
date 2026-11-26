@@ -124,30 +124,30 @@ const UPLOAD_ACCEPT = '.zip,.md'
 const PAGE_CLASS = 'relative flex h-full min-h-0 w-full min-w-0 flex-col'
 const LIST_SCROLL_CLASS = 'h-full min-h-0 flex-1 overflow-y-auto'
 const LOADING_TEXT_CLASS =
-  'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
+  'text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] text-[var(--text-tertiary)]'
 const SEARCH_EMPTY_CLASS =
-  'min-h-[var(--vds-skills-empty-height)] w-full flex-1 content-center [&_.vds-empty-state\\_\\_title]:text-[length:var(--vds-font-body-lv2)] [&_.vds-empty-state\\_\\_title]:text-[var(--vds-text-secondary)]'
+  'min-h-[var(--skills-empty-height)] w-full flex-1 content-center [&_.vds-empty-state\\_\\_title]:text-[length:var(--font-body-lv2)] [&_.vds-empty-state\\_\\_title]:text-[var(--text-secondary)]'
 const GRID_CLASS =
-  'grid grid-cols-1 gap-[var(--vds-space-4)] md:grid-cols-2 lg:grid-cols-3 [@media(width>1600px)]:[&>*]:max-w-[var(--vds-skills-card-max-width)] [@media(width>1600px)]:grid-cols-[repeat(auto-fill,minmax(var(--vds-skills-card-min-width),1fr))]'
+  'grid grid-cols-1 gap-[var(--space-4)] md:grid-cols-2 lg:grid-cols-3 [@media(width>1600px)]:[&>*]:max-w-[var(--skills-card-max-width)] [@media(width>1600px)]:grid-cols-[repeat(auto-fill,minmax(var(--skills-card-min-width),1fr))]'
 const ADD_SKILL_UPLOAD_STROKE = 1.8
 const CARD_CLASS =
-  'group relative isolate flex flex-col gap-[var(--vds-space-3)] !rounded-[var(--vds-radius-6)] !bg-transparent hover:!bg-[var(--vds-bg-gray-default-transparent)] py-[var(--vds-space-3)] !shadow-none'
+  'group relative isolate flex flex-col gap-[var(--space-3)] !rounded-[var(--radius-6)] !bg-transparent hover:!bg-[var(--bg-gray-default-transparent)] py-[var(--space-3)] !shadow-none'
 const DIALOG_CLASS =
-  '!w-[var(--vds-skills-detail-viewport-width)] !max-w-none font-[var(--vds-fw-regular)] [&_*]:!font-[var(--vds-fw-regular)]'
+  '!w-[var(--skills-detail-viewport-width)] !max-w-none font-[var(--fw-regular)] [&_*]:!font-[var(--fw-regular)]'
 const DETAIL_DIALOG_CLASS =
-  '!w-[var(--vds-skills-document-viewport-width)] !max-w-none h-[var(--vds-skills-detail-viewport-height)] !flex flex-col !gap-[var(--vds-space-3)] !px-[var(--vds-space-5)] !pt-[var(--vds-space-3)] !pb-[var(--vds-space-5)] !z-[var(--vds-z-modal-nested)]'
+  '!w-[var(--skills-document-viewport-width)] !max-w-none h-[var(--skills-detail-viewport-height)] !flex flex-col !gap-[var(--space-3)] !px-[var(--space-5)] !pt-[var(--space-3)] !pb-[var(--space-5)] !z-[var(--z-modal-nested)]'
 const DETAIL_META_CLASS =
-  'flex flex-wrap items-center gap-[var(--vds-space-2)] !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]'
+  'flex flex-wrap items-center gap-[var(--space-2)] !text-[length:var(--font-body-lv1)] !leading-[var(--lh-body-lv1)] !font-[var(--fw-regular)] !text-[var(--text-tertiary)]'
 const DETAIL_DESCRIPTION_CLASS =
-  'text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)] [overflow-wrap:anywhere]'
+  'text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)] [overflow-wrap:anywhere]'
 
 function SkillVersion({ version }: { version: string | undefined }): React.JSX.Element {
   const { t } = useTranslation('skills')
   return (
-    <span className="inline-flex min-w-0 items-center gap-[var(--vds-space-1)] [overflow-wrap:anywhere]">
+    <span className="inline-flex min-w-0 items-center gap-[var(--space-1)] [overflow-wrap:anywhere]">
       <Folders
         aria-hidden="true"
-        className="size-[var(--vds-icon-7)] shrink-0"
+        className="size-[var(--icon-7)] shrink-0"
         data-testid="detail-version-icon"
       />
       <span>{version ? t('version', { version }) : t('noVersion')}</span>
@@ -181,12 +181,12 @@ function SkillAttribution({ skill }: { skill: SkillAttributionInfo }): React.JSX
     <span>{t(unavailable ? 'attribution.unavailable' : 'attribution.missing')}</span>
   )
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
+    <span className="flex min-w-0 flex-1 items-center gap-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)]">
       {url && (
         <Badge
           size="sm"
           variant="secondary"
-          className="!rounded-[var(--vds-radius-2)] !bg-[var(--vds-bg-gray-default-transparent)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]"
+          className="!rounded-[var(--radius-2)] !bg-[var(--bg-gray-default-transparent)] !font-[var(--fw-regular)] !text-[var(--text-tertiary)]"
         >
           {t('marketplace.github')}
         </Badge>
@@ -220,7 +220,7 @@ function AddSkillButton({
           <ChevronDown aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset="--vds-space-2">
+      <DropdownMenuContent align="end" sideOffset="--space-2">
         <DropdownMenuItem
           icon={<IconFont type="icon-shushen" />}
           description={t('createWithScholarSeedDescription')}
@@ -275,7 +275,7 @@ function SkillLoading(): React.JSX.Element {
       <div
         role="status"
         data-testid="skills-loading"
-        className={`flex flex-col items-center gap-[var(--vds-space-3)] ${LOADING_TEXT_CLASS}`}
+        className={`flex flex-col items-center gap-[var(--space-3)] ${LOADING_TEXT_CLASS}`}
       >
         <Spinner size="md" role="presentation" aria-hidden="true" />
         <span>{t('loading')}</span>
@@ -605,12 +605,12 @@ export function Skills({
             role="img"
             aria-label={t('marketplace.installedShort')}
             tabIndex={0}
-            className="inline-flex size-[var(--vds-control-height-mini)] items-center justify-center text-[var(--vds-brand-text-primary)]"
+            className="inline-flex size-[var(--control-height-mini)] items-center justify-center text-[var(--brand-text-primary)]"
             data-testid={`marketplace-install-${skill.slug}`}
           >
             <IconFont
               type="line-operation-select"
-              className="!text-[length:var(--vds-icon-6)] font-[var(--vds-fw-regular)]"
+              className="!text-[length:var(--icon-6)] font-[var(--fw-regular)]"
             />
           </span>
         </Tooltip>
@@ -659,7 +659,7 @@ export function Skills({
     <>
       <SearchBox
         ref={searchRef}
-        containerClassName="w-[var(--vds-skills-search-width)]"
+        containerClassName="w-[var(--skills-search-width)]"
         value={query}
         onChange={(event) => updateQuery(event.target.value)}
         placeholder={t('search')}
@@ -682,7 +682,7 @@ export function Skills({
       />
       {tab === TAB_MARKETPLACE && (
         <Button variant="outline" data-testid="skills-installed" onClick={() => setTab(TAB_HUB)}>
-          <Package aria-hidden="true" className="size-[var(--vds-icon-6)]" />
+          <Package aria-hidden="true" className="size-[var(--icon-6)]" />
           {t('marketplace.installedShort')} {skills.length}
         </Button>
       )}
@@ -693,17 +693,17 @@ export function Skills({
   return (
     <section className={PAGE_CLASS} data-testid="skills-page">
       <div className="shrink-0">
-        <div className="catalog-content mb-[var(--vds-space-4)] flex shrink-0 flex-wrap items-center gap-[var(--vds-space-2)]">
+        <div className="catalog-content mb-[var(--space-4)] flex shrink-0 flex-wrap items-center gap-[var(--space-2)]">
           {tab === TAB_MARKETPLACE && navigation}
           {tab !== TAB_MARKETPLACE && (
             <Button
               variant="ghost"
-              className="!pl-0 !text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)]"
+              className="!pl-0 !text-[length:var(--font-body-lv2)] !font-[var(--fw-medium)] !text-[var(--text-primary)]"
               onClick={() => setTab(TAB_MARKETPLACE)}
             >
               <ArrowLeft
                 aria-hidden="true"
-                className="size-[var(--vds-icon-6)] text-[var(--vds-text-tertiary)]"
+                className="size-[var(--icon-6)] text-[var(--text-tertiary)]"
               />
               {t('groups.installed')}
             </Button>
@@ -727,7 +727,7 @@ export function Skills({
               </TabsList>
             </Tabs>
           )}
-          <div className="ml-auto flex shrink-0 items-center gap-[var(--vds-space-2)]">
+          <div className="ml-auto flex shrink-0 items-center gap-[var(--space-2)]">
             {tab === TAB_HUB && (
               <>
                 {updates.available.length > 0 && (
@@ -736,7 +736,7 @@ export function Skills({
                     size="md"
                     data-testid="skills-update-all"
                     icon={
-                      <RotateCw className="!size-[var(--vds-icon-7)] text-[var(--vds-icon-outline-default)]" />
+                      <RotateCw className="!size-[var(--icon-7)] text-[var(--icon-outline-default)]" />
                     }
                     loading={Boolean(updates.updating)}
                     disabled={loading || busy || toggling.size > 0 || !updates.available.length}
@@ -751,8 +751,8 @@ export function Skills({
           {actions}
         </div>
         {tab === TAB_MARKETPLACE && (
-          <div className="catalog-content mb-[var(--vds-space-4)] flex shrink-0 flex-col gap-[var(--vds-space-2)]">
-            <div className="flex min-w-0 items-center gap-[var(--vds-space-3)]">
+          <div className="catalog-content mb-[var(--space-4)] flex shrink-0 flex-col gap-[var(--space-2)]">
+            <div className="flex min-w-0 items-center gap-[var(--space-3)]">
               <div className="min-w-0 flex-1">
                 <Classification
                   labels={market.labels}
@@ -776,7 +776,7 @@ export function Skills({
         )}
       </div>
       {notice && (
-        <div role="status" className="flex items-center gap-[var(--vds-space-2)] text-sm">
+        <div role="status" className="flex items-center gap-[var(--space-2)] text-sm">
           <SkillNotice notice={notice} />
           <Button variant="ghost" onClick={() => setNotice(null)} aria-label={t('dismiss')}>
             <Icon name="close" size={14} />
@@ -819,7 +819,7 @@ export function Skills({
                     className={
                       keyword || selectedLabel
                         ? SEARCH_EMPTY_CLASS
-                        : 'min-h-[var(--vds-skills-empty-height)] w-full rounded-[var(--vds-radius-6)] bg-[var(--vds-surface-hover)] [&>[aria-hidden]]:bg-[var(--vds-surface-active)]'
+                        : 'min-h-[var(--skills-empty-height)] w-full rounded-[var(--radius-6)] bg-[var(--surface-hover)] [&>[aria-hidden]]:bg-[var(--surface-active)]'
                     }
                     image={keyword || selectedLabel ? { src: emptyImage, alt: '' } : undefined}
                     icon={keyword || selectedLabel ? undefined : <Hammer strokeWidth={1.45} />}
@@ -839,19 +839,19 @@ export function Skills({
                     >
                       <Button
                         unstyled
-                        className="absolute inset-0 cursor-pointer rounded-[var(--vds-radius-6)] border-0 bg-transparent p-0 focus-visible:shadow-[var(--vds-focus-brand)]"
+                        className="absolute inset-0 cursor-pointer rounded-[var(--radius-6)] border-0 bg-transparent p-0 focus-visible:shadow-[var(--focus-brand)]"
                         disabled={Boolean(market.installing)}
                         data-testid={`marketplace-open-${skill.slug}`}
                         onClick={() => market.select(skill)}
                         aria-label={t('open', { name: skill.name })}
                       />
-                      <CardHeader className="pointer-events-none !mb-0 px-[var(--vds-space-4)]">
-                        <div className="flex min-h-[var(--vds-control-height-sm)] min-w-0 items-center gap-[var(--vds-space-2)]">
-                          <CardTitle className="min-w-0 flex-1 !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
+                      <CardHeader className="pointer-events-none !mb-0 px-[var(--space-4)]">
+                        <div className="flex min-h-[var(--control-height-sm)] min-w-0 items-center gap-[var(--space-2)]">
+                          <CardTitle className="min-w-0 flex-1 !text-[length:var(--font-body-lv2)] !leading-[var(--lh-body-lv2)]">
                             <EllipsisText
                               tooltipPortalled
                               wrapperClassName="block"
-                              className="pointer-events-auto relative z-[var(--vds-z-local-raised)] cursor-pointer"
+                              className="pointer-events-auto relative z-[var(--z-local-raised)] cursor-pointer"
                               onClick={() => {
                                 if (!market.installing) market.select(skill)
                               }}
@@ -859,18 +859,18 @@ export function Skills({
                               {skill.name}
                             </EllipsisText>
                           </CardTitle>
-                          <div className="pointer-events-auto relative z-[var(--vds-z-local-raised)] shrink-0">
+                          <div className="pointer-events-auto relative z-[var(--z-local-raised)] shrink-0">
                             {marketInstall(skill, true)}
                           </div>
                         </div>
                       </CardHeader>
-                      <CardContent className="pointer-events-none min-h-0 flex-1 px-[var(--vds-space-4)]">
-                        <CardDescription className="min-h-[calc(2*var(--vds-lh-body-lv1))] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
+                      <CardContent className="pointer-events-none min-h-0 flex-1 px-[var(--space-4)]">
+                        <CardDescription className="min-h-[calc(2*var(--lh-body-lv1))] !font-[var(--fw-regular)] !text-[var(--text-tertiary)]">
                           <EllipsisText
                             multiline
                             tooltipPortalled
                             wrapperClassName="block"
-                            className="pointer-events-auto relative z-[var(--vds-z-local-raised)] line-clamp-2 cursor-pointer"
+                            className="pointer-events-auto relative z-[var(--z-local-raised)] line-clamp-2 cursor-pointer"
                             onClick={() => {
                               if (!market.installing) market.select(skill)
                             }}
@@ -880,7 +880,7 @@ export function Skills({
                         </CardDescription>
                       </CardContent>
                       {skill.attribution?.repository_url && (
-                        <CardFooter className="pointer-events-none !mt-0 mx-[var(--vds-space-4)] !flex-nowrap !justify-start gap-[var(--vds-space-1)]">
+                        <CardFooter className="pointer-events-none !mt-0 mx-[var(--space-4)] !flex-nowrap !justify-start gap-[var(--space-1)]">
                           <span className="min-w-0 flex-1 truncate">
                             <SkillAttribution skill={skill} />
                           </span>
@@ -892,7 +892,7 @@ export function Skills({
                 {market.catalogue?.nextCursor && (
                   <div
                     ref={paginationRef}
-                    className="flex min-h-[var(--vds-space-6)] items-center justify-center pt-[var(--vds-space-3)] pb-[var(--vds-space-2)]"
+                    className="flex min-h-[var(--space-6)] items-center justify-center pt-[var(--space-3)] pb-[var(--space-2)]"
                     data-testid="marketplace-pagination"
                   >
                     {market.loading && <Spinner size="sm" />}
@@ -936,7 +936,7 @@ export function Skills({
                     variant={illustratedEmpty ? 'compact' : 'default'}
                     className={
                       illustratedEmpty
-                        ? 'min-h-[var(--vds-skills-empty-height)] w-full rounded-[var(--vds-radius-6)] bg-[var(--vds-surface-hover)] [&>[aria-hidden]]:bg-[var(--vds-surface-active)]'
+                        ? 'min-h-[var(--skills-empty-height)] w-full rounded-[var(--radius-6)] bg-[var(--surface-hover)] [&>[aria-hidden]]:bg-[var(--surface-active)]'
                         : keyword || selectedLabel
                           ? SEARCH_EMPTY_CLASS
                           : undefined
@@ -947,7 +947,7 @@ export function Skills({
                       keyword || selectedLabel ? (
                         t('noMatch')
                       ) : illustratedEmpty ? (
-                        <span className="text-[var(--vds-text-primary)]">{t('userEmpty')}</span>
+                        <span className="text-[var(--text-primary)]">{t('userEmpty')}</span>
                       ) : (
                         t(tab === TAB_MARKETPLACE ? 'marketplaceEmpty' : 'empty')
                       )
@@ -969,7 +969,7 @@ export function Skills({
                   (tab === group.id || (tab === TAB_HUB && group.id === TAB_USER)) &&
                   visible.some((skill) => skill.group === group.id)
               ).map((group) => (
-                <section key={group.id} className="mt-[var(--vds-space-6)] first:mt-0">
+                <section key={group.id} className="mt-[var(--space-6)] first:mt-0">
                   <div className={GRID_CLASS}>
                     {visible
                       .filter((skill) => skill.group === group.id)
@@ -989,20 +989,20 @@ export function Skills({
                           >
                             <Button
                               unstyled
-                              className="absolute inset-0 cursor-pointer rounded-[var(--vds-radius-6)] border-0 bg-transparent p-0 focus-visible:shadow-[var(--vds-focus-brand)]"
+                              className="absolute inset-0 cursor-pointer rounded-[var(--radius-6)] border-0 bg-transparent p-0 focus-visible:shadow-[var(--focus-brand)]"
                               disabled={busy}
                               onClick={() => void view(skill)}
                               aria-label={t('open', { name: skillName(skill, language) })}
                               data-testid={`skill-view-${skill.name}`}
                             />
-                            <CardHeader className="pointer-events-none !mb-0 px-[var(--vds-space-4)]">
-                              <div className="flex min-h-[var(--vds-control-height-sm)] min-w-0 items-center gap-[var(--vds-space-2)]">
-                                <div className="flex min-w-0 flex-1 items-center gap-[var(--vds-space-2)]">
-                                  <CardTitle className="min-w-0 !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
+                            <CardHeader className="pointer-events-none !mb-0 px-[var(--space-4)]">
+                              <div className="flex min-h-[var(--control-height-sm)] min-w-0 items-center gap-[var(--space-2)]">
+                                <div className="flex min-w-0 flex-1 items-center gap-[var(--space-2)]">
+                                  <CardTitle className="min-w-0 !text-[length:var(--font-body-lv2)] !leading-[var(--lh-body-lv2)]">
                                     <EllipsisText
                                       tooltipPortalled
                                       wrapperClassName="block"
-                                      className="pointer-events-auto relative z-[var(--vds-z-local-raised)] cursor-pointer"
+                                      className="pointer-events-auto relative z-[var(--z-local-raised)] cursor-pointer"
                                       onClick={() => {
                                         if (!busy) void view(skill)
                                       }}
@@ -1015,23 +1015,23 @@ export function Skills({
                                       <Tag
                                         size="small"
                                         tone="success"
-                                        className="shrink-0 font-[var(--vds-fw-regular)]"
+                                        className="shrink-0 font-[var(--fw-regular)]"
                                         data-testid={`skill-update-status-${skill.name}`}
                                       >
                                         {t('updates.available')}
                                       </Tag>
                                     )}
                                 </div>
-                                <div className="pointer-events-auto relative z-[var(--vds-z-local-raised)] flex shrink-0 items-center">
+                                <div className="pointer-events-auto relative z-[var(--z-local-raised)] flex shrink-0 items-center">
                                   <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
                                       <IconButton
                                         size="xs"
                                         variant="ghost"
                                         label={t('more', { name: skillName(skill, language) })}
-                                        icon={<Ellipsis className="size-[var(--vds-icon-6)]" />}
+                                        icon={<Ellipsis className="size-[var(--icon-6)]" />}
                                         disabled={busy || Boolean(updates.updating)}
-                                        className="hover:!bg-[var(--vds-bg-gray-active)]"
+                                        className="hover:!bg-[var(--bg-gray-active)]"
                                         data-testid={`skill-more-${skill.name}`}
                                       />
                                     </DropdownMenuTrigger>
@@ -1067,20 +1067,20 @@ export function Skills({
                                           onSelect={() => setRemoving(skill)}
                                           data-testid={`skill-remove-${skill.name}`}
                                         >
-                                          <Trash2 className="size-[var(--vds-icon-6)]" />
+                                          <Trash2 className="size-[var(--icon-6)]" />
                                           {t('delete')}
                                         </DropdownMenuItem>
                                       )}
                                     </DropdownMenuContent>
                                   </DropdownMenu>
                                 </div>
-                                <div className="pointer-events-auto relative z-[var(--vds-z-local-raised)] flex shrink-0 items-center gap-[var(--vds-space-2)]">
+                                <div className="pointer-events-auto relative z-[var(--z-local-raised)] flex shrink-0 items-center gap-[var(--space-2)]">
                                   {loginRequired ? (
                                     <Button
                                       variant="outline"
                                       size="xs"
-                                      className="shrink-0 !border-[var(--vds-brand-light-border)] !bg-[var(--vds-brand-light-bg-default)] !text-[var(--vds-brand-text-primary)] hover:!border-[var(--vds-brand-bg-default)]"
-                                      icon={<LockKeyhole className="size-[var(--vds-icon-6)]" />}
+                                      className="shrink-0 !border-[var(--brand-light-border)] !bg-[var(--brand-light-bg-default)] !text-[var(--brand-text-primary)] hover:!border-[var(--brand-bg-default)]"
+                                      icon={<LockKeyhole className="size-[var(--icon-6)]" />}
                                       onClick={() => setLoginSkill(skill.name)}
                                       data-testid={`skill-login-${skill.name}`}
                                     >
@@ -1114,13 +1114,13 @@ export function Skills({
                                 </div>
                               </div>
                             </CardHeader>
-                            <CardContent className="pointer-events-none min-h-0 flex-1 px-[var(--vds-space-4)]">
-                              <CardDescription className="min-h-[calc(2*var(--vds-lh-body-lv1))] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
+                            <CardContent className="pointer-events-none min-h-0 flex-1 px-[var(--space-4)]">
+                              <CardDescription className="min-h-[calc(2*var(--lh-body-lv1))] !font-[var(--fw-regular)] !text-[var(--text-tertiary)]">
                                 <EllipsisText
                                   multiline
                                   tooltipPortalled
                                   wrapperClassName="block"
-                                  className="pointer-events-auto relative z-[var(--vds-z-local-raised)] line-clamp-2 cursor-pointer"
+                                  className="pointer-events-auto relative z-[var(--z-local-raised)] line-clamp-2 cursor-pointer"
                                   onClick={() => {
                                     if (!busy) void view(skill)
                                   }}
@@ -1155,8 +1155,8 @@ export function Skills({
         <DialogPortal>
           <DialogContent
             className={`${DETAIL_DIALOG_CLASS} ${detailContentClassName}`}
-            closeButtonClassName="!top-[var(--vds-space-3)] !right-[var(--vds-space-2)] !p-0"
-            overlayClassName="!z-[var(--vds-z-modal-nested-overlay)]"
+            closeButtonClassName="!top-[var(--space-3)] !right-[var(--space-2)] !p-0"
+            overlayClassName="!z-[var(--z-modal-nested-overlay)]"
             overlayProps={{
               onClick: () => {
                 if (!market.installing && !updates.updating) closeDetail()
@@ -1166,17 +1166,17 @@ export function Skills({
           >
             {activeDetail && (
               <>
-                <DialogHeader className="shrink-0 !gap-[var(--vds-space-1)] !text-left">
-                  <div className="flex min-w-0 items-center justify-between gap-[var(--vds-space-4)] pr-[calc(var(--vds-control-height-md)+var(--vds-space-1)+var(--vds-space-2)-var(--vds-space-5))]">
-                    <DialogTitle className="flex min-h-[var(--vds-control-height-md)] min-w-0 items-center !text-[length:var(--vds-font-subhead)] !leading-[var(--vds-lh-subhead)] [overflow-wrap:anywhere]">
+                <DialogHeader className="shrink-0 !gap-[var(--space-1)] !text-left">
+                  <div className="flex min-w-0 items-center justify-between gap-[var(--space-4)] pr-[calc(var(--control-height-md)+var(--space-1)+var(--space-2)-var(--space-5))]">
+                    <DialogTitle className="flex min-h-[var(--control-height-md)] min-w-0 items-center !text-[length:var(--font-subhead)] !leading-[var(--lh-subhead)] [overflow-wrap:anywhere]">
                       {detailTitle}
                     </DialogTitle>
                     {detailSkill && (
                       <div
-                        className="flex shrink-0 items-center gap-[var(--vds-space-2)]"
+                        className="flex shrink-0 items-center gap-[var(--space-2)]"
                         data-testid="skill-detail-preference"
                       >
-                        <span className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
+                        <span className="text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)] text-[var(--text-secondary)]">
                           {t('taskPreference')}
                         </span>
                         <Switch
@@ -1209,14 +1209,14 @@ export function Skills({
                     </span>
                     <span
                       aria-hidden="true"
-                      className="h-[var(--vds-space-3)] w-[var(--vds-border-width-1)] bg-[var(--vds-divider-default)]"
+                      className="h-[var(--space-3)] w-[var(--border-width-1)] bg-[var(--divider-default)]"
                     />
                     {detailAuthor && (
                       <>
                         <span data-testid="skill-detail-author">@{detailAuthor}</span>
                         <span
                           aria-hidden="true"
-                          className="h-[var(--vds-space-3)] w-[var(--vds-border-width-1)] bg-[var(--vds-divider-default)]"
+                          className="h-[var(--space-3)] w-[var(--border-width-1)] bg-[var(--divider-default)]"
                         />
                       </>
                     )}
@@ -1225,7 +1225,7 @@ export function Skills({
                       <Tag
                         size="small"
                         tone="success"
-                        className="font-[var(--vds-fw-regular)]"
+                        className="font-[var(--fw-regular)]"
                         data-testid="skill-detail-update-status"
                       >
                         {t('updates.available')}
@@ -1260,7 +1260,7 @@ export function Skills({
                       ) : (
                         <div
                           role="status"
-                          className="flex h-full min-h-[var(--vds-skills-empty-height)] flex-col items-center justify-center gap-[var(--vds-space-3)] font-[var(--vds-fw-regular)]"
+                          className="flex h-full min-h-[var(--skills-empty-height)] flex-col items-center justify-center gap-[var(--space-3)] font-[var(--fw-regular)]"
                         >
                           <Spinner size="sm" role="presentation" aria-hidden="true" />
                           <span>{t('documentLoading')}</span>
@@ -1327,9 +1327,9 @@ export function Skills({
                   : t('try.title', { name: using ? skillName(using, language) : '' })}
               </DialogTitle>
             </DialogHeader>
-            <div className="flex flex-col gap-[var(--vds-space-4)]">
-              <div className="flex flex-col gap-[var(--vds-space-2)]">
-                <Label className="!font-[var(--vds-fw-regular)]" htmlFor="skill-use-project">
+            <div className="flex flex-col gap-[var(--space-4)]">
+              <div className="flex flex-col gap-[var(--space-2)]">
+                <Label className="!font-[var(--fw-regular)]" htmlFor="skill-use-project">
                   {t('try.project')}
                 </Label>
                 <Select value={useProject} onValueChange={setUseProject}>
@@ -1345,9 +1345,9 @@ export function Skills({
                   </SelectContent>
                 </Select>
               </div>
-              <div className="flex flex-col gap-[var(--vds-space-2)]">
+              <div className="flex flex-col gap-[var(--space-2)]">
                 <Label
-                  className="!font-[var(--vds-fw-regular)]"
+                  className="!font-[var(--fw-regular)]"
                   htmlFor="skill-use-description"
                   required
                 >
@@ -1482,8 +1482,8 @@ export function Skills({
       >
         <AlertDialogPortal>
           <AlertDialogContent
-            className="!z-[var(--vds-z-modal-nested)]"
-            overlayClassName="!z-[var(--vds-z-modal-nested-overlay)]"
+            className="!z-[var(--z-modal-nested)]"
+            overlayClassName="!z-[var(--z-modal-nested-overlay)]"
             data-testid="skill-remove-confirm"
             showCloseButton={!busy}
           >
@@ -1555,7 +1555,7 @@ export function PluginInstallationCard({
         icon={
           <Package
             aria-hidden="true"
-            className="size-[var(--vds-icon-8)] text-[var(--vds-text-tertiary)]"
+            className="size-[var(--icon-8)] text-[var(--text-tertiary)]"
           />
         }
         description={
@@ -1569,12 +1569,12 @@ export function PluginInstallationCard({
             unstyled
             disabled={busy || working}
             onClick={() => onAction('directory')}
-            className="inline-flex min-w-0 max-w-full items-center gap-[var(--vds-space-1)] text-start text-[var(--vds-text-primary)] hover:underline focus-visible:shadow-[var(--vds-focus-brand)] disabled:text-[var(--vds-text-tertiary)]"
+            className="inline-flex min-w-0 max-w-full items-center gap-[var(--space-1)] text-start text-[var(--text-primary)] hover:underline focus-visible:shadow-[var(--focus-brand)] disabled:text-[var(--text-tertiary)]"
           >
             {t(installed ? 'installation.installedDirectory' : 'installation.generatedDirectory')}
             <ChevronRight
               aria-hidden="true"
-              className="size-[var(--vds-icon-7)] text-[var(--vds-text-tertiary)]"
+              className="size-[var(--icon-7)] text-[var(--text-tertiary)]"
             />
           </Button>
         }
@@ -1597,7 +1597,7 @@ export function PluginInstallationCard({
         {error && (
           <p
             role="alert"
-            className="m-0 [overflow-wrap:anywhere] text-[length:var(--vds-font-body-lv1)]"
+            className="m-0 [overflow-wrap:anywhere] text-[length:var(--font-body-lv1)]"
           >
             {error}
           </p>
@@ -1911,7 +1911,7 @@ export function SkillAdd({
   const uploadPicker = (trigger: React.JSX.Element): React.JSX.Element => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="!z-[var(--vds-z-modal-nested-flyout)]">
+      <DropdownMenuContent align="start" className="!z-[var(--z-modal-nested-flyout)]">
         <DropdownMenuItem onSelect={() => inputRef.current?.click()}>
           <Upload />
           {t('upload.select')}
@@ -1935,10 +1935,10 @@ export function SkillAdd({
           className={
             review
               ? DETAIL_DIALOG_CLASS
-              : 'w-[var(--vds-skills-detail-width)] max-h-[var(--vds-skills-add-dialog-max-height)] overflow-y-auto !gap-[var(--vds-space-3)] !px-[var(--vds-space-5)] !pt-[var(--vds-space-3)] !pb-[var(--vds-space-5)] !z-[var(--vds-z-modal-nested)]'
+              : 'w-[var(--skills-detail-width)] max-h-[var(--skills-add-dialog-max-height)] overflow-y-auto !gap-[var(--space-3)] !px-[var(--space-5)] !pt-[var(--space-3)] !pb-[var(--space-5)] !z-[var(--z-modal-nested)]'
           }
-          overlayClassName="!z-[var(--vds-z-modal-nested-overlay)]"
-          portalClassName="z-[var(--vds-z-modal-interaction)]"
+          overlayClassName="!z-[var(--z-modal-nested-overlay)]"
+          portalClassName="z-[var(--z-modal-interaction)]"
           data-testid="skill-add-modal"
           headerLayout="aligned"
           aria-busy={busy}
@@ -1946,7 +1946,7 @@ export function SkillAdd({
         >
           {review ? (
             <>
-              <DialogHeader className="shrink-0 max-h-[var(--vds-dialog-list-max-height)] overflow-auto !text-left">
+              <DialogHeader className="shrink-0 max-h-[var(--dialog-list-max-height)] overflow-auto !text-left">
                 <DialogTitle className="[overflow-wrap:anywhere]">{review.name}</DialogTitle>
                 <DialogDescription className={DETAIL_META_CLASS}>
                   <SkillVersion version={report?.descriptor?.version || review.version} />
@@ -1969,13 +1969,13 @@ export function SkillAdd({
               )}
             </>
           ) : (
-            <DialogHeader className="min-h-[var(--vds-control-height-md)] content-center">
+            <DialogHeader className="min-h-[var(--control-height-md)] content-center">
               <DialogTitle>{t('add')}</DialogTitle>
             </DialogHeader>
           )}
           {!initialReport && !review && (
             <div
-              className="grid gap-[var(--vds-space-3)]"
+              className="grid gap-[var(--space-3)]"
               data-testid="skill-drop-zone"
               data-drag-over={over}
               onDragOver={(event) => {
@@ -1991,16 +1991,16 @@ export function SkillAdd({
             >
               {file ? (
                 <div
-                  className="flex items-center gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] bg-[var(--vds-bg-gray-default-transparent)] p-[var(--vds-space-3)]"
+                  className="flex items-center gap-[var(--space-3)] rounded-[var(--radius-4)] bg-[var(--bg-gray-default-transparent)] p-[var(--space-3)]"
                   data-testid="skill-upload-file"
                 >
                   <FileFormatIcon
                     name={file.name}
-                    className="!size-[var(--vds-skills-upload-icon-size)]"
+                    className="!size-[var(--skills-upload-icon-size)]"
                   />
-                  <span className="grid min-w-0 flex-1 gap-[var(--vds-space-1)] break-words">
+                  <span className="grid min-w-0 flex-1 gap-[var(--space-1)] break-words">
                     <span>{file.name}</span>
-                    <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+                    <span className="text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                       {createFormatters(state.lang).bytes(file.size)}
                     </span>
                   </span>
@@ -2017,14 +2017,14 @@ export function SkillAdd({
                     disabled={busy}
                     aria-label={t('upload.select')}
                     data-drop-active={over}
-                    className="!h-[var(--vds-skills-upload-height)] min-h-[var(--vds-skills-upload-height)] w-full flex-col gap-[var(--vds-space-3)] !rounded-[var(--vds-radius-4)] ![border-width:var(--vds-border-width-1)] !bg-[var(--vds-other-overlay-1)] !px-[var(--vds-space-3)] !py-0 hover:!bg-[var(--vds-other-overlay-2)] data-[drop-active=true]:!bg-[var(--vds-other-overlay-2)]"
+                    className="!h-[var(--skills-upload-height)] min-h-[var(--skills-upload-height)] w-full flex-col gap-[var(--space-3)] !rounded-[var(--radius-4)] ![border-width:var(--border-width-1)] !bg-[var(--other-overlay-1)] !px-[var(--space-3)] !py-0 hover:!bg-[var(--other-overlay-2)] data-[drop-active=true]:!bg-[var(--other-overlay-2)]"
                   >
-                    <span className="flex size-[var(--vds-skills-upload-icon-size)] items-center justify-center rounded-[var(--vds-radius-4)] bg-[var(--vds-other-overlay-1)]">
-                      <Upload className="size-[var(--vds-icon-8)]" aria-hidden="true" />
+                    <span className="flex size-[var(--skills-upload-icon-size)] items-center justify-center rounded-[var(--radius-4)] bg-[var(--other-overlay-1)]">
+                      <Upload className="size-[var(--icon-8)]" aria-hidden="true" />
                     </span>
-                    <span className="grid gap-[var(--vds-space-1)] text-center text-[var(--vds-text-secondary)]">
+                    <span className="grid gap-[var(--space-1)] text-center text-[var(--text-secondary)]">
                       <span>{over ? t('upload.drop') : t('upload.drag')}</span>
-                      <span className="text-[var(--vds-text-tertiary)]">{t('upload.formats')}</span>
+                      <span className="text-[var(--text-tertiary)]">{t('upload.formats')}</span>
                     </span>
                   </Button>
                 )
@@ -2082,7 +2082,7 @@ export function SkillAdd({
                   {report.kind === 'ui' ? t('plugin.updateUI') : t('plugin.report')}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="max-h-[var(--vds-dialog-list-max-height)] overflow-y-auto break-words">
+              <CardContent className="max-h-[var(--dialog-list-max-height)] overflow-y-auto break-words">
                 {report.kind === 'ui' && (
                   <>
                     <p>

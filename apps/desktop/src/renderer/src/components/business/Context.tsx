@@ -55,17 +55,17 @@ export function ContextOption({
   }
 
   const label = (
-    <span className="grid min-w-0 flex-1 gap-[var(--vds-space-1)]">
-      <span className="whitespace-normal break-words text-[length:var(--vds-font-body-lv1)] font-medium leading-relaxed">
+    <span className="grid min-w-0 flex-1 gap-[var(--space-1)]">
+      <span className="whitespace-normal break-words text-[length:var(--font-body-lv1)] font-medium leading-relaxed">
         {candidateLabel(item, assistantText)}
       </span>
       {item.unavailable_reason && (
-        <small className="whitespace-normal break-words text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+        <small className="whitespace-normal break-words text-[length:var(--font-caption)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
           {contextText(item.unavailable_reason)}
         </small>
       )}
       {!item.unavailable_reason && metadata && (
-        <small className="whitespace-normal break-words text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+        <small className="whitespace-normal break-words text-[length:var(--font-caption)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
           {metadata}
         </small>
       )}
@@ -79,7 +79,7 @@ export function ContextOption({
         variant="ghost"
         size="content"
         disabled={Boolean(item.unavailable_reason)}
-        className="!h-auto min-h-8 w-full min-w-0 items-start justify-start gap-[var(--vds-space-2)] !whitespace-normal rounded-[var(--vds-radius-3)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-left hover:!bg-[var(--vds-bg-white-hover)]"
+        className="!h-auto min-h-8 w-full min-w-0 items-start justify-start gap-[var(--space-2)] !whitespace-normal rounded-[var(--radius-3)] px-[var(--space-3)] py-[var(--space-2)] text-left hover:!bg-[var(--bg-white-hover)]"
         icon={
           item.kind === 'literature' ? (
             <Icon name="books" size={15} />
@@ -114,7 +114,7 @@ export function ContextOption({
             data-testid={`ai-context-option-${item.kind}-${item.source_id}`}
             variant="ghost"
             size="sm"
-            className="h-auto min-h-8 min-w-0 flex-1 justify-start gap-[var(--vds-space-2)] whitespace-normal rounded-[var(--vds-radius-3)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-left hover:!bg-[var(--vds-bg-white-hover)] focus-visible:!bg-transparent focus-visible:!shadow-none"
+            className="h-auto min-h-8 min-w-0 flex-1 justify-start gap-[var(--space-2)] whitespace-normal rounded-[var(--radius-3)] px-[var(--space-3)] py-[var(--space-2)] text-left hover:!bg-[var(--bg-white-hover)] focus-visible:!bg-transparent focus-visible:!shadow-none"
             icon={<Folder size={15} />}
           >
             {label}
@@ -128,7 +128,7 @@ export function ContextOption({
           data-testid={`ai-context-reference-${item.kind}-${item.source_id}`}
           variant="ghost"
           size="sm"
-          className="hover:!bg-[var(--vds-bg-white-hover)]"
+          className="hover:!bg-[var(--bg-white-hover)]"
           disabled={Boolean(item.unavailable_reason)}
           onClick={() => onSelect(item)}
         >
@@ -154,7 +154,7 @@ export function ContextOption({
         )}
         {!loading && (failed || nextOffset !== null) && (
           <Button
-            className="hover:!bg-[var(--vds-bg-white-hover)]"
+            className="hover:!bg-[var(--bg-white-hover)]"
             variant="ghost"
             size="sm"
             onClick={() => void load()}

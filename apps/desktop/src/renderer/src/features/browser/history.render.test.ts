@@ -292,8 +292,8 @@ test('settings use grouped surfaces and regular field typography', { timeout: 60
       return {
         nav: getComputedStyle(shell.querySelector('aside')!).backgroundColor,
         main: getComputedStyle(shell.querySelector('main')!).backgroundColor,
-        fill3: style.getPropertyValue('--vds-fill-3').trim(),
-        fill1: style.getPropertyValue('--vds-fill-1').trim(),
+        fill3: style.getPropertyValue('--fill-3').trim(),
+        fill1: style.getPropertyValue('--fill-1').trim(),
       }
     })
     const normalize = async (color: string) =>
@@ -363,8 +363,8 @@ test('settings use grouped surfaces and regular field typography', { timeout: 60
         return {
           nav: getComputedStyle(element.querySelector('aside')!).backgroundColor,
           main: getComputedStyle(element.querySelector('main')!).backgroundColor,
-          navToken: style.getPropertyValue('--vds-bg-component').trim(),
-          mainToken: style.getPropertyValue('--vds-bg-gray-light-default').trim(),
+          navToken: style.getPropertyValue('--bg-component').trim(),
+          mainToken: style.getPropertyValue('--bg-gray-light-default').trim(),
         }
       })
       assert.equal(semanticColors.nav, await normalize(semanticColors.navToken))
@@ -654,7 +654,7 @@ test(
       const inactive = breadcrumb.getByRole('link', { name: '浏览器设置', exact: true })
       const tertiary = await inactive.evaluate((element) => {
         const probe = document.createElement('span')
-        probe.style.color = 'var(--vds-text-tertiary)'
+        probe.style.color = 'var(--text-tertiary)'
         element.append(probe)
         const color = getComputedStyle(probe).color
         probe.remove()

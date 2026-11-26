@@ -50,7 +50,7 @@ export function FindPanel({
   const drag = useRef<{ pointerId: number; offsetX: number; offsetY: number } | null>(null)
   const controls = (
     <div
-      className="flex items-center gap-[var(--vds-space-2)]"
+      className="flex items-center gap-[var(--space-2)]"
       onKeyDown={(event) => {
         if (
           !canNavigate ||
@@ -127,12 +127,10 @@ export function FindPanel({
           }}
         />
       </div>
-      <div role="status" className="shrink-0 whitespace-nowrap text-[var(--vds-text-secondary)]">
+      <div role="status" className="shrink-0 whitespace-nowrap text-[var(--text-secondary)]">
         {labels.status}
       </div>
-      <div
-        className={`flex shrink-0 items-center ${actionsClassName ?? 'gap-[var(--vds-space-2)]'}`}
-      >
+      <div className={`flex shrink-0 items-center ${actionsClassName ?? 'gap-[var(--space-2)]'}`}>
         <IconButton
           variant="ghost"
           label={labels.previous}
@@ -191,7 +189,7 @@ export function FindPanel({
         onKeyDown={(event) => {
           if (event.key === 'Escape' && event.nativeEvent.isComposing) event.stopPropagation()
         }}
-        className={className ?? 'w-[var(--vds-browser-find-width)] max-w-full'}
+        className={className ?? 'w-[var(--browser-find-width)] max-w-full'}
         position={
           position ?? {
             kind: 'anchor',

@@ -61,19 +61,19 @@ export function DesignPrinciples({ translate }: { translate: PdfeTranslate }): J
       setDocument(await response.json()); setGuidelines(next); setEditing(false); setError(''); setSaved(true); clearDraft()
     } catch { setError(translate('principlesSaveFailed')) } finally { setBusy(false) }
   }
-  return <Page className="h-screen overflow-y-auto bg-[var(--vds-bg-page)]" data-testid="design-principles">
-    <div className="mx-auto grid w-full max-w-[var(--vds-pdfe-principles-width)] gap-[var(--vds-space-6)]">
-      <PageHeader title={translate('materialsPrinciples')} description={translate('principlesDocumentDescription')} actions={<div className="flex items-center gap-[var(--vds-space-2)]">
+  return <Page className="h-screen overflow-y-auto bg-[var(--bg-page)]" data-testid="design-principles">
+    <div className="mx-auto grid w-full max-w-[var(--pdfe-principles-width)] gap-[var(--space-6)]">
+      <PageHeader title={translate('materialsPrinciples')} description={translate('principlesDocumentDescription')} actions={<div className="flex items-center gap-[var(--space-2)]">
         {editing ? <><Button variant="secondary" disabled={busy} onClick={() => { setEditing(false); setError(''); clearDraft() }}>{translate('principlesCancel')}</Button><Button disabled={busy || !dirty} onClick={() => void save()}>{translate(busy ? 'principlesSaving' : 'principlesSave')}</Button></> : <Button disabled={!current || busy} onClick={() => { if (current) setDraft({ do: current.do[language], dont: current.dont[language], language, revision: document?.revision ?? '' }); setEditing(true); setSaved(false) }}>{translate('principlesEdit')}</Button>}
       </div>} />
       <PageBody>
         {error && <Alert tone="error" title={error} />}
         {!document && !busy && <Button variant="secondary" onClick={() => void load()}>{translate('principlesRetry')}</Button>}
-        {saved && <p role="status" className="text-[var(--vds-text-secondary)]">{translate('principlesSaved')}</p>}
+        {saved && <p role="status" className="text-[var(--text-secondary)]">{translate('principlesSaved')}</p>}
         {guidelines && <Tabs value={category} onValueChange={value => { setCategory(value); setSaved(false) }}><TabsList aria-label={translate('materialsPrinciples')} className="!w-fit max-w-full flex-wrap !justify-start">{guidelines.categories.map(item => <TabsTrigger key={item.id} value={item.id} disabled={editing}>{item.title[language]}</TabsTrigger>)}</TabsList></Tabs>}
-        {current && (['do', 'dont'] as const).map(kind => <Card key={kind} className="!bg-[var(--vds-other-overlay-1)] !shadow-none">
-          <CardHeader><CardTitle className={kind === 'do' ? '!text-[var(--vds-success-text-primary)]' : '!text-[var(--vds-error-text-primary)]'}>{translate(kind === 'do' ? 'principlesDo' : 'principlesDont')}</CardTitle></CardHeader>
-          <CardContent>{editing ? <Textarea aria-label={translate(kind === 'do' ? 'principlesDo' : 'principlesDont')} value={draft[kind]} onChange={event => setDraft(value => ({ ...value, [kind]: event.target.value }))} disabled={busy} className="min-h-[var(--vds-pdfe-principles-editor-height)] w-full" /> : <Markdown text={current[kind][language]} />}</CardContent>
+        {current && (['do', 'dont'] as const).map(kind => <Card key={kind} className="!bg-[var(--other-overlay-1)] !shadow-none">
+          <CardHeader><CardTitle className={kind === 'do' ? '!text-[var(--success-text-primary)]' : '!text-[var(--error-text-primary)]'}>{translate(kind === 'do' ? 'principlesDo' : 'principlesDont')}</CardTitle></CardHeader>
+          <CardContent>{editing ? <Textarea aria-label={translate(kind === 'do' ? 'principlesDo' : 'principlesDont')} value={draft[kind]} onChange={event => setDraft(value => ({ ...value, [kind]: event.target.value }))} disabled={busy} className="min-h-[var(--pdfe-principles-editor-height)] w-full" /> : <Markdown text={current[kind][language]} />}</CardContent>
         </Card>)}
       </PageBody>
     </div>

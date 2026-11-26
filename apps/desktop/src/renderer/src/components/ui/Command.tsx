@@ -101,30 +101,29 @@ const COMMAND_DIALOG_TITLE_CLASS_NAME =
   'vds-command-dialog__title absolute [width:1px] [height:1px] [margin:-1px] overflow-hidden [clip:rect(0_0_0_0)]'
 const COMMAND_DIALOG_COMMAND_CLASS_NAME = 'vds-command-dialog__command w-full'
 const COMMAND_SHORTCUT_CLASS_NAME =
-  'vds-command__shortcut [margin-left:auto] text-[length:var(--vds-font-body-lv1)] [letter-spacing:0] text-[var(--vds-text-tertiary)]'
+  'vds-command__shortcut [margin-left:auto] text-[length:var(--font-body-lv1)] [letter-spacing:0] text-[var(--text-tertiary)]'
 const COMMAND_INPUT_WRAPPER_CLASS_NAME =
-  'vds-command__input-wrapper flex min-w-0 items-center [padding:0_var(--vds-space-3)] [border-bottom:var(--vds-border-width-1)_solid_var(--vds-divider-default)]'
+  'vds-command__input-wrapper flex min-w-0 items-center [padding:0_var(--space-3)] [border-bottom:var(--border-width-1)_solid_var(--divider-default)]'
 const COMMAND_INPUT_ICON_CLASS_NAME =
-  'vds-command__input-icon [flex:0_0_auto] [margin-right:var(--vds-space-2)] text-[20px] leading-none text-[var(--vds-text-tertiary)]'
+  'vds-command__input-icon [flex:0_0_auto] [margin-right:var(--space-2)] text-[20px] leading-none text-[var(--text-tertiary)]'
 const COMMAND_INPUT_CLASS_NAME =
-  'vds-command__input w-full [height:44px] min-w-0 [padding:0] [border:0] [border-radius:0] bg-transparent [font:inherit] text-[var(--vds-text-primary)] outline-none focus-visible:shadow-none disabled:cursor-not-allowed disabled:bg-[var(--vds-surface-muted)] [&::-webkit-search-cancel-button]:hidden'
+  'vds-command__input w-full [height:44px] min-w-0 [padding:0] [border:0] [border-radius:0] bg-transparent [font:inherit] text-[var(--text-primary)] outline-none focus-visible:shadow-none disabled:cursor-not-allowed disabled:bg-[var(--surface-muted)] [&::-webkit-search-cancel-button]:hidden'
 const COMMAND_LIST_CLASS_NAME = [
-  'vds-command__list flex max-h-[var(--vds-command-list-max-height)] flex-col gap-[var(--vds-command-list-gap)] overflow-auto [background:var(--vds-bg-white-default)] [padding:var(--vds-command-list-padding)]',
+  'vds-command__list flex max-h-[var(--command-list-max-height)] flex-col gap-[var(--command-list-gap)] overflow-auto [background:var(--bg-white-default)] [padding:var(--command-list-padding)]',
   'data-[empty=true]:min-h-[68px] data-[empty=true]:justify-center data-[empty=true]:[&_.vds-command__group]:hidden data-[empty=true]:[&_.vds-command__separator]:hidden',
   'data-[searching=true]:[&_.vds-command__separator]:hidden [&_.vds-command__group:not(:has(.vds-command__item:not([hidden])))]:hidden',
 ].join(' ')
-const COMMAND_GROUP_CLASS_NAME =
-  'vds-command__group flex flex-col gap-[var(--vds-command-group-gap)]'
+const COMMAND_GROUP_CLASS_NAME = 'vds-command__group flex flex-col gap-[var(--command-group-gap)]'
 const COMMAND_GROUP_HEADING_CLASS_NAME =
-  'vds-command__group-heading [padding:var(--vds-command-heading-padding)] text-[length:var(--vds-font-body-lv1)] [font-weight:var(--vds-fw-medium)] text-[var(--vds-text-tertiary)]'
+  'vds-command__group-heading [padding:var(--command-heading-padding)] text-[length:var(--font-body-lv1)] [font-weight:var(--fw-medium)] text-[var(--text-tertiary)]'
 const COMMAND_ITEM_CLASS_NAME =
-  'vds-command__item flex w-full items-center gap-[var(--vds-space-2)] [min-height:var(--vds-command-item-height)] [padding:var(--vds-command-item-padding)] [border:0] [border-radius:var(--vds-radius-3)] bg-transparent [font:inherit] text-left text-[var(--vds-text-primary)] cursor-pointer hover:[background:var(--vds-surface-hover)] focus-visible:outline-none focus-visible:[box-shadow:var(--vds-focus-ring)] disabled:cursor-not-allowed disabled:text-[var(--vds-text-disabled)] [&[hidden]]:hidden [&_svg]:[flex:0_0_auto] [&_svg]:[width:16px] [&_svg]:[height:16px] [&_svg]:text-[var(--vds-text-tertiary)] [&_.iconfont]:[flex:0_0_auto] [&_.iconfont]:[width:16px] [&_.iconfont]:[height:16px] [&_.iconfont]:text-[var(--vds-text-tertiary)]'
+  'vds-command__item flex w-full items-center gap-[var(--space-2)] [min-height:var(--command-item-height)] [padding:var(--command-item-padding)] [border:0] [border-radius:var(--radius-3)] bg-transparent [font:inherit] text-left text-[var(--text-primary)] cursor-pointer hover:[background:var(--surface-hover)] focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)] disabled:cursor-not-allowed disabled:text-[var(--text-disabled)] [&[hidden]]:hidden [&_svg]:[flex:0_0_auto] [&_svg]:[width:16px] [&_svg]:[height:16px] [&_svg]:text-[var(--text-tertiary)] [&_.iconfont]:[flex:0_0_auto] [&_.iconfont]:[width:16px] [&_.iconfont]:[height:16px] [&_.iconfont]:text-[var(--text-tertiary)]'
 const COMMAND_ITEM_SELECTED_CLASS_NAME =
-  'vds-command__item--selected [background:var(--vds-surface-hover)]'
+  'vds-command__item--selected [background:var(--surface-hover)]'
 const COMMAND_EMPTY_CLASS_NAME =
-  'vds-command__empty [padding:var(--vds-command-empty-padding)] text-center text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-tertiary)]'
+  'vds-command__empty [padding:var(--command-empty-padding)] text-center text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-tertiary)]'
 const COMMAND_SEPARATOR_CLASS_NAME =
-  'vds-command__separator [height:var(--vds-divider-size)] [margin:var(--vds-command-separator-margin)] [background:var(--vds-divider-color)]'
+  'vds-command__separator [height:var(--divider-size)] [margin:var(--command-separator-margin)] [background:var(--divider-color)]'
 
 function normalizeSearch(value: string): string {
   return value.trim().toLocaleLowerCase()

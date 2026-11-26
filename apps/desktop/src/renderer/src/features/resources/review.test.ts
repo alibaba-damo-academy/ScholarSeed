@@ -188,7 +188,7 @@ test('root resource drop keeps the tree readable while showing an explicit targe
   )
   assert.match(
     resourcePanelSource,
-    /dropTarget === RESOURCE_ROOT_DIRECTORY[\s\S]{0,300}after:z-\[var\(--vds-z-content\)\]/
+    /dropTarget === RESOURCE_ROOT_DIRECTORY[\s\S]{0,300}after:z-\[var\(--z-content\)\]/
   )
   assert.doesNotMatch(
     resourcePanelSource,
@@ -205,11 +205,11 @@ test('resource file rows resolve drag drops to their parent folder', () => {
 test('resource drop highlights stay inside the scrollable tree bounds', () => {
   assert.match(
     resourcePanelSource,
-    /!bg-\[var\(--vds-accent-light-bg-default\)\] ring-2 ring-inset ring-\[var\(--vds-accent-light-border\)\]/
+    /!bg-\[var\(--accent-light-bg-default\)\] ring-2 ring-inset ring-\[var\(--accent-light-border\)\]/
   )
   assert.doesNotMatch(
     resourcePanelSource,
-    /outline-2 outline-offset-1 outline-\[var\(--vds-accent-light-border\)\]/
+    /outline-2 outline-offset-1 outline-\[var\(--accent-light-border\)\]/
   )
 })
 
@@ -286,7 +286,7 @@ test('review UI stages editable decisions and commits only after all files are d
     'The current disk content is shown below. Accept restores and keeps the Agent changes; Revise keeps the current content.',
   ])
   assert.match(batchSource, /loadedCurrentFileId === selected\.file_id/)
-  assert.match(batchSource, /flex flex-wrap gap-\[var\(--vds-space-1\)\]/)
+  assert.match(batchSource, /flex flex-wrap gap-\[var\(--space-1\)\]/)
   assert.match(batchSource, /defaultSizes=\{REVIEW_PANEL_SIZES\}/)
   assert.match(barSource, /data-testid="review-batch-actions"/)
   assert.match(barSource, /data-testid="review-file-actions"/)

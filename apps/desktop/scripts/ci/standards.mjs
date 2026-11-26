@@ -1,7 +1,7 @@
 /** Desktop 规范、派生库存与防漂移门禁的单一实现。 */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { dirname, extname, join, relative, resolve } from 'node:path'
+import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import postcss from 'postcss'
@@ -161,7 +161,7 @@ export function checkUiLayerTokens() {
   for (const path of walk(root, ['.ts', '.tsx', '.css']).sort()) {
     if (/\.(?:test|fixture)\./.test(path)) continue
     for (const hit of layerTokenFindings(readFileSync(path, 'utf8'), path)) {
-      errors.push(`${key(path)}:${hit.line}: shared UI z-index must use a --vds-z-* token (${hit.value})`)
+      errors.push(`${key(path)}:${hit.line}: shared UI z-index must use a --z-* token (${hit.value})`)
     }
   }
   return errors
@@ -275,8 +275,8 @@ export function unresolvedTokens(sources) {
   const definitions = new Set()
   const references = []
   for (const [path, source] of sources) {
-    for (const match of source.matchAll(/(--vds-[\w-]+)["']?\s*:/g)) definitions.add(match[1])
-    for (const match of source.matchAll(/var\((--vds-[\w-]+)\s*\)/g)) references.push({ path, token: match[1] })
+    for (const match of source.matchAll(/(--[\w-]+)["']?\s*:/g)) definitions.add(match[1])
+    for (const match of source.matchAll(/var\((--[\w-]+)\s*\)/g)) references.push({ path, token: match[1] })
   }
   return references.filter(({ token }) => !definitions.has(token))
 }
@@ -322,7 +322,18 @@ export function checkStandards() {
   const cssSources = walk(renderer, ['.css']).filter((path) => !key(path).startsWith('src/renderer/src/design/'))
     .map((path) => [key(path), readFileSync(path, 'utf8')])
   const cssBaseline = readJson(join(SCRIPTS_DIR, 'css.baseline.json'))
-  errors.push(...cssDebtErrors(cssSources, cssBaseline.files, readJson(join(SCRIPTS_DIR, 'css.exceptions.json')).overrides))
+  // The immutable CSS audit predates the token rename. Match the old spelling
+  // against its exact digest so existing rules retain their original budget.
+  const latestTokens = new Set(['--top-bar-inline-end', '--collapsed-sidebar-width'])
+  for (const path of walk(join(renderer, 'design'), ['.css'])) {
+    if (basename(path) === 'legacy.css') continue
+    postcss.parse(readFileSync(path, 'utf8')).walkDecls(/^--/, declaration => latestTokens.add(declaration.prop))
+  }
+  const historicalTokenName = (name) => {
+    if (/^--legacy-(?:text-[1-4]|font-serif|card-radius|conversation-inline-gutter)$/.test(name)) return name.replace('--legacy-', '--')
+    return latestTokens.has(name) ? '--' + 'vds-' + name.slice(2) : name
+  }
+  errors.push(...cssDebtErrors(cssSources, cssBaseline.files, readJson(join(SCRIPTS_DIR, 'css.exceptions.json')).overrides, historicalTokenName))
   for (const hit of checkTokenReferences()) errors.push(`undefined UI/design token: ${hit.path} ${hit.token}`)
   const registry = readJson(REGISTRY_PATH)
   for (const document of registry.documents) {

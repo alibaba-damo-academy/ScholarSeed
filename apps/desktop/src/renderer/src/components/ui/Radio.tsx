@@ -8,11 +8,14 @@ import {
   radioGroupClassName,
   radioGroupStyleClassName,
   radioStyleClassName,
-  type RadioGroupOrientation
+  type RadioGroupOrientation,
 } from './classes'
 import { cx } from './utils'
 
-export interface RadioProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'role'> {
+export interface RadioProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'onChange' | 'role'
+> {
   align?: 'center' | 'first-line'
   checked?: boolean
   label?: string
@@ -21,11 +24,28 @@ export interface RadioProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>
 }
 
 export const Radio = forwardRef<HTMLButtonElement, RadioProps>(
-  ({ align = 'center', checked = false, children, className, disabled, label, onCheckedChange, type = 'button', ...props }, ref) => (
+  (
+    {
+      align = 'center',
+      checked = false,
+      children,
+      className,
+      disabled,
+      label,
+      onCheckedChange,
+      type = 'button',
+      ...props
+    },
+    ref
+  ) => (
     <button
       aria-checked={checked}
       aria-label={label}
-      className={cx(radioClassName({ checked, className }), radioStyleClassName(), align === 'first-line' && 'items-start')}
+      className={cx(
+        radioClassName({ checked, className }),
+        radioStyleClassName(),
+        align === 'first-line' && 'items-start'
+      )}
       disabled={disabled}
       ref={ref}
       role="radio"
@@ -35,8 +55,16 @@ export const Radio = forwardRef<HTMLButtonElement, RadioProps>(
       }}
       {...props}
     >
-      <span aria-hidden="true" className={cx(radioDotClassName, align === 'first-line' && 'mt-[calc((var(--vds-lh-body-lv2)_-_var(--vds-radio-size))_/_2)]')} />
-      {children || label ? <span className={cx('vds-radio__label', controlLabelClassName)}>{children ?? label}</span> : null}
+      <span
+        aria-hidden="true"
+        className={cx(
+          radioDotClassName,
+          align === 'first-line' && 'mt-[calc((var(--lh-body-lv2)_-_var(--radio-size))_/_2)]'
+        )}
+      />
+      {children || label ? (
+        <span className={cx('vds-radio__label', controlLabelClassName)}>{children ?? label}</span>
+      ) : null}
     </button>
   )
 )
@@ -46,8 +74,10 @@ export const RadioGroupItem = Radio
 
 export type { RadioGroupOrientation }
 
-export interface RadioGroupProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, 'defaultValue' | 'disabled' | 'onChange' | 'role' | 'value'> {
+export interface RadioGroupProps extends Omit<
+  HTMLAttributes<HTMLDivElement>,
+  'defaultValue' | 'disabled' | 'onChange' | 'role' | 'value'
+> {
   defaultValue?: string
   disabled?: boolean
   name?: string
@@ -94,7 +124,8 @@ export const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(
     const itemRefs = useRef(new Map<string, HTMLButtonElement>())
     const selectedValue = value ?? uncontrolledValue
     const enabledValues = getEnabledValues(children)
-    const focusableValue = selectedValue && enabledValues.includes(selectedValue) ? selectedValue : enabledValues[0]
+    const focusableValue =
+      selectedValue && enabledValues.includes(selectedValue) ? selectedValue : enabledValues[0]
 
     const selectValue = (nextValue: string, focus = false): void => {
       if (disabled) return
@@ -122,7 +153,10 @@ export const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(
       <div
         aria-disabled={disabled || undefined}
         aria-orientation={orientation}
-        className={cx(radioGroupClassName({ className, orientation }), radioGroupStyleClassName({ orientation }))}
+        className={cx(
+          radioGroupClassName({ className, orientation }),
+          radioGroupStyleClassName({ orientation })
+        )}
         data-name={name}
         ref={ref}
         role="radiogroup"
@@ -153,7 +187,7 @@ export const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(
             onCheckedChange: (checked: boolean) => {
               child.props.onCheckedChange?.(checked)
               if (checked && itemValue !== undefined) selectValue(itemValue)
-            }
+            },
           }
 
           return cloneElement(child, radioProps)

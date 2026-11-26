@@ -158,7 +158,7 @@ export function Canvas({ document: description, title, draft, status = 'resolved
     testId="conversation-canvas-runtime"
     notice={error || sourceError ? <Alert tone="error" title={t('canvas.failed')} description={error || sourceError} /> : null}
     footer={description.interaction && <>
-      <div className="flex flex-wrap justify-end gap-[var(--vds-space-2)]">
+      <div className="flex flex-wrap justify-end gap-[var(--space-2)]">
         {description.interaction.actions.map(action => <Button key={action} size="sm" variant={action === 'submit' ? 'default' : 'ghost'} disabled={(!ready && !(action === 'cancel' && description.format === 'openui-lang')) || busy || completed || status !== 'pending'} onClick={() => void run(action)}>{t(`canvas.${action}`)}</Button>)}
       </div>
       {(completed || status !== 'pending') && <p role="status">{t(status === 'unknown' ? 'process.unknown' : status === 'submitting' ? 'canvas.submitting' : 'canvas.finished')}</p>}

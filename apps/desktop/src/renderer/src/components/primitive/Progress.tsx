@@ -60,8 +60,8 @@ const PROGRESS_ERROR_SPARK_CLASS_NAME = 'animate-none bg-[var(--c-tension)]'
 const PROGRESS_COPY_CLASS_NAME =
   'progress-transition-copy grid w-full min-w-0 justify-items-center gap-[7px] break-words text-center'
 const PROGRESS_TITLE_CLASS_NAME =
-  'font-[var(--serif-display)] text-lg font-[var(--vds-fw-medium)] tracking-[0.015em] text-[var(--text)]'
-const PROGRESS_DETAIL_CLASS_NAME = 'text-[11.5px] leading-[1.6] text-[var(--text-3)]'
+  'font-[var(--serif-display)] text-lg font-[var(--fw-medium)] tracking-[0.015em] text-[var(--text)]'
+const PROGRESS_DETAIL_CLASS_NAME = 'text-[11.5px] leading-[1.6] text-[var(--legacy-text-3)]'
 const PROGRESS_TRACK_CLASS_NAME =
   'progress-transition-track relative mt-5 h-0.5 w-[min(224px,72%)] overflow-hidden rounded-full bg-[color-mix(in_oklch,var(--brand-ink)_10%,var(--border-soft))]'
 const PROGRESS_TRACK_VALUE_CLASS_NAME = [

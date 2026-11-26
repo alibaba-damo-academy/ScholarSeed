@@ -16,7 +16,7 @@ const ROOT = 'OpenUIPreview'
 const Wrapper = defineComponent({
   name: ROOT,
   props: z.object({ children: z.array(z.unknown()) }),
-  component: ({ props, renderNode }) => <div className="grid min-w-0 gap-[var(--vds-space-4)]">{renderNode(props.children)}</div>,
+  component: ({ props, renderNode }) => <div className="grid min-w-0 gap-[var(--space-4)]">{renderNode(props.children)}</div>,
 })
 
 export const upstreamLibrary = createLibrary({

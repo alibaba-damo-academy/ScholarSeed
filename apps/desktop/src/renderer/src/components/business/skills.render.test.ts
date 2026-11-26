@@ -866,7 +866,7 @@ test(
       await expect(description).toHaveCSS(
         'color',
         await description.evaluate((element) => {
-          const token = getComputedStyle(element).getPropertyValue('--vds-text-tertiary').trim()
+          const token = getComputedStyle(element).getPropertyValue('--text-tertiary').trim()
           return `rgb(${token
             .slice(1)
             .match(/.{2}/g)!
@@ -1326,7 +1326,7 @@ test(
         'background-color',
         await page.evaluate(() => {
           const probe = document.createElement('span')
-          probe.style.backgroundColor = 'var(--vds-error-bg-default)'
+          probe.style.backgroundColor = 'var(--error-bg-default)'
           document.body.append(probe)
           const color = getComputedStyle(probe).backgroundColor
           probe.remove()

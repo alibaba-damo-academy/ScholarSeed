@@ -21,7 +21,7 @@ export function AtomicScenes({
   reference,
   onReset,
   controls,
-  sampleClassName = 'grid min-w-0 gap-[var(--vds-space-4)]',
+  sampleClassName = 'grid min-w-0 gap-[var(--space-4)]',
 }: {
   variants: AtomicVariant[]
   reference?: SceneReference
@@ -42,7 +42,7 @@ export function AtomicScenes({
     ) : null
   }
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]" data-testid="atomic-scenes">
+    <div className="grid min-w-0 gap-[var(--space-4)]" data-testid="atomic-scenes">
       <ExampleControls
         onReset={() => {
           onReset?.()

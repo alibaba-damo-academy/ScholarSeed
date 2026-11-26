@@ -40,7 +40,7 @@ export function ConversationFinder({
     }
     const update = () => {
       const required = Number.parseFloat(
-        getComputedStyle(headerTarget).getPropertyValue('--vds-conversation-find-width')
+        getComputedStyle(headerTarget).getPropertyValue('--conversation-find-width')
       )
       const nextInline = headerTarget.getBoundingClientRect().width >= required
       if (inlineRef.current === nextInline) return
@@ -154,8 +154,8 @@ export function ConversationFinder({
     <FindPanel
       inline={inline}
       showClose={false}
-      actionsClassName="gap-[var(--vds-ai-header-actions-gap)]"
-      className="w-[var(--vds-conversation-find-width)] max-w-full text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)] [&_[role=status]]:translate-y-[var(--vds-space-half)]"
+      actionsClassName="gap-[var(--ai-header-actions-gap)]"
+      className="w-[var(--conversation-find-width)] max-w-full text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-primary)] [&_[role=status]]:translate-y-[var(--space-half)]"
       anchor={anchor}
       input={inputRef}
       testId="conversation-find"

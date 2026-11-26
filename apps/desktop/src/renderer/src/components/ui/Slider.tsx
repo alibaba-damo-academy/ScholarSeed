@@ -10,17 +10,24 @@ import {
   sliderStyleClassName,
   sliderThumbClassName,
   sliderTrackClassName,
-  type SliderOrientation
+  type SliderOrientation,
 } from './classes'
 import { cx } from './utils'
 
 export type { SliderOrientation }
 
-interface SliderBaseProps
-  extends Omit<
-    InputHTMLAttributes<HTMLInputElement>,
-    'defaultValue' | 'disabled' | 'max' | 'min' | 'onChange' | 'orientation' | 'step' | 'type' | 'value'
-  > {
+interface SliderBaseProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  | 'defaultValue'
+  | 'disabled'
+  | 'max'
+  | 'min'
+  | 'onChange'
+  | 'orientation'
+  | 'step'
+  | 'type'
+  | 'value'
+> {
   disabled?: boolean
   label?: string
   max?: number
@@ -68,7 +75,9 @@ function toValueArray(value: number | number[] | undefined, fallback: number): n
 }
 
 function normalizeValues(values: number[], min: number, max: number, step: number): number[] {
-  return values.map((item) => normalizeValue(item, min, max, step)).sort((left, right) => left - right)
+  return values
+    .map((item) => normalizeValue(item, min, max, step))
+    .sort((left, right) => left - right)
 }
 
 export const Slider = forwardRef<HTMLInputElement, SliderProps>(
@@ -173,7 +182,7 @@ export const Slider = forwardRef<HTMLInputElement, SliderProps>(
         End: safeMax,
         Home: min,
         PageDown: currentValue - safeStep * PAGE_STEP_COUNT,
-        PageUp: currentValue + safeStep * PAGE_STEP_COUNT
+        PageUp: currentValue + safeStep * PAGE_STEP_COUNT,
       }
       const nextValue = keyHandlers[event.key]
 
@@ -183,7 +192,12 @@ export const Slider = forwardRef<HTMLInputElement, SliderProps>(
     }
 
     return (
-      <div className={cx(sliderClassName({ className, disabled, orientation }), sliderStyleClassName({ disabled, orientation }))}>
+      <div
+        className={cx(
+          sliderClassName({ className, disabled, orientation }),
+          sliderStyleClassName({ disabled, orientation })
+        )}
+      >
         {label ? (
           <label className={sliderLabelClassName} htmlFor={sliderId}>
             {label}
@@ -191,10 +205,12 @@ export const Slider = forwardRef<HTMLInputElement, SliderProps>(
         ) : null}
         <div
           className={sliderControlClassName}
-          style={{
-            '--vds-slider-range-end': `${endPercentage}%`,
-            '--vds-slider-range-start': `${startPercentage}%`
-          } as CSSProperties}
+          style={
+            {
+              '--slider-range-end': `${endPercentage}%`,
+              '--slider-range-start': `${startPercentage}%`,
+            } as CSSProperties
+          }
           onPointerDown={handleControlPointerDown}
           onPointerCancel={handleControlPointerEnd}
           onPointerMove={handleControlPointerMove}
@@ -208,7 +224,7 @@ export const Slider = forwardRef<HTMLInputElement, SliderProps>(
               aria-hidden="true"
               className={sliderThumbClassName}
               key={`thumb-${index}`}
-              style={{ '--vds-slider-thumb-position': `${thumbPercentage}%` } as CSSProperties}
+              style={{ '--slider-thumb-position': `${thumbPercentage}%` } as CSSProperties}
             />
           ))}
           {sliderValues.map((sliderValue, index) => (

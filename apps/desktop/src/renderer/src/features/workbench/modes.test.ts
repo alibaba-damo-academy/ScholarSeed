@@ -154,10 +154,10 @@ test('Markdown mode Select preserves mode values, option order and editing restr
     const trigger = rendered.find((child) => child.type === 'SelectTrigger')!
     assert.equal(rendered.find((child) => child.type === 'SelectContent')!.props.align, 'end')
     for (const token of [
-      '--vds-control-height-md',
-      '--vds-control-label-line-height',
-      '--vds-text-tertiary',
-      '--vds-divider-default',
+      '--control-height-md',
+      '--control-label-line-height',
+      '--text-tertiary',
+      '--divider-default',
     ])
       assert.ok(trigger.props.className.includes(token))
     const options = rendered.filter((child) => child.type === 'SelectItem')

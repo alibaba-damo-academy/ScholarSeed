@@ -195,8 +195,8 @@ test('Markdown preserves fallback source, scoped actions and streaming states al
     const emptyColors = await empty.getByTestId('empty-answer').evaluate((element) => {
       const style = getComputedStyle(element)
       return {
-        actual: style.getPropertyValue('--vds-alert-border').trim(),
-        neutral: style.getPropertyValue('--vds-border-default').trim(),
+        actual: style.getPropertyValue('--alert-border').trim(),
+        neutral: style.getPropertyValue('--border-default').trim(),
       }
     })
     assert.equal(

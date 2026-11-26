@@ -206,10 +206,8 @@ export const CollapsibleContent = forwardRef<HTMLDivElement, CollapsibleContentP
         <div
           {...props}
           className={cx(
-            'grid min-w-0 transition-[grid-template-rows,opacity] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none',
-            expanded
-              ? 'grid-rows-[1fr] opacity-[var(--vds-opacity-full)]'
-              : 'grid-rows-[0fr] opacity-0'
+            'grid min-w-0 transition-[grid-template-rows,opacity] duration-[var(--duration-normal)] ease-[var(--ease-standard)] motion-reduce:transition-none',
+            expanded ? 'grid-rows-[1fr] opacity-[var(--opacity-full)]' : 'grid-rows-[0fr] opacity-0'
           )}
           data-state={context.open ? 'open' : 'closed'}
           aria-hidden={!context.open}
@@ -217,7 +215,7 @@ export const CollapsibleContent = forwardRef<HTMLDivElement, CollapsibleContentP
           ref={contentRef}
         >
           <div className="min-h-0 overflow-hidden">
-            <div className="pt-[var(--vds-collapsible-content-gap,var(--vds-space-2))]">
+            <div className="pt-[var(--collapsible-content-gap,var(--space-2))]">
               <div className={cx(collapsibleContentClassName, '!animate-none', className)}>
                 {children}
               </div>

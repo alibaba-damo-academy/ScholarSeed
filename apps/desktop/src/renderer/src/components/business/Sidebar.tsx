@@ -37,29 +37,29 @@ const SIDEBAR_RECENT_GROUP = 'recent'
 const SIDEBAR_CLASS_NAME =
   'box-border flex min-h-0 flex-none flex-col border-r border-[var(--border-soft)] bg-[var(--sidebar-surface)]'
 const SIDEBAR_ICON_SLOT_CLASS_NAME =
-  'inline-grid h-[18px] w-[16px] flex-none place-items-center text-[var(--text-1)] [&_svg]:text-current'
+  'inline-grid h-[18px] w-[16px] flex-none place-items-center text-[var(--legacy-text-1)] [&_svg]:text-current'
 const SIDEBAR_COLLAPSED_BUTTON_CLASS_NAME =
-  'grid size-[24px] flex-none place-items-center rounded-[6px] border-0 bg-transparent p-[0] text-[var(--sidebar-row-icon)] transition-[background,color,border-color] duration-150 [-webkit-app-region:no-drag] hover:bg-[var(--hover-bg)] hover:text-[var(--text-2)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text-2)]'
+  'grid size-[24px] flex-none place-items-center rounded-[6px] border-0 bg-transparent p-[0] text-[var(--sidebar-row-icon)] transition-[background,color,border-color] duration-150 [-webkit-app-region:no-drag] hover:bg-[var(--hover-bg)] hover:text-[var(--legacy-text-2)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--legacy-text-2)]'
 const SIDEBAR_WINDOW_BUTTON_CLASS_NAME =
   'grid size-[24px] place-items-center rounded-[6px] border-0 bg-transparent p-[0] text-[var(--sidebar-row-icon)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]'
 const SIDEBAR_TOOLTIP_CLASS_NAME =
-  'sidebar-tooltip relative after:pointer-events-none after:absolute after:[left:50%] after:top-[calc(100%+6px)] after:z-[110] after:-translate-x-1/2 after:-translate-y-[2px] after:whitespace-nowrap after:rounded-[5px] after:border after:border-[var(--border-soft)] after:bg-[var(--bg-2)] after:px-[7px] after:py-[4px] after:text-[10px] after:leading-[1.2] after:text-[var(--text-2)] after:opacity-0 after:shadow-[var(--shadow)] after:transition after:duration-150 after:content-[attr(data-tooltip)] hover:after:translate-y-[0] hover:after:opacity-100 focus-visible:after:translate-y-[0] focus-visible:after:opacity-100'
+  'sidebar-tooltip relative after:pointer-events-none after:absolute after:[left:50%] after:top-[calc(100%+6px)] after:z-[110] after:-translate-x-1/2 after:-translate-y-[2px] after:whitespace-nowrap after:rounded-[5px] after:border after:border-[var(--border-soft)] after:bg-[var(--bg-2)] after:px-[7px] after:py-[4px] after:text-[10px] after:leading-[1.2] after:text-[var(--legacy-text-2)] after:opacity-0 after:shadow-[var(--shadow)] after:transition after:duration-150 after:content-[attr(data-tooltip)] hover:after:translate-y-[0] hover:after:opacity-100 focus-visible:after:translate-y-[0] focus-visible:after:opacity-100'
 const SIDEBAR_SEARCH_PANEL_CLASS_NAME =
-  'vds-panel absolute top-[32px] z-[90] w-[326px] overflow-hidden text-[var(--text-2)]'
+  'vds-panel absolute top-[32px] z-[90] w-[326px] overflow-hidden text-[var(--legacy-text-2)]'
 const SIDEBAR_SEARCH_INPUT_ROW_CLASS_NAME =
-  'flex min-h-[48px] items-center gap-[9px] border-b border-[var(--border-soft)] px-[14px] text-[var(--text-3)]'
+  'flex min-h-[48px] items-center gap-[9px] border-b border-[var(--border-soft)] px-[14px] text-[var(--legacy-text-3)]'
 const SIDEBAR_SEARCH_INPUT_CLASS_NAME =
-  'min-w-0 flex-1 border-0 bg-transparent p-[0] text-[13px] text-[var(--text)] outline-0 placeholder:text-[var(--text-4)]'
+  'min-w-0 flex-1 border-0 bg-transparent p-[0] text-[13px] text-[var(--text)] outline-0 placeholder:text-[var(--legacy-text-4)]'
 const SIDEBAR_SEARCH_RESULT_CLASS_NAME =
-  'grid min-h-[38px] w-full grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-[8px] rounded-[7px] border-0 bg-transparent px-[9px] py-[7px] text-left text-[var(--text-2)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]'
+  'grid min-h-[38px] w-full grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-[8px] rounded-[7px] border-0 bg-transparent px-[9px] py-[7px] text-left text-[var(--legacy-text-2)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]'
 const SIDEBAR_PANEL_TITLE_CLASS_NAME =
-  'group flex min-h-[28px] items-center gap-[4px] px-[0] py-[0] text-[10px] font-[var(--vds-fw-medium)] uppercase tracking-[0.08em] text-[var(--text-4)] after:order-1 after:h-[1px] after:flex-1 after:bg-[var(--border-soft)] hover:text-[var(--text-3)]'
+  'group flex min-h-[28px] items-center gap-[4px] px-[0] py-[0] text-[10px] font-[var(--fw-medium)] uppercase tracking-[0.08em] text-[var(--legacy-text-4)] after:order-1 after:h-[1px] after:flex-1 after:bg-[var(--border-soft)] hover:text-[var(--legacy-text-3)]'
 const SIDEBAR_PANEL_TOGGLE_CLASS_NAME =
-  'flex min-h-[28px] flex-none items-center gap-[6px] rounded-[6px] border-0 bg-transparent px-[4px] py-[0] text-left text-[10px] font-[var(--vds-fw-medium)] uppercase tracking-[0.08em] text-[var(--text-4)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)] group-hover:text-[var(--text-3)]'
+  'flex min-h-[28px] flex-none items-center gap-[6px] rounded-[6px] border-0 bg-transparent px-[4px] py-[0] text-left text-[10px] font-[var(--fw-medium)] uppercase tracking-[0.08em] text-[var(--legacy-text-4)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)] group-hover:text-[var(--legacy-text-3)]'
 const SIDEBAR_PANEL_ACTION_CLASS_NAME =
-  'order-2 ml-auto grid size-[22px] flex-none place-items-center rounded-[5px] border-0 bg-transparent p-[0] text-[var(--text-3)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]'
+  'order-2 ml-auto grid size-[22px] flex-none place-items-center rounded-[5px] border-0 bg-transparent p-[0] text-[var(--legacy-text-3)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]'
 const SIDEBAR_EMPTY_CLASS_NAME =
-  'px-[8px] py-[8px] text-[10.5px] leading-[1.6] text-[var(--text-3)]'
+  'px-[8px] py-[8px] text-[10.5px] leading-[1.6] text-[var(--legacy-text-3)]'
 
 function StatusMark({
   node,
@@ -125,7 +125,7 @@ function SessionRow({
       )}
       style={{ paddingLeft: depth * SIDEBAR_ROW_DEPTH_PX }}
     >
-      <span className="grid size-[var(--vds-control-height-xs)] flex-none place-items-center">
+      <span className="grid size-[var(--control-height-xs)] flex-none place-items-center">
         {children.length > 0 && (
           <IconButton
             size="xs"
@@ -141,7 +141,7 @@ function SessionRow({
         <div
           className="flex min-h-[31px] min-w-0 w-full max-w-full flex-1 items-center gap-[9px] rounded-[7px] border-0 bg-transparent py-[4px] pl-[0] pr-[8px] text-left"
           style={{
-            color: active ? 'var(--text)' : 'var(--text-2)',
+            color: active ? 'var(--text)' : 'var(--legacy-text-2)',
           }}
         >
           <StatusMark node={node} unseen={unseen} />
@@ -163,7 +163,7 @@ function SessionRow({
           )}
           data-testid={`sidebar-session-${node.id}`}
           style={{
-            color: active ? 'var(--text)' : 'var(--text-2)',
+            color: active ? 'var(--text)' : 'var(--legacy-text-2)',
           }}
         >
           <span className={SIDEBAR_ICON_SLOT_CLASS_NAME}>
@@ -173,11 +173,11 @@ function SessionRow({
               <StatusMark node={node} unseen={unseen} />
             )}
           </span>
-          <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[13.5px] font-[var(--vds-fw-medium)] text-[var(--text-3)]">
+          <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[13.5px] font-[var(--fw-medium)] text-[var(--legacy-text-3)]">
             {sessionDisplayTitle(node, assistantText)}
           </span>
           {sessionDisplayTime(node, format) && (
-            <span className="flex-none text-[12px] font-[var(--vds-fw-medium)] text-[var(--text-3)] tabular-nums transition-opacity duration-100 group-hover:opacity-0 group-focus-within:opacity-0 group-[.is-menu-open]:opacity-0">
+            <span className="flex-none text-[12px] font-[var(--fw-medium)] text-[var(--legacy-text-3)] tabular-nums transition-opacity duration-100 group-hover:opacity-0 group-focus-within:opacity-0 group-[.is-menu-open]:opacity-0">
               {sessionDisplayTime(node, format)}
             </span>
           )}
@@ -188,7 +188,7 @@ function SessionRow({
           <Button
             unstyled
             type="button"
-            className="pointer-events-none absolute right-[4px] grid size-[24px] translate-x-[2px] place-items-center rounded-md border-0 bg-transparent p-[0] text-[var(--text-3)] opacity-0 transition duration-100 hover:bg-[color-mix(in_srgb,var(--text)_8%,transparent)] hover:text-[var(--text)] focus-visible:bg-[color-mix(in_srgb,var(--text)_8%,transparent)] focus-visible:text-[var(--text)] group-hover:pointer-events-auto group-hover:translate-x-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-x-0 group-focus-within:opacity-100 group-[.is-menu-open]:pointer-events-auto group-[.is-menu-open]:translate-x-0 group-[.is-menu-open]:opacity-100"
+            className="pointer-events-none absolute right-[4px] grid size-[24px] translate-x-[2px] place-items-center rounded-md border-0 bg-transparent p-[0] text-[var(--legacy-text-3)] opacity-0 transition duration-100 hover:bg-[color-mix(in_srgb,var(--text)_8%,transparent)] hover:text-[var(--text)] focus-visible:bg-[color-mix(in_srgb,var(--text)_8%,transparent)] focus-visible:text-[var(--text)] group-hover:pointer-events-auto group-hover:translate-x-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-x-0 group-focus-within:opacity-100 group-[.is-menu-open]:pointer-events-auto group-[.is-menu-open]:translate-x-0 group-[.is-menu-open]:opacity-100"
             data-testid={`sidebar-session-actions-${node.id}`}
             onClick={(event) => {
               event.stopPropagation()
@@ -239,10 +239,7 @@ function VirtualizedSessionList({ sessions }: { sessions: SessionNode[] }): Reac
     overscan: 5,
   })
   return (
-    <div
-      ref={parentRef}
-      className="max-h-[var(--vds-sidebar-project-list-max-height)] overflow-y-auto"
-    >
+    <div ref={parentRef} className="max-h-[var(--sidebar-project-list-max-height)] overflow-y-auto">
       <div style={{ height: `${virtualizer.getTotalSize()}px`, position: 'relative' }}>
         {virtualizer.getVirtualItems().map((virtualRow) => (
           <div
@@ -319,7 +316,7 @@ export function Sidebar(): React.JSX.Element {
   if (!state.sidebarOpen) {
     return (
       <aside
-        className={`${SIDEBAR_CLASS_NAME} fixed left-[var(--vds-space-0)] top-[2px] z-[230] h-[58px] min-h-0 w-[174px] flex-row items-start gap-[6px] border-r-0 bg-transparent pb-[0] pl-[84px] pr-[0] pt-[10px] [-webkit-app-region:no-drag]`}
+        className={`${SIDEBAR_CLASS_NAME} fixed left-[var(--space-0)] top-[2px] z-[230] h-[58px] min-h-0 w-[174px] flex-row items-start gap-[6px] border-r-0 bg-transparent pb-[0] pl-[84px] pr-[0] pt-[10px] [-webkit-app-region:no-drag]`}
         aria-label={t('sidebar.collapsed')}
       >
         <Button
@@ -367,7 +364,7 @@ export function Sidebar(): React.JSX.Element {
                   className={SIDEBAR_SEARCH_INPUT_CLASS_NAME}
                 />
               </div>
-              <div className="px-[14px] pb-[6px] pt-[10px] text-[10px] text-[var(--text-4)]">
+              <div className="px-[14px] pb-[6px] pt-[10px] text-[10px] text-[var(--legacy-text-4)]">
                 {t('sidebar.conversations')}
               </div>
               <div
@@ -392,7 +389,7 @@ export function Sidebar(): React.JSX.Element {
                         {sessionDisplayTitle(node, assistantText)}
                       </span>
                       {sessionDisplayTime(node, format) && (
-                        <time className="text-[10px] text-[var(--text-4)]">
+                        <time className="text-[10px] text-[var(--legacy-text-4)]">
                           {sessionDisplayTime(node, format)}
                         </time>
                       )}
@@ -400,7 +397,7 @@ export function Sidebar(): React.JSX.Element {
                   ))
                 ) : (
                   <div
-                    className="px-[10px] pb-[22px] pt-[20px] text-center text-[12px] text-[var(--text-4)]"
+                    className="px-[10px] pb-[22px] pt-[20px] text-center text-[12px] text-[var(--legacy-text-4)]"
                     data-testid="sidebar-search-empty"
                   >
                     {t('sidebar.noMatch')}
@@ -476,7 +473,7 @@ export function Sidebar(): React.JSX.Element {
                   className={SIDEBAR_SEARCH_INPUT_CLASS_NAME}
                 />
               </div>
-              <div className="px-[14px] pb-[6px] pt-[10px] text-[10px] text-[var(--text-4)]">
+              <div className="px-[14px] pb-[6px] pt-[10px] text-[10px] text-[var(--legacy-text-4)]">
                 {t('sidebar.conversations')}
               </div>
               <div
@@ -501,7 +498,7 @@ export function Sidebar(): React.JSX.Element {
                         {sessionDisplayTitle(node, assistantText)}
                       </span>
                       {sessionDisplayTime(node, format) && (
-                        <time className="text-[10px] text-[var(--text-4)]">
+                        <time className="text-[10px] text-[var(--legacy-text-4)]">
                           {sessionDisplayTime(node, format)}
                         </time>
                       )}
@@ -509,7 +506,7 @@ export function Sidebar(): React.JSX.Element {
                   ))
                 ) : (
                   <div
-                    className="px-[10px] pb-[22px] pt-[20px] text-center text-[12px] text-[var(--text-4)]"
+                    className="px-[10px] pb-[22px] pt-[20px] text-center text-[12px] text-[var(--legacy-text-4)]"
                     data-testid="sidebar-search-empty"
                   >
                     {t('sidebar.noMatch')}
@@ -527,7 +524,7 @@ export function Sidebar(): React.JSX.Element {
         data-testid="sidebar-new-chat"
         onClick={() => act.startPanelDraft()}
         className={cx(
-          'mx-[10px] mb-[0] mt-[14px] flex min-h-[36px] flex-none items-center justify-start gap-[8px] rounded-[6px] border-0 bg-transparent px-[3px] py-[0] text-left text-[14px] font-[var(--vds-fw-medium)] text-[var(--text-2)] transition-[background,color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]',
+          'mx-[10px] mb-[0] mt-[14px] flex min-h-[36px] flex-none items-center justify-start gap-[8px] rounded-[6px] border-0 bg-transparent px-[3px] py-[0] text-left text-[14px] font-[var(--fw-medium)] text-[var(--legacy-text-2)] transition-[background,color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]',
           !state.activeSession &&
             state.mainView === 'home' &&
             !state.homeSelectedProjectId &&
@@ -548,7 +545,7 @@ export function Sidebar(): React.JSX.Element {
         data-testid="sidebar-skills"
         onClick={() => act.openCap('skill')}
         className={cx(
-          'mx-[10px] mb-[0] mt-[10px] flex min-h-[36px] items-center gap-[8px] rounded-[6px] border-0 bg-transparent px-[3px] py-[0] text-left text-[14px] font-[var(--vds-fw-medium)] text-[var(--text-2)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]',
+          'mx-[10px] mb-[0] mt-[10px] flex min-h-[36px] items-center gap-[8px] rounded-[6px] border-0 bg-transparent px-[3px] py-[0] text-left text-[14px] font-[var(--fw-medium)] text-[var(--legacy-text-2)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]',
           state.capGallery === 'skill' &&
             'bg-[var(--active-bg)] text-[var(--active-text)] [&>span:first-child]:text-[var(--active-text)]'
         )}
@@ -565,7 +562,7 @@ export function Sidebar(): React.JSX.Element {
             unstyled
             type="button"
             data-testid="sidebar-projects-toggle"
-            className="grid size-[20px] flex-none place-items-center rounded-[5px] border-0 bg-transparent p-[0] text-[var(--text-4)] hover:bg-[var(--hover-bg)] hover:text-[var(--text-2)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text-2)]"
+            className="grid size-[20px] flex-none place-items-center rounded-[5px] border-0 bg-transparent p-[0] text-[var(--legacy-text-4)] hover:bg-[var(--hover-bg)] hover:text-[var(--legacy-text-2)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--legacy-text-2)]"
             onClick={() =>
               set((prev) => ({
                 sidebarGroupsCollapsed: {
@@ -634,9 +631,9 @@ export function Sidebar(): React.JSX.Element {
                     unstyled
                     type="button"
                     className={cx(
-                      'relative flex min-h-[31px] min-w-0 w-full max-w-full flex-1 items-center gap-[9px] rounded-[7px] border-0 bg-transparent py-[4px] pl-[0] pr-[26px] text-left text-[var(--text-2)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]',
+                      'relative flex min-h-[31px] min-w-0 w-full max-w-full flex-1 items-center gap-[9px] rounded-[7px] border-0 bg-transparent py-[4px] pl-[0] pr-[26px] text-left text-[var(--legacy-text-2)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]',
                       selected &&
-                        "bg-[var(--active-bg)] font-[var(--vds-fw-medium)] text-[var(--active-text)] after:absolute after:right-[5px] after:size-[7px] after:rounded-full after:bg-[var(--brand-ink)] after:content-['']"
+                        "bg-[var(--active-bg)] font-[var(--fw-medium)] text-[var(--active-text)] after:absolute after:right-[5px] after:size-[7px] after:rounded-full after:bg-[var(--brand-ink)] after:content-['']"
                     )}
                     data-testid={`sidebar-project-${project.name}`}
                     onDoubleClick={() => set({ projectForm: { mode: 'edit', project } })}
@@ -660,7 +657,7 @@ export function Sidebar(): React.JSX.Element {
                   <Button
                     unstyled
                     type="button"
-                    className="acts absolute right-[3px] grid size-[22px] place-items-center rounded-[5px] border-0 bg-transparent p-[0] text-[var(--text-3)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]"
+                    className="acts absolute right-[3px] grid size-[22px] place-items-center rounded-[5px] border-0 bg-transparent p-[0] text-[var(--legacy-text-3)] transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]"
                     data-testid={`sidebar-project-add-session-${project.name}`}
                     onClick={() =>
                       act.startPanelDraft({ projectId: project.id, projectLocked: true })
@@ -683,7 +680,7 @@ export function Sidebar(): React.JSX.Element {
                         ))}
                       </div>
                     ) : (
-                      <p className="mb-[4px] ml-[25px] mt-[2px] text-[10.5px] text-[var(--text-3)]">
+                      <p className="mb-[4px] ml-[25px] mt-[2px] text-[10.5px] text-[var(--legacy-text-3)]">
                         {t('sidebar.noChats')}
                       </p>
                     )

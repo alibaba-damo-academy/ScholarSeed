@@ -131,18 +131,18 @@ const PERCENTAGE_TOTAL = 100
 const NORMALIZE_MAX_PASSES = 4
 const FLOAT_EPSILON = 0.0001
 const DEFAULT_LEFT_WIDTH = '445px'
-const RIGHT_WIDTH_PROPERTY = '--vds-resizable-right-width'
-const LEFT_WIDTH_PROPERTY = '--vds-resizable-left-width'
+const RIGHT_WIDTH_PROPERTY = '--resizable-right-width'
+const LEFT_WIDTH_PROPERTY = '--resizable-left-width'
 const SPLIT_MIN_PANEL_WIDTH = 120
 const PIXEL_BOUNDARY_THRESHOLD = 100
 const GRIP_DOT_COUNT = 4
 const GRIP_DOTS = Array.from({ length: GRIP_DOT_COUNT }, (_, index) => index)
 const GRIP_DOT_CLASS_NAME =
-  'block size-[var(--vds-resizable-handle-active-dot-size)] rounded-full bg-[var(--vds-resizable-handle-current-dot-color)]'
+  'block size-[var(--resizable-handle-active-dot-size)] rounded-full bg-[var(--resizable-handle-current-dot-color)]'
 const GRIP_DOT_STACK_CLASS_NAME =
-  'pointer-events-none absolute left-1/2 top-1/2 z-[var(--vds-z-local-raised)] hidden -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-[3px] group-hover/resizable-handle:flex group-focus-visible/resizable-handle:flex group-data-[resizing=true]/resizable-handle:flex'
+  'pointer-events-none absolute left-1/2 top-1/2 z-[var(--z-local-raised)] hidden -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-[3px] group-hover/resizable-handle:flex group-focus-visible/resizable-handle:flex group-data-[resizing=true]/resizable-handle:flex'
 const GRIP_DOT_ROW_CLASS_NAME =
-  'pointer-events-none absolute left-1/2 top-1/2 z-[var(--vds-z-local-raised)] hidden -translate-x-1/2 -translate-y-1/2 items-center gap-[3px] group-hover/resizable-handle:flex group-focus-visible/resizable-handle:flex group-data-[resizing=true]/resizable-handle:flex'
+  'pointer-events-none absolute left-1/2 top-1/2 z-[var(--z-local-raised)] hidden -translate-x-1/2 -translate-y-1/2 items-center gap-[3px] group-hover/resizable-handle:flex group-focus-visible/resizable-handle:flex group-data-[resizing=true]/resizable-handle:flex'
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max)
@@ -674,7 +674,7 @@ export const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
               'vds-resizable-split__panel--left',
               animateSplit &&
                 !splitPointer.isResizing &&
-                'transition-[width] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none',
+                'transition-[width] duration-[var(--duration-normal)] ease-[var(--ease-standard)] motion-reduce:transition-none',
               animateSplit && 'overflow-hidden'
             )}
             hidden={!animateSplit && isLeftCollapsed}
@@ -769,7 +769,7 @@ export const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
               'vds-resizable-split__panel--right',
               animateSplit &&
                 !splitPointer.isResizing &&
-                'transition-[width] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none',
+                'transition-[width] duration-[var(--duration-normal)] ease-[var(--ease-standard)] motion-reduce:transition-none',
               animateSplit && 'overflow-hidden'
             )}
             hidden={!animateSplit && collapsed}
@@ -778,7 +778,7 @@ export const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
               if (element) element.inert = collapsed
             }}
             style={{
-              // 宽度由 --vds-resizable-right-width 唯一决定：禁用 flex 收缩，否则相邻
+              // 宽度由 --resizable-right-width 唯一决定：禁用 flex 收缩，否则相邻
               // 面板出现宽内容（如文献宽表）时 basis 变大，本面板会被 flex 挤窄，
               // 表现为「切换视图后面板宽度变了」，而宽度变量本身没动。
               flex: rightSized ? '0 0 auto' : isMobile ? undefined : '1 1 0%',

@@ -55,7 +55,7 @@ interface GroupsProps {
 }
 
 const GROUP_ACTION_CLASS =
-  '!border-0 !justify-center !p-0 !text-[var(--vds-icon-outline-default)] enabled:hover:!bg-[var(--vds-bg-white-hover-transparent)]'
+  '!border-0 !justify-center !p-0 !text-[var(--icon-outline-default)] enabled:hover:!bg-[var(--bg-white-hover-transparent)]'
 
 export function Groups({
   projectId,
@@ -177,8 +177,8 @@ export function Groups({
             <div
               data-testid="literature-group-row"
               data-selected={value === collection.id}
-              className="group/collection flex items-center rounded-[var(--vds-radius-4)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-within:bg-[var(--vds-bg-white-hover-transparent)] data-[selected=true]:bg-[var(--vds-brand-light-bg-default)]"
-              style={{ paddingInlineStart: `calc(var(--vds-space-4) * ${ancestors.size})` }}
+              className="group/collection flex items-center rounded-[var(--radius-4)] hover:bg-[var(--bg-white-hover-transparent)] focus-within:bg-[var(--bg-white-hover-transparent)] data-[selected=true]:bg-[var(--brand-light-bg-default)]"
+              style={{ paddingInlineStart: `calc(var(--space-4) * ${ancestors.size})` }}
             >
               <IconButton
                 size="xs"
@@ -211,12 +211,12 @@ export function Groups({
                 {value === collection.id && (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 flex items-center justify-end pr-[var(--vds-space-3)] text-[var(--vds-brand-text-primary)] group-hover/collection:hidden group-focus-within/collection:hidden"
+                    className="pointer-events-none absolute inset-0 flex items-center justify-end pr-[var(--space-3)] text-[var(--brand-text-primary)] group-hover/collection:hidden group-focus-within/collection:hidden"
                   >
-                    <Check className="size-[var(--vds-icon-7)]" />
+                    <Check className="size-[var(--icon-7)]" />
                   </span>
                 )}
-                <div className="flex opacity-0 group-hover/collection:opacity-[var(--vds-opacity-full)] group-focus-within/collection:opacity-[var(--vds-opacity-full)]">
+                <div className="flex opacity-0 group-hover/collection:opacity-[var(--opacity-full)] group-focus-within/collection:opacity-[var(--opacity-full)]">
                   <Tooltip content={t('groups.title')} portalled side="bottom">
                     <IconButton
                       size="xs"
@@ -293,12 +293,12 @@ export function Groups({
               size="md"
               aria-label={layout('paperGroup')}
               data-library-group
-              className="relative w-max max-w-[var(--vds-library-paper-filter-width)] !px-0 group-data-[compact=true]/library-toolbar:w-[var(--vds-library-paper-filter-compact-width)] !font-[var(--vds-fw-regular)]"
+              className="relative w-max max-w-[var(--library-paper-filter-width)] !px-0 group-data-[compact=true]/library-toolbar:w-[var(--library-paper-filter-compact-width)] !font-[var(--fw-regular)]"
             >
               <Folder className="hidden group-data-[compact=true]/library-toolbar:block" />
               <span
                 data-library-group-content
-                className="flex min-w-0 items-center gap-[var(--vds-space-2)] [padding:var(--vds-control-padding-md)] group-data-[compact=true]/library-toolbar:absolute group-data-[compact=true]/library-toolbar:invisible group-data-[compact=true]/library-toolbar:w-max"
+                className="flex min-w-0 items-center gap-[var(--space-2)] [padding:var(--control-padding-md)] group-data-[compact=true]/library-toolbar:absolute group-data-[compact=true]/library-toolbar:invisible group-data-[compact=true]/library-toolbar:w-max"
               >
                 <span className="min-w-0 truncate">{label}</span>
                 <ChevronDown data-library-group-chevron />
@@ -309,7 +309,7 @@ export function Groups({
         <DropdownMenuContent
           data-testid="literature-groups"
           aria-label={layout('paperGroup')}
-          className="flex min-h-0 w-[var(--vds-library-group-menu-width)] max-h-[var(--vds-library-group-menu-height)] flex-col overflow-hidden"
+          className="flex min-h-0 w-[var(--library-group-menu-width)] max-h-[var(--library-group-menu-height)] flex-col overflow-hidden"
         >
           {(['all', 'unfiled'] as const).map((option) => (
             <DropdownMenuRadioItem
@@ -325,7 +325,7 @@ export function Groups({
           <DropdownMenuSeparator />
           <ScrollArea
             data-testid="literature-group-list"
-            className="flex min-h-0 max-h-[var(--vds-library-group-menu-height)] flex-col"
+            className="flex min-h-0 max-h-[var(--library-group-menu-height)] flex-col"
             viewportClassName="min-h-0 flex-1"
           >
             <div ref={groupList} tabIndex={-1} className="outline-none">
@@ -334,7 +334,7 @@ export function Groups({
           </ScrollArea>
           {collections.length > 0 && <DropdownMenuSeparator />}
           <DropdownMenuItem
-            className="shrink-0 hover:!bg-[var(--vds-bg-white-hover-transparent)] [&>svg]:text-[var(--vds-icon-outline-default)]"
+            className="shrink-0 hover:!bg-[var(--bg-white-hover-transparent)] [&>svg]:text-[var(--icon-outline-default)]"
             disabled={busy}
             onClick={(event) => {
               event.preventDefault()
@@ -345,7 +345,7 @@ export function Groups({
             {t('groups.new')}
           </DropdownMenuItem>
           {error && !deleteTarget && !draft && (
-            <p role="alert" className="p-[var(--vds-space-2)] text-[var(--vds-error-text-primary)]">
+            <p role="alert" className="p-[var(--space-2)] text-[var(--error-text-primary)]">
               {t(error.key)}
             </p>
           )}
@@ -380,8 +380,8 @@ export function Groups({
       >
         <AlertDialogPortal>
           <AlertDialogContent
-            className="!z-[var(--vds-z-modal-nested)]"
-            overlayClassName="!z-[var(--vds-z-modal-nested-overlay)]"
+            className="!z-[var(--z-modal-nested)]"
+            overlayClassName="!z-[var(--z-modal-nested-overlay)]"
           >
             <AlertDialogHeader>
               <AlertDialogTitle>
@@ -390,7 +390,7 @@ export function Groups({
               <AlertDialogDescription>{t('groups.confirmDescription')}</AlertDialogDescription>
             </AlertDialogHeader>
             {error && (
-              <p role="alert" className="text-[var(--vds-error-text-primary)]">
+              <p role="alert" className="text-[var(--error-text-primary)]">
                 {t(error.key)}
               </p>
             )}

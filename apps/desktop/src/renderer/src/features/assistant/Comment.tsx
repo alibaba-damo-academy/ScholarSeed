@@ -75,7 +75,7 @@ function PdfCommentDetails({
       {preview ? (
         <AnnotationDetails annotations={[{ id, previewText: '', comment: preview.comment }]} />
       ) : (
-        <div className="p-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+        <div className="p-[var(--space-3)] text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
           {failed || !sourceId || !sourceRevision ? (
             <p role="alert">{t('pdfComment.unavailable')}</p>
           ) : (

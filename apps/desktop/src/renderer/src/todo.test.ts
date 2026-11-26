@@ -1310,7 +1310,7 @@ test('pending steps use the lucide circle-dashed mark instead of the disabled gl
 test('inline plan card uses the 12px radius token', () => {
   assert.match(
     TODO_PANEL_SOURCE,
-    /<Card\s+padding="sm"\s+className="[^"]*!rounded-\[var\(--vds-radius-6\)\]/
+    /<Card\s+padding="sm"\s+className="[^"]*!rounded-\[var\(--radius-6\)\]/
   )
 })
 

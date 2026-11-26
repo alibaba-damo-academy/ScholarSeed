@@ -180,9 +180,9 @@ test(
           page.getByText('帮你梳理论文的核心思考与重要发现', { exact: true })
         ).toBeVisible()
         await expect(page.getByTestId('reading-empty').locator('img')).toBeVisible()
-        await expect(page.getByTestId('reading-empty')).toHaveClass(/--vds-space-10/)
-        await expect(page.getByTestId('reading-empty').locator('img')).toHaveClass(/--vds-icon-10/)
-        await expect(start).toHaveClass(/--vds-font-body-lv1/)
+        await expect(page.getByTestId('reading-empty')).toHaveClass(/--space-10/)
+        await expect(page.getByTestId('reading-empty').locator('img')).toHaveClass(/--icon-10/)
+        await expect(start).toHaveClass(/--font-body-lv1/)
       }
       if (saved) {
         await expect(page.getByTestId('reading-chat')).toHaveText('继续与书深讨论')

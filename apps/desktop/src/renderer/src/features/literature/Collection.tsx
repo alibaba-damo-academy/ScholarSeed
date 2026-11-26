@@ -75,7 +75,7 @@ export function CollectionEditor({
       .map((entry) => {
         const blocked = entry.id === target.id
         return (
-          <div key={entry.id} className="ml-[var(--vds-space-4)]">
+          <div key={entry.id} className="ml-[var(--space-4)]">
             <Button
               className="w-full justify-start"
               variant={parentId === entry.id ? 'secondary' : 'ghost'}
@@ -100,7 +100,7 @@ export function CollectionEditor({
       {/* 渲染在文献面板内会被祖先 stacking context 困住，遮罩盖不住活动栏/分栏拖拽条/AI composer；提到 body 与同文件创建、删除弹窗一致。 */}
       <DialogPortal>
         <DialogContent
-          className="!flex !flex-col max-h-[calc(100dvh-var(--vds-space-6))] overflow-hidden"
+          className="!flex !flex-col max-h-[calc(100dvh-var(--space-6))] overflow-hidden"
           data-testid="collection-editor"
         >
           <DialogHeader>

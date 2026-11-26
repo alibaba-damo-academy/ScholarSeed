@@ -17,7 +17,7 @@ export function setFileDragPreview(
   try {
     flushSync(() => {
       root.render(
-        <div className="flex w-max max-w-xs items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-surface-raised)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-2-center)]">
+        <div className="flex w-max max-w-xs items-center gap-[var(--space-2)] rounded-[var(--radius-4)] border border-solid border-[var(--border-default)] bg-[var(--surface-raised)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--font-body-lv2)] text-[var(--text-primary)] shadow-[var(--shadow-2-center)]">
           <FileFormatIcon name={iconName} kind={kind} />
           <span className="min-w-0 truncate">{name}</span>
         </div>

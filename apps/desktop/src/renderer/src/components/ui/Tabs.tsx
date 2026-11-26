@@ -284,9 +284,9 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
         className={cx(
           tabsListClassName,
           appearance === 'lightweight' &&
-            '!bg-transparent !p-0 [&>span]:hidden [&>[role=tab]]:!shadow-none [&>[role=tab][data-state=inactive]]:!bg-transparent [&>[role=tab][data-state=active]]:!bg-[var(--vds-other-overlay-2)]',
+            '!bg-transparent !p-0 [&>span]:hidden [&>[role=tab]]:!shadow-none [&>[role=tab][data-state=inactive]]:!bg-transparent [&>[role=tab][data-state=active]]:!bg-[var(--other-overlay-2)]',
           appearance === 'navigation' &&
-            '!h-auto !justify-start !gap-[var(--vds-space-5)] !rounded-none !border-b !border-solid !border-[var(--vds-divider-menu)] !bg-transparent !p-0 [&>span]:hidden [&>[role=tab]]:!rounded-none [&>[role=tab]]:!border-b [&>[role=tab]]:!border-transparent [&>[role=tab]]:!bg-transparent [&>[role=tab]]:!shadow-none [&>[role=tab][data-state=active]]:!border-[var(--vds-brand-bg-default)] [&>[role=tab][data-state=active]]:!text-[var(--vds-brand-text-primary)]',
+            '!h-auto !justify-start !gap-[var(--space-5)] !rounded-none !border-b !border-solid !border-[var(--divider-menu)] !bg-transparent !p-0 [&>span]:hidden [&>[role=tab]]:!rounded-none [&>[role=tab]]:!border-b [&>[role=tab]]:!border-transparent [&>[role=tab]]:!bg-transparent [&>[role=tab]]:!shadow-none [&>[role=tab][data-state=active]]:!border-[var(--brand-bg-default)] [&>[role=tab][data-state=active]]:!text-[var(--brand-text-primary)]',
           className
         )}
         data-appearance={appearance}

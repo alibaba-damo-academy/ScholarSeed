@@ -416,7 +416,7 @@ export function Reading({
       className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
       data-testid="paper-reading"
     >
-      <div className="flex shrink-0 flex-wrap items-center gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-2)]">
+      <div className="flex shrink-0 flex-wrap items-center gap-[var(--space-2)] px-[var(--space-4)] py-[var(--space-2)]">
         <div className="min-w-0 max-w-full">
           <ModelMenu
             compact
@@ -461,16 +461,13 @@ export function Reading({
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="reading-body">
         {loading && (
-          <div
-            role="status"
-            className="flex items-center gap-[var(--vds-space-2)] p-[var(--vds-space-4)]"
-          >
+          <div role="status" className="flex items-center gap-[var(--space-2)] p-[var(--space-4)]">
             <Spinner />
             {t('reading.loadingSaved')}
           </div>
         )}
         {loadError && (
-          <div role="alert" className="p-[var(--vds-space-4)]">
+          <div role="alert" className="p-[var(--space-4)]">
             <p>{t('reading.loadFailed')}</p>
             <Button size="sm" variant="outline" onClick={() => setReload((value) => value + 1)}>
               {t('reading.retry')}
@@ -482,9 +479,9 @@ export function Reading({
           <div
             role="status"
             data-testid="reading-generating"
-            className="mx-[var(--vds-space-4)] mb-[var(--vds-space-4)] flex min-h-0 flex-1 flex-col items-center justify-center gap-[var(--vds-space-2)] overflow-auto rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]"
+            className="mx-[var(--space-4)] mb-[var(--space-4)] flex min-h-0 flex-1 flex-col items-center justify-center gap-[var(--space-2)] overflow-auto rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-white-default)] p-[var(--space-3)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]"
           >
-            <Spinner aria-hidden="true" className="!size-[var(--vds-icon-7)] shrink-0" />
+            <Spinner aria-hidden="true" className="!size-[var(--icon-7)] shrink-0" />
             <span>
               {pending || task?.status === 'pending'
                 ? t('reading.preparing')
@@ -498,7 +495,7 @@ export function Reading({
           </div>
         )}
         {unfinished && (
-          <div role="alert" className="space-y-[var(--vds-space-2)] p-[var(--vds-space-4)]">
+          <div role="alert" className="space-y-[var(--space-2)] p-[var(--space-4)]">
             <p>{failure ? pdfAiFailureText(failure, t) : t('reading.incomplete')}</p>
             {completeSummary && <p>{t('reading.previousPreserved')}</p>}
             {unconfirmedAttempt && (
@@ -520,10 +517,7 @@ export function Reading({
           </div>
         )}
         {unfinished && !completeSummary && preview && (
-          <Collapsible
-            key={task?.task_id}
-            className="min-h-0 overflow-auto px-[var(--vds-space-4)]"
-          >
+          <Collapsible key={task?.task_id} className="min-h-0 overflow-auto px-[var(--space-4)]">
             <CollapsibleTrigger asChild>
               <Button variant="ghost" size="sm">
                 {t('reading.viewPartial')}
@@ -539,7 +533,7 @@ export function Reading({
           </Collapsible>
         )}
         {task?.status === 'unknown' && (
-          <div role="status" className="p-[var(--vds-space-4)]">
+          <div role="status" className="p-[var(--space-4)]">
             <p>{t('reading.interrupted')}</p>
             <Button variant="outline" size="sm" disabled={busy} onClick={() => void run()}>
               {t('reading.retry')}
@@ -547,7 +541,7 @@ export function Reading({
           </div>
         )}
         {summary && (!busy || hasReadingText) ? (
-          <div className="mx-[var(--vds-space-4)] mb-[var(--vds-space-4)] flex min-h-0 flex-1 flex-col overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)]">
+          <div className="mx-[var(--space-4)] mb-[var(--space-4)] flex min-h-0 flex-1 flex-col overflow-hidden rounded-[var(--radius-6)] border border-[var(--border-default)] bg-[var(--bg-white-default)]">
             <div className="min-h-0 flex-1 overflow-auto overscroll-contain">
               <Summary
                 value={summary}
@@ -578,14 +572,14 @@ export function Reading({
                 data-testid="reading-empty"
                 variant="panel"
                 iconTone="subtle"
-                icon={<img src={sproutIcon} alt="" className="!size-[var(--vds-icon-10)]" />}
+                icon={<img src={sproutIcon} alt="" className="!size-[var(--icon-10)]" />}
                 title={t('reading.introTitle')}
                 description={t('reading.introDescription')}
-                className="!gap-[var(--vds-space-3)] !p-[var(--vds-space-3)] [&_.vds-empty-state\_\_icon]:!size-[var(--vds-space-10)] [&_.vds-empty-state\_\_content]:!gap-[var(--vds-space-1)] [&_.vds-empty-state\_\_title]:!text-[length:var(--vds-font-body-lv1)] [&_.vds-empty-state\_\_title]:!leading-[var(--vds-lh-body-lv1)] [&_.vds-empty-state\_\_title]:!text-[var(--vds-text-secondary)] [&_.vds-empty-state\_\_description]:!text-[length:var(--vds-font-body-lv1)] [&_.vds-empty-state\_\_description]:!leading-[var(--vds-lh-body-lv1)]"
+                className="!gap-[var(--space-3)] !p-[var(--space-3)] [&_.vds-empty-state\_\_icon]:!size-[var(--space-10)] [&_.vds-empty-state\_\_content]:!gap-[var(--space-1)] [&_.vds-empty-state\_\_title]:!text-[length:var(--font-body-lv1)] [&_.vds-empty-state\_\_title]:!leading-[var(--lh-body-lv1)] [&_.vds-empty-state\_\_title]:!text-[var(--text-secondary)] [&_.vds-empty-state\_\_description]:!text-[length:var(--font-body-lv1)] [&_.vds-empty-state\_\_description]:!leading-[var(--lh-body-lv1)]"
                 action={
                   <Button
                     size="sm"
-                    className="!text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !px-[calc(var(--vds-space-3)-var(--vds-border-width-1))]"
+                    className="!text-[length:var(--font-body-lv1)] !leading-[var(--lh-body-lv1)] !px-[calc(var(--space-3)-var(--border-width-1))]"
                     data-testid="pdf-generate-summary"
                     onClick={() => void run()}
                   >
@@ -598,10 +592,10 @@ export function Reading({
         )}
       </div>
       {onChat && (
-        <div className="flex shrink-0 justify-end px-[var(--vds-space-4)] pb-[var(--vds-space-4)]">
+        <div className="flex shrink-0 justify-end px-[var(--space-4)] pb-[var(--space-4)]">
           <Button
             icon={<Icon name="talk" />}
-            className="h-auto min-h-[var(--vds-control-height-md)] max-w-full whitespace-normal"
+            className="h-auto min-h-[var(--control-height-md)] max-w-full whitespace-normal"
             loading={chatPending}
             disabled={!chatReady || chatPending}
             onClick={() => void openChat(summary?.text ?? '')}

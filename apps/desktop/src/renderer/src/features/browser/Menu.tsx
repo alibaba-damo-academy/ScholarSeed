@@ -388,14 +388,14 @@ export function Menu({ bridge }: { bridge: MenuViewBridge }): React.JSX.Element 
             key={item.id}
             role="group"
             aria-label={item.label}
-            className="flex items-center justify-between gap-[var(--vds-space-2)] px-[var(--vds-space-2)] py-[var(--vds-space-1)]"
+            className="flex items-center justify-between gap-[var(--space-2)] px-[var(--space-2)] py-[var(--space-1)]"
           >
             <DropdownMenuLabel className="shrink-0 whitespace-nowrap !p-0">
               {item.label}
             </DropdownMenuLabel>
-            <div className="flex shrink-0 items-center gap-[var(--vds-space-2)]">
+            <div className="flex shrink-0 items-center gap-[var(--space-2)]">
               {controls[0]}
-              <span className="min-w-[var(--vds-space-10)] text-center tabular-nums text-[var(--vds-text-secondary)]">
+              <span className="min-w-[var(--space-10)] text-center tabular-nums text-[var(--text-secondary)]">
                 {item.percentage}%
               </span>
               {controls[1]}
@@ -449,7 +449,7 @@ export function Menu({ bridge }: { bridge: MenuViewBridge }): React.JSX.Element 
         align={account ? 'start' : 'end'}
         aria-label={account ? accountMenuText(account.locale)('accountMenu.title') : undefined}
         data-testid={account ? 'account-menu' : undefined}
-        className="w-[var(--vds-popover-width-md)]"
+        className="w-[var(--popover-width-md)]"
         position={{
           kind: 'anchor',
           left: anchor.x,

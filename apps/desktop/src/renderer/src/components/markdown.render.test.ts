@@ -490,7 +490,7 @@ test('Tabulation uses the design typography, spacing and dividers', async (conte
           padding: style.padding,
           borderRightWidth: style.borderRightWidth,
           borderBottomWidth: style.borderBottomWidth,
-          dividerWidth: style.getPropertyValue('--vds-conversation-table-divider-width').trim(),
+          dividerWidth: style.getPropertyValue('--conversation-table-divider-width').trim(),
         }
       })
     assert.deepEqual(appearance, {

@@ -1107,7 +1107,7 @@ createRoot(document.getElementById('root')!).render(
         <PublicComponentsContext.Provider value={publicComponents}>
           <StoreProvider assistantSources={[]}>
             {new URLSearchParams(location.search).has('project-source') ? (
-              <div className="max-w-[var(--vds-assistant-citation-panel-width)]">
+              <div className="max-w-[var(--assistant-citation-panel-width)]">
                 <ProjectSourceLink
                   name="TH167-甲-完整的原始无页码文本与复核记录-长文件名.txt"
                   onOpen={() => {

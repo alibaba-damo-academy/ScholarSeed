@@ -89,8 +89,8 @@ export function JoinScopeDialog({
           <DialogHeader>
             <DialogTitle>{t('joinScope.title')}</DialogTitle>
           </DialogHeader>
-          <div className="flex flex-col gap-[var(--vds-space-4)]">
-            <span className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
+          <div className="flex flex-col gap-[var(--space-4)]">
+            <span className="text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] text-[var(--text-tertiary)]">
               {t('joinScope.selected', { count })}
             </span>
             {chooseScope ? (
@@ -102,9 +102,9 @@ export function JoinScopeDialog({
               >
                 <Radio value="metadata">{t('joinScope.metadataOnly')}</Radio>
                 <Radio value="fulltext" align="first-line">
-                  <span className="flex flex-col gap-[var(--vds-space-1)]">
+                  <span className="flex flex-col gap-[var(--space-1)]">
                     <span>{t('joinScope.withFulltext')}</span>
-                    <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+                    <span className="text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                       {t('joinScope.held', { count: held })}
                     </span>
                   </span>
@@ -130,7 +130,7 @@ export function JoinScopeDialog({
               </SelectContent>
             </Select>
             {loadFailed ? (
-              <p role="alert" className="text-[var(--vds-error-text-primary)]">
+              <p role="alert" className="text-[var(--error-text-primary)]">
                 {t('joinScope.loadFailed')}
               </p>
             ) : null}

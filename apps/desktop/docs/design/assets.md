@@ -115,7 +115,7 @@ interface NameEditorProps {
 
 export function NameEditor({ name, saving, onNameChange, onSave }: NameEditorProps) {
   return (
-    <Card className="grid gap-[var(--vds-space-4)]">
+    <Card className="grid gap-[var(--space-4)]">
       <Input label="名称" value={name} onChange={(event) => onNameChange(event.target.value)} />
       <Button loading={saving} disabled={!name.trim()} onClick={onSave}>
         保存

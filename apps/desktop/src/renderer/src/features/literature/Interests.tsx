@@ -5,10 +5,10 @@ import { Button, IconButton, Tag, Tooltip } from '../../components/ui'
 import { visibleInterestCount, type DiscoveryInterest } from './feed'
 
 const MORE_STYLE =
-  'shrink-0 !h-auto !gap-[var(--vds-space-1)] !rounded-[var(--vds-radius-3)] !border-0 !bg-[var(--vds-other-overlay-1)] enabled:hover:![background-image:linear-gradient(var(--vds-other-overlay-2),var(--vds-other-overlay-2))] !px-[var(--vds-space-3)] !py-[var(--vds-space-1)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-secondary)]'
+  'shrink-0 !h-auto !gap-[var(--space-1)] !rounded-[var(--radius-3)] !border-0 !bg-[var(--other-overlay-1)] enabled:hover:![background-image:linear-gradient(var(--other-overlay-2),var(--other-overlay-2))] !px-[var(--space-3)] !py-[var(--space-1)] !text-[length:var(--font-body-lv2)] !leading-[var(--lh-body-lv2)] !font-[var(--fw-regular)] !text-[var(--text-secondary)]'
 
 const TAG_STYLE =
-  'relative !inline-grid max-w-full shrink-0 grid-cols-[minmax(0,1fr)] !border-0 !rounded-[var(--vds-radius-3)] !bg-[var(--vds-other-overlay-1)] hover:![background-image:linear-gradient(var(--vds-other-overlay-2),var(--vds-other-overlay-2))] focus-within:![background-image:linear-gradient(var(--vds-other-overlay-2),var(--vds-other-overlay-2))] [--vds-tag-color:var(--vds-text-secondary)] [&>span]:w-full [&:hover>span]:!text-clip [&:focus-within>span]:!text-clip [&:hover>span]:[mask-image:linear-gradient(to_right,var(--vds-text-primary)_calc(100%_-_var(--vds-icon-7)_-_var(--vds-space-1)),transparent_calc(100%_-_var(--vds-icon-7)))] [&:focus-within>span]:[mask-image:linear-gradient(to_right,var(--vds-text-primary)_calc(100%_-_var(--vds-icon-7)_-_var(--vds-space-1)),transparent_calc(100%_-_var(--vds-icon-7)))] [&_button]:!absolute [&_button]:right-[var(--vds-space-2)] [&_button]:top-1/2 [&_button]:-translate-y-1/2 [&_button]:!m-0 [&_button]:!text-[var(--vds-tag-color)] [&_button]:!opacity-0 [&:hover_button]:!opacity-[var(--vds-opacity-full)] [&_button:focus-visible]:!opacity-[var(--vds-opacity-full)]'
+  'relative !inline-grid max-w-full shrink-0 grid-cols-[minmax(0,1fr)] !border-0 !rounded-[var(--radius-3)] !bg-[var(--other-overlay-1)] hover:![background-image:linear-gradient(var(--other-overlay-2),var(--other-overlay-2))] focus-within:![background-image:linear-gradient(var(--other-overlay-2),var(--other-overlay-2))] [--tag-color:var(--text-secondary)] [&>span]:w-full [&:hover>span]:!text-clip [&:focus-within>span]:!text-clip [&:hover>span]:[mask-image:linear-gradient(to_right,var(--text-primary)_calc(100%_-_var(--icon-7)_-_var(--space-1)),transparent_calc(100%_-_var(--icon-7)))] [&:focus-within>span]:[mask-image:linear-gradient(to_right,var(--text-primary)_calc(100%_-_var(--icon-7)_-_var(--space-1)),transparent_calc(100%_-_var(--icon-7)))] [&_button]:!absolute [&_button]:right-[var(--space-2)] [&_button]:top-1/2 [&_button]:-translate-y-1/2 [&_button]:!m-0 [&_button]:!text-[var(--tag-color)] [&_button]:!opacity-0 [&:hover_button]:!opacity-[var(--opacity-full)] [&_button:focus-visible]:!opacity-[var(--opacity-full)]'
 
 const SHORT_TAG_STYLE =
   'data-[short=true]:hover:grid-cols-[minmax(0,1fr)_auto] data-[short=true]:focus-within:grid-cols-[minmax(0,1fr)_auto] [&[data-short=true]>span]:![mask-image:none] [&[data-short=true]:hover_button]:!static [&[data-short=true]:focus-within_button]:!static [&[data-short=true]:hover_button]:!translate-y-0 [&[data-short=true]:focus-within_button]:!translate-y-0'
@@ -81,7 +81,7 @@ export function Interests({
         ref={measureRef}
         aria-hidden="true"
         inert
-        className="pointer-events-none invisible absolute inset-x-0 top-0 flex gap-[var(--vds-space-2)] overflow-hidden whitespace-nowrap"
+        className="pointer-events-none invisible absolute inset-x-0 top-0 flex gap-[var(--space-2)] overflow-hidden whitespace-nowrap"
       >
         {items.map((item) => (
           <Tag
@@ -101,19 +101,19 @@ export function Interests({
           size="sm"
           label={t('discovery.feed.addKeywordTitle')}
           icon={<Plus />}
-          className="shrink-0 !size-[calc(var(--vds-lh-body-lv2)+var(--vds-space-2))]"
+          className="shrink-0 !size-[calc(var(--lh-body-lv2)+var(--space-2))]"
         />
         <Button data-more variant="ghost" size="sm" className={MORE_STYLE}>
           {t('discovery.feed.moreKeywords')}
-          <ChevronDown className="size-[var(--vds-icon-6)]" />
+          <ChevronDown className="size-[var(--icon-6)]" />
         </Button>
       </div>
-      <div className="flex items-start gap-[var(--vds-space-2)]">
+      <div className="flex items-start gap-[var(--space-2)]">
         <div
           id={id}
           role="group"
           aria-label={t('discovery.feed.interests')}
-          className="flex min-w-0 flex-1 flex-wrap items-center gap-[var(--vds-space-2)]"
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-[var(--space-2)]"
         >
           {(expanded ? items : items.slice(0, count)).map((item) => (
             <Tag
@@ -134,7 +134,7 @@ export function Interests({
               label={t('discovery.feed.addKeywordTitle')}
               title={undefined}
               icon={<Plus />}
-              className="!size-[calc(var(--vds-lh-body-lv2)+var(--vds-space-2))] !rounded-[var(--vds-radius-3)] !bg-[var(--vds-other-overlay-1)] enabled:hover:![background-image:linear-gradient(var(--vds-other-overlay-2),var(--vds-other-overlay-2))]"
+              className="!size-[calc(var(--lh-body-lv2)+var(--space-2))] !rounded-[var(--radius-3)] !bg-[var(--other-overlay-1)] enabled:hover:![background-image:linear-gradient(var(--other-overlay-2),var(--other-overlay-2))]"
               onClick={onAdd}
             />
           </Tooltip>
@@ -150,9 +150,9 @@ export function Interests({
           >
             {t(expanded ? 'discovery.feed.collapseKeywords' : 'discovery.feed.moreKeywords')}
             {expanded ? (
-              <ChevronUp className="size-[var(--vds-icon-6)]" />
+              <ChevronUp className="size-[var(--icon-6)]" />
             ) : (
-              <ChevronDown className="size-[var(--vds-icon-6)]" />
+              <ChevronDown className="size-[var(--icon-6)]" />
             )}
           </Button>
         )}
