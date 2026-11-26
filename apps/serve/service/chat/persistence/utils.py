@@ -1,9 +1,11 @@
-"""Validation shared by stores composing one session transaction."""
+"""Schema facts and validation shared by stores composing one session transaction."""
 
 import sqlite3
 from pathlib import Path
 
 SQLITE_PRIMARY_CODE_MASK = 0xFF
+ATTENTION_TABLE = "session_attention"
+ATTENTION_COMPLETED_KIND = "completed"
 
 
 class WriteBusy(RuntimeError):

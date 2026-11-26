@@ -23,6 +23,7 @@ from service.chat.constants import (
     SESSION_ARCHIVED_ERROR,
     SESSION_LIST_PROJECT_REQUIRED_ERROR,
     SESSION_LIST_PROJECT_UNEXPECTED_ERROR,
+    SESSION_LIST_REPLY_ORDER_UNEXPECTED_ERROR,
     SESSION_NOT_FOUND_CODE,
     SESSION_NOT_FOUND_ERROR,
 )
@@ -353,11 +354,14 @@ def mount_session_routes(
         cursor: str = "",
         archived: bool = False,
         include_last_agent_reply: bool = False,
+        order_by_reply: bool = False,
     ) -> dict[str, Any]:
         if scope is SessionListScope.PROJECT and not str(project_path or "").strip():
             raise HTTPException(422, SESSION_LIST_PROJECT_REQUIRED_ERROR)
         if scope is not SessionListScope.PROJECT and project_path is not None:
             raise HTTPException(422, SESSION_LIST_PROJECT_UNEXPECTED_ERROR)
+        if order_by_reply and scope is not SessionListScope.PROJECT:
+            raise HTTPException(422, SESSION_LIST_REPLY_ORDER_UNEXPECTED_ERROR)
         try:
             parse_session_list_cursor(cursor)
         except ValueError as error:
@@ -376,6 +380,7 @@ def mount_session_routes(
                 cursor=cursor,
                 archived=archived,
                 include_last_agent_reply=include_last_agent_reply,
+                order_by_reply=order_by_reply,
                 timing=SessionListTiming.create(
                     observation.requestId if observation else None,
                     observation.clientRequestId if observation else None,

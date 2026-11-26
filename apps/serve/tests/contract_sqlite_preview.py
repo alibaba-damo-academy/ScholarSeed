@@ -39,6 +39,7 @@ from service.chat.persistence import journal
 from service.chat.persistence.artifacts import SessionArtifactStore
 from service.chat.persistence.catalog import (
     SESSION_CATALOG_TABLE,
+    SESSION_SCHEMA_REVISION,
     SessionCatalogStore,
     SessionPrincipal,
     SessionStatus,
@@ -1137,7 +1138,10 @@ class SqlitePreviewContracts(unittest.TestCase):
             deadline,
         ):
             connection.execute("PRAGMA query_only=OFF")
-            connection.execute("UPDATE session_catalog_schema_revision SET revision=2")
+            connection.execute(
+                "UPDATE session_catalog_schema_revision SET revision=?",
+                (SESSION_SCHEMA_REVISION + 1,),
+            )
             connection.commit()
             connection.execute("PRAGMA query_only=ON")
             chunks = []
