@@ -69,7 +69,11 @@ from scholarseed_codex.protocol.state import (
     CodexActivationStage,
     normalized_roots,
 )
-from scholarseed_codex.sandbox import SANDBOX_ARGUMENT, SANDBOX_SETUP_TIMEOUT_SECONDS
+from scholarseed_codex.sandbox import (
+    SANDBOX_ARGUMENT,
+    SANDBOX_SETUP_TIMEOUT_SECONDS,
+    is_confirmed_sandbox_setup_failure,
+)
 from scholarseed_runtime.contract.evidence import NOOP_RUNTIME_TIMING, RuntimeTimingPort
 from scholarseed_runtime.contract.incident import RuntimeRetryability
 from scholarseed_runtime.contract.inventory import SkillPolicy
@@ -186,7 +190,7 @@ class PoolReservation:
     authority: str = field(default="", repr=False)
     expiry: asyncio.TimerHandle | None = field(default=None, repr=False)
     closing: asyncio.Task[None] | None = field(default=None, repr=False)
-    initialize_timeout_cleanup: asyncio.Task[None] | None = field(default=None, repr=False)
+    warmup_failure_cleanup: asyncio.Task[None] | None = field(default=None, repr=False)
     _host_id: str = ""
     _generation: int = 0
     _phase: str = ""
@@ -1110,13 +1114,15 @@ class CodexHostPool:
                         self._background(self._close_idle_host(slot))
                 else:
                     closing = self._stop_task(slot, safe=False)
-                    if (
-                        isinstance(error, AppServerError)
-                        and error.method == INITIALIZE_METHOD
-                        and error.safe_error == CODEX_RPC_TIMEOUT_ERROR
+                    if isinstance(error, AppServerError) and (
+                        (
+                            error.method == INITIALIZE_METHOD
+                            and error.safe_error == CODEX_RPC_TIMEOUT_ERROR
+                        )
+                        or is_confirmed_sandbox_setup_failure(error)
                     ):
                         for reservation in reservations:
-                            reservation.initialize_timeout_cleanup = closing
+                            reservation.warmup_failure_cleanup = closing
             return
         async with self._lock:
             if slot.state is HostState.STARTING:

@@ -22,6 +22,16 @@ for (const [name, delivered, rejected, preparationMessage, namespace = 'componen
     'runtimePreparation.failed',
   ],
   [
+    'sandbox preparation failure restores the draft',
+    {
+      preparation_error: true,
+      error: 'windows_sandbox_setup_failed',
+      submissionOutcome: 'rejected',
+    },
+    true,
+    'composer.sandboxSetupFailed',
+  ],
+  [
     'unsupported preparation',
     { preparation_error: true, preparation_state: 'unsupported', submissionOutcome: 'rejected' },
     true,
