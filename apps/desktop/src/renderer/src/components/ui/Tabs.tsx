@@ -11,7 +11,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  useState
+  useState,
 } from 'react'
 
 import {
@@ -21,7 +21,7 @@ import {
   tabsListClassName,
   tabsStyleClassName,
   tabsTriggerClassName,
-  type TabsOrientation
+  type TabsOrientation,
 } from './classes'
 import { cx } from './utils'
 
@@ -48,8 +48,10 @@ function useTabsContext(component: string): TabsContextValue {
   return context
 }
 
-export interface TabsProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, 'defaultValue' | 'onChange' | 'value'> {
+export interface TabsProps extends Omit<
+  HTMLAttributes<HTMLDivElement>,
+  'defaultValue' | 'onChange' | 'value'
+> {
   defaultValue?: string
   disabled?: boolean
   onValueChange?: (value: string) => void
@@ -59,6 +61,7 @@ export interface TabsProps
 
 export interface TabsListProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onKeyDown'> {
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void
+  appearance?: 'standard' | 'lightweight' | 'navigation'
 }
 
 export interface TabsTriggerProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'value'> {
@@ -140,7 +143,8 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
     const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue)
     const currentValue = value ?? uncontrolledValue
     const enabledValues = getEnabledTriggerValues(children)
-    const activeValue = currentValue && enabledValues.includes(currentValue) ? currentValue : enabledValues[0]
+    const activeValue =
+      currentValue && enabledValues.includes(currentValue) ? currentValue : enabledValues[0]
 
     const context = useMemo<TabsContextValue>(
       () => ({
@@ -161,12 +165,28 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
         },
         value: currentValue,
       }),
-      [activeValue, currentValue, disabled, enabledValues, generatedId, onValueChange, orientation, value]
+      [
+        activeValue,
+        currentValue,
+        disabled,
+        enabledValues,
+        generatedId,
+        onValueChange,
+        orientation,
+        value,
+      ]
     )
 
     return (
       <TabsContext.Provider value={context}>
-        <div className={cx(tabsClassName({ className, orientation }), tabsStyleClassName({ orientation }))} ref={ref} {...props}>
+        <div
+          className={cx(
+            tabsClassName({ className, orientation }),
+            tabsStyleClassName({ orientation })
+          )}
+          ref={ref}
+          {...props}
+        >
           {children}
         </div>
       </TabsContext.Provider>
@@ -177,14 +197,14 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
 Tabs.displayName = 'Tabs'
 
 export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
-  ({ children, className, onKeyDown, ...props }, ref) => {
+  ({ children, className, onKeyDown, appearance = 'standard', ...props }, ref) => {
     const context = useTabsContext('TabsList')
     const listRef = useRef<HTMLDivElement>(null)
     const [indicatorStyle, setIndicatorStyle] = useState<CSSProperties>({
       left: 0,
       opacity: 0,
       transform: 'translateX(0px)',
-      width: 0
+      width: 0,
     })
     const values = getTriggerValues(children)
     const activeValue =
@@ -197,7 +217,9 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
       if (!listElement || context.orientation !== 'horizontal') return undefined
 
       const updateIndicator = (): void => {
-        const activeTrigger = listElement.querySelector<HTMLElement>('[role="tab"][data-state="active"]')
+        const activeTrigger = listElement.querySelector<HTMLElement>(
+          '[role="tab"][data-state="active"]'
+        )
         if (!activeTrigger) {
           setIndicatorStyle((previousStyle) => ({ ...previousStyle, opacity: 0 }))
           return
@@ -207,7 +229,7 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
           left: 0,
           opacity: 1,
           transform: `translateX(${activeTrigger.offsetLeft}px)`,
-          width: activeTrigger.offsetWidth
+          width: activeTrigger.offsetWidth,
         })
       }
 
@@ -217,7 +239,7 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
       mutationObserver.observe(listElement, {
         attributeFilter: ['data-state'],
         attributes: true,
-        subtree: true
+        subtree: true,
       })
 
       const resizeObserver =
@@ -238,8 +260,10 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
       onKeyDown?.(event)
       if (event.defaultPrevented || context.disabled || values.length === 0) return
 
-      const nextKeys = context.orientation === 'vertical' ? VERTICAL_NEXT_KEYS : HORIZONTAL_NEXT_KEYS
-      const previousKeys = context.orientation === 'vertical' ? VERTICAL_PREVIOUS_KEYS : HORIZONTAL_PREVIOUS_KEYS
+      const nextKeys =
+        context.orientation === 'vertical' ? VERTICAL_NEXT_KEYS : HORIZONTAL_NEXT_KEYS
+      const previousKeys =
+        context.orientation === 'vertical' ? VERTICAL_PREVIOUS_KEYS : HORIZONTAL_PREVIOUS_KEYS
       const isNext = nextKeys.has(event.key)
       const isPrevious = previousKeys.has(event.key)
 
@@ -255,7 +279,15 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
     return (
       <div
         aria-orientation={context.orientation}
-        className={cx(tabsListClassName, className)}
+        className={cx(
+          tabsListClassName,
+          appearance === 'lightweight' &&
+            '!bg-transparent !p-0 [&>span]:hidden [&>[role=tab]]:!shadow-none [&>[role=tab][data-state=inactive]]:!bg-transparent [&>[role=tab][data-state=active]]:!bg-[var(--vds-other-overlay-2)]',
+          appearance === 'navigation' &&
+            '!h-auto !justify-start !gap-[var(--vds-space-5)] !rounded-none !border-b !border-solid !border-[var(--vds-divider-menu)] !bg-transparent !p-0 [&>span]:hidden [&>[role=tab]]:!rounded-none [&>[role=tab]]:!border-b [&>[role=tab]]:!border-transparent [&>[role=tab]]:!bg-transparent [&>[role=tab]]:!shadow-none [&>[role=tab][data-state=active]]:!border-[var(--vds-brand-bg-default)] [&>[role=tab][data-state=active]]:!text-[var(--vds-brand-text-primary)]',
+          className
+        )}
+        data-appearance={appearance}
         ref={listRef}
         role="tablist"
         onKeyDown={handleKeyDown}
@@ -274,7 +306,7 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
               else if (childRef && 'current' in childRef) {
                 ;(childRef as { current: HTMLButtonElement | null }).current = node
               }
-            }
+            },
           }
 
           return cloneElement(child, triggerProps)

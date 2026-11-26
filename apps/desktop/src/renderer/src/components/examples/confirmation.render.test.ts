@@ -63,7 +63,8 @@ const plugin: Plugin = {
       const localization = createLocalization('zh', resources, {report: () => undefined})
       const AtomicInstance = React.lazy(async () => {
         await import('/browser.ts')
-        const {ComponentsPage,AtomicExample,ToggleExamples,ComponentSample,ConversationMaterialExample,ContextScenes,TextMessageExample,ConversationMaterialScenes} = await import('/components/examples/ComponentsPage.tsx')
+        const {ComponentsPage,AtomicExample,ComponentSample,ConversationMaterialExample,ContextScenes,TextMessageExample,ConversationMaterialScenes} = await import('/components/examples/ComponentsPage.tsx')
+        const {ResearchToggleScenes:ToggleExamples} = await import('/components/examples/InputExamples.tsx')
         const {PdfeMaterialsProvider} = await import('/@fs/${path.resolve(ROOT, '../../../preview/Materials.tsx')}')
         const {default:pdfeText} = await import('/@fs/${path.resolve(ROOT, '../../../preview/locales/zh.json')}')
         const {OpenUIScenes} = await import('/components/examples/OpenUI.tsx')
@@ -103,7 +104,7 @@ const plugin: Plugin = {
           value: {writeCode: async text => {window.copiedCode = text}},
         }, location.search.includes('fields') ? React.createElement(FieldScenes, {kind: new URLSearchParams(location.search).get('kind')}) : React.createElement(ButtonScenes))
         return React.createElement(Showcase, {
-          componentId: 'conversation-confirmation', title: 'Confirmation', description: 'Usage', code: '',
+          componentId: location.search.includes('classified') ? 'button' : 'conversation-confirmation', title: 'Confirmation', description: 'Usage', code: '',
           sample: React.createElement('p', {'data-testid': 'basic-sample'}, 'Basic sample'),
           reference: React.createElement('span', {'data-testid': 'basic-reference'}, 'Reference'),
         }, location.search.includes('classified') ? React.createElement(ButtonScenes) : location.search.includes('configured') ? React.createElement(FieldScenes,{kind:'input'}) : React.createElement(ConfirmationExample,{reference:() => React.createElement('span',{'data-testid':'usage-reference'},'Reference')}))
@@ -670,20 +671,14 @@ test(
     )
     const cards = page.getByTestId('component-example-card')
     await expect(cards).toHaveCount(4)
-    await page
-      .getByRole('tablist', { name: '尺寸', exact: true })
-      .getByRole('tab', { name: '小尺寸', exact: true })
-      .click()
-    await page.getByRole('combobox', { name: '状态', exact: true }).click()
-    await page.getByRole('option', { name: '禁用', exact: true }).click()
-    await expect(
-      cards.first().getByRole('button', { name: '切换斜体', exact: true })
-    ).toBeDisabled()
+    await page.getByRole('tab', { name: '普通', exact: true }).click()
+    await expect(cards.first().getByRole('heading', { name: '普通', exact: true })).toBeVisible()
+    await page.getByRole('tab', { name: '主要', exact: true }).click()
+    await expect(cards.first().getByRole('heading', { name: '主要', exact: true })).toBeVisible()
     await cards.first().getByRole('tab', { name: '查看代码', exact: true }).click()
-    await expect(cards.first().getByTestId('scene-code')).toContainText('size="sm"')
-    await expect(cards.first().getByTestId('scene-code')).toContainText('state="disabled"')
+    await expect(cards.first().getByTestId('scene-code')).toContainText('primary')
     await page.getByRole('button', { name: '重置', exact: true }).click()
-    await expect(cards.first().getByTestId('scene-code')).toContainText('state="normal"')
+    await expect(page.getByRole('heading', { name: '主要', exact: true })).toBeVisible()
     for (const name of ['Button', 'Input', 'SelectItem']) {
       await page.goto(
         new URL('/confirmation-example.html?showroom&atomic-instance&upstream=' + name, fixture.url)
@@ -840,7 +835,7 @@ test(
     const reset = page.getByRole('button', { name: '重置', exact: true })
     for (const control of [dimensions, state, reset])
       assert.equal((await control.boundingBox())?.height, 28)
-    await dimensions.getByRole('tab', { name: '小号 · 28', exact: true }).click()
+    await dimensions.getByRole('tab', { name: '小号', exact: true }).click()
     await state.click()
     await page.getByRole('option', { name: '禁用', exact: true }).click()
     await expect(card.getByRole('button', { name: '保存修改', exact: true })).toBeDisabled()
@@ -860,7 +855,15 @@ test(
     await expect(code).toContainText('size="standard"')
     await expect(code).toContainText('state="normal"')
     await page.getByRole('tab', { name: '内容构成', exact: true }).click()
-    await expect(cards).toHaveCount(10)
+    await expect(cards).toHaveCount(7)
+    await expect(page.getByTestId('button-sample')).toHaveCount(3)
+    await expect(page.locator('[data-example-id="text"]')).toContainText('纯文本')
+    await expect(page.locator('[data-example-id="iconText"]')).toContainText('文本＋图标')
+    const navigation = page.locator('[data-example-id="navigation"]')
+    await expect(navigation.getByTestId('example-preview').getByRole('button')).toHaveCount(1)
+    await expect(navigation.locator('[data-slot="navigation-label"]')).toBeVisible()
+    for (const id of ['icon', 'multiline', 'dropzone'])
+      await expect(page.locator('[data-example-id="' + id + '"]')).toHaveCount(0)
   }
 )
 
@@ -1023,6 +1026,10 @@ test(
     const page = await fixture.page(context)
     await page.setViewportSize({ width: 1040, height: 840 })
     await page.goto(new URL('/confirmation-example.html?showroom', fixture.url).href)
+    const categories = page.getByRole('tablist', { name: '示例分类', exact: true })
+    await expect(categories).toHaveCount(1)
+    await expect(categories.getByRole('tab')).toHaveCount(2)
+    await expect(categories).not.toContainText('表现形式')
     await expect(page.getByTestId('basic-sample')).toBeVisible()
     const basic = await page.getByTestId('component-basic-preview').boundingBox()
     const content = await page.getByTestId('basic-sample').boundingBox()

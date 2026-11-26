@@ -14,6 +14,7 @@ export const markdownTypes = [
     id: 'text',
     labelKey: 'markdownExamples.types.text',
     descriptionKey: 'markdownExamples.descriptions.text',
+    compositionKey: 'markdownExamples.composition.samples.text',
     scenes: [
       {
         id: 'headings',
@@ -39,6 +40,7 @@ export const markdownTypes = [
     id: 'lists',
     labelKey: 'markdownExamples.types.lists',
     descriptionKey: 'markdownExamples.descriptions.lists',
+    compositionKey: 'markdownExamples.composition.samples.lists',
     scenes: [
       {
         id: 'unordered',
@@ -70,6 +72,7 @@ export const markdownTypes = [
     id: 'quotes',
     labelKey: 'markdownExamples.types.quotes',
     descriptionKey: 'markdownExamples.descriptions.quotes',
+    compositionKey: 'markdownExamples.composition.samples.quotes',
     scenes: [
       {
         id: 'single',
@@ -89,6 +92,7 @@ export const markdownTypes = [
     id: 'links',
     labelKey: 'markdownExamples.types.links',
     descriptionKey: 'markdownExamples.descriptions.links',
+    compositionKey: 'markdownExamples.composition.samples.links',
     scenes: [
       {
         id: 'text',
@@ -114,6 +118,7 @@ export const markdownTypes = [
     id: 'images',
     labelKey: 'markdownExamples.types.images',
     descriptionKey: 'markdownExamples.descriptions.images',
+    compositionKey: 'markdownExamples.composition.samples.images',
     scenes: [
       {
         id: 'single',
@@ -133,6 +138,7 @@ export const markdownTypes = [
     id: 'formulas',
     labelKey: 'markdownExamples.types.formulas',
     descriptionKey: 'markdownExamples.descriptions.formulas',
+    compositionKey: 'markdownExamples.composition.samples.formulas',
     scenes: [
       {
         id: 'inline',
@@ -170,6 +176,7 @@ export const markdownTypes = [
     id: 'tables',
     labelKey: 'markdownExamples.types.tables',
     descriptionKey: 'markdownExamples.descriptions.tables',
+    compositionKey: 'markdownExamples.composition.samples.tables',
     scenes: [
       {
         id: 'basic',
@@ -194,6 +201,7 @@ export const markdownTypes = [
     id: 'charts',
     labelKey: 'markdownExamples.types.charts',
     descriptionKey: 'markdownExamples.descriptions.charts',
+    compositionKey: 'markdownExamples.composition.samples.charts',
     scenes: [
       {
         id: 'bar',
@@ -267,6 +275,7 @@ export const markdownTypes = [
     id: 'citations',
     labelKey: 'markdownExamples.types.citations',
     descriptionKey: 'markdownExamples.descriptions.citations',
+    compositionKey: 'markdownExamples.composition.samples.citations',
     scenes: [
       {
         id: 'web',
@@ -309,6 +318,7 @@ export const markdownTypes = [
     id: 'code',
     labelKey: 'markdownExamples.types.code',
     descriptionKey: 'markdownExamples.descriptions.code',
+    compositionKey: 'markdownExamples.composition.samples.code',
     scenes: [
       {
         id: 'inline',
@@ -346,6 +356,7 @@ export const markdownTypes = [
     id: 'mermaid',
     labelKey: 'markdownExamples.types.mermaid',
     descriptionKey: 'markdownExamples.descriptions.mermaid',
+    compositionKey: 'markdownExamples.composition.samples.mermaid',
     scenes: [
       {
         id: 'flow',
@@ -377,6 +388,7 @@ export const markdownTypes = [
     id: 'divider',
     labelKey: 'markdownExamples.types.divider',
     descriptionKey: 'markdownExamples.descriptions.divider',
+    compositionKey: 'markdownExamples.composition.samples.divider',
     scenes: [
       {
         id: 'default',
